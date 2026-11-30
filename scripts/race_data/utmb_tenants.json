@@ -33466,5 +33466,78 @@
       ]
     ],
     "date": null
+  },
+  "thpwinter_2026": {
+    "event": "THP winter 2026",
+    "races": [
+      [
+        "w100",
+        "W100",
+        "FINISHED"
+      ],
+      [
+        "w70",
+        "W70",
+        "FINISHED"
+      ],
+      [
+        "w70r",
+        "W70 relai",
+        "FINISHED"
+      ],
+      [
+        "w45",
+        "W45",
+        "FINISHED"
+      ],
+      [
+        "w30",
+        "W30",
+        "FINISHED"
+      ],
+      [
+        "w15",
+        "W15",
+        "FINISHED"
+      ]
+    ],
+    "date": "2026-11-22"
+  },
+  "trailcat_2026": {
+    "event": "TRAILCAT THE RACE 2026",
+    "races": [
+      [
+        "therace",
+        "TRAIL CAT THE RACE",
+        "FINISHED"
+      ]
+    ],
+    "date": null
+  },
+  "translantau_2026": {
+    "event": "TransLantau By UTMB",
+    "races": [
+      [
+        "TL100",
+        "TransLantau 100",
+        "FINISHED"
+      ],
+      [
+        "TL50",
+        "TransLantau 50",
+        "FINISHED"
+      ],
+      [
+        "TL25",
+        "TransLantau 25",
+        "FINISHED"
+      ],
+      [
+        "tl15",
+        "TransLantau 15",
+        "FINISHED"
+      ]
+    ],
+    "date": null
   }
 }
