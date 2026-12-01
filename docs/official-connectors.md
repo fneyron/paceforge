@@ -1,7 +1,7 @@
 # Connecteurs officiels COROS, Garmin, Wahoo et Polar
 
 Statut au 20 novembre 2026 : **code prêt, désactivé**. Les demandes d’accès sont envoyées : COROS Partner API
-(courriel à api@coros.com, 15 nov. ; **incomplète** : COROS demande aussi le formulaire « COROS API Application », lien dans son article « Submit an API Application », relu le 26 nov. ; formulaire non envoyé à ce jour) ; Garmin Connect Developer Program, accès Business « Starter » (formulaire
+(courriel à api@coros.com, 15 nov. ; formulaire « COROS API Application » envoyé le 1er déc. au nom de Hello Stay, le propriétaire ayant accepté le « COROS API Agreement » ; COROS relit sa file une fois par mois et n’écrit qu’aux dossiers retenus. **À faire avant d’activer le connecteur** (contrat, art. 7.5, 9.5, 11.3, 14.5) : supprimer sous 24 h les données COROS d’un athlète qui se déconnecte (aujourd’hui les activités reçues sont gardées), afficher « Data provided by COROS » avec le modèle de montre là où une donnée COROS paraît, la mention « for fitness and performance purposes only » sur ce qui en est tiré, et signaler un incident de sécurité sous 24 h) ; Garmin Connect Developer Program, accès Business « Starter » (formulaire
 envoyé au nom de Hello Stay le 20 nov., réponse de Garmin : « Thank you for your interest, we'll be reaching out
 to you soon »). Autres demandes du 20 nov., sans code de connecteur à ce jour : Suunto Partner Program avec accès
 Cloud API (contrat signé au nom de Hello Stay, réponse sous deux semaines). Wahoo Cloud API, app de production
