@@ -689,6 +689,12 @@ async def legal_notice(request: Request, user: User | None = Depends(get_optiona
     return templates.TemplateResponse(request, "legal_notice.html", context={"viewer": user})
 
 
+@router.get("/aide/coros", response_class=HTMLResponse)
+async def help_coros(request: Request, user: User | None = Depends(get_optional_user)):
+    """The COROS support page (the COROS application asks for one): how to connect, what is read, how to let it go."""
+    return templates.TemplateResponse(request, "help_coros.html", context={"viewer": user})
+
+
 @router.get("/cgu", response_class=HTMLResponse)
 async def terms(request: Request, user: User | None = Depends(get_optional_user)):
     return templates.TemplateResponse(request, "terms.html", context={"viewer": user})

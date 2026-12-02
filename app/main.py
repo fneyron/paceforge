@@ -27,7 +27,7 @@ logging.basicConfig(
     format="%(asctime)s %(levelname)s %(name)s %(message)s",
 )
 # the pages a search engine may list (sitemap.xml; base.html gives each its canonical URL)
-PUBLIC_PAGES = ("/", "/methode", "/privacy", "/mentions-legales", "/cgu", "/developpeurs")
+PUBLIC_PAGES = ("/", "/methode", "/privacy", "/mentions-legales", "/cgu", "/developpeurs", "/aide/coros")
 logger = logging.getLogger(__name__)
 # httpx logs every request URL at INFO, query string included (Strava's
 # deauthorize and webhook calls carry a token or the app secret there)
