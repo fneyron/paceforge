@@ -37,8 +37,17 @@ const brands = /COROS|Garmin|Apple Santé|Apple Watch|Health Connect/;
         const details = page.locator('#comprendre-indicateurs');
         assert.equal(await details.count(), 1, key + ': explanations are consolidated');
         assert.equal(await details.evaluate(el => el.open), false, key + ': details start closed');
-        assert.doesNotMatch(await page.locator('#main-content').innerText(), brands,
-          key + ': primary readouts do not repeatedly name providers');
+        // the one line the COROS contract asks for (« Données fournies par COROS », art. 14.5) is the exception
+        const readouts = await page.locator('#main-content').evaluate(el => {
+          const copy = el.cloneNode(true);
+          copy.querySelectorAll('.pf-source').forEach(x => x.remove());
+          document.body.appendChild(copy);
+          const text = copy.innerText;
+          copy.remove();
+          return text;
+        });
+        assert.doesNotMatch(readouts, brands, key + ': primary readouts do not repeatedly name providers');
+        assert.ok(await page.locator('#main-content .pf-source').count() <= 1, key + ': the source said once');
         assert.equal(await page.locator('#vfc details, #fc details, #respiration details, #tendances details').count(), 0,
           key + ': no scattered card explanations');
         assert.equal(await page.locator('#qualite-bilan').count(), 0, key + ': old explanation block removed');

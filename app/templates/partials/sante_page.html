@@ -8,6 +8,7 @@
     the curves, an older bilan's date in the heading (« Dernier bilan ») -#}
 {% if p.state and p.state.text %}<p class="pf-state-text">{{ p.state.text }}</p>{% endif %}
 {% if not p.state %}<p class="pf-state-line">{{ p.line }}</p>{% endif %}
+{#- the COROS contract: one line, right under the rings and above every card it feeds (art. 14.5) -#}
 {% if from_coros %}{{ coros_src.line(cls="pf-source-dials") }}{% endif %}
 {% set has_sleep_detail = s and s.state not in ("never", "old") %}
 {% set has_curves = has_sleep_detail or p.vfc or p.fc or p.respiration %}
@@ -19,7 +20,6 @@
 {% if has_curves %}
 <section id="courbes" class="pf-health-panel pf-health-curves" aria-labelledby="h-courbes">
     <header class="pf-health-panel-heading"><h2 id="h-courbes" class="pf-health-panel-title">Courbes</h2></header>
-    {% if p.coros and p.coros.nights %}{{ coros_src.line(cls="pf-source-panel") }}{% endif %}
     <div class="pf-panel-body pf-curves">
     {% if has_sleep_detail %}
         <section id="sommeil-detail" class="pf-card pf-curve" aria-labelledby="h-sommeil-detail" data-viz-scope>
