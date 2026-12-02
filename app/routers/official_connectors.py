@@ -228,8 +228,24 @@ async def coros_webhook(request: Request, db: AsyncSession = Depends(get_db)):
     if not coros.push_authentic(request.headers):
         logger.warning("COROS push refused: client id or secret missing or wrong")
         return JSONResponse({"result": "1001", "message": "Unauthorized"}, status_code=401)
+    body = _json(await request.body())
+    if gone := coros.parse_deauth(body):
+        # an athlete took PaceForge's access back at COROS (or closed the account): the link and the COROS data go
+        # now, in this request (the COROS contract, art. 9.5)
+        from sqlalchemy import select
+
+        from app.models.official_connection import OfficialConnection
+        from app.services import coros_data
+
+        users = (await db.execute(select(OfficialConnection.user_id).where(  # a link to reconnect included
+            OfficialConnection.provider == "coros", OfficialConnection.provider_user_id.in_(sorted(gone))))).scalars()
+        for user_id in list(users):
+            await coros_data.let_go(db, user_id)
+            logger.info("COROS deauthorized the official link of user %d: link and COROS data erased", user_id)
+        await db.commit()
+        return JSONResponse({"result": "0000", "message": "OK"})
     try:
-        items = coros.parse_push(_json(await request.body()))
+        items = coros.parse_push(body)
     except coros.PayloadError:
         logger.warning("COROS push refused: no workout list")
         return JSONResponse({"result": "1002", "message": "Bad request"}, status_code=400)

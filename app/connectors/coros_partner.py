@@ -185,6 +185,27 @@ def parse_push(body) -> list[dict]:
     return [r for r in items if isinstance(r, dict) and _open_id(r) and r.get("labelId") is not None]
 
 
+# A notice that an athlete took PaceForge's access back, or that their COROS account is closed (the contract,
+# art. 9.5: their data goes within 24 h). ASSUMED until COROS's documentation is read: an object (or a list of them)
+# naming the athlete's openId with one of these words in `type`, `event`, `eventType`, `action` or `status`.
+DEAUTH_WORDS = {"deauthorize", "deauthorized", "deauthorization", "unbind", "unbound", "revoke", "revoked",
+                "cancel", "cancelled", "account_deleted", "account_closed", "deleted"}
+DEAUTH_FIELDS = ("type", "event", "eventType", "action", "status")
+
+
+def parse_deauth(body) -> set[str]:
+    """The openIds a deauthorization (or account closure) notice names; empty for anything else (a workout push)."""
+    items = body if isinstance(body, list) else [body]
+    out = set()
+    for item in items:
+        if not isinstance(item, dict) or not _open_id(item) or item.get("labelId") is not None:
+            continue
+        words = {str(item.get(f)).strip().lower() for f in DEAUTH_FIELDS if item.get(f) not in (None, "")}
+        if words & DEAUTH_WORDS:
+            out.add(open_id(item))
+    return out
+
+
 def open_ids(items: list[dict]) -> set[str]:
     return {str(_open_id(r)) for r in items}
 
