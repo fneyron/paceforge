@@ -87,7 +87,7 @@ La personne qui suit un plan ne lit aucune donnée de santé (« Séance adapté
   avis médical. », une fois par écran qui lit quelque chose des données COROS (Santé en bas, Activités sous « FC en
   footing », Coaching sous la ligne de récupération), et dans la politique de confidentialité.
 - **Avis avant l’accès** (art. 9.1) : `partials/coros_notice.html` sur Réglages, la page de connexion, le bloc
-  officiel et la feuille de connexion de l’app : ce qui est lu, pour quoi, ni vente ni IA, combien de temps,
+  officiel et la feuille de connexion de l’app : ce qui est lu, pour quoi, ni vente ni apprentissage automatique (les pages publiques ne nomment jamais l’IA), combien de temps,
   comment déconnecter et effacer, sans mot de passe COROS.
 - **Page d’aide** : `/aide/coros` (pied de page public, sitemap) : connecter, ce qui est lu, déconnecter et effacer,
   contact@paceforge.fr. Elle ne parle pas de la connexion officielle tant qu’elle est éteinte.
