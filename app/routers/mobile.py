@@ -185,6 +185,9 @@ def _utc(moment: datetime | None) -> str | None:
     return (moment if moment.tzinfo else moment.replace(tzinfo=timezone.utc)).astimezone(timezone.utc).isoformat()
 
 
+DISCONNECT_ERASES = "Déconnecter supprime tes données COROS de PaceForge."
+
+
 def _detail(provider: str, w: dict) -> dict:
     """What the app's screen of a connection prints under its state: the last sync, and a short label when it
     needs a look (the reconnect button says the rest)."""
@@ -198,6 +201,9 @@ def _detail(provider: str, w: dict) -> dict:
             notice = said["label"]
         elif w.get("interrupted"):
             notice = "Synchronisation interrompue"
+    if provider == "coros" and w.get("connected") and notice is None:
+        # the app's own confirmation still says the data stays (mobile/src/DevicesScreen.tsx): the card says it first
+        notice = DISCONNECT_ERASES
     return {"last_sync": _utc(w.get("last_sync_at")) if w.get("connected") else None, "notice": notice}
 
 
@@ -250,7 +256,8 @@ async def connection_action(nonce: str, provider: Provider, action: Literal["syn
         extra["result"] = await _sync(db, user, provider)
     else:
         await _disconnect(db, user, provider)
-        extra["result"] = f"{name} déconnecté. Les données déjà reçues restent."
+        extra["result"] = (f"{name} déconnecté. Tes données COROS sont supprimées de PaceForge." if provider == "coros"
+                           else f"{name} déconnecté. Les données déjà reçues restent.")
     return JSONResponse(await _connections(db, user, nonce, **extra), headers=HEADERS)
 
 
@@ -319,8 +326,8 @@ def _official_sheet(provider: str, user: User) -> bool:
 
 
 async def _disconnect(db: AsyncSession, user: User, provider: str) -> None:
-    """As Réglages' « Déconnecter » (/settings/{provider}/disconnect): the data already received stays. A watch's
-    official link (app.connectors) goes too."""
+    """As Réglages' « Déconnecter » (/settings/{provider}/disconnect): the data already received stays, except
+    COROS's, erased (services.coros_data). A watch's official link (app.connectors) goes too."""
     if provider == "strava":
         from app.services.strava import disconnect
         if user.has_strava_linked:
@@ -334,6 +341,9 @@ async def _disconnect(db: AsyncSession, user: User, provider: str) -> None:
     service = coros_service if provider == "coros" else garmin_service
     if conn := await service.connection_for(db, user.id):
         await service.disconnect(db, conn)
+    if provider == "coros":  # the COROS contract (art. 9.5): its data goes with the link (services.coros_data)
+        from app.services import coros_data
+        await coros_data.erase(db, user.id)
 
 
 def _serializer():

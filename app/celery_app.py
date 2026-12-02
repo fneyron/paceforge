@@ -100,6 +100,12 @@ celery_app.conf.beat_schedule["purge-oauth-attempts"] = {
     "schedule": crontab(minute=37),
 }
 
+# The COROS contract's hourly sweep (services.coros_data): COROS data of athletes without a COROS link goes
+celery_app.conf.beat_schedule["coros-retention"] = {
+    "task": "paceforge.coros_retention",
+    "schedule": crontab(minute=52),
+}
+
 # The official connectors' round (COROS, Garmin, Wahoo, Polar: app.connectors): scheduled only while one is active
 celery_app.conf.beat_schedule.update(official_beat_schedule())
 
