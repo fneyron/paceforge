@@ -77,7 +77,7 @@ def _act(user, n: int, *, day: date | None = None, **cols) -> Activity:
     return Activity(**{**base, **cols})
 
 
-async def _world(db, user) -> dict:
+async def _world(db, user, k: int = 0) -> dict:
     """COROS's nights and sessions as each path stores them, beside other sources' data."""
     for i in range(3):
         day = (NOW - timedelta(days=i)).date()
@@ -87,20 +87,20 @@ async def _world(db, user) -> dict:
         db.add(HealthMetric(user_id=user.id, date=day, metric="sleep", value=400, source="Apple Santé"))
     rows = {
         # only COROS has it (the MCP link's own row, its detail and laps)
-        "coros_only": _act(user, 1, coros_activity_id=9001, raw_data={"source": "coros", "detail": {"dplus": 100},
+        "coros_only": _act(user, 1, coros_activity_id=9001 + k, raw_data={"source": "coros", "detail": {"dplus": 100},
                            "lap_data": {"hr_max": 170}}, laps=[{"moving_time": 600, "average_heartrate": 150.0}]),
         # Strava's row of an outing COROS also sent: Strava had no heart rate, COROS filled it in, with its laps
-        "strava": _act(user, 2, strava_activity_id=777, coros_activity_id=9002, average_heartrate=151.0,
+        "strava": _act(user, 2, strava_activity_id=777 + k, coros_activity_id=9002 + k, average_heartrate=151.0,
                        max_heartrate=178.0, laps=[{"moving_time": 600, "average_heartrate": 150.0}],
                        computed_metrics={"x": 1},
                        raw_data={"id": 777, "distance": 10050.0, "moving_time": 3590, "elapsed_time": 3700,
                                  "total_elevation_gain": 95.0, "average_speed": 2.8, "resource_state": 2}),
         # Garmin's row that COROS only linked its id to
-        "garmin_owned": _act(user, 3, garmin_activity_id=555, coros_activity_id=9003, raw_data={"source": "garmin"}),
+        "garmin_owned": _act(user, 3, garmin_activity_id=555 + k, coros_activity_id=9003 + k, raw_data={"source": "garmin"}),
         # COROS's row that Garmin only linked to: its values are COROS's
-        "coros_owned": _act(user, 4, garmin_activity_id=556, coros_activity_id=9004, raw_data={"source": "coros"}),
+        "coros_owned": _act(user, 4, garmin_activity_id=556 + k, coros_activity_id=9004 + k, raw_data={"source": "coros"}),
         # nothing to do with COROS
-        "strava_only": _act(user, 5, strava_activity_id=778, raw_data={"id": 778}),
+        "strava_only": _act(user, 5, strava_activity_id=778 + k, raw_data={"id": 778}),
     }
     db.add_all(rows.values())
     await db.flush()
@@ -124,7 +124,7 @@ async def _assert_erased(db, user, rows: dict) -> None:
     assert strava.laps is None and strava.computed_metrics is None
     assert garmin.coros_activity_id is None and garmin.garmin_activity_id == 555
     assert rows["strava_only"].id in left
-    assert await _count(db, Activity, Activity.coros_activity_id.is_not(None)) == 0
+    assert await _count(db, Activity, Activity.user_id == user.id, Activity.coros_activity_id.is_not(None)) == 0
 
 
 # ── deletion on disconnect, both paths ──────────────────────────────────────
@@ -211,7 +211,7 @@ async def test_a_session_done_with_a_deleted_run_is_undone_and_the_plan_still_re
     await db_session.flush()
     first.status, first.activity_id, first.done_minutes = "done", run.id, first.minutes
     second.status, second.activity_id, second.done_minutes, second.manual = "done", kept.id, 50, True
-    route = Route(user_id=athlete.id, name="Course", result_activity_id=run.id, result_json={"activity_id": run.id})
+    route = Route(user_id=athlete.id, name="Course", total_distance_km=10.0, result_activity_id=run.id, result_json={"activity_id": run.id})
     db_session.add(route)
     await db_session.flush()
     await coros_data.erase(db_session, athlete.id)
@@ -246,7 +246,7 @@ async def test_the_sweep_deletes_coros_data_left_without_a_link_and_spares_linke
     await db_session.flush()
     await _mcp(db_session, other)
     rows = await _world(db_session, test_user)  # no link: a sync that finished after the disconnect
-    theirs = await _world(db_session, other)
+    theirs = await _world(db_session, other, 100)
     out = await coros_data.sweep(db_session)
     assert out == {"erased": 1, "released": 0}
     await _assert_erased(db_session, test_user, rows)
@@ -392,6 +392,9 @@ NOTICE = ("Ce que PaceForge lit chez COROS", "ni vente, ni IA", "gardé tant que
 
 
 async def test_the_connect_screens_say_what_is_read_kept_and_how_to_delete(as_user, db_session, test_user, coros_on):
+    from app.dependencies import get_optional_user
+
+    as_user._transport.app.dependency_overrides[get_optional_user] = lambda: test_user  # type: ignore[attr-defined]
     settings_page = (await as_user.get("/settings")).text
     connection = (await as_user.get("/connections/coros")).text
     for page in (settings_page, connection):
@@ -399,7 +402,7 @@ async def test_the_connect_screens_say_what_is_read_kept_and_how_to_delete(as_us
             assert words in page, words
     assert "ton sommeil et ses phases" in settings_page
     # the official block (active here): activities and steps only, as it reads them
-    official = settings_page.split('id="official-coros"')[1].split('id="official-')[0]
+    official = settings_page.split('id="official-coros"')[1].split("data-coros-notice")[1].split("</div>")[0]
     assert "tes activités (durée, distance, D+, fréquence cardiaque, tours) et tes pas du jour" in official
     assert "sommeil" not in official
 
