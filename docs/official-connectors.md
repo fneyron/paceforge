@@ -19,6 +19,43 @@ Un connecteur est **actif** seulement si son drapeau est à `true` **et** son cl
 `settings.polar_accesslink_ready`). Le jeton du webhook Wahoo et la clé du webhook Polar n’activent rien : sans eux,
 les pushes sont refusés (401) et seule la lecture périodique apporte les séances.
 
+## Contrat COROS du 1er déc. 2026 : état des lieux (relevé le 2 déc.)
+
+Le « COROS API and Data Sharing Agreement » appelle « COROS Data » toute donnée venue de la plateforme COROS : ses
+règles valent pour les deux chemins, le lien actuel (« lien MCP COROS », `services/coros.py`) comme la connexion
+officielle (`connectors/coros_partner.py`, éteinte).
+
+Ce que chaque chemin stockait avant ce chantier :
+- Activités (`activities`) : une ligne par sortie, l’identifiant COROS dans `coros_activity_id` (labelId, le même sur
+  les deux chemins). Une ligne que COROS a créée porte `raw_data.source = "coros"` (et `via =
+  "coros_partner_api"` par la connexion officielle), le détail et les tours lus une fois (`raw_data.detail`,
+  `raw_data.lap_data`, `laps` au format Strava). Une sortie déjà apportée par un autre service ne reçoit que
+  l’identifiant COROS ; une ligne COROS reprise ensuite par Strava prend les champs de Strava mais garde les
+  valeurs que Strava n’a pas (`activity_sources.adopt_watch_twin`, `merge_twins`) : rien n’y dit quelle colonne
+  vient d’où, sauf le `raw_data` du service qui possède la ligne.
+- Santé (`health_metrics`, source « COROS » sur les deux chemins) : sommeil et phases, siestes, VFC de nuit, FC de
+  nuit, FC et pas du jour (marqueurs « montre portée ») ; la connexion officielle n’écrit que les pas (`details.via`).
+  Aucun `health_samples` COROS. `users.health_source` n’est qu’une préférence d’affichage.
+- Dérivés stockés : l’état de « Adapter à ma forme » du plan (`coaching_plans.form_state`, dates des matins bas lues
+  dans Santé, et les séances marquées `form`) ; le résultat d’une course rapproché d’une activité
+  (`routes.result_json`) ; le reste (charge, repères, indices) est calculé à la lecture, avec des caches par
+  processus qui se périment au moindre changement des lignes.
+- Lien : jetons OAuth chiffrés (`coros_connections`, `official_connections`) ; jamais d’identifiant ni de mot de passe
+  COROS (art. 8.11 tenu).
+
+« Déconnecter » : sur les deux chemins, les jetons sont révoqués (au mieux) et le lien oublié, **les données reçues
+restaient** (« Les données déjà reçues restent »). Le retrait du consentement santé effaçait les mesures de santé,
+pas les activités COROS. La suppression du compte efface tout (clés étrangères `ON DELETE CASCADE`). Aucun avis de
+désautorisation venu de COROS n’était lu.
+
+Affichage : aucune attribution de source nulle part (pas même pour Strava) ; aucun modèle de montre lu (les séances
+du lien MCP n’en donnent pas ; le résumé de la connexion officielle n’est pas encore documenté, Strava donne
+`device_name` dans le détail d’une activité). « PaceForge n’est pas un dispositif médical » figurait seulement dans la
+politique de confidentialité et les CGU. Les écrans de connexion disaient « Tes nuits et tes activités arrivent
+automatiquement » sans dire ce qui est lu, combien de temps c’est gardé ni comment l’effacer. Aucune page publique
+d’aide pour COROS (pages publiques : `/`, `/methode`, `/privacy`, `/cgu`, `/mentions-legales`, `/developpeurs`).
+La personne qui suit un plan ne lit aucune donnée de santé (« Séance adaptée ce matin », jamais pourquoi).
+
 ## Architecture
 
 | Élément | Rôle |
