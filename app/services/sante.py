@@ -35,6 +35,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.health import HealthMetric
+from app.services import coros_data
 from app.services import nights as nt
 from app.services import sante_load
 from app.services import sante_explain
@@ -86,6 +87,8 @@ async def health_page(db: AsyncSession, user_id: int, today: date | None = None,
         "cycle_pending": today != until,
         "night_state": night_state,
         "day_label": viz.d_short(today),
+        # the COROS contract: what of the page came from COROS (its line, art. 14.5; the fitness-only one, art. 7.5)
+        "coros": await coros_data.uses_coros(db, user_id),
     }
     if not out["has_data"]:
         return out

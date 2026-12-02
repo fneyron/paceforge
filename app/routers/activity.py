@@ -21,6 +21,7 @@ from app.models.route import Route
 from app.models.user import User
 from app.schemas.activity import ActivityDetail
 from app.services.activity_dedupe import sport_group
+from app.services import coros_data
 from app.services.activity_laps import lap_chart
 from app.services.viz import fr_int, fr_num
 
@@ -57,6 +58,9 @@ async def activity_detail(
         raise ActivityNotFoundError(activity_id)
 
     detail = ActivityDetail.model_validate(activity)
+    # the COROS contract (art. 14.5): « Données fournies par COROS » (and the watch, when its data names it)
+    source = (await db.execute(select(Activity.coros_activity_id, Activity.raw_data).where(
+        Activity.id == activity_id, Activity.coros_activity_id.is_not(None)))).one_or_none()
 
     # Routes worth comparing against (foot activities only), closest first: their id, name and distance (a
     # course_json weighs up to 300 KiB a route; the link needs none of it).
@@ -90,6 +94,7 @@ async def activity_detail(
             # the laps as bars above their table, shown with it
             "laps_chart": lap_chart(detail.laps, detail.sport_group) if show_laps else None,
             "back": _back(request),
+            "coros_source": coros_data.activity_source(source) if source is not None else None,
         },
     )
 

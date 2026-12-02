@@ -144,6 +144,23 @@ async def _names(db: AsyncSession, scope: Scope) -> dict:
             "follower": followers[0].firstname or None if len(followers) == 1 else None}
 
 
+async def _coros(db: AsyncSession, scope: Scope, state: co.State) -> dict | None:
+    """The COROS contract on the athlete's own page (never a follower's: no health word reaches it): whether Santé's
+    nights come from COROS (the form's line then says where it was read), and which runs of the plan came from it."""
+    if scope.coach:
+        return None
+    from sqlalchemy import select
+
+    from app.models.activity import Activity
+    from app.services import coros_data
+
+    used = await coros_data.uses_coros(db, scope.athlete.id)
+    ids = {r.activity_id for r in state.rows if r.activity_id is not None}
+    from_coros = set((await db.execute(select(Activity.id).where(
+        Activity.id.in_(sorted(ids)), Activity.coros_activity_id.is_not(None)))).scalars()) if ids else set()
+    return {"nights": used["nights"], "runs": from_coros}
+
+
 async def _main(request: Request, db: AsyncSession, scope: Scope, state: co.State, *, d: date | None = None,
                 w: date | None = None, v: str | None = None, move: int | None = None, error: str | None = None,
                 status_code: int = 200) -> Response:
@@ -152,7 +169,7 @@ async def _main(request: Request, db: AsyncSession, scope: Scope, state: co.Stat
     p = cv.page(state, d=d, w=w, move=move, coach=scope.coach, **await _targets(db, scope, state),
                 names=await _names(db, scope))
     return templates.TemplateResponse(request, "partials/coaching_main.html", status_code=status_code, context={
-        "p": p, "scope": scope, "error": error})
+        "p": p, "scope": scope, "error": error, "coros": await _coros(db, scope, state)})
 
 
 async def _after(request: Request, db: AsyncSession, scope: Scope, *, d: date | None, v: str | None,
@@ -486,6 +503,7 @@ async def _page(request: Request, db: AsyncSession, scope: Scope, d: str | None,
         "athlete_name": scope.athlete.firstname or "Athlète", "error": None, "open": tool,
         "agenda_error": tool_error if tool == "agenda" else None, "agenda_note": tool_note,
         "fixed_error": tool_error if tool == "fixed" else None,
+        "coros": await _coros(db, scope, state),
         "tools": None if scope.coach else await _tools(db, scope, state.plan, runs=state.runs)})
 
 
