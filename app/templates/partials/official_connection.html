@@ -14,6 +14,7 @@
     {% if oc.error %}<div class="pf-note !text-danger" role="alert">{{ oc.error }}</div>{% endif %}
     {% if not oc.connected or oc.needs_reauth %}
     <p class="text-sm text-gray-500">{% if oc.provider == 'garmin' %}Tes activités et tes mesures arrivent automatiquement de Garmin Connect, dès que ta montre se synchronise. Tu autorises PaceForge sur la page de Garmin, sans donner ton mot de passe.{% elif oc.provider == 'wahoo' %}Tes activités arrivent automatiquement de Wahoo dès qu’une séance est enregistrée sur ton compte. Tu autorises PaceForge sur la page de Wahoo, en lecture seule, sans donner ton mot de passe.{% elif oc.provider == 'polar' %}Tes activités arrivent automatiquement de Polar Flow après chaque synchronisation de ta montre. Tu autorises PaceForge sur la page de Polar, en lecture seule, sans donner ton mot de passe.{% else %}Tes activités arrivent automatiquement de COROS quelques minutes après chaque synchronisation de ta montre. Tu autorises PaceForge sur la page de COROS.{% endif %}</p>
+    {% if oc.provider == 'coros' %}{% set coros_official = true %}{% include "partials/coros_notice.html" %}{% endif %}
     {% if oc.legacy %}<p class="text-xs text-gray-500">Elle remplace la connexion {{ oc.name }} actuelle. Les données déjà reçues restent.</p>{% endif %}
     {% if oc.needs_reauth and oc.last_error %}<p class="text-xs text-gray-600">{{ oc.last_error }}</p>{% endif %}
     <a href="/connect/{{ oc.provider }}" class="pf-btn pf-btn-primary pf-btn-sm">{{ 'Reconnecter' if oc.needs_reauth else 'Connecter ' ~ oc.name }}</a>
