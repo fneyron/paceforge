@@ -6,6 +6,7 @@ promise it. What it does offer: a bridge to the simulator
 """
 
 import logging
+from types import SimpleNamespace
 from urllib.parse import parse_qsl, urlencode, urlsplit
 
 from fastapi import APIRouter, Depends, Request
@@ -39,7 +40,7 @@ _COMPARE_MAX = 5
 # payloads, GPS streams and legacy AI analyses can be much larger than the page.
 _DETAIL_COLUMNS = tuple(getattr(Activity, name) for name in ActivityDetail.model_fields
                         if name not in {"has_analysis", "is_duplicate", "is_false_start", "best_efforts"}) + (
-    Activity.computed_metrics,
+    Activity.computed_metrics, Activity.coros_activity_id,
 )
 
 
@@ -59,8 +60,13 @@ async def activity_detail(
 
     detail = ActivityDetail.model_validate(activity)
     # the COROS contract (art. 14.5): « Données fournies par COROS » (and the watch, when its data names it)
-    source = (await db.execute(select(Activity.coros_activity_id, Activity.raw_data).where(
-        Activity.id == activity_id, Activity.coros_activity_id.is_not(None)))).one_or_none()
+    # (the raw payload itself is never read here: only its source and the keys that may name the watch)
+    keys = ("source", *coros_data.DEVICE_KEYS)
+    found = None if activity.coros_activity_id is None else (await db.execute(
+        select(Activity.coros_activity_id, *(Activity.raw_data[k].as_string() for k in keys))
+        .where(Activity.id == activity_id))).one_or_none()
+    source = None if found is None else SimpleNamespace(
+        coros_activity_id=found[0], raw_data={k: v for k, v in zip(keys, found[1:], strict=True) if v is not None})
 
     # Routes worth comparing against (foot activities only), closest first: their id, name and distance (a
     # course_json weighs up to 300 KiB a route; the link needs none of it).

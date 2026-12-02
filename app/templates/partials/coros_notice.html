@@ -1,13 +1,13 @@
 {#- Before the athlete starts a COROS connection (the COROS contract, art. 9.1): what is read, what for, how long it
-    is kept, no AI, no sale, how to let it go. `coros_official`: the official connection (activities and steps only
+    is kept, no machine learning (the public pages never name AI), no sale, how to let it go. `coros_official`: the official connection (activities and steps only
     for now: connectors.coros_partner reads no night yet). Shared by Réglages, the connection page and the app's
     sign-in sheet; the same words as /aide/coros and the privacy policy. -#}
 {% set official = coros_official is defined and coros_official %}
 <div class="pf-coros-notice text-sm text-gray-500" data-coros-notice>
     <p>Ce que PaceForge lit chez COROS :</p>
-    <ul class="list-disc pl-5 space-y-0.5">
+    <ul class="list-disc pl-4 space-y-0.5">
         <li>{% if official %}tes activités (durée, distance, D+, fréquence cardiaque, tours) et tes pas du jour{% else %}tes activités (durée, distance, D+, fréquence cardiaque, tours, point de départ), ton sommeil et ses phases, tes siestes, ta VFC, ta fréquence cardiaque de nuit et du jour, tes pas{% endif %} ;</li>
-        <li>pour Santé, tes activités et ton plan, rien d’autre : ni vente, ni IA ;</li>
+        <li>pour Santé, tes activités et ton plan, rien d’autre : ni vente, ni apprentissage automatique ;</li>
         <li>gardé tant que COROS est connecté (sauvegardes : 8 semaines au plus) ;</li>
         <li>Déconnecter COROS dans Réglages supprime ces données ; supprimer ton compte efface tout.</li>
     </ul>

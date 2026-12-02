@@ -386,7 +386,7 @@ async def test_a_run_from_coros_on_the_plan_is_attributed_for_the_athlete_only(c
 
 # ── the notice before access, the support page ──────────────────────────────
 
-NOTICE = ("Ce que PaceForge lit chez COROS", "ni vente, ni IA", "gardé tant que COROS est connecté",
+NOTICE = ("Ce que PaceForge lit chez COROS", "ni vente, ni apprentissage automatique", "gardé tant que COROS est connecté",
           "8 semaines au plus", "Déconnecter COROS dans Réglages supprime ces données",
           "sans lui donner ton mot de passe")
 

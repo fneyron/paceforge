@@ -30,8 +30,8 @@ async def test_the_sitemap_lists_the_public_pages(client: AsyncClient):
     r = await client.get("/sitemap.xml")
     assert r.status_code == 200 and r.headers["content-type"].startswith("application/xml")
     base = settings.BASE_URL.rstrip("/")
-    assert r.text.count("<loc>") == 6 == len(PUBLIC_PAGES)
-    for path in ("/", "/methode", "/privacy", "/mentions-legales", "/cgu", "/developpeurs"):
+    assert r.text.count("<loc>") == 7 == len(PUBLIC_PAGES)
+    for path in ("/", "/methode", "/privacy", "/mentions-legales", "/cgu", "/developpeurs", "/aide/coros"):
         assert f"<loc>{base}{path}</loc>" in r.text
 
 

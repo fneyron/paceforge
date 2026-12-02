@@ -19,6 +19,7 @@
 {% if has_curves %}
 <section id="courbes" class="pf-health-panel pf-health-curves" aria-labelledby="h-courbes">
     <header class="pf-health-panel-heading"><h2 id="h-courbes" class="pf-health-panel-title">Courbes</h2></header>
+    {% if p.coros and p.coros.nights %}{{ coros_src.line(cls="pf-source-panel") }}{% endif %}
     <div class="pf-panel-body pf-curves">
     {% if has_sleep_detail %}
         <section id="sommeil-detail" class="pf-card pf-curve" aria-labelledby="h-sommeil-detail" data-viz-scope>
@@ -33,7 +34,6 @@
             {% endfor %}
         </section>
     {% endif %}
-    {% if p.coros and p.coros.nights %}{{ coros_src.line() }}{% endif %}
     {% if p.vfc or p.fc or p.respiration %}
         <div id="mesures-nocturnes" class="pf-health-nights" role="group" aria-label="Mesures nocturnes">
             {% for key, c in (("vfc", p.vfc), ("fc", p.fc)) if c %}

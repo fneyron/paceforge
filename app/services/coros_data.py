@@ -28,7 +28,7 @@ from __future__ import annotations
 import logging
 from datetime import datetime, timedelta, timezone
 
-from sqlalchemy import delete, exists, func, select, update
+from sqlalchemy import delete, exists, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.activity import Activity
@@ -231,9 +231,10 @@ async def uses_coros(db: AsyncSession, user_id: int, *, since_days: int = 120) -
     """What of COROS a page built from the athlete's recent data may show: its nights (rows of source COROS) and its
     sessions (a COROS id), within `since_days`."""
     since = datetime.now(timezone.utc) - timedelta(days=since_days)
-    nights = await db.scalar(select(func.count(HealthMetric.id)).where(
-        HealthMetric.user_id == user_id, HealthMetric.source == SOURCE, HealthMetric.date >= since.date()))
-    sessions = await db.scalar(select(func.count(Activity.id)).where(
-        Activity.user_id == user_id, Activity.coros_activity_id.is_not(None), Activity.start_date >= since))
+    nights_q = exists().where(HealthMetric.user_id == user_id, HealthMetric.source == SOURCE,
+                              HealthMetric.date >= since.date())
+    sessions_q = exists().where(Activity.user_id == user_id, Activity.coros_activity_id.is_not(None),
+                                Activity.start_date >= since)
+    nights, sessions = (await db.execute(select(nights_q, sessions_q))).one()  # one statement (Santé's budget)
     return {"nights": bool(nights), "sessions": bool(sessions), "any": bool(nights or sessions)}
 

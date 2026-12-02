@@ -208,7 +208,7 @@ async def test_settings_show_the_consent_and_its_withdrawal(client, db_session, 
         assert 'action="/settings/health-consent/withdraw"' in fold and "Retirer mon consentement" in fold
         assert ERASE_CONFIRM in fold  # confirmed before anything is erased
         assert "Tes sources seront déconnectées, tes téléphones dissociés et tes données de santé effacées." in fold
-        assert "Restent Strava, tes activités avec leur fréquence cardiaque, tes plans" in fold
+        assert "Restent Strava, tes activités avec leur fréquence cardiaque (sauf celles de COROS), tes plans" in fold
         assert fold.index('href="/settings/export"') < fold.index('type="submit"')  # the export first
     async with _as(client, newcomer) as c:
         page = (await c.get("/settings")).text
