@@ -1,7 +1,7 @@
 # Connecteurs officiels COROS, Garmin, Wahoo et Polar
 
 Statut au 20 novembre 2026 : **code prêt, désactivé**. Les demandes d’accès sont envoyées : COROS Partner API
-(courriel à api@coros.com, 15 nov. ; formulaire « COROS API Application » envoyé le 1er déc. au nom de Hello Stay, le propriétaire ayant accepté le « COROS API Agreement » ; COROS relit sa file une fois par mois et n’écrit qu’aux dossiers retenus. **À faire avant d’activer le connecteur** (contrat, art. 7.5, 9.5, 11.3, 14.5) : supprimer sous 24 h les données COROS d’un athlète qui se déconnecte (aujourd’hui les activités reçues sont gardées), afficher « Data provided by COROS » avec le modèle de montre là où une donnée COROS paraît, la mention « for fitness and performance purposes only » sur ce qui en est tiré, et signaler un incident de sécurité sous 24 h) ; Garmin Connect Developer Program, accès Business « Starter » (formulaire
+(courriel à api@coros.com, 15 nov. ; formulaire « COROS API Application » envoyé le 1er déc. au nom de Hello Stay, le propriétaire ayant accepté le « COROS API Agreement » ; COROS relit sa file une fois par mois et n’écrit qu’aux dossiers retenus. Contrat : **fait le 2 déc.**, pour les deux chemins COROS, la suppression des données COROS à la déconnexion (et un balayage horaire), « Données fournies par COROS » là où elles paraissent, la mention « pour la forme et la performance uniquement », l’avis avant l’accès et la page d’aide `/aide/coros` ; **reste au propriétaire** le programme de sécurité écrit, la notification d’un incident sous 24 h à privacy@ et security@coros.com, et le reste listé dans « Contrat COROS du 1er déc. 2026 ») ; Garmin Connect Developer Program, accès Business « Starter » (formulaire
 envoyé au nom de Hello Stay le 20 nov., réponse de Garmin : « Thank you for your interest, we'll be reaching out
 to you soon »). Autres demandes du 20 nov., sans code de connecteur à ce jour : Suunto Partner Program avec accès
 Cloud API (contrat signé au nom de Hello Stay, réponse sous deux semaines). Wahoo Cloud API, app de production
@@ -19,7 +19,9 @@ Un connecteur est **actif** seulement si son drapeau est à `true` **et** son cl
 `settings.polar_accesslink_ready`). Le jeton du webhook Wahoo et la clé du webhook Polar n’activent rien : sans eux,
 les pushes sont refusés (401) et seule la lecture périodique apporte les séances.
 
-## Contrat COROS du 1er déc. 2026 : état des lieux (relevé le 2 déc.)
+## Contrat COROS du 1er déc. 2026
+
+### État des lieux avant le 2 déc.
 
 Le « COROS API and Data Sharing Agreement » appelle « COROS Data » toute donnée venue de la plateforme COROS : ses
 règles valent pour les deux chemins, le lien actuel (« lien MCP COROS », `services/coros.py`) comme la connexion
@@ -55,6 +57,61 @@ politique de confidentialité et les CGU. Les écrans de connexion disaient « T
 automatiquement » sans dire ce qui est lu, combien de temps c’est gardé ni comment l’effacer. Aucune page publique
 d’aide pour COROS (pages publiques : `/`, `/methode`, `/privacy`, `/cgu`, `/mentions-legales`, `/developpeurs`).
 La personne qui suit un plan ne lit aucune donnée de santé (« Séance adaptée ce matin », jamais pourquoi).
+
+### Ce que fait le produit depuis le 2 déc. (`app/services/coros_data.py`)
+
+- **Suppression** (art. 9.5, 7.2, 23.5) : « Déconnecter » COROS (Réglages, page de connexion, écran de l’app, sur les
+  deux chemins), un avis de désautorisation poussé par COROS (`/webhook/coros`, forme supposée : un objet avec
+  `openId` et `deauthorize`, `unbind`, `revoke`… dans `type`, `event`, `eventType`, `action` ou `status`) et le
+  retrait du consentement santé suppriment dans la même requête, dès qu’aucun lien COROS ne reste : les lignes
+  `health_metrics` de source « COROS » ; les activités que seul COROS avait ; celles dont COROS a écrit les champs
+  et qu’une autre montre a seulement reliées (rien ne dit quelles valeurs cette montre aurait données : la ligne
+  part, la montre la ramène à sa prochaine lecture de la période) ; sur une ligne que Strava ou une autre montre
+  possède, l’identifiant COROS, le détail et les tours COROS, et, pour Strava, chaque colonne de mesure remise à la
+  valeur de Strava (son `raw_data`), les tours qui n’ont pas la forme de Strava retirés, les dérivés recalculés.
+  Une séance du plan faite avec une activité supprimée redevient « prévue » (le rapprochement la refait si une
+  autre source ramène la sortie, la dit « pas faite » sinon) ; cochée « Fait » à la main, elle le reste. Le résultat
+  de course rapproché d’une activité supprimée part ; les matins bas de « Adapter à ma forme » sont effacés
+  (l’option reste). Balayage horaire (`paceforge.coros_retention`, :52) : toute donnée COROS d’un athlète sans lien
+  COROS part dans l’heure (une synchro finie après la déconnexion, une requête échouée) ; un lien « à reconnecter »
+  sans rien reçu depuis 60 jours (un accès retiré chez COROS y ressemble) est oublié avec ses données. Le
+  remplacement de l’ancien lien par la connexion officielle ne supprime rien (le lien officiel continue les mêmes
+  données). Sauvegardes : 8 semaines au plus, sous les 90 jours de l’art. 7.2 ; rien n’est construit pour elles.
+- **Attribution** (art. 14.5) : une ligne « Données fournies par COROS » (« · <modèle> » seulement quand la donnée
+  nomme la montre : un champ `deviceName`, `productName`… du résumé officiel, supposé, ou le `device_name` de Strava
+  s’il commence par COROS ; le lien MCP n’en donne aucun) sous la date d’une activité COROS, sous l’en-tête
+  d’Activités, sous les cadrans de Santé et dans ses courbes de nuit, sur Coaching sous la ligne « récupération basse »
+  et sous une sortie COROS rattachée à une séance. Aucune autre source n’a d’attribution : rien n’est plus visible
+  qu’elle.
+- **Pour la forme seulement** (art. 7.5, 19.2 f) : « Pour la forme et la performance uniquement : ce n’est pas un
+  avis médical. », une fois par écran qui lit quelque chose des données COROS (Santé en bas, Activités sous « FC en
+  footing », Coaching sous la ligne de récupération), et dans la politique de confidentialité.
+- **Avis avant l’accès** (art. 9.1) : `partials/coros_notice.html` sur Réglages, la page de connexion, le bloc
+  officiel et la feuille de connexion de l’app : ce qui est lu, pour quoi, ni vente ni IA, combien de temps,
+  comment déconnecter et effacer, sans mot de passe COROS.
+- **Page d’aide** : `/aide/coros` (pied de page public, sitemap) : connecter, ce qui est lu, déconnecter et effacer,
+  contact@paceforge.fr. Elle ne parle pas de la connexion officielle tant qu’elle est éteinte.
+
+### Ce qui reste hors du code (au propriétaire)
+
+- Art. 11.1, 11.2, annexe B : un programme de sécurité écrit (non rédigé ici, à la demande).
+- Art. 11.3, 4.5 : notifier COROS (privacy@coros.com, security@coros.com) sous 24 h de tout incident touchant des
+  données COROS ou d’une fuite des identifiants d’API ; 11.4 : enquête et compte rendu.
+- Art. 12 : les sous-traitants qui reçoivent des données COROS (OVH, hébergement et sauvegardes) liés par écrit à des
+  obligations au moins aussi protectrices ; 12.3 : les nommer si COROS le demande.
+- Art. 13 : audit et pièces sur demande ; 23.5 d : certifier la suppression sur demande.
+- Art. 14.2, 14.3 : charte de marque COROS (aucun logo utilisé), aucune annonce publique sans accord écrit ;
+  14.5 : adopter sous 30 jours un modèle d’attribution que COROS fournirait.
+- Art. 8.6 : le lien MCP lit le serveur MCP public de COROS, avec l’autorisation de l’athlète ; à confirmer avec
+  COROS qu’il compte parmi les « approved methods » jusqu’à l’ouverture de la connexion officielle.
+- Art. 8.12 : la personne qui suit un plan voit le nom, la durée et la distance des sorties de l’athlète (jamais
+  une donnée de santé) ; si ces sorties viennent de COROS, c’est une donnée COROS montrée à un autre utilisateur, à
+  faire valider par COROS comme fonction collaborative ou à masquer.
+- Art. 23.5 c : si le contrat prend fin, supprimer les données COROS sous 30 jours (déconnecter tous les liens
+  COROS suffit : le balayage horaire efface le reste).
+- L’app iPhone (`mobile/src/DevicesScreen.tsx`) confirme encore « Les mesures déjà reçues restent dans ton compte. »
+  avant « Déconnecter COROS » : à corriger dans la prochaine version de l’app ; d’ici là la carte COROS de l’app dit
+  « Déconnecter supprime tes données COROS de PaceForge. » (texte envoyé par le serveur).
 
 ## Architecture
 
@@ -303,7 +360,8 @@ retrouvé (même sport, départ à 3 min, distance à 15 %) et rattaché.
 
 `*_ENABLED=false` (ou retirer le secret) puis redéployer : routes en 404, plus de planification, plus de lignes dans
 la politique, blocs masqués. Les liens officiels restent en base, inertes ; ils sont supprimés (avec désinscription
-chez le fournisseur, au mieux) à la suppression du compte ou au retrait du consentement. Les données reçues restent.
+chez le fournisseur, au mieux) à la suppression du compte ou au retrait du consentement. Les données reçues restent,
+sauf celles de COROS : sans lien COROS, le balayage horaire les supprime.
 Les anciens liens n’ont jamais été touchés par le code et fonctionnent toujours ; un athlète passé à l’officiel
 reconnecte l’ancien lien dans Réglages. Pour effacer complètement : vider `official_connections` (la migration
 descendante supprime la table). La descente de `l3a4b5c6d7e8` supprime les séances que seuls Wahoo ou Polar avaient
@@ -318,7 +376,8 @@ Affiché dans « Qui reçoit quoi » de `/privacy` **seulement** quand le connec
   page de COROS. COROS envoie ensuite à PaceForge le résumé de chaque séance quelques minutes après la
   synchronisation de ta montre, et PaceForge y lit le fichier de la séance (tours, fréquence cardiaque, dénivelé) ;
   avec ton consentement aux données de santé, il lit aussi tes pas et tes calories du jour. Les serveurs de COROS
-  sont hors UE pour les comptes Monde (États-Unis) et Chine. « Déconnecter » retire l’accès de PaceForge chez COROS.
+  sont hors UE pour les comptes Monde (États-Unis) et Chine. « Déconnecter » retire l’accès de PaceForge chez COROS
+  et supprime tes données COROS de PaceForge.
 - **Garmin** (Garmin Ltd. et ses filiales, États-Unis, hors UE), si tu relies Garmin par sa connexion officielle :
   tu autorises PaceForge sur la page de Garmin, sans lui donner ton mot de passe, et tu y choisis ce que tu
   partages. Garmin envoie ensuite à PaceForge tes activités (résumé, tours, fréquence cardiaque) et, avec ton
