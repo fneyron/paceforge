@@ -94,3 +94,25 @@ async def _run() -> dict:
             await asyncio.sleep(2)  # spread the load on COROS
     logger.info("COROS sync round: %d synced, %d failed, %d due", synced, failed, len(ids))
     return {"synced": synced, "failed": failed}
+
+
+@celery_app.task(name="paceforge.coros_retention", ignore_result=True)
+def coros_retention() -> dict:
+    """Hourly (beat): the COROS contract's safety net (services.coros_data.sweep): COROS data of an athlete without a
+    COROS link goes within the hour (art. 9.5 asks 24 h), a link left « à reconnecter » for 60 days with its data."""
+    try:
+        return asyncio.run(_retention())
+    except Exception:
+        logger.exception("COROS retention sweep failed")
+        return {"erased": 0, "error": "failed"}
+
+
+async def _retention() -> dict:
+    from app.database import get_task_session
+    from app.services.coros_data import sweep
+
+    async with get_task_session() as db:
+        out = await sweep(db)
+    if out["erased"]:
+        logger.info("COROS retention sweep: %s", out)
+    return out

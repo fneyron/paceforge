@@ -151,10 +151,16 @@ async def disconnect(provider: str, request: Request, next: str = Form(""), user
     conn = await base.connection_for(db, user.id, provider)
     if conn is not None:
         await base.disconnect(db, conn)
-        await db.commit()
+    ok = f"{NAMES[provider]} déconnecté. Les données déjà reçues restent."
+    if provider == "coros":  # the COROS contract (art. 9.5): its data goes with the link (services.coros_data)
+        from app.services import coros_data
+
+        await coros_data.erase(db, user.id)
+        ok = "COROS déconnecté. Tes données COROS sont supprimées de PaceForge."
+    await db.commit()
     target = (f"/connections/{provider}" if next == "devices" and provider in base.LEGACY
               else _settings_anchor(provider))
-    return _back(request, provider, target, ok=f"{NAMES[provider]} déconnecté. Les données déjà reçues restent.")
+    return _back(request, provider, target, ok=ok)
 
 
 # ── pushes ──────────────────────────────────────────────────────────────────

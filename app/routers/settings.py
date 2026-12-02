@@ -377,6 +377,9 @@ async def withdraw_health_consent(
     await db.execute(delete(OfficialConnection).where(OfficialConnection.user_id == user_id,
                                                       OfficialConnection.provider.in_(HEALTH_PROVIDERS)))
     await health_consent.erase_health_data(db, user_id)
+    from app.services import coros_data  # COROS let go: its activities go too (the COROS contract, art. 9.5)
+
+    await coros_data.erase(db, user_id)
     await db.commit()
     request.session["health_ok"] = "Consentement retiré\u00a0: tes sources sont déconnectées et tes données de santé effacées."
     if not had_consented:  # « Refuser et effacer »: nothing to withdraw

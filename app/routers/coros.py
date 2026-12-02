@@ -17,7 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.crypto import decrypt_secret, encrypt_secret
 from app.dependencies import get_current_user, get_db
 from app.models.user import User
-from app.services import coros, health_consent
+from app.services import coros, coros_data, health_consent
 from app.services.app_return import app_return, is_app_return, with_result
 
 logger = logging.getLogger(__name__)
@@ -27,6 +27,7 @@ router = APIRouter(tags=["coros"])
 _SETTINGS = "/settings#coros"
 _PENDING = "coros_oauth"
 _PENDING_TTL_S = 10 * 60  # a connect not completed within it starts again
+DISCONNECTED = "COROS déconnecté. Tes données COROS sont supprimées de PaceForge."
 
 
 def _back(request: Request, error: str | None = None, ok: str | None = None,
@@ -151,4 +152,7 @@ async def coros_disconnect(
     conn = await coros.connection_for(db, user.id)
     if conn:
         await coros.disconnect(db, conn)
-    return _back(request, ok="COROS déconnecté. Les données déjà reçues restent.")
+    # the COROS contract (art. 9.5): its data goes with the link, in this request (coros_data.sweep is the safety net)
+    await coros_data.erase(db, user.id)
+    await db.commit()
+    return _back(request, ok=DISCONNECTED)
