@@ -80,7 +80,7 @@ La personne qui suit un plan ne lit aucune donnée de santé (« Séance adapté
 - **Attribution** (art. 14.5) : une ligne « Données fournies par COROS » (« · <modèle> » seulement quand la donnée
   nomme la montre : un champ `deviceName`, `productName`… du résumé officiel, supposé, ou le `device_name` de Strava
   s’il commence par COROS ; le lien MCP n’en donne aucun) sous la date d’une activité COROS, sous l’en-tête
-  d’Activités, sous les cadrans de Santé et dans ses courbes de nuit, sur Coaching sous la ligne « récupération basse »
+  d’Activités, sous les cadrans de Santé (au-dessus de toutes ses cartes, une fois), sur Coaching sous la ligne « récupération basse »
   et sous une sortie COROS rattachée à une séance. Aucune autre source n’a d’attribution : rien n’est plus visible
   qu’elle.
 - **Pour la forme seulement** (art. 7.5, 19.2 f) : « Pour la forme et la performance uniquement : ce n’est pas un
