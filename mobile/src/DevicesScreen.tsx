@@ -31,9 +31,12 @@ const imported: Record<Provider, string> = { coros: 'Activités, sommeil, VFC et
 const isProvider = (detail: DeviceDetail): detail is Provider => providers.includes(detail as Provider);
 const when = (iso: string) => new Date(iso).toLocaleString('fr-FR');
 
-/** Every connection's screen has the same two actions (owner, 2026-10-17); a disconnection is confirmed. */
+/** Every connection's screen has the same two actions (owner, 2026-10-17); a disconnection is confirmed.
+ *  COROS alone loses its data when it is disconnected (its contract, owner 2026-12-01): the question says so. */
 function confirmDisconnect(name: string, go: () => void) {
-  Alert.alert(`Déconnecter ${name} ?`, 'Les mesures déjà reçues restent dans ton compte.', [
+  const after = name === providerNames.coros ? 'Tes données COROS seront supprimées de PaceForge.'
+    : 'Les mesures déjà reçues restent dans ton compte.';
+  Alert.alert(`Déconnecter ${name} ?`, after, [
     { text: 'Annuler', style: 'cancel' }, { text: 'Déconnecter', style: 'destructive', onPress: go }]);
 }
 
