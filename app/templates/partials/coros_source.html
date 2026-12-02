@@ -1,0 +1,9 @@
+{#- The COROS contract (services/coros_data.py): where data that came from COROS shows, one quiet line says so (art.
+    14.5, the watch's model only when the data names it), and a screen that reads something from it says once that
+    it is for fitness and performance only (art. 7.5). -#}
+{% macro line(model=none, cls="") -%}
+<p class="pf-source text-xs text-gray-500 {{ cls }}" data-source="coros">Données fournies par COROS{% if model %} · {{ model }}{% endif %}</p>
+{%- endmacro %}
+{% macro fitness_only(cls="") -%}
+<p class="pf-fitness-only text-xs text-gray-500 {{ cls }}">Pour la forme et la performance uniquement : ce n’est pas un avis médical.</p>
+{%- endmacro %}

@@ -1,5 +1,6 @@
 {% import "partials/_viz.html" as viz %}
-{% set p = page %}{% set s = p.sleep %}
+{% import "partials/coros_source.html" as coros_src %}
+{% set p = page %}{% set s = p.sleep %}{% set from_coros = p.coros and p.coros.any %}
 <div class="pf-dials">
     {% for d in p.dials %}{{ viz.viz_ring(d, show_note=d.key != "recup" or d.reason) }}{% endfor %}
 </div>
@@ -7,6 +8,7 @@
     the curves, an older bilan's date in the heading (« Dernier bilan ») -#}
 {% if p.state and p.state.text %}<p class="pf-state-text">{{ p.state.text }}</p>{% endif %}
 {% if not p.state %}<p class="pf-state-line">{{ p.line }}</p>{% endif %}
+{% if from_coros %}{{ coros_src.line(cls="pf-source-dials") }}{% endif %}
 {% set has_sleep_detail = s and s.state not in ("never", "old") %}
 {% set has_curves = has_sleep_detail or p.vfc or p.fc or p.respiration %}
 
@@ -31,6 +33,7 @@
             {% endfor %}
         </section>
     {% endif %}
+    {% if p.coros and p.coros.nights %}{{ coros_src.line() }}{% endif %}
     {% if p.vfc or p.fc or p.respiration %}
         <div id="mesures-nocturnes" class="pf-health-nights" role="group" aria-label="Mesures nocturnes">
             {% for key, c in (("vfc", p.vfc), ("fc", p.fc)) if c %}
@@ -141,6 +144,7 @@
 {% endif %}
 </div>
 {% if p.trends %}{% include "partials/sante_trends.html" %}{% endif %}
+{% if from_coros %}{{ coros_src.fitness_only("pf-fitness-foot") }}{% endif %}
 <div class="pf-folds">
     {% include "partials/sante_explanations.html" %}
 </div>

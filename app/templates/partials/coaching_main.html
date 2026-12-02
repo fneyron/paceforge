@@ -18,6 +18,7 @@
     Every interactive element has an id: htmx puts the focus back on it after the swap. -#}
 {% import "partials/_viz.html" as vz %}
 {% from "partials/_icons.html" import icon %}
+{% import "partials/coros_source.html" as coros_src %}{% set coros_said = namespace(done=false) %}
 {% set base = scope.base %}{% set wq = "&w=" ~ p.cal.anchor %}
 {% set swap = 'hx-target="#coach-main" hx-swap="outerHTML"' %}
 {% set check %}<svg class="pf-coach-check" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>{% endset %}
@@ -182,6 +183,11 @@
                 {#- at most one line about what changed for this session (the form: why to the athlete, with the way to
                     Santé; to a follower only « adaptée ») -#}
                 {% if s.change %}<p class="pf-coach-formline{% if s.change.quiet %} is-quiet{% endif %}">{% if s.change.href %}<a href="{{ s.change.href }}">{{ s.change.text }}</a>{% else %}{{ s.change.text }}{% endif %}</p>{% endif %}
+                {#- the COROS contract: a recovery read from COROS nights says where it comes from, and once that it
+                    is not medical advice (the athlete's page only) -#}
+                {% if coros and coros.nights and not scope.coach and ((s.form and s.change and s.change.href) or s.suggest) and not coros_said.done %}{% set coros_said.done = true %}
+                {{ coros_src.line() }}{{ coros_src.fitness_only() }}
+                {% endif %}
                 {% if s.suggest %}
                 <form class="pf-coach-suggest" method="post" action="{{ base }}/sessions/{{ s.id }}/lighten" hx-post="{{ base }}/sessions/{{ s.id }}/lighten" {{ swap|safe }}>
                     {{ keep() }}
@@ -194,6 +200,7 @@
                 {% if s.activity %}
                 {% if s.activity.href %}<a class="pf-coach-activity" href="{{ s.activity.href }}"><span><b>{{ s.activity.name }}</b><small>{{ s.activity.line }}</small></span>{{ icon("chev-r", "pf-chev") }}</a>
                 {% else %}<p class="pf-coach-activity"><span><b>{{ s.activity.name }}</b><small>{{ s.activity.line }}</small></span></p>{% endif %}
+                {% if coros and s.activity.id in coros.runs %}{{ coros_src.line() }}{% endif %}
                 {% if s.misfit %}<p class="pf-coach-s-guide pf-coach-misfit">{{ s.misfit }}</p>{% endif %}
                 {% elif s.done_manual %}
                 {% if scope.coach %}<p class="pf-coach-s-guide">Cochée sans montre · {{ s.done_manual }}</p>

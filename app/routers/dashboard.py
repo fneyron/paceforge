@@ -13,6 +13,7 @@ from app.features import cycling_enabled
 from app.models.activity import Activity
 from app.models.user import User
 from app.schemas.activity import ActivitySummary
+from app.services import coros_data
 from app.services import sante_training as st
 from app.services import strava_state
 from app.services.activity_dedupe import SPORT_GROUPS, find_duplicate_ids, is_false_start
@@ -130,7 +131,8 @@ async def activities_page(
     if recent is not None:
         return templates.TemplateResponse(request, "activities.html", context={
             "user": user, "recent": recent, "weeks": [], "has_more": False,
-            "page": 1, "sport": None, "filters": FILTERS, "training": None, "spikes": set()})
+            "page": 1, "sport": None, "filters": FILTERS, "training": None, "spikes": set(),
+            "coros": await coros_data.uses_coros(db, user.id, since_days=40)})
 
     sessions = None
     if page == 1:
@@ -155,6 +157,8 @@ async def activities_page(
             "filters": FILTERS,
             "training": training,
             "spikes": spikes,
+            # the COROS contract: « Données fournies par COROS » when a session of the list came from it
+            "coros": await coros_data.uses_coros(db, user.id, since_days=36500),
         },
     )
 
