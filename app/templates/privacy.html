@@ -9,7 +9,7 @@
 <main id="main-content" tabindex="-1" class="pf-legal">
     {% include "partials/legal_back.html" %}
     <h1>Politique de confidentialité</h1>
-    <p class="pf-legal-date">Mise à jour le 15 novembre 2026</p>
+    <p class="pf-legal-date">Mise à jour le 2 décembre 2026</p>
 
     <section aria-labelledby="qui">
         <h2 id="qui">Qui est responsable</h2>
@@ -38,7 +38,13 @@
                     <th scope="row">Activités importées de Strava, COROS{% if 'wahoo' in official_active %}, Wahoo{% endif %}{% if 'polar' in official_active %}, Polar{% endif %} ou Garmin</th>
                     <td data-label="Données">Date, distance, durée, dénivelé, vitesse, fréquence cardiaque, cadence, tracé&#8239;; profil Strava (nom, photo)&#8239;; accès à ces services, chiffrés</td>
                     <td data-label="Base légale">Contrat</td>
-                    <td data-label="Durée">Tant que ton compte existe. Déconnecter un service garde les activités reçues.</td>
+                    <td data-label="Durée">Tant que ton compte existe. Déconnecter un service garde les activités reçues, sauf COROS&nbsp;: voir ci-dessous.</td>
+                </tr>
+                <tr>
+                    <th scope="row">Données COROS (activités, sommeil, VFC, fréquence cardiaque, pas)</th>
+                    <td data-label="Données">Ce que ta montre COROS envoie, lu chez COROS avec ton autorisation (jamais ton mot de passe COROS)&nbsp;; elles servent à Santé, à tes activités et à ton plan, rien d’autre&nbsp;: ni vente, ni IA, ni partage</td>
+                    <td data-label="Base légale">Contrat&nbsp;; pour les données de santé, ton consentement explicite</td>
+                    <td data-label="Durée">Tant que COROS est connecté. Déconnecter COROS les supprime aussitôt&nbsp;; un accès retiré chez COROS, 60&nbsp;jours après la dernière réception. Une sortie que Strava a aussi envoyée reste, sans ce que COROS y avait ajouté.</td>
                 </tr>
                 <tr>
                     <th scope="row">Profil sportif (Réglages)</th>
@@ -85,12 +91,12 @@
         <p>Les réponses au «&nbsp;Ressenti du jour&nbsp;» notées jusqu’au 31&nbsp;octobre&nbsp;2026, fonction retirée depuis, restent enregistrées jusqu’au retrait de ton consentement ou la suppression de ton compte, sans être affichées ni utilisées&nbsp;; elles figurent dans «&nbsp;Télécharger mes données&nbsp;».</p>
         <p>Sur ton téléphone, l’application PaceForge lit les catégories que tu autorises dans Apple Santé ou Health Connect et les envoie en HTTPS à ton compte, aussi en arrière-plan. Les points cardiaques bruts ne sont pas conservés, seulement des résumés par jour et par nuit. Le détail&nbsp;: <a href="/mobile/privacy">données de l’application</a>.</p>
         <p>Une clé d’API ne lit tes données de santé que si tu l’as créée avec «&nbsp;Inclure mes données de santé&nbsp;», et tant que ton consentement est donné&nbsp;: le retirer retire cet accès à toutes tes clés.</p>
-        <p>PaceForge n’est pas un dispositif médical et ne pose aucun diagnostic.</p>
+        <p>PaceForge n’est pas un dispositif médical et ne pose aucun diagnostic. Ce qu’il tire de tes données est pour la forme et la performance uniquement&nbsp;: ce n’est pas un avis médical. Les montres COROS ne sont pas des dispositifs médicaux.</p>
     </section>
 
     <section aria-labelledby="effacement">
         <h2 id="effacement">Suppression et sauvegardes</h2>
-        <p>Tu peux supprimer ton compte à tout moment depuis Réglages. Tout ce qu’il contient est effacé aussitôt de la base de données. Les sauvegardes, quotidiennes, sont gardées 8 semaines au plus&nbsp;: tes données en disparaissent au plus tard 8 semaines après.</p>
+        <p>Tu peux supprimer ton compte à tout moment depuis Réglages. Tout ce qu’il contient est effacé aussitôt de la base de données. Les sauvegardes, quotidiennes, sont gardées 8 semaines au plus&nbsp;: tes données en disparaissent au plus tard 8 semaines après. Il en va de même des données COROS supprimées en déconnectant COROS (<a href="/aide/coros">aide COROS</a>).</p>
         <p>Une session de connexion se ferme après 30 jours sans visite, et au plus tard après 90 jours. L’accès d’un téléphone associé expire 180 jours après son dernier envoi, et tu peux le révoquer avant dans Réglages.</p>
         <p>Une clé d’API donne accès en lecture, sans limite de durée, à tout ce qu’elle couvre (plans, temps de passage, activités, et santé si tu l’as choisi)&nbsp;: garde-la secrète et révoque-la dans Réglages si elle a circulé. Un nouveau mot de passe révoque toutes tes clés. Seule son empreinte est conservée&nbsp;: PaceForge ne peut pas te la réafficher.</p>
     </section>
@@ -100,7 +106,7 @@
         <ul>
             <li><strong>OVH SAS</strong> (France)&nbsp;: héberge le serveur, la base de données et les sauvegardes à Gravelines, en France, et envoie les e-mails du compte.</li>
             <li><strong>Strava</strong> (États-Unis, hors UE), si tu le relies&nbsp;: tes activités y sont déjà, sous la politique de Strava. PaceForge y demande un accès en lecture seule et n’y envoie que ses demandes de lecture, et sa révocation quand tu te déconnectes. Ta photo de profil s’affiche depuis Strava.</li>
-            <li><strong>COROS</strong>, si tu le relies&nbsp;: le même principe, sur le serveur de ton compte COROS&nbsp;: Europe, Monde (États-Unis) ou Chine&#8239;; ces deux derniers hors UE.</li>
+            <li><strong>COROS</strong> (COROS Wearables Inc.), si tu le relies&nbsp;: le même principe, sur le serveur de ton compte COROS&nbsp;: Europe, Monde (États-Unis) ou Chine&#8239;; ces deux derniers hors UE. PaceForge ne lui envoie que ses demandes de lecture, et sa révocation quand tu te déconnectes.</li>
             <li><strong>Garmin</strong> (hors UE), si tu le relies&nbsp;: ton e-mail et ton mot de passe Garmin partent une fois chez Garmin pour ouvrir l’accès, sans être conservés&#8239;; ensuite, seulement des demandes de lecture.</li>
             {% include "partials/official_privacy.html" %}
             {% include "partials/agenda_privacy.html" %}

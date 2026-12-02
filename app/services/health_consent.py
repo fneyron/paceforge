@@ -30,8 +30,10 @@ TITLE = "Tes données de santé"
 # (mobile.Daily), the lactate tests
 DATA = ("sommeil et ses phases, siestes, VFC, fréquence cardiaque de nuit et du jour, respiration, pas, calories, "
         "minutes d’exercice, stress et altitude (Garmin), poids, masse grasse et tests de lactate")
-# what a withdrawal keeps (settings.withdraw_health_consent erases the health data only)
-KEPT = (f"Strava, tes activités avec leur fréquence cardiaque, tes plans, le poids et la FC{NBSP}max saisis dans "
+# what a withdrawal keeps (settings.withdraw_health_consent erases the health data, and COROS's activities with its
+# link: the COROS contract, services/coros_data); keeping less after a withdrawal needs no new consent
+KEPT = (f"Strava, tes activités avec leur fréquence cardiaque (sauf celles de COROS), tes plans, le poids et la "
+        f"FC{NBSP}max saisis dans "
         "Réglages")
 TEXT = (
     f"PaceForge enregistre les données de santé de tes sources et de tes saisies{NBSP}: {DATA}.",
