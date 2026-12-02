@@ -103,8 +103,9 @@ async def erase(db: AsyncSession, user_id: int, *, force: bool = False) -> dict 
     (unless `force`: the caller lets that link go in the same transaction). Flushes, never commits."""
     if not force and await linked(db, user_id):
         return None
-    health = (await db.execute(delete(HealthMetric).where(
-        HealthMetric.user_id == user_id, HealthMetric.source == SOURCE))).rowcount or 0
+    result = await db.execute(delete(HealthMetric).where(
+        HealthMetric.user_id == user_id, HealthMetric.source == SOURCE))
+    health = getattr(result, "rowcount", 0) or 0
     rows = (await db.execute(select(Activity).where(
         Activity.user_id == user_id, Activity.coros_activity_id.is_not(None)))).scalars().all()
     gone, stripped = [], 0
@@ -164,11 +165,11 @@ async def stale_links(db: AsyncSession, now: datetime) -> set[int]:
     for c in (await db.execute(select(CorosConnection).where(CorosConnection.needs_reauth.is_(True)))).scalars():
         if (_aware(c.last_sync_at) or _aware(c.connected_at) or now) < limit:
             out.add(c.user_id)
-    for c in (await db.execute(select(OfficialConnection).where(
+    for o in (await db.execute(select(OfficialConnection).where(
             OfficialConnection.provider == PROVIDER, OfficialConnection.status != "active"))).scalars():
-        stamps = [t for t in (_aware(c.last_push_at), _aware(c.last_sync_at)) if t is not None]
-        if (max(stamps) if stamps else _aware(c.created_at) or now) < limit:
-            out.add(c.user_id)
+        stamps = [t for t in (_aware(o.last_push_at), _aware(o.last_sync_at)) if t is not None]
+        if (max(stamps) if stamps else _aware(o.created_at) or now) < limit:
+            out.add(o.user_id)
     return out
 
 
