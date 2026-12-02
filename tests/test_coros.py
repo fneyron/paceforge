@@ -1216,9 +1216,9 @@ async def test_settings_block_manual_sync_and_disconnect(as_user: AsyncClient, d
     assert (await db_session.execute(select(CorosConnection))).scalar_one_or_none() is None
     assert fake.revoked and fake.revoked[0]["token_type_hint"] == "refresh_token"  # tried, even if refused
     n2 = (await db_session.execute(select(func.count(HealthMetric.id)).where(HealthMetric.user_id == test_user.id))).scalar()
-    assert n == n2 > 0  # imported data stays
+    assert n > 0 and n2 == 0  # the COROS contract (art. 9.5): its data goes with the link (services.coros_data)
     page = (await as_user.get("/settings")).text
-    assert "COROS déconnecté" in page and "Connecter COROS" in page
+    assert "COROS déconnecté. Tes données COROS sont supprimées de PaceForge." in page and "Connecter COROS" in page
 
 
 async def test_link_made_before_the_daily_values_backfills_them(db_session: AsyncSession, test_user: User,

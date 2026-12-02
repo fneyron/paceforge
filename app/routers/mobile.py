@@ -427,6 +427,7 @@ async def oauth_confirm(request: Request, provider: SheetProvider, user: User = 
     start = ("/auth/strava?next=app" if provider == "strava" else
              f"/connect/{provider}?next=app" if _official_sheet(provider, user) else "/coros/connect?next=app")
     return page(request, mode="oauth-confirm", user=user, name=PROVIDERS[provider], start=start,
+                coros_official=provider == "coros" and _official_sheet(provider, user),
                 cancel=with_result(app_return(provider), "cancelled"), **(health_consent.texts() if ask else {}))
 
 

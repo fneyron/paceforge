@@ -15,6 +15,7 @@
             {% if provider == 'garmin' %}
                 {% include "partials/garmin_login.html" %}
             {% else %}
+                {% if provider == 'coros' %}{% set coros_official = w.official %}{% include "partials/coros_notice.html" %}{% endif %}
                 <p class="text-sm text-gray-500">{% if provider == 'strava' and not w.shared_ready and not w.own_app %}La connexion directe sera disponible prochainement. La configuration personnelle reste accessible ci-dessous.{% else %}Autorise PaceForge sur la page {{ name }} qui s’ouvre ensuite.{% endif %}</p>
                 <a class="pf-btn pf-btn-primary pf-btn-block" href="{{ '/coros/connect?next=devices' if provider == 'coros' else '/auth/strava?next=devices' }}">{% if provider == 'strava' and not w.shared_ready and not w.own_app %}Configurer Strava{% else %}{{ 'Reconnecter' if w.needs_reauth else 'Continuer avec' }} {{ name }}{% endif %}</a>
             {% endif %}
