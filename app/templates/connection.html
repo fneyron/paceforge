@@ -36,7 +36,8 @@
                     {% set key = provider %}{% include "partials/watch_sync.html" %}
                 {% endif %}
                 {% if w.connected %}
-                <form method="post" action="{{ '/connect/' ~ provider ~ '/disconnect' if w.official else '/settings/' ~ provider ~ '/disconnect' }}" onsubmit="return confirm('Déconnecter {{ name }} ? Tes données déjà importées seront conservées.')">
+                {% if provider == 'coros' %}<p class="text-sm text-gray-500">Déconnecter supprime tes données COROS de PaceForge.</p>{% endif %}
+                <form method="post" action="{{ '/connect/' ~ provider ~ '/disconnect' if w.official else '/settings/' ~ provider ~ '/disconnect' }}" onsubmit="return confirm('{{ 'Déconnecter COROS ? Tes données COROS seront supprimées de PaceForge.' if provider == 'coros' else 'Déconnecter ' ~ name ~ ' ? Tes données déjà importées seront conservées.' }}')">
                     <input type="hidden" name="next" value="devices"><button class="pf-btn pf-btn-secondary" type="submit">Déconnecter {{ name }}</button>
                 </form>
                 {% endif %}
