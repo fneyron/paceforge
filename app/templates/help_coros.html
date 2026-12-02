@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+
+{% block meta_title %}Aide COROS · PaceForge{% endblock meta_title %}
+{% block title %}{{ self.meta_title() }}{% endblock title %}
+{% block meta_description %}Connecter ta montre COROS à PaceForge, ce qui est lu, comment déconnecter et effacer, et où demander de l’aide.{% endblock meta_description %}
+
+{#- The support page the COROS application asks for (« a Login Portal and Support Page »): only what works today,
+    the COROS link from Réglages or the app; the official connection is not said before it is switched on. -#}
+{% block content_public %}
+{% include "partials/public_header.html" %}
+<main id="main-content" tabindex="-1" class="pf-legal">
+    {% include "partials/legal_back.html" %}
+    <h1>COROS et PaceForge</h1>
+
+    <section aria-labelledby="connecter">
+        <h2 id="connecter">Connecter ta montre</h2>
+        <ol>
+            <li><a href="/settings#coros">Connecte-toi à PaceForge</a> (ou crée ton compte), puis ouvre Réglages › COROS ; dans l’app : Connexions › COROS.</li>
+            <li>Touche « Connecter COROS » et autorise PaceForge sur la page de COROS.</li>
+            <li>Tes 60 derniers jours arrivent en une minute environ, puis tes nouvelles données plusieurs fois par jour.</li>
+        </ol>
+        <p>Une page d’erreur chez COROS après ta connexion ? Ton compte est sur un autre serveur : choisis Europe, Monde ou Chine sous le bouton.</p>
+    </section>
+
+    <section aria-labelledby="lu">
+        <h2 id="lu">Ce qui est lu</h2>
+        {% include "partials/coros_notice.html" %}
+    </section>
+
+    <section aria-labelledby="effacer">
+        <h2 id="effacer">Déconnecter et effacer</h2>
+        <p>Réglages › COROS › Déconnecter : tes données COROS sont supprimées de PaceForge aussitôt. Une sortie que Strava a aussi envoyée reste, sans ce que COROS y avait ajouté.</p>
+        <p>Si tu retires l’accès depuis ton compte COROS, PaceForge ne reçoit plus rien et efface tes données COROS 60 jours après la dernière réception, ou dès que tu cliques sur Déconnecter.</p>
+        <p>Supprimer ton compte PaceForge efface tout. Les sauvegardes sont gardées 8 semaines au plus.</p>
+    </section>
+
+    <section aria-labelledby="aide">
+        <h2 id="aide">Besoin d’aide</h2>
+        <p>Écris à <a href="mailto:contact@paceforge.fr">contact@paceforge.fr</a> avec l’e-mail de ton compte PaceForge et ce que tu vois.</p>
+        <p>Pour la forme et la performance uniquement : ce n’est pas un avis médical. PaceForge et les montres COROS ne sont pas des dispositifs médicaux.</p>
+    </section>
+</main>
+{% include "partials/public_footer.html" %}
+{% endblock content_public %}
