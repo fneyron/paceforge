@@ -23,8 +23,9 @@
     {% if oc.last_error %}<p class="text-xs text-gray-600">Dernière synchro échouée : {{ oc.last_error }}</p>{% endif %}
     {% endif %}
     {% if oc.connected %}
+    {% if oc.provider == 'coros' %}<p class="text-xs text-gray-500">Déconnecter supprime tes données COROS de PaceForge.</p>{% endif %}
     <form method="post" action="/connect/{{ oc.provider }}/disconnect"
-          onsubmit="event.preventDefault(); var f = this; var msg = 'Déconnecter {{ oc.name }} ? Les données déjà reçues restent.'; if (window.pfConfirm) { pfConfirm(msg, function () { f.submit(); }, 'Déconnecter'); } else if (confirm(msg)) { f.submit(); }">
+          onsubmit="event.preventDefault(); var f = this; var msg = '{% if oc.provider == 'coros' %}Déconnecter COROS ? Tes données COROS seront supprimées de PaceForge.{% else %}Déconnecter {{ oc.name }} ? Les données déjà reçues restent.{% endif %}'; if (window.pfConfirm) { pfConfirm(msg, function () { f.submit(); }, 'Déconnecter'); } else if (confirm(msg)) { f.submit(); }">
         <button type="submit" class="pf-btn pf-btn-secondary pf-btn-sm hover:!text-danger">Déconnecter</button>
     </form>
     {% endif %}

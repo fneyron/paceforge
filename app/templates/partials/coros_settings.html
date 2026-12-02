@@ -22,15 +22,16 @@
     {% else %}
     {% if coros.needs_reauth %}
     <div class="space-y-2.5">
-        <p class="text-xs text-gray-600">{{ coros.last_error or "La connexion à COROS a expiré : reconnecte-toi." }} Les données déjà reçues restent.</p>
+        <p class="text-xs text-gray-600">{{ coros.last_error or "La connexion à COROS a expiré : reconnecte-toi." }} Sans reconnexion sous 60 jours, tes données COROS sont supprimées.</p>
         <a href="/coros/connect" class="pf-btn pf-btn-primary pf-btn-sm">Reconnecter</a>
     </div>
     {% else %}
     {% set w = coros %}{% set key = "coros" %}{% include "partials/watch_sync.html" %}
     {% endif %}
     <div class="flex flex-wrap items-center justify-between gap-2">
+        <p class="text-xs text-gray-500">Déconnecter supprime tes données COROS de PaceForge.</p>
         <form method="post" action="/settings/coros/disconnect"
-              onsubmit="event.preventDefault(); var f = this; var msg = 'Déconnecter COROS ? Les données déjà reçues restent.'; if (window.pfConfirm) { pfConfirm(msg, function () { f.submit(); }, 'Déconnecter'); } else if (confirm(msg)) { f.submit(); }">
+              onsubmit="event.preventDefault(); var f = this; var msg = 'Déconnecter COROS ? Tes données COROS seront supprimées de PaceForge.'; if (window.pfConfirm) { pfConfirm(msg, function () { f.submit(); }, 'Déconnecter'); } else if (confirm(msg)) { f.submit(); }">
             <button type="submit" class="pf-btn pf-btn-secondary pf-btn-sm hover:!text-danger">Déconnecter</button>
         </form>
     </div>
