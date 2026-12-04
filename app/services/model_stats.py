@@ -143,11 +143,15 @@ def _transjeju(val: dict) -> dict | None:
 
 def _bands(ds: dict) -> list[dict]:
     """The corpus by the validation's distance bands, in order, with bar widths (the widest band 100 %)."""
-    raw = ds.get("by_band") if isinstance(ds.get("by_band"), dict) else {}
-    rows = [(label, _num(raw.get(key))) for key, label in (
-        ("40-60", "40 à 60 km"), ("60-100", "60 à 100 km"), ("100-140", "100 à 140 km"), ("140-180", "140 à 180 km"))]
-    if not all(n for _, n in rows):
-        return []
+    by_band = ds.get("by_band")
+    raw: dict = by_band if isinstance(by_band, dict) else {}
+    rows: list[tuple[str, float]] = []
+    for key, label in (("40-60", "40 à 60 km"), ("60-100", "60 à 100 km"), ("100-140", "100 à 140 km"),
+                       ("140-180", "140 à 180 km")):
+        n = _num(raw.get(key))
+        if not n:
+            return []
+        rows.append((label, n))
     top = max(n for _, n in rows)
     return [{"label": label, "races": fmt_int(n), "pct": max(4, round(n / top * 100))} for label, n in rows]
 
@@ -221,7 +225,8 @@ def load_model_stats(path: Path | None = None) -> dict:
         improved = None  # "better on 0 races" says nothing
 
     years_from, years_to = _years(ds)
-    per_race = ds.get("finishers_per_race") if isinstance(ds.get("finishers_per_race"), dict) else {}
+    fpr = ds.get("finishers_per_race")
+    per_race: dict = fpr if isinstance(fpr, dict) else {}
     st = _section(raw, "studies")
     stats = {
         "updated": fmt_date(raw.get("updated")),
