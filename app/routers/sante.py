@@ -21,6 +21,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.templating import Jinja2Templates
 
+from app.features import plan_ai_enabled
 from app.dependencies import get_current_user, get_db
 from app.models.user import User
 from app.services import coros, health_consent
@@ -31,6 +32,8 @@ from app.routers.garmin import garmin_offered
 logger = logging.getLogger(__name__)
 templates = Jinja2Templates(directory="app/templates")
 templates.env.globals["garmin_offered"] = garmin_offered  # Garmin only through its official connection
+# the plan adjusted by an AI exists (features.plan_ai_enabled): the COROS notice and /privacy say so, never before
+templates.env.globals["plan_ai_active"] = plan_ai_enabled
 
 router = APIRouter(tags=["sante"])
 

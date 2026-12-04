@@ -9,7 +9,7 @@ from starlette.templating import Jinja2Templates
 
 from app.config import GOOGLE_SITE_VERIFICATION
 from app.dependencies import get_current_user, get_db, get_optional_user
-from app.features import coaching_for_everyone, cycling_enabled
+from app.features import coaching_for_everyone, cycling_enabled, plan_ai_enabled
 from app.models.activity import Activity
 from app.models.user import User
 from app.schemas.activity import ActivitySummary
@@ -30,6 +30,8 @@ logger = logging.getLogger(__name__)
 templates = Jinja2Templates(directory="app/templates")
 templates.env.globals["google_site_verification"] = GOOGLE_SITE_VERIFICATION  # the public pages' head
 templates.env.globals["cycling_enabled"] = cycling_enabled
+# the plan adjusted by an AI exists (features.plan_ai_enabled): the COROS notice and /privacy say so, never before
+templates.env.globals["plan_ai_active"] = plan_ai_enabled
 templates.env.globals["garmin_offered"] = garmin_offered  # Garmin only through its official connection
 templates.env.filters["fr_num"] = fr_num
 templates.env.filters["fr_int"] = fr_int

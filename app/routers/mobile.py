@@ -26,6 +26,7 @@ from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.templating import Jinja2Templates
 
+from app.features import plan_ai_enabled
 from app.config import settings
 from app.csrf import check_csrf, csrf
 from app.dependencies import get_current_user, get_db
@@ -39,6 +40,8 @@ from app.services.auth import RETRY_AFTER, TOO_MANY, client_ip, over_quota
 logger = logging.getLogger(__name__)
 router = APIRouter(tags=["mobile"])
 templates = Jinja2Templates(directory="app/templates")
+# the plan adjusted by an AI exists (features.plan_ai_enabled): the COROS notice and /privacy say so, never before
+templates.env.globals["plan_ai_active"] = plan_ai_enabled
 HEADERS = {"Cache-Control": "no-store", "Referrer-Policy": "no-referrer", "X-Frame-Options": "DENY"}
 Platform = Literal["ios", "android"]
 LIMITS = {"weight": (25, 300), "body_fat": (1, 75), "steps": (0, 200000), "hr_day": (25, 230), "resp_day": (4, 60)}

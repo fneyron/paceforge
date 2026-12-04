@@ -12,6 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.background import BackgroundTask
 from starlette.concurrency import run_in_threadpool
 
+from app.features import plan_ai_enabled
 from app.config import GOOGLE_SITE_VERIFICATION, settings
 from app.connectors import active_providers
 from app.crypto import encrypt_secret
@@ -56,6 +57,8 @@ templates.env.globals["google_site_verification"] = GOOGLE_SITE_VERIFICATION  # 
 templates.env.globals["official_connectors_active"] = active_providers
 # and the Coaching (beta) row only while Coaching is on (partials/coaching_privacy.html)
 templates.env.globals["coaching_active"] = coaching_enabled
+# the plan adjusted by an AI exists (features.plan_ai_enabled): the COROS notice and /privacy say so, never before
+templates.env.globals["plan_ai_active"] = plan_ai_enabled
 
 
 def agenda_accounts_active() -> list[str]:

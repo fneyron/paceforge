@@ -1,7 +1,9 @@
 """Public pages: landing (/, /landing) and /methode.
 
 The figures come from app/data/model_stats.json through app.services.model_stats;
-nothing on these pages may promise AI or bike features.
+nothing on these pages may promise AI or bike features. One exception since the owner's decision of 4 Dec 2026
+(docs/decisions.md): the privacy policy names the AI that adjusts a plan — its « IA » section, the provider —, and
+only while that feature exists; never an « coach IA », never a model's name, and never on the marketing pages.
 """
 
 import json
@@ -311,6 +313,26 @@ async def test_public_pages_make_no_ai_or_bike_claims(client: AsyncClient, path)
     assert not re.search(r"intelligence artificielle", text, re.I)
     assert not re.search(r"v[ée]lo|cyclisme|triathlon", text, re.I)
     assert "coach IA" not in html
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("path", PUBLIC_PATHS + ("/privacy", "/mentions-legales", "/cgu"))
+async def test_with_the_plan_s_ai_on_only_the_privacy_policy_names_it(client: AsyncClient, path, monkeypatch):
+    from app.config import settings
+
+    monkeypatch.setattr(settings, "PLAN_AI_ENABLED", True)
+    monkeypatch.setattr(settings, "PLAN_AI_MODEL", "model-under-test")
+    monkeypatch.setattr(settings, "ANTHROPIC_API_KEY", "key-under-test")
+    html = (await client.get(path)).text
+    text = _visible_and_meta(html)
+    assert "Claude" not in html and "coach IA" not in html and "model-under-test" not in html
+    assert not re.search(r"v[ée]lo|cyclisme|triathlon", text, re.I)
+    if path == "/privacy":  # the AI transparency statement: what, to whom, consent, no training, never Garmin
+        assert re.search(r"\bIA\b", text) and "Anthropic" in text and 'id="ia"' in html
+        assert not re.search(r"\bcoach\b", text, re.I)
+    else:
+        assert not re.search(r"\bIA\b", text), "AI claim on a public page"
+        assert not re.search(r"intelligence artificielle", text, re.I) and "Anthropic" not in html
 
 
 @pytest.mark.asyncio
