@@ -86,6 +86,8 @@ x-env: &env
   PLAN_AI_DAILY_TOTAL: ${PLAN_AI_DAILY_TOTAL:-200}
   PLAN_AI_DEBOUNCE_MIN: ${PLAN_AI_DEBOUNCE_MIN:-20}
   PLAN_AI_PILOT_USERS: ${PLAN_AI_PILOT_USERS:-}
+  PLAN_AI_HEALTH_DATA: ${PLAN_AI_HEALTH_DATA:-false}
+  PLAN_AI_INFERENCE_GEO: ${PLAN_AI_INFERENCE_GEO:-}
   DEBUG: "false"
   # glibc opens one malloc arena per thread by default: two cap what a worker keeps after a burst of pages
   MALLOC_ARENA_MAX: "2"

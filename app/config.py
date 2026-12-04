@@ -142,6 +142,13 @@ class Settings(BaseSettings):
     # while set (PaceForge account ids, comma-separated), only those accounts are offered the switch: a pilot.
     # Empty: every account with Coaching.
     PLAN_AI_PILOT_USERS: str = ""
+    # whether the recovery state (Santé's index of each morning, what lowered it: nights, HRV, resting heart rate) goes
+    # in the dossier, and the low-morning trigger runs: health data (GDPR art. 9). Off until the provider's data
+    # processing addendum covers special categories (the one read on 4 Dec 2026 declares none)
+    PLAN_AI_HEALTH_DATA: bool = False
+    # where the provider runs the model: « us » or « global » (its only values on 4 Dec 2026, no EU one); empty: the
+    # API workspace's default
+    PLAN_AI_INFERENCE_GEO: str = ""
 
     @property
     def plan_ai_ready(self) -> bool:

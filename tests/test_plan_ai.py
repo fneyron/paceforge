@@ -47,6 +47,7 @@ def ai_on(monkeypatch):
     monkeypatch.setattr(settings, "ANTHROPIC_API_KEY", "key-under-test")
     sent: list[int] = []
     monkeypatch.setattr(plan_ai, "_send", lambda user_id: sent.append(user_id))
+    monkeypatch.setattr(plan_ai, "enqueue_sync", lambda user_id: sent.append(("sync", user_id)))
     return sent
 
 
@@ -90,17 +91,21 @@ async def _rows(db, user) -> list[CoachingSession]:
 
 
 class FakeAI:
-    """The provider's async client: `messages.parse` records what it was sent and answers what it was given."""
+    """The provider's async client: `messages.create` records what it was sent and answers what it was given (the
+    proposal as the JSON text block output_config.format guarantees)."""
 
     def __init__(self, proposal=None, stop="end_turn", exc: Exception | None = None):
         self.proposal, self.stop, self.exc, self.calls = proposal, stop, exc, []
         self.messages = self
 
-    async def parse(self, **kwargs):
+    async def create(self, **kwargs):
         self.calls.append(kwargs)
         if self.exc is not None:
             raise self.exc
-        return SimpleNamespace(stop_reason=self.stop, stop_details=None, parsed_output=self.proposal,
+        content = [SimpleNamespace(type="thinking", thinking="")]
+        if self.proposal is not None:
+            content.append(SimpleNamespace(type="text", text=self.proposal.model_dump_json()))
+        return SimpleNamespace(stop_reason=self.stop, stop_details=None, content=content,
                                usage=SimpleNamespace(input_tokens=9100, output_tokens=1400,
                                                      cache_read_input_tokens=1900, cache_creation_input_tokens=0))
 
@@ -174,10 +179,10 @@ async def test_the_switch_is_off_by_default_says_what_is_sent_and_withdraws_in_o
     plan = await _plan(client, db_session, athlete)
     page = (await _as(client, athlete).get("/settings")).text
     assert plan_ai.SWITCH_TITLE in page and athlete.plan_ai_consent_at is None
-    for words in ("ton plan", "allure", "fréquence cardiaque", "ressenti", "état de récupération", "Anthropic",
-                  "États-Unis", "entraîner ses modèles", "Le désactiver l’arrête aussitôt"):
-        assert words in plan_ai.SWITCH_TEXT and words.replace("’", "&#39;") in page.replace("’", "&#39;") or \
-            words in page
+    for words in ("ton plan", "durée, distance, dénivelé, allure, fréquence cardiaque pendant la course", "ressenti",
+                  "Anthropic", "États-Unis", "entraîner ses modèles", "Le désactiver l’arrête aussitôt"):
+        assert words in plan_ai.SWITCH_TEXT_BASE and words in page, words
+    assert "récupération" not in page, "the health data gate is off by default: the sentence never says it"
     assert "Activer l’ajustement par une IA" in page and "coach" not in plan_ai.SWITCH_TEXT.lower()
     r = await client.post("/settings/plan-ai", data={"value": "on"})
     assert r.status_code == 303 and r.headers["location"] == "/settings#plan-ia"
@@ -252,7 +257,7 @@ async def test_no_garmin_sourced_value_ever_reaches_the_dossier(client, db_sessi
         assert leaked not in text, leaked
     done = [x for day in d["last_28_days"] for x in day["done"]]
     assert [x["minutes"] for x in done] == [52] and done[0]["hr_avg"] == 141
-    assert d["references"]["paces_s_per_km"] is None and d["recovery_mornings"] is None
+    assert d["references"]["paces_s_per_km"] is None and "recovery_mornings" not in d
     assert all(v["minutes"] != 73 for v in done) and sum(w["runs"] for w in d["weekly_volumes"]) == 1
 
 
@@ -365,7 +370,9 @@ async def test_the_call_as_sent(client, db_session, athlete, ai_on, monkeypatch)
     call = await plan_ai.adjust(db_session, plan, athlete, ["ressenti", "activite"], NOW, ai=fake)
     sent = fake.calls[0]
     assert sent["model"] == "model-under-test" and sent["thinking"] == {"type": "adaptive"}
-    assert sent["output_config"] == {"effort": "high"} and sent["output_format"] is pac.Proposal
+    assert sent["output_config"]["effort"] == "high" and sent["output_config"]["format"]["type"] == "json_schema"
+    assert sent["output_config"]["format"]["schema"] == anthropic.transform_schema(pac.Proposal)
+    assert "inference_geo" not in sent and "extra_body" not in sent, "the workspace's geography unless set"
     assert sent["system"][0]["cache_control"] == {"type": "ephemeral"} and sent["system"][0]["text"] == pac.SYSTEM
     assert "tool_choice" not in sent and "tools" not in sent and "metadata" not in sent
     dossier = json.loads(sent["messages"][0]["content"])
@@ -655,3 +662,138 @@ def test_the_migration_is_in_the_chain_and_round_trips():
         run_migration(c, mig.downgrade)
         assert not {"plan_ai_calls", "plan_adjustments"} & set(sa.inspect(c).get_table_names())
         assert "plan_ai_consent_at" not in {x["name"] for x in sa.inspect(c).get_columns("users")}
+
+
+async def test_inference_geo_is_sent_only_when_set_and_only_a_value_the_api_accepts(monkeypatch):
+    monkeypatch.setattr(settings, "PLAN_AI_INFERENCE_GEO", "")
+    assert "inference_geo" not in pac.request({"x": 1}, "m")
+    monkeypatch.setattr(settings, "PLAN_AI_INFERENCE_GEO", " US ")
+    assert pac.request({"x": 1}, "m")["inference_geo"] == "us"
+    monkeypatch.setattr(settings, "PLAN_AI_INFERENCE_GEO", "global")
+    assert pac.request({"x": 1}, "m")["inference_geo"] == "global"
+    monkeypatch.setattr(settings, "PLAN_AI_INFERENCE_GEO", "eu")  # no such value at the provider: left out
+    assert "inference_geo" not in pac.request({"x": 1}, "m")
+
+
+# ── the health data gate ────────────────────────────────────────────────────
+
+async def test_with_the_health_gate_off_no_health_row_derived_value_reaches_the_dossier(client, db_session, athlete,
+                                                                                         ai_on, same_today,
+                                                                                         monkeypatch):
+    """PLAN_AI_HEALTH_DATA off (the default): no recovery state, no low mornings, nothing read from the health rows —
+    even with the health consent, the form option on and this morning read low. Only the plan, the runs, the
+    ressenti, the days."""
+    assert settings.PLAN_AI_HEALTH_DATA is False
+    plan = await _plan(client, db_session, athlete)
+    yesterday = same_today - timedelta(days=1)
+    db_session.add_all([HealthMetric(user_id=athlete.id, date=yesterday, metric=m, value=v, source="COROS", details={})
+                        for m, v in (("hrv", 77.7), ("hr_night", 44.4), ("weight", 66.6), ("sleep", 433.3))])
+    db_session.add(_run(athlete, same_today - timedelta(days=2), 41, 1, hr=143.0))
+    plan.form_on_at = NOW
+    plan.form_state = {"low": [same_today.isoformat()], "day": same_today.isoformat(), "seen": True}
+    await db_session.flush()
+    read = []
+
+    async def recovery(*a, **k):
+        read.append(1)
+        return [{"date": same_today.isoformat(), "index": 55, "state": "warn", "lowered_by": ["hrv"]}]
+    monkeypatch.setattr(plan_ai, "_recovery", recovery)
+    state = await co.sync(db_session, plan, athlete)
+    assert same_today in state.low, "the rule-based form reads it, as ever"
+    _f, _s, d = await plan_ai.dossier(db_session, state, athlete)
+    text = pac.dossier_text(d)
+    assert read == [] and "recovery_mornings" not in d and "low_mornings" not in d
+    for leaked in ("77.7", "44.4", "66.6", "433", "lowered_by", "hrv", "warn"):
+        assert leaked not in text, leaked
+    assert [x["hr_avg"] for day in d["last_28_days"] for x in day["done"]] == [143], "the run's own heart rate goes"
+    assert plan_ai.seen(state)[plan_ai.RECOVERY] == plan_ai._h(False), "the low-morning trigger stays off"
+    # the gate on (the provider's DPA covering health data): the recovery state goes, with the health consent only
+    monkeypatch.setattr(settings, "PLAN_AI_HEALTH_DATA", True)
+    _f, _s, d = await plan_ai.dossier(db_session, state, athlete)
+    assert read == [1] and d["recovery_mornings"][0]["index"] == 55 and d["low_mornings"] == [same_today.isoformat()]
+    assert plan_ai.seen(state)[plan_ai.RECOVERY] == plan_ai._h(True)
+    assert "état de récupération" in (await plan_ai.offer(db_session, athlete))["text"]
+    athlete.health_consent_at = None
+    _f, _s, d = await plan_ai.dossier(db_session, state, athlete)
+    assert "recovery_mornings" not in d and read == [1]
+
+
+async def test_the_policy_says_what_is_sent_in_each_state_of_the_health_gate(client, ai_on, monkeypatch):
+    html = (await client.get("/privacy")).text
+    section = html[html.index('id="ia"'):html.index("</section>", html.index('id="ia"'))]
+    assert "Aucune donnée de santé" in section and "indice de récupération de chaque matin" not in section
+    monkeypatch.setattr(settings, "PLAN_AI_HEALTH_DATA", True)
+    html = (await client.get("/privacy")).text
+    section = html[html.index('id="ia"'):html.index("</section>", html.index('id="ia"'))]
+    assert "indice de récupération de chaque matin" in section and "Aucune donnée de santé" not in section
+
+
+# ── a new activity: the plan read at once ───────────────────────────────────
+
+def _fresh(user_id: int, hours_ago: float, n: int) -> Activity:
+    start = datetime.now(timezone.utc) - timedelta(hours=hours_ago)
+    return Activity(user_id=user_id, strava_activity_id=880000 + n, name="Sortie", sport_type="Run", start_date=start,
+                    distance=8000, moving_time=2700, elapsed_time=2760, total_elevation_gain=30, raw_data={})
+
+
+async def test_the_commit_that_stores_a_new_activity_queues_the_plan_s_reading(committing_session, ai_on,
+                                                                              monkeypatch):
+    from app.services import new_activity
+
+    db = committing_session
+    user = User(email="nouvelle@x.fr", email_verified=True, timezone="UTC")
+    db.add(user)
+    await db.commit()
+    uid = user.id
+    assert "plan_ai" in new_activity.SUBSCRIBERS
+    db.add(_fresh(uid, 1, 1))
+    await db.commit()
+    assert ai_on == [("sync", uid)], "one task for the athlete, after the commit"
+    db.add_all([_fresh(uid, 2, 2), _fresh(uid, 3, 3)])
+    await db.commit()
+    assert ai_on == [("sync", uid)] * 2, "one per commit and athlete, not per row"
+    db.add(_fresh(uid, 24 * 30, 4))  # an import of history
+    await db.commit()
+    db.add(_fresh(uid, 1, 5))
+    await db.flush()
+    await db.rollback()
+    assert len(ai_on) == 2, "history and a rollback queue nothing"
+    monkeypatch.setattr(settings, "PLAN_AI_ENABLED", False)
+    db.add(_fresh(uid, 1, 6))
+    await db.commit()
+    assert len(ai_on) == 2, "the feature off: nothing"
+
+
+async def test_a_failing_subscriber_never_stops_the_import(committing_session, monkeypatch):
+    from app.services import new_activity
+
+    def boom(*a):
+        raise RuntimeError("broker down")
+    monkeypatch.setitem(new_activity.SUBSCRIBERS, "broken", (lambda act, now: True, boom))
+    db = committing_session
+    user = User(email="casse@x.fr", email_verified=True, timezone="UTC")
+    db.add(user)
+    await db.commit()
+    db.add(_fresh(user.id, 1, 7))
+    await db.commit()
+    assert (await db.execute(select(Activity).where(Activity.user_id == user.id))).scalar_one() is not None
+
+
+async def test_the_new_activity_task_reads_the_plan_and_the_ai_s_trigger_follows(client, db_session, athlete, ai_on,
+                                                                                 same_today):
+    from app.tasks import plan_ai as task
+
+    plan = await _plan(client, db_session, athlete)
+    db_session.add(_run(athlete, same_today, 40, 1))
+    await db_session.flush()
+    assert await task.new_activity(db_session, athlete.id) == 0, "no consent: the plan's reading is the page's"
+    athlete.plan_ai_consent_at = NOW
+    await co.sync(db_session, plan, athlete)  # the first reading only records what it saw
+    db_session.add(_run(athlete, same_today - timedelta(days=1), 35, 2))
+    await db_session.flush()
+    assert await task.new_activity(db_session, athlete.id) == 1
+    assert plan.ai_state["triggers"] == ["activite"] and athlete.id in ai_on, "the AI's debounce queued as ever"
+    db_session.add(OfficialConnection(user_id=athlete.id, provider="garmin", provider_user_id="g-2",
+                                      access_token_encrypted=b"x"))
+    await db_session.flush()
+    assert await plan_ai.sync_after_activity(db_session, athlete.id) == [], "Garmin linked: nothing"

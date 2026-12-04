@@ -278,6 +278,7 @@ def create_app() -> FastAPI:
     # Coaching (beta, docs/coaching.md): open to every account; every route 404 once COACHING_BETA_USERS switches
     # it off, or for an account outside the emails it lists
     from app.routers import coaching
+    from app.services import plan_ai  # noqa: F401  (the plan's AI subscribes to new activities: a no-op while off)
 
     app.include_router(coaching.router)
 
