@@ -90,10 +90,13 @@ jobs:
           MAX_RUNNERS: ${{ inputs.max_runners || 200 }}
           ONLY: ${{ inputs.only || '' }}
           CATCH_UP: ${{ steps.mode.outputs.catch_up }}
+          # Sportips stays off until its written agreement is on file (docs/race-data-sources.md): 'true' turns it on
+          SPORTIPS: 'false'
         run: |
           read -r -a races <<< "$ONLY"
           extra=()
           [ "$CATCH_UP" = true ] && extra=(--catch-up)
+          [ "$SPORTIPS" = true ] && extra+=(--sportips)
           python -m scripts.race_data.refresh --max-races "$MAX_RACES" --max-editions "$MAX_EDITIONS" \
             --max-runners "$MAX_RUNNERS" "${extra[@]}" --only "${races[@]}"
       - name: Allow the push to the race-data branch

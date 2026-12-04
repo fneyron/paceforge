@@ -139,3 +139,7 @@ archives Sportips ne sont lues par aucune étape d’ajustement ou de validation
 Les noter dans la réserve (`lockbox.py`, une fois par version) demandera de
 construire leurs entrées avec `fit_data.build` (vérifié sur les trois courses) :
 une décision à prendre avec la prochaine version, pas un changement de règle.
+
+## Mise en service
+
+Sportips reste **désactivé** dans le workflow (`SPORTIPS: 'false'` dans `.github/workflows/race-data.yml`, option `--sportips` de `refresh.py`) tant que le propriétaire n’a pas l’accord écrit de Sportips : ses conditions ne disent rien de la lecture automatique, ce qui n’est pas une autorisation. Le collecteur et son catalogue restent en place ; passer la valeur à `'true'` l’active.
