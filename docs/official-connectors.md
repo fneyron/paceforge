@@ -3,7 +3,7 @@
 Statut au 20 novembre 2026 : **code prêt, désactivé**. Les demandes d’accès sont envoyées : COROS Partner API
 (courriel à api@coros.com, 15 nov. ; formulaire « COROS API Application » envoyé le 1er déc. au nom de Hello Stay, le propriétaire ayant accepté le « COROS API Agreement » ; COROS relit sa file une fois par mois et n’écrit qu’aux dossiers retenus. Contrat : **fait le 2 déc.**, pour les deux chemins COROS, la suppression des données COROS à la déconnexion (et un balayage horaire), « Données fournies par COROS » là où elles paraissent, la mention « pour la forme et la performance uniquement », l’avis avant l’accès et la page d’aide `/aide/coros` ; **reste au propriétaire** le programme de sécurité écrit, la notification d’un incident sous 24 h à privacy@ et security@coros.com, et le reste listé dans « Contrat COROS du 1er déc. 2026 ») ; Garmin Connect Developer Program, accès Business « Starter » (formulaire
 envoyé au nom de Hello Stay le 20 nov., réponse de Garmin : « Thank you for your interest, we'll be reaching out
-to you soon » ; aucune réponse au 4 déc., relance envoyée ce jour par le formulaire « Developer Contact Us » de Garmin, qui a répondu « Your information has been sent successfully. We'll be in touch soon. » ; réponse du support le 4 déc. : l’accès existe depuis le 20 nov. sur developerportal.garmin.com, société « Hello Stay (PaceForge) », compte contact@paceforge.fr, mot de passe posé le 4 déc. et gardé hors dépôt sur le Mac du propriétaire. **Reste au propriétaire** : accepter lui-même, dans le portail, la déclaration et le « Garmin Connect Developer Program Agreement » ; rien n’est créé (application, clés) avant. Point bloquant relevé à la lecture : le contrat interdit de demander les identifiants Garmin de l’athlète, ce que fait l’ancienne connexion Garmin : elle doit être fermée au plus tard à l’acceptation). Autres demandes du 20 nov., sans code de connecteur à ce jour : Suunto Partner Program avec accès
+to you soon » ; aucune réponse au 4 déc., relance envoyée ce jour par le formulaire « Developer Contact Us » de Garmin, qui a répondu « Your information has been sent successfully. We'll be in touch soon. » ; réponse du support le 4 déc. : l’accès existe depuis le 20 nov. sur developerportal.garmin.com, société « Hello Stay (PaceForge) », compte contact@paceforge.fr, mot de passe posé le 4 déc. et gardé hors dépôt sur le Mac du propriétaire. **Reste au propriétaire** : accepter lui-même, dans le portail, la déclaration et le « Garmin Connect Developer Program Agreement » ; rien n’est créé (application, clés) avant. Point bloquant relevé à la lecture : le contrat interdit de demander les identifiants Garmin de l’athlète, ce que faisait l’ancienne connexion Garmin : **fermée le 4 déc.**, voir « Ancienne connexion Garmin : fermée » plus bas). Autres demandes du 20 nov., sans code de connecteur à ce jour : Suunto Partner Program avec accès
 Cloud API (contrat signé au nom de Hello Stay, réponse sous deux semaines). Wahoo Cloud API, app de production
 « PaceForge » en lecture seule (`user_read`, `workouts_read`, `offline_data`, webhook `/webhook/wahoo`), **approuvée
 le 20 nov.** ; Polar AccessLink (libre-service), client « PaceForge » créé le 20 nov. (exercices, activité du jour,
@@ -190,8 +190,9 @@ Types Garmin à activer dans le portail (« API Configuration », livraison **Pu
 `pulseox`, `allDayRespiration`, `healthSnapshot`, `skinTemp`, `bloodPressures`, `moveIQActivities`,
 `activityFiles`, `mct`, `menstrualCycleTracking`.
 
-Aucune collision : `/coros/callback` reste le rappel du lien MCP COROS, `/connections/…` et `/garmin/…` restent à
-l’ancienne connexion Garmin, `/webhook/strava` à Strava.
+Aucune collision : `/coros/callback` reste le rappel du lien MCP COROS, `/connections/…` les pages de connexion de
+l’app, `/garmin/…` les adresses de l’ancienne connexion Garmin (fermée le 4 déc. : elles renvoient vers Réglages),
+`/webhook/strava` à Strava.
 
 ## Ce qui est vérifié, ce qui est supposé
 
@@ -217,7 +218,7 @@ la liste publique des fournisseurs de Nango (`packages/providers/providers.yaml`
 | En-tête `garmin-client-id` sur les pushes | Supposé | Open Wearables (le vérifie en production) |
 | Forme des pushes `{type: [éléments avec userId]}`, noms de types (`activities`, `activityDetails`, `dailies`, `sleeps`, `hrv`, `bodyComps`, `deregistrations`, `userPermissionsChange`…) | Supposé | Open Wearables |
 | Champs des résumés (`activityId`, `startTimeInSeconds`, `startTimeOffsetInSeconds`, `durationInSeconds`, `distanceInMeters`, `averageHeartRateInBeatsPerMinute`, `sleepLevelsMap`, `hrvValues`, `timeOffsetHeartRateSamples`, `timeOffsetSleepRespiration`, `weightInGrams`…) | Supposé | Open Wearables ; noms publics de l’API Health/Activity |
-| `activityId` = identifiant Garmin Connect (donc le même que l’ancienne connexion stocke) | Supposé | Open Wearables, Terra |
+| `activityId` = identifiant Garmin Connect (donc le même que l’ancienne connexion stockait) | Supposé | Open Wearables, Terra |
 
 ### COROS
 
@@ -292,8 +293,9 @@ source).
 ## Doublons et coexistence avec les anciens liens
 
 Règle : **un lien par marque**. Faire la connexion officielle d’une marque **remplace** son ancien lien (lien MCP
-COROS révoqué, connexion Garmin oubliée), après l’échange de jetons réussi ; ce qui a été reçu reste. Si l’athlète
-reconnecte ensuite l’ancien lien, les deux écrivent les mêmes lignes (même source, même jour) : jamais de double
+COROS révoqué ; pour Garmin, la ligne `garmin_connections` oubliée s’il en restait une : la fermeture du 4 déc. les a
+toutes supprimées), après l’échange de jetons réussi ; ce qui a été reçu reste. Si l’athlète reconnecte ensuite
+l’ancien lien COROS, les deux écrivent les mêmes lignes (même source, même jour) : jamais de double
 compte, la dernière écriture gagne. Activités : même identifiant → même ligne ; identifiant différent → jumeau
 retrouvé (même sport, départ à 3 min, distance à 15 %) et rattaché.
 
@@ -309,6 +311,10 @@ retrouvé (même sport, départ à 3 min, distance à 15 %) et rattaché.
 
 ## Liste d’activation
 
+0. Garmin, **avant** que le propriétaire accepte le contrat : déployer la fermeture de l’ancienne connexion (migration
+   `v7a8b9c0d1e2`, qui supprime les sessions Garmin stockées) et vérifier en production que `/garmin/connect` renvoie
+   vers Réglages ; livrer l’app qui l’accompagne (TestFlight). Fait dans le code le 4 déc. (« Ancienne connexion
+   Garmin : fermée »).
 1. Recevoir les identifiants ; lire la documentation du portail ; comparer avec « vérifié / supposé » ci-dessus et
    corriger au besoin par `*_URLS` ou dans le code (chemins COROS `daily` et `fit`, hôte des jetons Garmin).
 2. Vérifier que les URLs déclarées sont exactement celles du tableau ; pour Garmin, activer les types listés en
@@ -336,10 +342,13 @@ retrouvé (même sport, départ à 3 min, distance à 15 %) et rattaché.
    `BASE_URL/webhook/polar` ; `show-webhook` pour relire). Copier `signature_secret_key` dans
    `POLAR_ACCESSLINK_WEBHOOK_SECRET`, puis `POLAR_ACCESSLINK_ENABLED=true`, redéployer. Sans webhook, les séances
    arrivent quand même par la lecture des 12 h.
-10. Application iPhone/Android : livrer la petite modification native Garmin (ci-dessous) **avant** d’ouvrir Garmin
-   à tous, sinon l’app continue d’ouvrir l’ancienne connexion Garmin.
+10. Application iPhone/Android : la version livrée avec la fermeture de l’ancienne connexion Garmin (4 déc.) ouvre la
+   feuille officielle Garmin dès que le serveur l’offre (`official.garmin`) ; rien d’autre à livrer. Une app plus
+   ancienne ouvre `/connections/garmin`, qui n’affiche plus qu’une phrase : la mettre à jour avant d’ouvrir Garmin.
 
-## Bascule depuis les anciens liens (à faire par le propriétaire, pas fait ici)
+## Bascule depuis les anciens liens
+
+Garmin : **fait le 4 déc.**, sans attendre l’officiel (voir la section suivante). Ce qui suit vaut pour COROS.
 
 1. Pendant le pilote puis l’ouverture : les deux blocs coexistent dans Réglages ; le bloc officiel dit qu’il
    remplace l’ancien lien. Un athlète passe à l’officiel en cliquant « Connecter » : son ancien lien est retiré, ses
@@ -348,13 +357,56 @@ retrouvé (même sport, départ à 3 min, distance à 15 %) et rattaché.
    flux officiel (rien à livrer). Attention : tant que les données du jour COROS n’apportent pas nuits et VFC (à
    vérifier, étape 5), un athlète qui passe à l’officiel perd ses nuits COROS : garder COROS en pilote dans ce cas.
 3. Prévenir les athlètes encore sur l’ancien lien (e-mail ou bandeau) ; fixer une date.
-4. Ensuite, dans une livraison à part : retirer les boutons de connexion des anciens liens (`coros_connect.html`,
-   `garmin_login.html`, routes `/coros/connect`, `/garmin/connect`), puis, après la date, les synchros
-   (`app/services/coros.py` côté MCP, `app/services/garmin.py`, `app/tasks/garmin_sync.py`, les entrées beat
-   `sync-coros` et `sync-garmin`), les tables `coros_connections`, `garmin_connections`, `oauth_clients` (migration
-   qui les vide puis les supprime), la dépendance `garminconnect`, et les lignes correspondantes de la politique
-   (« ton e-mail et ton mot de passe Garmin partent une fois chez Garmin »). Les colonnes `garmin_activity_id` et
-   `coros_activity_id` restent (les connecteurs officiels les utilisent).
+4. Ensuite, dans une livraison à part : retirer le bouton de connexion du lien MCP (`coros_connect.html`, route
+   `/coros/connect`), puis, après la date, sa synchro (`app/services/coros.py` côté MCP, l’entrée beat `sync-coros`),
+   les tables `coros_connections` et `oauth_clients` (migration qui les vide puis les supprime) et ses lignes de la
+   politique. La colonne `coros_activity_id` reste (le connecteur officiel l’utilise). Quand plus aucun ancien lien
+   ne reste, `app.connectors.base.LEGACY` et la table vide `garmin_connections` peuvent partir aussi.
+
+## Ancienne connexion Garmin : fermée (4 déc. 2026)
+
+Décision du propriétaire, le 4 déc. : « J'accepte garmin et ferme l'ancienne ». L’article 15.8 du « Garmin Connect
+Developer Program Agreement » interdit de demander ou d’obtenir les identifiants Garmin de l’athlète et tout autre
+système d’autorisation que celui de Garmin, et le contrat prend fin de lui-même à la moindre violation ; l’ancienne
+connexion faisait saisir l’e-mail et le mot de passe Garmin dans Réglages. Elle est fermée dans le code avant
+l’acceptation.
+
+- **Adresses** : `/garmin/connect`, `/garmin/login`, `/garmin/mfa`, `/settings/garmin/disconnect` (GET ou POST)
+  renvoient vers `/settings#garmin` (303 ; pour htmx, 204 avec `HX-Redirect`) sans rien lire de la requête ;
+  `/settings/garmin/sync` répond `HX-Refresh` (une page restée ouverte se recharge). `/connections/garmin` (que
+  l’app ouvrait) n’affiche qu’une phrase, jamais de formulaire ni de demande de consentement.
+- **Supprimé** : le formulaire de connexion et le code MFA (`garmin_login.html`, `garmin_settings.html`,
+  `garmin_sync_state.html`), la porte de consentement `app/routers/garmin_consent.py`, la tâche
+  `app/tasks/garmin_sync.py` (`paceforge.sync_garmin`, `paceforge.sync_garmin_user`) et l’entrée beat
+  `sync-garmin`, la synchro à l’ouverture de Santé et « Synchroniser » (Réglages, app), le réglage `GARMIN_SYNC`
+  (supprimé de la configuration, de `docker-compose.prod.yml` et de `.env.example` : le retirer aussi d’un `.env`
+  local, qu’une clé inconnue empêcherait de charger), dans `app/services/garmin.py` la connexion
+  (`garminconnect`, magasin Redis des connexions en cours), les jetons, le client HTTP, les synchros et l’état, la
+  dépendance `garminconnect` (et `curl-cffi`, `requests`, `charset-normalizer`, `ua-generator` qu’elle seule
+  tirait), la ligne de la politique de confidentialité sur l’e-mail et le mot de passe Garmin.
+- **Migration `v7a8b9c0d1e2`** : vide `garmin_connections` (jetons d’accès et de rafraîchissement chiffrés,
+  identifiant client, nom de profil, état de synchro). Irréversible : la descente ne restaure rien. La table reste,
+  vide, parce que `app.connectors.base.legacy_connected` et `replace_legacy` (un lien par marque) la lisent encore ;
+  plus rien n’y écrit.
+- **Gardé** : les activités (`activities.garmin_activity_id`) et les mesures de santé de source « Garmin » déjà
+  reçues (l’historique de l’athlète, que le connecteur officiel continue sous la même source) ; la préférence
+  `users.health_source` « Garmin » ; dans `app/services/garmin.py`, `connection_for` et `disconnect` (la table vide :
+  connecteur officiel, suppression du compte, retrait du consentement), `SPORT_TYPES` (lu par
+  `garmin_connect._sport`) et les analyseurs JSON purs (sans réseau) qui décrivent la forme de cet historique et
+  servent aux tests de Santé et des nuits (`tests/garmin_history_fixtures.py`). Le texte du consentement aux données
+  de santé nomme toujours « stress et altitude (Garmin) » : il couvre l’historique et le connecteur officiel (le
+  changer obligerait à redemander le consentement).
+- **Ce que voit l’athlète** : s’il avait l’ancienne connexion (reconnu à ses données Garmin, la ligne du lien étant
+  supprimée), une phrase à la place du bloc Garmin dans Réglages, sur `/connections/garmin` et dans l’écran
+  Connexions de l’app : « L’ancienne connexion Garmin est fermée : tes données déjà reçues restent. La connexion
+  officielle la remplacera. » Santé, Activités, Coaching et le plan lisent son historique comme avant, sans
+  synchro ni attente. S’il ne l’a jamais eue : rien sur Garmin (ni bloc, ni « Connecter Garmin », ni « COROS ou
+  Garmin » sur l’accueil et « La méthode »), jusqu’à ce que le connecteur officiel lui soit ouvert ; le bloc officiel
+  remplace alors la phrase.
+- **App** : `/mobile/connections` ajoute `"closed": {"garmin": true}` tant que Garmin officiel n’est ni ouvert au
+  compte ni relié, et la phrase dans `details.garmin.notice` pour un ancien athlète Garmin. L’app (livrée avec cette
+  fermeture, TestFlight) masque la ligne Garmin et ses boutons, affiche la phrase, et n’ouvre Garmin que par la
+  feuille officielle (`official.garmin`) ; elle n’ouvre plus jamais `/connections/garmin`.
 
 ## Retour arrière
 
@@ -362,8 +414,8 @@ retrouvé (même sport, départ à 3 min, distance à 15 %) et rattaché.
 la politique, blocs masqués. Les liens officiels restent en base, inertes ; ils sont supprimés (avec désinscription
 chez le fournisseur, au mieux) à la suppression du compte ou au retrait du consentement. Les données reçues restent,
 sauf celles de COROS : sans lien COROS, le balayage horaire les supprime.
-Les anciens liens n’ont jamais été touchés par le code et fonctionnent toujours ; un athlète passé à l’officiel
-reconnecte l’ancien lien dans Réglages. Pour effacer complètement : vider `official_connections` (la migration
+Le lien MCP COROS n’a jamais été touché par le code et fonctionne toujours ; un athlète passé à l’officiel le
+reconnecte dans Réglages. L’ancienne connexion Garmin, elle, est fermée (4 déc.) et ne revient pas. Pour effacer complètement : vider `official_connections` (la migration
 descendante supprime la table). La descente de `l3a4b5c6d7e8` supprime les séances que seuls Wahoo ou Polar avaient
 apportées, les liens Wahoo et Polar, puis les deux colonnes.
 
@@ -414,16 +466,14 @@ consentement : désinscription chez le fournisseur puis suppression du lien.
   serveur fait démarrer cette feuille sur le flux officiel quand COROS officiel est actif pour le compte
   (`/connect/coros?next=app`), et le retour se fait sur le même `paceforge://devices?connection=coros&result=…`.
   L’état, « Synchroniser » et « Déconnecter » suivent le lien officiel.
-- **Garmin : une petite modification native à livrer avant l’ouverture à tous.** L’app ouvre aujourd’hui la page
-  `/connections/garmin` dans sa WebView (ancienne connexion), et la WebView envoie tout lien externe au navigateur
-  système, où la session PaceForge n’existe pas : le flux officiel ne peut pas s’y faire. Côté serveur tout est
-  prêt : `/mobile/connections` ajoute `"official": {"garmin": true}` quand Garmin officiel est visible pour le compte,
-  l’action `link` est acceptée pour `garmin`, et `/mobile/oauth/garmin` (ticket, consentement, retour à l’app)
-  existe. Le changement natif : dans `mobile/src/connections.ts`, lire `official` ; dans `mobile/App.tsx`
-  (`connectProvider`), ouvrir la feuille (`refreshConnections({ provider: 'garmin', kind: 'link' })`) quand
-  `connections.official?.garmin` est vrai, sinon garder `openSettings('/connections/garmin')`. Puis la check-list de
-  `mobile/AGENTS.md` et TestFlight. Tant que ce n’est pas livré, les utilisateurs de l’app gardent l’ancienne
-  connexion Garmin dans l’app et peuvent passer à l’officielle depuis paceforge.fr.
+- **Garmin : livré avec la fermeture de l’ancienne connexion (4 déc.), à publier sur TestFlight.**
+  `mobile/src/connections.ts` lit `official` et `closed` ; `mobile/App.tsx` (`connectProvider`) ouvre la feuille
+  (`refreshConnections({ provider: 'garmin', kind: 'link' })`) seulement quand `official` nomme `garmin`, et
+  n’ouvre plus `/connections/garmin` ; `DevicesScreen.tsx` masque une connexion fermée et affiche sa phrase.
+  Côté serveur : `/mobile/connections` ajoute `"official": {"garmin": true}` quand Garmin officiel est visible pour
+  le compte, `"closed": {"garmin": true}` sinon ; l’action `link` est acceptée pour `garmin` dans le premier cas
+  seulement ; `/mobile/oauth/garmin` (ticket, consentement, retour à l’app) existe. Une app plus ancienne ouvre
+  encore `/connections/garmin` dans sa WebView : une phrase, sans formulaire.
 
 ## Agendas : Google Agenda et Outlook (Coaching › « Mon agenda »)
 

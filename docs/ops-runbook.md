@@ -124,13 +124,14 @@ Le journal d’accès d’uvicorn masque les valeurs des paramètres porteurs d�
 `state=`, `hub.verify_token=`…). Un envoi trop gros est refusé avant lecture (413) : `refused: … bytes declared`
 ou `refused: body past … bytes` (les plafonds : `app/middleware/body_limit.py`).
 
-Repères : `Strava round:`, `COROS sync round:`, `Garmin sync round:` (chaque ronde), `… round failed` (une
+Repères : `Strava round:`, `COROS sync round:` (chaque ronde), `… round failed` (une
 ronde en échec, remontée aussi à Sentry), `Strava quota of app` (les synchros attendent la prochaine
-fenêtre), `Garmin sync budget reached`, `SoftTimeLimitExceeded` (une tâche a dépassé 55 min : la ronde
+fenêtre), `SoftTimeLimitExceeded` (une tâche a dépassé 55 min : la ronde
 reprend à l’heure suivante), `backup: FAILED` dans `db-backup`. Les rondes synchronisent les liens l’un
-après l’autre : sous la limite de 55 min, environ 27 liens COROS (2 min chacun) ou 5 liens Garmin (budget de
-10 min) par ronde horaire ; avant d’atteindre ce nombre d’athlètes, découper les rondes en une tâche par
-lien.
+après l’autre : sous la limite de 55 min, environ 27 liens COROS (2 min chacun) par ronde horaire ; avant
+d’atteindre ce nombre d’athlètes, découper les rondes en une tâche par lien. Plus de ronde Garmin : l’ancienne
+connexion Garmin (e-mail et mot de passe) est fermée depuis le 4 déc. 2026 (docs/official-connectors.md) ; un
+message `paceforge.sync_garmin…` resté dans la file au déploiement est refusé comme tâche inconnue, sans effet.
 
 ## Dépendances
 
