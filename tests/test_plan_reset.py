@@ -195,6 +195,28 @@ async def test_every_reader_of_the_plan_shows_the_estimate_after_a_reset(as_user
     assert "5h17" not in page and f'/simulator/routes/{own}"' in page
 
 
+async def test_coaching_reads_the_race_again_after_a_reset_of_points_alone(as_user: AsyncClient, db_session: AsyncSession,
+                                                                           test_user: User):
+    """Coaching keeps the race's times for the day unless the race's row changed (coaching.signature): a reset that
+    only touches the points (a stop of his own) still marks the row, and the estimate it reads is the page's."""
+    from app.services.coaching import signature
+
+    own_stop = [dict(cp) for cp in CPS]
+    own_stop[2]["stop_s"] = 40 * 60
+    route_id = await _create(as_user, cps=own_stop, objective=False)
+    plain = await _create(as_user, objective=False)
+    route, _ = await _route(db_session, route_id)
+    before_sig = signature(route)
+    _, longer = await race_times(db_session, test_user.id, route_id)
+    _, estimate = await race_times(db_session, test_user.id, plain)
+    assert longer > estimate  # his 40 min stop is in the estimate
+
+    assert (await as_user.post(f"/api/simulator/routes/{route_id}/reset", headers=JSON)).status_code == 200
+    route, _ = await _route(db_session, route_id)
+    assert signature(route) != before_sig
+    assert await race_times(db_session, test_user.id, route_id) == (None, estimate)
+
+
 async def test_a_plain_form_post_comes_back_to_the_page(as_user: AsyncClient, db_session: AsyncSession):
     """No script (or the phone's WebView posting the form): the reset answers with the page."""
     route_id = await _create(as_user, cps=_own_cps())

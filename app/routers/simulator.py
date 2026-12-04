@@ -2635,6 +2635,10 @@ async def reset_route_to_estimates(
     route.params_json = {k: v for k, v in (route.params_json or {}).items() if k not in RESET_PARAMS}
     await db.execute(update(RouteCheckpoint).where(RouteCheckpoint.route_id == route.id)
                      .values(target_s=None, stop_s=None))
+    # the row says it changed even when only its points did: Coaching reads the race's times again (coaching.signature)
+    from datetime import datetime, timezone
+
+    route.updated_at = datetime.now(timezone.utc)
     await _commit(db)  # the page recalculates, and an export may follow, as soon as this answers
     logger.info("Route %d back on the estimates for user %d", route.id, user.id)
     if "application/json" in request.headers.get("accept", ""):
