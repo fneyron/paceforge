@@ -110,7 +110,8 @@ async def _attributed(kind: str, batches: AsyncIterator[list[dict[str, Any]]]) -
                 src = garmin_data.activity_source(row.get("raw_data") if isinstance(row.get("raw_data"), dict) else None)
                 name = src["name"] if src else None
             else:
-                details = row.get("details") if isinstance(row.get("details"), dict) else {}
+                found = row.get("details")
+                details: dict = found if isinstance(found, dict) else {}
                 name = garmin_data.name() if (row.get("source") == garmin_data.SOURCE
                                               and details.get("via") == garmin_data.VIA) else None
             if name:
