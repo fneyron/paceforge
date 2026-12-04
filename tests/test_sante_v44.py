@@ -390,7 +390,7 @@ def test_garmin_day_altitude_and_indoor_sessions():
     libraries, not seen on a live account: without it the activities place the night) on the day's steps row; a
     treadmill run marked `trainer` like Strava's and COROS's."""
     from app.services import garmin
-    from tests.test_garmin import activity, summary
+    from tests.garmin_history_fixtures import activity, summary
     d = date(2026, 10, 5)
     s = garmin.parse_summary({**summary(d), "averageMonitoringEnvironmentAltitude": 1712.4})
     assert s["alt"] == 1712.4
@@ -407,7 +407,7 @@ def test_garmin_day_altitude_and_indoor_sessions():
 async def test_garmin_keeps_what_was_looked_up_when_it_rewrites_a_session(db_session: AsyncSession,
                                                                           test_user: User):
     from app.services import garmin
-    from tests.test_garmin import activity
+    from tests.garmin_history_fixtures import activity
     start = datetime.now(timezone.utc).replace(microsecond=0) - timedelta(days=1)
     raw = {**activity(31, start), "endLatitude": 45.9, "endLongitude": 6.8}
     await garmin.import_activities(db_session, test_user.id, [raw])

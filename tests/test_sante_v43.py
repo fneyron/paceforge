@@ -21,7 +21,7 @@ from app.services import coros, garmin, sante
 from app.services import nights as nt
 from app.services import sante_today as td
 from app.services import sante_training as st
-from tests import test_coros, test_garmin
+from tests import test_coros
 from tests.owner_v4 import D8, seed_owner_v4
 from tests.test_sante import rested  # noqa: F401 (a fixture the tests name: a no-op since the 8-h need, 2026-10-14)
 
@@ -280,11 +280,10 @@ async def test_a_coros_only_user(as_user: AsyncClient, db_session: AsyncSession,
 
 
 async def test_a_garmin_only_user(as_user: AsyncClient, db_session: AsyncSession, test_user: User, on_day):
-    """Garmin nights through its own parser, no activity. A baseline holds the nights from day −67 to −8,
+    """Garmin nights through its own parser, no activity, no link (the former link is closed: its history alone). A baseline holds the nights from day −67 to −8,
     « provisoire » from 7 (drawn dashed, H), read by the state and said so (owner, 2026-10-14: « il y a bien un
     score »): with 18 nights, 10 are in it: the cards' readouts say « (provisoire) », a score, « Repères
     provisoires »."""
-    await test_garmin._link(db_session, test_user)
     await _seed(db_session, test_user, garmin_rows(D, range(0, 18)))
     page = await sante.health_page(db_session, test_user.id, today=D)
     assert page["score"]["value"] is not None and page["score"]["building"] == [] and page["line"] is None
@@ -314,7 +313,6 @@ async def test_a_strava_only_user(as_user: AsyncClient, db_session: AsyncSession
 async def test_a_cyclist(as_user: AsyncClient, db_session: AsyncSession, test_user: User, on_day):
     """A seven-hour ride keeps its existing post-effort night tag, but never caps usual signals.
     An unmarked ride is not presented as a confirmed race. Activities offer Duration and Distance, not D+."""
-    await test_garmin._link(db_session, test_user)
     await _seed(db_session, test_user, garmin_rows(D, range(0, 40)))
     for k in range(3, 80, 4):
         db_session.add(_act(test_user, 60_000 + k, D - timedelta(days=k), 8, 120, sport="Ride", km=55, dplus=0,
@@ -344,7 +342,6 @@ async def test_a_user_in_utc_minus_5(as_user: AsyncClient, db_session: AsyncSess
     test_user.timezone = "America/New_York"
     for k in range(1, 40, 2):  # evening runs at 21:00 local: 01:00 UTC the next day
         db_session.add(_act(test_user, 70_000 + k, D - timedelta(days=k), 21, 50, offset=-14400))
-    await test_garmin._link(db_session, test_user)
     await _seed(db_session, test_user, garmin_rows(D, range(0, 30), tz_min=lambda k: -240))
     await db_session.flush()
     sessions = await st.load_sessions(db_session, test_user.id, D)
