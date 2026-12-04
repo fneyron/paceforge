@@ -580,11 +580,12 @@ function initPlan(root) {
         h += sec('Heure de passage visée') + '<div class="flex items-center gap-1.5 mb-1">'
             + '<input type="text" data-pin-in inputmode="numeric" autocomplete="off" maxlength="5" value="' + (pinned ? fmtClock(pinAbs) : '') + '" placeholder="' + (auto !== null ? fmtClock(auto) : 'hh:mm') + '" aria-label="Heure de passage visée" class="sim-num w-20 h-9 px-2 rounded-lg border-2 ' + (pinned ? 'border-accent bg-accent-soft' : 'border-gray-200') + ' text-[15px] font-semibold tabular-nums text-center text-gray-900 placeholder:text-gray-400 placeholder:font-normal">'
             + '<button type="button" data-pin-go class="h-9 px-3 rounded-lg border-2 text-[13px] ' + OFF + '">Fixer</button>'
-            + '<button type="button" data-pin-auto aria-pressed="' + !pinned + '" class="h-9 px-3 rounded-lg border-2 text-[13px] ' + (pinned ? OFF : ON) + '">Automatique</button></div>';
+            // this point's time back on the estimate (« Revenir aux estimations » puts back everything he set)
+            + (pinned ? '<button type="button" data-pin-auto class="h-9 px-3 rounded-lg border-2 text-[13px] whitespace-nowrap ' + OFF + '">Revenir à l\'estimation</button>' : '') + '</div>';
         h += '<p data-pin-err class="hidden text-[11px] text-red-600 mb-1">Heure non comprise : écris-la comme 07:27.</p>';
         if (pinned && pt && pt.pin_clamped) h += '<p class="text-[11px] text-red-700 mb-1">' + fmtClock(pinAbs) + ' est impossible à tenir depuis le point d\'avant (arrêts compris) : le plan vise ' + fmtClock(est) + '.</p>';
         h += '<p data-pin-help class="text-[11px] text-gray-400 mb-4">' + (pinned
-            ? '<span class="inline-flex text-accent align-middle">' + glyphHtml('pin').replace('w-6 h-6', 'w-3 h-3') + '</span> Fixée par toi' + (dayOf(pinAbs) ? ', ' + dayOf(pinAbs) : '') + ' à ' + fmtClock(pinAbs) + '. Les autres heures s\'ajustent autour.' + (auto !== null ? ' Automatique : ' + fmtClock(auto) + '.' : '')
+            ? '<span class="inline-flex text-accent align-middle">' + glyphHtml('pin').replace('w-6 h-6', 'w-3 h-3') + '</span> Fixée par toi' + (dayOf(pinAbs) ? ', ' + dayOf(pinAbs) : '') + ' à ' + fmtClock(pinAbs) + '. Les autres heures s\'ajustent autour.' + (auto !== null ? ' Estimation : ' + fmtClock(auto) + '.' : '')
             : 'Vide = l\'heure du plan' + (est !== null ? ' (' + fmtClock(est) + ')' : '') + '. Tape l\'heure où tu veux passer ici : le reste du plan s\'ajuste autour.') + '</p>';
         var kind = cp.kind || 'none', kdesc = '';
         h += sec('Type de poste') + '<div class="grid grid-cols-4 gap-1.5 mb-1.5">' + POSTE_KINDS.map(function (k) { var on = kind === k[0]; if (on) kdesc = k[2]; return '<button type="button" data-k="' + k[0] + '" aria-pressed="' + on + '" class="flex flex-col items-center gap-1.5 rounded-lg border-2 py-2.5 text-[12px] leading-none ' + (on ? KIND_ON[k[0]] + ' font-semibold' : 'border-gray-200 text-gray-600 bg-white') + '"><span class="inline-flex">' + glyphHtml(k[0]) + '</span>' + k[1].replace('Ravito complet', 'Ravito') + '</button>'; }).join('') + '</div>';
@@ -592,7 +593,8 @@ function initPlan(root) {
         var own = cp.stop_s !== null && cp.stop_s !== undefined, cur = stopMinOf(cp);
         h += sec('Temps d\'arrêt ici') + '<div class="flex flex-wrap items-center gap-1.5 mb-1">' + [0, 2, 5, 10, 15, 30].map(function (m) { var on = cur === m; return '<button type="button" data-stop="' + m + '" aria-pressed="' + on + '" class="h-9 min-w-[44px] px-2 rounded-lg border-2 text-[13px] tabular-nums ' + (on ? ON : OFF) + '">' + (m ? m + '\'' : '0') + '</button>'; }).join('')
             + '<label class="inline-flex items-center gap-1 text-[12px] text-gray-500 ml-1">ou <input type="number" data-stop-custom inputmode="numeric" min="0" max="240" step="1" value="' + (([0, 2, 5, 10, 15, 30].indexOf(cur) < 0) ? cur : '') + '" placeholder="…" aria-label="Temps d\'arrêt en minutes" class="sim-num w-14 h-9 px-1 rounded-lg border border-gray-200 text-[13px] tabular-nums text-center text-gray-900"> min</label></div>';
-        h += '<p class="text-[11px] text-gray-400 mb-4">' + (own ? 'Réglé pour ce point · <button type="button" data-stop-auto class="underline">revenir à la valeur par défaut</button>' : 'Valeur par défaut, selon le type de poste et ta durée de course. Les heures qui suivent en tiennent compte.') + '</p>';
+        h += own ? '<div class="flex flex-wrap items-center gap-x-2 gap-y-1 mb-4"><span class="text-[11px] text-gray-400">Réglé pour ce point.</span><button type="button" data-stop-auto class="h-9 px-3 rounded-lg border-2 text-[13px] whitespace-nowrap ' + OFF + '">Revenir à l\'estimation</button></div>'
+            : '<p class="text-[11px] text-gray-400 mb-4">Valeur par défaut, selon le type de poste et ta durée de course. Les heures qui suivent en tiennent compte.</p>';
         h += '<div class="flex gap-2 mb-5">' + [['crew', 'Assistance', 'crew'], ['drop_bag', 'Drop bag', 'bag']].map(function (t) { var on = !!cp[t[0]]; return '<button type="button" data-toggle="' + t[0] + '" aria-pressed="' + on + '" class="flex-1 inline-flex items-center justify-center gap-1.5 rounded-lg border-2 py-2 text-[12px] ' + (on ? ON : OFF) + '"><span class="inline-flex">' + glyphHtml(t[2]) + '</span>' + t[1] + '</button>'; }).join('') + '</div>';
         h += '<button type="button" data-del class="w-full h-10 rounded-lg border border-gray-200 text-sm text-gray-500">Supprimer ce point</button>';
         p.innerHTML = h;
@@ -750,7 +752,7 @@ function initPlan(root) {
         if (currentWeather && !currentWeather.error) { if (currentWeather.tz) b.append('wx_tz', currentWeather.tz); if (currentWeather.utc_offset_s !== undefined && currentWeather.utc_offset_s !== null) b.append('wx_offset_s', currentWeather.utc_offset_s); if (currentWeather.date) b.append('wx_date', currentWeather.date); }
         if (currentHourly && !(currentRouteId && hourlySaved)) b.append('hourly_json', JSON.stringify(currentHourly)); if (currentRouteId) b.append('route_id', currentRouteId);
         if (liveAnchor) { b.append('anchor_km', liveAnchor.anchor_km); b.append('anchor_clock', liveAnchor.anchor_clock); }
-        var stEl = document.getElementById('stop-min'); if (stEl && stEl.value !== '') b.append('stop_minutes', parseInt(stEl.value) || 0);
+        var stEl = document.getElementById('stop-min'); if (stEl) b.append('stop_minutes', parseInt(stEl.value) || 0);  // empty = 0: the defaults (not the last saved value)
         var out = document.getElementById('passage-times-result'), seq = ++recalcSeq;
         if (recalcCtl) { try { recalcCtl.abort(); } catch (e) {} }
         recalcCtl = window.AbortController ? new AbortController() : null;
@@ -923,7 +925,7 @@ function initPlan(root) {
         b.append('target_v', '2');
         b.append('race_date', raceDate || '');
         var sp = startParts(); b.append('start_hour', sp.h); b.append('start_minute', sp.m); b.append('sport_type', savedSportType || 'trail');
-        var stopEl = document.getElementById('stop-min'); if (stopEl && stopEl.value !== '') b.append('stop_minutes', parseInt(stopEl.value) || 0);
+        var stopEl = document.getElementById('stop-min'); if (stopEl) b.append('stop_minutes', parseInt(stopEl.value) || 0);  // empty = 0: the defaults
         var withWeather = !!currentWeather;
         b.append('weather_json', withWeather ? JSON.stringify(currentWeather) : '');
         // Serialize writes, including the initial creation, so an older request
@@ -1142,6 +1144,65 @@ function initPlan(root) {
             v.innerHTML = late ? '<span class="pf-pill pf-pill-bad"><span class="pf-dot"></span>Barrière dépassée</span>' : '';
             v.title = late ? 'Au moins une barrière horaire tombe avant ton passage prévu' : '';
         }
+        updateOwn(real, pins);
+    }
+    // ── « REVENIR AUX ESTIMATIONS »: what he set in place of an estimate, read as the server reads it
+    // (simulator.own_values), the same words (simulator.reset_sentence), put back in one request ──
+    var OWN_LABELS = [['objective', 'Objectif'], ['pins', 'heures fixées'], ['stops', 'arrêts'], ['scenarios', 'plans de rechange'], ['hr_cap', 'plafond cardio']], OWN_PLURAL = { pins: 1, stops: 1, scenarios: 1 };
+    function fieldVal(sel) { var el = root.querySelector(sel); return el ? String(el.value || '') : ''; }
+    function ownValues() {
+        var set = function (v) { return v !== null && v !== undefined; };
+        var found = {
+            objective: hasRealTarget(),
+            pins: checkpoints.some(function (cp) { return set(cp.target_s); }),
+            stops: (parseInt(fieldVal('#stop-min'), 10) || 0) > 0 || checkpoints.some(function (cp) { return set(cp.stop_s); }),
+            scenarios: fieldVal('input[name="scenario_fast_pct"]') !== '' || fieldVal('input[name="scenario_safe_pct"]') !== '' || fieldVal('[data-switch-select]') !== '',
+            hr_cap: fieldVal('input[name="hr_cap_climb"]') !== ''
+        };
+        return OWN_LABELS.filter(function (o) { return found[o[0]]; }).map(function (o) { return o[0]; });
+    }
+    function resetSentence(keys) {
+        var words = OWN_LABELS.filter(function (o) { return keys.indexOf(o[0]) >= 0; }).map(function (o) { return o[1]; });
+        if (!words.length) return '';
+        var text = words.length === 1 ? words[0] : words.slice(0, -1).join(', ') + ' et ' + words[words.length - 1];
+        var plural = words.length > 1 || !!OWN_PLURAL[keys[0]];
+        return text.charAt(0).toUpperCase() + text.slice(1) + (plural ? ' reviennent aux estimations.' : ' revient à l\'estimation.');
+    }
+    function updateOwn(real, pins) {
+        var keys = ownValues(), hero = document.getElementById('own-reset-hero'), menuItem = document.getElementById('own-reset-menu'), what = document.getElementById('reset-what');
+        if (hero) hero.classList.toggle('hidden', !(real || pins || keys.indexOf('pins') >= 0));
+        if (menuItem) menuItem.classList.toggle('hidden', !keys.length);
+        if (what && !resetBusy) what.textContent = resetSentence(keys);
+        return keys;
+    }
+    var resetBusy = false;
+    function openReset() {
+        closeMenus(); heroClose(true);
+        var sh = document.getElementById('reset-sheet'); if (!sh || !updateOwn(hasRealTarget(), 0).length) return;
+        showSheet(sh);
+    }
+    function closeReset() { var sh = document.getElementById('reset-sheet'); if (sh) hideSheet(sh); }
+    // the plan as the server now has it: no objective, no pinned time, no stop of his own, the settings automatic
+    function applyEstimates() {
+        objectiveSet = false; fieldToEstimate();
+        checkpoints.forEach(function (cp) { cp.target_s = null; cp.stop_s = null; });
+        ['#stop-min', 'input[name="scenario_fast_pct"]', 'input[name="scenario_safe_pct"]', 'input[name="hr_cap_climb"]'].forEach(function (sel) { var el = root.querySelector(sel); if (el) { el.value = ''; el.defaultValue = ''; } });
+        var sw = root.querySelector('[data-switch-select]'); if (sw) { sw.setAttribute('data-value', ''); sw.selectedIndex = 0; }
+    }
+    function doReset(form) {
+        if (resetBusy || !currentRouteId) return;
+        resetBusy = true;
+        var btn = form.querySelector('[type=submit]'); if (btn) btn.disabled = true;
+        var done = function () { resetBusy = false; if (btn) btn.disabled = false; };
+        // what he changed just before is saved first: a save after the reset cannot bring it back
+        flushSave().then(function () {
+            return fetch('/api/simulator/routes/' + currentRouteId + '/reset', { method: 'POST', headers: { Accept: 'application/json' } });
+        }).then(function (r) {
+            if (!r.ok) throw new Error('HTTP ' + r.status);
+            done(); applyEstimates(); closeReset(); refreshSheet(); planVersion++;
+            recalc(); updateHero();
+            toast('Ton plan est revenu aux estimations.');
+        }).catch(function () { done(); toast('Pas pu revenir aux estimations : réessaie.'); });
     }
     function toggleDetail(ci) { openDetail(ci); }
     function openDetail(ci, keep) {
@@ -1198,7 +1259,7 @@ function initPlan(root) {
         if (restore && opener && document.body.contains(opener)) opener.focus({ preventScroll: true });
     }
     function trapSheetTab(ev) {
-        var sh = ['cp-sheet', 'export-sheet', 'race-sheet', 'settings-sheet'].map(function (id) { return document.getElementById(id); })
+        var sh = ['cp-sheet', 'export-sheet', 'race-sheet', 'settings-sheet', 'reset-sheet'].map(function (id) { return document.getElementById(id); })
             .find(function (el) { return el && !el.classList.contains('hidden'); });
         if (!sh) return false;
         var f = sheetFocusables(sh), first = f[0], last = f[f.length - 1], ae = document.activeElement;
@@ -1259,7 +1320,7 @@ function initPlan(root) {
         if (ev.key !== 'Escape') return;
         // the objective editor closes from any of its controls (inputs, slider, estimate line, « Plan affiché »)
         if (heroOpen()) { ev.preventDefault(); heroClose(false, true); }
-        closeMenus(true); closeSheet(); closeExport(); closeRaceSheet(); closeSettings();
+        closeMenus(true); closeSheet(); closeExport(); closeRaceSheet(); closeSettings(); closeReset();
         if (mapOpen()) toggleMap(false);
     });
     var rsT = null, wasCompact = isCompact();
@@ -1274,13 +1335,20 @@ function initPlan(root) {
         routeTab: function (tab) { if (window.switchRouteTab) window.switchRouteTab(tab); },
         heroEdit: heroEdit, heroOk: function () { heroClose(true, true); }, resetTarget: function () { resetTarget(); },
         showMap: showMap, closeMap: function () { toggleMap(false); }, reopenMap: reopenMap,
-        recalc: recalc, openAddSheet: openAddSheet, closeSheet: closeSheet, closeSettings: closeSettings,
+        recalc: recalc, openAddSheet: openAddSheet, closeSheet: closeSheet, closeSettings: closeSettings, closeReset: closeReset,
         fetchWeather: fetchWeather, clearPassage: clearPassage, retrySave: function () { saveRoute().catch(function () {}); },
         openSheet: function (i) { openSheet(parseInt(i, 10)); }, flyToCp: function (i) { flyToCp(parseInt(i, 10)); }
     };
     root.addEventListener('click', function (ev) {
         var el = ev.target.closest && ev.target.closest('[data-sim]'); if (!el || !root.contains(el)) return;
         var act = ACTIONS[el.getAttribute('data-sim')]; if (act) act(el.getAttribute('data-sim-arg'));
+    });
+    // « Revenir aux estimations »: plain forms (they post without the script); here the beside-the-hero and menu ones ask
+    // first, the confirmation's resets and redraws in place
+    root.addEventListener('submit', function (ev) {
+        var f = ev.target, mode = f.getAttribute && f.getAttribute('data-reset'); if (!mode) return;
+        ev.preventDefault();
+        if (mode === 'ask') openReset(); else doReset(f);
     });
     root.addEventListener('change', function (ev) {
         var el = ev.target;
@@ -1331,7 +1399,7 @@ function initPlan(root) {
     ['save-name', 'race-date'].forEach(function (id) { var el = document.getElementById(id); if (el) el.addEventListener('keydown', function (ev) { if (ev.key === 'Enter') { ev.preventDefault(); saveRaceSheet(); } }); });
     if (document.getElementById('plan-data')) { afterTable(); updateHero(); } else { recalc(); }
     maybeFetchWeather();
-    window._sim = { reopenMap: reopenMap, planVersionOf: function () { return planVersion; }, flyToCp: flyToCp, setTerrain3d: setTerrain3d, saveRoute: saveRoute, addCheckpoint: addCheckpoint, removeCheckpoint: removeCheckpoint, confirmRemove: confirmRemove, editCheckpointName: editCheckpointName, editCheckpointKm: editCheckpointKm, editCheckpointMeta: editCheckpointMeta, exportPace: exportPace, recalc: recalc, scheduleSave: scheduleSave, onNameChange: onNameChange, onConditionsChange: onConditionsChange, fetchWeather: fetchWeather, renderWeather: renderWeather, setTarget: setTarget, resetTarget: resetTarget, setStartTime: setStartTime, previewObjective: previewObjective, commitObjective: commitObjective, heroEdit: heroEdit, heroClose: heroClose, toggleDetail: toggleDetail, openSheet: openSheet, closeSheet: closeSheet, openAddSheet: openAddSheet, openDetail: openDetail, openExport: openExport, closeExport: closeExport, openRaceSheet: openRaceSheet, closeRaceSheet: closeRaceSheet, saveRaceSheet: saveRaceSheet, openSettings: openSettings, closeSettings: closeSettings, sharePlan: sharePlan, showMap: showMap, openTool: openTool, toggleMap: toggleMap, exportGpx: exportGpx, printPlan: printPlan, setPassage: setPassage, clearPassage: clearPassage, _cleanup: cleanup };
+    window._sim = { reopenMap: reopenMap, planVersionOf: function () { return planVersion; }, flyToCp: flyToCp, setTerrain3d: setTerrain3d, saveRoute: saveRoute, addCheckpoint: addCheckpoint, removeCheckpoint: removeCheckpoint, confirmRemove: confirmRemove, editCheckpointName: editCheckpointName, editCheckpointKm: editCheckpointKm, editCheckpointMeta: editCheckpointMeta, exportPace: exportPace, recalc: recalc, scheduleSave: scheduleSave, onNameChange: onNameChange, onConditionsChange: onConditionsChange, fetchWeather: fetchWeather, renderWeather: renderWeather, setTarget: setTarget, resetTarget: resetTarget, setStartTime: setStartTime, previewObjective: previewObjective, commitObjective: commitObjective, heroEdit: heroEdit, heroClose: heroClose, toggleDetail: toggleDetail, openSheet: openSheet, closeSheet: closeSheet, openAddSheet: openAddSheet, openDetail: openDetail, openExport: openExport, closeExport: closeExport, openRaceSheet: openRaceSheet, closeRaceSheet: closeRaceSheet, saveRaceSheet: saveRaceSheet, openSettings: openSettings, closeSettings: closeSettings, openReset: openReset, closeReset: closeReset, ownValues: ownValues, resetSentence: resetSentence, sharePlan: sharePlan, showMap: showMap, openTool: openTool, toggleMap: toggleMap, exportGpx: exportGpx, printPlan: printPlan, setPassage: setPassage, clearPassage: clearPassage, _cleanup: cleanup };
     setStatus('saved');
 }
 
