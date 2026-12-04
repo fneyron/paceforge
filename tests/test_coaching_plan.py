@@ -318,6 +318,24 @@ def test_a_session_is_held_to_ten_percent_over_the_longest_run_of_the_last_thirt
     assert cp.session_limit(None, taper=True) is None
 
 
+def test_a_week_past_its_long_runs_cap_keeps_its_footings():
+    """A three-day trail plan (two days and a fixed session on Wednesday) for a race of 12 h 49: once the long run is
+    at its cap (3 h 30) and the other run would pass the single-session limit, the week asks for less — it never drops
+    that run (it used to: 11 h 25 aimed at, 5 h 05 planned, less than its own lighter weeks). It then holds at the
+    fixed session and two runs of the long run's length: 8 h 35 a week, which the calendar explains."""
+    race = M0 + timedelta(weeks=25, days=5)
+    goal = cp.Goal(race, 769, True, 1, "MaaXi", "objectif", 250.0, 80.0)
+    inp = cp.Inputs((0, 2, 6), 6, 300, M0, goal, {}, intent=cp.COURSE, level=cp.REGULIER, fixed=cp.Fixed(2, 95))
+    weeks = [w for w in cp.build(inp, M0) if w.phase != "affutage"]
+    for w in weeks:
+        assert len([s for s in w.sessions if s.kind != cp.RACE]) == 3, (w.monday, w.sessions)
+        longest = max(s.minutes for s in w.sessions if s.kind == cp.LONG)
+        assert all(s.minutes <= longest for s in w.sessions if s.kind in (cp.FOOTING, cp.RECUP)), w.sessions
+    for before, w in zip(weeks, weeks[1:], strict=False):
+        assert w.light or w.minutes >= before.minutes, [x.minutes for x in weeks]  # never below the week before
+    assert max(w.minutes for w in weeks) == 95 + 2 * cp.long_cap_of(inp) == 515
+
+
 def _sessions(inp, today=TODAY):
     return {s.day: s for w in cp.build(inp, today) for s in w.sessions}
 

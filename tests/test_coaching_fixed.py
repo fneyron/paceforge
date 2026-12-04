@@ -152,7 +152,9 @@ def test_an_eased_week_keeps_the_club_session_with_its_line():
 
 # what the generator wrote before « Ma séance fixe », for 3 840 plans (every intent and level, 2 to 6 days, four
 # volumes, no race, a road race, a trail race, with and without real runs and a week eased): the same, byte for byte
-BEFORE_FIXED = (3840, "a747478f765e668428a0e14cbb65755d99f11c154f15fb4c50bfeb78dd65c46d")
+# — but for the weeks that lost a footing past their long run's cap (test_coaching_plan's
+# test_a_week_past_its_long_runs_cap_keeps_its_footings: 1 228 weeks of 317 plans, each only gaining that footing back)
+BEFORE_FIXED = (3840, "a7dfecb78d9e765ffac04928151d5f6bf782ecb3bc835269e62811d8b32fea8e")
 
 
 def test_plans_without_a_fixed_session_write_exactly_what_they_wrote_before():
