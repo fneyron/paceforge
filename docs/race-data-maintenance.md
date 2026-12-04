@@ -235,3 +235,32 @@ Un jeton à granularité fine n’est pas limité à une branche par lui-même :
 que `main` reste hors de sa portée, un *ruleset* sur `main` (pas de push direct
 hors de la liste de contournement) et, idéalement, un jeton créé par un compte
 machine collaborateur absent de cette liste.
+
+## Chiffres publics
+
+Les chiffres de l’accueil et de /methode (propriétaire, 4 décembre 2026 : « met à jour les pages marketing en
+mettant en avant les données utilisés ») viennent d’**une seule source** : `app/data/model_stats.json`, lu par
+`app/services/model_stats.py`, et, pour les mesures de l’athlète, les constantes du code (`nights.BAND_DAYS`,
+`coaching_pace.WINDOW_DAYS`…). Aucun gabarit n’écrit un nombre ; chaque famille porte sa date, affichée sur la
+page. `tests/test_public_figures.py` échoue si une page montre un autre nombre que la source, si un gabarit en
+écrit un, ou si le nombre d’études ne correspond plus aux documents et au code. L’application ne lit jamais la
+branche `race-data` : on recopie les chiffres à la main, après revue.
+
+Après la collecte du premier lundi du mois (et sa réévaluation) :
+
+1. **Corpus** (`dataset`) : extraire la branche dans un dossier de travail
+   (`git archive origin/race-data data/races | tar -x -C <dossier>`, avec une copie de `scripts/race_data` à côté),
+   y lancer `python scripts/race_data/dataset_stats.py`, puis recopier sa sortie dans le bloc `dataset` (sans
+   `left_out`, résumé dans `note`), avec `measured` = date de la collecte lue (`reports/race-data/collection.json`,
+   `finished_at`) et le commit de la branche dans `note`.
+2. **Écart aux points de passage** (`validation`) : seulement quand une nouvelle version du modèle est livrée,
+   `validate_app.py --publish app/data/model_stats.json` (il écrit aussi `validation.measured`). Le résumé
+   mensuel (`reports/race-data/model/summary.md`) évalue un candidat ; il ne remplace pas ce chiffre.
+3. **Études** (`studies`) : `python scripts/count_cited_studies.py`, recopier le nombre dans `cited_in_rules` et
+   la date dans `measured`. Une étude compte quand elle est à la fois dans les « Sources » de docs/coaching.md ou de
+   docs/sante-estimates.md et nommée (auteur, année) dans le code de l’app.
+4. `pytest tests/test_public_figures.py tests/test_public_pages.py`, puis regarder l’accueil et /methode.
+
+Ce que les pages ne disent pas : la précision du temps final (la réserve mesure une loi de population à partir de
+l’indice UTMB, pas ce que l’app fait des courses de l’athlète) ; un nom de chronométreur ou de course sur l’accueil ;
+« partenaire », « certifié » ou un logo pour une marque de montre.
