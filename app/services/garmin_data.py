@@ -139,6 +139,19 @@ async def uses_garmin(db: AsyncSession, user_id: int, *, since_days: int = 120) 
     """What of Garmin a page built from the athlete's recent data may show, within `since_days`: nights and day
     values (health rows the official connector wrote), weigh-ins, sessions; with the two lines a template prints
     (« Données fournies par Garmin »: health rows name no device; the derived one)."""
+    return uses_dict(*(await db.execute(select(*uses_clauses(user_id, since_days)))).one())
+
+
+async def uses_sources(db: AsyncSession, user_id: int, *, since_days: int = 120) -> tuple[dict, dict]:
+    """(COROS's `uses_coros`, Garmin's `uses_garmin`) in one statement (Santé's budget)."""
+    from app.services import coros_data
+
+    row = (await db.execute(select(*coros_data.uses_clauses(user_id, since_days),
+                                   *uses_clauses(user_id, since_days)))).one()
+    return coros_data.uses_dict(*row[:2]), uses_dict(*row[2:])
+
+
+def uses_clauses(user_id: int, since_days: int = 120) -> tuple:
     since = datetime.now(timezone.utc) - timedelta(days=since_days)
     official_health = (HealthMetric.user_id == user_id, HealthMetric.source == SOURCE,
                        HealthMetric.details["via"].as_string() == VIA, HealthMetric.date >= since.date())
@@ -148,6 +161,9 @@ async def uses_garmin(db: AsyncSession, user_id: int, *, since_days: int = 120) 
                                 Activity.start_date >= since,
                                 (Activity.raw_data["via"].as_string() == VIA)
                                 | (Activity.raw_data[CARRY_VIA].as_string() == VIA))
-    nights, body, sessions = (await db.execute(select(nights_q, body_q, sessions_q))).one()
+    return nights_q, body_q, sessions_q
+
+
+def uses_dict(nights, body, sessions) -> dict:
     return {"nights": bool(nights), "body": bool(body), "sessions": bool(sessions),
             "any": bool(nights or body or sessions), "line": source(), "derived": derived()}

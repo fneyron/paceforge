@@ -230,11 +230,20 @@ def activity_source(act) -> dict | None:
 async def uses_coros(db: AsyncSession, user_id: int, *, since_days: int = 120) -> dict:
     """What of COROS a page built from the athlete's recent data may show: its nights (rows of source COROS) and its
     sessions (a COROS id), within `since_days`."""
+    nights, sessions = (await db.execute(select(*uses_clauses(user_id, since_days)))).one()  # one statement
+    return uses_dict(nights, sessions)
+
+
+def uses_clauses(user_id: int, since_days: int = 120) -> tuple:
+    """The two EXISTS of `uses_coros`, for a page that asks several sources in one statement (Santé's budget)."""
     since = datetime.now(timezone.utc) - timedelta(days=since_days)
     nights_q = exists().where(HealthMetric.user_id == user_id, HealthMetric.source == SOURCE,
                               HealthMetric.date >= since.date())
     sessions_q = exists().where(Activity.user_id == user_id, Activity.coros_activity_id.is_not(None),
                                 Activity.start_date >= since)
-    nights, sessions = (await db.execute(select(nights_q, sessions_q))).one()  # one statement (Santé's budget)
+    return nights_q, sessions_q
+
+
+def uses_dict(nights, sessions) -> dict:
     return {"nights": bool(nights), "sessions": bool(sessions), "any": bool(nights or sessions)}
 

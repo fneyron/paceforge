@@ -35,7 +35,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.health import HealthMetric
-from app.services import coros_data
+from app.services import garmin_data
 from app.services import nights as nt
 from app.services import sante_load
 from app.services import sante_explain
@@ -79,6 +79,7 @@ async def health_page(db: AsyncSession, user_id: int, today: date | None = None,
     night_state = await _night_state(db, user_id, today, sources & set(WATCH_SOURCES))
     until, today = today, cycle_day(nights, today, clock)
     daily, trends = await daily_and_trends(db, user_id, until, now=now, zone=zone)
+    coros_used, garmin_used = await garmin_data.uses_sources(db, user_id)  # one statement
     out: dict[str, Any] = {
         "has_data": bool(sources) or bool(sessions) or bool(daily),
         "has_watch_data": bool(sources),
@@ -88,7 +89,9 @@ async def health_page(db: AsyncSession, user_id: int, today: date | None = None,
         "night_state": night_state,
         "day_label": viz.d_short(today),
         # the COROS contract: what of the page came from COROS (its line, art. 14.5; the fitness-only one, art. 7.5)
-        "coros": await coros_data.uses_coros(db, user_id),
+        "coros": coros_used,
+        # the Garmin contract: what of the page came through its official connector (services/garmin_data)
+        "garmin": garmin_used,
     }
     if not out["has_data"]:
         return out
