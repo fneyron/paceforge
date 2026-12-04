@@ -268,6 +268,58 @@ sorties chaudes (25 °C ressentis ou plus) restent hors de la référence **(H)*
 - Les graphiques quotidiens ajoutent une médiane des sept jours écoulés, avec au moins quatre
   jours de la même source. Ce n'est ni un objectif, ni une composante de récupération.
 
+### Couleurs (4 décembre 2026)
+
+Santé parle le langage visuel de Coaching (propriétaire : « uniformise le code couleur de la page santé sur
+la page coaching »). Les familles de Coaching sont des jetons partagés sur `:root` (`app/static/css/theme.css`),
+alias des valeurs que lit la page Coaching (`--pf-coach-*`) : ils ne peuvent pas diverger.
+
+| Jeton partagé | Clair | Sombre | Coaching | Santé |
+|---|---|---|---|---|
+| `--pf-tone-easy` | #0B5F6E | #5CC3D1 | footing, récup | « dans tes valeurs » (`--pf-state-ok`), points des nuits, bande habituelle (teinte 15 %), 2ᵉ tour d'Entraînement, zone 2 |
+| `--pf-tone-hard` / `-solid` | #C76A00 / #A35A00 | #F0B05C | séances de qualité | « à surveiller » (`--pf-state-warn` pour les marques, `--pf-state-warn-text` pour les mots), zone 4 |
+| `--pf-tone-long` | #4F46E5 | #A5A0FF | sortie longue | anneau Sommeil, phase paradoxale, zone 3 |
+| `--pf-tone-race` | #0B1A1F | #F4F4F6 | course, semaine en cours | anneau Entraînement (7 jours), moyenne glissante, charge récente |
+| `--pf-tone-alert` (nouveau) | #8C1C28 | #EC767C | — | alerte (`--pf-state-alert`), zone 5 |
+
+| Avant | Après | Sens |
+|---|---|---|
+| vert `--pf-ok` (#2E7D32) | sarcelle `--pf-state-ok` | état « dans tes valeurs » : anneau, barres 14 jours, points d'état, mot du relevé |
+| orange `--pf-warn-mark` / `--pf-warn` | mêmes valeurs, via `--pf-state-warn(-text)` | « à surveiller » |
+| rouge `--pf-danger` (#BF2A22) | brique `--pf-state-alert` | alerte (FC de nuit nettement plus haute) |
+| anneau Entraînement sarcelle, 2ᵉ tour encre | 7 jours en encre, 2ᵉ tour sarcelle | comme la semaine en cours de Coaching |
+| éveil gris, léger bleu, profond marine, paradoxal violet | éveil taupe, léger sarcelle claire, profond indigo profond, paradoxal lavande Coaching | phases (aucune couleur bonne ou mauvaise) |
+| VFC / FC de nuit : points et ligne sarcelle foncée ; poids, masse grasse : points gris | points sarcelle, moyenne glissante encre, bande teinte sarcelle | mêmes séries sur toutes les courbes |
+| zones : sarcelle, vert, orange, rouge | sarcelle, lavande, brun-orange, brique | ordre d'effort de Coaching |
+| page #F4F6F8, cartes ombrées | fond de page, cartes à filet 1 px, rayon 22 px ; bouton « i » rond à fond doux | cartes de Coaching |
+
+Les états ne reposent jamais sur la couleur seule : mot et glyphe du relevé (« ◐ Signaux à surveiller »),
+hauteur des barres sous les repères 40 et 70, mot sous l'anneau. L'alerte se distingue de l'orange par sa
+clarté (contraste 2,37:1 en clair, 1,49:1 en sombre ; avant 1,54 et 1,33), ce qui tient pour tout lecteur.
+
+Contrastes mesurés (`tests/test_palette.py`, WCAG : 4,5:1 pour un mot, 3:1 pour une marque) :
+
+| Paire | Clair | Sombre |
+|---|---|---|
+| état ok / carte · fond doux · filet | 7,30 · 6,71 · 6,05 | 8,59 · 8,06 · 6,74 |
+| à surveiller (marque) / carte · fond doux · filet | 3,83 · 3,52 · 3,17 | 9,34 · 8,76 · 7,32 |
+| à surveiller (mot) / carte · fond doux | 5,22 · 4,80 | 9,34 · 8,76 |
+| alerte / carte · fond doux · filet | 9,08 · 8,35 · 7,53 | 6,28 · 5,89 · 4,93 |
+| lavande / carte · filet | 6,29 · 5,21 | 7,65 · 6,00 |
+| encre / filet | 14,73 | 12,65 |
+| phases éveil · léger · profond · paradoxal / fond doux | 3,77 · 3,63 · 11,96 · 5,78 | 5,99 · 5,44 · 3,86 · 7,18 |
+| « i » (gris 700) / fond doux | 10,38 | 11,03 |
+
+Écart ΔE (CIE76) simulé (Machado 2009) entre états, deutéranopie / protanopie : ok–à surveiller 83 / 68
+(sombre 72 / 62), à surveiller–alerte 42 / 50 (sombre 32 / 44 ; avant 19 / 30), ok–alerte 45 / 28 (sombre
+42 / 28 ; avant 65 / 42 : l'écart baisse mais reste net, et les hauteurs des barres les séparent). Phases
+voisines : éveil–léger ≥ 22, léger–profond ≥ 43, profond–paradoxal ≥ 27.
+
+Règles de Coaching qui pourraient lire ces jetons plus tard : sans changement de rendu, la ligne
+`.pf-coach { --pf-coach-easy … --pf-coach-race }` (`--pf-tone-*`), `.pf-coach-hardpair`, `.pf-coach-ended`,
+`.pf-coach-todo` et les pastilles `is-warn` (`--pf-state-warn`, `--pf-state-warn-text`) ; avec un changement
+(son rouge deviendrait la brique), `.pf-coach-error` (`--pf-state-alert`).
+
 ## Simulations (données synthétiques, 14 octobre 2026)
 
 Résultats historiques de la révision du 14 octobre, avant que la FC de nuit puisse à elle seule

@@ -763,7 +763,8 @@ a.pf-ring:active { background: rgb(var(--pf-soft)); }
    the cards in both themes; the legend names each one with its minutes (never colour alone). Coaching's families
    (owner, 4 déc. 2026): léger a lighter teal than the easy runs' (a night without stages stays in that one),
    profond the lavender's deep tone, paradoxal Coaching's lavender itself, éveil a warm taupe (never the orange of
-   « à surveiller »); neighbours apart in hue and lightness, also under deuteranopia and protanopia (docs/design-palette.md) */
+   « à surveiller »); neighbours apart in hue and lightness, also under deuteranopia and protanopia
+   (docs/sante-estimates.md, « Couleurs ») */
 :root { --pf-st-awake: 140 122 108; --pf-st-light: 38 140 156; --pf-st-deep: 40 36 120; --pf-st-rem: var(--pf-tone-long); }
 .dark { --pf-st-awake: 170 152 138; --pf-st-light: 64 160 176; --pf-st-deep: 112 104 236; --pf-st-rem: var(--pf-tone-long); }
 .pf-tl-seg.is-awake, .pf-ph.is-awake { fill: rgb(var(--pf-st-awake)); background: rgb(var(--pf-st-awake)); }

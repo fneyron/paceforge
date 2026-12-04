@@ -42,7 +42,7 @@
        in progress; and the alert, the warm family's deep brick (dark: a rose), set apart from the orange by its
        lightness so it holds under deuteranopia and protanopia. Santé's states read them through --pf-state-*:
        « dans tes valeurs » the teal, « à surveiller » the orange, the alert the brick — never colour alone.
-       docs/design-palette.md has the table and the measured contrasts (tests/test_palette.py checks them). */
+       docs/sante-estimates.md (« Couleurs ») has the table and the measured contrasts (tests/test_palette.py checks them). */
     --pf-tone-easy: var(--pf-accent);
     --pf-tone-hard: var(--pf-warn-mark);
     --pf-tone-hard-solid: var(--pf-warn);

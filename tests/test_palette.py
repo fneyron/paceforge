@@ -1,7 +1,7 @@
 """The shared palette (owner, 4 déc. 2026: « uniformise le code couleur de la page santé sur la page coaching ») —
 Coaching's families as :root tokens (--pf-tone-*), Santé's states on them (--pf-state-*), every pair Santé draws
 measured in both themes (WCAG 2.2: 4.5:1 for words, 3:1 for marks), the three states apart under deuteranopia and
-protanopia, and no old green / orange / grey page left in Santé. docs/design-palette.md carries the table."""
+protanopia, and no old green / orange / grey page left in Santé. docs/sante-estimates.md (« Couleurs ») carries the table."""
 import re
 from pathlib import Path
 
