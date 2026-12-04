@@ -28,6 +28,7 @@
                 {%- elif legs[0].hr %}<span{% if legs[0].hr_over %} class="is-bad"{% endif %}>FC {{ legs[0].hr }}</span>{% endif %}
             </span></p>
             {% endif %}
+            {% if garmin_source is defined and garmin_source %}<p class="pf-source pf-db-source text-xs text-gray-500" data-source="{{ garmin_source.source }}">{{ garmin_source.line }}</p>{% endif %}
             <p class="pf-db-src"><span class="pf-dots">
                 <span>D'après {{ result.activity_name }}</span>{% if lead.day %}<span>{{ lead.day }}</span>{% endif %}
                 <button type="button" class="pf-link" hx-post="/api/simulator/routes/{{ route_id }}/result/clear" hx-target="#result-compare" hx-swap="outerHTML">Ce n'est pas la bonne activité</button>
