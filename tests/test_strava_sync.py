@@ -799,7 +799,7 @@ def test_long_syncs_have_their_queue_and_are_never_redelivered_while_running():
     assert celery_app.conf.task_soft_time_limit < celery_app.conf.task_time_limit
     assert celery_app.conf.broker_transport_options["visibility_timeout"] >= 2 * celery_app.conf.task_time_limit
     route = celery_app.amqp.router.route
-    for name in ("paceforge.initial_sync", "paceforge.sync_coros", "paceforge.sync_garmin"):
+    for name in ("paceforge.initial_sync", "paceforge.sync_coros"):  # the Garmin round is gone (4 Dec. 2026)
         assert route({}, name)["queue"].name == "long", name
     for name in ("paceforge.poll_new_activities", "paceforge.poll_strava_user",
                  "paceforge.sync_activity_from_webhook", "paceforge.strava_deauthorized"):
