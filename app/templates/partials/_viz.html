@@ -246,9 +246,10 @@
 {% macro viz_laps(c) %}
 {% set w = c.lap_word or "intervalle" %}
 {% call figure(c, c.title or "Intervalles", c.key, None, w, w|capitalize ~ " précédent", w|capitalize ~ " suivant", cls="pf-viz-laps") %}
-{% for t in c.refs %}<line x1="0" x2="{{ c.X1 }}" y1="{{ t.y }}" y2="{{ t.y }}" class="pf-viz-hair"/><text x="{{ c.W }}" y="{{ t.y + 4 }}" text-anchor="end">{{ t.label }}</text>{% endfor %}
 <text x="{{ c.W }}" y="{{ c.top - 8 }}" text-anchor="end">{{ c.unit }}</text>
 {% for b in c.bars %}<g class="pf-viz-col" data-i="{{ b.i }}"><rect x="{{ b.x }}" y="{{ b.y }}" width="{{ b.w }}" height="{{ b.h }}" rx="{{ [2, b.w / 2]|min|round(2) }}" class="pf-viz-bar pf-lap{% if b.effort %} is-effort{% endif %}"/></g>{% endfor %}
+{#- the reference lines over the bars (under them, a label beside a hidden line read as floating) -#}
+{% for t in c.refs %}<line x1="0" x2="{{ c.X1 }}" y1="{{ t.y }}" y2="{{ t.y }}" class="pf-viz-hair pf-lap-ref"/><text x="{{ c.W }}" y="{{ t.y + 4 }}" text-anchor="end">{{ t.label }}</text>{% endfor %}
 <line x1="0" x2="{{ c.X1 }}" y1="{{ c.base }}" y2="{{ c.base }}" class="pf-viz-grid"/>
 <g class="pf-viz-cross" style="visibility: hidden"><path d="M-4.5 {{ c.top - 13 }}h9l-4.5 6z" class="pf-lap-at"/></g>
 {% endcall %}

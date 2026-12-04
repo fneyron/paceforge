@@ -168,7 +168,7 @@ def test_the_kit_draws_it_and_the_script_follows_its_edges_and_rows():
     c = al.lap_chart(laps_fixture.track_session(), "run")
     html = render("{{ v.viz_laps(c) }}", c=c)
     assert html.count('class="pf-viz-bar pf-lap is-effort"') == 16 and html.count('class="pf-viz-bar pf-lap"') == 17
-    assert html.count('class="pf-viz-hair"') == 3 and ">/km</text>" in html and ">4:00</text>" in html
+    assert html.count('class="pf-viz-hair pf-lap-ref"') == 3 and html.index("pf-lap-ref") > html.rindex("pf-lap\"") and ">/km</text>" in html and ">4:00</text>" in html
     assert 'aria-label="Intervalles : choisis un intervalle"' in html
     assert 'aria-label="Intervalle précédent"' in html and 'aria-label="Intervalle suivant"' in html
     assert '<figcaption class="sr-only">Intervalles : 33 tours en 1 heure 02.' in html
