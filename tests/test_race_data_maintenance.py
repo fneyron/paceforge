@@ -180,8 +180,61 @@ def test_recent_results_rechecked_weekly_old_archives_rotate():
     assert not m.is_due({"checked_at": "2026-10-09"}, date(2026, 10, 1), today)
     todo = {f"race{i}": {"exists": True, "date": "2026-10-01"} for i in range(8)}
     todo["old"] = {"exists": True, "date": "2024-10-01"}
-    selected, deferred = refresh.select_due(todo, {}, today, 4)
-    assert "old" in dict(selected) and len(selected) == 4 and deferred == 5
+    ordered = refresh.select_due(todo, {}, today, 4)
+    assert len(ordered) == 9 and "old" in dict(ordered[:4])  # an old archive is never starved
+
+
+def batch(tmp_path, monkeypatch, scopes, **limits):
+    """A catalog of 50 km and 20 km races, one tenant; returns the report of one scheduled run."""
+    catalog = tmp_path / "catalog"
+    catalog.mkdir(parents=True)
+    races = [[cid, f"Race {cid}", "FINISHED"] for cid in scopes]
+    (catalog / "utmb_tenants.json").write_text(json.dumps({"example_2026": {"races": races}}))
+    (catalog / "livetrail_events.json").write_text("{}")
+    monkeypatch.setattr(m, "HERE", catalog)
+    source = Source()
+    source.max_requests = limits.pop("max_requests", 12000)
+    original = source.json
+
+    def json_for(url, tenant=None):
+        if url.endswith("/event-context"):
+            if tenant != "example_2026":
+                return None
+            return {"selector": [{"raceId": c, "name": n, "status": s} for c, n, s in races]}
+        answer = original(url, tenant)
+        if url.endswith("/static"):
+            cid = url.split("/races/")[1].split("/")[0]
+            answer = copy.deepcopy(answer)
+            answer["info"]["distance"] = scopes[cid]
+        return answer
+
+    source.json = json_for
+    args = SimpleNamespace(root=str(tmp_path / "races"), report=str(tmp_path / "report.json"),
+                           max_races=2, max_editions=5, max_runners=10, only=[])
+    for key, value in limits.items():
+        setattr(args, key, value)
+    return refresh.refresh(args, source, date(2026, 10, 10)), source
+
+
+def test_out_of_scope_races_do_not_use_the_weekly_places(tmp_path, monkeypatch):
+    scopes = {"a10k": 10, "b20k": 20, "c25k": 25, "d50k": 50, "e60k": 60, "f70k": 70}
+    report, _ = batch(tmp_path, monkeypatch, scopes)
+    assert len(report["updated"]) == 2  # the two places go to downloads
+    assert sorted(report["excluded"]) == ["utmb/example_2026/a10k", "utmb/example_2026/b20k",
+                                          "utmb/example_2026/c25k"]
+    assert report["races_deferred"] == 1 and report["stopped_by"] == "race_limit"
+    assert report["status"] == "complete"
+
+
+def test_the_batch_stops_cleanly_before_the_request_cap(tmp_path, monkeypatch):
+    # metadata 1 + ranking 1 + 10 finishers per race (estimated 13 with the track): after the
+    # first race (12 requests) the second would cross the cap of 24, so it waits for next week
+    report, source = batch(tmp_path, monkeypatch, {"d50k": 50, "e60k": 60}, max_requests=24)
+    assert report["status"] == "complete" and report["stopped_by"] == "request_budget"
+    assert len(report["updated"]) == 1 and report["races_deferred"] == 1
+    assert source.requests == 12
+    report, _ = batch(tmp_path / "late", monkeypatch, {"d50k": 50}, max_minutes=0)
+    assert report["stopped_by"] == "time_budget" and report["races_deferred"] == 1
 
 
 def test_out_of_scope_verdict_is_remembered_and_misses_back_off():
