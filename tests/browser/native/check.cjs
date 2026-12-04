@@ -391,6 +391,7 @@ const bundle=fs.readFileSync(process.env.NATIVE_PREVIEW_BUNDLE||'/tmp/paceforge-
   // Garmin closed (its former login, 4 Dec. 2026): no row, no button, the server's one sentence for an athlete it served
   const closedNotice='L’ancienne connexion Garmin est fermée : tes données déjà reçues restent. La connexion officielle la remplacera.';
   await screens.evaluate(([p,n])=>reply({type:'connections',name:'Athlete',providers:p,closed:{garmin:true},details:{garmin:{last_sync:null,notice:n}}}),[linked,closedNotice]);
+  await screens.getByRole('button',{name:'‹ Toutes les connexions',exact:true}).click();
   await screens.getByText(closedNotice,{exact:true}).waitFor();
   assert.equal(await screens.getByRole('button',{name:/^Garmin\./}).count(),0,'no Garmin row while it is closed');
   assert.equal(await screens.locator('img').count(),3,'COROS, Strava and Apple Santé only');
