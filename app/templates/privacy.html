@@ -42,7 +42,7 @@
                 </tr>
                 <tr>
                     <th scope="row">Données COROS (activités, sommeil, VFC, fréquence cardiaque, pas)</th>
-                    <td data-label="Données">Ce que ta montre COROS envoie, lu chez COROS avec ton autorisation (jamais ton mot de passe COROS)&nbsp;; elles servent à Santé, à tes activités et à ton plan, rien d’autre&nbsp;: ni vente, ni partage, ni apprentissage automatique</td>
+                    <td data-label="Données">Ce que ta montre COROS envoie, lu chez COROS avec ton autorisation (jamais ton mot de passe COROS)&nbsp;; elles servent à Santé, à tes activités et à ton plan, rien d’autre&nbsp;: ni vente, ni partage, {% if plan_ai_active is defined and plan_ai_active() %}ni entraînement d’un modèle d’IA&#8239;; si tu actives l’ajustement de ton plan par une IA, tes séances (allure, fréquence cardiaque) sont envoyées à Anthropic pour cet ajustement seulement&nbsp;: voir <a href="#ia">IA</a>{% else %}ni apprentissage automatique{% endif %}</td>
                     <td data-label="Base légale">Contrat&nbsp;; pour les données de santé, ton consentement explicite</td>
                     <td data-label="Durée">Tant que COROS est connecté. Déconnecter COROS les supprime aussitôt&nbsp;; un accès retiré chez COROS, 60&nbsp;jours après la dernière réception. Une sortie que Strava a aussi envoyée reste, sans ce que COROS y avait ajouté.</td>
                 </tr>
@@ -94,6 +94,23 @@
         <p>PaceForge n’est pas un dispositif médical et ne pose aucun diagnostic. Ce qu’il tire de tes données est pour la forme et la performance uniquement&nbsp;: ce n’est pas un avis médical. Les montres COROS ne sont pas des dispositifs médicaux.</p>
     </section>
 
+    {% if plan_ai_active is defined and plan_ai_active() %}
+    {#- the plan adjusted by an AI (services/plan_ai, docs/coaching.md › « L’ajustement par une IA »): said only while the
+        feature exists. What can be said of the provider was read on its own pages on 4 Dec 2026 (its commercial terms:
+        no training on customer content; its privacy centre: inputs and outputs deleted within 30 days, up to 2 years
+        when flagged by its safety systems; its DPA: the EU's standard contractual clauses; its contracting entity in
+        the EEA: Anthropic Ireland, Limited). -#}
+    <section aria-labelledby="ia">
+        <h2 id="ia">IA&nbsp;: l’ajustement automatique de ton plan</h2>
+        <p><strong>Ce que c’est.</strong> Si tu actives «&nbsp;Ajustement automatique du plan par une IA&nbsp;» dans Réglages, PaceForge confie à un modèle d’intelligence artificielle d’Anthropic le soin de comparer ce que ton plan prévoyait et ce que tu as fait, puis de proposer des ajustements de tes séances des 14 prochains jours&nbsp;: en déplacer une, la raccourcir, changer sa cible d’allure, de fréquence cardiaque ou ses répétitions, l’annuler, ajouter un footing. Chaque proposition est vérifiée par les règles du plan avant d’être appliquée&nbsp;; celle qui en sort est écartée. Tu vois chaque ajustement, avec sa raison, et tu peux l’annuler d’un geste. C’est désactivé tant que tu ne l’actives pas.</p>
+        <p><strong>Ce qui est envoyé</strong>, à chaque ajustement&nbsp;: ta course visée (date, distance, dénivelé, temps visé ou estimé)&#8239;; ton plan (sa phase, les séances prévues et leurs cibles)&#8239;; tes séances des 28 derniers jours (durée, distance, dénivelé, allure, fréquence cardiaque moyenne et maximale, tours des séances de qualité) et ton ressenti&#8239;; tes volumes par semaine&#8239;; tes allures et tes zones cardiaques&#8239;; si tu as donné ton accord aux données de santé, ton indice de récupération de chaque matin et ce qui l’a fait baisser&#8239;; tes jours disponibles et indisponibles. Jamais ton nom, ton e-mail, ta date de naissance, tes tracés GPS, un lieu, le titre d’un rendez-vous ni un identifiant de ton compte.</p>
+        <p><strong>Garmin.</strong> Aucune donnée venue de Garmin n’est jamais envoyée&nbsp;: si tu relies Garmin par sa connexion officielle, l’ajustement par une IA n’est pas disponible et ton plan reste ajusté par ses règles.</p>
+        <p><strong>Qui le reçoit.</strong> Anthropic (Anthropic Ireland, Limited), sous-traitant de PaceForge, qui peut traiter ces données hors de l’Union européenne, notamment aux États-Unis&nbsp;; ces transferts sont encadrés par les clauses contractuelles types de la Commission européenne. Anthropic ne les utilise pas pour entraîner ses modèles et les efface sous 30&nbsp;jours, sauf si ses contrôles de sécurité signalent un usage abusif (jusqu’à 2&nbsp;ans).</p>
+        <p><strong>Ta base légale et ton choix.</strong> Ton consentement explicite, donné à part dans Réglages, daté. Tu le retires d’un geste au même endroit&nbsp;: plus rien n’est envoyé à partir de cet instant, y compris un ajustement en attente. Les ajustements déjà faits restent dans ton plan, chacun annulable tant que sa séance est à venir.</p>
+        <p><strong>Ce que PaceForge garde.</strong> Chez OVH, en France&nbsp;: chaque ajustement (la séance avant et après, sa raison, sa date), et pour chaque appel sa date, ce qui l’a déclenché, le nombre de jetons facturés, une empreinte de ce qui a été envoyé (jamais son contenu) et la réponse reçue. La réponse est effacée quand tu désactives l’option ou arrêtes le coaching&nbsp;; le reste, à la suppression de ton compte. La personne qui suit ton plan voit ton plan tel qu’il est, jamais la raison d’un ajustement.</p>
+    </section>
+    {% endif %}
+
     <section aria-labelledby="effacement">
         <h2 id="effacement">Suppression et sauvegardes</h2>
         <p>Tu peux supprimer ton compte à tout moment depuis Réglages. Tout ce qu’il contient est effacé aussitôt de la base de données. Les sauvegardes, quotidiennes, sont gardées 8 semaines au plus&nbsp;: tes données en disparaissent au plus tard 8 semaines après. Il en va de même des données COROS supprimées en déconnectant COROS (<a href="/aide/coros">aide COROS</a>).</p>
@@ -109,6 +126,7 @@
             <li><strong>COROS</strong>, si tu le relies&nbsp;: le même principe, sur le serveur de ton compte COROS&nbsp;: Europe, Monde (États-Unis) ou Chine&#8239;; ces deux derniers hors UE. PaceForge ne lui envoie que ses demandes de lecture, et sa révocation quand tu te déconnectes.</li>
             {% include "partials/official_privacy.html" %}
             {% include "partials/agenda_privacy.html" %}
+            {% if plan_ai_active is defined and plan_ai_active() %}<li><strong>Anthropic</strong> (Anthropic Ireland, Limited&nbsp;; traitement possible hors UE, notamment aux États-Unis), si tu actives l’ajustement de ton plan par une IA&nbsp;: ce qui est décrit dans <a href="#ia">IA</a>, rien d’autre, jamais une donnée venue de Garmin.</li>{% endif %}
             <li><strong>Open-Meteo</strong> (Suisse, protection reconnue par l’UE)&nbsp;: les coordonnées et les dates de ton parcours et de tes activités, pour la météo et l’altitude.</li>
             <li><strong>Serveurs Overpass d’OpenStreetMap</strong> (Allemagne, Autriche)&nbsp;: la zone de ton parcours, pour le terrain.</li>
             <li><strong>Fonds de carte</strong>&nbsp;: ton navigateur charge la carte chez OpenFreeMap (Hongrie), CARTO (carte sombre) et Amazon Web Services (relief), ces deux derniers aux États-Unis, hors UE. Comme pour toute carte en ligne, ils voient ton adresse IP et la zone affichée.</li>
@@ -135,7 +153,7 @@
         <h2 id="plus">À savoir aussi</h2>
         <ul>
             <li><strong>Âge minimum</strong>&nbsp;: 15 ans.</li>
-            <li><strong>Pas de décision automatique</strong>&nbsp;: les estimations et les indices t’informent, rien n’est décidé à ta place.</li>
+            <li><strong>Pas de décision automatique</strong>&nbsp;: les estimations et les indices t’informent, rien n’est décidé à ta place{% if plan_ai_active is defined and plan_ai_active() %}&#8239;; l’ajustement de ton plan par une IA, si tu l’actives, change des séances à venir, et chacune se rétablit d’un geste («&nbsp;Annuler cet ajustement&nbsp;»){% endif %}.</li>
             <li><strong>Cookies</strong>&nbsp;: deux, strictement nécessaires à la connexion&nbsp;: <code>paceforge_session</code>, ta session, et <code>pf_known</code>, qui reconnaît un navigateur où tu t’es déjà connecté pour qu’il ne soit pas bloqué si quelqu’un essaie de deviner ton mot de passe (une empreinte signée, jamais ton e-mail, gardée un an). Aucun cookie de suivi ni de publicité.</li>
             <li><strong>Stockage du navigateur</strong>&nbsp;: quelques réglages d’affichage, jamais tes mesures&nbsp;: le thème (<code>darkMode</code>), la carte en relief (<code>pf.map3d</code>), le sport du simulateur (<code>pf.sport</code>)&#8239;; et, tant que l’onglet est ouvert, ta position sur chaque page (<code>pf-view</code>).</li>
             <li><strong>Sécurité</strong>&nbsp;: serveur en France, échanges en HTTPS, mot de passe haché, accès aux services chiffrés.</li>

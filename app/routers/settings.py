@@ -14,7 +14,7 @@ from app.connectors import HEALTH_PROVIDERS, ready
 from app.connectors import base as official
 from app.csrf import check_csrf, csrf
 from app.dependencies import get_current_user, get_optional_user, get_db
-from app.features import cycling_enabled
+from app.features import cycling_enabled, plan_ai_enabled
 from app.models.activity import Activity
 from app.models.official_connection import OfficialConnection
 from app.models.user import User
@@ -29,6 +29,8 @@ from app.services.strava import strava_status
 logger = logging.getLogger(__name__)
 templates = Jinja2Templates(directory="app/templates")
 templates.env.globals["cycling_enabled"] = cycling_enabled
+# the plan adjusted by an AI exists (features.plan_ai_enabled): the COROS notice and /privacy say so, never before
+templates.env.globals["plan_ai_active"] = plan_ai_enabled
 
 router = APIRouter(tags=["settings"])
 

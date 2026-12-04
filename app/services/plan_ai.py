@@ -64,8 +64,9 @@ TRIGGERS = {ACTIVITY: "après ta sortie", MISSED: "après une séance manquée",
 # the words of Réglages and of the adjustments (docs/coaching.md › « L’ajustement par une IA »)
 SWITCH_TITLE = "Ajustement automatique du plan par une IA"
 SWITCH_TEXT = ("Si tu l’actives, ton plan, tes séances faites avec leur allure et ta fréquence cardiaque, ton ressenti "
-               "et ton état de récupération sont envoyés à Anthropic (États-Unis), qui ajuste tes séances à venir. "
-               "Anthropic ne s’en sert pas pour entraîner ses modèles. Le désactiver l’arrête aussitôt.")
+               "et ton état de récupération sont envoyés à Anthropic, qui peut les traiter hors de l’Union européenne, "
+               "notamment aux États-Unis, pour ajuster tes séances à venir. Anthropic ne s’en sert pas pour entraîner ses modèles. Le désactiver l’arrête "
+               "aussitôt.")
 SWITCH_GARMIN = ("Indisponible avec Garmin relié : ses données ne sont jamais confiées à une IA, ton plan reste ajusté "
                  "par ses règles.")
 SWITCH_ON = "Activé le {day}."
