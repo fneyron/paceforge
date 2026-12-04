@@ -321,7 +321,7 @@ hr.pf-hr, .pf-hr { border: 0; border-top: 1px solid rgb(var(--pf-line)); }
 .pf-hero { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-areas: "main" "heat" "act"; margin-top: 24px; }
 .pf-hero-main { grid-area: main; min-width: 0; }
 /* the label over the number, and beside it « Revenir aux estimations » when the plan is his own (an objective, pinned times) */
-.pf-hero-top { display: flex; flex-wrap: wrap; align-items: center; column-gap: 12px; }
+.pf-hero-top { display: flex; flex-wrap: wrap; align-items: center; column-gap: 12px; position: relative; z-index: 1; }  /* over the big number's glyph box, which reaches up into this line */
 .pf-own-reset .pf-objlink { font-size: 0.8125rem; }
 .pf-hero-btn { display: inline-flex; align-items: baseline; gap: 10px; margin-top: 2px; text-align: left; border-radius: 12px; }
 .pf-hero-num { font-size: clamp(2.5rem, 25vw, 5rem); }  /* bounded by the screen: 80 px from 320 px up, « 38h30 » fits a 390 px phone at 200 % text */

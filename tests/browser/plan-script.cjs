@@ -45,7 +45,9 @@ const base = process.env.PF_PREVIEW_URL || 'http://127.0.0.1:8853';
       const saved = page.waitForResponse(r => r.url().endsWith('/api/simulator/routes') && r.request().method() === 'POST');
       await page.locator('.pf-objok').click();
       assert.equal((await saved).status(), 200);
-      assert.equal(await page.locator('#hero-num').textContent(), '6h' + minutes);
+      // the number is redrawn by updateHero once the recalculation that follows has answered, not when the save does:
+      // waited for, not read at once (read at once, it failed now and then)
+      await page.waitForFunction(m => document.getElementById('hero-num').textContent === '6h' + m, minutes);
       assert.equal(await page.evaluate(() => document.activeElement.id), 'hero-time');
       // the slider: a move previews, a release commits
       await page.locator('#hero-time').click();
@@ -57,6 +59,56 @@ const base = process.env.PF_PREVIEW_URL || 'http://127.0.0.1:8853';
       await page.locator('#obj-reset button').click();  // « Revenir à l'estimation »
       await page.waitForFunction(() => document.getElementById('hero-label').textContent === 'Estimation');
       await page.keyboard.press('Escape');
+
+      // « Revenir aux estimations » (owner, 4 Dec 2026): an objective, a pinned point and a stop of his own, then one
+      // action puts them all back; the hero, the passages and a reload show the estimates
+      await page.locator('#hero-time').click();
+      await page.locator('#target-h').fill('7'); await page.locator('#target-m').fill('07');
+      await page.locator('.pf-objok').click();
+      await page.waitForFunction(() => document.getElementById('hero-label').textContent === 'Objectif' && document.getElementById('hero-num').textContent === '7h07');
+      assert.equal(await page.locator('#own-reset-hero').isVisible(), true, 'beside the hero once an objective is set');
+      const firstHead = page.locator('#plan-table [data-row] .pf-prow-head').first();
+      if ((await firstHead.getAttribute('aria-expanded')) !== 'true') await firstHead.click();
+      await page.locator('#plan-table [data-row].is-open [data-sim="openSheet"]').click();
+      const pinIn = page.locator('#cp-sheet [data-pin-in]');
+      assert.equal(await page.locator('#cp-sheet [data-pin-auto]').count(), 0, 'no reset for a point on its estimate');
+      const ph = (await pinIn.getAttribute('placeholder')).split(':').map(Number), pinMin = (ph[0] * 60 + ph[1] + 15) % 1440;
+      const pinText = String(Math.floor(pinMin / 60)).padStart(2, '0') + ':' + String(pinMin % 60).padStart(2, '0');
+      await pinIn.fill(pinText); await page.locator('#cp-sheet [data-pin-go]').click();
+      await page.waitForFunction(() => !!document.querySelector('#plan-table [data-row][data-pinned]'));
+      const ten = await page.locator('#cp-sheet [data-stop="10"][aria-pressed="true"]').count();
+      await page.locator('#cp-sheet [data-stop="' + (ten ? '15' : '10') + '"]').click();
+      // the point's own « Revenir à l'estimation », one for its time, one for its stop
+      await page.waitForFunction(() => document.querySelectorAll('#cp-sheet [data-pin-auto], #cp-sheet [data-stop-auto]').length === 2);
+      assert.deepEqual(await page.locator('#cp-sheet [data-pin-auto], #cp-sheet [data-stop-auto]').allTextContents(), ["Revenir à l'estimation", "Revenir à l'estimation"]);
+      await page.locator('#cp-sheet [data-sim="closeSheet"]').last().click();
+      await page.locator('#own-reset-hero button').click();
+      assert.equal(await page.locator('#reset-sheet').isVisible(), true);
+      // only what is set (the plan's settings from the other viewport's run too, when it ran first)
+      assert.match(await page.locator('#reset-what').textContent(), /^Objectif, heures fixées(,| et) arrêts( et plans de rechange)? reviennent aux estimations\.$/);
+      const reset = page.waitForResponse(r => r.url().endsWith('/api/simulator/routes/1/reset'));
+      await page.locator('#reset-sheet [data-reset="go"] [type=submit]').click();
+      assert.equal((await reset).status(), 200);
+      const onEstimates = async () => {
+        await page.waitForFunction(() => document.getElementById('hero-label').textContent === 'Estimation'
+          && document.getElementById('hero-num').textContent === document.querySelector('#obj-est-line b').textContent
+          && !document.querySelector('#plan-table [data-row][data-pinned]'));
+        assert.equal(await page.locator('#own-reset-hero').isHidden(), true);
+        assert.equal(await page.locator('#own-reset-menu').isHidden(), true);
+        assert.equal(await page.locator('#reset-sheet').isHidden(), true);
+      };
+      await onEstimates();
+      await page.reload({ waitUntil: 'networkidle' });
+      await page.waitForFunction(() => window._sim && window._sim.setTarget && document.querySelector('#plan-table'));
+      await onEstimates();
+      assert.equal(await page.evaluate(() => window._sim.ownValues().length), 0);
+      const head1 = page.locator('#plan-table [data-row] .pf-prow-head').first();
+      await head1.click();
+      await page.locator('#plan-table [data-row].is-open [data-sim="openSheet"]').click();
+      assert.equal(await page.locator('#cp-sheet [data-pin-auto], #cp-sheet [data-stop-auto]').count(), 0, 'the point back on its estimate');
+      assert.equal(await page.locator('#cp-sheet [data-pin-in]').inputValue(), '');
+      await page.locator('#cp-sheet [data-sim="closeSheet"]').last().click();
+      await head1.click();
 
       // the export sheet: opens with its focus inside, Tab stays in it, × closes back to the opener
       const exportBtn = page.locator('[data-primary-export]');
