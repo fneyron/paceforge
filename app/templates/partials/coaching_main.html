@@ -31,7 +31,7 @@
 {#- one session (or a run outside the plan) inside a day: its word, its duration, its graph, its state in words -#}
 {% macro item(it, full=false) -%}
 <span class="pf-cal-item is-{{ it.cls }} is-{{ it.status }}{{ ' is-run' if it.type == 'run' }}"{% if it.hand %} data-move="{{ base }}/sessions/{{ it.id }}/move" data-to="{{ it.hand.to }}" data-warn="{{ it.hand.warn }}" data-what="{{ it.hand.what }}"{% elif it.drag %} data-run="{{ it.drag }}"{% endif %}>
-    <span class="pf-cal-line"><b class="pf-cal-word">{% if it.race %}{{ icon("flag", "w-3.5 h-3.5", "2.2") }}{% endif %}{{ it.word }}</b>{% if it.dur %}<span class="pf-cal-dur">{{ it.dur }}</span>{% endif %}</span>
+    <span class="pf-cal-line"><b class="pf-cal-word">{% if it.race %}{{ icon("flag", "w-3.5 h-3.5", "2.2") }}{% endif %}{{ (it.name or it.word) if full else it.word }}</b>{% if it.dur %}<span class="pf-cal-dur">{{ it.dur }}</span>{% endif %}</span>
     {{ graph(it.graph, it.status == "done") }}
     {% if it.planned or (it.note and it.note != "fait") %}<span class="pf-cal-state">{% if it.note and it.note != "fait" %}{{ it.note }}{% endif %}{% if it.planned %}{{ " · " if it.note and it.note != "fait" }}{{ it.planned }}{% endif %}</span>{% endif %}
     {% if full and it.lines %}<span class="pf-cal-targets">{% for l in it.lines.lines %}<span><b>{{ l.what }}</b>{% if l.dur %} · {{ l.dur }}{% endif %}{% for t in l.targets %} · {{ t }}{% endfor %}</span>{% endfor %}</span>{% endif %}
@@ -275,6 +275,7 @@
                 <h4 class="pf-cal-bh">Fait</h4>
                 {{ done_run(r) }}
             </div>
+            {% for c in r.changed %}<p class="pf-cal-change">{{ c }}</p>{% endfor %}
             {% if (r.attach or r.fixes) and not p.moving %}
             <div class="pf-cal-actions">
                 {% if r.attach %}
