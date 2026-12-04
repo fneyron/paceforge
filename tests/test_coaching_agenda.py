@@ -285,11 +285,10 @@ async def test_sessions_land_in_free_slots_and_a_full_day_sends_its_session_else
     page = (await client.get(f"/coaching?d={thu.day}")).text
     slot = f"19{NNBSP}h{NNBSP}00 – {cv_time(19 * 60 + thu.minutes)}"
     # the time alone; a tap on it asks for another free time (its accessible name says so)
-    assert (f'class="pf-coach-slot-time is-button" aria-label="{slot} : demander un autre créneau">{slot}</button>'
-            in page)
-    assert f'id="coach-slot-{thu.id}"' in page and "Autre créneau" not in page
+    assert f"<span>Créneau {slot}</span>" in page and f'id="coach-slot-{thu.id}" class="pf-cal-linkbtn">Autre créneau</button>' in page
     flagged = (await client.get(f"/coaching?d={tue.day}")).text
-    assert '<span class="pf-coach-full">Journée chargée</span>' in flagged and "pf-coach-slot-time" not in flagged
+    assert "<span>Journée chargée : aucun autre jour libre cette semaine.</span>" in flagged
+    assert f'id="coach-slot-{tue.id}"' not in flagged
     # Friday becomes an available day without a session (its own was removed by the coach): Tuesday's session
     # moves there, with its reason on the week
     db_session.add(CoachingLink(athlete_id=athlete.id, coach_id=coach.id))
@@ -304,9 +303,9 @@ async def test_sessions_land_in_free_slots_and_a_full_day_sends_its_session_else
         mon + timedelta(days=4), mon + timedelta(days=1), None, False)
     assert moved.slot_min == 6 * 60, "Friday: nothing in the calendar, the first moment"
     page = (await client.get("/coaching")).text
-    assert '<p class="pf-coach-reason pf-coach-auto">Mardi est plein : séance déplacée à vendredi.</p>' in page
+    assert '<p class="pf-cal-auto">Mardi est plein : séance déplacée à vendredi.</p>' in page
     ticket = (await client.get(f"/coaching?d={moved.day}")).text
-    assert '<p class="pf-coach-formline">Séance déplacée de mardi : journée pleine.</p>' in ticket
+    assert '<p class="pf-cal-change">Séance déplacée de mardi : journée pleine.</p>' in ticket
     hard = sorted(r.day for r in state.rows if r.kind in cp.HARD)
     assert all((b - a).days >= 2 for a, b in zip(hard, hard[1:]))
     # stable: reading the plan or the same calendar again changes nothing (no flapping, no new SEQUENCE)
@@ -482,7 +481,7 @@ async def test_removing_the_last_address_undoes_the_times_and_the_moves(client, 
     assert [(r.id, r.day) for r in sorted(rows, key=lambda r: r.id)] == sorted(plain), "every session back on its day"
     assert (await db_session.execute(select(func.count()).select_from(CoachingBusy))).scalar() == 0
     page = (await client.get("/coaching")).text
-    assert "pf-coach-slot" not in page and "pf-coach-auto" not in page
+    assert "pf-cal-slot" not in page and 'class="pf-cal-auto"' not in page
     assert plan.id
 
 

@@ -306,40 +306,43 @@ def _main(page: str) -> str:
     return page[page.index('id="coach-main"'):page.index('<section id="coach-options"')]
 
 
-async def test_a_steady_session_shows_a_gauge_and_a_structured_one_its_profile(client, people, db_session, clock):
+async def test_a_session_is_drawn_by_its_structure_and_detailed_block_by_block(client, people, db_session, clock):
+    """A steady session: one block in its cell, one line in « Prévu » (the feel only when no number exists); a
+    structured one: its blocks drawn (warm-up, efforts, recoveries, cool-down), one line each in « Prévu »."""
     athlete = people.athlete
     await _plan(client, db_session, athlete, days=("1", "3", "5", "6"), base="240")
     rows = await _rows(db_session, athlete)
     easy = next(r for r in rows if r.kind == cp.FOOTING)
     hard = next(r for r in rows if r.kind in (cp.QUALITY, cp.HILLS))
-    page = _main((await client.get(f"/coaching?d={easy.day}")).text)
-    assert '<span class="pf-coach-gauge is-l2" role="img" aria-label="Effort facile : niveau 2 sur 4">' in page
-    assert 'class="pf-effort"' not in page and "Facile\u00a0: tu peux tenir une conversation." in page
-    page = _main((await client.get(f"/coaching?d={hard.day}")).text)
-    assert 'class="pf-effort"' in page and "pf-coach-gauge" not in page
-    state = await co.sync(db_session, await co.get_plan(db_session, athlete.id), athlete)
-    recup = cv.page(state, d=easy.day)["sessions"][0]
-    assert recup["gauge"]["level"] == 2 and recup["profile"] is None
-    assert cv.page(state, d=hard.day)["sessions"][0]["gauge"] is None
+    page = _main((await client.get(f"/coaching?jour={easy.day}")).text)
+    cell = re.search(rf'<a href="[^"]*" id="coach-w-{easy.day}".*?</a>', page, re.S).group(0)
+    assert cell.count("<rect ") == 1 and 'class="pf-cal-graph"' in cell, "a steady session: one block"
+    detail = page.split('id="jour"')[1]
+    assert detail.count('<th scope="row">') == 1 and "Facile\u00a0: tu peux tenir une conversation." in detail
+    page = _main((await client.get(f"/coaching?jour={hard.day}")).text)
+    cell = re.search(rf'<a href="[^"]*" id="coach-w-{hard.day}".*?</a>', page, re.S).group(0)
+    assert cell.count("<rect ") > 3, "its structure drawn"
+    detail = page.split('id="jour"')[1]
+    assert "Échauffement" in detail and "Retour au calme" in detail and " × " in detail
 
 
 async def test_a_day_without_a_session_names_the_next_one(client, people, db_session, clock):
     athlete = people.athlete
     await _plan(client, db_session, athlete, days=("3", "6"), long_day="6", base="120")
     nxt = next(r for r in await _rows(db_session, athlete))
-    page = _main((await client.get("/coaching?d=2026-11-16")).text)  # today, a Monday without a session
-    assert '<div class="pf-coach-restcard">\n                <p class="pf-coach-rest-word">Repos</p>' in page
-    assert '<b><span class="sr-only">Prochaine séance&nbsp;: </span>Jeudi 19 · ' in page, "one row, the date once"
-    assert f'href="/coaching?d={nxt.day}&amp;w=2026-11-16"' in page and f'hx-get="/coaching/calendar?d={nxt.day}&amp;w=2026-11-16"' in page
-    assert f"{cp.KINDS[nxt.kind]} " in page.split('id="coach-next-session"')[1]
+    page = _main((await client.get("/coaching?jour=2026-11-16")).text)  # today, a Monday without a session
+    detail = page.split('id="jour"')[1]
+    assert "Rien de prévu ce jour. Prochaine séance : " in detail
+    link = re.search(r'<a id="coach-next-session"[^>]*>([^<]*)</a>', detail)
+    assert link and link.group(1).startswith(cp.KINDS[nxt.kind]) and "jeudi 19 novembre" in link.group(1)
+    assert f'href="/coaching?jour={nxt.day}#jour"' in link.group(0)
+    # a rest day already behind says nothing of what comes next; another week has the way back to today
     clock.day = MONDAY + timedelta(days=2)
-    assert '<span class="sr-only">Prochaine séance&nbsp;: </span>Demain · ' in _main((await client.get("/coaching")).text)
-    # a rest day already behind says nothing of what comes next; another day than today has the way back
-    page = _main((await client.get("/coaching?d=2026-11-16")).text)
-    assert "Repos" in page and "Prochaine séance" not in page
-    assert 'id="coach-today"' not in page, "the board shows today's week: today is one tap on it"
-    away = _main((await client.get("/coaching?d=2026-11-24")).text)
-    assert re.search(r'<a id="coach-today"[^>]*hx-get="/coaching/calendar\?d=2026-11-18"[^>]*>Aujourd’hui</a>', away)
+    page = _main((await client.get("/coaching?jour=2026-11-16")).text)
+    assert "Rien de prévu ce jour." in page and "Prochaine séance" not in page
+    assert 'id="coach-today-w"' not in page, "the week shown holds today"
+    away = _main((await client.get("/coaching?jour=2026-11-24")).text)
+    assert re.search(r'<a id="coach-today-w"[^>]*hx-get="/coaching/calendar\?jour=2026-11-18"[^>]*>Aujourd’hui</a>', away)
 
 
 async def test_the_options_are_one_button_a_sheet_of_tiles_and_open_where_a_link_lands(client, people, db_session,
@@ -351,21 +354,27 @@ async def test_the_options_are_one_button_a_sheet_of_tiles_and_open_where_a_link
     page = (await client.get("/coaching")).text
     button = re.search(r'<a class="pf-coach-optbtn" id="coach-options-btn"[^>]*>', page).group(0)
     assert 'href="/coaching?outil=options#coach-options"' in button and 'aria-controls="coach-options"' in button
-    assert 'aria-label="Options du plan"' in button and page.index("coach-options-btn") < page.index('id="coach-main"')
+    assert 'aria-haspopup="dialog">' in button and ">Options</span></a>" in page and page.index("coach-options-btn") < page.index('id="coach-main"')
     tail = page[page.index('<section id="coach-options"'):]
     assert "pf-coach-more" not in page and "<details class=\"pf-coach-tool" not in page, "no fold in the page flow"
-    # the switch, then the tiles — a tile is its tool's address —, then « Refaire le plan » and « Arrêter »
-    tiles = re.findall(r'<a class="pf-coach-opt" id="coach-opt-(\w+)" href="([^"]+)"', tail)
-    assert tiles == [("fixed", "/coaching?outil=fixe#coach-tool-fixed"), ("feed", "/coaching?outil=calendrier#coach-tool-feed"),
-                     ("agenda", "/coaching?outil=agenda#coach-tool-agenda"),
-                     ("share", "/coaching?outil=partage#coach-tool-share"), ("follow", "/coaching/athletes"),
-                     ("how", "/coaching?outil=methode#coach-tool-how")]
-    for word in ("Dans mon calendrier", "Mon agenda", "Partager mon plan", "Suivre un plan", "Comment ça marche",
-                 "Refaire le plan", "Arrêter le coaching"):
+    # the switch, then the list — each line its title, one sentence and its tool's address —, then « Refaire le
+    # plan » and « Arrêter » (owner, 4 Dec 2026: six tiles with only a title « c'est mal fait »)
+    lines = re.findall(r'<a class="pf-coach-opt" id="coach-opt-(\w+)" href="([^"]+)"[^>]*>.*?<b>([^<]+)</b><small>([^<]+)</small>', tail)
+    assert [(k, h) for k, h, _t, _s in lines] == [
+        ("days", "/coaching?refaire=1#coach-first-h"), ("fixed", "/coaching?outil=fixe#coach-tool-fixed"),
+        ("agenda", "/coaching?outil=agenda#coach-tool-agenda"), ("feed", "/coaching?outil=calendrier#coach-tool-feed"),
+        ("share", "/coaching?outil=partage#coach-tool-share"), ("follow", "/coaching/athletes"),
+        ("how", "/coaching?outil=methode#coach-tool-how")]
+    assert [t for _k, _h, t, _s in lines] == ["Mes jours de course", "Ma séance fixe", "Éviter mes rendez-vous",
+                                               "Envoyer mes séances dans mon calendrier", "Partager mon plan",
+                                               "Suivre un plan", "Comment ça marche"]
+    assert all(said.endswith(".") and len(said.split()) <= 10 for *_x, said in lines), "one short sentence each"
+    assert "Mon agenda" not in tail and "Dans mon calendrier" not in tail and 'icon("watch"' not in tail
+    for word in ("Refaire le plan", "Arrêter le coaching"):
         assert word in tail, word
-    assert tail.index("pf-coach-optgrid") < tail.index('id="coach-tool-feed"') < tail.index('id="coach-redo"')
+    assert tail.index("pf-coach-optlist") < tail.index('id="coach-tool-feed"') < tail.index('id="coach-redo"')
     assert '<section class="pf-coach-panel pf-method" id="coach-tool-how"' in tail and "10 %" in tail
-    assert 'data-open=""' in tail and "is-asked" not in tail, "nothing asked: the tiles"
+    assert 'data-open=""' in tail and "is-asked" not in tail, "nothing asked: the list"
     # a form of the options comes back on its own tool (the sheet opens there; without JavaScript, the fragment)
     for outil, panel in (("agenda", "agenda"), ("agenda-lu", "agenda"), ("calendrier", "feed"), ("partage", "share"),
                          ("methode", "how")):
@@ -385,7 +394,7 @@ async def test_the_options_are_one_button_a_sheet_of_tiles_and_open_where_a_link
     await db_session.flush()
     theirs = (await _as(client, people.coach).get(f"/coaching/athletes/{athlete.id}")).text
     assert "coach-options" not in theirs and "Options du plan" not in theirs and "C’est fait" not in theirs
-    assert "coaching-sheet.js" not in theirs and "pf-coach-daycard" in theirs and "pf-coach-calendar" in theirs
+    assert "coaching-sheet.js" not in theirs and 'id="jour"' in theirs and "pf-cal-month-view" in theirs
 
 
 # ── the words: the plan is automatic, nobody needs a coach to have one ───────
@@ -418,14 +427,14 @@ async def test_the_pages_never_say_coach(client, people, db_session, clock):
     assert "<b>Florent</b> suit ton plan" in page
     # one person follows the plan: a comment and a change are signed with that first name
     assert '<p class="pf-coach-said"><b>Florent</b> Bien joué</p>' in page
-    assert '<p class="pf-coach-formline is-quiet">Modifiée par Florent</p>' in page
+    assert '<p class="pf-cal-change">Modifiée par Florent</p>' in page
     pages += [page, 'id="main-content"' + (await client.post("/coaching/share", headers=HTMX)).text]  # the code's fold
     # two people follow it: the author of a comment is not kept, no name is guessed
     db_session.add(co.CoachingLink(athlete_id=athlete.id, coach_id=people.outsider.id))
     await db_session.flush()
     page = (await client.get("/coaching")).text
     assert '<p class="pf-coach-said"><b>Commentaire</b> Bien joué</p>' in page
-    assert '<p class="pf-coach-formline is-quiet">Modifiée par la personne qui suit ton plan</p>' in page
+    assert '<p class="pf-cal-change">Modifiée par la personne qui suit ton plan</p>' in page
     pages.append(page)
     # the follower's side: « Plans suivis », the athlete by her first name
     _as(client, follower)
@@ -437,7 +446,7 @@ async def test_the_pages_never_say_coach(client, people, db_session, clock):
     await _as(client, athlete).post(f"/coaching/sessions/{today.id}/edit", data={"kind": "footing", "minutes": "45"},
                                     headers=HTMX)
     theirs = (await _as(client, follower).get(f"/coaching/athletes/{athlete.id}")).text
-    assert '<p class="pf-coach-formline is-quiet">Modifiée par Stella</p>' in theirs and "Plans suivis" in theirs
+    assert '<p class="pf-cal-change">Modifiée par Stella</p>' in theirs and "Plans suivis" in theirs
     assert "Ton commentaire" in theirs
     pages += [listing, theirs, (await client.post("/coaching/athletes/join", data={"code": "ZZZZ-ZZZZ"})).text]
     for html in pages:

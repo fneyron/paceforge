@@ -47,6 +47,7 @@ KIND_WORD = {cp.FOOTING: "Footing", cp.LONG: "Sortie longue", cp.QUALITY: "Séan
              cp.RECUP: "Récup", cp.RACE: "Course"}
 STEP_WORD = {"echauffement": "Échauffement", "retour": "Retour au calme"}
 WARM_FEEL = "Très facile, pour te chauffer."
+COOL_FEEL = "Très facile, pour finir."
 REST_WORD = "Repos"
 OFF_WORD = "Indispo"
 OFF_ACTION = "Je ne suis pas disponible ce jour"
@@ -193,7 +194,7 @@ def _easy_pace(critical, climb: bool) -> str | None:
 def plan_lines(row, *, critical=None, reference=None, goal: cp.Goal | None = None) -> dict:
     """« Prévu » as a small table: {lines: [{what, dur, targets: [str]}], total, distance, feel, fixed}.
     Each line one block of the session — « Échauffement · 15 min · pas plus vite que 5:40 /km · 120–150 bpm »,
-    « 6 × 3 min · 4:05–4:15 /km · 171–181 bpm en fin d'effort », « Récupération · 2 min trot », « Retour au calme ·
+    « 6 × 3 min · 4:05–4:15 /km · 171–181 bpm en fin d'effort », « Récup · 2 min · trot », « Retour au calme ·
     10 min » —; every number labelled; the feel only when no number exists. The paces from the athlete's critical
     speed (coaching_pace), never on a climb (« à l'effort »); the heart rate from their maximum (None: a follower's
     page, or no known maximum). `distance`: the time at the target paces, when every block has one (on the flat)."""
@@ -245,7 +246,7 @@ def plan_lines(row, *, critical=None, reference=None, goal: cp.Goal | None = Non
                 timed = False
             if reps > 1 and recov > 0:
                 way = "en descente" if kind == cp.HILLS else "trot"
-                lines.append({"what": "Récupération", "dur": f"{viz.num(recov)}{NBSP}min", "targets": [way]})
+                lines.append({"what": "Récup", "dur": f"{viz.num(recov)}{NBSP}min", "targets": [way]})
                 easy_s = pace.easy_cap(critical) + 60 if critical is not None else None  # (H) a trot: a minute slower
                 if easy_s:
                     km += (reps - 1) * recov * 60 / easy_s
@@ -262,7 +263,8 @@ def plan_lines(row, *, critical=None, reference=None, goal: cp.Goal | None = Non
             if hr:
                 targets.append(hr)
             if not targets:
-                targets.append(WARM_FEEL if t == "echauffement" else cv.feel(kind, structure))
+                targets.append(WARM_FEEL if t == "echauffement" else COOL_FEEL if t == "retour" else
+                               cv.feel(kind, structure))
             lines.append({"what": word, "dur": hm(m), "targets": targets})
             if easy:
                 km += m * 60 / pace.easy_cap(critical)

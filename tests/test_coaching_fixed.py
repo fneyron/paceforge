@@ -255,7 +255,7 @@ async def test_the_option_is_set_changed_and_removed_through_its_row(client, peo
     assert "Mardi · 1h15 · Séance fixe" in page and 'id="coach-fixed-remove"' in page
     assert '<section class="pf-coach-panel is-asked" id="coach-tool-fixed"' in page and 'data-open="fixed"' in page
     card = (await client.get(f"/coaching?d={club[0].day.isoformat()}")).text
-    assert ">Séance fixe<span class=\"sr-only\"> 1h15</span></h4>" in card and "Son contenu est le tien." in card
+    assert '<th scope="row">Séance fixe</th><td class="pf-cal-tdur">1h15</td><td>Son contenu est le tien</td>' in card
 
     # changed: a new duration and a name
     await client.post("/coaching/fixe", data={"fixed_day": "1", "fixed_minutes": "65", "fixed_name": "Piste"})
@@ -338,7 +338,7 @@ async def test_a_follower_the_feed_and_the_export_see_it_like_any_session(client
     await db_session.flush()
     _as(client, coach)
     followed = (await client.get(f"/coaching/athletes/{athlete.id}?d={club.day.isoformat()}")).text
-    assert ">VMA club<span class=\"sr-only\"> 1h15</span></h4>" in followed and "Ma séance fixe" not in followed
+    assert '<th scope="row">VMA club</th><td class="pf-cal-tdur">1h15</td>' in followed and "Ma séance fixe" not in followed
     client._transport.app.dependency_overrides.pop(get_current_user)
     feed = (await client.get(f"/coaching/cal/{plan.feed_token}.ics")).text
     assert "SUMMARY:VMA club 1h15" in feed

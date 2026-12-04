@@ -204,7 +204,7 @@ async def test_a_low_morning_turns_the_hard_session_into_a_footing_and_moves_it(
     assert _snap(await _rows(db_session, athlete)) == snapshot
     # the athlete: one short reason on the day's card, the way to Santé, never the number
     index = await sante.morning_index(db_session, athlete.id, wed)
-    assert f'<p class="pf-coach-formline"><a href="/sante">{ATHLETE_LINE}. La séance prévue passe à vendredi.</a></p>' in page
+    assert f'<p class="pf-cal-change"><a href="/sante">{ATHLETE_LINE}</a>. La séance prévue passe à vendredi.</p>' in page
     assert page.count("récupération basse") == 1 and f"{index['value']} %" not in page
     assert "Séance reportée de mercredi" in (await client.get(f"/coaching?d={fri}")).text
     # the coach: the session was adapted, never why
@@ -212,7 +212,7 @@ async def test_a_low_morning_turns_the_hard_session_into_a_footing_and_moves_it(
     await db_session.flush()
     _as(client, coach)
     theirs = (await client.get(f"/coaching/athletes/{athlete.id}?d={wed}")).text
-    assert f'<p class="pf-coach-formline">{COACH_LINE}</p>' in theirs
+    assert f'<p class="pf-cal-change">{COACH_LINE}</p>' in theirs
     pages = [theirs, (await client.get(f"/coaching/athletes/{athlete.id}?d={fri}")).text,
              (await client.get(f"/coaching/athletes/{athlete.id}?d={wed}&v=mois")).text,
              (await client.get(f"/coaching/athletes/{athlete.id}/calendar?d={wed}", headers=HTMX)).text,
@@ -279,7 +279,7 @@ async def test_a_good_index_never_adds_load(client, people, db_session, clock):
     after = _snap(await _rows(db_session, athlete))
     assert [x for x in after if x[1] >= clock.day] == [x for x in before if x[1] >= clock.day], "exactly the plan"
     page = (await client.get("/coaching")).text
-    assert "pf-coach-formline" not in page and "pf-coach-suggest" not in page
+    assert "pf-cal-change" not in page and "pf-coach-suggest" not in page
 
 
 async def test_a_long_run_with_no_day_left_in_the_week_is_dropped(client, people, db_session, clock):
@@ -295,7 +295,7 @@ async def test_a_long_run_with_no_day_left_in_the_week_is_dropped(client, people
     assert (today.kind, today.form, today.minutes) == (cp.FOOTING, cp.LIGHTENED, cp.FORM_FOOTING_CAP)
     assert not [r for r in rows if r.form == cp.MOVED], "no day left this week: the long run is dropped"
     page = (await client.get("/coaching")).text
-    assert f'<a href="/sante">{ATHLETE_LINE}</a></p>' in page and "passe à" not in page
+    assert f'<a href="/sante">{ATHLETE_LINE}</a>.</p>' in page and "passe à" not in page
 
 
 async def test_a_pinned_or_coach_session_is_only_offered_to_be_lightened(client, people, db_session, clock):
@@ -373,7 +373,7 @@ async def test_three_low_mornings_in_five_days_lighten_the_next_week_once(client
     db_session.add(CoachingLink(athlete_id=athlete.id, coach_id=coach.id))
     await db_session.flush()
     theirs = (await _as(client, coach).get(f"/coaching/athletes/{athlete.id}/calendar?w={nxt}", headers=HTMX)).text
-    assert '<p class="pf-coach-reason pf-coach-auto">Semaine allégée.</p>' in theirs and "récupération" not in theirs
+    assert '<p class="pf-cal-auto">Semaine allégée.</p>' in theirs and "récupération" not in theirs
     # the ressenti asks for a lighter week too: one reduction, never both (0.8, not 0.64)
     # (a run long enough to leave next week's sessions their length: none runs more than 10 % past the longest run
     # of the last 30 days)
@@ -454,7 +454,7 @@ async def test_turning_it_off_withdrawing_the_consent_or_stopping_clears_the_for
     today = next(r for r in rows if r.day == clock.day)
     assert today.kind in (cp.QUALITY, cp.HILLS) and not [r for r in rows if r.form]
     page = (await _as(client, athlete).get("/coaching")).text
-    assert "pf-coach-formline" not in page
+    assert "pf-cal-change" not in page
     assert (SWITCH in page) is (how == "off")
 
 
