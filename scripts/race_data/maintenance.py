@@ -39,6 +39,14 @@ OLD_RACE_DAYS = 365
 # and, before, a place in the weekly batch.
 BACKOFF_DAYS = (6, 13, 27, 55, 90)
 MISSES = ("unavailable", "failed")
+# A sampled finisher whose own record is broken (no passings, no finish time, a checkpoint
+# before the previous one) is left out of the archive instead of losing the whole race, up to
+# 5 % of the sample (10 of 200; none under 20). More than that is a broken race: it still fails.
+MAX_DROPPED_SHARE = 0.05
+
+
+def allowed_drops(sample_size: int) -> int:
+    return int(sample_size * MAX_DROPPED_SHARE)
 
 
 class IncompleteDownloadError(ValueError):
@@ -168,14 +176,19 @@ def collect_json(client, tenant: str, race_id: str, maximum: int, previous=None)
     if track and len(compact) <= 50:
         raise IncompleteDownloadError("GPS track has too few usable points")
     runners = {}
-    for finisher in sample(finishers, maximum, previous):
+    picked = sample(finishers, maximum, previous)
+    dropped = 0
+    for finisher in picked:
         bib = str(finisher["bib"])
         raw = client.json(f"{API}/runners/{quote(bib, safe='')}?locale=en", tenant)
         resume = (raw or {}).get("resume") or {}
         passings = ((raw or {}).get("detail") or {}).get("passings")
         total = ut.secs(resume.get("raceTime"))
         if not passings or not total or total <= 0:
-            raise IncompleteDownloadError("Incomplete finisher timing")
+            dropped += 1
+            if dropped > allowed_drops(len(picked)):
+                raise IncompleteDownloadError("Incomplete finisher timing")
+            continue
         runners[bib] = {
             "sex": (resume.get("info") or {}).get("sex"),
             "index": (resume.get("info") or {}).get("index"),
@@ -192,7 +205,7 @@ def collect_json(client, tenant: str, race_id: str, maximum: int, previous=None)
                 for p in passings
             ],
         }
-    return {
+    record = {
         "summary": {
             "tenant": tenant,
             "race": race_id,
@@ -237,6 +250,9 @@ def collect_json(client, tenant: str, race_id: str, maximum: int, previous=None)
         "track_stats": (track or {}).get("stats"),
         "runners": runners,
     }
+    if dropped:
+        record["summary"]["runners_dropped"] = dropped
+    return record
 
 
 def xml_courses(client, base: str):
@@ -290,7 +306,9 @@ def collect_xml(
     if len(finishers) < 10:
         raise IncompleteDownloadError("Fewer than ten archive finishers")
     runners = {}
-    for finisher in sample(finishers, maximum, previous):
+    picked = sample(finishers, maximum, previous)
+    dropped = 0
+    for finisher in picked:
         bib = finisher["bib"]
         root = client.xml(f"{base}/coureur.php?rech={quote(bib, safe='')}")
         passings = []
@@ -304,9 +322,12 @@ def collect_xml(
                 ]
             )
         if not passings:
-            raise IncompleteDownloadError("Incomplete archive finisher timing")
+            dropped += 1
+            if dropped > allowed_drops(len(picked)):
+                raise IncompleteDownloadError("Incomplete archive finisher timing")
+            continue
         runners[bib] = finisher | {"passings": passings}
-    return {
+    record = {
         "summary": {
             "edition": edition,
             "course": cid,
@@ -321,26 +342,60 @@ def collect_xml(
         "points": points,
         "runners": runners,
     }
+    if dropped:
+        record["summary"]["runners_dropped"] = dropped
+    return record
+
+
+def broken_runners(parsed: dict, record: dict) -> tuple[set, set]:
+    """Bibs the calibration reader cannot use (no start or finish), and bibs whose checkpoint
+    times go backwards."""
+    kept = {runner["bib"] for runner in parsed["runners"]}
+    unread = set(record["runners"]) - kept
+    backwards = set()
+    for runner in parsed["runners"]:
+        times = [t for t in runner["arr"] if t is not None]
+        if any(t < 0 for t in times) or any(b < a for a, b in zip(times, times[1:], strict=False)):
+            backwards.add(runner["bib"])
+    return unread, backwards
 
 
 def store_archive(path: Path, record: dict) -> bool:
     """Validate the SAME reader used by fitting, then atomically replace; no partial commit."""
     from scripts.race_data import dataset
 
-    payload = json.dumps(
-        record, separators=(",", ":"), ensure_ascii=False, allow_nan=False
-    ).encode()
+    def parse(candidate):
+        payload = json.dumps(
+            candidate, separators=(",", ":"), ensure_ascii=False, allow_nan=False
+        ).encode()
+        tmp.write_bytes(gzip.compress(payload, mtime=0))
+        return (
+            dataset.load_utmb(tmp)
+            if path.parent.parent.name == "utmb"
+            else dataset.load_livetrail(tmp)
+        )
+
     path.parent.mkdir(parents=True, exist_ok=True)
     fd, temporary = tempfile.mkstemp(suffix=".json.gz", dir=path.parent)
     os.close(fd)
     tmp = Path(temporary)
     try:
-        tmp.write_bytes(gzip.compress(payload, mtime=0))
-        parsed = (
-            dataset.load_utmb(tmp)
-            if path.parent.parent.name == "utmb"
-            else dataset.load_livetrail(tmp)
-        )
+        parsed = parse(record)
+        if parsed:
+            unread, backwards = broken_runners(parsed, record)
+            already = int(record["summary"].get("runners_dropped") or 0)
+            bad = unread | backwards
+            if bad and len(bad) + already <= allowed_drops(len(record["runners"]) + already):
+                # leave the few broken finishers out, keep the race; the reader checks it again
+                record = {**record, "runners": {
+                    bib: runner for bib, runner in record["runners"].items() if bib not in bad
+                }}
+                record["summary"] = {
+                    **record["summary"],
+                    "runners_sampled": len(record["runners"]),
+                    "runners_dropped": already + len(bad),
+                }
+                parsed = parse(record)
         if (
             not parsed
             or len(parsed["runners"]) < 10
@@ -349,12 +404,8 @@ def store_archive(path: Path, record: dict) -> bool:
             raise IncompleteDownloadError("Incomplete checkpoints after parsing")
         if not dataset.plausible_running(parsed, record["summary"].get("elevation_gain")):
             raise IncompleteDownloadError("Implausible running times")
-        for runner in parsed["runners"]:
-            times = [t for t in runner["arr"] if t is not None]
-            if any(t < 0 for t in times) or any(
-                b < a for a, b in zip(times, times[1:], strict=False)
-            ):
-                raise IncompleteDownloadError("Non-monotonic checkpoint timing")
+        if broken_runners(parsed, record)[1]:
+            raise IncompleteDownloadError("Non-monotonic checkpoint timing")
         changed = not path.exists() or json.loads(gzip.decompress(path.read_bytes())) != record
         if changed:
             os.replace(tmp, path)
