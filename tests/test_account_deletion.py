@@ -36,6 +36,8 @@ from app.models import (
     NutritionProduct,
     OAuthAttempt,
     OfficialConnection,
+    PlanAdjustment,
+    PlanAiCall,
     Route,
     RouteCheckpoint,
     User,
@@ -106,6 +108,15 @@ async def _seed(db, user: User) -> None:
                         minutes=45, status="done", activity_id=rows[0].id, ressenti=3),
         CoachingInvite(athlete_id=user.id, code_hash=f"{user.id:064d}", expires_at=NOW + timedelta(days=7)),
     ])
+    await db.flush()
+    # Coaching › the plan adjusted by an AI: a call's cost and one adjustment, with the session before and after
+    session = (await db.execute(select(CoachingSession).where(CoachingSession.user_id == user.id))).scalars().first()
+    call = PlanAiCall(user_id=user.id, trigger="activite", status="ok", input_tokens=9000, output_tokens=1200)
+    db.add(call)
+    await db.flush()
+    db.add(PlanAdjustment(user_id=user.id, plan_id=session.plan_id, session_id=session.id, call_id=call.id,
+                          trigger="activite", action="duration", day=NOW.date(), before={"minutes": 45},
+                          after={"minutes": 30}, reason="Récupération basse : 30 min."))
     await db.flush()
     # Coaching › Mon agenda: a calendar address and a busy interval read from it
     calendar = CoachingCalendar(user_id=user.id, url="https://calendar.example.org/secret.ics", status="ok",

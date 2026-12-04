@@ -624,3 +624,34 @@ def test_no_model_id_is_written_anywhere_in_the_repository():
         if pattern.search(text):
             found.append(str(path.relative_to(ROOT)))
     assert found == []
+
+
+# ── the migration ───────────────────────────────────────────────────────────
+
+def test_the_migration_is_in_the_chain_and_round_trips():
+    import sqlalchemy as sa
+    from alembic.config import Config
+    from alembic.script import ScriptDirectory
+
+    from tests.test_sleep_need_migrations import _load
+    from tests.test_sleep_need_migrations import _run as run_migration
+
+    mig = _load("c4d5e6f7a8b9_plan_ai")
+    cfg = Config(str(ROOT / "alembic.ini"))
+    cfg.set_main_option("script_location", str(ROOT / "alembic"))
+    script = ScriptDirectory.from_config(cfg)
+    assert mig.down_revision == "v7a8b9c0d1e2" and len(script.get_heads()) == 1
+    assert mig.revision in {r.revision for r in script.walk_revisions()}
+    eng = sa.create_engine("sqlite://")
+    with eng.begin() as c:
+        c.execute(sa.text("CREATE TABLE users (id INTEGER PRIMARY KEY)"))
+        c.execute(sa.text("CREATE TABLE coaching_plans (id INTEGER PRIMARY KEY, user_id INTEGER)"))
+        c.execute(sa.text("CREATE TABLE coaching_sessions (id INTEGER PRIMARY KEY, plan_id INTEGER)"))
+        run_migration(c, mig.upgrade)
+        tables = set(sa.inspect(c).get_table_names())
+        assert {"plan_ai_calls", "plan_adjustments"} <= tables
+        assert "plan_ai_consent_at" in {x["name"] for x in sa.inspect(c).get_columns("users")}
+        assert "ai_state" in {x["name"] for x in sa.inspect(c).get_columns("coaching_plans")}
+        run_migration(c, mig.downgrade)
+        assert not {"plan_ai_calls", "plan_adjustments"} & set(sa.inspect(c).get_table_names())
+        assert "plan_ai_consent_at" not in {x["name"] for x in sa.inspect(c).get_columns("users")}
