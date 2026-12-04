@@ -18,20 +18,55 @@ depuis GitHub Actions.
   `livetrail`. Seules les courses individuelles de course à pied de 40 à 180 km
   sont retenues, avec au moins dix arrivants et des passages cohérents.
 - Les courses des **90 derniers jours** sont revérifiées chaque semaine, dans
-  les limites du lot. Les anciennes archives sont revérifiées progressivement
-  après 90 jours ; deux places par lot leur sont réservées pour éviter de les
-  oublier. Le rapport indique explicitement la file d’attente restante.
-- Un lot découvre au maximum **120 éditions** et traite **24 courses**, avec
-  **200 arrivants** échantillonnés par rang. Les échantillons existants plus
-  grands sont conservés. Les requêtes sont espacées de 0,5 seconde, limitées à
-  12 000 par lot, avec tentatives bornées et respect de `Retry-After`.
+  les limites du lot ; celles de plus de 90 jours tous les 90 jours, celles de
+  plus d’un an **une fois par an** (des résultats définitifs : tous les 90 jours,
+  les 1 064 archives à revérifier en décembre 2026 auraient demandé environ 83
+  téléchargements par semaine, indéfiniment). Les archives XML LiveTrail, sans
+  date, sont datées du 31 décembre de l’année de leur édition (une borne : jamais
+  plus vieilles que la course). Deux places par lot sont réservées aux anciennes
+  archives pour éviter de les oublier ; les courses jamais lues passent ensuite,
+  les plus récentes d’abord.
+- Une édition trouvée par la découverte hebdomadaire garde ses courses dans la
+  file après le changement d’année, jusqu’à ce qu’elles soient lues : sans cela,
+  le 1er janvier 2027, les 843 courses jamais lues des éditions 2025 en sortaient.
+- **Ce qui revient, et quand** (`maintenance.json`, champ `status`) :
+  - `ok` : selon l’âge de la course, ci-dessus ;
+  - `excluded` (hors périmètre : moins de 40 km, plus de 180 km, pas une course
+    individuelle de course à pied) : verdict lu dans les métadonnées de la course
+    terminée, gardé **un an** ;
+  - `unavailable` (la source répond 404 : édition absente du catalogue, course
+    sans métadonnées ni classement) et `failed` (téléchargement incomplet ou
+    refusé par la validation) : reprises après 6, 13, 27, 55 jours puis tous les
+    90 jours (`misses` compte les échecs consécutifs ; un succès le remet à zéro).
+- Un lot découvre au maximum **120 éditions** et télécharge **48 courses**, avec
+  **200 arrivants** échantillonnés par rang. Seules les courses téléchargées
+  comptent : une course hors périmètre coûte une requête et pas de place (le
+  30 novembre 2026, 12 des 24 places allaient à des courses écartées), dans la
+  limite de cinq courses lues par place. Les échantillons existants plus grands
+  sont conservés. Les requêtes sont espacées de 0,5 seconde, limitées à 12 000
+  par lot, avec tentatives bornées et respect de `Retry-After`. Mesuré sur les
+  rapports d’octobre-novembre 2026 : environ 200 requêtes par course téléchargée,
+  0,6 s par requête, soit environ 100 minutes pour 48 courses. Le lot s’arrête
+  proprement avant une course qui dépasserait les 12 000 requêtes et après
+  150 minutes (l’étape en a 180) : le reste attend la semaine suivante, sans
+  rendre l’exécution partielle.
 - Une revérification relit le classement, les points, le parcours et les temps
   des arrivants ; elle ne se contente pas de constater qu’un fichier existe.
   Aucun nom de participant ni coordonnée de contact n’est conservé.
 - L’archive n’est remplacée qu’après téléchargement complet et validation avec
-  le lecteur utilisé pour la calibration. Un échec garde l’ancienne version,
-  apparaît dans le rapport et fait échouer l’exécution GitHub. Les autres
-  téléchargements complets sont tout de même conservés.
+  le lecteur utilisé pour la calibration. Un arrivant échantillonné dont la
+  fiche est cassée (sans passages ni temps final, ou un pointage antérieur au
+  précédent) est laissé hors de l’archive au lieu de perdre toute la course,
+  jusqu’à **5 % de l’échantillon** (10 sur 200, aucun sous 20 arrivants) ; le
+  nombre est noté (`runners_dropped`) et l’archive est relue par le lecteur avant
+  d’être gardée. Au-delà, la course échoue. Aucune donnée d’un arrivant retenu
+  n’est modifiée.
+- Une course en échec garde son ancienne archive (ou reste hors du corpus),
+  apparaît dans le rapport et dans le résumé (un avertissement par course), et
+  revient avec le délai ci-dessus ; l’exécution reste complète. Elle est
+  partielle (et rouge) sur une erreur de collecte, quand la plupart des courses
+  échouent (au moins 4 et plus de la moitié des courses lues, sans compter
+  celles qui échouaient déjà) ou quand une course demandée dans `only` échoue.
 
 Les archives, le catalogue actualisé, l’état des vérifications et les rapports
 sont versionnés sur la branche **`race-data`**, sans réécriture de son historique.
@@ -41,7 +76,9 @@ workflow ne pousse jamais de code applicatif sur `main`. Les rapports sont
 
 ## Réévaluation mensuelle
 
-Le premier lundi du mois, après une collecte sans erreur, les entrées du modèle
+Le premier lundi du mois, après une collecte complète (des courses en échec,
+restées hors du corpus, ne l’empêchent plus : le corpus lu ne contient que des
+archives validées), les entrées du modèle
 sont reconstruites avec le code applicatif courant. Le modèle de fatigue en
 fonction des heures est réajusté, avec la famille et la régularisation déjà
 retenues (`hours`, `lam_c=0`, `lam_t=3`). La recherche d’autres familles reste
@@ -101,8 +138,12 @@ résumé donne le résultat de collecte et, lorsqu’elle a eu lieu, de calibrat
 La branche `race-data` contient :
 
 - `data/races/maintenance.json` : dates et états des vérifications ;
-- `reports/race-data/collection.json` : mises à jour, échecs, attente et empreinte
-  du corpus ;
+- `reports/race-data/collection.json` : `new` (nouvelles courses enregistrées),
+  `reverified` (archives revérifiées ; `updated`/`unchanged` selon qu’elles ont
+  changé), `excluded`, `unavailable`, `failed`, `errors` (collecte), `requests`,
+  `stopped_by` (limite de courses, de requêtes, de temps, ou file vide),
+  `backlog` (courses jamais lues par année, archives à revérifier par source,
+  verdicts et échecs à reprendre) et empreinte du corpus ;
 - `reports/race-data/model/{candidate.json,validation.json,summary.md}` : candidat,
   comparaison au modèle courant et critères de décision. L’historique Git garde
   les rapports précédents.
