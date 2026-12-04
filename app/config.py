@@ -125,6 +125,28 @@ class Settings(BaseSettings):
     MICROSOFT_CALENDAR_SCOPE: str = "Calendars.ReadBasic"
     MICROSOFT_CALENDAR_URLS: str = ""
 
+    # Coaching › the plan adjusted by an AI (docs/coaching.md › « L’ajustement par une IA »; owner, 4 Dec 2026). Dark
+    # until switched on: active only when enabled AND the model id and the API key are set; until then no route, no
+    # switch in Réglages, no task queued, no line in the privacy policy, nothing sent to the provider. Each athlete
+    # still turns it on in Réglages (off by default). The model id is the owner's choice, never written in the code.
+    PLAN_AI_ENABLED: bool = False
+    PLAN_AI_MODEL: str = ""
+    # the call's effort: low, medium, high, xhigh or max (anything else reads as high)
+    PLAN_AI_EFFORT: str = "high"
+    ANTHROPIC_API_KEY: str = ""
+    # calls per athlete per day (UTC) and for the whole site per day: beyond, the rule-based plan stands until tomorrow
+    PLAN_AI_DAILY_PER_ATHLETE: int = 2
+    PLAN_AI_DAILY_TOTAL: int = 200
+    # minutes a trigger waits for the others that follow it (a run synced, then its ressenti): one call for them all
+    PLAN_AI_DEBOUNCE_MIN: int = 20
+    # while set (PaceForge account ids, comma-separated), only those accounts are offered the switch: a pilot.
+    # Empty: every account with Coaching.
+    PLAN_AI_PILOT_USERS: str = ""
+
+    @property
+    def plan_ai_ready(self) -> bool:
+        return bool(self.PLAN_AI_ENABLED and self.PLAN_AI_MODEL.strip() and self.ANTHROPIC_API_KEY.strip())
+
     @property
     def strava_shared_ready(self) -> bool:
         return bool(self.STRAVA_SHARED_APP_ENABLED and self.STRAVA_CLIENT_ID and self.STRAVA_CLIENT_SECRET)

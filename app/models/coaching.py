@@ -75,6 +75,10 @@ class CoachingPlan(Base):
     fixed: Mapped[dict | None] = mapped_column(JSONType, nullable=True)
     # when the athlete can run: « matin,midi,soir » (None: all three)
     moments: Mapped[str | None] = mapped_column(String(24), nullable=True)
+    # the AI adjustment's queue (services/plan_ai, only for an athlete who turned it on): {"seen": what the last
+    # reading saw (hashes), "since": when the first trigger waiting arrived, "triggers": [...], "undone": [{"day",
+    # "kind"} the athlete took back, never changed again for 14 days]}; None: nothing
+    ai_state: Mapped[dict | None] = mapped_column(JSONType, nullable=True)
     feed_token: Mapped[str | None] = mapped_column(EncryptedString(255), nullable=True)
     feed_token_hash: Mapped[str | None] = mapped_column(String(64), nullable=True, unique=True, index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)

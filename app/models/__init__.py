@@ -16,8 +16,9 @@ from app.models.mobile import MobileDaily, MobileDevice
 from app.models.nutrition import NutritionProduct
 from app.models.oauth_attempt import OAuthAttempt
 from app.models.official_connection import OfficialConnection
+from app.models.plan_ai import PlanAdjustment, PlanAiCall
 from app.models.route import Route, RouteCheckpoint
 from app.models.user import User
 
 __all__ = ["ApiToken", "LactateTest", "MobileDaily", "MobileDevice", "OAuthAttempt", "User", "Activity", "Route", "RouteCheckpoint", "NutritionProduct", "HealthSample", "HealthMetric", "CorosConnection", "OAuthClient", "GarminConnection", "OfficialConnection", "CoachingPlan", "CoachingSession",
-           "CoachingLink", "CoachingInvite", "CoachingCalendar", "CoachingBusy"]
+           "CoachingLink", "CoachingInvite", "CoachingCalendar", "CoachingBusy", "PlanAiCall", "PlanAdjustment"]

@@ -76,6 +76,16 @@ x-env: &env
   MICROSOFT_CALENDAR_CLIENT_SECRET: ${MICROSOFT_CALENDAR_CLIENT_SECRET:-}
   MICROSOFT_CALENDAR_SCOPE: ${MICROSOFT_CALENDAR_SCOPE:-Calendars.ReadBasic}
   MICROSOFT_CALENDAR_URLS: ${MICROSOFT_CALENDAR_URLS:-}
+  # Coaching › the plan adjusted by an AI (docs/coaching.md): dark until enabled with a model id and a key; each
+  # athlete still turns it on in Réglages. The model id is the owner's choice (no default anywhere)
+  PLAN_AI_ENABLED: ${PLAN_AI_ENABLED:-false}
+  PLAN_AI_MODEL: ${PLAN_AI_MODEL:-}
+  PLAN_AI_EFFORT: ${PLAN_AI_EFFORT:-high}
+  ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+  PLAN_AI_DAILY_PER_ATHLETE: ${PLAN_AI_DAILY_PER_ATHLETE:-2}
+  PLAN_AI_DAILY_TOTAL: ${PLAN_AI_DAILY_TOTAL:-200}
+  PLAN_AI_DEBOUNCE_MIN: ${PLAN_AI_DEBOUNCE_MIN:-20}
+  PLAN_AI_PILOT_USERS: ${PLAN_AI_PILOT_USERS:-}
   DEBUG: "false"
   # glibc opens one malloc arena per thread by default: two cap what a worker keeps after a burst of pages
   MALLOC_ARENA_MAX: "2"

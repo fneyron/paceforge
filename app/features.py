@@ -70,6 +70,28 @@ def coaching_for(user) -> bool:
     return bool(email) and email in coaching_beta_emails()
 
 
+# ── Coaching › the plan adjusted by an AI (docs/coaching.md › « L’ajustement par une IA ») ─────────────────
+# Dark until PLAN_AI_ENABLED with a model id and an API key (config.Settings.plan_ai_ready), and only where Coaching
+# is; PLAN_AI_PILOT_USERS limits it to listed account ids (a pilot). Each athlete then turns it on in Réglages.
+
+def plan_ai_enabled() -> bool:
+    """Whether the feature exists at all: off, no route, no switch, no task, no line in the privacy policy."""
+    return settings.plan_ai_ready and coaching_enabled()
+
+
+def plan_ai_pilot_ids() -> set[int]:
+    return {int(x) for x in settings.PLAN_AI_PILOT_USERS.replace(" ", "").split(",") if x.isdigit()}
+
+
+def plan_ai_for(user) -> bool:
+    """Whether this account is offered the switch: the feature on, Coaching for it, and in the pilot when there is
+    one. (Its consent, and an official Garmin link that rules it out, are services/plan_ai's.)"""
+    if user is None or not plan_ai_enabled() or not coaching_for(user):
+        return False
+    pilot = plan_ai_pilot_ids()
+    return not pilot or getattr(user, "id", None) in pilot
+
+
 def coaching_beat_schedule() -> dict:
     """What celery beat runs for Coaching: nothing while it is switched off (read once, when the worker starts, as
     any setting). Daily at 03:27 UTC, off the other rounds' minutes: yesterday's sessions matched or marked missed,

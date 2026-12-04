@@ -12,7 +12,10 @@ from sqlalchemy.ext.asyncio import create_async_engine
 from app.config import Settings, settings
 
 ROOT = Path(__file__).resolve().parent.parent
-AI_SETTINGS = {"ANTHROPIC_API_KEY", "CLAUDE_MODEL"}  # the AI chain's, deleted: they must never come back in config, compose or .env.example
+# The former AI chain's model setting, deleted: it never comes back (owner, 4 Dec 2026: the plan is adjusted by an AI
+# again, docs/decisions.md, through PLAN_AI_* and ANTHROPIC_API_KEY — the model id only from PLAN_AI_MODEL, empty by
+# default, never a name written in the code)
+AI_SETTINGS = {"CLAUDE_MODEL"}
 # with the former Garmin link's switch (that link closed on 4 Dec. 2026): none of them may come back
 DELETED_SETTINGS = AI_SETTINGS | {"GARMIN_SYNC"}
 
@@ -238,8 +241,11 @@ def test_the_production_compose_wires_every_setting_with_one_beat_and_bounded_se
         assert service["mem_limit"], name
     assert services["celery-worker"]["stop_grace_period"] == "12m" and services["app"]["stop_grace_period"] == "30s"
     assert "pgbackups" in compose["volumes"] and services["db-backup"]["volumes"] == ["pgbackups:/backups"]
-    for weak in ("POSTGRES_PASSWORD:-", "STRAVA_WEBHOOK_VERIFY_TOKEN:-", "ANTHROPIC"):
+    for weak in ("POSTGRES_PASSWORD:-", "STRAVA_WEBHOOK_VERIFY_TOKEN:-"):
         assert weak not in (ROOT / "docker-compose.prod.yml").read_text(), weak
+    # the plan's AI: dark by default, no key and no model id written anywhere (both from the deployment only)
+    assert env["PLAN_AI_ENABLED"] == "${PLAN_AI_ENABLED:-false}" and env["ANTHROPIC_API_KEY"] == "${ANTHROPIC_API_KEY:-}"
+    assert env["PLAN_AI_MODEL"] == "${PLAN_AI_MODEL:-}" and Settings.model_fields["PLAN_AI_MODEL"].default == ""
 
 
 def test_env_example_documents_every_setting_and_nothing_stale():
