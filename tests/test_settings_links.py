@@ -151,7 +151,11 @@ async def test_device_connection_is_focused_and_login_preserves_destination(clie
         assert 'paceforge://devices' in response.text
         assert '/settings/delete-account' not in response.text
         assert 'name="weight_kg"' not in response.text
-        assert 'next=devices' in response.text or 'name="next" value="devices"' in response.text
+        if provider == 'garmin':  # its former login is closed (4 Dec. 2026): one sentence, no form
+            assert 'La connexion Garmin n’est pas disponible pour l’instant.' in response.text
+            assert 'type="password"' not in response.text and '/garmin/connect' not in response.text
+        else:
+            assert 'next=devices' in response.text or 'name="next" value="devices"' in response.text
         response = await c.post('/auth/login', data={'email': user.email, 'password': 'pw-12345678', 'next': 'https://evil.example'})
         assert response.headers['location'] == '/sante'
 
@@ -168,18 +172,12 @@ async def test_strava_mobile_setup_and_cancel_return_to_selected_connection(clie
         assert 'Connexion à Strava annulée.' in page.text
 
 
-async def test_coros_and_garmin_device_return_survives_provider_steps(as_user, monkeypatch):
-    from app.services import coros, garmin
+async def test_coros_device_return_survives_provider_steps(as_user, monkeypatch):
+    from app.services import coros
     # Failed discovery still returns to the connection the athlete selected.
     monkeypatch.setattr(coros, 'discover', AsyncMock(side_effect=coros.CorosError('offline')))
     response = await as_user.get('/coros/connect?next=devices')
     assert response.headers['location'] == '/connections/coros'
-    monkeypatch.setattr(garmin, 'start_login', AsyncMock(return_value='ticket'))
-    monkeypatch.setattr(garmin, 'login_state', AsyncMock(return_value={'state': 'done'}))
-    response = await as_user.post('/garmin/connect', data={'email': 'a@b.fr', 'password': 'pw', 'next': 'devices'})
-    assert response.status_code == 200
-    response = await as_user.get('/garmin/login')
-    assert response.headers['hx-redirect'] == '/connections/garmin'
 
 
 async def test_disconnect_revokes_and_forgets_the_tokens(as_user: AsyncClient, db_session: AsyncSession,

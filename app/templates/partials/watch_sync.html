@@ -1,6 +1,6 @@
-{#- Réglages › a linked watch (COROS, Garmin): when it last synced and « Synchroniser maintenant » (Santé syncs on its
-    own when it opens and shows no sync status: owner, 2026-10-08). Expects `w` (coros_status / garmin_status), `key`
-    (coros | garmin). The button posts to /settings/{key}/sync and the answer replaces the content of #{key}-sync-state,
+{#- Réglages › a linked watch (COROS): when it last synced and « Synchroniser maintenant » (Santé syncs on its
+    own when it opens and shows no sync status: owner, 2026-10-08). Expects `w` (coros_status), `key`
+    (coros). The button posts to /settings/{key}/sync and the answer replaces the content of #{key}-sync-state,
     a persistent polite live region: the result is said, and the button, never swapped, keeps the focus. htmx puts
     htmx-request on the button itself (no hx-indicator): its spinner shows instead of its icon. -#}
 <div class="pf-watch-sync">

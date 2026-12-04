@@ -172,11 +172,11 @@
             <div>
                 <details class="group border-t border-line">
                     <summary class="list-none cursor-pointer select-none flex items-center justify-between gap-3 py-4 font-semibold text-gray-900">Il me faut Strava ?<span class="text-gray-400 group-open:rotate-45 transition-transform text-lg leading-none">+</span></summary>
-                    <p class="pb-4 text-[15px] text-gray-500 leading-relaxed">Non. Ta montre COROS ou Garmin suffit&nbsp;: le plan se cale sur tes longues sorties, d'où qu'elles viennent. Strava ajoute tes courses marquées «&nbsp;Course&nbsp;», qui comptent davantage. Sans aucune activité, tu as une estimation générique. La connexion Strava passe par ta propre app Strava, créée en quelques minutes avec notre guide.</p>
+                    <p class="pb-4 text-[15px] text-gray-500 leading-relaxed">Non. Ta montre COROS{% if garmin_offered() %} ou Garmin{% endif %} suffit&nbsp;: le plan se cale sur tes longues sorties, d'où qu'elles viennent. Strava ajoute tes courses marquées «&nbsp;Course&nbsp;», qui comptent davantage. Sans aucune activité, tu as une estimation générique. La connexion Strava passe par ta propre app Strava, créée en quelques minutes avec notre guide.</p>
                 </details>
                 <details class="group border-t border-line">
                     <summary class="list-none cursor-pointer select-none flex items-center justify-between gap-3 py-4 font-semibold text-gray-900">Et ma montre ?<span class="text-gray-400 group-open:rotate-45 transition-transform text-lg leading-none">+</span></summary>
-                    <p class="pb-4 text-[15px] text-gray-500 leading-relaxed">COROS et Garmin envoient tes nuits et tes sorties plusieurs fois par jour. Tu vois chaque matin ta récupération, ton sommeil et ton entraînement. Tes nuits n'entrent pas dans le calcul du temps de course.</p>
+                    <p class="pb-4 text-[15px] text-gray-500 leading-relaxed">{% if garmin_offered() %}COROS et Garmin envoient{% else %}COROS envoie{% endif %} tes nuits et tes sorties plusieurs fois par jour. Tu vois chaque matin ta récupération, ton sommeil et ton entraînement. Tes nuits n'entrent pas dans le calcul du temps de course.</p>
                 </details>
                 <details class="group border-t border-line">
                     <summary class="list-none cursor-pointer select-none flex items-center justify-between gap-3 py-4 font-semibold text-gray-900">Et mes données ?<span class="text-gray-400 group-open:rotate-45 transition-transform text-lg leading-none">+</span></summary>

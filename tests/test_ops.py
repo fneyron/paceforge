@@ -13,6 +13,8 @@ from app.config import Settings, settings
 
 ROOT = Path(__file__).resolve().parent.parent
 AI_SETTINGS = {"ANTHROPIC_API_KEY", "CLAUDE_MODEL"}  # the AI chain's, deleted: they must never come back in config, compose or .env.example
+# with the former Garmin link's switch (that link closed on 4 Dec. 2026): none of them may come back
+DELETED_SETTINGS = AI_SETTINGS | {"GARMIN_SYNC"}
 
 
 class _Redis:
@@ -200,14 +202,20 @@ def test_celery_bounds_every_task_and_keeps_the_rounds_off_the_poll_minutes():
     assert 0 < conf.task_soft_time_limit < conf.task_time_limit <= 3600
     assert conf.broker_transport_options["visibility_timeout"] == 2 * conf.task_time_limit
     poll = conf.beat_schedule["poll-new-activities"]["schedule"].minute
-    for name in ("sync-coros", "sync-garmin"):
+    for name in ("sync-coros",):
         assert conf.beat_schedule[name]["schedule"].minute.isdisjoint(poll), name
+    # the former Garmin link (its e-mail and password login) is closed, 4 Dec. 2026: no round, no task, no route
+    assert "sync-garmin" not in conf.beat_schedule
+    assert not {"paceforge.sync_garmin", "paceforge.sync_garmin_user"} & set(celery_app.tasks)
+    assert not {"paceforge.sync_garmin", "paceforge.sync_garmin_user"} & set(conf.task_routes)
+    assert "app.tasks.garmin_sync" not in conf.include
 
 
 # ── docker-compose.prod.yml and .env.example ─────────────────────────────────
 
 def _settings_fields() -> set[str]:
-    return set(Settings.model_fields) - AI_SETTINGS
+    assert not set(Settings.model_fields) & DELETED_SETTINGS
+    return set(Settings.model_fields)
 
 
 def test_the_production_compose_wires_every_setting_with_one_beat_and_bounded_services():
@@ -242,7 +250,7 @@ def test_env_example_documents_every_setting_and_nothing_stale():
     compose_only = {"POSTGRES_PASSWORD", "BACKUP_S3_URL", "AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY",
                     "AWS_ENDPOINT_URL", "AWS_DEFAULT_REGION"}
     assert keys - fields <= compose_only, keys - fields - compose_only
-    assert not keys & AI_SETTINGS
+    assert not keys & DELETED_SETTINGS
 
 
 # ── the Dockerfile's uvicorn ─────────────────────────────────────────────────

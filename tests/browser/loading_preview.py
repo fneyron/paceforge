@@ -12,7 +12,7 @@ Browser checks: PF_PREVIEW_URL=http://127.0.0.1:8891 followed by
 import os
 
 os.environ.update(
-    DEBUG="false", COROS_SYNC="false", GARMIN_SYNC="false", ACTIVITY_ENV_FETCH="false"
+    DEBUG="false", COROS_SYNC="false", ACTIVITY_ENV_FETCH="false"
 )
 import time
 from contextlib import asynccontextmanager

@@ -87,7 +87,7 @@ async def test_the_policy_says_what_is_true_now(client: AsyncClient):
     for expected in ("Profil sportif (Réglages)", "Poids et FC maximale que tu saisis", "Monde (États-Unis)",
                      f"expire {TOKEN_LIFETIME.days} jours après son dernier envoi", "darkMode", "pf.map3d", "pf.sport",
                      "pf-view", "depuis un navigateur (pas dans l’app du téléphone)", "accès en lecture seule",
-                     "Refuser et effacer", "Mise à jour le 2 décembre 2026"):
+                     "Refuser et effacer", "Mise à jour le 4 décembre 2026"):
         assert expected in text, expected
     # the feel left (2026-10-31): no longer collected, its answers given before still said where they are
     plain = text.replace("\xa0", " ")
@@ -154,7 +154,8 @@ async def test_public_header_pages_offer_the_skip_link(client: AsyncClient, path
 
 async def test_landing_promises_only_what_it_does(client: AsyncClient):
     text = _text((await client.get("/")).text)
-    assert "Gratuit · COROS ou Garmin · Strava en option" in text
+    # Garmin only once its official connection is open (the former e-mail and password login closed on 4 Dec. 2026)
+    assert "Gratuit · COROS · Strava en option" in text and "Garmin" not in text
     assert "COROS, Garmin ou Strava" not in text
     assert "Ton compte a été supprimé." not in text
 

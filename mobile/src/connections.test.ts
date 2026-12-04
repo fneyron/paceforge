@@ -41,3 +41,16 @@ test('details, action answers and the sign-in outcome are read strictly', () => 
   assert.equal(signInResult('paceforge://devices?connection=coros&result=<b>', 'coros'), '');
   assert.equal(signInResult(null, 'coros'), '');
 });
+
+test('the official and closed connections are read from the server, none from an older one', () => {
+  const url = ORIGIN + '/mobile/connections', nonce = 'a'.repeat(64);
+  const payload = { type: 'connections', nonce, user_id: 2, name: 'Florent',
+    providers: { coros: 'connected', garmin: 'disconnected', strava: 'connected' } };
+  assert.deepEqual(readConnections(payload, url, nonce)?.closed, []);
+  assert.deepEqual(readConnections(payload, url, nonce)?.official, []);
+  const closed = readConnections({ ...payload, closed: { garmin: true, other: true }, official: { coros: true, garmin: 'yes' },
+    details: { garmin: { last_sync: null, notice: 'L’ancienne connexion Garmin est fermée.' } } }, url, nonce)!;
+  assert.deepEqual(closed.closed, ['garmin']);
+  assert.deepEqual(closed.official, ['coros']);
+  assert.equal(closed.details.garmin.notice, 'L’ancienne connexion Garmin est fermée.');
+});

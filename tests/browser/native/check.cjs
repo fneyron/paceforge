@@ -388,6 +388,12 @@ const bundle=fs.readFileSync(process.env.NATIVE_PREVIEW_BUNDLE||'/tmp/paceforge-
   await screens.waitForFunction(()=>(window.authSessions||[]).length===1);
   assert.equal(await screens.evaluate(()=>authSessions[0]),'https://paceforge.fr/mobile/oauth/strava#ticket','the sheet opens PaceForge’s ticket page');
   await screens.waitForFunction(()=>window.connectionNonce&&scripts.at(-1).includes('connections-unavailable')&&!scripts.at(-1).includes('action='));
+  // Garmin closed (its former login, 4 Dec. 2026): no row, no button, the server's one sentence for an athlete it served
+  const closedNotice='L’ancienne connexion Garmin est fermée : tes données déjà reçues restent. La connexion officielle la remplacera.';
+  await screens.evaluate(([p,n])=>reply({type:'connections',name:'Athlete',providers:p,closed:{garmin:true},details:{garmin:{last_sync:null,notice:n}}}),[linked,closedNotice]);
+  await screens.getByText(closedNotice,{exact:true}).waitFor();
+  assert.equal(await screens.getByRole('button',{name:/^Garmin\./}).count(),0,'no Garmin row while it is closed');
+  assert.equal(await screens.locator('img').count(),3,'COROS, Strava and Apple Santé only');
   await screens.close();
   // A push refused without the consent to health data (403 health_consent_required): Santé asks for it itself (its
   // card); elsewhere the server's sentence alone, with « Ouvrir Santé »; the consent page, then Santé, sends at once.

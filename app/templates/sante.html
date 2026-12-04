@@ -3,7 +3,7 @@
 {% block title %}Santé — PaceForge{% endblock title %}
 
 {% block content %}
-{% set watches = [] %}{% for name, link in (('COROS', coros), ('Garmin', garmin)) if link.connected and not link.needs_reauth %}{% set _ = watches.append(name) %}{% endfor %}
+{% set watches = [] %}{% for name, link in (('COROS', coros),) if link.connected and not link.needs_reauth %}{% set _ = watches.append(name) %}{% endfor %}
 <div class="pf-health pf-sante4">
     {#- WHOOP-like: the morning the rings describe; no sync status here (Réglages shows each watch's last sync and
         syncs on demand): opening the page syncs a stale watch in the background and reloads quietly when something
@@ -16,7 +16,7 @@
     </div>
 
     {% set sync_issues = [] %}{% set sync_notes = [] %}
-    {% for name, link in (('COROS', coros), ('Garmin', garmin)) if link.connected and (link.needs_reauth or (link.last_error and not link.syncing)) %}
+    {% for name, link in (('COROS', coros),) if link.connected and (link.needs_reauth or (link.last_error and not link.syncing)) %}
         {% if link.sync_notice.level == 'warning' %}{% set _ = sync_notes.append(link.sync_notice.message) %}
         {% else %}{% set _ = sync_issues.append(link.sync_notice.message) %}{% endif %}
     {% endfor %}
@@ -42,7 +42,7 @@
         <div class="pf-browser-only">
         <div class="flex flex-wrap gap-2">
             <a href="/settings#coros" class="pf-btn pf-btn-primary pf-btn-sm">Connecter COROS</a>
-            <a href="/settings#garmin" class="pf-btn pf-btn-primary pf-btn-sm">Connecter Garmin</a>
+            {% if garmin_offered(user) %}<a href="/settings#official-garmin" class="pf-btn pf-btn-primary pf-btn-sm">Connecter Garmin</a>{% endif %}
             <a href="/settings#strava" class="pf-btn pf-btn-secondary pf-btn-sm">Connecter Strava</a>
         </div>
         </div>

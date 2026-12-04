@@ -23,7 +23,6 @@ from app.services import coros as coros_service
 from app.services import garmin as garmin_service
 from app.services import health_consent
 from app.services.coros import coros_status
-from app.services.garmin import garmin_status
 from app.services.strava import disconnect as strava_disconnect_link
 from app.services.strava import strava_status
 
@@ -43,14 +42,15 @@ async def connection_page(provider: str, request: Request, user: User | None = D
     if user is None:
         return RedirectResponse(f"/auth/login?next={provider}", status_code=303)
     state = (strava_status(user) if provider == "strava" else
-             await (coros_status if provider == "coros" else garmin_status)(db, user.id))
+             await coros_status(db, user.id) if provider == "coros" else {"connected": False})
     if provider != "strava" and ready(provider) and await official.connection_for(db, user.id, provider):
         state = await official.status(db, user.id, provider)  # the official link (app.connectors) wins
-    if provider == "garmin" and not state["connected"] and not health_consent.given(user):
-        # Garmin brings health data: the consent first (the phone app opens this page), before a password is typed
-        return RedirectResponse(health_consent.consent_url("/connections/garmin"), status_code=303)
+    closed = None
+    if provider == "garmin" and not state["connected"]:
+        # the former login is closed (4 Dec. 2026): one sentence, never a form (the phone app opens this page)
+        closed = await garmin_service.closed_notice(db, user.id) or garmin_service.UNAVAILABLE
     return templates.TemplateResponse(request, "connection.html", context={
-        "user": user, "provider": provider, "name": names[provider], "w": state,
+        "user": user, "provider": provider, "name": names[provider], "w": state, "closed": closed,
         "ok": request.session.pop(f"{provider}_ok", None),
         "error": request.session.pop(f"{provider}_error", None),
         "connection_next": "devices",
@@ -72,7 +72,8 @@ async def _settings_context(request: Request, user: User, db: AsyncSession, **fl
 
     flags.setdefault("ftp_est", ftp_est)
     flags.setdefault("coros", await coros_status(db, user.id))
-    flags.setdefault("garmin", await garmin_status(db, user.id))
+    # the former Garmin link, closed: one sentence for an athlete it served, nothing for the others
+    flags.setdefault("garmin_closed", await garmin_service.closed_notice(db, user.id))
     flags.setdefault("strava", strava_status(user))
     # the official connections (app.connectors): none while every connector is off
     flags.setdefault("official", await official.statuses(db, user.id, request.session))
@@ -117,10 +118,8 @@ async def settings_page(
         request, user, db,
         coros_ok=request.session.pop("coros_ok", None),
         coros_error=request.session.pop("coros_error", None),
-        garmin_ok=request.session.pop("garmin_ok", None),
         strava_ok=request.session.pop("strava_ok", None),
         strava_error=request.session.pop("strava_error", None),
-        garmin_error=request.session.pop("garmin_error", None),
         health_ok=request.session.pop("health_ok", None),
         # Accès API: the key made just before, shown on this page only (api_tokens.take_flash), and its messages
         api_new=api_tokens.take_flash(request.session),
@@ -233,7 +232,8 @@ async def save_settings(
 
 # « Synchroniser maintenant », per linked watch (Santé shows no sync status: owner, 2026-10-08). The request only
 # queues the sync for the Celery worker; the state then refreshes itself while it runs (watch_sync_state.html).
-_WATCHES = {"coros": (coros_service, coros_status), "garmin": (garmin_service, garmin_status)}
+_WATCHES = {"coros": (coros_service, coros_status)}
+CLOSED_WATCHES = ("garmin",)  # the former Garmin link (closed 4 Dec. 2026): a page left open reloads, shows the sentence
 _RUNNING = "Synchronisation en cours…"
 
 
@@ -254,19 +254,19 @@ async def watch_sync(
     it went, and while the worker runs it, a state polling itself (GET below).
     A link that is gone or must be reconnected reloads the page (its block then
     shows how to reconnect)."""
+    if watch in CLOSED_WATCHES:
+        return HTMLResponse("", headers={"HX-Refresh": "true"})
     if watch not in _WATCHES:
         return HTMLResponse("", status_code=404)
     service, status_of = _WATCHES[watch]
     conn = await service.connection_for(db, user.id)
     if conn is None or conn.needs_reauth or (watch == "coros" and not coros_service.tokens_readable(conn)):
         return HTMLResponse("", headers={"HX-Refresh": "true"})
-    # a press of the button: COROS reads an owed history now (Garmin keeps its own rhythm)
-    queued = await (service.queue_sync(db, conn, pressed=True) if watch == "coros" else service.queue_sync(db, conn))
+    # a press of the button: COROS reads an owed history now
+    queued = await service.queue_sync(db, conn, pressed=True)
     w = await status_of(db, user.id)
-    msg = None
-    if watch == "coros":
-        msg = (_coros_msg(w) if queued else "Une synchro est déjà en cours : réessaie dans une minute."
-               if w["syncing"] else "La synchro n'a pas pu démarrer. Réessaie dans un instant.")
+    msg = (_coros_msg(w) if queued else "Une synchro est déjà en cours : réessaie dans une minute."
+           if w["syncing"] else "La synchro n'a pas pu démarrer. Réessaie dans un instant.")
     return templates.TemplateResponse(request, "partials/watch_sync_state.html", context={
         "request": request, "w": w, "key": watch, "msg": msg})
 
@@ -275,13 +275,15 @@ async def watch_sync(
 async def watch_sync_state(watch: str, request: Request, user: User = Depends(get_current_user),
                            db: AsyncSession = Depends(get_db)):
     """The state a queued sync's block polls (every 3 s) until the worker is done."""
+    if watch in CLOSED_WATCHES:
+        return HTMLResponse("", headers={"HX-Refresh": "true"})
     if watch not in _WATCHES:
         return HTMLResponse("", status_code=404)
     status = await _WATCHES[watch][1](db, user.id)
     if not status["connected"] or status["needs_reauth"]:
         return HTMLResponse("", headers={"HX-Refresh": "true"})
     return templates.TemplateResponse(request, "partials/watch_sync_state.html", context={
-        "request": request, "w": status, "key": watch, "msg": _coros_msg(status) if watch == "coros" else None})
+        "request": request, "w": status, "key": watch, "msg": _coros_msg(status)})
 
 
 def _to_float(raw: str) -> float | None:

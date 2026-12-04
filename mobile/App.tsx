@@ -610,11 +610,12 @@ function Companion() {
     cancelSoftNavigation();
     setShowWeb(false); setTab('devices'); setDetail(provider); setError(''); setStatus('');
   }
-  /** Garmin signs in on its own page, in the app; COROS and Strava in a sign-in sheet over the app. */
+  /** A sign-in sheet over the app. Garmin only through its official connection: its former login, which asked for
+   * the Garmin password, is closed (4 Dec. 2026), and nothing opens while the server does not offer the official one. */
   function connectProvider(provider: Provider) {
     if (lock.current) return;
-    if (provider === 'garmin') openSettings('/connections/garmin');
-    else refreshConnections({ provider, kind: 'link' });
+    if (provider === 'garmin' && !connections?.official.includes('garmin')) return;
+    refreshConnections({ provider, kind: 'link' });
   }
   /** The sheet shares no cookie with the app's WebView: a one-time ticket signs it in (server), and it lives only
    * as long as the sheet. It closes on paceforge://devices with the outcome. */

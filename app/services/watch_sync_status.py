@@ -3,7 +3,7 @@
 Only known provider outcomes are warnings. Authentication and unknown failures
 remain actionable errors; a stored warning never proves that today's data arrived.
 """
-from app.services import coros, garmin
+from app.services import coros
 
 
 def sync_notice(name: str, error: str | None, needs_reauth: bool = False) -> dict | None:
@@ -30,8 +30,5 @@ def sync_notice(name: str, error: str | None, needs_reauth: bool = False) -> dic
                      "partial": "Import incomplet"}[kind]
             return {"level": "warning", "kind": kind, "label": label,
                     "message": f"{name} : {label[0].lower() + label[1:] if not label.startswith('VFC') else label}."}
-    elif name == "Garmin" and error == garmin.PARTIAL:
-        return {"level": "warning", "kind": "partial", "label": "Import incomplet",
-                "message": "Garmin : import incomplet."}
     return {"level": "error", "kind": "failure", "label": "Dernière synchro échouée",
             "message": f"{name} n’a pas pu être actualisé."}

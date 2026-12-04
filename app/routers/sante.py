@@ -23,12 +23,14 @@ from starlette.templating import Jinja2Templates
 
 from app.dependencies import get_current_user, get_db
 from app.models.user import User
-from app.services import coros, garmin, health_consent
+from app.services import coros, health_consent
 from app.services.sante import health_page
 from app.services.watch_sync_status import sync_notice
+from app.routers.garmin import garmin_offered
 
 logger = logging.getLogger(__name__)
 templates = Jinja2Templates(directory="app/templates")
+templates.env.globals["garmin_offered"] = garmin_offered  # Garmin only through its official connection
 
 router = APIRouter(tags=["sante"])
 
@@ -65,7 +67,7 @@ async def sante_page(
 
 
 async def _health_context(db: AsyncSession, user: User, r: str | None = None) -> dict:
-    status, garmin_link = await link_state(db, user.id)
+    status = await link_state(db, user.id)
     try:
         page = await health_page(db, user.id, r=r)
     except Exception:  # shown as an error, never as "connect your watch"
@@ -73,14 +75,12 @@ async def _health_context(db: AsyncSession, user: User, r: str | None = None) ->
         page = None
     # Retry sooner while last night, or COROS's separately published HRV, is pending.
     states = (page or {}).get("night_state") or {}
-    night_missing = any(link.get("connected") and (states.get(name, {}).get("state") == "pending"
-                        or states.get(name, {}).get("hrv_pending"))
-                        for name, link in (("COROS", status), ("Garmin", garmin_link)))
-    auto_sync = _sync_stale(user.id, ((coros, status), (garmin, garmin_link)),
-                            STALE_NIGHT if night_missing else STALE_AFTER)
+    night_missing = status.get("connected") and (states.get("COROS", {}).get("state") == "pending"
+                                                 or states.get("COROS", {}).get("hrv_pending"))
+    auto_sync = _sync_stale(user.id, ((coros, status),), STALE_NIGHT if night_missing else STALE_AFTER)
     # the consent to health data not given yet (an account from before it was asked): asked above the rings
     consent_card = not health_consent.given(user) and await health_consent.holds_health_data(db, user.id)
-    return {"user": user, "coros": status, "garmin": garmin_link, "page": page, "auto_sync": auto_sync,
+    return {"user": user, "coros": status, "page": page, "auto_sync": auto_sync,
             "consent_card": health_consent.texts() if consent_card else None,
             "sync_v": await data_version(db, user.id) if auto_sync else None, "sync_n": 0}
 
@@ -106,17 +106,17 @@ def _link(conn, service, retryable=()) -> dict:
     return {"connected": True, "needs_reauth": needs_reauth, "last_sync_at": conn.last_sync_at,
             "syncing": bool(claimed and datetime.now(timezone.utc) - _utc(claimed) < service.CLAIM_TTL),
             "last_error": error,
-            "sync_notice": sync_notice("COROS" if service is coros else "Garmin", error, needs_reauth),
+            "sync_notice": sync_notice("COROS", error, needs_reauth),
             "retryable_partial": partial and conn.last_sync_at is not None}
 
 
-async def link_state(db: AsyncSession, user_id: int) -> tuple[dict, dict]:
-    """(COROS's, Garmin's) link state from the link rows alone (the full coros_status / garmin_status count every
-    stored measurement: Réglages', never needed here, on every load and every 3-s poll)."""
+async def link_state(db: AsyncSession, user_id: int) -> dict:
+    """COROS's link state from the link row alone (the full coros_status counts every stored measurement:
+    Réglages', never needed here, on every load and every 3-s poll). The former Garmin link is closed (4 Dec. 2026):
+    Santé neither syncs nor waits for it; what it brought stays and shows as any stored data."""
     retryable = (coros.PARTIAL, coros.HRV_PARTIAL, coros.SLEEP_PARTIAL, coros.PHASES_PARTIAL,
                  coros.ACTIVITIES_PARTIAL)
-    return (_link(await coros.connection_for(db, user_id), coros, retryable),
-            _link(await garmin.connection_for(db, user_id), garmin))
+    return _link(await coros.connection_for(db, user_id), coros, retryable)
 
 
 @router.get("/sante/consentement", response_class=HTMLResponse)
@@ -224,7 +224,7 @@ async def data_version(db: AsyncSession, user_id: int) -> str:
     return sha256(version.encode()).hexdigest()
 
 
-_WATCHES = (("COROS", coros), ("Garmin", garmin))
+_WATCHES = (("COROS", coros),)  # the former Garmin link is closed (4 Dec. 2026): never synced from here
 STALE_AFTER = timedelta(hours=1)
 STALE_NIGHT = timedelta(minutes=30)  # last night still missing: it may have been uploaded since
 MAX_POLLS = 40  # 3 s apart: the page stops waiting after 2 min
@@ -298,8 +298,8 @@ async def sante_sync_status(
             state["warnings"] = warnings
         return JSONResponse(state, headers={"Cache-Control": "no-store"})
     try:
-        links = await link_state(db, user.id)
-        if any(link.get("syncing") for link in links) and n < MAX_POLLS:
+        link = await link_state(db, user.id)
+        if link.get("syncing") and n < MAX_POLLS:
             return templates.TemplateResponse(request, "partials/sante_sync.html", context={
                 "request": request, "auto_sync": True, "sync_v": v, "sync_n": n + 1})
         if v and await data_version(db, user.id) != v:

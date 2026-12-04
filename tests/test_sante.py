@@ -679,7 +679,7 @@ async def test_strava_only_has_no_score_and_one_line(as_user: AsyncClient, db_se
     html = (await as_user.get("/sante")).text
     # no card of signals (owner, 2026-10-17): the one line says why, once
     assert "Mesures insuffisantes" not in html and html.count("Connecte ta montre pour voir tes signaux nocturnes.") == 1
-    assert 'href="/settings#coros"' in html and 'href="/settings#garmin"' in html
+    assert 'href="/settings#coros"' in html and "Connecter Garmin" not in html  # Garmin: its official link only
     assert 'id="sommeil"' not in html and "Comment je lis tes nuits" not in html
     assert 'id="recuperation"' not in html  # no empty card, and its dial is not a dead link
     assert 'data-viz-key="recuperation"' not in html  # no invented recovery chart without nights
@@ -705,9 +705,11 @@ async def test_a_watch_without_a_night_this_morning_is_not_asked_to_connect(db_s
 async def test_nothing_at_all_is_the_connect_panel(as_user: AsyncClient):
     page = (await as_user.get("/sante")).text
     assert "Tes premiers repères" in page and "pf-rings" not in page
-    for anchor in ("coros", "garmin", "strava"):  # Strava too: the panel names it, a button connects it
+    for anchor in ("coros", "strava"):  # Strava too: the panel names it, a button connects it
         assert f'href="/settings#{anchor}"' in page, anchor
     assert "Connecter Strava" in page
+    # the former Garmin login is closed (4 Dec. 2026): Garmin only once its official connection is open
+    assert "Connecter Garmin" not in page and "settings#garmin" not in page
 
 
 def _sleep_only(rows: dict) -> dict:
@@ -848,7 +850,7 @@ async def test_a_coros_link_no_key_decrypts_is_one_to_reconnect_and_never_synced
     assert await routes.data_version(db_session, test_user.id) != readable
     page = (await as_user.get("/sante")).text
     assert started == [] and 'data-sync-issue="Reconnecte COROS dans Réglages."' in page
-    link = (await routes.link_state(db_session, test_user.id))[0]
+    link = await routes.link_state(db_session, test_user.id)
     assert link["needs_reauth"] and link["last_error"] == coros_service.EXPIRED
     assert coros_service.link_flags(conn) == (True, coros_service.EXPIRED)  # Réglages' rule (coros_status) too
     r = await as_user.post("/sante/sync", headers={"accept": "application/json", "x-paceforge-refresh": "1"})
