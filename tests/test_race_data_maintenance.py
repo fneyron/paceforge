@@ -158,6 +158,43 @@ def test_missing_finish_or_non_monotonic_timing_cannot_replace_archive(tmp_path)
     assert not list(path.parent.glob("tmp*.json.gz"))
 
 
+def big_record(size=40):
+    record = race_record()
+    template = record["runners"]["0"]
+    record["runners"] = {str(i): copy.deepcopy(template) for i in range(size)}
+    return record
+
+
+def test_a_few_broken_finishers_are_left_out_not_the_whole_race(tmp_path):
+    path = tmp_path / "utmb/example_2026/50k.json.gz"
+    record = big_record(40)  # 5 % of 40: two finishers may be left out
+    record["runners"]["3"]["passings"][1][1] = "2026-10-01T18:00:00+00:00"  # backwards
+    record["runners"]["7"]["passings"] = record["runners"]["7"]["passings"][:-1]  # no finish
+    assert m.store_archive(path, copy.deepcopy(record))
+    stored = json.loads(gzip.decompress(path.read_bytes()))
+    assert len(stored["runners"]) == 38 and not {"3", "7"} & set(stored["runners"])
+    assert stored["summary"]["runners_dropped"] == 2 and stored["summary"]["runners_sampled"] == 38
+    from scripts.race_data import dataset
+
+    assert len(dataset.load_utmb(path)["runners"]) == 38  # the calibration reader reads them all
+    record["runners"]["9"]["passings"][2][1] = "2026-10-01T10:00:00+00:00"  # a third: too many
+    before = path.read_bytes()
+    with pytest.raises(m.IncompleteDownloadError):
+        m.store_archive(path, copy.deepcopy(record))
+    assert path.read_bytes() == before
+
+
+def test_a_finisher_without_timing_is_left_out_within_the_share(tmp_path, monkeypatch):
+    path, args = prepare(tmp_path, monkeypatch)
+    source = Source(missing_bib="5")
+    source.record = big_record(40)
+    args.max_runners = 40
+    report = refresh.refresh(args, source, date(2026, 10, 10))
+    stored = json.loads(gzip.decompress(path.read_bytes()))
+    assert report["status"] == "complete" and "5" not in stored["runners"]
+    assert len(stored["runners"]) == 39 and stored["summary"]["runners_dropped"] == 1
+
+
 def test_catalog_follows_calendar_year_and_excludes_unfinished_events():
     events = {
         "new": {"year": 2027, "endDate": "2027-05-20"},
