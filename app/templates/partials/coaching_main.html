@@ -50,14 +50,15 @@
 {% endmacro %}
 {#- what the colours and shapes of the days shown mean, in one line -#}
 {% macro daykey(k) %}
-{% if k.kinds or k.missed or k.extra or k.off %}<p class="pf-cal-key">{% for cls, word in k.kinds %}<span class="is-{{ cls }}"><i aria-hidden="true"></i>{{ word }}</span>{% endfor %}{% if k.shapes %}<span class="is-shapes">entouré&nbsp;: prévu, plein&nbsp;: fait</span>{% endif %}{% if k.missed %}<span class="is-missed"><i aria-hidden="true"></i>pas faite</span>{% endif %}{% if k.extra %}<span class="is-extra"><i aria-hidden="true"></i>hors plan</span>{% endif %}{% if k.off %}<span class="is-off"><i aria-hidden="true"></i>Indispo</span>{% endif %}</p>{% endif %}
+{% if k.kinds or k.missed or k.extra or k.off %}<p class="pf-cal-key">{% for cls, word in k.kinds %}<span class="is-{{ cls }}"><i aria-hidden="true"></i>{{ word }}</span>{% endfor %}{% if k.shapes %}<span class="is-shapes">entouré&nbsp;: prévu, plein&nbsp;: fait</span>{% endif %}{% if k.missed %}<span class="is-missed"><i aria-hidden="true"></i>pas faite</span>{% endif %}{% if k.extra %}<span class="is-extra"><i aria-hidden="true"></i>hors plan</span>{% endif %}{% if k.off %}<span class="is-off"><i aria-hidden="true"></i>Indispo</span>{% endif %}{% if k.ai %}<span class="is-ai">ajustée&nbsp;: changée par l’IA</span>{% endif %}</p>{% endif %}
 {% endmacro %}
 {#- a week's line: « Base · 3h59 / 8h15 », its progress, at most one sentence about an automatic change -#}
 {% macro weekline(h, id) %}
 <div class="pf-cal-weekline{{ ' is-current' if h.current }}" id="{{ id }}">
     <p class="pf-cal-weeksum">{% if h.phase %}<b>{{ h.phase }}</b>{{ " · " if h.line }}{% endif %}{% if h.line %}<span aria-hidden="true">{{ h.line }}</span><span class="sr-only">{{ h.aria }}</span>{% endif %}</p>
     {% if not h.future and h.line %}<span class="pf-cal-prog" aria-hidden="true"><i style="width: {{ (h.fill * 100)|round(1) }}%"></i></span>{% endif %}
-    {% if h.auto %}<p class="pf-cal-auto">{{ h.auto }}</p>{% endif %}
+    {% if h.auto and h.auto_day %}<p class="pf-cal-auto"><a href="{{ base }}?jour={{ h.auto_day }}{{ vq }}#jour" hx-get="{{ base }}/calendar?jour={{ h.auto_day }}{{ vq }}" {{ swap|safe }} id="{{ id }}-ai">{{ h.auto }}</a></p>
+    {% elif h.auto %}<p class="pf-cal-auto">{{ h.auto }}</p>{% endif %}
     {% if h.hard %}<p class="pf-cal-auto is-warn">{{ h.hard }}</p>{% endif %}
 </div>
 {% endmacro %}
@@ -156,6 +157,11 @@
     <section class="pf-cal-detail" id="jour" aria-labelledby="coach-day-h" tabindex="-1">
         {% if not dt.rate_id %}<span id="ressenti" class="pf-cal-anchor"></span>{% endif %}
         <h2 class="pf-cal-dtitle" id="coach-day-h">{{ dt.title }}</h2>
+        {% if note %}<p class="pf-cal-change" role="status">{{ note }}</p>{% endif %}
+        {% set adjust = namespace(done=false) %}
+        {#- the AI's adjustments of this day (services/plan_ai): after « Prévu », before the actions; an undo swaps the
+            whole part back (adjust_target), its « Prévu » then the session restored -#}
+        {% set adjust_keep %}{{ keep() }}<input type="hidden" name="calendrier" value="1">{% endset %}
         {% if dt.off %}<p class="pf-cal-offline"><b>Indispo</b> · tu as dit ne pas pouvoir courir ce jour.</p>
         {% elif dt.away %}<p class="pf-cal-offline"><b>Indispo</b> · ton agenda est plein ce jour.</p>{% endif %}
         {% for g in dt.went %}<p class="pf-cal-wentline">{{ g.title }} {{ g.dur }} déplacée au <a href="{{ base }}?jour={{ g.iso }}{{ vq }}#jour" hx-get="{{ base }}/calendar?jour={{ g.iso }}{{ vq }}" {{ swap|safe }} id="coach-went-{{ g.iso }}">{{ g.to }}</a>.</p>{% endfor %}
@@ -193,6 +199,9 @@
                 {% endif %}
                 {% if s.race_href %}<a class="pf-cal-link" href="{{ s.race_href }}">Voir le plan de course{{ icon("chev-r", "pf-chev") }}</a>{% endif %}
             </div>
+            {% if s.ai and p.adjustments and not adjust.done %}{% set adjust.done = true %}
+            {% with adjustments=p.adjustments, adjust_day=dt.iso, adjust_target="#coach-main" %}{% include "partials/coaching_adjustments.html" %}{% endwith %}
+            {% endif %}
 
             {#- « Fait »: the real run, the comparison, what the plan changed by itself -#}
             {% if s.done %}
@@ -299,6 +308,11 @@
             {% endif %}
         </article>
         {% endfor %}
+
+        {#- an adjustment of this day whose session is elsewhere now (moved, or cancelled) -#}
+        {% if p.adjustments and not adjust.done %}{% set adjust.done = true %}
+        {% with adjustments=p.adjustments, adjust_day=dt.iso, adjust_target="#coach-main" %}{% include "partials/coaching_adjustments.html" %}{% endwith %}
+        {% endif %}
 
         {% if dt.rest %}
         <p class="pf-cal-text">{{ "Rien de prévu ce jour." if not dt.off else "Pas de séance ce jour." }}{% if dt.coming and not p.moving %} Prochaine séance : <a id="coach-next-session" href="{{ base }}?jour={{ dt.coming.iso }}{{ vq }}#jour" hx-get="{{ base }}/calendar?jour={{ dt.coming.iso }}{{ vq }}" {{ swap|safe }}>{{ dt.coming.what }}, {{ dt.coming.when }}</a>.{% endif %}</p>

@@ -4,7 +4,8 @@
     plan_ai.adjustments(…) — always empty for the person who follows the plan (never a reason, never the undo) and
     while the feature is off: then nothing at all is rendered. `adjust_note` / `adjust_error`: the last undo's line.
     Self-contained: include it in a day view or at the top of the plan; its styles are the « pf-adjust » block of
-    interface.css. -#}
+    interface.css. `adjust_target` / `adjust_keep`: the calendar's day swaps itself whole after an undo (its
+    « Prévu » then shows the session restored): its target and the hidden fields of what it shows. -#}
 {% set adjust_id = "pf-adjust-" ~ (adjust_day if adjust_day is defined and adjust_day else "plan") %}
 {% set adjust_list = adjustments if adjustments is defined and adjustments else [] %}
 {% set adjust_msg = adjust_note if adjust_note is defined and adjust_note else None %}
@@ -31,8 +32,10 @@
             <p class="pf-adjust-reason"><span class="pf-adjust-why">Pourquoi&nbsp;: </span>{{ a.reason }}</p>
             {% if a.can_undo %}
             <form method="post" action="{{ a.undo_url }}" class="pf-adjust-form"
-                  hx-post="{{ a.undo_url }}" hx-target="#{{ adjust_id }}" hx-swap="outerHTML">
+                  hx-post="{{ a.undo_url }}" hx-target="{{ adjust_target if adjust_target is defined and adjust_target else '#' ~ adjust_id }}" hx-swap="outerHTML">
                 {% if adjust_day is defined and adjust_day %}<input type="hidden" name="jour" value="{{ adjust_day }}">{% endif %}
+                {#- the calendar's day (partials/coaching_main.html): what it shows, so that the whole day comes back -#}
+                {% if adjust_keep is defined and adjust_keep %}{{ adjust_keep }}{% endif %}
                 <button type="submit" class="pf-adjust-undo">{{ a.undo }}</button>
             </form>
             {% endif %}

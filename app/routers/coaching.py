@@ -191,19 +191,26 @@ async def _laps(db: AsyncSession, ids: list[int]) -> dict[int, list]:
 
 async def _view(db: AsyncSession, scope: Scope, state: co.State, *, d: date | None, w: date | None,
                 m: date | None, vue: str | None, move: int | None = None) -> dict:
-    """The calendar (coaching_screen.page) for the day, week and month asked."""
+    """The calendar (coaching_screen.page) for the day, week and month asked; with the plan adjusted by an AI
+    (services/plan_ai), the day's adjustments — never on a follower's page, nothing while the feature is off."""
+    from app.services import plan_ai
+
+    ai = not scope.coach and features.plan_ai_for(scope.athlete)
+    day = cs_.anchors(state, d, w, m)[0]
+    adjustments = await plan_ai.adjustments(db, scope.athlete, day=day, coach=scope.coach) if ai else []
     return cs_.page(state, d=d, w=w, m=m, vue=vue, move=move, coach=scope.coach, **await _targets(db, scope, state),
                     names=await _names(db, scope), laps=await _laps(db, cs_.run_ids(state, d, w, m)),
-                    base=scope.base)
+                    base=scope.base, ai=ai, adjustments=adjustments)
 
 
 async def _main(request: Request, db: AsyncSession, scope: Scope, state: co.State, *, d: date | None = None,
                 w: date | None = None, m: date | None = None, vue: str | None = None, move: int | None = None,
-                error: str | None = None, status_code: int = 200) -> Response:
-    """The swapped part (partials/coaching_main.html), for an htmx swap."""
+                error: str | None = None, note: str | None = None, status_code: int = 200) -> Response:
+    """The swapped part (partials/coaching_main.html), for an htmx swap; `note`: a line said in the day (an
+    adjustment undone)."""
     p = await _view(db, scope, state, d=d, w=w, m=m, vue=vue, move=move)
     return templates.TemplateResponse(request, "partials/coaching_main.html", status_code=status_code, context={
-        "p": p, "scope": scope, "error": error, "coros": await _coros(db, scope, state)})
+        "p": p, "scope": scope, "error": error, "note": note, "coros": await _coros(db, scope, state)})
 
 
 def _query(d: date | None, w: date | None, m: date | None, vue: str | None) -> str:
@@ -213,7 +220,7 @@ def _query(d: date | None, w: date | None, m: date | None, vue: str | None) -> s
 
 
 async def _after(request: Request, db: AsyncSession, scope: Scope, *, d: date | None, v: str | None = None,
-                 error: str | None = None, follow: bool = False) -> Response:
+                 error: str | None = None, follow: bool = False, note: str | None = None) -> Response:
     """After a change: the plan read again (matching, adaptation, regeneration), then the swapped part in place, or
     the page for a browser without JavaScript. Every form says what the calendar was showing (`w`, `m`, `vue`) and
     which day was open (`back`): the calendar stays where it was."""
@@ -226,7 +233,7 @@ async def _after(request: Request, db: AsyncSession, scope: Scope, *, d: date | 
     if not _htmx(request):
         query = _query(d, w, m, vue)
         return RedirectResponse(scope.base + (f"?{query}" if query else "") + "#jour", status_code=303)
-    return await _main(request, db, scope, state, d=d, w=w, m=m, vue=vue, error=error)
+    return await _main(request, db, scope, state, d=d, w=w, m=m, vue=vue, error=error, note=note)
 
 
 async def _row(db: AsyncSession, scope: Scope, session_id: int) -> tuple[CoachingPlan, CoachingSession]:
@@ -481,10 +488,15 @@ async def _tools(db: AsyncSession, scope: Scope, plan: CoachingPlan, code: str |
     # the form option: offered only with the health consent and an index in Santé (a switch, nothing else)
     c = await co.clock(db, scope.athlete)
     offer = await co.form_offer(db, plan, scope.athlete, c)
+    from app.services import plan_ai
+
+    # the plan adjusted by an AI (services/plan_ai): its line in the options and in « Comment ça marche », only while
+    # the feature exists for this athlete
+    ai = await plan_ai.offer(db, scope.athlete)
     return {"feed": feed_urls(plan), "coaches": [{"id": u.id, "name": u.firstname or "Quelqu’un"}
                                                  for u in await co.coaches_of(db, scope.athlete.id)], "code": code,
             "form": offer, "agenda": await _agenda(db, plan, c), "fixed": await _fixed_tool(db, plan, c, runs),
-            "method": cv.METHOD}
+            "method": cv.METHOD + ((plan_ai.METHOD_LINE,) if ai is not None else ()), "ai": ai}
 
 
 def _read_word(row, c: co.Clock) -> str:
@@ -663,7 +675,8 @@ async def coaching_adjustment_undo(adjustment_id: int, request: Request, scope: 
 
     if not features.plan_ai_for(scope.athlete):
         raise HTTPException(status_code=404)
-    day = _day(str((await request.form()).get("jour") or ""))
+    form = await request.form()
+    day = _day(str(form.get("jour") or ""))
     note = error = None
     try:
         await plan_ai.undo(db, scope.athlete, adjustment_id)
@@ -676,8 +689,11 @@ async def coaching_adjustment_undo(adjustment_id: int, request: Request, scope: 
     await db.commit()
     if error is None:
         logger.info("Plan AI: adjustment %d undone by user %d", adjustment_id, scope.athlete.id)
+    if form.get("calendrier") and _htmx(request):
+        # from the calendar's day: the whole part again, so that « Prévu » shows the session as it is back
+        return await _after(request, db, scope, d=day, note=note, error=error)
     if not _htmx(request):
-        return RedirectResponse(scope.base + (f"?d={day.isoformat()}" if day else ""), status_code=303)
+        return RedirectResponse(scope.base + (f"?jour={day.isoformat()}#jour" if day else ""), status_code=303)
     items = await plan_ai.adjustments(db, scope.athlete, day=day)
     return templates.TemplateResponse(request, "partials/coaching_adjustments.html", context={
         "adjustments": items, "adjust_day": day.isoformat() if day else None, "adjust_note": note,
