@@ -26,7 +26,7 @@
 {% macro keep() %}<input type="hidden" name="w" value="{{ p.week.monday }}"><input type="hidden" name="m" value="{{ p.month.first }}"><input type="hidden" name="back" value="{{ p.selected }}">{% if p.vue %}<input type="hidden" name="vue" value="{{ p.vue }}">{% endif %}{% endmacro %}
 {#- a mini-graph: planned (outlined blocks: warm-up, efforts, recoveries, cool-down), done (the run's laps, filled) -#}
 {% macro graph(g, done=false) -%}
-{% if g %}<svg class="pf-cal-graph{{ ' is-done' if done }}{{ ' is-plain' if g.plain }}" viewBox="0 0 100 24" preserveAspectRatio="none" aria-hidden="true" focusable="false">{% for b in g.blocks %}<rect x="{{ b.x }}" y="{{ b.y }}" width="{{ b.w }}" height="{{ b.h }}" rx="1.2" class="{% if b.level %}is-l{{ b.level }}{% endif %}{% if b.effort %} is-effort{% endif %}"/>{% endfor %}</svg>{% endif %}
+{% if g %}<svg class="pf-cal-graph{{ ' is-done' if done }}{{ ' is-plain' if g.plain }}" width="100" height="24" viewBox="0 0 100 24" preserveAspectRatio="none" aria-hidden="true" focusable="false">{% for b in g.blocks %}<rect x="{{ b.x }}" y="{{ b.y }}" width="{{ b.w }}" height="{{ b.h }}" rx="1.2" class="{% if b.level %}is-l{{ b.level }}{% endif %}{% if b.effort %} is-effort{% endif %}"/>{% endfor %}</svg>{% endif %}
 {%- endmacro %}
 {#- one session (or a run outside the plan) inside a day: its word, its duration, its graph, its state in words -#}
 {% macro item(it, full=false) -%}

@@ -141,7 +141,7 @@ NAME_BY_KEY = {"seuil": "Séance au seuil", "fartlek": "Fartlek", "intervalles":
 def session_name(row) -> str:
     """« Séance au seuil », « Côtes longues »; the plan's own name otherwise (« Footing », « Sortie longue », the
     fixed session's)."""
-    return NAME_BY_KEY.get((row.structure or {}).get("key")) or cp.title(row.kind, row.structure)
+    return NAME_BY_KEY.get(str((row.structure or {}).get("key"))) or cp.title(row.kind, row.structure)
 
 
 def week_label(monday: date) -> str:
