@@ -681,7 +681,9 @@ def _detail_session(r, ctx: Ctx, base: str) -> dict:
             own = r.coach_comment if coach else r.note
             actions.append({"kind": "note", "label": ("Commenter" if coach else
                                                       ("Modifier ma note" if own else "Ajouter une note"))})
+    aim = info["target"] or {}
     return {"id": r.id, "title": title, "cls": cv.KIND_CLASS.get(r.kind, "easy"), "status": r.status,
+            "hr_missing": aim.get("missing"), "hr_href": aim.get("href"),
             "kind": r.kind, "minutes": r.minutes, "planned": planned, "status_line": status_line, "done": done,
             "changed": changed, "fixes": fixes, "came": came, "slot": info["slot"], "can_slot": info["can_slot"],
             "full": info["full"], "suggest": info["suggest"], "form": info["form"], "race_href": info["race_href"],

@@ -253,16 +253,11 @@ async def test_the_ticket_shows_the_target_large_and_no_feel_beside_numbers(clie
     easy = next(r for r in await _rows(db_session, athlete) if r.day > same_today and r.kind == cp.FOOTING)
     page = (await _as(client, athlete).get(f"/coaching?d={easy.day}")).text
     ticket = _ticket(page, easy.id)
-    block = ticket[ticket.index('class="pf-coach-ticket"'):]
-    assert 'class="pf-coach-target"' in block, "inside the coloured block"
-    # bare values, large: no « Cible » heading, no label; a screen reader hears the whole meaning
-    assert 'role="group" aria-label="Cible"' in block and "pendant les efforts" not in block, "a steady run"
-    assert ">Cible<" not in block and ">Pas plus vite que, sur le plat<" not in block and ">Cardio<" not in block
-    assert '<b aria-hidden="true"><small class="is-pre">max</small>5:30<small>/km</small></b>' in block
-    assert '<span class="sr-only">Pas plus vite que, sur le plat : 5 min 30 au km</span>' in block
-    assert ">112–148<small>bpm</small>" in block and '<span class="sr-only">Cardio : 112 à 148 bpm</span>' in block
-    assert page.count("112–148") == 1, "the old line under the ticket is gone: once"
-    assert "pf-coach-s-guide" not in ticket and "conversation" not in ticket, "numbers: no talk test under it"
+    # « Prévu »: one line, every number labelled — the pace said as a ceiling, the heart rate with its unit
+    assert ('<th scope="row">Footing</th><td class="pf-cal-tdur">' in ticket
+            and "pas plus vite que 5:30\u202f/km · 112–148\u202fbpm</td>" in ticket)
+    assert page.split('id="jour"')[1].count("112–148") == 1, "once in the day's detail"
+    assert "conversation" not in ticket, "numbers: no talk test beside them"
     assert "D’où viennent" not in page and "data-tool-open" not in page, "the explanation lives in the tool"
     how = page.split('id="coach-tool-how"')[1]
     assert "Les allures valent sur le plat" in how and "« max » sur un footing" in how, "« Comment ça marche » says it"
@@ -272,18 +267,18 @@ async def test_the_ticket_shows_the_target_large_and_no_feel_beside_numbers(clie
              and r.kind == cp.FOOTING)
     await client.post(f"/coaching/sessions/{q.id}/edit", data={"kind": cp.QUALITY, "minutes": "50"}, headers=HTMX)
     ticket = _ticket((await client.get(f"/coaching?d={q.day}")).text, q.id)
-    assert 'aria-label="Cible pendant les efforts"' in ticket and ">4:40–4:50<small>/km</small>" in ticket
-    assert ">Allure, sur le plat<" not in ticket and "Allure, sur le plat : 4 min 40 à 4 min 50 au km" in ticket
-    assert ">149–167<small>bpm</small>" in ticket and "pf-coach-s-guide" not in ticket
-    # done: the ticket says what was run, no target
+    assert re.search(r'<tr class="is-effort"><th scope="row">\d × 8\u00a0min</th><td class="pf-cal-tdur"></td>'
+                     r'<td>4:40–4:50\u202f/km · 149–167\u202fbpm</td></tr>', ticket), "the efforts' targets"
+    assert "Échauffement" in ticket and "Retour au calme" in ticket and "Distance prévue" in ticket
+    # done: what was planned, and what was done
     done = await _past_session(db_session, plan, same_today - timedelta(days=1), status=co.DONE, done_minutes=45,
                               manual=True)
     ticket = _ticket((await client.get(f"/coaching?d={done.day}")).text, done.id)
-    assert "pf-coach-target" not in ticket and "pf-coach-s-guide" not in ticket
-    # missed: the target stays
+    assert ">Prévu</h4>" in ticket and ">Fait</h4>" in ticket and "Durée prévue tenue." in ticket
+    # missed: the plan stays readable
     missed = await _past_session(db_session, plan, same_today - timedelta(days=2), status=co.MISSED, manual=True)
-    assert "pf-coach-target" in _ticket((await client.get(f"/coaching?d={missed.day}")).text, missed.id)
-
+    ticket = _ticket((await client.get(f"/coaching?d={missed.day}")).text, missed.id)
+    assert ">Prévu</h4>" in ticket and "Pas faite" in ticket and "/km" in ticket
 
 async def test_the_person_who_follows_the_plan_never_reads_a_heart_rate(client, people, beta, db_session,
                                                                         same_today):
@@ -296,8 +291,8 @@ async def test_the_person_who_follows_the_plan_never_reads_a_heart_rate(client, 
     easy = next(r for r in await _rows(db_session, athlete) if r.day > same_today and r.kind == cp.FOOTING)
     page = (await _as(client, coach).get(f"/coaching/athletes/{athlete.id}?d={easy.day}")).text
     ticket = _ticket(page, easy.id)
-    assert ">5:30<small>/km</small>" in ticket, "the pace, from the runs whose summary they already read"
-    assert "pf-coach-s-guide" not in ticket, "their pace is a number: no talk test either"
+    assert "pas plus vite que 5:30\u202f/km" in ticket, "the pace, from the runs whose summary they already read"
+    assert "conversation" not in ticket, "their pace is a number: no talk test either"
     assert "bpm" not in page and "112–148" not in page and "Cardio" not in page
     assert "Confirme ta FC max" not in page and "D’où viennent" not in page and "/settings" not in ticket
     # nothing known of the pace either: no Cible at all for them
@@ -313,10 +308,10 @@ async def test_without_data_one_quiet_line_leads_to_the_maximum(client, people, 
     rows = await _rows(db_session, athlete)
     easy = next(r for r in rows if r.day > same_today and r.kind == cp.FOOTING)
     ticket = _ticket((await _as(client, athlete).get(f"/coaching?d={easy.day}")).text, easy.id)
-    assert '<a class="pf-coach-target-link" href="/settings#max-heart-rate">Confirme ta FC max</a>' in ticket
+    assert '<a class="pf-cal-link" href="/settings#max-heart-rate">Confirme ta FC max</a>' in ticket
     assert "/km" not in ticket and "bpm" not in ticket and "D’où viennent" not in ticket
     # no number at all: the talk test stays, so nobody is left without guidance
-    assert re.search(r'class="pf-coach-s-guide">Facile\s: tu peux tenir une conversation\.</p>', ticket)
+    assert re.search(r"<td>Facile\s: tu peux tenir une conversation\.</td>", ticket)
 
 
 async def test_the_feed_carries_the_target(client, people, beta, db_session, same_today):

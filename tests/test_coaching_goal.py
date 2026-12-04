@@ -64,7 +64,7 @@ def _goal_line(page: str) -> str:
 
 def _phase(page: str) -> str | None:
     """The phase of the week shown, said beside the week's total."""
-    found = re.search(r'<span class="pf-coach-phase">(.*?)</span>', page)
+    found = re.search(r'<p class="pf-cal-weeksum"><b>(.*?)</b>', page)
     return found.group(1) if found else None
 
 
@@ -220,7 +220,8 @@ async def test_a_trail_race_gives_its_long_runs_a_climb_said_on_the_card_in_the_
     target = first.structure["climb"]
     said = f"+{target}{chr(0x202f)}m"
     page = (await client.get(f"/coaching?d={first.day}")).text
-    assert f'<p class="pf-coach-s-text">Vise {said}</p>' in page and page.count(said) == 1
+    detail = page.split('id="jour"')[1]
+    assert f"à l’effort, vise {said}" in detail and detail.count(said) == 1
     # the calendar feed says it in the session's description
     feed = ics.render([first], clock.day, host="paceforge.example")
     assert f"DESCRIPTION:Vise {said} de dénivelé." in feed.replace("\r\n ", "")
@@ -232,7 +233,8 @@ async def test_a_trail_race_gives_its_long_runs_a_climb_said_on_the_card_in_the_
                             total_elevation_gain=target - 130, raw_data={"utc_offset": 0}))
     await db_session.flush()
     page = (await client.get(f"/coaching?d={first.day}")).text
-    assert f"+{target - 130}{chr(0x202f)}m sur {said} visés" in page and page.count(said) == 1
+    detail = page.split('id="jour"')[1]
+    assert f"<dd>+{target - 130}{chr(0x202f)}m (visé {said})</dd>" in detail, "the run's climb against the target"
     # a road race: no climb anywhere
     road = await _race(db_session, athlete, clock.day + timedelta(days=80), target=4 * 3600, name="Marathon",
                        sport="road")
