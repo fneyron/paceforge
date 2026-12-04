@@ -1,10 +1,18 @@
-"""Dataset and validation numbers shown on the public pages (landing, /methode).
+"""The public pages' figures (landing, /methode): the one place they come from.
 
-The numbers live in ``app/data/model_stats.json``, refreshed by the race-data
-scripts. This module only reads that file (cached on its mtime, so a refresh is
-picked up without a restart) and formats the numbers the French way for the
-templates. A missing or broken file gives empty values: the templates then hide
-the figures instead of showing stale or invented ones.
+Owner, 4 Dec. 2026: « met à jour les pages marketing en mettant en avant les données utilisés ». Three families:
+
+- the race results and the model's check on them: ``app/data/model_stats.json`` (``dataset``, ``fit``,
+  ``validation``), refreshed by the race-data scripts, each block dated (``dataset.measured``,
+  ``validation.measured``);
+- the published studies the rules apply: ``studies`` in the same file (scripts/count_cited_studies.py);
+- the athlete's own data: the windows the app reads, taken from the code's constants (``athlete_figures``),
+  so that a page never says « 60 nuits » while the code reads another number.
+
+This module only reads (the file cached on its mtime, so a refresh is picked up without a restart) and formats the
+numbers the French way. A missing or broken file gives empty values: the templates then hide the figures instead of
+showing stale or invented ones. tests/test_public_figures.py fails when a page shows a number of these families
+that is not this module's. How to refresh: docs/race-data-maintenance.md › « Chiffres publics ».
 """
 
 from __future__ import annotations
@@ -133,6 +141,67 @@ def _transjeju(val: dict) -> dict | None:
     }
 
 
+def _bands(ds: dict) -> list[dict]:
+    """The corpus by the validation's distance bands, in order, with bar widths (the widest band 100 %)."""
+    raw = ds.get("by_band") if isinstance(ds.get("by_band"), dict) else {}
+    rows = [(label, _num(raw.get(key))) for key, label in (
+        ("40-60", "40 à 60 km"), ("60-100", "60 à 100 km"), ("100-140", "100 à 140 km"), ("140-180", "140 à 180 km"))]
+    if not all(n for _, n in rows):
+        return []
+    top = max(n for _, n in rows)
+    return [{"label": label, "races": fmt_int(n), "pct": max(4, round(n / top * 100))} for label, n in rows]
+
+
+def _years(ds: dict) -> tuple[str, str]:
+    years = ds.get("years")
+    if isinstance(years, list) and len(years) == 2 and all(isinstance(y, int) for y in years):
+        return str(years[0]), str(years[1])
+    return "", ""
+
+
+def athlete_figures() -> dict:
+    """What the athlete's own data feeds, with the windows the code reads (its constants, never a copy)."""
+    from app.services import coaching_pace, nights
+
+    return {
+        "usual_nights": fmt_int(nights.BAND_DAYS),          # the usual values: the 60 nights of J−67 → J−8
+        "usual_lag": fmt_int(nights.BASELINE_LAG + 1),      # …ending the day before the week the trend reads
+        "pace_weeks": fmt_int(coaching_pace.WINDOW_DAYS // 7),  # the critical speed's window
+    }
+
+
+def study_examples() -> list[dict]:
+    """A handful of the studies the rules apply: author, year, the rule in one line, its figure from the code.
+
+    ``plan``: the rule is the training plan's (shown only while every account has it).
+    """
+    from app.services import coaching_pace as cpace
+    from app.services import coaching_plan as cp
+    from app.services import nights
+    from app.services import race_prep as rp
+
+    def pct(x: float, digits: int = 0) -> str:
+        return fmt_dec(x * 100, digits)
+
+    return [
+        {"who": "Frandsen et al., 2025", "plan": True, "about": f"{fmt_int(5205)} coureurs suivis 18 mois",
+         "rule": f"Aucune séance ne dépasse de plus de {pct(cp.SPIKE)} % ta plus longue sortie "
+                 f"des {cp.SPIKE_DAYS} derniers jours."},
+        {"who": "Muñoz et al., 2014", "plan": True, "about": "30 coureurs amateurs, 10 semaines",
+         "rule": f"Au plus {pct(cp.HARD_SHARE)} % du temps de la semaine en efforts durs."},
+        {"who": "Smyth et Muniz-Pumares, 2020", "plan": True,
+         "about": f"carnets de plus de {fmt_int(25000)} marathoniens amateurs",
+         "rule": f"Tes allures cibles viennent de tes meilleurs efforts de 400 m à 5 km "
+                 f"des {cpace.WINDOW_DAYS // 7} dernières semaines."},
+        {"who": "Hunter et al., 2024", "plan": True, "about": "méta-analyse, 26 études, 527 participants",
+         "rule": f"Un footing ne va pas plus vite que {pct(cpace.EASY_CAP, 1)} % de ta vitesse critique."},
+        {"who": "Bosquet et al., 2007", "plan": False, "about": "méta-analyse, 27 études",
+         "rule": f"Les {rp.TAPER_DAYS} jours avant ta course : moins de volume, la même intensité."},
+        {"who": "Plews et al., 2014", "plan": False, "about": "combien de nuits pour une lecture valide",
+         "rule": f"Une tendance de VFC demande au moins {nights.MIN_MEAN_NIGHTS} nuits mesurées sur 7."},
+    ]
+
+
 def load_model_stats(path: Path | None = None) -> dict:
     """Formatted numbers for the templates. Every value is a string ('' = unknown)."""
     raw = _read_raw(path or STATS_PATH)
@@ -150,9 +219,18 @@ def load_model_stats(path: Path | None = None) -> dict:
     if not before or not improved:
         improved = None  # "better on 0 races" says nothing
 
+    years_from, years_to = _years(ds)
+    per_race = ds.get("finishers_per_race") if isinstance(ds.get("finishers_per_race"), dict) else {}
+    st = _section(raw, "studies")
     stats = {
         "updated": fmt_date(raw.get("updated")),
         "dataset": {
+            "measured": fmt_date(ds.get("measured")),
+            "editions": fmt_int(ds.get("editions")),
+            "years_from": years_from,
+            "years_to": years_to,
+            "per_race_median": fmt_int(per_race.get("median")),
+            "bands": _bands(ds),
             "races": fmt_int(ds.get("races")),
             "events": fmt_int(ds.get("events")),
             "finisher_results": fmt_int(ds.get("finisher_results")),
@@ -169,6 +247,8 @@ def load_model_stats(path: Path | None = None) -> dict:
             "km_max": km_max,
         },
         "validation": {
+            "measured": fmt_date(val.get("measured")),
+            "held_out_finishers": fmt_int(val.get("held_out_finishers")),
             "held_out_races": fmt_int(val.get("held_out_races")),
             "held_out_events": fmt_int(val.get("held_out_events")),
             "gap_before": fmt_dec(before),
@@ -181,6 +261,7 @@ def load_model_stats(path: Path | None = None) -> dict:
     top = max(before or 0, after or 0)
     stats["validation"]["bar_before_pct"] = max(5, round(before / top * 100)) if before and top else 0
     stats["validation"]["bar_after_pct"] = max(5, round(after / top * 100)) if after and top else 0
+    stats["studies"] = {"cited": fmt_int(st.get("cited_in_rules")), "measured": fmt_date(st.get("measured"))}
     stats["has_dataset"] = bool(stats["dataset"]["races"] and stats["dataset"]["finisher_results"])
     v = stats["validation"]
     stats["has_validation"] = bool(v["gap_after"] and v["held_out_races"])

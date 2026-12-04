@@ -9,7 +9,7 @@ from starlette.templating import Jinja2Templates
 
 from app.config import GOOGLE_SITE_VERIFICATION
 from app.dependencies import get_current_user, get_db, get_optional_user
-from app.features import cycling_enabled
+from app.features import coaching_for_everyone, cycling_enabled
 from app.models.activity import Activity
 from app.models.user import User
 from app.schemas.activity import ActivitySummary
@@ -17,7 +17,7 @@ from app.services import coros_data
 from app.services import sante_training as st
 from app.services import strava_state
 from app.services.activity_dedupe import SPORT_GROUPS, find_duplicate_ids, is_false_start
-from app.services.model_stats import load_model_stats
+from app.services.model_stats import athlete_figures, load_model_stats, study_examples
 from app.services.strava import StravaService
 from app.services.strava_activities import adopt_zone, import_recent
 from app.services.timezones import athlete_zone, local_date, zone_of
@@ -67,9 +67,17 @@ async def landing(
     if user:  # signed in: the daily dashboard
         return RedirectResponse(url=HOME, status_code=302)
     return templates.TemplateResponse(
-        request, "login.html", context={"error": error, "stats": load_model_stats(), "rings": _example_rings(),
+        request, "login.html", context={"error": error, **_public_figures(), "rings": _example_rings(),
                                         "account_deleted": account_deleted == "1"}  # Réglages' deletion lands here
     )
+
+
+def _public_figures() -> dict:
+    """The public pages' figures, all from app.services.model_stats (owner, 4 Dec. 2026: « mettant en avant les
+    données utilisés »). The training plan's studies only while every account has the plan."""
+    plan = coaching_for_everyone()
+    return {"stats": load_model_stats(), "athlete": athlete_figures(), "plan_for_all": plan,
+            "studies": [s for s in study_examples() if plan or not s["plan"]]}
 
 
 def _example_rings() -> list[dict]:
@@ -89,7 +97,7 @@ async def landing_page(request: Request, error: str | None = None):
     """Page marketing, accessible même connecté."""
     return templates.TemplateResponse(
         request, "login.html",
-        context={"error": error, "force_public": True, "stats": load_model_stats(), "rings": _example_rings()},
+        context={"error": error, "force_public": True, **_public_figures(), "rings": _example_rings()},
     )
 
 
@@ -102,7 +110,7 @@ async def methode_page(request: Request, user: User | None = Depends(get_optiona
     """
     return templates.TemplateResponse(
         request, "methode.html",
-        context={"viewer": user, "stats": load_model_stats()},
+        context={"viewer": user, **_public_figures()},
     )
 
 
