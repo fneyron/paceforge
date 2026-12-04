@@ -61,6 +61,7 @@ OFF_WORD = "Indispo"
 OFF_ACTION = "Je ne suis pas disponible ce jour"
 ON_ACTION = "Finalement, je suis disponible"
 EXTRA_WORD = "Hors plan"
+OUTSIDE_WORD = "Hors phase"
 RESSENTI_WHY = "Ton ressenti ajuste les semaines suivantes."
 FIXED_LINE = "Son contenu est le tien"
 SHORT_HR = "cardio : trop court, à la sensation"
@@ -381,6 +382,8 @@ def strip(state: co.State, shown: set[date]) -> dict | None:
         bars.append({"monday": m.isoformat(), "cls": cls, "h": 100 if m == race_week else
                      (round(12 + 88 * minutes / peak) if minutes else 4), "current": m == m0, "shown": m in shown,
                      "label": label, "aria": ("Cette semaine, " if m == m0 else "") + ", ".join(said)})
+        if not word and minutes:
+            word = OUTSIDE_WORD  # a week of the plan's rows with no phase (before a restart): said too
         if word:
             if spans and spans[-1]["word"] == word:
                 spans[-1]["last"] = m + timedelta(days=6)
@@ -467,8 +470,6 @@ def _session_item(r, ctx: Ctx, *, full: bool, shown: list[date]) -> dict:
         item["graph"] = None if r.kind == cp.RACE else planned_graph(r.structure)
         if status == co.MISSED:
             item["note"] = "pas faite"
-        elif r.day in ctx.off and not ctx.coach and r.kind != cp.RACE:
-            item["note"] = "à déplacer"  # no other day of its week took it
     if r.kind == cp.RACE:
         t = cv.goal_time(ctx.state.goal, ctx.coach)
         item["dur"] = t["label"] if t and status != co.DONE else item["dur"]
@@ -520,12 +521,14 @@ def cell(day: date, ctx: Ctx, selected: date, *, full: bool, shown: list[date], 
         went.append({"word": cv.short_title(r.kind, r.structure), "to": f"{JOURS[to.weekday()]} {to.day}",
                      "iso": to.isoformat()})
         said.append(f"{cp.title(r.kind, r.structure).lower()} déplacée au {day_long(to)}")
+    stuck = off and any(r.status == co.PLANNED and r.kind != cp.RACE for r in rows)  # no other day took it
     if off:
-        said.insert(0, "indisponible")
+        said.insert(0, "indisponible" + (", séance à déplacer" if stuck else ""))
     in_plan = ctx.plan_from <= day <= max(ctx.plan_to, ctx.plan_from)
     out = {"iso": day.isoformat(), "num": day.day, "wd": JOURS[day.weekday()], "wd_long": JOURS_L[day.weekday()],
            "month": MOIS[day.month - 1], "today": day == today, "past": day < today, "selected": day == selected,
            "outside": month is not None and day.month != month.month, "in_plan": in_plan, "off": off,
+           "off_word": OFF_WORD + (" · à déplacer" if stuck else ""),
            "entries": items, "went": went, "monday": cp.monday_of(day).isoformat(),
            "aria": day_long(day) + (" (aujourd’hui)" if day == today else "") + ", "
            + (" ; ".join(said) if said else (REST_WORD.lower() if in_plan else "hors du plan")),
@@ -533,6 +536,21 @@ def cell(day: date, ctx: Ctx, selected: date, *, full: bool, shown: list[date], 
     if ctx.moving is not None:
         out["target"], out["warn"] = cv.drop(day, ctx.moving, today, ctx.free, ctx.hard)
     return out
+
+
+KEY_KINDS = (("easy", "Facile"), ("hard", "Qualité"), ("long", "Sortie longue"), ("race", "Course"))
+
+
+def key(cells: list[dict]) -> dict:
+    """What the colours and the shapes of the days shown mean, in one line under the grid (only what appears):
+    the session kinds (« Facile », « Qualité », « Sortie longue », « Course »), « entouré : prévu, plein : fait »,
+    « pas faite », « hors plan », « Indispo »."""
+    seen = {(e["cls"] if e["cls"] != "recup" else "easy") for c in cells for e in c["entries"] if e["type"] == "session"}
+    states = {e["status"] for c in cells for e in c["entries"]}
+    return {"kinds": [(cls, word) for cls, word in KEY_KINDS if cls in seen],
+            "shapes": bool(states & {co.PLANNED}) and bool(states & {co.DONE}),
+            "missed": co.MISSED in states, "extra": any(e["type"] == "run" for c in cells for e in c["entries"]),
+            "off": any(c["off"] for c in cells)}
 
 
 def week_head(monday: date, ctx: Ctx, done: dict) -> dict:
@@ -809,11 +827,13 @@ def page(state: co.State, *, d: date | None = None, w: date | None = None, m: da
         rows.append({"head": week_head(mon, ctx, done), "monday": mon.isoformat(),
                      "days": [cell(x, ctx, selected, full=False, shown=shown_days, month=month)
                               for x in mdays[i:i + 7]]})
+    week["key"] = key(week["days"])
     lo_m, hi_m = first_of(ctx.first), first_of(ctx.last + timedelta(days=6))
     mon_view = {"first": month.isoformat()[:7], "title": month_title(month), "rows": rows,
                 "prev": add_months(month, -1).isoformat()[:7] if month > lo_m else None,
                 "next": add_months(month, 1).isoformat()[:7] if month < hi_m else None,
-                "has_today": month.year == today.year and month.month == today.month}
+                "has_today": month.year == today.year and month.month == today.month,
+                "key": key([c for row in rows for c in row["days"]])}
     shown_mondays = {cp.monday_of(x) for x in mdays} | {monday}
     return {
         "today": today.isoformat(), "selected": selected.isoformat(), "vue": vue if vue in VUES else None,
