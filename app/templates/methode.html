@@ -169,7 +169,7 @@
                 <div><dt>Tes nuits : sommeil et phases, VFC et FC de nuit</dt><dd>Ta récupération{% if ath.usual_nights %}&nbsp;: la semaine passée, comparée à tes propres valeurs habituelles, lues sur {{ ath.usual_nights }} nuits (complètes dès {{ ath.usual_full }} nuits mesurées){% endif %}. Ton sommeil, comparé à un repère de 8&nbsp;h. Tes nuits n'entrent pas dans le calcul du temps de course.</dd></div>
                 <div><dt>Tes courses et tes longues sorties</dt><dd>Ton niveau, puis ta façon de finir&nbsp;: voir «&nbsp;Puis ton niveau&nbsp;» plus haut.</dd></div>
             </dl>
-            <p class="mt-5 text-sm sm:text-base text-gray-600 leading-relaxed"><b class="font-semibold text-gray-900">Ce qu'on n'en fait pas&nbsp;:</b> ni revente, ni publicité, ni apprentissage automatique. Serveur en France. Le détail&nbsp;: <a href="/privacy" class="underline">confidentialité</a>.</p>
+            <p class="mt-5 text-sm sm:text-base text-gray-600 leading-relaxed"><b class="font-semibold text-gray-900">Ce qu'on n'en fait pas&nbsp;:</b> {% if plan_ai_active is defined and plan_ai_active() %}ni revente, ni publicité&nbsp;; tes données n’entraînent aucun modèle. Serveur en France&nbsp;; l’ajustement automatique du plan, si tu l’actives, passe par un prestataire hors UE.{% else %}ni revente, ni publicité, ni apprentissage automatique. Serveur en France.{% endif %} Le détail&nbsp;: <a href="/privacy" class="underline">confidentialité</a>.</p>
         </div>
     </section>
 
@@ -223,7 +223,7 @@
                 </details>
                 <details class="group border-t border-line">
                     <summary class="list-none cursor-pointer select-none flex items-center justify-between gap-3 py-4 font-semibold text-gray-900">Et mes données ?<span class="text-gray-400 group-open:rotate-45 transition-transform text-lg leading-none">+</span></summary>
-                    <p class="pb-4 text-[15px] text-gray-500 leading-relaxed">Elles servent seulement à toi&nbsp;: ni revente, ni publicité, ni apprentissage automatique. Un seul cookie, celui de session, pas de pub. Tu supprimes ton compte et tout ce qu'il contient depuis Réglages.</p>
+                    <p class="pb-4 text-[15px] text-gray-500 leading-relaxed">Elles servent seulement à toi&nbsp;: {% if plan_ai_active is defined and plan_ai_active() %}ni revente, ni publicité&nbsp;; elles n’entraînent aucun modèle, et l’ajustement automatique du plan, si tu l’actives, passe par un prestataire hors UE. Un seul cookie{% else %}ni revente, ni publicité, ni apprentissage automatique. Un seul cookie{% endif %}, celui de session, pas de pub. Tu supprimes ton compte et tout ce qu'il contient depuis Réglages.</p>
                 </details>
             </div>
         </div>

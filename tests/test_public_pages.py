@@ -333,6 +333,9 @@ async def test_with_the_plan_s_ai_on_only_the_privacy_policy_names_it(client: As
     else:
         assert not re.search(r"\bIA\b", text), "AI claim on a public page"
         assert not re.search(r"intelligence artificielle", text, re.I) and "Anthropic" not in html
+    if path in ("/", "/methode"):  # the data sentence stays true: no training, and where the adjustment is processed
+        assert "apprentissage automatique" not in text
+        assert "n’entraînent aucun modèle" in text and "prestataire hors UE" in text
 
 
 @pytest.mark.asyncio
