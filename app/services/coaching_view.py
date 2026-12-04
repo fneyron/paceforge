@@ -132,6 +132,17 @@ def short_title(kind: str, structure: dict | None) -> str:
     return KIND_SHORT.get(kind, kind)
 
 
+# a quality session by its own name (the calendar's day, the start screen's first session)
+NAME_BY_KEY = {"seuil": "Séance au seuil", "fartlek": "Fartlek", "intervalles": "Intervalles",
+               "cotes_courtes": "Côtes courtes", "cotes_longues": "Côtes longues", "rappels": "Rappels"}
+
+
+def session_name(row) -> str:
+    """« Séance au seuil », « Côtes longues »; the plan's own name otherwise (« Footing », « Sortie longue », the
+    fixed session's)."""
+    return NAME_BY_KEY.get((row.structure or {}).get("key")) or cp.title(row.kind, row.structure)
+
+
 def week_label(monday: date) -> str:
     sunday = monday + timedelta(days=6)
     if monday.month == sunday.month:
@@ -1173,7 +1184,7 @@ def first_week(days: tuple[int, ...], long_day: int, base: int, goal: cp.Goal, t
     if first is not None:
         when = ("aujourd’hui" if first.day == today else "demain" if first.day == today + timedelta(days=1)
                 else viz.d_long(first.day))
-        what = cp.title(first.kind, first.structure) + ("" if first.kind == cp.RACE else f" {hm(first.minutes)}")
+        what = session_name(first) + ("" if first.kind == cp.RACE else f" {hm(first.minutes)}")
     total = sum(s.minutes for s in shown if s.kind != cp.RACE)
     # a day chosen that holds no session that week (a volume too short for all its days, a race week) is said
     chosen = sorted(set(days) | ({fixed.day} if fixed else set()))  # the fixed session's weekday joins them

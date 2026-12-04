@@ -213,14 +213,14 @@ def _query(d: date | None, w: date | None, m: date | None, vue: str | None) -> s
 
 
 async def _after(request: Request, db: AsyncSession, scope: Scope, *, d: date | None, v: str | None = None,
-                 error: str | None = None) -> Response:
+                 error: str | None = None, follow: bool = False) -> Response:
     """After a change: the plan read again (matching, adaptation, regeneration), then the swapped part in place, or
     the page for a browser without JavaScript. Every form says what the calendar was showing (`w`, `m`, `vue`) and
     which day was open (`back`): the calendar stays where it was."""
     form = await request.form()
     w, back, m = _day(str(form.get("w") or "")), _day(str(form.get("back") or "")), _month(str(form.get("m") or ""))
     vue = _vue(form.get("vue"))
-    d = back or d
+    d = d if follow and not error else back or d  # a session moved: its new day opens
     state = await _state(db, scope)
     await db.commit()
     if not _htmx(request):
@@ -1153,7 +1153,7 @@ def _session_routes(prefix: str, scope_of) -> APIRouter:
             co.move(rows, row, target, c.today, c.now, scope.origin, free)
         except co.Invalid as e:
             error = str(e)
-        return await _after(request, db, scope, d=row.day, v=v, error=error)
+        return await _after(request, db, scope, d=row.day, v=v, error=error, follow=True)
 
     @r.post(prefix + "/sessions/{session_id}/edit", response_class=HTMLResponse)
     async def session_edit(session_id: int, request: Request, kind: str = Form(...), minutes: str = Form(...),
