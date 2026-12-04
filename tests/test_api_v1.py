@@ -641,3 +641,17 @@ async def test_the_openapi_document_covers_the_api_only(client):
     assert all(set(ops) == {"get"} for ops in doc["paths"].values())
     assert [s["scheme"] for s in doc["components"]["securitySchemes"].values()] == ["bearer"]
     assert "token_hash" not in r.text and "raw_data" not in r.text
+
+
+async def test_a_session_from_the_official_garmin_connector_carries_its_attribution(client, db_session, athlete):
+    """The Garmin contract (services/garmin_data): « In APIs or webhook transfers, receiving systems must preserve
+    attribution » — the field says what to keep (the developers' page says to keep it)."""
+    token = await _key(db_session, athlete)
+    run = await _activity(db_session, athlete, 1, strava_activity_id=None, garmin_activity_id=88,
+                          raw_data={"source": "garmin", "via": "garmin_connect_api", "deviceName": "Forerunner 965"})
+    listed = (await client.get("/api/v1/activities", headers=bearer(token))).json()["data"]
+    assert [a["attribution"] for a in listed if a["id"] == run.id] == ["Garmin Forerunner 965"]
+    one = (await client.get(f"/api/v1/activities/{run.id}", headers=bearer(token))).json()
+    assert one["attribution"] == "Garmin Forerunner 965"
+    page = (await client.get("/developpeurs")).text
+    assert "<code>attribution</code>" in page

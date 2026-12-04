@@ -3,7 +3,7 @@
 Statut au 20 novembre 2026 : **code prêt, désactivé**. Les demandes d’accès sont envoyées : COROS Partner API
 (courriel à api@coros.com, 15 nov. ; formulaire « COROS API Application » envoyé le 1er déc. au nom de Hello Stay, le propriétaire ayant accepté le « COROS API Agreement » ; COROS relit sa file une fois par mois et n’écrit qu’aux dossiers retenus. Contrat : **fait le 2 déc.**, pour les deux chemins COROS, la suppression des données COROS à la déconnexion (et un balayage horaire), « Données fournies par COROS » là où elles paraissent, la mention « pour la forme et la performance uniquement », l’avis avant l’accès et la page d’aide `/aide/coros` ; **reste au propriétaire** le programme de sécurité écrit, la notification d’un incident sous 24 h à privacy@ et security@coros.com, et le reste listé dans « Contrat COROS du 1er déc. 2026 ») ; Garmin Connect Developer Program, accès Business « Starter » (formulaire
 envoyé au nom de Hello Stay le 20 nov., réponse de Garmin : « Thank you for your interest, we'll be reaching out
-to you soon » ; aucune réponse au 4 déc., relance envoyée ce jour par le formulaire « Developer Contact Us » de Garmin, qui a répondu « Your information has been sent successfully. We'll be in touch soon. » ; réponse du support le 4 déc. : l’accès existe depuis le 20 nov. sur developerportal.garmin.com, société « Hello Stay (PaceForge) », compte contact@paceforge.fr, mot de passe posé le 4 déc. et gardé hors dépôt sur le Mac du propriétaire. Le 4 déc., sur décision du propriétaire (« J'accepte garmin et ferme l'ancienne ») : ancienne connexion Garmin fermée en ligne, puis déclaration et « Garmin Connect Developer Program Agreement » acceptés dans le portail (texte vérifié identique à celui qu’il a lu). Application « PaceForge » créée (Starter, OAuth 2.0, redirection `https://paceforge.fr/connect/garmin/callback`, Health API et Activity API), statut « Approved » ; identifiant et secret gardés hors dépôt sur le Mac du propriétaire. **Reste** : déclarer les adresses de push dans l’outil « API Tools » de Garmin, poser `GARMIN_CONNECT_CLIENT_ID`, `GARMIN_CONNECT_CLIENT_SECRET` et `GARMIN_CONNECT_ENABLED` dans Coolify (confirmation du propriétaire), la mention Garmin selon sa charte et la clause des CGU (art. 5.3 et 6.4 du contrat), puis l’essai sur un compte). Autres demandes du 20 nov., sans code de connecteur à ce jour : Suunto Partner Program avec accès
+to you soon » ; aucune réponse au 4 déc., relance envoyée ce jour par le formulaire « Developer Contact Us » de Garmin, qui a répondu « Your information has been sent successfully. We'll be in touch soon. » ; réponse du support le 4 déc. : l’accès existe depuis le 20 nov. sur developerportal.garmin.com, société « Hello Stay (PaceForge) », compte contact@paceforge.fr, mot de passe posé le 4 déc. et gardé hors dépôt sur le Mac du propriétaire. Le 4 déc., sur décision du propriétaire (« J'accepte garmin et ferme l'ancienne ») : ancienne connexion Garmin fermée en ligne, puis déclaration et « Garmin Connect Developer Program Agreement » acceptés dans le portail (texte vérifié identique à celui qu’il a lu). Application « PaceForge » créée (Starter, OAuth 2.0, redirection `https://paceforge.fr/connect/garmin/callback`, Health API et Activity API), statut « Approved » ; identifiant et secret gardés hors dépôt sur le Mac du propriétaire. **Reste** : déclarer les adresses de push dans l’outil « API Tools » de Garmin, poser `GARMIN_CONNECT_CLIENT_ID`, `GARMIN_CONNECT_CLIENT_SECRET` et `GARMIN_CONNECT_ENABLED` dans Coolify (confirmation du propriétaire), puis l’essai sur un compte ; la mention Garmin selon sa charte et la clause des CGU sont **faites le 4 déc.**, il reste au propriétaire ce que liste « Contrat Garmin du 4 déc. 2026 › Ce qui reste hors du code »). Autres demandes du 20 nov., sans code de connecteur à ce jour : Suunto Partner Program avec accès
 Cloud API (contrat signé au nom de Hello Stay, réponse sous deux semaines). Wahoo Cloud API, app de production
 « PaceForge » en lecture seule (`user_read`, `workouts_read`, `offline_data`, webhook `/webhook/wahoo`), **approuvée
 le 20 nov.** ; Polar AccessLink (libre-service), client « PaceForge » créé le 20 nov. (exercices, activité du jour,
@@ -81,8 +81,8 @@ La personne qui suit un plan ne lit aucune donnée de santé (« Séance adapté
   nomme la montre : un champ `deviceName`, `productName`… du résumé officiel, supposé, ou le `device_name` de Strava
   s’il commence par COROS ; le lien MCP n’en donne aucun) sous la date d’une activité COROS, sous l’en-tête
   d’Activités, sous les cadrans de Santé (au-dessus de toutes ses cartes, une fois), sur Coaching sous la ligne « récupération basse »
-  et sous une sortie COROS rattachée à une séance. Aucune autre source n’a d’attribution : rien n’est plus visible
-  qu’elle.
+  et sous une sortie COROS rattachée à une séance. Depuis le 4 déc., Garmin a la sienne, par la même classe
+  (« Contrat Garmin du 4 déc. 2026 ») ; aucune autre source n’en a.
 - **Pour la forme seulement** (art. 7.5, 19.2 f) : « Pour la forme et la performance uniquement : ce n’est pas un
   avis médical. », une fois par écran qui lit quelque chose des données COROS (Santé en bas, Activités sous « FC en
   footing », Coaching sous la ligne de récupération), et dans la politique de confidentialité.
@@ -123,6 +123,110 @@ La personne qui suit un plan ne lit aucune donnée de santé (« Séance adapté
 - L’app iPhone (`mobile/src/DevicesScreen.tsx`) confirme encore « Les mesures déjà reçues restent dans ton compte. »
   avant « Déconnecter COROS » : à corriger dans la prochaine version de l’app ; d’ici là la carte COROS de l’app dit
   « Déconnecter supprime tes données COROS de PaceForge. » (texte envoyé par le serveur).
+
+## Contrat Garmin du 4 déc. 2026
+
+Le « Garmin Connect Developer Program Agreement » (accepté le 4 déc. 2026, texte confidentiel, non versé au dépôt)
+impose, avant d’ouvrir la connexion officielle : l’attribution de toute donnée venue d’un appareil Garmin selon les
+« Garmin API Brand Guidelines » (art. 6.2, 6.4, 6.5 ; Garmin seul juge, et peut couper l’accès après 14 jours de
+non-conformité), et des conditions d’utilisation qui protègent Garmin (art. 5.3). Ce chantier les construit ; tant
+que `GARMIN_CONNECT_ENABLED` est à `false`, aucune donnée de ce type n’existe et rien ne change à l’écran.
+
+### Ce que disent les guidelines (lues le 4 déc. 2026)
+
+Source : https://developer.garmin.com/brand-guidelines/api-brand-guidelines/ et son PDF
+`Garmin-Developer-API-Brand-Guidelines.pdf` (« V 6.30.2025 », modifié le 22 août 2025 sur le serveur) ; les pages
+sœurs (overview, connect, connect-iq, pay, logo) renvoient à des logos et badges de marketing et au « Consumer Brand
+Style Guide » (creative.garmin.com), sans règle d’attribution de plus. Retenu :
+- **Libellé** : « Garmin [device model] », le modèle lu dans l’API ; « Garmin » seul si l’API ne le donne pas. Le
+  logo « tag » Garmin est **facultatif** (« or simply be listed in appropriately sized text ») : aucun logo n’est
+  utilisé.
+- **Écrans principaux** (tableaux de bord, fils d’activités, cartes de synthèse) : la mention « directly beneath or
+  adjacent to the primary title or heading », au-dessus de la ligne de flottaison, associée aux données, jamais dans
+  une infobulle, une note de bas de page ou un pli.
+- **Écrans secondaires** (détail, rapports, historique ; FC, pas…) : la mention dans chaque vue dépliée ou
+  sous-écran ; une liste peut la porter une fois dans son en-tête ou par entrée ; captures, impressions et rapports
+  la gardent.
+- **Exports et API** : la mention à côté de la donnée, répétée à chaque page d’un export ; une API ou un webhook
+  doit faire garder la mention au système qui reçoit.
+- **Données combinées ou dérivées** (analyses, algorithmes, IA, mélange de sources) : Garmin cité comme source
+  distincte ou contributrice, sans laisser croire que Garmin cautionne les autres données (« Acceptable: Insights
+  derived in part from Garmin device-sourced data » ; « Not acceptable: Garmin speed model »).
+- **Visuels partagés** (réseaux sociaux, images) : la mention dans chaque image (PaceForge n’en produit pas).
+- **Connexion à une app Garmin** : « use the full app name and tile to display the connection. Do not abbreviate,
+  truncate or stylize the Garmin app name » (Garmin Connect™).
+
+### Ce que fait le produit (`app/services/garmin_data.py`)
+
+Seules les données venues de la connexion officielle sont attribuées : ses activités portent `raw_data.via =
+"garmin_connect_api"` (et le modèle dans `raw_data.deviceName`, nom de champ supposé tant que la documentation de
+Garmin n’est pas lue), ses mesures `details.via`. L’historique de l’ancienne connexion (source « Garmin » sans cette
+marque) n’est pas couvert par ce contrat et s’affiche comme avant. Une séance Garmin reprise ensuite par Strava
+(`activity_sources.adopt_watch_twin`, `merge_twins`) garde la marque (`raw_data.garmin_via`, `garmin_device`) :
+la ligne peut encore porter des valeurs de Garmin. Les lignes sont du texte (`partials/data_source.html`), par
+source : un écran qui mêle COROS et Garmin dit les deux.
+
+| Où | Ce qui est écrit |
+|---|---|
+| Activités, sous le titre (si une séance de la liste vient de Garmin) | « Données fournies par Garmin » |
+| Activités, chaque séance Garmin de la liste (et la liste « 7 derniers jours ») | « mer 02/12 · Garmin Forerunner 965 » |
+| Activités › FC en footing (dans le pli, sous son titre) | « Calculé à partir de données d’appareils Garmin » |
+| Une activité : sous la date, et dans le pli « Intervalles » au-dessus du graphique des tours | « Données fournies par Garmin Forerunner 965 » (« … par Garmin » sans modèle) |
+| Santé, sous « Aujourd’hui » (au-dessus des cadrans) | « Données fournies par Garmin » (les mesures ne nomment pas d’appareil) |
+| Santé, sous l’en-tête de Courbes, Sommeil, Activités des 7 derniers jours, Tendances (pesées) | « Données fournies par Garmin » |
+| Santé, sous l’en-tête de Récupération, Entraînement (charge), Zones de FC, Forme | « Calculé à partir de données d’appareils Garmin » |
+| Coaching, sous le titre de la semaine et du mois qui dessinent une sortie Garmin (les tours dans les cases) | « Données fournies par Garmin Forerunner 965, Garmin Instinct 3 » (chaque appareil une fois) |
+| Coaching, sous « Fait » d’une sortie Garmin (séance du plan ou hors plan) | « Données fournies par Garmin Forerunner 965 » |
+| Coaching, sous la ligne « récupération basse » / « Alléger aujourd’hui » (athlète seulement) | « Calculé à partir de données d’appareils Garmin » |
+| Mes courses, la course dont le temps réel vient d’une séance Garmin | « Données fournies par Garmin Forerunner 965 » |
+| Débrief de course, sous l’écart et le temps réalisé | « Données fournies par Garmin Forerunner 965 » |
+| Export des données (Réglages) | `source_des_donnees` à côté de chaque activité et mesure Garmin, une phrase dans LISEZMOI.txt |
+| API publique | champ `attribution` (« Garmin Forerunner 965 », « Garmin » pour une mesure) ; `/developpeurs` demande de le garder |
+| Réglages, bloc de la connexion officielle | « Garmin Connect™ · connexion officielle », bouton « Connecter Garmin Connect » |
+
+La personne qui suit un plan voit le nom, la durée et la distance des sorties de l’athlète : c’est montrer des
+données Garmin à un tiers, attribué comme chez l’athlète (« Fait », la semaine, le mois) ; elle ne voit jamais la
+ligne de récupération. L’ajustement du plan par une IA ne reçoit jamais de donnée Garmin (un athlète relié à Garmin
+n’a pas l’option) : rien à attribuer. Les exports de plan (GPX, TCX, CSV), l’impression et la copie hors connexion
+de l’app portent des temps de passage calculés par le modèle de course, pas une valeur Garmin : rien n’y est écrit
+(voir plus bas). Aucun écran natif de l’app n’affiche de valeur Garmin (WebView).
+
+### CGU (art. 5.3)
+
+`/cgu`, version du 4 déc. 2026 : « Les données de tes montres et services » (données transmises telles quelles, sans
+garantie des fournisseurs ; fournisseurs ni parties ni responsables envers l’utilisateur au titre de PaceForge, dans
+toute la mesure permise par la loi, et ces protections valent à leur profit ; pas un avis médical ; leurs marques
+restent les leurs, aucun soutien ni partenariat) et « Signaler un abus » (contact@paceforge.fr). Garmin y est nommé
+seulement quand sa connexion officielle est active ; la clause couvre tout fournisseur, nommé ou non, donc
+l’ouverture ne change aucune obligation. La politique de confidentialité nommait déjà Garmin (paragraphe
+conditionnel) et le consentement aux données de santé existe.
+
+### Ce qui reste hors du code (au propriétaire)
+
+- **Art. 6.6** : un nouveau format d’affichage de données Garmin demande 30 jours de préavis écrit à Garmin, avec
+  maquettes. Les écrans ci-dessus n’ont jamais montré de données Garmin officielles : à notre lecture, **le préavis
+  est à envoyer avant l’ouverture**, avec les captures du dossier de preuves (Activités, une activité, Santé, un jour
+  de Coaching, clair et sombre). Rien n’a été envoyé.
+- **CGU** : faire comparer par le conseil du propriétaire la clause « Les données de tes montres et services » aux
+  avertissements et limitations du contrat Garmin (non lus ici : confidentiels). Annoncer la nouvelle version aux
+  comptes existants, comme les CGU le prévoient (« annoncée dans l’app ou par e-mail ») : aucun mécanisme d’annonce
+  n’existe dans le code, et l’acceptation à l’inscription (« En créant un compte, tu acceptes les CGU ») n’enregistre
+  ni date ni version.
+- **Tuile Garmin Connect** : les guidelines demandent le nom complet **et la tuile** pour afficher la connexion. La
+  tuile n’est pas dessinée ici : la prendre dans `Garmin-Connect-Branding-Assets.zip`
+  (developer.garmin.com/brand-guidelines/connect/) ou ses URL dynamiques
+  (`static.garmincdn.com/com.garmin.connect/content/images/developer/gc-app-tile/…`, hauteur minimale 88 px), après
+  acceptation de l’accord de confidentialité de Garmin qui conditionne le téléchargement. L’app iPhone
+  (`mobile/src/DevicesScreen.tsx`) montre l’icône App Store de Garmin Connect et le libellé « Garmin » : les
+  remplacer par la tuile officielle et « Garmin Connect™ » demande une version TestFlight.
+- **Modèle d’appareil** : le champ `deviceName` du résumé d’activité est supposé ; le vérifier dans la documentation
+  de Garmin (portail) et, si le nom diffère, l’ajouter à `garmin_data.DEVICE_KEY`.
+- **Dérivés du modèle de course** : l’allure prédite et les cibles du plan lisent l’historique de l’athlète, Garmin
+  compris. À notre lecture ce ne sont pas des « Garmin device-sourced data » affichées, mais si Garmin les juge
+  « influenced materially » (section « Combined or derived data »), il faudra la ligne dérivée sur la page de
+  course, ses exports et les cibles de Coaching.
+- **Tiers** : montrer les sorties à la personne qui suit le plan est attribué ; confirmer avec Garmin que cette
+  fonction est permise par le contrat.
 
 ## Architecture
 
