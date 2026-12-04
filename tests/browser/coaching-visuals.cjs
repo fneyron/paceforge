@@ -307,7 +307,7 @@ async function sheet(page) {
         assert.equal(await page.locator('.pf-cal-month-view').isVisible(), true);
         const box = await page.locator(`#coach-m-${today}`).boundingBox();
         assert.ok(box.width >= 44 && box.width <= 60, key + ': a month cell about 50 px ' + box.width);
-        assert.match(await page.locator('.pf-cal-month-view .pf-cal-key').innerText(), /Facile.*Qualité.*Sortie longue.*entouré : prévu, plein : fait.*pas faite.*hors plan.*Indispo/s, 'the grid’s key');
+        assert.match(await page.locator('.pf-cal-month-view .pf-cal-key').innerText(), /Facile.*Qualité.*Sortie longue.*entouré\s: prévu, plein\s: fait.*pas faite.*hors plan.*Indispo/s, 'the grid’s key');
         await noOverflow(page, key + ' month');
         await shot(page, 'month-393');
         await page.evaluate(() => localStorage.removeItem('pf-coach-vue'));
