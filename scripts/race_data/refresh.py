@@ -65,11 +65,10 @@ def discover(client, events, tenants, entries, today, maximum, errors, only):
     )
     for tenant, ended in due[:maximum]:
         entry = entries.setdefault("catalog/" + tenant, {})
-        entry["attempted_at"] = m.utc_now()
         try:
             context = client.json(m.API + "/event-context", tenant)
             if context is None:
-                entry.update(checked_at=m.utc_now(), status="unavailable")
+                m.mark(entry, "unavailable")
                 continue
             if not isinstance(context.get("selector"), list):
                 raise m.IncompleteDownloadError("Invalid event catalog")
@@ -80,12 +79,12 @@ def discover(client, events, tenants, entries, today, maximum, errors, only):
                 ],
                 "date": ended.isoformat() if ended else None,
             }
-            entry.update(checked_at=m.utc_now(), status="ok")
+            m.mark(entry, "ok")
         except m.RequestBudgetError:
             raise
         except Exception as exc:
             errors.append({"item": "catalog/" + tenant, "error": type(exc).__name__})
-            entry["status"] = "failed"
+            m.mark(entry, "failed")
     return max(0, len(due) - maximum)
 
 
@@ -177,6 +176,16 @@ def select_due(todo, entries, today, maximum, only=()):
     return selected, max(0, len(due) - len(selected))
 
 
+def miss(report, entry, key, exc):
+    """A 404 is remembered as unavailable (backed off, not a failed run); anything else failed."""
+    if isinstance(exc, m.UnavailableError):
+        m.mark(entry, "unavailable")
+        report["unavailable"].append(key)
+        return
+    m.mark(entry, "failed")
+    report["errors"].append({"item": key, "error": type(exc).__name__, "detail": str(exc)[:180]})
+
+
 def refresh(args, client=None, today=None):
     today = today or date.today()
     root = Path(args.root)
@@ -196,6 +205,7 @@ def refresh(args, client=None, today=None):
         "updated": [],
         "unchanged": [],
         "excluded": [],
+        "unavailable": [],
         "errors": [],
     }
     own_client = client is None
@@ -216,7 +226,8 @@ def refresh(args, client=None, today=None):
         processed = 0
         for key, item in selected:
             entry = entries.setdefault(key, {})
-            entry["attempted_at"] = m.utc_now()
+            if item["race"] == "*":
+                entry["attempted_at"] = m.utc_now()
             try:
                 if item["source"] == "livetrail":
                     base = item["base"]
@@ -227,19 +238,25 @@ def refresh(args, client=None, today=None):
                     courses = {item["race"]: None}
                 if item["race"] != "*":
                     courses = {item["race"]: courses[item["race"]]}
-                finished = True
-                for cid, course in courses.items():
-                    race_key = f"{item['source']}/{item['edition']}/{cid}"
-                    if item["race"] == "*" and not m.is_due(
-                        entries.get(race_key, {}), m.day(item.get("date")), today
-                    ):
-                        continue
-                    if processed >= args.max_races:
-                        report["races_deferred"] += 1
-                        finished = False
-                        break
-                    processed += 1
-                    path = root / item["source"] / item["edition"] / (m.safe_id(cid) + ".json.gz")
+            except m.RequestBudgetError:
+                raise
+            except Exception as exc:
+                miss(report, entry, key, exc)
+                m.save_json(state_path, state)
+                continue
+            finished = True
+            for cid, course in courses.items():
+                race_key = f"{item['source']}/{item['edition']}/{cid}"
+                race_entry = entries.setdefault(race_key, {})
+                if item["race"] == "*" and not m.is_due(race_entry, m.day(item.get("date")), today):
+                    continue
+                if processed >= args.max_races:
+                    report["races_deferred"] += 1
+                    finished = False
+                    break
+                processed += 1
+                path = root / item["source"] / item["edition"] / (m.safe_id(cid) + ".json.gz")
+                try:
                     previous = (
                         json.loads(gzip.decompress(path.read_bytes())) if path.exists() else None
                     )
@@ -262,20 +279,15 @@ def refresh(args, client=None, today=None):
                     else:
                         changed = m.store_archive(path, record)
                         report["updated" if changed else "unchanged"].append(race_key)
-                    entries[race_key] = {
-                        "checked_at": m.utc_now(),
-                        "attempted_at": m.utc_now(),
-                        "status": "ok" if record else "excluded",
-                    }
-                if finished:
-                    entry.update(checked_at=m.utc_now(), status="ok")
-            except m.RequestBudgetError:
-                raise
-            except Exception as exc:
-                entry["status"] = "failed"
-                report["errors"].append(
-                    {"item": key, "error": type(exc).__name__, "detail": str(exc)[:180]}
-                )
+                    m.mark(race_entry, "ok" if record else "excluded")
+                except m.RequestBudgetError:
+                    raise
+                except Exception as exc:
+                    miss(report, race_entry, race_key, exc)
+                    finished = finished and isinstance(exc, m.UnavailableError)
+                m.save_json(state_path, state)
+            if item["race"] == "*" and finished:
+                m.mark(entry, "ok")
             m.save_json(state_path, state)
     except m.RequestBudgetError:
         report["errors"].append({"item": "collection", "error": "request_budget_reached"})

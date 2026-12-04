@@ -184,6 +184,43 @@ def test_recent_results_rechecked_weekly_old_archives_rotate():
     assert "old" in dict(selected) and len(selected) == 4 and deferred == 5
 
 
+def test_out_of_scope_verdict_is_remembered_and_misses_back_off():
+    today = date(2026, 12, 7)
+    recent = date(2026, 11, 20)
+    excluded = {"status": "excluded", "checked_at": "2026-11-30T03:30:00+00:00"}
+    assert not m.is_due(excluded, recent, today)  # no longer weekly while the race is recent
+    assert not m.is_due(excluded | {"checked_at": "2026-01-01"}, recent, today)
+    assert m.is_due(excluded | {"checked_at": "2025-12-01"}, recent, today)  # re-read after a year
+    entry = {}
+    gaps = []
+    for _ in range(7):
+        m.mark(entry, "unavailable", "2026-12-07T03:30:00+00:00")
+        gaps.append(m.interval_days(entry, recent, today))
+    assert gaps == [6, 13, 27, 55, 90, 90, 90] and entry["misses"] == 7
+    assert "checked_at" not in entry  # a miss is not a verification
+    assert not m.is_due(entry, recent, date(2027, 3, 6)) and m.is_due(entry, recent, date(2027, 3, 7))
+    m.mark(entry, "failed", "2027-03-08T03:30:00+00:00")
+    assert entry["misses"] == 8  # unavailable then failed: still consecutive misses
+    m.mark(entry, "ok", "2027-03-15T03:30:00+00:00")
+    assert "misses" not in entry and entry["checked_at"].startswith("2027-03-15")
+    m.mark(entry, "failed", "2027-03-22T03:30:00+00:00")
+    assert entry["misses"] == 1 and m.interval_days(entry, recent, today) == 6
+
+
+def test_a_race_the_source_does_not_serve_is_unavailable_not_a_failed_run(tmp_path, monkeypatch):
+    path, args = prepare(tmp_path, monkeypatch)
+    before = path.read_bytes()
+    source = Source()
+    original = source.json
+    source.json = lambda url, tenant=None: None if url.endswith("/static") else original(url, tenant)
+    report = refresh.refresh(args, source, date(2026, 10, 10))
+    assert report["status"] == "complete" and not report["errors"]
+    assert report["unavailable"] == ["utmb/example_2026/50k"] and path.read_bytes() == before
+    state = json.loads((path.parents[2] / "maintenance.json").read_text())
+    entry = state["entries"]["utmb/example_2026/50k"]
+    assert entry["status"] == "unavailable" and entry["misses"] == 1 and "checked_at" not in entry
+
+
 def test_http_retry_is_bounded_and_respects_request_budget(monkeypatch):
     monkeypatch.setattr(m.time, "sleep", lambda _: None)
     client = m.PublicClient(max_requests=2)

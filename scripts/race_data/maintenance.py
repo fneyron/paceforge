@@ -28,10 +28,22 @@ API = ut.API
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
 RECENT_DAYS = 90
+# An out-of-scope verdict (under 40 km, over 180 km, not a solo running race) is read from the
+# race's own metadata, which no longer changes once it is FINISHED: re-read once a year.
+EXCLUDED_DAYS = 365
+# A race or edition the source does not serve (404) or that failed to download comes back after
+# 6, 13, 27, 55 days, then every 90 days: weekly retries of the same missing pages cost requests
+# and, before, a place in the weekly batch.
+BACKOFF_DAYS = (6, 13, 27, 55, 90)
+MISSES = ("unavailable", "failed")
 
 
 class IncompleteDownloadError(ValueError):
     pass
+
+
+class UnavailableError(IncompleteDownloadError):
+    """The source answers 404 for this race: nothing to download, not a broken download."""
 
 
 class RequestBudgetError(RuntimeError):
@@ -122,7 +134,9 @@ def sample(finishers: list[dict], maximum: int, previous: dict | None):
 
 def collect_json(client, tenant: str, race_id: str, maximum: int, previous=None):
     static = client.json(f"{API}/races/{quote(race_id, safe='')}/static", tenant)
-    if not static or not isinstance(static.get("info"), dict):
+    if static is None:
+        raise UnavailableError("Missing race metadata")
+    if not isinstance(static.get("info"), dict):
         raise IncompleteDownloadError("Missing race metadata")
     info = static["info"]
     if not 40 <= (info.get("distance") or 0) <= 180 or not is_running(
@@ -132,7 +146,9 @@ def collect_json(client, tenant: str, race_id: str, maximum: int, previous=None)
     rankings = client.json(
         f"{API}/races/{quote(race_id, safe='')}/progressive?type=FINAL_RANKING&limit=10000", tenant
     )
-    if not rankings or not isinstance(rankings.get("runners"), list):
+    if rankings is None:
+        raise UnavailableError("Missing final ranking")
+    if not isinstance(rankings.get("runners"), list):
         raise IncompleteDownloadError("Missing final ranking")
     finishers = [r for r in rankings["runners"] if r.get("isFinisher")]
     if len(finishers) < 10:
@@ -352,10 +368,34 @@ def digest_corpus(root: Path) -> str:
     return digest.hexdigest()
 
 
+def interval_days(entry: dict, race_date: date | None, today: date) -> int:
+    status = entry.get("status")
+    if status == "excluded":
+        return EXCLUDED_DAYS
+    if status in MISSES:
+        misses = max(1, int(entry.get("misses") or 1))
+        return BACKOFF_DAYS[min(misses, len(BACKOFF_DAYS)) - 1]
+    return 6 if race_date and race_date >= today - timedelta(days=RECENT_DAYS) else 90
+
+
 def is_due(entry: dict, race_date: date | None, today: date) -> bool:
-    last = day(entry.get("checked_at"))
-    interval = 6 if race_date and race_date >= today - timedelta(days=RECENT_DAYS) else 90
-    return last is None or (today - last).days >= interval
+    # A miss never stamps checked_at (the last good verification): its clock is the attempt.
+    stamp = "attempted_at" if entry.get("status") in MISSES else "checked_at"
+    last = day(entry.get(stamp))
+    return last is None or (today - last).days >= interval_days(entry, race_date, today)
+
+
+def mark(entry: dict, status: str, now: str | None = None) -> dict:
+    """Record an outcome: consecutive misses count up (the back-off), a verdict resets them."""
+    now = now or utc_now()
+    if status in MISSES:
+        previous = int(entry.get("misses") or 0) if entry.get("status") in MISSES else 0
+        entry["misses"] = previous + 1
+    else:
+        entry.pop("misses", None)
+        entry["checked_at"] = now
+    entry.update(attempted_at=now, status=status)
+    return entry
 
 
 def utc_now() -> str:
