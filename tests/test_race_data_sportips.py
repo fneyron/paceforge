@@ -188,3 +188,14 @@ def test_the_sportips_catalog_persists_with_the_corpus():
     assert "scripts/race_data/sportips_events.json" in state_store.PATHS
     seeds = json.loads(Path("scripts/race_data/sportips_events.json").read_text())
     assert seeds and all(m.safe_id(base) for base in seeds)
+
+
+def test_sportips_is_read_only_when_the_run_asks_for_it(tmp_path):
+    """The workflow keeps Sportips off until its agreement is on file: without --sportips, no request, no archive."""
+    source = Source()
+    report = run(tmp_path, source, sportips=False)
+    assert report["status"] == "complete" and report["new"] == [] and source.requests == 0
+    assert not (tmp_path / "races/sportips").exists()
+    assert 'add_argument("--sportips", action="store_true"' in Path(refresh.__file__).read_text()  # off by default
+    workflow = (Path(__file__).parents[1] / ".github/workflows/race-data.yml").read_text()
+    assert "SPORTIPS: 'false'" in workflow and '[ "$SPORTIPS" = true ] && extra+=(--sportips)' in workflow

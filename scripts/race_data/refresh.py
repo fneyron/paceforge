@@ -388,7 +388,9 @@ def refresh(args, client=None, today=None):
     tenants_path = catalog_dir / "utmb_tenants.json"
     tenants = read_json(tenants_path, {})
     sportips_path = catalog_dir / "sportips_events.json"
-    sportips = read_json(sportips_path, {})
+    # Sportips is read only when the run asks for it (--sportips): its terms are silent on automated reading, so
+    # the workflow keeps it off until the owner has Sportips' agreement (docs/race-data-sources.md)
+    sportips = read_json(sportips_path, {}) if getattr(args, "sportips", True) else {}
     catch_up = bool(getattr(args, "catch_up", False)) and not args.only
     held = {}
     report = {
@@ -567,6 +569,7 @@ def main():
     parser.add_argument("--delay", type=float, default=0.5)
     parser.add_argument("--max-minutes", type=float, default=DEFAULT_MAX_MINUTES)
     parser.add_argument("--only", nargs="*", default=[])
+    parser.add_argument("--sportips", action="store_true", help="also read the Sportips seed catalog")
     parser.add_argument(
         "--catch-up",
         action="store_true",
