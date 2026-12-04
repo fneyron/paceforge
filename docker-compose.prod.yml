@@ -28,7 +28,6 @@ x-env: &env
   SMTP_FROM: "${SMTP_FROM:-PaceForge <contact@paceforge.fr>}"
   SURFACE_FETCH: ${SURFACE_FETCH:-true}
   COROS_SYNC: ${COROS_SYNC:-true}
-  GARMIN_SYNC: ${GARMIN_SYNC:-true}
   ACTIVITY_ENV_FETCH: ${ACTIVITY_ENV_FETCH:-true}
   CYCLING_ENABLED: ${CYCLING_ENABLED:-false}
   SENTRY_DSN: ${SENTRY_DSN:-}
@@ -109,7 +108,7 @@ services:
     expose:
       - "8000"
 
-  # The long syncs (first Strava imports, the COROS and Garmin rounds) and beat, the schedule. Beat must run in
+  # The long syncs (first Strava imports, the COROS round) and beat, the schedule. Beat must run in
   # exactly one process: this service is never scaled (app/celery_app.py); its schedule file lives in /tmp, the
   # image being read-only for its user. 12 min of grace: a running sync ends instead of being killed and redone.
   celery-worker:

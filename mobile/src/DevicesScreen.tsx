@@ -57,7 +57,7 @@ export function DevicesScreen(p: Props) {
         <Row name={healthName} icon={Platform.OS === 'ios' ? appleHealth : null} description={Platform.OS === 'ios' ? 'Sommeil, cœur et mesures quotidiennes' : 'Poids, pas et mesures du téléphone'} state={healthState}
           action={pair && !mismatch ? 'Gérer' : 'Connecter'} disabled={busy || !p.ready}
           onPress={() => { p.select('health'); if (!pair || mismatch) p.connectHealth(); }} />
-        {providers.map(key => {
+        {providers.filter(key => !p.connections?.closed.includes(key)).map(key => {
           const state = p.connections?.providers[key];
           const unlinked = state === 'disconnected' || state === 'reconnect';
           return <Row key={key} name={providerNames[key]} icon={icons[key]} description={summary[key]}
@@ -65,6 +65,8 @@ export function DevicesScreen(p: Props) {
             disabled={busy} last={key === 'strava'} onPress={() => { p.select(key); if (unlinked) p.connect(key); }} />;
         })}
       </View>
+      {p.connections?.closed.map(key => p.connections?.details[key].notice ?
+        <Text key={key} style={ui.small}>{p.connections.details[key].notice}</Text> : null)}
       {p.connections && <Text style={ui.small}>Compte de {p.connections.name}</Text>}
       <Link text="Comment ça fonctionne ?" onPress={() => p.select('help')} disabled={busy} />
       <Link text="Compte, apparence et confidentialité" onPress={() => p.settings()} disabled={busy} />
@@ -110,6 +112,7 @@ function ProviderCard({ provider, connections, busy, connect, act }: { provider:
   const ui = useDeviceUI();
   const name = providerNames[provider], state = connections?.providers[provider], info = connections?.details[provider];
   const linked = !!state && state !== 'disconnected';
+  if (connections?.closed.includes(provider)) return info?.notice ? <Text style={ui.body}>{info.notice}</Text> : null;
   return <>
     <Text style={ui.body}>{intro[provider]}</Text>
     <View style={ui.card}>

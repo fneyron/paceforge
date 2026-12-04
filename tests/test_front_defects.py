@@ -34,7 +34,7 @@ def test_failed_requests_say_so_in_the_toast_and_the_plan_page_error_is_plain():
     plan = _read("app/static/js/gpx-result.js")
     assert "function toast(msg) { if (window.pfToast) window.pfToast(msg); }" in plan  # one element, one timer
     assert "Un problème est survenu sur cette page. Recharge-la." in plan and "Erreur dans la page" not in plan
-    for tpl in ("settings.html", "partials/strava_settings.html", "partials/coros_settings.html", "partials/garmin_settings.html"):
+    for tpl in ("settings.html", "partials/strava_settings.html", "partials/coros_settings.html"):
         assert re.search(r"pfConfirm\(msg, function \(\) \{ f\.submit\(\); \}, '[^']+'\)", _read(f"app/templates/{tpl}")), tpl
 
 
@@ -62,8 +62,6 @@ def test_decorative_icons_are_hidden_from_readers_and_inline_icons_carry_a_size(
         rel = tpl.relative_to(TEMPLATES).as_posix()
         text = tpl.read_text(encoding="utf-8")
         unhidden += [f"{rel}: {tag}" for tag in re.findall(r"<i data-lucide=[^>]*>", text) if "aria-hidden" not in tag]
-        if rel.startswith("partials/garmin_"):
-            continue
         for tag in re.findall(r"<svg\b[^>]*>", text):
             if not re.search(r"\swidth=", tag) and not any(k in tag for k in DRAWN_TO_THE_CONTAINER):
                 unsized.append(f"{rel}: {tag[:80]}")

@@ -208,23 +208,31 @@ def _detail(provider: str, w: dict) -> dict:
 
 
 async def _connections(db: AsyncSession, user: User, nonce: str, **extra) -> dict:
+    from app.services import garmin
     from app.services.coros import coros_status
-    from app.services.garmin import garmin_status
     from app.services.strava import strava_status
     from app.connectors import base as official
     from app.connectors import ready, visible_to
-    states = {"coros": await coros_status(db, user.id), "garmin": await garmin_status(db, user.id),
+    # the former Garmin link is closed (4 Dec. 2026): Garmin is never « connected » but through its official link
+    states = {"coros": await coros_status(db, user.id), "garmin": {"connected": False},
               "strava": strava_status(user)}
     for key in HEALTH_PROVIDERS:  # an official link (app.connectors) is that brand's link
         if ready(key) and await official.connection_for(db, user.id, key):
             states[key] = await official.status(db, user.id, key)
     # which connections sign in through the official flow, in the sign-in sheet (« link »): said only while one is
-    # active, an extra key older apps ignore (Garmin's screen opens its own page in the app until the app reads it)
+    # active, an extra key older apps ignore
     sheet = {key: True for key in HEALTH_PROVIDERS if visible_to(key, user.id)}
+    details = {key: _detail(key, w) for key, w in states.items()}
+    # Garmin while its official connection is not offered nor held: « closed », the app shows no row and no button
+    # for it (older apps, which ignore the key, open /connections/garmin: a sentence, no form); for an athlete it
+    # served, the one sentence (details.garmin.notice)
+    closed = {}
+    if not states["garmin"]["connected"] and not sheet.get("garmin"):
+        closed["garmin"] = True
+        details["garmin"]["notice"] = await garmin.closed_notice(db, user.id)
     return {"type": "connections", "nonce": nonce, "user_id": user.id, "name": user.firstname or "Athlète",
-            "providers": {key: _state(w) for key, w in states.items()},
-            "details": {key: _detail(key, w) for key, w in states.items()},
-            **({"official": sheet} if sheet else {}), **extra}
+            "providers": {key: _state(w) for key, w in states.items()}, "details": details,
+            **({"official": sheet} if sheet else {}), **({"closed": closed} if closed else {}), **extra}
 
 
 @router.get("/mobile/connections")
@@ -283,20 +291,17 @@ async def _sync(db: AsyncSession, user: User, provider: str) -> str:
     from app.connectors import base as official
     from app.connectors import ready
     from app.services import coros as coros_service
-    from app.services import garmin as garmin_service
     if ready(provider) and (link := await official.connection_for(db, user.id, provider)):
         return await _official_sync(link)
-    service = coros_service if provider == "coros" else garmin_service
-    conn = await service.connection_for(db, user.id)
+    # Garmin: its official link only (the former one is closed, 4 Dec. 2026)
+    conn = await coros_service.connection_for(db, user.id) if provider == "coros" else None
     if conn is None:
         return f"{name} n’est pas connecté."
     if conn.needs_reauth:
         return f"Reconnecte {name} pour reprendre les imports."
-    queued = await (coros_service.queue_sync(db, conn, pressed=True) if provider == "coros"
-                    else garmin_service.queue_sync(db, conn))
-    if queued:
+    if await coros_service.queue_sync(db, conn, pressed=True):
         return "Synchronisation lancée."
-    status = await (coros_service.coros_status if provider == "coros" else garmin_service.garmin_status)(db, user.id)
+    status = await coros_service.coros_status(db, user.id)
     return ("Une synchronisation est déjà en cours." if status.get("syncing") else
             "La synchronisation n’a pas pu démarrer. Réessaie dans un instant.")
 
@@ -336,12 +341,10 @@ async def _disconnect(db: AsyncSession, user: User, provider: str) -> None:
     from app.connectors import base as official
     if link := await official.connection_for(db, user.id, provider):
         await official.disconnect(db, link)
-    from app.services import coros as coros_service
-    from app.services import garmin as garmin_service
-    service = coros_service if provider == "coros" else garmin_service
-    if conn := await service.connection_for(db, user.id):
-        await service.disconnect(db, conn)
     if provider == "coros":  # the COROS contract (art. 9.5): its data goes with the link (services.coros_data)
+        from app.services import coros as coros_service
+        if conn := await coros_service.connection_for(db, user.id):
+            await coros_service.disconnect(db, conn)
         from app.services import coros_data
         await coros_data.erase(db, user.id)
 
@@ -418,7 +421,7 @@ async def oauth_confirm(request: Request, provider: SheetProvider, user: User = 
     from app.services import health_consent
     from app.services.app_return import app_return, with_result
     # COROS and Garmin bring health data: without the consent, this page asks for it (its box, then the connect).
-    # Garmin signs in on /connections/garmin in the app, which asks first too (settings.connection_page).
+    # Garmin only through its official flow (the former login is closed, 4 Dec. 2026).
     _sheet_open(provider)
     if provider == "garmin" and not _official_sheet("garmin", user):
         raise HTTPException(404)

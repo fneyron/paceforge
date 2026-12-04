@@ -96,7 +96,8 @@
 
     {% include "partials/coros_settings.html" %}
 
-    {% include "partials/garmin_settings.html" %}
+    {#- the former Garmin link, closed on 4 Dec. 2026: one sentence where its block was, for an athlete it served -#}
+    {% if garmin_closed %}<div id="garmin" class="pf-section scroll-mt-20"><p class="text-sm text-gray-500">{{ garmin_closed }}</p></div>{% endif %}
 
     {% for oc in official or [] %}{% include "partials/official_connection.html" %}{% endfor %}
     </div>

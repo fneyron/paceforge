@@ -4,7 +4,7 @@ from datetime import datetime, timezone
 import pytest
 
 from app.routers import sante as routes
-from app.services import coros, garmin
+from app.services import coros
 from app.services.watch_sync_status import sync_notice
 from tests import test_coros
 from tests.test_coros import _link
@@ -77,7 +77,7 @@ async def test_error_to_partial_to_success_refreshes_the_displayed_status(as_use
 
 
 def test_provider_specific_partial_status_and_auth_priority():
-    assert sync_notice("Garmin", garmin.PARTIAL)["level"] == "warning"
-    assert sync_notice("COROS", garmin.PARTIAL)["level"] == "error"
+    # the former Garmin link is closed (4 Dec. 2026): no Garmin-specific wording is left, an unknown text is an error
+    assert sync_notice("COROS", "Une partie des données n'a pas pu être récupérée.")["level"] == "error"
     assert sync_notice("COROS", None) is None
     assert sync_notice("COROS", None, True)["kind"] == "auth"

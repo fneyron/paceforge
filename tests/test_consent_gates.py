@@ -1,11 +1,9 @@
-"""No health data without the consent (GDPR art. 9.2.a), for the accounts that already have a source too: Garmin's
-login asks for it first (around its router), the storage writes nothing without it (COROS's and Garmin's syncs,
+"""No health data without the consent (GDPR art. 9.2.a), for the accounts that already have a source too: the
+storage writes nothing without it (COROS's and Garmin's syncs,
 the phone's nights), COROS is asked for the sessions only, the phone's pushes are refused with a 403 the app keeps
 its data on. The activities keep coming."""
 import logging
 from datetime import date, datetime, timedelta, timezone
-from unittest.mock import AsyncMock
-from urllib.parse import parse_qs, urlsplit
 from zoneinfo import ZoneInfo
 
 import pytest
@@ -14,7 +12,7 @@ from sqlalchemy import func, select
 
 from app.dependencies import get_current_user
 from app.models import Activity, HealthMetric, HealthSample, MobileDaily, MobileDevice, User
-from app.services import coros, garmin, health_consent
+from app.services import coros, health_consent
 from app.services.health import Daily, Sample, store_daily, store_samples
 from tests.test_coros import _link, fake  # noqa: F401 (a fixture)
 from tests.test_mobile import login, paired
@@ -43,45 +41,28 @@ async def _count(db, model, user_id) -> int:
     return await db.scalar(select(func.count()).select_from(model).where(model.user_id == user_id)) or 0
 
 
-# ── Garmin's login ─────────────────────────────────────────────────────────
+# ── Garmin's former login: closed (4 Dec. 2026) ────────────────────────────
 
-async def test_garmin_connect_asks_for_the_consent_first(client, newcomer, no_commit, monkeypatch):
-    monkeypatch.setattr(garmin, "start_login", AsyncMock(return_value="ticket"))
-    form = {"email": "me@garmin.example", "password": "secret"}
-    async with _as(client, newcomer) as c:
-        r = await c.post("/garmin/connect", data={**form, "next": "devices"})  # the app's connection page
-        assert r.status_code == 303
-        target = urlsplit(r.headers["location"])
-        assert target.path == "/sante/consentement" and parse_qs(target.query)["next"] == ["/connections/garmin"]
-        r = await c.post("/garmin/connect", data=form, headers={"HX-Request": "true"})  # Réglages' form (htmx)
-        assert r.status_code == 204 and r.headers["HX-Redirect"] == health_consent.consent_url("/settings#garmin")
-        assert not r.content
-        garmin.start_login.assert_not_called()  # Garmin never asked, the password never used
-        health_consent.record(newcomer)
-        r = await c.post("/garmin/connect", data=form, headers={"HX-Request": "true"})
-        assert r.status_code == 200 and "Connexion à Garmin" in r.text  # unchanged once given
-        garmin.start_login.assert_awaited_once_with(newcomer.id, "me@garmin.example", "secret")
-
-
-async def test_garmin_steps_after_the_login_and_disconnect_are_not_gated(client, newcomer, no_commit, monkeypatch):
-    monkeypatch.setattr(garmin, "login_state", AsyncMock(return_value=None))
-    async with _as(client, newcomer) as c:
-        r = await c.get("/garmin/login")
-        assert r.status_code == 200 and "expiré" in r.text
-        r = await c.post("/settings/garmin/disconnect")
-        assert r.status_code == 303 and r.headers["location"] == "/settings#garmin"
-
-
-async def test_the_apps_garmin_page_asks_before_the_password(client, db_session, newcomer, no_commit):
-    login(client, newcomer)
-    r = await client.get("/connections/garmin")
-    assert r.status_code == 303 and r.headers["location"] == health_consent.consent_url("/connections/garmin")
-    page = (await client.get(r.headers["location"])).text
-    assert 'href="/settings#connections">Pas maintenant</a>' in page  # the app opens its connections there
-    health_consent.record(newcomer)
-    await db_session.flush()
-    r = await client.get("/connections/garmin")
-    assert r.status_code == 200 and 'action="/garmin/connect"' in r.text
+async def test_garmin_former_login_is_closed_with_or_without_the_consent(client, db_session, newcomer, no_commit):
+    """Its URLs go to Réglages and read nothing (no e-mail, no password, no code); the app's page says so in one
+    sentence, without asking for the consent first (no password is typed any more)."""
+    form = {"email": "me@garmin.example", "password": "secret", "code": "123456", "next": "devices"}
+    for consented in (False, True):
+        if consented:
+            health_consent.record(newcomer)
+        async with _as(client, newcomer) as c:
+            for path in ("/garmin/connect", "/garmin/mfa", "/garmin/login", "/settings/garmin/disconnect"):
+                r = await c.post(path, data=form)
+                assert r.status_code == 303 and r.headers["location"] == "/settings#garmin", path
+                r = await c.post(path, data=form, headers={"HX-Request": "true"})
+                assert r.status_code == 204 and r.headers["HX-Redirect"] == "/settings#garmin" and not r.content
+            r = await c.get("/garmin/login", headers={"HX-Request": "true"})  # a login partial left polling
+            assert r.status_code == 204 and r.headers["HX-Redirect"] == "/settings#garmin"
+        login(client, newcomer)
+        r = await client.get("/connections/garmin")
+        assert r.status_code == 200 and "La connexion Garmin n’est pas disponible pour l’instant." in r.text
+        assert 'type="password"' not in r.text and "/garmin/connect" not in r.text
+        client.cookies.clear()
 
 
 # ── the storage ───────────────────────────────────────────────────────────

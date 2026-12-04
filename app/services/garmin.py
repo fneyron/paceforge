@@ -1244,3 +1244,37 @@ async def garmin_status(db: AsyncSession, user_id: int) -> dict:
         "summary": conn.sync_summary or {},
         "per_metric": await synced_counts(db, user_id, SOURCE),
     }
+
+
+# ── the former link, closed (owner, 4 Dec. 2026: « J'accepte garmin et ferme l'ancienne ») ──────────────────────
+# The e-mail and password login above is no longer reachable (Garmin's agreement, art. 15.8): no route, no task.
+# An athlete it served keeps what it brought (same source « Garmin », continued by the official connection); the
+# place of its block says so, in one sentence, until the official connection is offered to them.
+
+CLOSED = ("L’ancienne connexion Garmin est fermée : tes données déjà reçues restent. "
+          "La connexion officielle la remplacera.")
+UNAVAILABLE = "La connexion Garmin n’est pas disponible pour l’instant."
+
+
+async def had_garmin(db: AsyncSession, user_id: int) -> bool:
+    """Whether Garmin ever brought this account something (an activity or a measurement): the former link's
+    athletes, whose rows the closing migration deleted, are known by their data."""
+    if await db.scalar(select(Activity.id).where(Activity.user_id == user_id,
+                                                 Activity.garmin_activity_id.is_not(None)).limit(1)):
+        return True
+    return bool(await db.scalar(select(HealthMetric.id).where(HealthMetric.user_id == user_id,
+                                                              HealthMetric.source == SOURCE).limit(1)))
+
+
+async def closed_notice(db: AsyncSession, user_id: int) -> str | None:
+    """The sentence in place of the Garmin block (Réglages, the connection page, the app): for an athlete Garmin
+    already brought data to, while the official connection is not offered to them and they hold none."""
+    from app.connectors import visible_to
+    from app.models.official_connection import OfficialConnection
+
+    if visible_to("garmin", user_id):
+        return None
+    if await db.scalar(select(OfficialConnection.id).where(OfficialConnection.user_id == user_id,
+                                                           OfficialConnection.provider == "garmin").limit(1)):
+        return None
+    return CLOSED if await had_garmin(db, user_id) else None

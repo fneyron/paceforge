@@ -50,8 +50,6 @@ class Settings(BaseSettings):
     SURFACE_FETCH: bool = True
     # COROS: whether syncs may run in the background (off in tests)
     COROS_SYNC: bool = True
-    # Garmin: the same for Garmin Connect
-    GARMIN_SYNC: bool = True
     # Each outdoor activity's ground altitude and its start's weather from Open-Meteo, in the syncs (off in tests)
     ACTIVITY_ENV_FETCH: bool = True
     # Bike and triathlon planning: hidden for now (code kept, routes and data untouched)

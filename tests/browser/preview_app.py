@@ -1,7 +1,7 @@
 """Synthetic dashboard for browser regressions; bind to localhost only."""
 import os
 from tempfile import TemporaryDirectory
-os.environ.update(DEBUG='false',COROS_SYNC='false',GARMIN_SYNC='false',ACTIVITY_ENV_FETCH='false')
+os.environ.update(DEBUG='false',COROS_SYNC='false',ACTIVITY_ENV_FETCH='false')
 from contextlib import asynccontextmanager
 from datetime import datetime,timezone,timedelta
 from fastapi import Depends, Request

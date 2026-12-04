@@ -18,15 +18,14 @@ celery_app = Celery(
     broker=settings.CELERY_BROKER_URL,
     backend=settings.REDIS_URL,
     include=["app.tasks.initial_sync", "app.tasks.poll_activities", "app.tasks.webhook_sync",
-             "app.tasks.coros_sync", "app.tasks.garmin_sync", "app.tasks.official_connectors"],
+             "app.tasks.coros_sync", "app.tasks.official_connectors"],
 )
 
 # ── Time limits ─────────────────────────────────────────────────────────────
 # The longest single runs, measured from the code: a first Strava import stops at the app's share of its quota
-# and returns (services.strava._note_quota), some 250 requests at most, minutes; one Garmin link, 160 calls
-# within a 10-min budget (services.garmin); one COROS link, 45 calls of 30 s at most, 23 min at worst
-# (services.coros); the hourly rounds sync every link due, one after the other. The hard limit bounds a round
-# to about five Garmin links or three slow COROS ones: what it did not reach leads the next round (oldest
+# and returns (services.strava._note_quota), some 250 requests at most, minutes; one COROS link, 45 calls of 30 s
+# at most, 23 min at worst (services.coros); the hourly rounds sync every link due, one after the other. The hard
+# limit bounds a round to about three slow COROS links: what it did not reach leads the next round (oldest
 # first), nothing runs twice. The soft limit raises SoftTimeLimitExceeded in the task first: the rounds log it
 # as a failed round, a first import counts it as a failed attempt (retried after its countdown).
 TASK_SOFT_TIME_LIMIT_S = 55 * 60
@@ -55,22 +54,18 @@ celery_app.conf.update(
             "task": "paceforge.poll_new_activities",
             "schedule": crontab(minute="7-59/10"),  # every 10 min: the webhook's fallback (tasks/poll_activities)
         },
-        # the hourly rounds, off the poll's minutes (:07, :17… :57) and half an hour apart; each link is synced
-        # every 2 h
+        # the hourly round, off the poll's minutes (:07, :17… :57); each link is synced every 2 h. The former
+        # Garmin link's round (« sync-garmin », :42) is gone: that link is closed (4 Dec. 2026)
         "sync-coros": {
             "task": "paceforge.sync_coros",
             "schedule": crontab(minute=12),
-        },
-        "sync-garmin": {
-            "task": "paceforge.sync_garmin",
-            "schedule": crontab(minute=42),
         },
     },
 )
 
 # ── Strava rounds and long syncs ────────────────────────────────────────────
 # Beat runs inside the worker (`worker --beat`, docker-compose.prod.yml): that worker must never run as two
-# replicas, or every beat entry fires twice (each athlete's poll queued twice, two Garmin or COROS rounds at once).
+# replicas, or every beat entry fires twice (each athlete's poll queued twice, two COROS rounds at once).
 # More workers can be added without --beat; beat stays in exactly one process.
 #
 # A task taken but not yet acknowledged (acks_late) is handed out again after the broker's visibility timeout.
@@ -89,8 +84,8 @@ celery_app.conf.task_queues = tuple(  # each its own binding (two on one key wou
     Queue(name, Exchange(name, type="direct"), routing_key=name) for name in ("celery", "long"))
 celery_app.conf.task_default_queue = "celery"
 celery_app.conf.task_routes = {name: {"queue": "long"} for name in (
-    "paceforge.initial_sync", "paceforge.sync_coros", "paceforge.sync_garmin",
-    "paceforge.sync_coros_user", "paceforge.sync_garmin_user", "paceforge.official_coros_sync",
+    "paceforge.initial_sync", "paceforge.sync_coros",
+    "paceforge.sync_coros_user", "paceforge.official_coros_sync",
     "paceforge.official_wahoo_sync", "paceforge.official_polar_sync", "paceforge.official_round")}
 
 # Expired Strava link attempts are purged every hour (app.tasks.oauth_cleanup)

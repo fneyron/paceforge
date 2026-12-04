@@ -5,8 +5,10 @@ export type Provider = typeof providers[number];
 export type ConnectionState = 'connected' | 'disconnected' | 'reconnect' | 'syncing' | 'attention';
 /** What a connection's screen prints under its state: the last sync, a short label when it needs a look. */
 export type ConnectionDetail = { lastSync: string | null; notice: string | null };
+/** `official`: the connections that sign in through their official flow, in the sign-in sheet; `closed`: the ones
+ * not offered (no row, no button: Garmin while its official connection is not open, its former login being closed). */
 export type Connections = { user_id: number; name: string; providers: Record<Provider, ConnectionState>;
-  details: Record<Provider, ConnectionDetail> };
+  details: Record<Provider, ConnectionDetail>; official: Provider[]; closed: Provider[] };
 /** The two actions of a connection's screen, and the link of COROS's or Strava's sign-in sheet. */
 export type ConnectionAction = { provider: Provider; kind: 'sync' | 'disconnect' | 'link' };
 export const providerNames: Record<Provider, string> = { coros: 'COROS', garmin: 'Garmin', strava: 'Strava' };
@@ -21,6 +23,12 @@ function detail(value: unknown): ConnectionDetail {
   return { lastSync, notice };
 }
 
+/** The providers a `{ garmin: true }` map names (an older server sends none). */
+function flagged(value: unknown): Provider[] {
+  const map = (value && typeof value === 'object' ? value : {}) as Record<string, unknown>;
+  return providers.filter(key => map[key] === true);
+}
+
 export function readConnections(value: unknown, url: string, nonce: string): Connections | null {
   if (!trusted(url, '/mobile/connections') || !value || typeof value !== 'object') return null;
   const data = value as Record<string, unknown>;
@@ -31,7 +39,8 @@ export function readConnections(value: unknown, url: string, nonce: string): Con
   // An older server sends no details: the screens then print the state alone.
   const details = (data.details && typeof data.details === 'object' ? data.details : {}) as Record<string, unknown>;
   return { user_id: data.user_id as number, name: data.name, providers: status,
-    details: Object.fromEntries(providers.map(key => [key, detail(details[key])])) as Record<Provider, ConnectionDetail> };
+    details: Object.fromEntries(providers.map(key => [key, detail(details[key])])) as Record<Provider, ConnectionDetail>,
+    official: flagged(data.official), closed: flagged(data.closed) };
 }
 
 /** An action's answer: its short result, and for « link » the sign-in sheet's page (PaceForge's, for that provider). */
