@@ -34,7 +34,7 @@ from tests.test_security import as_user  # noqa: F401  (a fixture)
 NOW = datetime.now(timezone.utc)
 FILES = {"LISEZMOI.txt", "compte.json", "connexions.json", "activites.json", "sante_mesures.json",
          "sante_echantillons.json", "ressenti.json", "telephone_jours.json", "parcours.json", "lactate.json",
-         "nutrition.json", "coaching.json", "coaching_seances.json"}
+         "nutrition.json", "coaching.json", "coaching_seances.json", "coaching_ajustements_ia.json"}
 
 
 async def _seed(db, user: User, tag: str, activities: int = 1) -> None:

@@ -118,6 +118,30 @@
             {% include "partials/health_erase.html" %}{% endif %}
         </div>
         {% endif %}
+        {% if plan_ai %}
+        {#- the plan adjusted by an AI (services/plan_ai): the athlete's explicit consent, off by default; one tap
+            either way. Shown only while the feature is on and offered to this account. -#}
+        <div class="pf-consent-set" id="plan-ia">
+            <p class="text-sm font-semibold">{{ plan_ai.title }}</p>
+            {% if plan_ai_ok is defined and plan_ai_ok %}<p class="pf-note" role="status">{{ plan_ai_ok }}</p>{% endif %}
+            <p class="text-sm text-gray-500" id="plan-ia-text">{{ plan_ai.text }} <a class="pf-link" href="/privacy#ia">Détails</a></p>
+            {% if plan_ai.blocked %}
+            <p class="text-sm">{{ plan_ai.blocked }}</p>
+            {% elif plan_ai.on %}
+            <p class="text-sm">{{ plan_ai.since }}</p>
+            <form method="post" action="/settings/plan-ai">
+                <input type="hidden" name="value" value="off">
+                <button type="submit" class="pf-btn pf-btn-secondary" aria-describedby="plan-ia-text">Désactiver l’ajustement par une IA</button>
+            </form>
+            {% else %}
+            <p class="text-sm">{{ plan_ai.off_text }}</p>
+            <form method="post" action="/settings/plan-ai">
+                <input type="hidden" name="value" value="on">
+                <button type="submit" class="pf-btn pf-btn-primary" aria-describedby="plan-ia-text">Activer l’ajustement par une IA</button>
+            </form>
+            {% endif %}
+        </div>
+        {% endif %}
         <p><a class="pf-link" href="/mobile/devices">Téléphones associés et imports de santé ›</a></p>
         <p class="pf-set-legal"><a class="pf-link" href="/privacy">Confidentialité</a><a class="pf-link" href="/cgu">CGU</a><a class="pf-link" href="/mentions-legales">Mentions légales</a></p>
         {# a browser saves the ZIP; the phone app's web view has no downloads: it says where #}

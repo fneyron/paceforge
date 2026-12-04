@@ -85,6 +85,10 @@ async def _settings_context(request: Request, user: User, db: AsyncSession, **fl
     flags.setdefault("api_tokens", await _api_rows(db, user))
     flags.setdefault("api_max", api_tokens.MAX_ACTIVE)
     flags.setdefault("csrf_token", csrf(request))
+    # the plan adjusted by an AI (services/plan_ai): the switch, only while the feature is on and offered to the account
+    from app.services import plan_ai
+
+    flags.setdefault("plan_ai", await plan_ai.offer(db, user))
     return {"request": request, "user": user, "activity_count": total, **flags}
 
 
@@ -121,6 +125,7 @@ async def settings_page(
         strava_ok=request.session.pop("strava_ok", None),
         strava_error=request.session.pop("strava_error", None),
         health_ok=request.session.pop("health_ok", None),
+        plan_ai_ok=request.session.pop("plan_ai_ok", None),
         # Accès API: the key made just before, shown on this page only (api_tokens.take_flash), and its messages
         api_new=api_tokens.take_flash(request.session),
         api_ok=request.session.pop("api_ok", None),
@@ -389,6 +394,32 @@ async def withdraw_health_consent(
     logger.warning("User %d %s the health data consent: health data erased", user_id,
                    "withdrew" if had_consented else "refused")
     return RedirectResponse(url="/settings#donnees", status_code=303)
+
+
+@router.post("/settings/plan-ai")
+async def plan_ai_switch(
+    request: Request,
+    value: str = Form(default=""),
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """« Ajustement automatique du plan par une IA »: the athlete's explicit consent, off by default (GDPR art. 9.2.a).
+    On: recorded with its date; off: withdrawn at once, in one tap. 404 while the feature is off or not offered."""
+    from app import features
+    from app.services import coaching as co
+    from app.services import plan_ai
+
+    if not features.plan_ai_for(user):
+        return HTMLResponse("", status_code=404)
+    try:
+        await plan_ai.set_consent(db, user, value == "on")
+        request.session["plan_ai_ok"] = ("Ajustement par une IA activé." if value == "on" else
+                                         "Ajustement par une IA désactivé : plus rien n’est envoyé.")
+    except co.Invalid as e:
+        request.session["plan_ai_ok"] = str(e)
+    await db.commit()
+    logger.info("User %d turned the plan's AI adjustment %s", user.id, "on" if user.plan_ai_consent_at else "off")
+    return RedirectResponse(url="/settings#plan-ia", status_code=303)
 
 
 @router.get("/settings/export")

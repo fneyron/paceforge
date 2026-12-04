@@ -27,7 +27,7 @@ import logging
 import uuid
 from datetime import date, datetime, time, timedelta, timezone
 
-from sqlalchemy import exists, func, or_, select
+from sqlalchemy import exists, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app import features
@@ -74,8 +74,9 @@ UNDO = "Annuler cet ajustement"
 WHEN = "Ajusté automatiquement le {day}"
 LABELS = {"day": "Jour", "minutes": "Durée", "kind": "Type", "reps": "Répétitions", "pace": "Allure",
           "hr": "Cardio", "status": "Séance"}
-UNDO_GONE = "Cette séance a changé depuis : rien à annuler."
-UNDO_PAST = "Cette séance est passée : rien à annuler."
+UNDO_GONE = "Cette séance a changé depuis\u00a0: rien à annuler."
+UNDO_PAST = "Cette séance est passée\u00a0: rien à annuler."
+UNDONE = "Ajustement annulé\u00a0: ta séance est revenue comme avant."
 
 
 # ── who has it ──────────────────────────────────────────────────────────────
@@ -126,6 +127,8 @@ async def set_consent(db: AsyncSession, user: User, on: bool, now: datetime | No
             user.plan_ai_consent_at = now
         return
     user.plan_ai_consent_at = None
+    # the answers kept for the cost's audit go (their reasons may speak of recovery); the tokens stay
+    await db.execute(update(PlanAiCall).where(PlanAiCall.user_id == user.id).values(proposal=None))
     plan = await co.get_plan(db, user.id)
     if plan is not None and plan.ai_state:
         plan.ai_state = {k: v for k, v in plan.ai_state.items() if k == "undone"} or None
@@ -311,8 +314,9 @@ async def _recovery(db: AsyncSession, user: User, state: co.State) -> list[dict]
     """Santé's index of each of the last RECOVERY_DAYS mornings and what lowered it (sante_score's reasons: VFC,
     FC de nuit, respiration, sommeil court, signe de maladie), as Santé computes it; None when it cannot be read."""
     try:
-        import anyio
         from functools import partial
+
+        import anyio
 
         from app.services import sante
 
@@ -348,7 +352,6 @@ async def dossier(db: AsyncSession, state: co.State, user: User) -> tuple[rules.
     reference = None
     try:
         from app.services import heart_rate_reference
-
         from app.services import sante_training as st
 
         sessions = [s for s in await st.load_sessions(db, user.id, today, zone=c.zone) if s.id not in garmin_ids]
