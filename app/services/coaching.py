@@ -436,6 +436,9 @@ def fixed_state(fixed: cp.Fixed | None, plan: CoachingPlan | None = None) -> dic
     out = {} if fixed is None else {"day": fixed.day, "minutes": fixed.minutes, "name": fixed.name}
     if declined:
         out["declined"] = declined
+    off = (plan.fixed or {}).get("off") if plan is not None else None
+    if off:
+        out["off"] = off  # the days the athlete is not available (`set_off`): they outlive a fixed session's change
     return out or None
 
 
@@ -448,6 +451,38 @@ def declined_days(plan: CoachingPlan) -> list[int]:
         if isinstance(value, int) and 0 <= value <= 6:
             out.add(value)
     return sorted(out)
+
+
+# « Je ne suis pas disponible ce jour » (the calendar's day detail, docs/coaching.md › « Les écrans »): the dates the
+# athlete said they cannot run, kept with the plan (coaching_plans.fixed, under « off », beside the weekdays the plan
+# never sets a fixed session on: both are the athlete's own constraints on days). The plan moves that day's session
+# as it moves the session of a full agenda day (coaching_agenda.avoid, or the agenda's « away » days); a date behind
+# is dropped the next time one is set.
+OFF_MAX = 60  # choix pratique: dates kept at most
+
+
+def off_days(plan: CoachingPlan) -> frozenset[date]:
+    """The days the athlete said they are not available."""
+    out = set()
+    for value in (plan.fixed or {}).get("off") or []:
+        try:
+            out.add(date.fromisoformat(str(value)))
+        except ValueError:
+            continue
+    return frozenset(out)
+
+
+def set_off(plan: CoachingPlan, day: date, off: bool, today: date) -> None:
+    """`day` marked unavailable (`off`) or available again. Only a day after today: today's session is never sent to
+    another day (coaching_slots.place) — « Déplacer » moves it by hand."""
+    if day <= today:
+        raise Invalid("Choisis un jour à venir : la séance du jour se déplace avec « Déplacer ».")
+    kept = {d for d in off_days(plan) if d >= today}
+    kept = kept | {day} if off else kept - {day}
+    if len(kept) > OFF_MAX:
+        raise Invalid("Trop de jours indisponibles : retire-en avant d’en ajouter.")
+    rest = {k: v for k, v in (plan.fixed or {}).items() if k != "off"}
+    plan.fixed = {**rest, "off": sorted(d.isoformat() for d in kept)} if kept else (rest or None)
 
 
 def decline(plan: CoachingPlan, day: int) -> None:
@@ -810,10 +845,16 @@ async def sync(db: AsyncSession, plan: CoachingPlan, user: User, now: datetime |
 
     def changed(row: CoachingSession) -> None:
         touch(row, c.now)
+    off = frozenset(d for d in off_days(plan) if d > c.today)  # « Je ne suis pas disponible ce jour »
     if agenda is not None:
+        if off:  # a day the athlete said they are not available: as an « away » day of their calendar
+            agenda = cs.Agenda(agenda.busy, agenda.away | off, agenda.until)
         ag.place(rows, agenda, plan, c.today, local.hour * 60 + local.minute, usual, movable, changed)
-    elif not has_address:
-        ag.unplace(rows, c.today, movable, changed)
+    else:
+        if not has_address:
+            ag.unplace(rows, c.today, movable, changed, off)
+        if off:
+            ag.avoid(rows, off, plan, c.today, movable, changed)
     rows = sorted(rows, key=lambda r: (r.day, r.id or 0))
     match(rows, runs, c.today)  # a session made just now for today takes today's run at once
     await db.flush()

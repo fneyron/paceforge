@@ -374,9 +374,9 @@ def place(rows: list[CoachingSession], agenda: cs.Agenda, plan: CoachingPlan, to
     return changed
 
 
-def unplace(rows: list[CoachingSession], today: date, movable, touch) -> bool:
+def unplace(rows: list[CoachingSession], today: date, movable, touch, off: frozenset = frozenset()) -> bool:
     """No address any more: the times go, and a session the calendar had sent to another day goes back to the
-    plan's day when it is still free."""
+    plan's day when it is still free (never to a day the athlete said they are not available, `off`)."""
     changed = False
     taken = {r.day for r in rows if r.status != "cancelled"}
     for row in rows:
@@ -388,12 +388,37 @@ def unplace(rows: list[CoachingSession], today: date, movable, touch) -> bool:
             if had_time:
                 touch(row)
         if (row.auto_day is not None and row.auto_day != row.day and row.auto_day >= today and movable(row)
-                and row.auto_day not in taken):
+                and row.auto_day not in taken and row.auto_day not in off):
             taken.discard(row.day)
             row.day = row.auto_day
             taken.add(row.day)
             touch(row)
             changed = True
+    return changed
+
+
+def avoid(rows: list[CoachingSession], off: frozenset, plan: CoachingPlan, today: date, movable, touch) -> bool:
+    """No calendar read: the days the athlete said they are not available (coaching.off_days) move their session
+    as a full agenda day does (coaching_slots.place: another free day of the same week, never two hard days in a
+    row, only a generated session nobody touched), with no time of day; a session no other day takes stays,
+    flagged as a full day's. True when a row changed."""
+    live = [r for r in rows if r.status != "cancelled" and r.day >= today and not cp.is_fixed(r.structure)]
+    items = {id(r): _item(r, today, movable) for r in live}
+    for item in items.values():
+        item.start, item.chosen = None, False  # no calendar: no time of day is given
+    placed = cs.place(list(items.values()), cs.Agenda({}, frozenset(off), None), plan.weekdays, cs.MOMENTS, today)
+    changed = False
+    for row in live:
+        got = placed.get(id(row))
+        if got is None:
+            continue
+        if row.day != got.day:
+            row.day = got.day
+            touch(row)
+            changed = True
+        flag = cs.FULL if got.flag == cs.FULL and row.day in off else None
+        if row.slot_flag != flag and (flag or row.slot_min is None):
+            row.slot_flag, changed = flag, True
     return changed
 
 

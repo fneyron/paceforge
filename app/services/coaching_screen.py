@@ -1,0 +1,787 @@
+"""Coaching: the calendar the page draws (docs/coaching.md › « Les écrans »), from a plan in sync (coaching.State).
+
+Owner, 2–4 Dec 2026: « C'est pas utilisable pour un humain on ne comprend pas ce qu'on doit faire », « Le mieux est
+d'avoir un calendrier peut être global par mois où on affiche les séances prévues, les effectuées avec un graph de la
+séance dans chaque case », « ou par semaine sinon selon ce qui est le mieux en terme d'ux ». The rule since: every
+element says what it is and what to do, in the fewest words that still do that — no bare icon, no unlabeled number,
+no state word that needs explaining.
+
+What this module gives the template (`page`):
+- `head`: « J‑176 · MaaXi 26 · 12h49 » (coaching_view.header);
+- `strip`: the plan at a glance — one bar per week as tall as its planned time, the current week and the tallest
+  labelled with their hours, the phases present under it as a legend with their spans, and one sentence on how the
+  volume evolves, generated from the plan (`volume_line`: its real reason when it stops rising);
+- `week` and `month`: the same days twice — the week shown (seven days, each with its sessions in full: what is
+  planned with its targets, what was done) and the month shown (Monday-to-Sunday rows, each week's « Base · 3h59 /
+  8h15 » and the one sentence of an automatic change). The page shows one of them (CSS: the month on wide screens,
+  the week on phones, the athlete's choice remembered on the device);
+- `detail`: the day chosen — « Prévu » (one line per block with its concrete targets), « Fait » (the real run, its
+  laps drawn, the comparison in one sentence, what the plan changed by itself), « Ressenti » (five labelled
+  levels), the actions as words, and « Je ne suis pas disponible ce jour ».
+Every string is made here. A follower (the person who follows the plan) reads the same calendar without the
+heart-rate targets, the health words, the agenda's reasons, the ressenti's buttons or the readings' corrections.
+"""
+import calendar as _cal
+from datetime import date, timedelta
+
+from app.services import activity_laps
+from app.services import coaching as co
+from app.services import coaching_pace as pace
+from app.services import coaching_plan as cp
+from app.services import coaching_runs as runs_
+from app.services import coaching_view as cv
+from app.services import race_prep as rp
+from app.services import viz
+from app.services.viz import JOURS, JOURS_L, MOIS, MOIS_L, NBSP, NNBSP, hm, hm_long
+
+VUES = ("semaine", "mois")
+GRAPH_W, GRAPH_H = 100, 24  # a mini-graph's viewBox (stretched to its cell: preserveAspectRatio none)
+GRAPH_GAP = 1.6
+STRIP_WEEKS = 30  # the strip: 30 weeks at most (its bars stay a finger wide at 320 px)
+SAME = 0.05  # choix pratique: a run within 5 % of the planned time is « la durée prévue », said as such
+PHASE_CLASS = {"base": "base", "progression": "base", "entretien": "base", "specifique": "specifique",
+               "affutage": "affutage"}
+PHASE_WORD = {"base": "Base", "progression": "Progression", "entretien": "Entretien", "specifique": "Spécifique",
+              "affutage": "Affûtage"}
+KIND_WORD = {cp.FOOTING: "Footing", cp.LONG: "Sortie longue", cp.QUALITY: "Séance", cp.HILLS: "Côtes",
+             cp.RECUP: "Récup", cp.RACE: "Course"}
+STEP_WORD = {"echauffement": "Échauffement", "retour": "Retour au calme"}
+WARM_FEEL = "Très facile, pour te chauffer."
+REST_WORD = "Repos"
+OFF_WORD = "Indispo"
+OFF_ACTION = "Je ne suis pas disponible ce jour"
+ON_ACTION = "Finalement, je suis disponible"
+EXTRA_WORD = "Hors plan"
+RESSENTI_WHY = "Ton ressenti ajuste les semaines suivantes."
+FIXED_LINE = "Son contenu est le tien"
+SHORT_HR = "cardio : trop court, à la sensation"
+
+
+# ── small words ─────────────────────────────────────────────────────────────
+
+def short(minutes: float) -> str:
+    """A cell's duration, short: « 55′ », « 1h35 », « 2h »."""
+    return cv.tile_label(minutes)
+
+
+def span(first: date, last: date) -> str:
+    """« 8 déc. – 15 févr. »."""
+    return f"{first.day}{NBSP}{MOIS[first.month - 1]} – {last.day}{NBSP}{MOIS[last.month - 1]}"
+
+
+def day_long(day: date) -> str:
+    """« mercredi 2 décembre »."""
+    return f"{JOURS_L[day.weekday()]} {day.day} {MOIS_L[day.month - 1]}"
+
+
+def day_title(day: date, today: date) -> str:
+    """The detail's heading: « Aujourd’hui · mercredi 2 décembre », else « Mercredi 2 décembre »."""
+    text = day_long(day)
+    if day == today:
+        return f"Aujourd’hui · {text}"
+    if day == today + timedelta(days=1):
+        return f"Demain · {text}"
+    if day == today - timedelta(days=1):
+        return f"Hier · {text}"
+    return text[:1].upper() + text[1:]
+
+
+def month_title(first: date) -> str:
+    return f"{MOIS_L[first.month - 1].capitalize()} {first.year}"
+
+
+def week_title(monday: date) -> str:
+    """« Semaine du 30 nov. au 6 déc. »."""
+    sunday = monday + timedelta(days=6)
+    return f"Semaine du {monday.day}{NBSP}{MOIS[monday.month - 1]} au {sunday.day}{NBSP}{MOIS[sunday.month - 1]}"
+
+
+def first_of(day: date) -> date:
+    return day.replace(day=1)
+
+
+def add_months(first: date, k: int) -> date:
+    y, m = divmod(first.month - 1 + k, 12)
+    return date(first.year + y, m + 1, 1)
+
+
+def month_days(first: date) -> list[date]:
+    """The Mondays-to-Sundays that cover the month (its first and last weeks complete)."""
+    last = first.replace(day=_cal.monthrange(first.year, first.month)[1])
+    start, end = cp.monday_of(first), cp.monday_of(last) + timedelta(days=6)
+    return [start + timedelta(days=i) for i in range((end - start).days + 1)]
+
+
+def pace_of(speed: float | None) -> str | None:
+    """« 5:42 /km » from a speed in m/s."""
+    if not speed or speed <= 0:
+        return None
+    s = int(round(1000 / speed))
+    return f"{s // 60}:{s % 60:02d}{NNBSP}/km"
+
+
+# ── the mini-graphs: a session's structure planned, a run's laps done ──────
+
+def planned_graph(structure: dict | None) -> dict | None:
+    """The session's structure (viz.intensity_profile: warm-up, efforts, recoveries, cool-down), on the cells'
+    scale: {blocks: [{x, y, w, h, level}]} in a GRAPH_W × GRAPH_H box."""
+    profile = viz.intensity_profile(structure)
+    if profile is None:
+        return None
+    sx, sy = GRAPH_W / profile["W"], GRAPH_H / profile["H"]
+    return {"blocks": [{"x": round(b["x"] * sx, 2), "y": round(b["y"] * sy, 2), "w": round(max(b["w"] * sx, 0.8), 2),
+                        "h": round(b["h"] * sy, 2), "level": b["level"]} for b in profile["blocks"]],
+            "aria": profile["aria"]}
+
+
+def laps_graph(laps) -> dict | None:
+    """A run as its laps drew it (activity_laps: one bar per lap, its width its time, its height its pace above a
+    floor taken from the run itself; the efforts marked) on the cells' scale; None under two laps with a pace —
+    the cell then draws a plain block."""
+    rows = []
+    for lap in laps if isinstance(laps, list) else []:
+        lap = lap if isinstance(lap, dict) else {}
+        t, d = activity_laps._n(lap.get("moving_time")), activity_laps._n(lap.get("distance"))
+        rows.append((t, d / t if t and d else 0.0))
+    drawn = [(t, v) for t, v in rows if t and v]
+    if len(drawn) < 2:
+        return None
+    vmax, vmin = max(v for _, v in drawn), min(v for _, v in drawn)
+    floor = min(vmin * activity_laps.FLOOR_SLOW, vmax * activity_laps.FLOOR_FAST)
+    total = sum(t for t, _ in drawn)
+    mean = sum(t * v for t, v in drawn) / total
+    gap = min(GRAPH_GAP, GRAPH_W * 0.3 / len(drawn))
+    room = GRAPH_W - gap * (len(drawn) - 1)
+    x, blocks = 0.0, []
+    for t, v in drawn:
+        w = room * t / total
+        h = round(max(2.0, GRAPH_H * (v - floor) / max(vmax - floor, 1e-9)), 2)
+        blocks.append({"x": round(x, 2), "y": round(GRAPH_H - h, 2), "w": round(max(w, 0.8), 2), "h": h,
+                       "effort": v >= mean * activity_laps.EFFORT})
+        x += w + gap
+    return {"blocks": blocks}
+
+
+def block_graph() -> dict:
+    """A run without laps: one plain block (nothing is invented of its structure)."""
+    return {"blocks": [{"x": 0, "y": GRAPH_H * 0.45, "w": GRAPH_W, "h": GRAPH_H * 0.55, "effort": False}],
+            "plain": True}
+
+
+# ── « Prévu »: one line per block, with its concrete targets ────────────────
+
+def _hr_level(level: int, reference: float | None, fast_bloc: bool = False) -> str | None:
+    """A level's heart-rate range in bpm (the app's zones; « vite » efforts of 3 min or more: 90–95 % of the
+    maximum), None without a known maximum."""
+    if not reference:
+        return None
+    if fast_bloc:
+        lo, hi = (int(-(-reference * p // 100)) for p in cp.HR_FAST)
+        return f"{lo}–{hi}{NNBSP}bpm"
+    rows, zones = cv.hr_rows(reference), cp.HR_ZONES.get(level)
+    if not rows or not zones:
+        return None
+    return f"{rows[zones[0] - 1]['low']}–{rows[zones[1] - 1]['high']}{NNBSP}bpm"
+
+
+def _easy_pace(critical, climb: bool) -> str | None:
+    if critical is None or climb:
+        return None
+    return f"pas plus vite que {cv.pace_label(pace.easy_cap(critical))}{NNBSP}/km"
+
+
+def plan_lines(row, *, critical=None, reference=None, goal: cp.Goal | None = None) -> dict:
+    """« Prévu » as a small table: {lines: [{what, dur, targets: [str]}], total, distance, feel, fixed}.
+    Each line one block of the session — « Échauffement · 15 min · pas plus vite que 5:40 /km · 120–150 bpm »,
+    « 6 × 3 min · 4:05–4:15 /km · 171–181 bpm en fin d'effort », « Récupération · 2 min trot », « Retour au calme ·
+    10 min » —; every number labelled; the feel only when no number exists. The paces from the athlete's critical
+    speed (coaching_pace), never on a climb (« à l'effort »); the heart rate from their maximum (None: a follower's
+    page, or no known maximum). `distance`: the time at the target paces, when every block has one (on the flat)."""
+    structure = row.structure or {}
+    kind, minutes = row.kind, row.minutes
+    if cp.is_fixed(structure) or cp.is_declared(structure):
+        return {"lines": [{"what": cp.title(kind, structure), "dur": hm(minutes),
+                           "targets": [FIXED_LINE + (f" · {structure['note']}" if structure.get("note") else "")]}],
+                "total": hm(minutes), "distance": None, "feel": None, "fixed": True}
+    climb = cv.climb_of(row)
+    lines: list[dict] = []
+    km, timed = 0.0, True
+    if kind == cp.RACE:
+        targets = []
+        t = cv.target(kind, structure, critical=critical, goal=goal)
+        for v in (t or {}).get("vals", []):
+            targets.append(f"allure {v['value']}{NNBSP}/km")
+        time = cv.goal_time(goal) if goal is not None else None
+        if time:
+            targets.insert(0, f"{time['word'].lower()} {time['label']}")
+        return {"lines": [{"what": goal.name if goal and goal.name else "Course", "dur": "", "targets": targets}],
+                "total": time["label"] if time else "", "distance": None, "feel": None if targets else
+                cv.feel(kind, structure), "fixed": False}
+    for step in structure.get("steps") or []:
+        t = step.get("t")
+        level = int(step.get("level") or 2)
+        if t == "bloc":
+            reps, effort, recov = int(step.get("reps") or 0), float(step.get("effort") or 0), float(step.get("recup") or 0)
+            targets = []
+            fast = level >= 4
+            seconds = None
+            if kind == cp.HILLS:
+                targets.append("en côte, à l’effort")
+            elif critical is not None and level >= 3:
+                lo, hi = pace.vo2max(critical) if fast else pace.threshold(critical)
+                targets.append(f"{cv.pace_range(lo, hi)}{NNBSP}/km")
+                seconds = (lo + hi) / 2
+            if effort < cp.LAG_MIN:
+                targets.append(SHORT_HR)
+            else:
+                hr = _hr_level(3, reference) if level == 3 else _hr_level(4, reference, fast_bloc=True)
+                if hr:
+                    targets.append(f"{hr} en fin d’effort" if fast else hr)
+            lines.append({"what": f"{reps} × {viz.num(effort)}{NBSP}min", "dur": "", "targets": targets,
+                          "effort": True})
+            if seconds:
+                km += reps * effort * 60 / seconds
+            else:
+                timed = False
+            if reps > 1 and recov > 0:
+                way = "en descente" if kind == cp.HILLS else "trot"
+                lines.append({"what": "Récupération", "dur": f"{viz.num(recov)}{NBSP}min", "targets": [way]})
+                easy_s = pace.easy_cap(critical) + 60 if critical is not None else None  # (H) a trot: a minute slower
+                if easy_s:
+                    km += (reps - 1) * recov * 60 / easy_s
+        elif step.get("min"):
+            m = float(step["min"])
+            word = STEP_WORD.get(t) or KIND_WORD.get(kind, "Footing")
+            targets = []
+            easy = _easy_pace(critical, bool(climb)) if level <= 2 else None
+            if easy:
+                targets.append(easy)
+            elif climb and kind == cp.LONG:
+                targets.append(f"à l’effort, vise {viz.dplus(climb)}")
+            hr = _hr_level(min(level, 3), reference)
+            if hr:
+                targets.append(hr)
+            if not targets:
+                targets.append(WARM_FEEL if t == "echauffement" else cv.feel(kind, structure))
+            lines.append({"what": word, "dur": hm(m), "targets": targets})
+            if easy:
+                km += m * 60 / pace.easy_cap(critical)
+            else:
+                timed = False
+    distance = f"≈{NNBSP}{viz.fr_num(km, 1)}{NNBSP}km" if timed and km > 0 and critical is not None else None
+    return {"lines": lines, "total": hm(minutes), "distance": distance, "feel": None, "fixed": False}
+
+
+# ── the strip: the plan at a glance ─────────────────────────────────────────
+
+def _planned_by_week(state: co.State) -> dict[date, int]:
+    out: dict[date, int] = {}
+    for r in state.rows:
+        if r.status != co.CANCELLED and r.kind != cp.RACE:
+            out[cp.monday_of(r.day)] = out.get(cp.monday_of(r.day), 0) + r.minutes
+    return out
+
+
+def _phase(monday: date, state: co.State) -> str:
+    if monday < state.plan.start_monday:
+        return ""
+    key = cp.phase_of(monday, state.inputs)
+    return "" if key == "apres" else key
+
+
+def volume_line(state: co.State) -> str | None:
+    """How the volume evolves, from the plan itself: « De 3h00 à 8h15 par semaine ; une semaine plus légère sur
+    quatre. », and — when it stops rising before the taper — why, in plain words: the ceiling for the race, else the
+    running days and the long run's cap that hold the week (« Plafonné à 8h35 : trois jours de course, sortie
+    longue de 3h30 au plus. »). None without two weeks to compare."""
+    planned = _planned_by_week(state)
+    weeks = sorted(m for m in planned if m >= state.plan.start_monday and _phase(m, state) not in ("affutage", "")
+                   and planned[m] > 0)
+    if len(weeks) < 2:
+        return None
+    gen = {w.monday: w for w in state.weeks}
+    light = {m for m in weeks if gen.get(m) is not None and gen[m].light}
+    loading = [m for m in weeks if m not in light]
+    lo, hi = planned[weeks[0]], max(planned[m] for m in weeks)
+    hold = cp.rule_set(state.inputs) == cp.HOLD
+    if hold or hi - lo < cp.STEP:
+        text = f"{hm(hi)} par semaine, le même volume chaque semaine."
+        return rp.fr(text) or text
+    text = f"De {hm(lo)} à {hm(hi)} par semaine"
+    if light:
+        text += " ; une semaine plus légère sur quatre"
+    text += "."
+    top = [m for m in loading if planned[m] >= hi - cp.STEP]
+    if len(top) >= 3:  # it stops rising: why
+        ceiling = cp.ceiling_of(state.inputs, state.inputs.base)
+        days = len(cp.days_used(state.inputs))
+        cap = cp.long_cap_of(state.inputs)
+        if hi >= ceiling - cp.STEP:
+            race = state.goal
+            if race.race_day is not None and race.race_minutes:
+                why = f"le plafond pour une course de {hm(race.race_minutes)}"
+            else:
+                why = "le plafond sans course, une fois et demie ton volume de départ"
+        else:
+            longest = max((s.minutes for m in top if m in gen for s in gen[m].sessions if s.kind == cp.LONG),
+                          default=0)
+            words = {2: "deux", 3: "trois", 4: "quatre", 5: "cinq", 6: "six", 7: "sept"}
+            if longest and longest >= cap:
+                why = f"{words.get(days, str(days))} jours de course, sortie longue de {hm(cap)} au plus"
+            else:
+                why = (f"{words.get(days, str(days))} jours de course, aucune séance plus de 10 % au-dessus de ta "
+                       f"plus longue sortie du mois")
+        text += f" Plafonné à {hm(hi)} : {why}."
+    return rp.fr(text) or text
+
+
+def strip(state: co.State, shown: set[date]) -> dict | None:
+    """Every week of the plan a bar as tall as its planned time (against the plan's biggest week), coloured by its
+    phase; the current week marked « cette semaine »; the tallest and the current one labelled with their hours;
+    the race's week; under it the legend of the phases present, each with its span; `shown`: the Mondays the
+    calendar shows (their bars marked). Each bar is the address of its week."""
+    first, last = cv.bounds(state)
+    last = max([last] + [w.monday for w in state.weeks])
+    m0 = cp.monday_of(state.clock.today)
+    n = (last - first).days // 7 + 1
+    if n > STRIP_WEEKS:
+        first = min(m0, last - timedelta(weeks=STRIP_WEEKS - 1))
+        n = (last - first).days // 7 + 1
+        if n > STRIP_WEEKS:
+            last, n = first + timedelta(weeks=STRIP_WEEKS - 1), STRIP_WEEKS
+    mondays = [first + timedelta(weeks=i) for i in range(n)]
+    planned = _planned_by_week(state)
+    if not any(planned.get(m) for m in mondays):
+        return None
+    peak = max(planned.get(m, 0) for m in mondays)
+    tallest = next(m for m in mondays if planned.get(m, 0) == peak)
+    race_day = state.goal.race_day
+    race_week = cp.monday_of(race_day) if race_day else None
+    bars, spans = [], []
+    for m in mondays:
+        key = "course" if m == race_week else _phase(m, state)
+        cls = "race" if key == "course" else PHASE_CLASS.get(key, "none")
+        minutes = planned.get(m, 0)
+        word = "Course" if key == "course" else PHASE_WORD.get(key, "")
+        label = hm(minutes) if minutes and (m == tallest or m == m0) else None
+        said = [cv.week_label(m), f"{hm_long(minutes)} prévues" if minutes else "rien de prévu"] + ([word] if word else [])
+        bars.append({"monday": m.isoformat(), "cls": cls, "h": 100 if m == race_week else
+                     (round(12 + 88 * minutes / peak) if minutes else 4), "current": m == m0, "shown": m in shown,
+                     "label": label, "aria": ("Cette semaine, " if m == m0 else "") + ", ".join(said)})
+        if word:
+            if spans and spans[-1]["word"] == word:
+                spans[-1]["last"] = m + timedelta(days=6)
+            else:
+                spans.append({"word": word, "cls": cls, "first": m, "last": m + timedelta(days=6)})
+    if race_day is not None:
+        for s in spans:
+            if s["cls"] == "race":
+                s["first"] = s["last"] = race_day
+    legend = []
+    for s in spans:  # one entry per phase (a phase back after another keeps its first span's start)
+        same = next((x for x in legend if x["word"] == s["word"]), None)
+        if same is None:
+            legend.append(dict(s))
+        else:
+            same["last"] = s["last"]
+    for s in legend:
+        s["span"] = (f"{s['first'].day}{NBSP}{MOIS[s['first'].month - 1]}" if s["first"] == s["last"]
+                     else span(s["first"], s["last"]))
+    return {"bars": bars, "legend": [{"word": s["word"], "cls": s["cls"], "span": s["span"]} for s in legend],
+            "sentence": volume_line(state),
+            "aria": f"Le plan, {n} semaine{'s' if n > 1 else ''} : touche une semaine pour l’ouvrir"}
+
+
+# ── the days ────────────────────────────────────────────────────────────────
+
+class Ctx:
+    """What every cell and the detail read once per page."""
+
+    def __init__(self, state: co.State, *, coach: bool, critical, reference, laps: dict, moving=None,
+                 names: dict | None = None):
+        self.state, self.coach, self.critical, self.reference, self.laps = state, coach, critical, reference, laps
+        self.names = names or {}
+        self.today = state.clock.today
+        self.live = [r for r in state.rows if r.status != co.CANCELLED]
+        self.by_day: dict[date, list] = {}
+        for r in self.live:
+            self.by_day.setdefault(r.day, []).append(r)
+        self.away: dict[date, list] = {}  # the sessions sent elsewhere from that day (its plan's day)
+        for r in self.live:
+            if r.status == co.PLANNED and r.auto_day is not None and r.auto_day != r.day and r.kind != cp.RACE \
+                    and not r.pinned and r.origin == "auto":
+                self.away.setdefault(r.auto_day, []).append(r)
+        self.extras: dict[date, list] = {}
+        for run in co.hors_plan(state.runs, state.rows):
+            self.extras.setdefault(run.day, []).append(run)
+        self.runs = {run.id: run for run in state.runs}
+        self.off = co.off_days(state.plan)
+        self.agenda_away = state.agenda.away if state.agenda is not None else frozenset()
+        self.first, self.last = cv.bounds(state)
+        self.plan_from = min([state.plan.start_monday] + [r.day for r in self.live])
+        self.plan_to = max([self.first] + [r.day for r in self.live]) if self.live else self.first
+        self.moving = moving
+        self.hard = cv.hard_days(self.live, moving) if moving is not None else frozenset()
+        self.free = frozenset(self.extras)
+        self.waiting = set() if coach else {r.id for r in co.awaiting_debrief(self.live, self.today)}
+
+
+def _run_dur(run) -> int:
+    return int(round(run.minutes))
+
+
+def _session_item(r, ctx: Ctx, *, full: bool, shown: list[date]) -> dict:
+    """A session in its cell: its kind in a word, its duration, its mini-graph; once done, what was run (and the
+    planned time beside it when they differ); missed: « pas faite »."""
+    run = ctx.runs.get(r.activity_id) if r.activity_id else None
+    word = cv.short_title(r.kind, r.structure) if r.kind != cp.QUALITY or cp.is_fixed(r.structure) else (
+        cp.title(r.kind, r.structure) if cp.is_declared(r.structure) else KIND_WORD.get(r.kind, "Séance"))
+    status = r.status
+    item = {"type": "session", "id": r.id, "cls": cv.KIND_CLASS.get(r.kind, "easy"), "status": status,
+            "word": word, "race": r.kind == cp.RACE, "graph": None, "dur": "", "planned": None, "note": None}
+    if status == co.DONE:
+        did = run.minutes if run is not None else (r.done_minutes or r.minutes)
+        item["dur"] = short(did)
+        if abs(did - r.minutes) > max(SAME * r.minutes, 2) and r.kind != cp.RACE:
+            item["planned"] = f"prévu {short(r.minutes)}"
+        laps = ctx.laps.get(run.id) if run is not None else None
+        item["graph"] = (laps_graph(laps) if run is not None else None) or block_graph()
+        item["note"] = "fait"
+    else:
+        item["dur"] = "" if r.kind == cp.RACE else short(r.minutes)
+        item["graph"] = None if r.kind == cp.RACE else planned_graph(r.structure)
+        if status == co.MISSED:
+            item["note"] = "pas faite"
+    if r.kind == cp.RACE:
+        t = cv.goal_time(ctx.state.goal, ctx.coach)
+        item["dur"] = t["label"] if t and status != co.DONE else item["dur"]
+    if full and status in (co.PLANNED, co.MISSED):  # the week view's card: the targets visible without opening
+        item["lines"] = plan_lines(r, critical=ctx.critical, reference=None if ctx.coach else ctx.reference,
+                                   goal=ctx.state.goal)
+    if ctx.moving is None and co.movable(r, ctx.today):
+        hand = cv.drops(r, shown, ctx.live, ctx.today, ctx.free)
+        item["hand"] = hand if hand["to"] else None
+    return item
+
+
+def _said(r, ctx: Ctx) -> str:
+    """What a screen reader says of a session in its cell: « séance fixe faite, 1 h 03, prévu 1 h 35 »."""
+    name = cp.title(r.kind, r.structure)
+    name = name if cp.is_fixed(r.structure) or cp.is_declared(r.structure) else name.lower()
+    run = ctx.runs.get(r.activity_id) if r.activity_id else None
+    if r.status == co.DONE:
+        did = run.minutes if run is not None else (r.done_minutes or r.minutes)
+        out = f"{name} faite, {hm_long(did)}"
+        if abs(did - r.minutes) > max(SAME * r.minutes, 2) and r.kind != cp.RACE:
+            out += f", prévu {hm_long(r.minutes)}"
+        return out
+    if r.kind == cp.RACE:
+        return name
+    word = "pas faite" if r.status == co.MISSED else "prévue"
+    return f"{name} {word}, {hm_long(r.minutes)}"
+
+
+def cell(day: date, ctx: Ctx, selected: date, *, full: bool, shown: list[date], month: date | None = None) -> dict:
+    """One day: its sessions (planned, done, missed), the runs outside the plan, the sessions sent elsewhere from
+    it (« → jeudi »), unavailable (« Indispo »: the athlete's, or — the athlete's page only — an away day of their
+    agenda), and what a screen reader says of it all."""
+    today = ctx.today
+    rows = ctx.by_day.get(day, [])
+    items = [_session_item(r, ctx, full=full, shown=shown) for r in rows]
+    said = [_said(r, ctx) for r in rows]
+    for run in ctx.extras.get(day, []):
+        laps = ctx.laps.get(run.id)
+        items.append({"type": "run", "id": run.id, "cls": "extra", "status": co.DONE, "word": EXTRA_WORD,
+                      "dur": short(run.minutes), "graph": laps_graph(laps) or block_graph(), "note": "hors plan",
+                      "planned": None, "race": False,
+                      "drag": day.isoformat() if not ctx.coach and ctx.moving is None else None})
+        said.append(f"sortie hors plan, {hm_long(run.minutes)}")
+    off = not ctx.coach and (day in ctx.off or day in ctx.agenda_away)  # never why to a follower
+    went = []
+    for r in ctx.away.get(day, []):
+        to = r.day
+        went.append({"word": cv.short_title(r.kind, r.structure), "to": f"{JOURS[to.weekday()]} {to.day}",
+                     "iso": to.isoformat()})
+        said.append(f"{cp.title(r.kind, r.structure).lower()} déplacée au {day_long(to)}")
+    if off:
+        said.insert(0, "indisponible")
+    in_plan = ctx.plan_from <= day <= max(ctx.plan_to, ctx.plan_from)
+    out = {"iso": day.isoformat(), "num": day.day, "wd": JOURS[day.weekday()], "wd_long": JOURS_L[day.weekday()],
+           "month": MOIS[day.month - 1], "today": day == today, "past": day < today, "selected": day == selected,
+           "outside": month is not None and day.month != month.month, "in_plan": in_plan, "off": off,
+           "entries": items, "went": went, "monday": cp.monday_of(day).isoformat(),
+           "aria": day_long(day) + (" (aujourd’hui)" if day == today else "") + ", "
+           + (" ; ".join(said) if said else (REST_WORD.lower() if in_plan else "hors du plan")),
+           "rest": not items and not went and in_plan and not off}
+    if ctx.moving is not None:
+        out["target"], out["warn"] = cv.drop(day, ctx.moving, today, ctx.free, ctx.hard)
+    return out
+
+
+def week_head(monday: date, ctx: Ctx, done: dict) -> dict:
+    """A week's line: « Base · 3h59 / 8h15 » with its progress (done / planned), and at most ONE sentence about an
+    automatic change (a run's reading, the agenda's or a day off's move, the week's adaptation, the fixed session's
+    race week); two hard days in a row a move made."""
+    state = ctx.state
+    summary = cv.week_summary(state, monday, done)
+    note = cv.week_note(state, monday, ctx.coach)
+    planned, did = summary["planned"], summary["done"]
+    future = monday > cp.monday_of(ctx.today)
+    line = (f"{hm(planned)} prévues" if future else f"{hm(did)} / {hm(planned)}") if planned else (
+        f"{hm(did)} faites" if did else "")
+    aria = summary["aria"]
+    runs_said, moves_said = cv.week_runs(state, monday), cv.week_moves(state, monday, ctx.coach)
+    offs = []
+    for d, went in ctx.away.items():
+        if cp.monday_of(d) == monday and d in ctx.off:
+            for r in went:
+                text = (f"Séance déplacée de {JOURS_L[d.weekday()]} à {JOURS_L[r.day.weekday()]}." if ctx.coach else
+                        f"{JOURS_L[d.weekday()].capitalize()} indispo : séance déplacée à {JOURS_L[r.day.weekday()]}.")
+                offs.append(rp.fr(text) or text)
+    auto = next((x for x in (runs_said[-1] if runs_said else None, offs[-1] if offs else None,
+                             moves_said[-1] if moves_said else None, note["reason"], note["fixed"]) if x), None)
+    pairs = [rp.fr(cv.HARD_PAIR.format(a=JOURS_L[x.weekday()].capitalize(), b=JOURS_L[y.weekday()]))
+             for x, y in cv.hard_neighbours(ctx.live, ctx.today) if cp.monday_of(x) == monday]
+    return {"monday": monday.isoformat(), "phase": note["phase"], "line": line, "aria": aria,
+            "fill": summary["fill"], "future": future, "auto": auto, "hard": " ".join(p for p in pairs if p) or None,
+            "current": monday == cp.monday_of(ctx.today)}
+
+
+# ── the day's detail ────────────────────────────────────────────────────────
+
+def _card_for(state: co.State, run) -> "runs_.Card | None":
+    """The plan's own reading of a run (coaching_runs), kept on the session that holds it, whatever its notice."""
+    holder = runs_.holder_of(state, run.id)
+    a = runs_.answer_of(holder) if holder is not None else None
+    if a is None:
+        return None
+    row = next((x for x in state.rows if x.id == a.get("row")), None) if a.get("row") else None
+    return runs_.Card(run, a.get("case") or runs_.FREE, row, holder, a)
+
+
+def compare(did: float, planned: float) -> str:
+    """The comparison in one plain sentence: « 19 min de moins que prévu. », « Durée prévue tenue. »."""
+    gap = did - planned
+    if abs(gap) <= max(SAME * planned, 2):
+        return "Durée prévue tenue."
+    return f"{hm(abs(gap))} de {'moins' if gap < 0 else 'plus'} que prévu."
+
+
+def _done_block(run, ctx: Ctx, row=None) -> dict:
+    """« Fait »: the real run — distance, time, average pace, average heart rate (the athlete's page only), climb —,
+    its laps drawn (activity_laps.lap_chart, the activity page's own chart; no heart rate in it on a follower's
+    page), the link to the activity (the athlete's)."""
+    facts = []
+    if run.km > 0:
+        facts.append({"label": "Distance", "value": f"{viz.fr_num(run.km, 1)}{NNBSP}km"})
+    facts.append({"label": "Temps", "value": hm(run.minutes)})
+    p = pace_of(run.speed) if run.speed else (pace_of(run.km * 1000 / (run.minutes * 60)) if run.km and run.minutes
+                                              else None)
+    if p:
+        facts.append({"label": "Allure moyenne", "value": p})
+    if run.hr and not ctx.coach:
+        facts.append({"label": "Cardio moyen", "value": f"{int(round(run.hr))}{NNBSP}bpm"})
+    if run.dplus >= 1:
+        climb = cv.climb_of(row) if row is not None else None
+        facts.append({"label": "Dénivelé", "value": viz.dplus(run.dplus) + (f" (visé {viz.dplus(climb)})"
+                                                                              if climb else "")})
+    laps = ctx.laps.get(run.id)
+    if ctx.coach and isinstance(laps, list):
+        laps = [{k: v for k, v in lap.items() if k != "average_heartrate"} for lap in laps if isinstance(lap, dict)]
+    chart = activity_laps.lap_chart(laps, "run") if isinstance(laps, list) and len(laps) >= 2 else None
+    if chart is not None:
+        chart["data"] = chart["data"].replace('"rows":"#laps-rows"', '"rows":null')
+    return {"id": run.id, "name": run.name or "Sortie", "facts": facts, "chart": chart,
+            "href": None if ctx.coach else f"/activity/{run.id}"}
+
+
+def _detail_session(r, ctx: Ctx, base: str) -> dict:
+    state, coach, today = ctx.state, ctx.coach, ctx.today
+    run = ctx.runs.get(r.activity_id) if r.activity_id else None
+    info = cv._session(r, state, None if coach else ctx.reference, ctx.runs, coach, ctx.names, ctx.critical)
+    title = cp.title(r.kind, r.structure)
+    planned = plan_lines(r, critical=ctx.critical, reference=None if coach else ctx.reference, goal=state.goal)
+    done = None
+    status_line = None
+    if r.status == co.DONE:
+        did = run.minutes if run is not None else (r.done_minutes or r.minutes)
+        status_line = f"Fait · {hm(did)}" + (f" (prévu {hm(r.minutes)})" if r.kind != cp.RACE and
+                                               abs(did - r.minutes) > max(SAME * r.minutes, 2) else "")
+        done = {"run": _done_block(run, ctx, r) if run is not None else None,
+                "manual": run is None, "compare": compare(did, r.minutes) if r.kind != cp.RACE else None}
+    elif r.status == co.MISSED:
+        status_line = "Pas faite"
+    elif r.day < today:
+        status_line = "Prévue, pas encore cochée"
+    # what the plan changed by itself because of this run, and the reading's corrections (the athlete's own)
+    changed, fixes = [], []
+    if run is not None:
+        card = _card_for(state, run)
+        if card is not None:
+            rc = cv.run_card(state, card)
+            if rc["said"]:
+                changed.append(rc["said"])
+            if not coach:
+                if rc["flip"]:
+                    fixes.append({"action": "corriger", "label": rc["flip"], "run": run.id})
+                if rc["back"]:
+                    fixes.append({"action": "pas-chaque-semaine", "label": rc["back"], "run": run.id})
+    if info["why"] and info["why"] not in changed:
+        changed.append(info["why"])
+    if info["change"] and info["change"]["text"] not in changed and not info["why"]:
+        changed.append(info["change"]["text"])
+    came = None
+    if (not coach and r.auto_day is not None and r.auto_day != r.day and r.status == co.PLANNED
+            and r.auto_day in ctx.off):
+        came = f"Déplacée de {JOURS_L[r.auto_day.weekday()]} {r.auto_day.day} : tu n’es pas disponible ce jour-là."
+    actions = []
+    if not ctx.moving:
+        if info["can_done"]:
+            actions.append({"kind": "status", "value": "done", "label": "C’est fait", "main": r.status == co.PLANNED})
+        if info["can_missed"]:
+            actions.append({"kind": "status", "value": "missed", "label": "Pas faite"})
+        if info["can_move"]:
+            actions.append({"kind": "move", "label": info["move_word"]})
+        if info["can_edit"]:
+            actions.append({"kind": "edit", "label": "Modifier"})
+        if info["can_unlink"]:
+            actions.append({"kind": "status", "value": "missed", "label": "Ce n’est pas cette séance", "unlink": True})
+        if info["undo"]:
+            actions.append({"kind": "status", "value": "reset", "label": info["undo"]})
+        if coach or r.status == co.DONE:
+            own = r.coach_comment if coach else r.note
+            actions.append({"kind": "note", "label": ("Commenter" if coach else
+                                                      ("Modifier ma note" if own else "Ajouter une note"))})
+    return {"id": r.id, "title": title, "cls": cv.KIND_CLASS.get(r.kind, "easy"), "status": r.status,
+            "kind": r.kind, "minutes": r.minutes, "planned": planned, "status_line": status_line, "done": done,
+            "changed": changed, "fixes": fixes, "came": came, "slot": info["slot"], "can_slot": info["can_slot"],
+            "full": info["full"], "suggest": info["suggest"], "form": info["form"], "race_href": info["race_href"],
+            "note": r.note, "coach_comment": r.coach_comment, "comment_by": info["comment_by"],
+            "ressenti": r.ressenti, "rate": not coach and r.status == co.DONE, "actions": actions,
+            "done_manual": info["done_manual"], "done_min": r.done_minutes, "text": info["text"],
+            "can_tick": info["can_tick"]}
+
+
+def detail(day: date, ctx: Ctx, base: str) -> dict:
+    """The day chosen: its sessions (« Prévu », « Fait », « Ressenti », the actions), the runs outside the plan
+    (« Fait », and « C’est ma séance de … » when one may have been the week's), the sessions sent elsewhere from it,
+    and whether the athlete is available that day (the toggle: a day after today, the athlete's own)."""
+    state, today = ctx.state, ctx.today
+    sessions = [_detail_session(r, ctx, base) for r in ctx.by_day.get(day, [])]
+    extras = []
+    for run in ctx.extras.get(day, []):
+        block = _done_block(run, ctx)
+        attach = None if ctx.coach else cv._attach(run, ctx.live, today)
+        fixes = []
+        card = _card_for(state, run)
+        if card is not None and not ctx.coach:
+            rc = cv.run_card(state, card)
+            if rc["flip"]:
+                fixes.append({"action": "corriger", "label": rc["flip"], "run": run.id})
+        extras.append({**block, "attach": attach, "fixes": fixes})
+    went = [{"title": cp.title(r.kind, r.structure), "to": day_long(r.day), "iso": r.day.isoformat(),
+             "dur": hm(r.minutes)} for r in ctx.away.get(day, [])]
+    off = not ctx.coach and day in ctx.off
+    away = not ctx.coach and day in ctx.agenda_away and not off
+    coming = None
+    if not sessions and day >= today:
+        nxt = next((r for r in ctx.live if r.day > day and r.status == co.PLANNED), None)
+        if nxt is not None:
+            coming = {"iso": nxt.day.isoformat(), "what": f"{cp.title(nxt.kind, nxt.structure)}"
+                      + ("" if nxt.kind == cp.RACE else f" {hm(nxt.minutes)}"), "when": day_long(nxt.day)}
+    rate = next((s for s in sessions if s["rate"]), None)
+    return {"iso": day.isoformat(), "title": day_title(day, today), "sessions": sessions, "extras": extras,
+            "went": went, "off": off, "away": away, "coming": coming,
+            "can_off": not ctx.coach and day > today and day <= ctx.last + timedelta(days=6),
+            "off_label": ON_ACTION if off else OFF_ACTION,
+            "rate_id": rate["id"] if rate else None,
+            "rest": not sessions and not extras and not went,
+            "can_add": ctx.coach and day >= today}
+
+
+# ── the page ────────────────────────────────────────────────────────────────
+
+def anchors(state: co.State, d: date | None, w: date | None, m: date | None) -> tuple[date, date, date]:
+    """(the day chosen, the Monday of the week shown, the first of the month shown).
+    - The day: the one asked (`jour`, `d`), held to the calendar's bounds; else today when it is in the week or the
+      month asked (or nothing is asked); else that week's or month's first session, else its first day.
+    - The week: the one asked (`w`), else the day's. The month: the one asked (`m`), else the week's when only a
+      week was asked (its Thursday's month), else the day's."""
+    today = state.clock.today
+    first, last = cv.bounds(state)
+    lo, hi = first, last + timedelta(days=6)
+    live = sorted(r.day for r in state.rows if r.status != co.CANCELLED)
+    if d is not None:
+        d = min(max(d, lo), hi)
+    if w is not None:
+        w = min(max(cp.monday_of(w), first), last)
+    if m is not None:
+        m = min(max(first_of(m), first_of(lo)), first_of(hi))
+    if d is None:
+        if w is not None:
+            days = [w + timedelta(days=i) for i in range(7)]
+        elif m is not None:
+            days = [x for x in month_days(m) if x.month == m.month]
+        else:
+            days = [today]
+        if today in days:
+            d = today
+        else:
+            inside = [x for x in live if days[0] <= x <= days[-1]]
+            d = inside[0] if inside else days[0]
+    week = w if w is not None else cp.monday_of(d)
+    if m is None:
+        m = first_of(week + timedelta(days=3)) if w is not None else first_of(d)
+    return d, week, m
+
+
+def page(state: co.State, *, d: date | None = None, w: date | None = None, m: date | None = None,
+         vue: str | None = None, move: int | None = None, coach: bool = False, hr_reference: float | None = None,
+         critical=None, names: dict | None = None, laps: dict | None = None, base: str = "/coaching") -> dict:
+    """Everything the swapped part draws (see the module's docstring). `laps`: {activity id: laps} of the runs of
+    the days shown (one query, coaching_screen.run_ids: no stream is read)."""
+    today = state.clock.today
+    selected, monday, month = anchors(state, d, w, m)
+    live = [r for r in state.rows if r.status != co.CANCELLED]
+    moving = next((r for r in live if r.id == move and co.movable(r, today)), None) if move else None
+    ctx = Ctx(state, coach=coach, critical=critical, reference=hr_reference, laps=laps or {}, moving=moving,
+              names=names)
+    done = co.done_by_week(state.runs, state.rows)
+    week_days = [monday + timedelta(days=i) for i in range(7)]
+    mdays = month_days(month)
+    shown_days = sorted(set(week_days) | set(mdays))
+    week = {"monday": monday.isoformat(), "title": week_title(monday), "head": week_head(monday, ctx, done),
+            "prev": (monday - timedelta(weeks=1)).isoformat() if monday > ctx.first else None,
+            "next": (monday + timedelta(weeks=1)).isoformat() if monday < ctx.last else None,
+            "days": [cell(x, ctx, selected, full=True, shown=shown_days) for x in week_days],
+            "has_today": monday <= today < monday + timedelta(days=7)}
+    rows = []
+    for i in range(0, len(mdays), 7):
+        mon = mdays[i]
+        rows.append({"head": week_head(mon, ctx, done), "monday": mon.isoformat(),
+                     "days": [cell(x, ctx, selected, full=False, shown=shown_days, month=month)
+                              for x in mdays[i:i + 7]]})
+    lo_m, hi_m = first_of(ctx.first), first_of(ctx.last + timedelta(days=6))
+    mon_view = {"first": month.isoformat()[:7], "title": month_title(month), "rows": rows,
+                "prev": add_months(month, -1).isoformat()[:7] if month > lo_m else None,
+                "next": add_months(month, 1).isoformat()[:7] if month < hi_m else None,
+                "has_today": month.year == today.year and month.month == today.month}
+    shown_mondays = {cp.monday_of(x) for x in mdays} | {monday}
+    return {
+        "today": today.isoformat(), "selected": selected.isoformat(), "vue": vue if vue in VUES else None,
+        "head": cv.header(state, coach), "strip": strip(state, shown_mondays), "week": week, "month": mon_view,
+        "detail": detail(selected, ctx, base),
+        "moving": {"id": moving.id, "what": f"{cp.title(moving.kind, moving.structure)} {hm(moving.minutes)}",
+                   "hard": moving.kind in cp.HARD} if moving else None,
+        "ressenti": list(enumerate(cp.RESSENTI, start=1)), "ressenti_why": RESSENTI_WHY,
+        "kinds": [(k, cp.KINDS[k]) for k in cp.EDITABLE],
+        "weekdays": list(JOURS),
+    }
+
+
+def run_ids(state: co.State, d: date | None, w: date | None, m: date | None) -> list[int]:
+    """The activities whose laps the page draws: the runs of the days it shows (the week's and the month's)."""
+    _sel, monday, month = anchors(state, d, w, m)
+    days = set(month_days(month)) | {monday + timedelta(days=i) for i in range(7)}
+    return sorted({run.id for run in state.runs if run.day in days})
+
