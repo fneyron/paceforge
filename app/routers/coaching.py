@@ -602,6 +602,41 @@ async def coaching_form(value: str = Form(default=""), scope: Scope = Depends(ow
     return RedirectResponse("/coaching?outil=forme#coach-form", status_code=303)
 
 
+# ── the plan adjusted by an AI (services/plan_ai, docs/coaching.md › « L’ajustement par une IA ») ──────────
+# The athlete's own: never a follower's route (they never see a reason nor the undo). 404 while the feature is off or
+# not offered to the account.
+
+@router.post("/coaching/ajustements/{adjustment_id}/annuler", response_class=HTMLResponse)
+async def coaching_adjustment_undo(adjustment_id: int, request: Request, scope: Scope = Depends(own_scope),
+                                   db: AsyncSession = Depends(get_db)):
+    """« Annuler cet ajustement »: the session as it was before the AI changed it (the rules write it again from
+    then on). With htmx, the adjustments' card swapped in place (partials/coaching_adjustments.html, of the day it
+    was showing, `jour`, else of the plan); without, back to the page."""
+    from app.services import plan_ai
+
+    if not features.plan_ai_for(scope.athlete):
+        raise HTTPException(status_code=404)
+    day = _day(str((await request.form()).get("jour") or ""))
+    note = error = None
+    try:
+        await plan_ai.undo(db, scope.athlete, adjustment_id)
+        note = plan_ai.UNDONE
+        plan = await co.get_plan(db, scope.athlete.id)
+        if plan is not None:
+            await co.sync(db, plan, scope.athlete)
+    except co.Invalid as e:
+        error = str(e)
+    await db.commit()
+    if error is None:
+        logger.info("Plan AI: adjustment %d undone by user %d", adjustment_id, scope.athlete.id)
+    if not _htmx(request):
+        return RedirectResponse(scope.base + (f"?d={day.isoformat()}" if day else ""), status_code=303)
+    items = await plan_ai.adjustments(db, scope.athlete, day=day)
+    return templates.TemplateResponse(request, "partials/coaching_adjustments.html", context={
+        "adjustments": items, "adjust_day": day.isoformat() if day else None, "adjust_note": note,
+        "adjust_error": error})
+
+
 # ── a run the plan read by itself (docs/coaching.md › « Une sortie qui n’est pas la séance prévue ») ──
 # The athlete's own: never a follower's route. Nothing here is required: the plan was updated on reading; these are
 # the notice's quiet taps (services/coaching_runs), then the plan is read again and the part swapped in place.

@@ -1,0 +1,44 @@
+{#- Coaching › the plan adjusted by an AI (services/plan_ai, docs/coaching.md › « L’ajustement par une IA »): the
+    adjustments applied, for a day (`adjust_day`: its ISO date) or for the plan (none). Each says what changed — the
+    session and its day, before → after in numbers —, when, why, and offers « Annuler cet ajustement ». `adjustments`:
+    plan_ai.adjustments(…) — always empty for the person who follows the plan (never a reason, never the undo) and
+    while the feature is off: then nothing at all is rendered. `adjust_note` / `adjust_error`: the last undo's line.
+    Self-contained: include it in a day view or at the top of the plan; its styles are the « pf-adjust » block of
+    interface.css. -#}
+{% set adjust_id = "pf-adjust-" ~ (adjust_day if adjust_day is defined and adjust_day else "plan") %}
+{% set adjust_list = adjustments if adjustments is defined and adjustments else [] %}
+{% set adjust_msg = adjust_note if adjust_note is defined and adjust_note else None %}
+{% set adjust_err = adjust_error if adjust_error is defined and adjust_error else None %}
+{% if adjust_list or adjust_msg or adjust_err %}
+<section class="pf-adjust" id="{{ adjust_id }}" aria-labelledby="{{ adjust_id }}-title">
+    <h3 class="pf-adjust-head" id="{{ adjust_id }}-title">{% if adjust_list|length == 1 %}Séance ajustée par l’IA{% else %}Séances ajustées par l’IA{% endif %}</h3>
+    {% if adjust_msg %}<p class="pf-adjust-note" role="status">{{ adjust_msg }}</p>{% endif %}
+    {% if adjust_err %}<p class="pf-adjust-error" role="alert">{{ adjust_err }}</p>{% endif %}
+    {% if adjust_list %}
+    <ul class="pf-adjust-list">
+        {% for a in adjust_list %}
+        <li class="pf-adjust-item">
+            <p class="pf-adjust-title">{{ a.title }}</p>
+            <p class="pf-adjust-when">{{ a.when }}</p>
+            <dl class="pf-adjust-changes">
+                {% for c in a.changes %}
+                <div class="pf-adjust-change">
+                    <dt>{{ c.label }}</dt>
+                    <dd><span class="pf-adjust-before"><span class="sr-only">avant&nbsp;: </span>{{ c.before }}</span><span class="pf-adjust-arrow" aria-hidden="true"> → </span><span class="sr-only">, après&nbsp;: </span><span class="pf-adjust-after">{{ c.after }}</span></dd>
+                </div>
+                {% endfor %}
+            </dl>
+            <p class="pf-adjust-reason"><span class="pf-adjust-why">Pourquoi&nbsp;: </span>{{ a.reason }}</p>
+            {% if a.can_undo %}
+            <form method="post" action="{{ a.undo_url }}" class="pf-adjust-form"
+                  hx-post="{{ a.undo_url }}" hx-target="#{{ adjust_id }}" hx-swap="outerHTML">
+                {% if adjust_day is defined and adjust_day %}<input type="hidden" name="jour" value="{{ adjust_day }}">{% endif %}
+                <button type="submit" class="pf-adjust-undo">{{ a.undo }}</button>
+            </form>
+            {% endif %}
+        </li>
+        {% endfor %}
+    </ul>
+    {% endif %}
+</section>
+{% endif %}

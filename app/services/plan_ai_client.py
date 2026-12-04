@@ -51,7 +51,7 @@ class Proposal(BaseModel):
 
 
 # Stable across calls (cached): nothing about the athlete, no date, no id. The dossier carries everything else.
-SYSTEM = """Tu ajustes le plan d'entraînement de course à pied (route ou trail) d'un athlète, le plus précisément possible.
+SYSTEM = """Tu ajustes le plan d'entraînement de course à pied (route ou trail) d'un athlète, au plus précis.
 
 Ce que tu reçois : un dossier JSON. Il contient la course visée, la phase du plan, les 14 prochains jours de séances
 prévues avec leurs cibles concrètes, les 28 derniers jours (prévu contre fait, jour par jour : durée, distance, D+,

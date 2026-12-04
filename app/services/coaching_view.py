@@ -260,6 +260,14 @@ def target(kind: str, structure: dict | None, *, reference: float | None = None,
             add_pace(f"Pas plus vite que, {FLAT}", pace_label(pace.easy_cap(critical)), pre="max")
     hr_rule = (bloc is not None and level >= 4) or (level in cp.HR_ZONES)
     hr = hr_range(kind, structure, reference)
+    # a target the AI adjustment set (services/plan_ai: inside the athlete's own bands, plan_ai_rules), in place of
+    # the band's; its heart rate only where a heart rate is shown at all (never to the person who follows the plan)
+    cible = (structure or {}).get("cible") or {}
+    if cible.get("pace") and len(cible["pace"]) == 2:
+        values = [v for v in values if v["unit"] != "/km"]
+        add_pace(f"Allure, {FLAT}", pace_range(*cible["pace"]))
+    if cible.get("hr") and len(cible["hr"]) == 2 and reference:
+        hr = f"{int(cible['hr'][0])}–{int(cible['hr'][1])}"
     if hr:
         label = "Cardio en fin d’effort" if bloc is not None and level >= 4 else "Cardio"
         values.append({"label": label, "value": hr, "unit": "bpm", "aria": f"{label} : {hr.replace('–', ' à ')} bpm",
