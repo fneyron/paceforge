@@ -31,6 +31,9 @@ RECENT_DAYS = 90
 # An out-of-scope verdict (under 40 km, over 180 km, not a solo running race) is read from the
 # race's own metadata, which no longer changes once it is FINISHED: re-read once a year.
 EXCLUDED_DAYS = 365
+# Final results of a race more than a year old: re-verified once a year. At every 90 days the
+# 1,064 archives due in Dec. 2026 would need ~83 downloads a week for ever, more than a batch.
+OLD_RACE_DAYS = 365
 # A race or edition the source does not serve (404) or that failed to download comes back after
 # 6, 13, 27, 55 days, then every 90 days: weekly retries of the same missing pages cost requests
 # and, before, a place in the weekly batch.
@@ -375,7 +378,11 @@ def interval_days(entry: dict, race_date: date | None, today: date) -> int:
     if status in MISSES:
         misses = max(1, int(entry.get("misses") or 1))
         return BACKOFF_DAYS[min(misses, len(BACKOFF_DAYS)) - 1]
-    return 6 if race_date and race_date >= today - timedelta(days=RECENT_DAYS) else 90
+    if race_date and race_date >= today - timedelta(days=RECENT_DAYS):
+        return 6
+    if race_date and race_date < today - timedelta(days=OLD_RACE_DAYS):
+        return OLD_RACE_DAYS
+    return 90
 
 
 def is_due(entry: dict, race_date: date | None, today: date) -> bool:

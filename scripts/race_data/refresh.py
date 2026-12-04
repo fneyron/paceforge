@@ -108,11 +108,16 @@ def race_candidates(root, events, tenants, today, entries=None):
         m.safe_id(cid)
         key = f"{source}/{edition}/{cid}"
         summary = record["summary"]
+        race_date = summary.get("date")
+        year = edition.rsplit("_", 1)[-1]
+        if not race_date and year.isdigit() and int(year) < today.year:
+            # LiveTrail XML archives carry no date: the last day of the edition's year bounds it
+            race_date = f"{int(year):04d}-12-31"
         todo[key] = {
             "source": source,
             "edition": edition,
             "race": cid,
-            "date": summary.get("date"),
+            "date": race_date,
             "base": record.get("base"),
             "exists": True,
         }

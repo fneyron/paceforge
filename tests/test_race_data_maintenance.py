@@ -184,6 +184,22 @@ def test_editions_found_by_the_weekly_discovery_stay_queued_after_new_year(tmp_p
         "utmb/found_2025/50k"}
 
 
+def test_final_results_older_than_a_year_are_reverified_yearly(tmp_path):
+    today = date(2026, 12, 7)
+    checked = {"checked_at": "2026-06-01T03:30:00+00:00"}
+    assert m.is_due(checked, date(2026, 3, 1), today)  # under a year old: every 90 days
+    assert not m.is_due(checked, date(2024, 10, 1), today)
+    assert m.is_due({"checked_at": "2025-12-01"}, date(2024, 10, 1), today)
+    record = {"summary": {"name": "x"}, "base": "https://livetrail.net/histo/old_2019", "runners": {}}
+    for edition in ("old_2019", "now_2026"):
+        path = tmp_path / "livetrail" / edition / "100k.json.gz"
+        path.parent.mkdir(parents=True)
+        path.write_bytes(gzip.compress(json.dumps(record).encode()))
+    todo = refresh.race_candidates(tmp_path, {}, {}, today)
+    assert todo["livetrail/old_2019/100k"]["date"] == "2019-12-31"  # an upper bound, never older
+    assert todo["livetrail/now_2026/100k"]["date"] is None
+
+
 def test_recent_results_rechecked_weekly_old_archives_rotate():
     today = date(2026, 10, 10)
     entry = {"checked_at": "2026-10-03T03:30:00+00:00"}
