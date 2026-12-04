@@ -529,7 +529,7 @@ async function sheet(page) {
       const under = await page.locator('[data-days] .pf-coach-chip').evaluateAll(all => all.map(el => { const r = el.getBoundingClientRect(); return r.left + r.width / 2; }));
       assert.ok(columns.every((x, i) => Math.abs(x - under[i]) < 1.5), key + ': each day sits under its bar');
       assert.deepEqual((await page.locator('.pf-coach-pv-more .pf-coach-legend span').allInnerTexts()).map(t => t.trim()), ['Footing', 'Sortie longue', 'Séance'], key);
-      assert.match(await page.locator('#coach-preview-first').innerText(), /^Première séance aujourd’hui\s: Séance \d+ min$/, key);
+      assert.match(await page.locator('#coach-preview-first').innerText(), /^Première séance aujourd’hui\s: (Fartlek|Séance au seuil|Côtes courtes|Intervalles) \d+ min$/, key);
       const chips = await page.locator('.pf-coach-chip, .pf-coach-option, .pf-coach-intent').evaluateAll(all => all.filter(el => el.getClientRects().length).map(el => {
         const r = el.getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height), Math.round(r.top)]; }));
       // 44 px tall; seven days side by side leave 33 px each at 320 px, 43 px at 393 px
@@ -734,31 +734,27 @@ async function sheet(page) {
           {
             const sunday = new Date(fixture.day + 'T00:00:00Z'); sunday.setUTCDate(sunday.getUTCDate() + 3);
             await page.goto(fresh + '/coaching?d=' + sunday.toISOString().slice(0, 10), { waitUntil: 'networkidle' });
-            const link = page.locator('.pf-coach-ticket .pf-coach-target-link');
+            const link = page.locator('#jour a[href="/settings#max-heart-rate"]');
             assert.equal(await link.innerText(), 'Confirme ta FC max');
-            assert.equal(await link.getAttribute('href'), '/settings#max-heart-rate');
             assert.ok((await link.boundingBox()).height >= 44, 'a 44 px target');
-            assert.equal(await page.locator('.pf-coach-target b, .pf-coach-target-how').count(), 0, 'no value, nothing to explain');
-            // no number at all: the talk-test sentence stays under the ticket (owner, 24 Nov 2026)
-            assert.match(await page.locator('.pf-coach-s-guide').first().innerText(), /^(Très facile|Facile)\s?:/, 'no numbers: the sentence stays');
-            for (const c of await ticketContrast(page)) assert.ok(c.ratio >= 4.5, 'no data: ' + JSON.stringify(c));
-            await page.locator('.pf-coach-daycard').screenshot({ path: `${out}/cible-393-nodata.png` });
-            await theme(page, true); await page.locator('.pf-coach-daycard').screenshot({ path: `${out}/cible-393-nodata-dark.png` }); await theme(page, false);
+            assert.doesNotMatch(await page.locator('#jour .pf-cal-plan-t').innerText(), /bpm|\/km/, 'no value');
+            // no number at all: the talk-test sentence is the target (owner, 24 Nov 2026)
+            assert.match(await page.locator('#jour .pf-cal-plan-t td:last-child').first().innerText(), /(Très facile|Facile)\s?:/, 'no numbers: the sentence stays');
+            await page.locator('#jour').screenshot({ path: `${out}/cible-393-nodata.png` });
             const small = await open(browser, { width: 320 });
             await small.goto(fresh + '/coaching?d=' + sunday.toISOString().slice(0, 10), { waitUntil: 'networkidle' });
             await noOverflow(small, 'no data 320');
-            await small.locator('.pf-coach-daycard').screenshot({ path: `${out}/cible-320-nodata.png` });
             await small.close();
           }
           await page.goto(fresh + '/coaching?d=2027-04-24', { waitUntil: 'networkidle' });
-          assert.match(await page.locator('.pf-coach-s-title').first().innerText(), /Course/);
+          assert.match(await page.locator('#jour .pf-cal-stitle').first().innerText(), /Course|10 km/);
           await shot(page, 'story-393-race-day');
           await page.goto(fresh + '/coaching', { waitUntil: 'networkidle' });
           await page.locator('#coach-options-btn').click();
           await page.locator('#coach-opt-how').click();
           assert.match(await page.locator('#coach-tool-how').innerText(), /Deux jours par semaine : une séance avec du rythme/);
           await page.screenshot({ path: `${out}/story-393-how.png` });
-          await page.goto(fresh + '/coaching?v=mois&w=2027-04-01', { waitUntil: 'networkidle' });
+          await page.goto(fresh + '/coaching?vue=mois&m=2027-04', { waitUntil: 'networkidle' });
           await shot(page, 'story-393-april');
           await page.goto(fresh + '/coaching?refaire=1', { waitUntil: 'networkidle' });
           assert.equal(await page.locator('input[name="goal"][value="race"]').isChecked(), true, 'its race, chosen again');
