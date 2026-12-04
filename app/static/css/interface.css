@@ -2272,6 +2272,12 @@ html[data-coach-vue="mois"] .pf-cal-page:not([data-vue]) .pf-cal-week-view, .pf-
 .pf-cal-off small { display: block; font-size: inherit; font-weight: 600; white-space: nowrap; }
 .pf-viz-laps .pf-lap-ref { stroke: rgb(var(--pf-bg) / .7); stroke-dasharray: 2 3; pointer-events: none; }
 
+/* the calendar and the plan adjusted by an AI: the option's state, the key's word, the adjustments inside a day */
+.pf-coach-optstate { font-weight: 650; color: rgb(var(--pf-ink)) !important; }
+.pf-cal-key .is-ai { font-style: italic; }
+.pf-cal-session .pf-adjust { margin-top: 12px; }
+.pf-cal-auto a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+
 /* ── Coaching › the plan adjusted by an AI: partials/coaching_adjustments.html (services/plan_ai) ─────────────
    One self-contained block: a card listing each adjustment — the session, when, before → after, why, the undo.
    The tones are the shared ones (theme.css): the « after » value in the accent, the undo a quiet outlined button. */
