@@ -172,7 +172,17 @@ async def test_a_former_garmin_athlete_history_still_renders_without_any_sync(as
     activities = await as_user.get("/activities")
     assert activities.status_code == 200 and "Sortie Garmin" in activities.text
     coaching = await as_user.get("/coaching")
-    assert coaching.status_code in (200, 404)  # 404 only where Coaching is off for this account
+    assert coaching.status_code == 200 and "synchronisation" not in coaching.text.lower()
+
+
+async def test_a_former_garmin_athlete_makes_and_reads_a_plan(client, db_session, former, monkeypatch):
+    from tests.test_coaching import _plan
+
+    monkeypatch.setattr(db_session, "commit", db_session.flush)
+    plan = await _plan(client, db_session, former)
+    assert plan.user_id == former.id
+    page = await client.get("/coaching")
+    assert page.status_code == 200 and "Créer mon plan" not in page.text
 
 
 # ── the phone app ─────────────────────────────────────────────────────────────
