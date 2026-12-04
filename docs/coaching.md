@@ -1,10 +1,12 @@
 # Coaching (bêta)
 
-Un plan d’entraînement en temps, construit par des règles (aucune IA), que l’athlète suit séance après séance et
+Un plan d’entraînement en temps, construit par des règles (aucune IA dans sa construction ; depuis le 4 décembre
+2026, un athlète qui l’active peut le faire ajuster par une IA, bornée par ces règles : « L’ajustement par une IA »),
+que l’athlète suit séance après séance et
 qu’un coach peut suivre avec elle. Demande du propriétaire, 21 novembre 2026 : « super interactif, avec un retour
 sur le ressenti, quelque chose de simple, graphique, efficace, avec un calendrier synchronisé ».
 
-Tout est déterministe : les mêmes réponses, les mêmes activités et le même jour donnent le même plan. Les règles
+Les règles sont déterministes (l’ajustement par une IA, pour qui l’active, est borné par elles) : les mêmes réponses, les mêmes activités et le même jour donnent le même plan. Les règles
 sont des constantes de `app/services/coaching_plan.py` (fonctions pures), épinglées une à une dans
 `tests/test_coaching_plan.py`.
 
@@ -1016,6 +1018,191 @@ lendemain, ne peut pas rester ni aller samedi (veille de la sortie longue) : une
 presque tous les mardis (3 des 8 semaines d’avant au moins, avec une sortie le mardi dans 5), le plan garde le mardi
 chaque semaine à la place de la récup du mercredi : « Le plan garde une séance dure chaque mardi. », et « Pas tous
 les mardis » sous « Corriger ».
+
+## L’ajustement par une IA
+
+Décision du propriétaire, 4 décembre 2026 (docs/decisions.md) : « on utilise pas l’ia pour le plan auto ? il devrait
+pour ajuter le plan automatiquement », puis « Oui fait avec ia il faut que ce soit le plus précis possible » ; plus
+tôt le même jour : « Il faudrait voir ce qui était prévu et ce qui a été fait et réajuster automatiquement » et
+« Pour les séances prévu mais des objectifs concret de vitesse d’allure, de fc, de temps etc. On veut être précis ».
+Cela renverse « sans IA » **pour l’ajustement du plan seulement** : la construction du plan (ces pages), Santé et
+l’allure de course restent faites par des règles.
+
+**L’IA choisit, les règles bornent.** Le plan des règles reste le plancher et l’enveloppe. Pour un athlète qui l’a
+activé, un appel au modèle compare ce qui était prévu et ce qui a été fait, et propose des changements aux 14 jours
+à venir ; un validateur déterministe (`app/services/plan_ai_rules.py`, fonctions pures) garde ceux qui respectent
+les règles de cette page et jette les autres (journalisés avec leur code) ; rien de valide, le plan des règles reste
+tel quel. Code : `app/services/plan_ai.py` (déclencheurs, dossier, application, annulation, ce que l’athlète lit),
+`plan_ai_client.py` (l’appel), `app/tasks/plan_ai.py` (la tâche), `partials/coaching_adjustments.html`.
+
+### Éteint tant que le propriétaire ne dit pas « go »
+
+`PLAN_AI_ENABLED` (faux), `PLAN_AI_MODEL` (vide : aucun identifiant de modèle n’est écrit dans le code ; un test
+le vérifie sur tout le dépôt), `ANTHROPIC_API_KEY` (vide). Sans les trois, la fonction n’existe pas : aucune route
+(404), aucun interrupteur dans Réglages, aucune tâche chargée ni mise en file, aucune section dans la politique de
+confidentialité, rien envoyé. `PLAN_AI_PILOT_USERS` (identifiants de comptes, séparés par des virgules) limite
+l’offre à un pilote, comme `OFFICIAL_CONNECTORS_PILOT_USERS`. Il faut aussi Coaching.
+
+### Le consentement
+
+Dans Réglages › Données et confidentialité, « Ajustement automatique du plan par une IA », **éteint par défaut**,
+avec la phrase : « Si tu l’actives, ton plan, tes séances faites avec leur allure et ta fréquence cardiaque, ton
+ressenti et ton état de récupération sont envoyés à Anthropic, qui peut les traiter hors de l’Union européenne,
+notamment aux États-Unis, pour ajuster tes séances à venir. Anthropic ne s’en sert pas pour entraîner ses modèles.
+Le désactiver l’arrête aussitôt. » L’activer enregistre la date (`users.plan_ai_consent_at` : le consentement
+explicite de l’art. 9 RGPD) ; un geste le retire : la file est vidée, un appel en attente relit le consentement et
+s’arrête, les réponses gardées pour le coût sont effacées (les jetons restent). L’état de récupération n’est envoyé
+que si l’accord sur les données de santé est aussi donné. La politique de confidentialité a sa section « IA »
+(nature, finalité, données envoyées, destinataire, transferts, consentement et retrait, pas d’entraînement, Garmin
+jamais), affichée seulement quand la fonction existe.
+
+Ce qui a été vérifié chez le fournisseur, le 4 déc. 2026, sur ses propres pages : ses conditions commerciales
+(17 juin 2025) — « Anthropic may not train models on Customer Content from Services », le contractant d’un client de
+l’EEE est Anthropic Ireland, Limited, le DPA est incorporé ; son centre de confidentialité — entrées et sorties
+effacées sous 30 jours, jusqu’à 2 ans si ses contrôles de sécurité les signalent ; son DPA (24 févr. 2025) — les
+clauses contractuelles types (modules 2 et 3), droit irlandais, **« Special categories of personal data : None »** ;
+sa liste de sous-traitants — infrastructure « Worldwide », plusieurs aux États-Unis. Le DPA ne couvrant pas les
+catégories particulières, le propriétaire doit le faire compléter avant d’envoyer un état de récupération
+(docs/official-connectors.md › « Ce qui reste hors du code »).
+
+### Garmin : jamais
+
+PaceForge a déclaré par écrit à Garmin qu’aucun fournisseur d’IA ne traite les données venues d’une montre Garmin,
+et son contrat interdit tout entraînement, évaluation ou banc d’essai d’IA avec elles. Donc :
+- un athlète relié par la connexion officielle Garmin n’a pas l’option (l’interrupteur dit pourquoi : « Indisponible
+  avec Garmin relié : ses données ne sont jamais confiées à une IA, ton plan reste ajusté par ses règles. ») ; un
+  consentement donné avant le lien ne sert plus à rien, la tâche s’arrête ;
+- aucune activité portant un identifiant Garmin (`garmin_activity_id`, l’ancien lien comme l’officiel) n’entre dans
+  le dossier ; la fréquence cardiaque de référence est recalculée sans elles ;
+- si Garmin a touché ce que lisent les références dérivées — une activité dans la fenêtre de la vitesse critique (16
+  semaines), une mesure de santé de source « Garmin » dans celle de Santé (400 jours) —, ni les allures de la vitesse
+  critique ni l’état de récupération ne sont envoyés ;
+- l’évaluation (`scripts/plan_ai_eval.py`) n’utilise que des athlètes synthétiques.
+`tests/test_plan_ai.py` prouve qu’aucune valeur d’une activité ou d’une mesure Garmin n’atteint le dossier.
+
+### Ce qui déclenche un appel
+
+À la fin de chaque lecture du plan (`coaching.sync` : la page, la tournée de la nuit, celle du matin), pour un athlète
+qui l’a activé, `plan_ai.note` compare ce que la lecture voit à ce que la précédente avait vu (des empreintes) :
+une sortie des 2 derniers jours (reliée ou non à une séance), une séance passée « manquée » (en fin de journée, par
+la tournée de la nuit), un ressenti des 7 derniers jours, un matin de récupération basse (l’option « Adapter à ma
+forme »), les jours disponibles (les jours du plan, la séance fixe, les jours indisponibles, les absences de
+l’agenda). Un changement met l’athlète en file : **une tâche Celery après `PLAN_AI_DEBOUNCE_MIN` minutes (20)**,
+jamais dans la requête d’une page ; ce qui arrive pendant l’attente la rejoint (un appel pour tous). Une file restée
+plus de 2 h (sa tâche perdue avec un worker) est renvoyée (choix pratique). Plafonds :
+`PLAN_AI_DAILY_PER_ATHLETE` (2) et `PLAN_AI_DAILY_TOTAL` (200) appels par jour UTC ; au-delà, une ligne « capped »
+le dit et le plan des règles reste jusqu’au lendemain.
+
+### Le dossier
+
+Un JSON compact (`plan_ai.dossier`), le même que le validateur lit :
+- la course : date, jours restants, distance, D+, temps attendu et sa nature (objectif, estimation, environ) ;
+- le plan : niveau, intention, visée, débutant, jours de course, jour de la sortie longue, séance fixe (jour et
+  durée, jamais son nom), jours indisponibles ; par semaine de la fenêtre : phase, minutes visées, plus longue
+  séance permise, séances de qualité permises ;
+- les 14 jours à venir : par séance une référence de l’appel (S1, S2…), date, type, template, minutes, répétitions ×
+  durée × récupération, niveau, D+ visé, sa cible concrète (allure en s/km, fréquence cardiaque en bpm), si l’IA peut
+  la changer et sinon pourquoi (course, séance fixe, modifiée à la main, allégée par la forme, changée par une
+  sortie, déjà ajustée, passée) ;
+- les 28 jours passés, jour par jour : prévu (type, minutes, statut, template, répétitions, ressenti) et fait
+  (route/trail/tapis, minutes, km, D+, allure moyenne, FC moyenne et max, reliée au plan ou non, et les tours des
+  séances de qualité : distance, temps, allure, FC) ;
+- les volumes des 8 dernières semaines (minutes, km, D+, sorties) et la cible des semaines du plan ;
+- les références : FC max, bornes cardio par niveau (les zones de l’app), allures de la vitesse critique (facile
+  « pas plus vite que », seuil, V̇O2max) ;
+- l’état de récupération des 14 derniers matins (l’indice de Santé, son état, ce qui l’a fait baisser : VFC, FC de
+  nuit, respiration, sommeil court, signe de maladie) et les matins bas de l’option « forme » ;
+- l’enveloppe (ci-dessous), en chiffres.
+Jamais : nom, e-mail, date de naissance, tracé GPS, lieu, nom de course ou de séance fixe, nom d’activité, titre
+d’agenda (seulement les jours devenus indisponibles), fuseau horaire, ni identifiant (sauf un aléatoire par appel).
+PaceForge garde l’empreinte SHA-256 du dossier, jamais son contenu.
+
+### L’appel
+
+Un seul appel à l’API Messages d’Anthropic par le SDK officiel (client asynchrone) : un prompt système stable et mis
+en cache, le dossier en message, une réponse contrainte au schéma `Proposal` (sortie structurée, `messages.parse`),
+la réflexion adaptative à l’effort `PLAN_AI_EFFORT` (high), aucun outil forcé. Refus (`stop_reason` « refusal »),
+réponse coupée, illisible, erreur d’API ou de réseau : un statut, rien d’appliqué, le plan des règles reste. Les
+jetons de chaque appel sont gardés (`plan_ai_calls` : entrée, sortie, cache lu et écrit), avec la réponse.
+
+La réponse : par séance, garder, déplacer (date), changer la durée, changer le type (et pour une séance de qualité
+son template et ses répétitions), changer les cibles (répétitions du même template, allure en s/km, fréquence
+cardiaque), annuler, ou ajouter un footing ou une récup ; chaque changement avec une phrase en français, au
+tutoiement, 140 caractères au plus, aux chiffres concrets ; une phrase de résumé.
+
+### L’enveloppe : chaque borne et sa règle
+
+| Borne | Règle d’origine |
+|---|---|
+| Seulement une séance que les règles peuvent réécrire et que personne n’a touchée (`coaching.replaceable`), jamais la séance fixe ni la course | « Ce que tu as fait, modifié ou déplacé, il n’y touche jamais » ; la séance fixe est à l’athlète |
+| Dans les 14 jours à venir, jamais dans le passé, jamais le jour de la course | choix pratique (14 jours) ; la course se règle sur sa page |
+| Un jour de course du plan (`days_used` : jours disponibles et séance fixe, 4 au plus pour un débutant), jamais un jour indisponible ni une absence d’agenda | « seulement tes jours disponibles » ; NOVICE_MAX_DAYS (Videbæk 2015, (H)) |
+| Une séance par jour, une sortie longue par semaine, 6 jours de course au plus | ce qu’écrit `week_sessions` ; 2 à 6 jours (Ristolainen 2014, (H)) |
+| Durées par pas de 5 min, jamais sous 30 min | STEP (choix pratique) ; MIN_SESSION (Garber 2011) |
+| Jamais plus longue que la plus longue séance permise de la semaine, sauf si elle l’était déjà et ne s’allonge pas | SPIKE, `session_limit` (Frandsen 2025) |
+| Sortie longue sous son plafond, jamais à J-3 ou moins de la course | `long_cap_of` (LONG_RACE_SHARE, LONG_CAP_RANGE…, (H)) ; NO_LONG_BEFORE_RACE ((H), Bosquet 2007) |
+| La semaine jamais au-dessus de sa cible (ou de ce qu’elle tenait déjà) | la progression : GROWTH ((H), Nielsen 2014 ; Damsted 2019), LIGHT_FACTOR, l’adaptation au ressenti |
+| Temps dur ≤ 20 % de la semaine ; séances de qualité ≤ ce que la semaine permet (2 au plus) | HARD_SHARE (Seiler 2010 ; Muñoz 2014) ; `week_quality` (Seiler & Tønnessen 2009) |
+| Jamais deux jours durs de suite (une paire déjà là n’empêche rien, mais aucune nouvelle) | HARD (Stanley 2013) |
+| Une séance de qualité est un template de la phase de la semaine, ses répétitions entre son minimum et son maximum | TEMPLATES, BY_PHASE (Seiler 2013, Helgerud 2007, Esfarjani 2007…) |
+| Affûtage : seulement plus léger — rien de plus long, de plus dur, rien d’ajouté | Bosquet 2007 ; `session_limit(taper=True)` |
+| Débutant : aucune séance de qualité avant la fin des 8 premières semaines | NOVICE_EASY_WEEKS ((H), Bull 2020 ; Ramskov 2018) |
+| Une cible d’allure dans la bande de l’athlète (seuil, V̇O2max, « pas plus vite que » en aisance), à **3 %** près ; aucune en côte | coaching_pace (Nixon 2021, Billat 1994, Hunter 2024) ; PACE_TOL **(H) chiffre**, aucune étude |
+| Une cible cardio dans la zone de son niveau, à **3 bpm** près ; aucune sur des efforts de moins de 3 min | HR_ZONES, HR_FAST (Helgerud 2007), LAG_MIN ; HR_TOL **(H) chiffre**, aucune étude |
+| Sans vitesse critique ou sans FC max : aucune cible de ce type | « Sans assez de sorties, rien n’est affiché » |
+| 6 changements au plus par appel, un par séance | MAX_CHANGES, **choix pratique** |
+| Une séance dont l’athlète a annulé l’ajustement n’est plus changée pendant 14 jours | UNDONE_DAYS, **choix pratique** |
+| Une raison : non vide, 140 caractères au plus, jamais le mot « coach » | REASON_MAX, **choix pratique** |
+
+### Avec les ajustements par les règles : jamais deux fois la même séance
+
+Les règles passent d’abord, comme avant, pour tout le monde : la régénération, l’adaptation au ressenti, « Adapter
+à ma forme » (`form_on` / `read_form` / `lighten_today`), la lecture d’une sortie qui n’est pas la séance prévue
+(`coaching_runs.settle`), l’agenda. L’IA lit le plan qu’elles ont laissé et ne peut changer qu’une séance qu’elles
+peuvent encore réécrire et que personne n’a touchée (`replaceable`) : une séance allégée un matin bas (`form`),
+changée par une sortie (`structure.why`), épinglée ou d’une autre origine n’est pas la sienne. Une séance qu’elle a
+changée porte une marque (`structure.ai`) : **`replaceable` la refuse dès lors**, donc aucune règle ne la réécrit
+(régénération, matin bas, sortie, agenda) — une seule adaptation par séance. « Annuler cet ajustement » ôte la marque :
+la règle la réécrit à la lecture suivante. Sans l’interrupteur, rien ne change pour l’athlète : les règles seules,
+exactement comme avant.
+
+### Ce que l’athlète voit, et l’annulation
+
+`plan_ai.adjustments(db, user, day=…)` rend, pour un jour (la séance de ce jour, ou celle qui l’a quitté) ou pour le
+plan (les séances à venir et les 7 derniers jours), chaque ajustement appliqué : la séance et son jour, « Ajusté
+automatiquement le 4 déc. », ce qui a changé avant → après en chiffres (Jour, Type, Durée, Répétitions, Allure,
+Cardio, Séance annulée ou ajoutée), « Pourquoi : » et la raison, et le bouton « Annuler cet ajustement »
+(`POST /coaching/ajustements/<id>/annuler`, tant que la séance est à venir et telle que l’ajustement l’a laissée ;
+sinon « Cette séance a changé depuis : rien à annuler. » ou « Cette séance est passée : rien à annuler. »). Le
+partiel `partials/coaching_adjustments.html` le montre, seul, dans une vue de jour ou en haut du plan ; ses styles
+sont un bloc délimité d’`interface.css` sur les jetons partagés. Une cible fixée par l’IA s’affiche dans le ticket
+à la place de celle de la bande (`coaching_view.target`, `structure.cible`). Chaque ajustement est dans « Télécharger
+mes données » (`coaching_ajustements_ia.json`).
+
+**La personne qui suit le plan** voit le plan tel qu’il est, jamais une raison (elle peut parler de récupération), ni
+le bouton : `adjustments(coach=True)` est vide, aucune route ne lui est ouverte, et une cible cardio fixée par l’IA ne
+s’affiche pas chez elle (elle ne lit jamais de fréquence cardiaque).
+
+### Le coût
+
+Mesuré sur un dossier réaliste (4 sorties par semaine sur 28 jours, tours des séances de qualité, 14 matins de
+récupération) : environ 9 000 caractères, plus 2 500 pour le prompt système — **environ 4 000 à 5 000 jetons en
+entrée** ; en sortie, la réflexion à l’effort « high » et la proposition : **environ 2 000 à 8 000 jetons**
+(estimation, à mesurer avec `scripts/plan_ai_eval.py --call` ; `plan_ai_calls` garde les vrais chiffres). Au tarif de
+4 $ / 20 $ le million de jetons en entrée / sortie (celui du modèle envisagé le 4 déc. 2026 ; à vérifier sur la page
+de prix du fournisseur pour le modèle choisi) : **5 à 18 centimes de dollar par appel**, ~0,12 $ en moyenne. Aux
+plafonds par défaut : au plus 2 appels par athlète et par jour, soit **≤ 60 appels, ≈ 7 $ par athlète et par mois au
+pire**, ≈ 3 à 4 $ à un appel par jour ; le plafond du site (200 par jour) borne le tout à ≈ 24 $ par jour.
+
+### L’évaluation
+
+`scripts/plan_ai_eval.py` : douze athlètes synthétiques (sortie longue manquée, trois footings au-dessus de la zone
+cardio, une semaine de récupération basse, une séance de club dure non prévue, deux jours indisponibles, semaine
+d’affûtage, débutant dans ses 8 premières semaines, surperformance sur des intervalles, retour après 10 jours malade,
+tout comme prévu, facile ressenti dur, aucune référence chiffrée), chacun avec des attentes vérifiées par machine
+(« le volume de la semaine ne monte pas », « aucune séance dure dans les 48 h », « chaque cible dans les zones »…),
+lues à travers le validateur de production. Sans option, il construit les dossiers et donne leur taille, gratuitement ;
+`--call` appelle le fournisseur (facturé) : seulement à la main, avec l’accord du propriétaire, jamais en CI.
 
 ## Les écrans
 
