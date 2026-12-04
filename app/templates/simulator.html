@@ -25,6 +25,7 @@
         <span class="pf-item-main">
             <span class="pf-item-title block truncate" id="route-name-{{ r.id }}">{{ r.name }}</span>
             <span class="pf-item-sub block">{{ meta(r) }}</span>
+            {% if done and r.card.source %}<span class="pf-item-sub pf-source block" data-source="{{ r.card.source.source }}">{{ r.card.source.line }}</span>{% endif %}
         </span>
         <span class="pf-item-end">
             {% if done %}

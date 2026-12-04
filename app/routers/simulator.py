@@ -103,8 +103,15 @@ async def simulator_page(
     profile = await _read_legacy_estimates(saved_routes, db, user, profile)
     estimates, profile = await _listed_estimates(saved_routes, db, user, profile=profile)
     run = await _races_vs_plan([rt for rt in saved_routes if rt.result_json], db, user, profile=profile)
+    # the Garmin contract (services/garmin_data): a real time read from a session its official connector brought
+    # names its device on the race's line
+    from app.services import garmin_data
+
+    results = {rt.id: (rt.result_json or {}).get("activity_id") for rt in saved_routes if rt.result_json}
+    garmin = await garmin_data.sources_of(db, results.values())
     for rt in saved_routes:
         rt.card = _route_card(rt, *run.get(rt.id, (None, None)), today=today, estimate_s=estimates.get(rt.id))
+        rt.card["source"] = garmin.get(results.get(rt.id)) if rt.card.get("real") else None
 
     return templates.TemplateResponse(
         request,
@@ -2012,6 +2019,10 @@ async def _result_compare_context(request: Request, route: Route, db: AsyncSessi
             day = None
     lead["day"] = _date_fr(day) if day else None
     ctx.update(result=result, lead=lead, debrief=debrief, basis="plan" if b["has_objective"] else "prediction")
+    # the Garmin contract (services/garmin_data): the real time and the legs read from a Garmin session say so
+    from app.services import garmin_data
+
+    ctx["garmin_source"] = (await garmin_data.sources_of(db, [result.get("activity_id")])).get(result.get("activity_id"))
     return ctx
 
 

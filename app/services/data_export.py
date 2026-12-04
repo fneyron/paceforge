@@ -91,6 +91,33 @@ anciennes_fonctions/    s’il y en a, ce qu’avaient enregistré les fonctions
 LEGACY_DIR = "anciennes_fonctions/"
 
 
+GARMIN_README = """
+Données Garmin : chaque activité et chaque mesure venues de la connexion officielle Garmin portent le champ
+source_des_donnees (« Garmin [modèle de l’appareil] », ou « Garmin » quand le modèle n’est pas connu). Garde cette
+mention avec ces données si tu les affiches, les partages ou les transmets.
+"""
+SOURCE_FIELD = "source_des_donnees"
+
+
+async def _attributed(kind: str, batches: AsyncIterator[list[dict[str, Any]]]) -> AsyncIterator[list[dict[str, Any]]]:
+    """The Garmin contract (services/garmin_data; the guidelines: « In exports, the attribution must be adjacent to
+    the data »): each activity or health row its official connector brought carries « Garmin [modèle] » beside it."""
+    from app.services import garmin_data
+
+    async for batch in batches:
+        for row in batch:
+            if kind == "activity":
+                src = garmin_data.activity_source(row.get("raw_data") if isinstance(row.get("raw_data"), dict) else None)
+                name = src["name"] if src else None
+            else:
+                details = row.get("details") if isinstance(row.get("details"), dict) else {}
+                name = garmin_data.name() if (row.get("source") == garmin_data.SOURCE
+                                              and details.get("via") == garmin_data.VIA) else None
+            if name:
+                row[SOURCE_FIELD] = name
+        yield batch
+
+
 def _plain(value: Any) -> Any:
     if isinstance(value, datetime | date | time):
         return value.isoformat()
@@ -284,16 +311,20 @@ async def export_zip(db: AsyncSession, user: User) -> AsyncIterator[bytes]:
             "coaching.json": await coaching(db, user)}
     # only the legacy tables the account has rows in: a database migrated by alembic still has all of them
     legacy = [table for table in await legacy_tables.present(db) if await legacy_tables.holds(db, table, uid)]
+    from app.services import garmin_data
+
+    garmin = (await garmin_data.uses_garmin(db, uid, since_days=36500))["any"]
     await db.commit()
     sink = _Sink()
     zf = zipfile.ZipFile(sink, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=6)
-    zf.writestr("LISEZMOI.txt", README)
+    zf.writestr("LISEZMOI.txt", README + (GARMIN_README if garmin else ""))
     for name, value in head.items():
         zf.writestr(name, _dumps(value, indent=1))
     yield sink.take()
     sections: tuple[tuple[str, AsyncIterator[list[dict[str, Any]]]], ...] = (
-        ("activites.json", _batches(db, Activity, uid, size=ACTIVITY_BATCH)),
-        ("sante_mesures.json", _batches(db, HealthMetric, uid, HealthMetric.__table__.c.metric != FEEL)),
+        ("activites.json", _attributed("activity", _batches(db, Activity, uid, size=ACTIVITY_BATCH))),
+        ("sante_mesures.json", _attributed("health", _batches(db, HealthMetric, uid,
+                                                               HealthMetric.__table__.c.metric != FEEL))),
         ("sante_echantillons.json", _batches(db, HealthSample, uid)),
         ("ressenti.json", _batches(db, HealthMetric, uid, HealthMetric.__table__.c.metric == FEEL)),
         ("telephone_jours.json", _batches(db, MobileDaily, uid)),
