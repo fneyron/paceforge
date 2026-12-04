@@ -2537,3 +2537,4 @@ html[data-coach-vue="mois"] .pf-cal-page:not([data-vue]) .pf-cal-week-view, .pf-
     .pf-cal-plan-t th, .pf-cal-plan-t td { width: auto; padding: 0; border: 0; white-space: normal; }
     .pf-cal-plan-t td:last-child { grid-column: 1 / -1; overflow-wrap: anywhere; }
 }
+.pf-cal-day.is-today .pf-cal-num, .pf-cal-day.is-today.is-outside .pf-cal-num { color: rgb(var(--pf-accent-ink)); font-weight: 700; }
