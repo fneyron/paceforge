@@ -423,7 +423,7 @@ async def test_the_kept_changes_are_written_with_before_after_and_the_rules_neve
     assert row.minutes == 30
     items = await plan_ai.adjustments(db_session, athlete)
     assert items[0]["changes"] == [{"label": "Durée", "before": cv.hm(was), "after": "30 min"}]
-    assert items[0]["reason"] == reason and items[0]["can_undo"] and items[0]["when"].startswith(
+    assert items[0]["reason"] == plan_ai.tidy(reason) and "8\u00a0bpm" in items[0]["reason"] and items[0]["can_undo"] and items[0]["when"].startswith(
         "Ajusté automatiquement le ")
     assert await plan_ai.adjustments(db_session, athlete, day=row.day) == items
 
