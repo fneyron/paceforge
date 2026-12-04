@@ -2300,3 +2300,4 @@ html[data-coach-vue="mois"] .pf-cal-page:not([data-vue]) .pf-cal-week-view, .pf-
 .pf-cal-key .is-extra { --c: var(--pf-gray-500); }
 .pf-cal-key .is-missed i { background: none; border: 1.5px dashed rgb(var(--pf-gray-400)); }
 .pf-cal-key .is-off i { background: repeating-linear-gradient(135deg, rgb(var(--pf-gray-300)) 0 3px, rgb(var(--pf-surface)) 3px 6px); border: 1px solid rgb(var(--pf-line)); }
+.pf-cal-off small { display: block; font-size: inherit; font-weight: 600; white-space: nowrap; }

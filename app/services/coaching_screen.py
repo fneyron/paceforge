@@ -528,7 +528,7 @@ def cell(day: date, ctx: Ctx, selected: date, *, full: bool, shown: list[date], 
     out = {"iso": day.isoformat(), "num": day.day, "wd": JOURS[day.weekday()], "wd_long": JOURS_L[day.weekday()],
            "month": MOIS[day.month - 1], "today": day == today, "past": day < today, "selected": day == selected,
            "outside": month is not None and day.month != month.month, "in_plan": in_plan, "off": off,
-           "off_word": OFF_WORD + (" · à déplacer" if stuck else ""),
+           "stuck": stuck,
            "entries": items, "went": went, "monday": cp.monday_of(day).isoformat(),
            "aria": day_long(day) + (" (aujourd’hui)" if day == today else "") + ", "
            + (" ; ".join(said) if said else (REST_WORD.lower() if in_plan else "hors du plan")),
