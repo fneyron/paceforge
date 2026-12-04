@@ -1,17 +1,17 @@
-"""Coaching, the calendar at the centre (docs/coaching.md › « Les écrans », « Déplacer », « Le débrief »): the page is
-a calendar — this week and the next, each day its sessions as blocks and the runs done outside the plan — whose day
-opens in place; a session moves to any day (two hard days side by side are a warning, never a refusal; one missed
-earlier this week can be planned again, or be the run done another day); a session done that waits for its ressenti
-is asked about first, in one tap, and counted for a later notification."""
+"""Coaching, the calendar's rules (docs/coaching.md › « Les écrans », « Déplacer »): a session moves to any day (two
+hard days side by side are a warning, never a refusal; one missed earlier this week can be planned again, or be the
+run done another day); the sessions done wait a week for their ressenti; a run far from its session is a misfit; the
+strip of weeks keeps thirty bars; a week says at most one automatic change. The page itself:
+tests/test_coaching_screen.py."""
 import re
 from datetime import date, datetime, timedelta, timezone
-from types import SimpleNamespace
 
 import pytest
 
 from app.models.coaching import CoachingSession
 from app.services import coaching as co
 from app.services import coaching_plan as cp
+from app.services import coaching_screen as screen
 from app.services import coaching_view as cv
 from tests.test_coaching import HTMX, _as, _plan, _rows, _run, beta, people  # noqa: F401
 from tests.test_coaching_start import MONDAY, _main, clock  # noqa: F401
@@ -106,18 +106,6 @@ def _tiles(cell: str) -> list[tuple[str, str, int | None]]:
             re.findall(r'<i class="pf-coach-tile is-(\w+) is-(\w+)"(?: style="--h: (\d+)")?', cell)]
 
 
-def test_a_tile_is_as_tall_as_its_session_on_one_scale_for_every_week():
-    assert [cv.tile_height(m, 210) for m in (20, 30, 75, 120, 210, 300)] == [28, 28, 45, 62, 95, 95]
-    # the scale is the plan's: its longest session fills the slot (the race aside), 1 h 30 at least
-    assert [cv.tile_height(m) for m in (30, 45, 60, 90, 120)] == [28, 45, 62, 95, 95]
-    short = [SimpleNamespace(kind=cp.EASY, minutes=40), SimpleNamespace(kind=cp.RACE, minutes=600)]
-    assert cv.tile_top(short) == cv.TILE_TOP == 90 and cv.tile_top([]) == 90
-    assert cv.tile_top(short + [SimpleNamespace(kind=cp.LONG, minutes=240)]) == 240
-    assert [cv.tile_label(m) for m in (40, 60, 115, 120)] == ["40′", "1h", "1h55", "2h"]
-    assert cv.big_duration(40) == {"h": None, "m": "40"} and cv.big_duration(65) == {"h": "1", "m": "05"}
-    assert cv.big_duration(120) == {"h": "2", "m": ""}
-
-
 # ── a run that does not look like the session: « Fait autrement », and the way out ──
 def test_a_run_far_from_the_planned_duration_is_a_misfit_never_the_race():
     from types import SimpleNamespace as Run
@@ -136,25 +124,14 @@ def test_a_long_plan_keeps_thirty_bars_the_current_week_among_them():
     inputs = cp.Inputs((1,), 1, 180, start, cp.Goal(None, None, None), {}, intent=cp.PROGRESSER)
     state = NS(rows=rows, plan=NS(start_monday=start, adaptations={}), weeks=[], goal=cp.Goal(None, None, None),
                inputs=inputs, clock=NS(today=TUE))
-    road = cv.road(state, MONDAY)
-    assert len(road["bars"]) == cv.ROAD_WEEKS and any(b["current"] for b in road["bars"])
+    road = screen.strip(state, {MONDAY})
+    assert len(road["bars"]) == screen.STRIP_WEEKS and any(b["current"] for b in road["bars"])
     last = start + timedelta(weeks=44)
     assert road["bars"][-1]["monday"] == last.isoformat(), "the plan's end stays on the road"
     assert road["bars"][0]["monday"] == (last - timedelta(weeks=29)).isoformat(), "its first weeks give way first"
-    late = cv.road(NS(**{**vars(state), "clock": NS(today=last - timedelta(weeks=2))}), MONDAY)
+    late = screen.strip(NS(**{**vars(state), "clock": NS(today=last - timedelta(weeks=2))}), {MONDAY})
     assert late["bars"][-1]["monday"] == last.isoformat() and any(b["current"] for b in late["bars"])
-    assert not road["race"] and {b["h"] for b in road["bars"]} == {100}
-
-
-# ── « ⋯ »: one main action, the rest one tap further (owner, 26 Nov 2026: « supprime le max de texte et bouton ») ──
-
-def _menu(page: str, session_id: int) -> list[str]:
-    """What « ⋯ » holds for a session, in order: its actions' visible words (a fold: its summary)."""
-    start = page.index(f'id="coach-menu-{session_id}"')
-    end = page.index("</article>", start)
-    menu = page[start:end]
-    return [re.sub(r"<[^>]+>", "", m).strip() for m in
-            re.findall(r'class="pf-coach-menuitem"[^>]*>(.*?)</(?:button|a|summary)>', menu, re.S)]
+    assert not any(b["cls"] == "race" for b in road["bars"]) and {b["h"] for b in road["bars"]} == {100}
 
 
 def test_the_week_says_at_most_one_automatic_change():

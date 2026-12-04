@@ -1,10 +1,7 @@
-"""Coaching: what the pages draw, from a plan in sync (coaching.State). Every string is made here, each number once:
-a week's « fait / prévu » under its title, a session's duration on its ticket, the activity's own figures on its line.
-
-The page (docs/coaching.md › « Les écrans »): the road to the race — every week of the plan a bar as tall as its
-volume, tinted by its phase —, the session done that waits for its ressenti, the week shown as a board (each day a
-column, each session a tile as tall as it is long, coloured by its kind, shaped by its status, the runs done outside
-the plan in grey), the next week as a compact row, and the day chosen as a ticket.
+"""Coaching: the words and numbers of a plan's sessions, from a plan in sync (coaching.State) — a session's target
+(its pace and heart rate), what a run the plan read means (`run_card`), a session's lines (`_session`), a week's
+« fait / prévu » and its one sentence, the start screen's first week, the follower's list. The calendar the page draws
+is coaching_screen's, built on these (docs/coaching.md › « Les écrans »).
 """
 import math
 from datetime import date, timedelta
@@ -28,14 +25,7 @@ STATUS_WORD = {co.PLANNED: "prévue", co.DONE: "faite", co.MISSED: "pas faite"}
 LEGEND = (("easy", "Footing"), ("long", "Sortie longue"), ("hard", "Séance"), ("race", "Course"))
 BAR_SCALE_MIN = 60  # the start screen's week: the tallest bar is the longest session shown, 1 h at least
 BAR_MIN = 22  # % of a column's room: a short session still shows
-WINDOW_WEEKS = 2  # the board's week, and the next one as a compact row
-# a session's tile on the board, in % of its day's slot: as tall as it is long on one scale for every week of the plan
-# (30 min and less: TILE_MIN; the plan's longest session, 1 h 30 at least: TILE_MIN + TILE_SPAN); the race fills
-# its slot
-TILE_MIN, TILE_SPAN, TILE_FROM, TILE_TOP = 28, 67, 30, 90
-ROAD_WEEKS = 30  # the road: 30 weeks at most (its bars stay a finger wide at 320 px)
 EXTRA_WORD = "Sortie"  # a run outside the plan, as a day's block reads
-WEEK_NAMES = {0: "Cette semaine", 1: "Semaine prochaine", -1: "Semaine dernière"}
 HARD_PAIR = "{a} et {b} : deux jours durs de suite."
 UNDO = {co.DONE: "Annuler « fait »", co.MISSED: "Annuler « pas faite »"}
 # which time the plan runs on, said once in the header: the race page's objective, the simulator's estimate, or —
@@ -669,7 +659,7 @@ def _session(row, state: co.State, reference, runs_by_id: dict, coach: bool, nam
     # the ticket's large duration: the time run once done (the run's, else the one ticked by hand), with the time
     # planned beside it when they differ; the race's time is the road's (« Objectif 5h00 »): printed once
     did = (run.minutes if run is not None else row.done_minutes) if row.status == co.DONE else None
-    shown = int(round(did)) if did else row.minutes
+    shown = int(round(did)) if did else row.minutes  # the time run once done, else the time planned
     timed_race = row.kind == cp.RACE and goal_time(state.goal) is not None
     aim = _target(row, state, reference, critical, coach)
     form = _form(row, state, coach)
@@ -691,7 +681,6 @@ def _session(row, state: co.State, reference, runs_by_id: dict, coach: bool, nam
         "id": row.id, "kind": row.kind, "title": cp.title(row.kind, row.structure),
         # the race's time is the header's (« Objectif 6h30 »): printed once
         "duration": "" if timed_race else hm(row.minutes),
-        "big": None if timed_race else big_duration(shown),
         "planned_said": f"prévu {hm(row.minutes)}" if did and shown != row.minutes else None,
         "minutes": row.minutes, "cls": KIND_CLASS.get(row.kind, "easy"), "status": row.status,
         "text": text[:1].upper() + text[1:], "profile": None if steady else profile,
@@ -739,32 +728,12 @@ def bar_height(minutes: float, scale: float) -> int:
     return int(min(100, max(BAR_MIN, round(100 * minutes / max(scale, 1)))))
 
 
-def tile_top(rows: list) -> int:
-    """The duration that fills a day's slot on the board: the plan's longest session, the race aside (1 h 30 at least,
-    so that a plan of short footings does not draw them all tall)."""
-    return max([TILE_TOP] + [int(r.minutes) for r in rows if r.kind != cp.RACE and r.minutes
-                                   and getattr(r, "status", None) != co.CANCELLED])
-
-
-def tile_height(minutes: float, top: float = TILE_TOP) -> int:
-    """A session's tile on the board, in % of its day's slot: one scale for every week of the plan, so that a long run
-    looks long whatever the week around it (30 min: TILE_MIN; `top` and more: TILE_MIN + TILE_SPAN)."""
-    share = min(1.0, max(0.0, (minutes - TILE_FROM) / max(1.0, top - TILE_FROM)))
-    return int(round(TILE_MIN + TILE_SPAN * share))
-
-
 def tile_label(minutes: float) -> str:
     """What a tile carries, short: « 40′ », « 1h55 », « 2h »."""
     m = int(round(minutes))
     if m < 60:
         return f"{m}′"
     return f"{m // 60}h{m % 60:02d}" if m % 60 else f"{m // 60}h"
-
-
-def big_duration(minutes: float) -> dict:
-    """The ticket's large duration, its unit smaller: {"h": "1", "m": "05"} or {"h": None, "m": "40"}."""
-    m = int(round(minutes))
-    return {"h": str(m // 60), "m": f"{m % 60:02d}" if m % 60 else ""} if m >= 60 else {"h": None, "m": str(m)}
 
 
 def hard_neighbours(rows: list, today: date) -> list[tuple[date, date]]:
@@ -800,47 +769,6 @@ def drops(row, shown: list[date], live: list, today: date, free: frozenset) -> d
             "what": f"{short_title(row.kind, row.structure)} {hm(row.minutes)}"}
 
 
-def _cell(day: date, rows: list, extra: float, state: co.State, selected: date, *,
-          waiting: frozenset = frozenset(), moving=None, free: frozenset = frozenset(), hard: frozenset = frozenset(),
-          by_hand: dict | None = None, run_by_hand: bool = False) -> dict:
-    """One day of the board: its sessions as tiles (kind, status, height, the short duration they carry), the run done
-    outside the plan as a grey one, one word under them, and what a screen reader says of it all (the time of day
-    the agenda gave is said there and on the ticket; the column stays clean). `extra`: the minutes run outside the
-    plan; `waiting`: the ids of the sessions that wait for a debrief; `moving`: the session being moved (the day then
-    says whether it can take it, and whether that would put two hard days side by side — `hard`: the days that hold
-    another hard session to do). `by_hand`: {session id: drops(...)} for the sessions that can be picked up and
-    dropped on another day; `run_by_hand`: the grey tile may be dropped on a session of the week (« C’est ma séance
-    de … », by hand)."""
-    today = state.clock.today
-    by_hand = by_hand or {}
-    top = tile_top(state.rows)
-    said, blocks = [], []
-    for r in rows:
-        slot = clock_time(r.slot_min) if r.status == co.PLANNED and r.slot_min is not None else None
-        said.append(f"{cp.title(r.kind, r.structure)} {hm_long(r.minutes)}, {STATUS_WORD.get(r.status, '')}"
-                    + (f" à {slot}" if slot else "") + (", à débriefer" if r.id in waiting else ""))
-        minutes = r.done_minutes if r.status == co.DONE and r.done_minutes else r.minutes
-        blocks.append({"cls": KIND_CLASS.get(r.kind, "easy"), "status": r.status, "race": r.kind == cp.RACE,
-                       "h": 100 if r.kind == cp.RACE else tile_height(minutes, top), "label": tile_label(minutes),
-                       "id": r.id, "hand": by_hand.get(r.id) if by_hand.get(r.id, {}).get("to") else None})
-    if extra:
-        said.append("une sortie hors plan")
-        blocks.append({"cls": "extra", "status": co.DONE, "race": False, "h": tile_height(extra, top),
-                       "label": tile_label(extra), "run": day.isoformat() if run_by_hand else None, "what": EXTRA_WORD})
-    if len(blocks) > 1:  # several the same day share the slot
-        for block in blocks:
-            block["h"] = max(TILE_MIN // 2, block["h"] // len(blocks))
-    word = short_title(rows[0].kind, rows[0].structure) if rows else (EXTRA_WORD if extra else "")
-    out = {"iso": day.isoformat(), "wd": JOURS[day.weekday()], "num": day.day, "today": day == today,
-           "selected": day == selected, "past": day < today, "blocks": blocks, "extra": bool(extra),
-           "word": word + (f" +{len(rows) - 1}" if len(rows) > 1 else ""),
-           "todo": any(r.id in waiting for r in rows),
-           "aria": f"{JOURS_L[day.weekday()]} {day.day} {MOIS_L[day.month - 1]} : " + (" ; ".join(said) or "repos")}
-    if moving is not None:
-        out["target"], out["warn"] = drop(day, moving, today, free, hard)
-    return out
-
-
 def bounds(state: co.State) -> tuple[date, date]:
     """The first and last Mondays the calendar shows."""
     days = [r.day for r in state.rows if r.status != co.CANCELLED]
@@ -848,54 +776,6 @@ def bounds(state: co.State) -> tuple[date, date]:
     first = min([state.plan.start_monday, m0] + [cp.monday_of(d) for d in days])
     last = max([m0] + [cp.monday_of(d) for d in days])
     return first, last
-
-
-def window(state: co.State, d: date | None, w: date | None) -> tuple[date, list[date]]:
-    """(the day opened, the Mondays of the board's week and of the next one).
-    - The board shows `w`'s week; without `w`, this week — the week of `d` whenever the day asked is not in it (a
-      link to a day, a tile of the next week, a session dropped there: the board follows the day).
-    - The day: the one asked; else today when it is on the board, else the board's first session, else its Monday.
-      The page opens on today, a rest day too (it names the next session)."""
-    today = state.clock.today
-    first, last = bounds(state)
-    lo, hi = first, last + timedelta(days=6)
-    if d is not None:
-        d = min(max(d, lo), hi)
-    start = cp.monday_of(w) if w is not None else cp.monday_of(today)
-    if d is not None and not start <= d < start + timedelta(weeks=1):
-        start = cp.monday_of(d)
-    start = min(max(start, first), last)
-    mondays = [start + timedelta(weeks=i) for i in range(WINDOW_WEEKS)]
-    end = start + timedelta(days=6)
-    if d is not None:
-        return d, mondays
-    if start <= today <= end:
-        return today, mondays
-    inside = sorted(r.day for r in state.rows if r.status != co.CANCELLED and start <= r.day <= end)
-    return (inside[0] if inside else start), mondays
-
-
-def week_name(monday: date, today: date) -> str:
-    """« Cette semaine », « Semaine prochaine », « Semaine dernière », else its dates."""
-    return WEEK_NAMES.get((monday - cp.monday_of(today)).days // 7) or week_label(monday)
-
-
-def debrief(state: co.State, waiting: list, d: date | None, runs_by_id: dict) -> dict | None:
-    """The calendar's first word: the session done that waits for its ressenti — the day asked's when it has one,
-    else the most recent. « Mardi · footing 42 min. C’était comment ? », the five levels in one tap (the time run,
-    else the time planned)."""
-    row = next((r for r in waiting if r.day == d), None) or (waiting[0] if waiting else None)
-    if row is None:
-        return None
-    run = runs_by_id.get(row.activity_id) if row.activity_id else None
-    name = cp.title(row.kind, row.structure)
-    if not cp.is_fixed(row.structure):
-        name = name[:1].lower() + name[1:]
-    did = run.minutes if run is not None else row.done_minutes or row.minutes
-    what = name + ("" if row.kind == cp.RACE else f" {hm(int(round(did)))}")
-    title = f"{run_when(row.day, state.clock.today)} · {what}."
-    return {"id": row.id, "day": row.day.isoformat(), "title": rp.fr(title) or title,
-            "cls": KIND_CLASS.get(row.kind, "easy")}
 
 
 def week_summary(state: co.State, monday: date, done: dict[date, float]) -> dict:
@@ -930,46 +810,6 @@ def week_note(state: co.State, monday: date, coach: bool = False) -> dict:
             and cp.monday_of(rd) == monday else None}
 
 
-def road(state: co.State, shown: date, coach: bool = False) -> dict | None:
-    """The road to the race: every week of the plan a bar as tall as the time it plans (against the plan's biggest
-    week), tinted by its phase; the current week, the week the board shows, the race's week (its bar full, a flag on
-    it). Each bar says its dates, time and phase (`label`: what the road reads only while a finger scrubs, `aria`)
-    and is the week's address. ROAD_WEEKS at most: the plan's first weeks give way first, never the current one."""
-    first, last = bounds(state)
-    last = max([last] + [w.monday for w in state.weeks])
-    m0 = cp.monday_of(state.clock.today)
-    n = (last - first).days // 7 + 1
-    if n > ROAD_WEEKS:
-        first = min(m0, last - timedelta(weeks=ROAD_WEEKS - 1))
-        last = first + timedelta(weeks=ROAD_WEEKS - 1)
-        n = ROAD_WEEKS
-    mondays = [first + timedelta(weeks=i) for i in range(n)]
-    planned: dict[date, int] = {}
-    for r in state.rows:
-        if r.status != co.CANCELLED and r.kind != cp.RACE:
-            planned[cp.monday_of(r.day)] = planned.get(cp.monday_of(r.day), 0) + r.minutes
-    if not any(planned.get(m) for m in mondays):
-        return None
-    peak = max(planned.get(m, 0) for m in mondays)
-    race_day = state.goal.race_day
-    race_week = cp.monday_of(race_day) if race_day else None
-    start = state.plan.start_monday
-    bars: list[dict] = []
-    for m in mondays:
-        key = cp.phase_of(m, state.inputs) if m >= start else ""
-        word = cp.PHASES.get(key, "") if key != "apres" else ""
-        minutes = planned.get(m, 0)
-        race = m == race_week
-        said = [week_label(m), f"{hm(minutes)} prévues" if minutes else "rien de prévu"] + ([word] if word else [])
-        bars.append({"monday": m.isoformat(), "phase": key if word else "none", "race": race,
-                     "h": 100 if race else (round(22 + 78 * minutes / peak) if minutes else 6),
-                     "current": m == m0, "shown": m == shown, "label": " · ".join(said),
-                     "aria": ("Semaine de la course, " if race else "Semaine en cours, " if m == m0 else "")
-                     + ", ".join(said)})
-    return {"bars": bars, "race": race_week in mondays,
-            "aria": f"Le plan, {n} semaine{'s' if n > 1 else ''}" + (" jusqu’à la course" if race_week else "")}
-
-
 def _attach(run, live: list, today: date) -> dict | None:
     """A run outside the plan may be a session of the week done on another day: one missed earlier this week
     first, else one still planned; among them the closest duration — « C’est ma séance de mardi »."""
@@ -998,113 +838,6 @@ def day_word_title(day: date, today: date) -> str:
     """The ticket's title: « Aujourd’hui », « Hier », « Demain », else the weekday (« Samedi »)."""
     gap = (day - today).days
     return {0: "Aujourd’hui", -1: "Hier", 1: "Demain"}.get(gap) or JOURS_L[day.weekday()].capitalize()
-
-
-def page(state: co.State, *, d: date | None = None, w: date | None = None, move: int | None = None,
-         coach: bool = False, hr_reference: float | None = None, names: dict | None = None,
-         critical: pace.Critical | None = None) -> dict:
-    """Everything the swapped part draws: the road and its heading (`road`, `head`), the board (`cal`: the week shown
-    with its line and its seven days, then the next week as a compact row), the day opened as tickets, the session
-    waiting for a debrief (`debrief`; `waiting`: how many do — what a notification may count). `names`: the first
-    names a change or a comment is signed with (see _session). A coach is never asked for a ressenti and sees no
-    « à débriefer » mark."""
-    today = state.clock.today
-    selected, mondays = window(state, d, w)
-    first, last = bounds(state)
-    live = [r for r in state.rows if r.status != co.CANCELLED]
-    by_day: dict[date, list] = {}
-    for r in live:
-        by_day.setdefault(r.day, []).append(r)
-    extras = co.hors_plan(state.runs, state.rows)
-    extra_days: dict[date, float] = {}
-    for run in extras:
-        extra_days[run.day] = extra_days.get(run.day, 0.0) + max(run.minutes, 1)
-    done = co.done_by_week(state.runs, state.rows)
-    runs_by_id = {run.id: run for run in state.runs}
-    moving = next((r for r in live if r.id == move and co.movable(r, today)), None) if move else None
-    # a run the plan read by itself (coaching_runs): its notice replaces the debrief for that run — one at a time,
-    # the most recent first, until « Fermer » (or nothing left to say); the athlete's only: a follower sees the
-    # sessions and their lines
-    notes = [] if coach else runs_.notices(state)
-    in_card = {c.holder.id for c in notes if c.holder is not None}
-    waiting = [] if coach else [r for r in co.awaiting_debrief(live, today) if r.id not in in_card]
-    waiting_ids = frozenset(r.id for r in waiting)
-    ask = debrief(state, waiting, d, runs_by_id)
-    card = None
-    if notes and (ask is None or (notes[0].run.day >= date.fromisoformat(ask["day"])
-                                  and d != date.fromisoformat(ask["day"]))):
-        card = notes[0]
-    if card is not None:
-        ask = None
-    # the next week's row only while the plan has one
-    mondays = [m for m in mondays if m <= last] or mondays[:1]
-    shown = [m + timedelta(days=i) for m in mondays for i in range(7)]
-    hard = hard_days(live, moving) if moving is not None else frozenset()
-    free = frozenset(extra_days)
-    # by hand (the board's own gestures, coaching-calendar.js): what « Déplacer » takes, the same rights for the
-    # person who follows the plan; none while « Déplacer » has turned the days into targets
-    by_hand = {} if moving is not None else {
-        r.id: drops(r, shown, live, today, free) for day in shown for r in by_day.get(day, []) if co.movable(r, today)}
-    pairs = hard_neighbours(live, today)
-    weeks = []
-    for m in mondays:
-        days = [_cell(day, by_day.get(day, []), extra_days.get(day, 0), state, selected, waiting=waiting_ids,
-                      moving=moving, free=free, hard=hard, by_hand=by_hand, run_by_hand=not coach and moving is None)
-                for day in (m + timedelta(days=i) for i in range(7))]
-        said = [rp.fr(HARD_PAIR.format(a=JOURS_L[x.weekday()].capitalize(), b=JOURS_L[y.weekday()]))
-                for x, y in pairs if cp.monday_of(x) == m]
-        note = week_note(state, m, coach)
-        # under the board, at most one line about an automatic change: a run's answer (the most recent), else the
-        # agenda's, else the week's adaptation, else the fixed session's race week — the others are said on the
-        # sessions' own tickets
-        runs_said, moves_said = week_runs(state, m), week_moves(state, m, coach)
-        auto = next((x for x in (runs_said[-1] if runs_said else None, moves_said[-1] if moves_said else None,
-                                 note["reason"], note["fixed"]) if x), None)
-        weeks.append({"monday": m.isoformat(), "name": week_name(m, today), "current": m == cp.monday_of(today),
-                      "summary": week_summary(state, m, done), "phase": note["phase"], "auto": auto,
-                      "hard": " ".join(x for x in said if x) or None,
-                      "days": days})
-    if len(weeks) > 1 and weeks[1]["name"] not in WEEK_NAMES.values():
-        weeks[1]["name"] = "Semaine suivante"
-    board = mondays[0]
-    nav = {"anchor": board.isoformat(),
-           "prev": (board - timedelta(weeks=1)).isoformat() if board > first else None,
-           "next": (board + timedelta(weeks=1)).isoformat() if board < last else None}
-    # a day without a session, today or later: the next session to come is named (and one tap away)
-    coming = next((r for r in live if r.day > selected and r.status == co.PLANNED), None) \
-        if selected >= today and not by_day.get(selected) else None
-    sessions = [_session(r, state, hr_reference, runs_by_id, coach, names, critical) for r in by_day.get(selected, [])]
-    # … and the session of a run asked about in its card (its row, or the session that holds its answer)
-    held = (card.holder or card.row) if card is not None else None
-    asked_id = ask["id"] if ask is not None else held.id if held is not None else None
-    for one in sessions:  # the ressenti of the session asked about at the top is said there, once
-        one["asked"] = asked_id is not None and one["id"] == asked_id
-    runs_out: list[dict] = []
-    for run in extras:
-        if run.day == selected:
-            runs_out.append({**_activity(run, link=not coach),
-                             "attach": None if coach or runs_out else _attach(run, live, today)})
-    return {
-        "today": today.isoformat(), "selected": selected.isoformat(), "is_today": selected == today,
-        # « Aujourd’hui », else « Vendredi 27 »: the date once
-        "day_title": day_name(selected, today),
-        "head": header(state, coach), "road": road(state, board, coach),
-        "cal": {**nav, "weeks": weeks, "has_today": board <= today <= board + timedelta(days=6)},
-        "debrief": ask, "waiting": len(waiting),
-        "card": run_card(state, card) if card is not None else None,
-        "next": {"iso": coming.day.isoformat(), "title": cp.title(coming.kind, coming.structure),
-                 "duration": "" if coming.kind == cp.RACE else hm(coming.minutes),
-                 "cls": KIND_CLASS.get(coming.kind, "easy"),
-                 "when": "Demain" if coming.day == today + timedelta(days=1) else day_name(coming.day, today)}
-        if coming else None,
-        "sessions": sessions, "extras": runs_out,
-        "moving": {"id": moving.id, "title": cp.title(moving.kind, moving.structure),
-                   "what": f"{cp.title(moving.kind, moving.structure)} {hm(moving.minutes)}",
-                   "hard": moving.kind in cp.HARD} if moving else None,
-        "can_add": coach and selected >= today,
-        "ressenti": list(enumerate(cp.RESSENTI, start=1)),
-        "kinds": [(k, cp.KINDS[k]) for k in cp.EDITABLE],
-    }
 
 
 FIRST_EMPTY = "Aucune séance à placer cette semaine-là."

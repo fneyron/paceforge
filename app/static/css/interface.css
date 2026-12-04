@@ -1682,14 +1682,10 @@ a.pf-health-status { min-height: 44px; display: inline-flex; align-items: center
 .pf-help.is-tip-dismissed .pf-help-tip, .pf-phase-segment.is-tip-dismissed .pf-phase-tip { display: none; }
 
 /* ── Coaching (beta) ──────────────────────────────────────────────────────
-   The page, as the owner's prototype draws it (« La maquette est top », 23 nov.): the road to the race (every week a
-   bar as tall as its volume, tinted by its phase, the current week in ink), the debrief, the week as a board (each
-   session a tile as tall as it is long — kind: its colour; status: outlined while planned, solid with a check once
-   done, dashed when missed; a grey tile for a run outside the plan), the next week as a row, the day as a ticket
-   in its session's colour. The options in a bottom sheet. 44 px targets; 320 px wide at least.
-   --c: a kind's mark (outlines, tints); --cs: its solid, the ground of a ticket or of a tile done, carrying
-   --pf-coach-on (the page's own ground colour) at 4.5:1 or more in both themes — the hard sessions' mark
-   (--pf-warn-mark, 3.7:1 under white) gives way to --pf-warn there. */
+   The calendar's own rules are under « Coaching › the calendar » below; here the page's frame, the start screen and
+   the options' sheet. --c: a kind's mark (outlines, tints); --cs: its solid, carrying --pf-coach-on (the page's own
+   ground colour) at 4.5:1 or more in both themes — the hard sessions' mark (--pf-warn-mark, 3.7:1 under white) gives
+   way to --pf-warn there. 44 px targets; 320 px wide at least. */
 .pf-tabbar.is-four { grid-template-columns: repeat(4, 1fr); }
 .pf-coach { --pf-coach-easy: var(--pf-accent); --pf-coach-long: var(--pf-sleep); --pf-coach-hard: var(--pf-warn-mark); --pf-coach-hard-solid: var(--pf-warn); --pf-coach-race: var(--pf-ink); --pf-coach-on: var(--pf-bg); --pf-viz-mark: var(--pf-accent); max-width: 1240px; }
 .pf-coach :is(.is-easy, .is-recup) { --c: var(--pf-coach-easy); --cs: var(--pf-coach-easy); }
@@ -1715,231 +1711,32 @@ fieldset.pf-coach-card { margin: 0; }
 .pf-coach-moving { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-top: 0; padding-bottom: 0; }
 .pf-coach-moving:focus { outline: none; }
 .pf-coach-moving a { flex: none; display: inline-block; min-width: 44px; padding: 11px 6px; text-decoration: underline; font-weight: 700; color: inherit; }
-.pf-coach-move-hint { margin-top: 8px; }
 
-/* the road: one line — « J‑54 » large, the race, its time —, the bars; while they are scrubbed, the week under the
-   finger is said over the end of the line */
-.pf-coach-road { position: relative; min-width: 0; }
+/* the header's one line — « J‑54 » large, the race, its time (the race page's link) */
 .pf-coach-goal { margin: 0; line-height: 1.5; font-family: var(--pf-font-text); font-size: 0.90625rem; font-weight: 400; color: rgb(var(--pf-gray-600)); }
 .pf-coach-lead { font-family: var(--pf-font-display); font-size: 1.25rem; font-weight: 700; letter-spacing: -.01em; color: rgb(var(--pf-ink)); white-space: nowrap; }
 .pf-coach-race { min-width: 0; overflow-wrap: anywhere; }
 .pf-coach-goal-time { display: inline-flex; align-items: center; min-height: 44px; margin: -12px 0; font-weight: 600; font-variant-numeric: tabular-nums; color: rgb(var(--pf-gray-600)); white-space: nowrap; }
 a.pf-coach-goal-time { min-width: 44px; justify-content: center; color: rgb(var(--pf-accent-strong)); text-decoration: underline; text-underline-offset: 3px; }
 .dark a.pf-coach-goal-time { color: rgb(var(--pf-accent)); }
-.pf-coach-road-tip { position: absolute; left: 0; right: 0; margin: -1.6em 0 0; padding: 0 0 2px; min-height: 1.6em; pointer-events: none; font-size: 0.875rem; font-weight: 600; font-variant-numeric: tabular-nums; color: rgb(var(--pf-ink)); }
-.pf-coach-road-tip:not(:empty) { background: rgb(var(--pf-bg)); }
-.pf-coach-bars { display: flex; align-items: flex-end; gap: 3px; height: 54px; margin-top: 8px; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; cursor: pointer; }
-.pf-coach-wbar { --p: var(--pf-accent); position: relative; flex: 1; min-width: 0; height: 100%; display: flex; align-items: flex-end; border-radius: 3px; -webkit-user-drag: none; }
-.pf-coach-wbar i { display: block; width: 100%; height: calc(var(--h) * 1%); min-height: 3px; border-radius: 3px 3px 1px 1px; background: color-mix(in srgb, rgb(var(--p)) 30%, rgb(var(--pf-bg))); transform-origin: bottom; }
-.pf-coach-wbar.is-specifique { --p: var(--pf-coach-hard); }
-.pf-coach-wbar.is-affutage { --p: var(--pf-coach-long); }
-.pf-coach-wbar.is-none { --p: var(--pf-gray-400); }
-.pf-coach-wbar.is-shown i, .pf-coach-wbar.is-scrub i { background: rgb(var(--p)); transform: scaleY(1.06); }
-.pf-coach-wbar.is-current i, .pf-coach-wbar.is-race i { background: rgb(var(--pf-coach-race)); }
-.pf-coach-wbar.is-race::after { content: ""; position: absolute; left: 50%; top: -9px; width: 7px; height: 7px; margin-left: -3.5px; border-radius: 50%; background: rgb(var(--pf-coach-race)); }
-.pf-coach-wbar:focus-visible { outline: 2px solid rgb(var(--pf-accent)); outline-offset: 2px; }
-.pf-coach-bars.is-scrubbing .pf-coach-wbar.is-shown:not(.is-scrub) i { transform: none; }
 
-/* the debrief: the tinted card, five round numbered levels and their words */
-.pf-coach-debrief { padding: 14px 14px 12px; border-radius: 22px; background: rgb(var(--pf-accent-soft)); scroll-margin-top: 76px; }
-.pf-coach-debrief-h { font-family: var(--pf-font-text); font-size: 0.96875rem; font-weight: 400; line-height: 1.35; color: rgb(var(--pf-ink)); }
-.pf-coach-debrief-h b { font-weight: 700; }
-/* a run the plan read by itself: one sentence, a second when the plan changed something, the ressenti, « Corriger »
-   (the ways back, revealed in place), « × » in the corner */
-.pf-coach-debrief-h + .pf-coach-feel { margin-top: 10px; }
-.pf-coach-runcard { position: relative; padding-top: 12px; padding-bottom: 4px; }
-.pf-coach-runcard .pf-coach-debrief-h { padding-right: 36px; font-weight: 600; }
-.pf-coach-run-said { margin: 4px 36px 0 0; font-size: 0.9375rem; line-height: 1.4; color: rgb(var(--pf-ink)); }
-.pf-coach-runcard .pf-coach-feel { margin-top: 10px; }
-.pf-coach-x { position: absolute; top: 2px; right: 2px; margin: 0; }
-.pf-coach-close { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: none; color: rgb(var(--pf-ink)); cursor: pointer; }
-.pf-coach-close:hover { background: rgb(var(--pf-surface) / .7); }
-.pf-coach-close:focus-visible, .pf-coach-fixlink:focus-visible { outline: 2px solid rgb(var(--pf-accent)); outline-offset: 2px; }
-.pf-coach-fixlink { display: inline-flex; align-items: center; min-height: 44px; list-style: none; font-size: 0.875rem; font-weight: 600; color: rgb(var(--pf-gray-700)); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
-.pf-coach-fixlink::-webkit-details-marker { display: none; }
-.pf-coach-fix[open] > .pf-coach-fixlink { color: rgb(var(--pf-ink)); }
-.pf-coach-fixlist { display: grid; margin: 0 0 10px; padding: 4px; border-radius: 16px; background: rgb(var(--pf-surface)); }
-.pf-coach-fixlist > form { display: contents; }
-.pf-coach-fixlist .pf-coach-menuitem { display: block; white-space: normal; line-height: 1.35; padding-top: 12px; padding-bottom: 12px; }
-.pf-coach-fixlist .pf-coach-menuitem span { margin-left: 4px; font-weight: 500; }
-#coach-run-h:focus { outline: none; }
-#coach-run-h:focus-visible { outline: 2px solid rgb(var(--pf-accent)); outline-offset: 2px; }
-/* the ressenti (the debrief's, a done session's): five round buttons, from easy (the accent) to very hard */
-.pf-coach-feel { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; margin: 0; }
-.pf-coach-feel > :is(button, span) { display: flex; flex-direction: column; align-items: center; gap: 5px; min-width: 0; min-height: 68px; padding: 6px 0 4px; border: 0; border-radius: 14px; background: none; font: inherit; font-size: 0.71875rem; font-weight: 500; line-height: 1.15; text-align: center; color: rgb(var(--pf-gray-600)); cursor: pointer; }
-.pf-coach-feel.is-readonly > span { cursor: default; }
-.pf-coach-feel i { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; font-family: var(--pf-font-display); font-size: 0.9375rem; font-style: normal; font-weight: 700; color: rgb(var(--pf-coach-on)); background: color-mix(in srgb, rgb(var(--pf-warn)) calc(var(--n, 0) * 25%), rgb(var(--pf-accent))); }
-.pf-coach-feel > :is([aria-pressed="true"], [aria-current]) { background: rgb(var(--pf-surface)); color: rgb(var(--pf-ink)); font-weight: 650; box-shadow: 0 0 0 2px rgb(var(--pf-ink)); }
-.pf-coach-feel.is-readonly > :not([aria-current]) i { opacity: .38; }
-.pf-coach-feel > button:hover { background: rgb(var(--pf-surface) / .7); }
-.pf-coach-feel > button:focus-visible { outline: 2px solid rgb(var(--pf-accent)); outline-offset: 2px; }
 
 /* the week: its title, done / planned and its phase, ‹ › and « Aujourd’hui »; a thin progress bar */
-.pf-coach-calendar { min-width: 0; }
-.pf-coach-cal-main { min-width: 0; scroll-margin: 76px 0 96px; }
-.pf-coach-weekhead { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-.pf-coach-weektitle { min-width: 0; }
-.pf-coach-period { font-family: var(--pf-font-display); font-size: 1.1875rem; font-weight: 600; letter-spacing: -.01em; line-height: 1.2; color: rgb(var(--pf-ink)); }
-.pf-coach-period::first-letter { text-transform: uppercase; }
-.pf-coach-weeksub { margin-top: 2px; font-size: 0.875rem; font-variant-numeric: tabular-nums; color: rgb(var(--pf-gray-600)); }
-.pf-coach-nav { display: flex; align-items: center; gap: 6px; flex: none; }
 .pf-coach-step, .pf-coach-todaybtn { display: grid; place-items: center; min-width: 44px; height: 44px; border-radius: 22px; background: rgb(var(--pf-soft)); color: rgb(var(--pf-ink)); font-size: 0.84375rem; font-weight: 600; text-decoration: none; }
 .pf-coach-todaybtn { padding: 0 14px; background: rgb(var(--pf-ink)); color: rgb(var(--pf-bg)); white-space: nowrap; }
 span.pf-coach-step { opacity: .35; }
 a.pf-coach-step:hover { background: rgb(var(--pf-line)); }
-.pf-coach-prog { height: 6px; margin: 10px 0 8px; border-radius: 3px; background: rgb(var(--pf-soft)); overflow: hidden; }
-.pf-coach-prog i { display: block; height: 100%; border-radius: 3px; background: rgb(var(--pf-accent)); }
 
-/* the board: seven columns — the weekday, the day's number (today on an accent disc), a tall slot where each session
-   is a tile as tall as it is long, its word under it. The selected day is outlined in ink. */
-.pf-coach-board, .pf-coach-nextrow { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px; }
-.pf-coach-day { position: relative; display: flex; flex-direction: column; align-items: center; gap: 3px; min-width: 0; padding: 7px 0; border: 0; border-radius: 16px; background: none; color: rgb(var(--pf-ink)); font: inherit; text-decoration: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
-.pf-coach-day:hover { background: rgb(var(--pf-soft) / .6); }
-.pf-coach-day.is-selected { background: rgb(var(--pf-soft)); box-shadow: inset 0 0 0 2px rgb(var(--pf-ink)); }
-.pf-coach-day:focus-visible { outline: 2px solid rgb(var(--pf-accent)); outline-offset: 1px; }
-.pf-coach-wd { font-size: 0.71875rem; color: rgb(var(--pf-gray-500)); }
-.pf-coach-num { width: 26px; height: 26px; border-radius: 50%; font-family: var(--pf-font-display); font-size: 0.9375rem; font-weight: 600; line-height: 26px; text-align: center; font-variant-numeric: tabular-nums; }
-.pf-coach-day.is-past :is(.pf-coach-wd, .pf-coach-num) { opacity: .6; }
-.pf-coach-day.is-today .pf-coach-num { background: rgb(var(--pf-accent)); color: rgb(var(--pf-accent-ink)); opacity: 1; }
-.pf-coach-blocks { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 3px; width: 100%; height: 124px; border-radius: 12px; }
-.pf-coach-blocks:empty::after { content: ""; width: 14px; height: 3px; margin-bottom: 8px; border-radius: 2px; background: rgb(var(--pf-gray-300)); }
-.pf-coach-word { max-width: 100%; height: 13px; overflow: hidden; font-size: 0.65625rem; line-height: 1.2; color: rgb(var(--pf-gray-600)); white-space: nowrap; }
-/* a tile: planned, tinted with an outline; done, solid with a check; missed, dashed; a run outside the plan, grey */
-.pf-coach-tile { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 2px; flex: none; box-sizing: border-box; width: calc(100% - 6px); max-width: 46px; height: calc(var(--h, 30) * 1%); min-height: 22px; padding: 0 0 6px; border-radius: 12px; background: color-mix(in srgb, rgb(var(--c)) 15%, rgb(var(--pf-surface))); box-shadow: inset 0 0 0 1.5px rgb(var(--c)); color: rgb(var(--cs)); font-family: var(--pf-font-display); font-size: 0.6875rem; font-style: normal; font-weight: 600; line-height: 1; letter-spacing: -.01em; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.dark .pf-coach-tile { color: rgb(var(--c)); }
-.pf-coach-tile.is-done { background: rgb(var(--cs)); box-shadow: none; color: rgb(var(--pf-coach-on)); }
-.pf-coach-tile.is-missed { background: none; box-shadow: none; outline: 1.5px dashed rgb(var(--pf-gray-400)); outline-offset: -1.5px; color: rgb(var(--pf-gray-500)); }
-.pf-coach-tile.is-race { justify-content: center; padding: 0; background: rgb(var(--cs)); box-shadow: none; color: rgb(var(--pf-coach-on)); }
-.pf-coach-tile .pf-coach-check { width: 14px; height: 14px; }
-.pf-coach-tile[data-move], .pf-coach-tile[data-run] { cursor: grab; }
-/* a session done that waits for its ressenti: a dot by its day's number */
-.pf-coach-todo { position: absolute; top: 24px; left: calc(50% + 9px); width: 8px; height: 8px; border-radius: 50%; background: rgb(var(--pf-warn-mark)); box-shadow: 0 0 0 2px rgb(var(--pf-bg)); }
-/* the next week: a compact row of small tiles (each a day: a tap opens that week, a drop target too) */
-.pf-coach-nextlabel { margin: 14px 0 6px; font-size: 0.8125rem; font-variant-numeric: tabular-nums; color: rgb(var(--pf-gray-600)); }
-.pf-coach-day.is-mini { justify-content: center; height: 44px; padding: 0; border-radius: 12px; background: rgb(var(--pf-soft)); }
-.pf-coach-day.is-mini .pf-coach-blocks { justify-content: center; height: 100%; }
-.pf-coach-day.is-mini .pf-coach-blocks:empty::after { margin: 0; }
-.pf-coach-day.is-mini .pf-coach-tile { height: 30px; min-height: 0; max-width: 42px; padding: 0; justify-content: center; font-size: 0.65625rem; }
-.pf-coach-day.is-mini .pf-coach-tile + .pf-coach-tile { display: none; }
-.pf-coach-day.is-mini .pf-coach-todo { top: 4px; left: auto; right: 4px; }
-/* what a week says of itself (lighter, a session the agenda moved, two hard days in a row, the fixed session's race
-   week): one line each under its row, the warning's look */
-.pf-coach-week .pf-coach-reason { font-weight: 500; }
-.pf-coach-week .pf-coach-reason + .pf-coach-reason { margin-top: 6px; }
-/* « Déplacer » without a finger: the days that can take the session are marked; one next to another hard session
-   carries a dot */
-.pf-coach-day:disabled { opacity: .38; cursor: default; }
-button.pf-coach-day.is-target { box-shadow: inset 0 0 0 1.5px rgb(var(--pf-accent) / .55); }
-button.pf-coach-day.is-target.is-selected { box-shadow: inset 0 0 0 2px rgb(var(--pf-ink)); }
-.pf-coach-main.is-moving .pf-coach-todo { display: none; }
-button.pf-coach-day.is-warn::after, .pf-coach-day.is-drop-warn::after { content: ""; position: absolute; top: 5px; right: 5px; width: 8px; height: 8px; border-radius: 50%; background: rgb(var(--pf-warn-mark)); }
-/* by hand (coaching-calendar.js): the tile held is lifted — larger, tilted, shadowed — and floats above the finger;
-   its place keeps a faint copy; the days that take it are outlined, the others fade; one that would put two hard
-   days side by side has the hard colour; the day under the finger is filled. No callout, no selection, no link drag
-   on a day: a hold is the gesture. */
-.pf-coach-grid[data-w] a.pf-coach-day { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; -webkit-user-drag: none; }
-.pf-coach-main.is-dragging .pf-coach-day:not(.is-drop):not(.is-home) { opacity: .3; }
-.pf-coach-main.is-dragging .pf-coach-day:hover { background: none; }
-.pf-coach-main.is-dragging .pf-coach-todo { display: none; }
-.pf-coach-day.is-home { touch-action: none; }
-.pf-coach-tile.is-lifted { opacity: .18; }
-.pf-coach-day.is-drop .pf-coach-blocks, .pf-coach-day.is-mini.is-drop { outline: 1.5px dashed rgb(var(--pf-accent) / .55); outline-offset: -2px; }
-.pf-coach-day.is-drop-warn .pf-coach-blocks, .pf-coach-day.is-mini.is-drop-warn { outline-color: rgb(var(--pf-warn-mark)); }
-.pf-coach-main.is-dragging .pf-coach-day.is-over { background: rgb(var(--pf-accent-soft)); box-shadow: inset 0 0 0 2px rgb(var(--pf-accent)); }
-.pf-coach-main.is-dragging .pf-coach-day.is-over.is-drop-warn { background: rgb(var(--pf-warn-soft)); box-shadow: inset 0 0 0 2px rgb(var(--pf-warn-mark)); }
-.pf-coach-tile.is-pending { opacity: .6; }
-.pf-coach-ghost { position: fixed; left: 0; top: 0; z-index: 70; margin: 0; pointer-events: none; box-shadow: 0 14px 30px rgb(var(--pf-ink) / .28), inset 0 0 0 1.5px rgb(var(--c)); will-change: transform; -webkit-user-select: none; user-select: none; }
-.dark .pf-coach-ghost { box-shadow: 0 14px 30px rgb(0 0 0 / .6), inset 0 0 0 1.5px rgb(var(--c)); }
-.pf-coach-ghost.is-done { box-shadow: 0 14px 30px rgb(var(--pf-ink) / .28); }
 
-/* the day: its title, then a ticket per session — a block in the session's colour: the title and its status, the
-   duration large, the effort drawn (a structured session's skyline, a steady one's four steps), the structure in
-   words; under it what to feel, the time given, the form's lines, the run, the ressenti, the actions */
-.pf-coach-daycard { min-width: 0; margin-top: 26px; scroll-margin: 76px 0 96px; }
-.pf-coach-date { margin-bottom: 8px; font-family: var(--pf-font-display); font-size: 1.1875rem; font-weight: 600; letter-spacing: -.01em; color: rgb(var(--pf-ink)); }
-.pf-coach-session + .pf-coach-session { margin-top: 22px; }
-.pf-coach-ticket { --on: var(--pf-coach-on); padding: 18px 18px 16px; border-radius: 26px; background: rgb(var(--cs)); color: rgb(var(--on)); }
-.pf-coach-session.is-missed .pf-coach-ticket { --on: var(--pf-ink); background: rgb(var(--pf-soft)); box-shadow: inset 0 0 0 1.5px rgb(var(--pf-gray-400)); outline: 1.5px dashed rgb(var(--pf-gray-400)); outline-offset: -1.5px; box-shadow: none; }
-.pf-coach-t-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-.pf-coach-s-title { min-width: 0; font-family: var(--pf-font-display); font-size: 1.25rem; font-weight: 600; letter-spacing: -.01em; line-height: 1.2; color: inherit; overflow-wrap: anywhere; }
-.pf-coach-status { display: inline-flex; align-items: center; gap: 4px; flex: none; padding: 4px 10px 4px 8px; border-radius: 999px; background: rgb(var(--on) / .2); font-size: 0.78125rem; font-weight: 600; white-space: nowrap; }
-.pf-coach-status .pf-coach-check { width: 14px; height: 14px; }
-.pf-coach-t-dur { margin-top: 10px; font-family: var(--pf-font-display); font-size: 2.875rem; font-weight: 700; line-height: 1; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
-.pf-coach-t-dur small { margin: 0 1px 0 3px; font-size: 1.25rem; font-weight: 600; letter-spacing: 0; }
-.pf-coach-t-dur span { margin-left: 6px; font-family: var(--pf-font-text); font-size: 0.9375rem; font-weight: 500; letter-spacing: 0; opacity: .92; }
-.pf-coach-t-dur.is-name { font-size: 1.75rem; line-height: 1.15; overflow-wrap: anywhere; }
-.pf-coach-ticket .pf-effort { display: block; width: 100%; height: 46px; margin-top: 14px; }
-.pf-coach-ticket .pf-effort-b { fill: rgb(var(--on) / .32); }
-.pf-coach-ticket .pf-effort-b.is-l2 { fill: rgb(var(--on) / .5); }
-.pf-coach-ticket .pf-effort-b.is-l3 { fill: rgb(var(--on) / .78); }
-.pf-coach-ticket .pf-effort-b.is-l4 { fill: rgb(var(--on)); }
-.pf-coach-gauge { display: flex; align-items: flex-end; gap: 4px; height: 34px; margin-top: 14px; }
-.pf-coach-gauge i { display: block; width: 12px; border-radius: 3px; background: rgb(var(--on) / .28); }
-.pf-coach-gauge i:nth-child(1) { height: 25%; }
-.pf-coach-gauge i:nth-child(2) { height: 50%; }
-.pf-coach-gauge i:nth-child(3) { height: 75%; }
-.pf-coach-gauge i:nth-child(4) { height: 100%; }
-.pf-coach-gauge.is-l1 i:nth-child(-n+1), .pf-coach-gauge.is-l2 i:nth-child(-n+2), .pf-coach-gauge.is-l3 i:nth-child(-n+3), .pf-coach-gauge.is-l4 i { background: rgb(var(--on)); }
-.pf-coach-s-text { margin-top: 10px; font-size: 0.96875rem; font-weight: 500; line-height: 1.35; color: inherit; }
-.pf-coach-s-guide { margin: 12px 2px 0; min-width: 0; font-size: 0.9375rem; line-height: 1.4; color: rgb(var(--pf-gray-600)); }
 /* la cible: inside the ticket, under the effort — one or two bare values in the display type (their meaning said to
    a screen reader), or the way to the maximum heart rate (in the ticket's own ink: 4.5:1 on every ground) */
-.pf-coach-target { display: flex; flex-wrap: wrap; gap: 2px 24px; margin-top: 14px; padding-top: 10px; border-top: 1px solid rgb(var(--on) / .4); }
-.pf-coach-target p { min-width: 0; max-width: 100%; }
-.pf-coach-target b { font-family: var(--pf-font-display); font-size: 1.75rem; font-weight: 700; line-height: 1.15; letter-spacing: -.02em; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-.pf-coach-target small { margin-left: 3px; font-size: 0.875rem; font-weight: 600; letter-spacing: 0; }
-.pf-coach-target small.is-pre { margin: 0 5px 0 0; font-size: 1rem; }
-.pf-coach-target-link { display: inline-flex; align-items: center; min-height: 44px; color: inherit; text-decoration: underline; text-underline-offset: 3px; }
-.pf-coach-target-link { font-size: 0.9375rem; font-weight: 600; line-height: 1.3; }
-.pf-coach-slot { display: flex; align-items: center; margin: 6px 2px 0; min-height: 44px; }
-.pf-coach-slot-time.is-button { min-height: 44px; padding: 0; border: 0; background: none; font-family: inherit; text-decoration: underline dotted; text-decoration-thickness: 2px; text-underline-offset: 5px; cursor: pointer; }
-.pf-coach-slot-time.is-button:focus-visible { outline: 2px solid rgb(var(--pf-accent)); outline-offset: 2px; border-radius: 6px; }
-.pf-coach-slot-time { font-size: 1rem; font-weight: 650; letter-spacing: -.01em; font-variant-numeric: tabular-nums; color: rgb(var(--pf-ink)); white-space: nowrap; }
-.pf-coach-full { padding: 4px 10px; border-radius: 999px; background: rgb(var(--pf-soft)); font-size: 0.8125rem; font-weight: 600; color: rgb(var(--pf-gray-700)); }
-.pf-coach-formline { margin-top: 10px; padding: 10px 12px; border-radius: 14px; background: rgb(var(--pf-warn-soft)); color: rgb(var(--pf-warn)); font-size: 0.875rem; font-weight: 600; line-height: 1.4; }
-.pf-coach-formline:has(a) { padding-top: 0; padding-bottom: 0; }
-.pf-coach-formline a { display: flex; align-items: center; min-height: 44px; color: inherit; text-decoration: underline; text-underline-offset: 3px; }
-.pf-coach-formline.is-quiet { margin-top: 6px; padding: 0 2px; background: none; font-size: 0.8125rem; font-weight: 500; color: rgb(var(--pf-gray-600)); }
 .pf-coach-suggest { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 12px; margin-top: 10px; padding: 8px 8px 8px 12px; border-radius: 14px; background: rgb(var(--pf-warn-soft)); color: rgb(var(--pf-warn)); font-size: 0.875rem; font-weight: 600; }
 .pf-coach-suggest a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
 .pf-coach-suggest .pf-btn { min-height: 44px; }
-.pf-coach-racelink, .pf-coach-activity, .pf-coach-nextup { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; padding: 10px 14px; min-height: 52px; border-radius: 16px; background: rgb(var(--pf-soft)); color: rgb(var(--pf-ink)); text-decoration: none; }
-.pf-coach-racelink { font-weight: 600; }
-.pf-coach-activity > span { min-width: 0; }
-.pf-coach-activity b { display: block; font-size: 0.9375rem; font-weight: 600; overflow-wrap: anywhere; }
-.pf-coach-activity small { display: block; font-size: 0.8125rem; color: rgb(var(--pf-gray-600)); font-variant-numeric: tabular-nums; }
-:is(a.pf-coach-activity, .pf-coach-racelink, .pf-coach-nextup):hover b, .pf-coach-racelink:hover { color: rgb(var(--pf-accent)); }
 /* a rest day: « Repos », soft, and the next session a tap away */
-.pf-coach-restcard { padding: 22px 18px; border-radius: 26px; background: rgb(var(--pf-soft)); }
-.pf-coach-rest-word { font-family: var(--pf-font-display); font-size: 2.125rem; font-weight: 700; letter-spacing: -.02em; line-height: 1; color: rgb(var(--pf-gray-600)); }
-.pf-coach-nextup { margin-top: 14px; background: rgb(var(--pf-surface)); }
-.pf-coach-nextup b { display: block; min-width: 0; font-family: var(--pf-font-display); font-size: 1rem; font-weight: 600; color: rgb(var(--cs)); }
-.dark .pf-coach-nextup b { color: rgb(var(--c)); }
 .pf-coach-rest { padding: 10px 0 2px; font-family: var(--pf-font-display); font-size: 1.875rem; font-weight: 700; letter-spacing: -.035em; line-height: 1.12; color: rgb(var(--pf-gray-500)); }
 /* ONE main action, « ⋯ » beside it: a small menu that opens in place under them (focus in, Escape out); without
    JavaScript the same actions show as a plain list and « ⋯ » is not drawn */
-.pf-coach-do { display: flex; align-items: center; gap: 10px; margin-top: 14px; }
-.pf-coach-do > form { display: flex; flex: 1; min-width: 0; }
-.pf-coach-do .pf-btn { flex: 1; min-height: 54px; border-radius: 27px; font-family: var(--pf-font-display); font-size: 1.0625rem; font-weight: 600; }
-.pf-coach-morebtn { display: none; place-items: center; flex: none; width: 54px; height: 54px; margin-left: auto; padding: 0; border: 0; border-radius: 50%; background: rgb(var(--pf-soft)); color: rgb(var(--pf-ink)); cursor: pointer; }
-.pf-coach-menus .pf-coach-morebtn { display: grid; }
-.pf-coach-morebtn:hover { background: rgb(var(--pf-line)); }
-.pf-coach-morebtn[aria-expanded="true"] { background: rgb(var(--pf-ink)); color: rgb(var(--pf-bg)); }
-.pf-coach-morebtn:focus-visible { outline: 2px solid rgb(var(--pf-accent)); outline-offset: 2px; }
-.pf-coach-menu { display: grid; margin-top: 8px; padding: 4px; border-radius: 18px; background: rgb(var(--pf-soft)); }
-.pf-coach-menus .pf-coach-menu:not(.is-open) { display: none; }
-.pf-coach-menu > form { display: contents; }
-.pf-coach-menuitem { display: flex; align-items: center; width: 100%; min-height: 44px; padding: 0 14px; border: 0; border-radius: 14px; background: none; font: inherit; font-size: 0.9375rem; font-weight: 600; line-height: 1.2; color: rgb(var(--pf-ink)); text-align: left; text-decoration: none; list-style: none; cursor: pointer; }
-.pf-coach-menuitem::-webkit-details-marker { display: none; }
-.pf-coach-menuitem:hover { background: rgb(var(--pf-surface)); }
-.pf-coach-menuitem:focus-visible { outline: 2px solid rgb(var(--pf-accent)); outline-offset: -2px; }
-.pf-coach-menu .pf-coach-feel { padding: 4px 6px 8px; }
-.pf-coach-quietbtn { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 12px; border: 0; border-radius: 22px; background: none; font: inherit; font-size: 0.90625rem; font-weight: 600; line-height: 1.2; color: rgb(var(--pf-gray-600)); text-decoration: none; cursor: pointer; white-space: nowrap; }
-.pf-coach-quietbtn:hover { background: rgb(var(--pf-soft)); color: rgb(var(--pf-ink)); }
-.pf-coach-quietbtn:focus-visible { outline: 2px solid rgb(var(--pf-accent)); outline-offset: -2px; }
-.pf-coach-attach { margin: 2px 0 0; }
-.pf-coach-attach .pf-coach-quietbtn { display: inline; padding-top: 12px; padding-bottom: 12px; white-space: normal; text-align: left; line-height: 1.5; }
-.pf-coach-attach .pf-coach-quietbtn span { font-weight: 500; }
 .pf-effort { display: block; width: 100%; height: 52px; margin-top: 8px; }
 .pf-effort-b { fill: rgb(var(--pf-accent) / .22); }
 .pf-effort-b.is-l2 { fill: rgb(var(--pf-accent) / .45); }
@@ -1954,11 +1751,6 @@ button.pf-coach-day.is-warn::after, .pf-coach-day.is-drop-warn::after { content:
 .dark .pf-coach-said b { color: rgb(var(--pf-accent)); }
 .pf-coach-said.is-note { border-left-color: rgb(var(--pf-gray-400)); background: rgb(var(--pf-soft)); }
 .pf-coach-said.is-note b { color: rgb(var(--pf-gray-600)); }
-.pf-coach-edit > summary { list-style: none; cursor: pointer; }
-.pf-coach-edit > summary::-webkit-details-marker { display: none; }
-.pf-coach-edit[open] { flex-basis: 100%; order: 1; }
-.pf-coach-edit[open] > summary { color: rgb(var(--pf-ink)); }
-.pf-coach-add { margin: 8px 0 -6px; }
 .pf-coach-form { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 10px 12px; margin: 8px 0 0; padding: 14px; border-radius: 16px; background: rgb(var(--pf-soft)); }
 .pf-coach-form label, .pf-coach-manual label { font-size: 0.875rem; font-weight: 600; color: rgb(var(--pf-gray-700)); }
 .pf-coach-form .pf-btn { grid-column: 1 / -1; }
@@ -2044,16 +1836,8 @@ html.pf-coach-locked, html.pf-coach-locked body { overflow: hidden; }
 .pf-coach-leave { margin-top: 28px; }
 .pf-coach-other { margin-top: 10px; }
 @media (prefers-reduced-motion: no-preference) {
-    .pf-coach-wbar i { transition: background-color .15s, transform .15s; }
-    .pf-coach-main.is-dragging .pf-coach-day { transition: opacity .12s, background-color .12s; }
     .pf-coach-switch-track i { transition: transform .15s; }
     /* the weeks slide by a swipe or ‹ ›: out a little, in from the side (under 300 ms) */
-    .pf-coach-grid.is-leave-next, .pf-coach-grid.is-leave-prev { opacity: .4; transition: transform .14s ease-in, opacity .14s ease-in; }
-    .pf-coach-grid.is-leave-next { transform: translateX(-18px); }
-    .pf-coach-grid.is-leave-prev { transform: translateX(18px); }
-    .pf-coach-grid.is-enter-next { animation: pf-coach-in-next .22s ease-out; }
-    .pf-coach-grid.is-enter-prev { animation: pf-coach-in-prev .22s ease-out; }
-    .pf-coach-tile.is-pop { animation: pf-coach-pop .28s cubic-bezier(.2, 1.4, .4, 1); }
     .pf-coach-dialog[open] { animation: pf-coach-up .26s cubic-bezier(.2, .9, .3, 1); }
     .pf-coach-dialog[open]::backdrop { animation: pf-coach-fade .18s ease-out; }
 }
@@ -2129,9 +1913,6 @@ html.pf-coach-locked, html.pf-coach-locked body { overflow: hidden; }
 .pf-coach-volume { margin: 10px 0 0; padding: 10px 0 0; border: 0; border-top: 1px solid rgb(var(--pf-line)); min-width: 0; }
 .pf-coach-volume legend { float: left; width: 100%; margin-bottom: 8px; padding: 0; font-size: 0.9375rem; font-weight: 600; color: rgb(var(--pf-ink)); }
 .pf-coach-volume legend + * { clear: both; }
-.pf-coach-nogoal { margin: -4px 2px 0; font-size: 0.9375rem; line-height: 1.4; color: rgb(var(--pf-ink)); }
-.pf-coach-nogoal b { font-weight: 650; }
-.pf-coach-nogoal span { display: block; font-size: 0.8125rem; color: rgb(var(--pf-gray-600)); }
 .pf-coach-pv-first { min-height: 1.3em; margin-top: -4px; text-align: center; font-size: 0.875rem; color: rgb(var(--pf-gray-600)); }
 .pf-coach-pv-first b { font-weight: 650; color: rgb(var(--pf-ink)); white-space: nowrap; }
 .pf-coach-options { display: grid; gap: 8px; }
@@ -2199,14 +1980,7 @@ html.pf-coach-locked, html.pf-coach-locked body { overflow: hidden; }
     .pf-coach-tool-body.pf-coach-fixed { padding-left: 0; }  /* seven weekdays: the whole width */
     .pf-coach-card { padding: 14px 10px; }
     /* seven days across 288 px: the columns touch, the words shrink */
-    .pf-coach-board, .pf-coach-nextrow { gap: 2px; }
-    .pf-coach-word { font-size: 0.59375rem; letter-spacing: -.02em; }
-    .pf-coach-tile { width: calc(100% - 4px); font-size: 0.625rem; }
-    .pf-coach-nav { gap: 4px; }
     .pf-coach-todaybtn { padding: 0 10px; }
-    .pf-coach-t-dur { font-size: 2.5rem; }
-    .pf-coach-feel > :is(button, span) { font-size: 0.65625rem; }
-    .pf-coach-feel i { width: 34px; height: 34px; }
     .pf-coach-rest { font-size: 1.625rem; }
     .pf-coach-pv-col small { font-size: 0.625rem; }
     .pf-coach-row .pf-coach-select { min-width: 7.5rem; }
@@ -2216,20 +1990,10 @@ html.pf-coach-locked, html.pf-coach-locked body { overflow: hidden; }
     .pf-coach-newrace { padding-left: 10px; padding-right: 10px; }
     .pf-coach-recent li { grid-template-columns: 24px 5.6rem minmax(0, 1fr) auto; gap: 6px; }
 }
-/* 200 % text: the week's head wraps under its title, the board keeps its tiles and drops its words */
-.pf-large-text .pf-coach-weekhead { flex-wrap: wrap; }
-.pf-large-text .pf-coach-word, .pf-large-text .pf-coach-wd { display: none; }
-.pf-large-text .pf-coach-tile span { display: none; }
-.pf-large-text .pf-coach-num { width: auto; min-width: 26px; height: auto; padding: 0 3px; border-radius: 999px; font-size: 0.75rem; line-height: 1.35; }
 
-.pf-large-text .pf-coach-do > form { flex-basis: 12rem; }
 @media (min-width: 900px) {
     /* the width used: the road and the debrief across, then the board and the day's ticket side by side */
     #coach-main { max-width: none; }
-    .pf-coach-debrief { max-width: 760px; }
-    .pf-coach-calendar { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); align-items: start; gap: 0 36px; }
-    .pf-coach-daycard { margin-top: 0; }
-    .pf-coach-tile { max-width: 52px; }
     .pf-coach-dialog { inset: 0; margin: auto; max-width: 520px; max-height: min(760px, calc(100dvh - 80px)); border-radius: 26px; }
     .pf-coach-card { padding: 20px; }
     .pf-coach-athlete, .pf-coach-join { grid-column: 1 / -1; max-width: 620px; }
@@ -2237,25 +2001,11 @@ html.pf-coach-locked, html.pf-coach-locked body { overflow: hidden; }
 @media (forced-colors: active) {
     .pf-coach-pill { forced-color-adjust: none; background: Canvas; box-shadow: inset 0 0 0 1.5px CanvasText; }
     .pf-coach-pill.is-done { background: CanvasText; color: Canvas; }
-    .pf-coach-day.is-selected, .pf-coach-feel > :is([aria-pressed="true"], [aria-current]) { outline: 2px solid Highlight; outline-offset: -2px; }
-    .pf-coach-todo, button.pf-coach-day.is-warn::after, .pf-coach-day.is-drop-warn::after { forced-color-adjust: none; background: Highlight; }
-    button.pf-coach-day.is-target, .pf-coach-day.is-drop { outline: 1px dashed CanvasText; outline-offset: -3px; }
-    .pf-coach-main.is-dragging .pf-coach-day.is-over { outline: 2px solid Highlight; outline-offset: -2px; }
-    .pf-coach-ghost { border: 1px solid CanvasText; }
-    .pf-coach-bar-s, .pf-coach-tile { forced-color-adjust: none; background: Canvas; color: CanvasText; box-shadow: inset 0 0 0 1.5px CanvasText; }
-    .pf-coach-bar-s.is-done, .pf-coach-tile.is-done { background: CanvasText; color: Canvas; }
+    .pf-coach-bar-s { forced-color-adjust: none; background: Canvas; color: CanvasText; box-shadow: inset 0 0 0 1.5px CanvasText; }
+    .pf-coach-bar-s.is-done { background: CanvasText; color: Canvas; }
     .pf-coach-bar-s.is-missed { box-shadow: none; border: 1.5px dashed CanvasText; }
-    .pf-coach-tile.is-missed { box-shadow: none; outline: 1.5px dashed CanvasText; }
-    .pf-coach-wbar i { forced-color-adjust: none; background: Canvas; box-shadow: inset 0 0 0 1px CanvasText; }
-    .pf-coach-wbar:is(.is-shown, .is-scrub) i { background: Highlight; }
-    .pf-coach-wbar.is-current i, .pf-coach-wbar.is-race i, .pf-coach-wbar.is-race::after { background: CanvasText; }
-    .pf-coach-ticket, .pf-coach-restcard, .pf-coach-debrief, .pf-coach-opt, .pf-coach-formopt { border: 1px solid CanvasText; }
-    .pf-coach-gauge i, .pf-coach-ticket .pf-effort-b { forced-color-adjust: none; background: Canvas; fill: Canvas; box-shadow: inset 0 0 0 1px CanvasText; stroke: CanvasText; }
-    .pf-coach-gauge.is-l1 i:nth-child(-n+1), .pf-coach-gauge.is-l2 i:nth-child(-n+2), .pf-coach-gauge.is-l3 i:nth-child(-n+3), .pf-coach-gauge.is-l4 i { background: CanvasText; }
-    .pf-coach-ticket .pf-effort-b:is(.is-l3, .is-l4) { fill: CanvasText; }
-    .pf-coach-feel i { forced-color-adjust: none; background: Canvas; color: CanvasText; box-shadow: inset 0 0 0 1.5px CanvasText; }
-    .pf-coach-feel > :is([aria-pressed="true"], [aria-current]) i { background: Highlight; color: HighlightText; }
-    .pf-coach-bar-fill, .pf-coach-prog i { background: Highlight; }
+    .pf-coach-opt, .pf-coach-formopt { border: 1px solid CanvasText; }
+    .pf-coach-bar-fill { background: Highlight; }
     .pf-coach-switch-track { border: 1px solid CanvasText; }
     .pf-effort .pf-effort-b:is(.pf-effort-b, .is-l2, .is-l3, .is-l4) { fill: CanvasText; }
 }
