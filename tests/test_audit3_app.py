@@ -105,8 +105,12 @@ def test_the_sleep_legend_names_only_what_is_drawn():
 
 
 def test_the_night_cards_legend_wears_the_series_colours():
-    assert ".pf-sante4 .pf-health-nights .pf-viz-legend .pf-lg.is-dot { background: rgb(var(--pf-accent-strong)); }" in CSS
-    assert ".dark .pf-sante4 .pf-health-nights .pf-viz-legend .pf-lg.is-mean { border-top-color: rgb(var(--pf-accent)); }" in CSS
+    # Coaching's language (owner, 4 déc. 2026): the night's dot in the easy runs' teal, the rolling mean in ink
+    nights = ".pf-sante4 :is(.pf-health-nights, .pf-daily-grid) "
+    assert nights + ".pf-viz-dot:not(.is-sel) { fill: rgb(var(--pf-tone-easy)); }" in CSS
+    assert nights + ".pf-viz-legend .pf-lg.is-dot { background: rgb(var(--pf-tone-easy)); }" in CSS
+    assert nights + ".pf-viz-line { stroke: rgb(var(--pf-tone-race)); stroke-width: 2.5; }" in CSS
+    assert nights + ".pf-viz-legend .pf-lg.is-mean { border-top-color: rgb(var(--pf-tone-race)); }" in CSS
 
 
 def test_the_recovery_axis_says_100():

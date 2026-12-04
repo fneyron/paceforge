@@ -747,9 +747,11 @@ def test_the_warn_mark_is_a_brighter_amber_for_large_marks():
         assert contrast(mark, light[ground]) >= 3, ground
     assert _lum(mark) > _lum(light["pf-warn"])  # brighter than the text's amber
     assert ".dark { --pf-warn-mark: var(--pf-warn); }" in css
-    for rule in (".pf-ring.is-warn .pf-ring-arc { stroke: rgb(var(--pf-warn-mark)); }",
-                 ".pf-bar.is-warn { fill: rgb(var(--pf-warn-mark)); }",
-                 ".pf-row.is-warn .pf-dot { background: rgb(var(--pf-warn-mark)); }"):
+    # Santé reads it as « à surveiller » through the shared tokens (owner, 4 déc. 2026: Coaching's palette)
+    assert "--pf-tone-hard: var(--pf-warn-mark);" in theme and "--pf-state-warn: var(--pf-tone-hard);" in theme
+    for rule in (".pf-ring.is-warn .pf-ring-arc { stroke: rgb(var(--pf-state-warn)); }",
+                 ".pf-bar.is-warn { fill: rgb(var(--pf-state-warn)); }",
+                 ".pf-row.is-warn .pf-dot { background: rgb(var(--pf-state-warn)); }"):
         assert rule in css, rule
     # the card's pressed range button: the app's filled pill with a thin edge ≥ 3:1 on white (never a heavy ring)
     assert contrast(light["pf-gray-400"], light["pf-surface"]) >= 3
