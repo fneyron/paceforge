@@ -98,7 +98,7 @@ def discover(client, events, tenants, entries, today, maximum, errors, only):
     return max(0, len(due) - maximum)
 
 
-def race_candidates(root, events, tenants, today):
+def race_candidates(root, events, tenants, today, entries=None):
     todo = {}
     for path in sorted(root.glob("*/*/*.json.gz")):
         record = json.loads(gzip.decompress(path.read_bytes()))
@@ -117,13 +117,19 @@ def race_candidates(root, events, tenants, today):
             "exists": True,
         }
     # A modern LiveTrail race uses the same JSON endpoint/format as UTMB Live.
+    # An edition the weekly discovery found keeps its races in the queue after New Year: on
+    # 1 Jan 2027 the 843 never-attempted races of 2025 would otherwise have left it unread.
+    entries = entries or {}
     for tenant, context in tenants.items():
         m.safe_id(tenant)
         year = int(tenant.rsplit("_", 1)[-1])
+        discovered = entries.get("catalog/" + tenant, {}).get("status") == "ok"
+        if year < today.year - 1 and not discovered:
+            continue
         for cid, name, status in context.get("races", []):
             m.safe_id(cid)
             key = f"utmb/{tenant}/{cid}"
-            if status != "FINISHED" or year < today.year - 1 or not m.is_running(name, tenant, cid):
+            if status != "FINISHED" or not m.is_running(name, tenant, cid):
                 continue
             if key not in todo:
                 todo[key] = {
@@ -235,7 +241,7 @@ def refresh(args, client=None, today=None):
             client, events, tenants, entries, today, args.max_editions, report["errors"], args.only
         )
         m.save_json(tenants_path, tenants)
-        todo = race_candidates(root, events, tenants, today)
+        todo = race_candidates(root, events, tenants, today, entries)
         for key in args.only:
             if key not in todo:
                 raise ValueError(f"Unknown requested race: {key}")

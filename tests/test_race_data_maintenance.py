@@ -172,6 +172,18 @@ def test_catalog_follows_calendar_year_and_excludes_unfinished_events():
     )
 
 
+def test_editions_found_by_the_weekly_discovery_stay_queued_after_new_year(tmp_path):
+    tenants = {
+        "found_2025": {"races": [["50k", "Trail 50k", "FINISHED"]], "date": "2025-06-01"},
+        "seed_2024": {"races": [["50k", "Trail 50k", "FINISHED"]]},
+    }
+    entries = {"catalog/found_2025": {"status": "ok"}, "catalog/seed_2024": {"status": "unavailable"}}
+    todo = refresh.race_candidates(tmp_path, {}, tenants, date(2027, 1, 4), entries)
+    assert set(todo) == {"utmb/found_2025/50k"}
+    assert set(refresh.race_candidates(tmp_path, {}, tenants, date(2026, 12, 28), entries)) == {
+        "utmb/found_2025/50k"}
+
+
 def test_recent_results_rechecked_weekly_old_archives_rotate():
     today = date(2026, 10, 10)
     entry = {"checked_at": "2026-10-03T03:30:00+00:00"}
