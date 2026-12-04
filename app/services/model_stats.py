@@ -165,8 +165,9 @@ def athlete_figures() -> dict:
 
     return {
         "usual_nights": fmt_int(nights.BAND_DAYS),          # the usual values: the 60 nights of J−67 → J−8
-        "usual_lag": fmt_int(nights.BASELINE_LAG + 1),      # …ending the day before the week the trend reads
+        "usual_full": fmt_int(nights.MIN_BAND_NIGHTS),      # a full reference from 14 nights measured
         "pace_weeks": fmt_int(coaching_pace.WINDOW_DAYS // 7),  # the critical speed's window
+        "pace_runs": fmt_int(coaching_pace.MIN_RUNS),       # …with 24 runs in it at least
     }
 
 

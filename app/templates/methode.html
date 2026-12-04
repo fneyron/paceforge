@@ -5,10 +5,14 @@
 {% set has_dataset = stats and stats.has_dataset %}
 {% set has_validation = stats and stats.has_validation %}
 {% set tj = va.transjeju_2026 if va else None %}
+{% set sd = stats.studies if stats else {} %}
+{% set ath = athlete if athlete is defined and athlete else {} %}
+{% set plan = plan_for_all is defined and plan_for_all %}
+{% set garmin = garmin_offered is defined and garmin_offered() %}
 
-{% block meta_title %}Comment on estime ton temps de course · PaceForge{% endblock meta_title %}
+{% block meta_title %}Les données et la méthode · PaceForge{% endblock meta_title %}
 {% block title %}{{ self.meta_title() }}{% endblock title %}
-{% block meta_description %}Les données, ce que le modèle apprend, comment on le teste et ses limites.{% endblock meta_description %}
+{% block meta_description %}Les résultats de courses, tes mesures et les études derrière PaceForge : chaque chiffre, sa définition, sa date et ses limites.{% endblock meta_description %}
 
 {% macro tag() %}<span class="ml-2 pf-tag align-middle">sur courses réelles</span>{% endmacro %}
 
@@ -20,24 +24,24 @@
     <!-- Intro -->
     <div class="max-w-3xl mx-auto px-5 sm:px-6 pt-12 pb-10 sm:pt-16">
         <h1 class="text-3xl sm:text-4xl font-bold tracking-tight text-gray-900 leading-tight">Comment PaceForge estime ton temps</h1>
-        <p class="mt-4 text-base sm:text-lg text-gray-500 leading-relaxed">Pas de formule sortie d'un chapeau : des temps de passage réels, et tes propres courses.</p>
+        <p class="mt-4 text-base sm:text-lg text-gray-500 leading-relaxed">Trois sources&nbsp;: des résultats de courses réels, tes propres mesures et des études publiées. Pour chacune, ce qu'elle contient, comment on la mesure et ses limites.</p>
     </div>
 
     <!-- Les données -->
     <section class="bg-gray-50 py-12 sm:py-14" aria-labelledby="donnees">
         <div class="max-w-3xl mx-auto px-5 sm:px-6">
-            <h2 id="donnees" class="text-xl sm:text-2xl font-bold tracking-tight text-gray-900">Les données</h2>
+            <h2 id="donnees" class="text-xl sm:text-2xl font-bold tracking-tight text-gray-900">Les résultats de courses</h2>
             {% if has_dataset %}
             <dl class="mt-6 grid grid-cols-2 gap-3 sm:gap-4" data-stats>
                 <div class="rounded-2xl bg-white p-4 sm:p-5">
                     <dt class="sr-only">Courses</dt>
                     <dd class="text-2xl sm:text-3xl font-bold tracking-tight text-gray-900 tabular-nums whitespace-nowrap">{{ ds.races }}</dd>
-                    <dd class="mt-1 text-xs sm:text-sm text-gray-500">courses{% if ds.events %}, issues de {{ ds.events }} événements{% endif %}</dd>
+                    <dd class="mt-1 text-xs sm:text-sm text-gray-500">courses{% if ds.events %}, issues de {{ ds.events }} événements{% endif %}{% if ds.years_from %}, de {{ ds.years_from }} à {{ ds.years_to }}{% endif %}</dd>
                 </div>
                 <div class="rounded-2xl bg-white p-4 sm:p-5">
                     <dt class="sr-only">Finishers</dt>
                     <dd class="text-2xl sm:text-3xl font-bold tracking-tight text-gray-900 tabular-nums whitespace-nowrap">{{ ds.finisher_results }}</dd>
-                    <dd class="mt-1 text-xs sm:text-sm text-gray-500">finishers</dd>
+                    <dd class="mt-1 text-xs sm:text-sm text-gray-500">finishers{% if ds.per_race_median %}, {{ ds.per_race_median }} par course en médiane{% endif %}</dd>
                 </div>
                 {% if ds.checkpoint_passages %}
                 <div class="rounded-2xl bg-white p-4 sm:p-5">
@@ -57,12 +61,19 @@
             {% endif %}
             <div class="mt-6 space-y-3 text-sm sm:text-base text-gray-600 leading-relaxed">
                 <p>Ce sont des résultats publics d'UTMB Live et de LiveTrail : dossard, sexe, catégorie, classement et temps. <b class="font-semibold text-gray-900">Aucun nom.</b> Sans nom, un même coureur peut compter sur plusieurs courses.</p>
-                <p>Ce sont des courses à pied en solo : les relais, les courses en équipe, la marche et les courses par étapes sont laissés de côté.</p>
+                <p>Ce sont des courses à pied en solo : les relais, les courses en équipe, la marche et les courses par étapes sont laissés de côté. Un finisher compte une fois par course&nbsp;; sur les grandes courses, c'est un échantillon régulier du classement, du premier au dernier.</p>
                 {% if ft.train_races and ft.train_finisher_results %}
                 <p>La courbe est réglée sur <b class="font-semibold text-gray-900 tabular-nums">{{ ft.train_races }}</b> courses UTMB Live qui ont une trace GPS, soit <b class="font-semibold text-gray-900 tabular-nums">{{ ft.train_finisher_results }}</b> finishers. Les courses LiveTrail n'ont pas de trace détaillée : elles ne servent pas à ce réglage.</p>
                 {% endif %}
-                {% if stats and stats.updated %}<p class="text-xs text-gray-500">Chiffres mis à jour le {{ stats.updated }}.</p>{% endif %}
+                {% if ds.measured %}<p class="text-xs text-gray-500">Courses au {{ ds.measured }}.</p>{% endif %}
             </div>
+            {% if has_dataset and ds.bands %}
+            <h3 class="mt-8 text-base font-semibold text-gray-900" id="distances">Les courses par distance</h3>
+            <ul class="pf-mbands mt-3" aria-labelledby="distances">
+                {% for b in ds.bands %}<li><span>{{ b.label }}</span><span class="pf-mbar" aria-hidden="true"><span style="width: {{ b.pct }}%"></span></span><b>{{ b.races }}</b></li>{% endfor %}
+            </ul>
+            <p class="mt-3 text-sm text-gray-500 leading-relaxed">Les distances des tests du modèle. Les rares courses plus courtes ou plus longues restent dans le total, pas dans ces barres.</p>
+            {% endif %}
         </div>
     </section>
 
@@ -112,11 +123,11 @@
             <h2 id="test" class="text-xl sm:text-2xl font-bold tracking-tight text-gray-900">Comment on le teste</h2>
             <div class="mt-4 space-y-3 text-sm sm:text-base text-gray-600 leading-relaxed">
                 <p>On a gardé de côté <b class="font-semibold text-gray-900 tabular-nums">{{ va.held_out_races }}</b> courses{% if va.held_out_events %} (<b class="font-semibold text-gray-900 tabular-nums">{{ va.held_out_events }}</b> événements){% endif %} sur lesquelles la courbe n'est pas ajustée. Quelques réglages ont toutefois été choisis en les regardant : ce test est un peu optimiste.</p>
-                <p>Pour chaque coureur, on part de son temps final réel et on regarde où le plan le fait passer aux points intermédiaires.</p>
+                <p>Pour chaque finisher, on part de son temps final réel et on regarde où le plan le fait passer aux points intermédiaires. L'écart moyen est la moyenne, sur tous ces finishers et tous leurs points, de l'écart entre l'heure prévue et l'heure réelle, en plus ou en moins.</p>
             </div>
 
             <div class="mt-6 rounded-2xl bg-white p-5 sm:p-6" data-validation>
-                <p class="text-sm font-semibold text-gray-900">Écart moyen aux points intermédiaires</p>
+                <p class="text-sm font-semibold text-gray-900">Écart moyen aux points intermédiaires{% if va.held_out_finishers %}, {{ va.held_out_finishers }} finishers{% endif %}</p>
                 <div class="mt-4 space-y-3">
                     {% if va.gap_before %}
                     <div>
@@ -143,7 +154,39 @@
                 {% endif %}
             </div>
 
-            <p class="mt-5 text-sm text-gray-500 leading-relaxed">Ce test mesure comment le temps se répartit sur le parcours. Il utilise la courbe commune, sans l'ajustement à tes sorties. Il ne mesure pas la prédiction de ton temps final : celle-ci dépend de tes courses.</p>
+            <p class="mt-5 text-sm text-gray-500 leading-relaxed">Ce test mesure comment le temps se répartit sur le parcours. Il utilise la courbe commune, sans l'ajustement à tes sorties. Il ne mesure pas la prédiction de ton temps final : celle-ci dépend de tes courses.{% if va.measured %} Mesuré le {{ va.measured }}.{% endif %}</p>
+        </div>
+    </section>
+    {% endif %}
+
+    <!-- Tes données -->
+    <section class="py-12 sm:py-14" aria-labelledby="tes-donnees">
+        <div class="max-w-3xl mx-auto px-5 sm:px-6">
+            <h2 id="tes-donnees" class="text-xl sm:text-2xl font-bold tracking-tight text-gray-900">Tes données</h2>
+            <p class="mt-4 text-sm sm:text-base text-gray-600 leading-relaxed">Ce que ta montre COROS{% if garmin %} ou Garmin{% endif %}, Strava ou ton téléphone (Apple Santé, Health Connect) envoient, avec ton accord. Chaque mesure sert à une chose précise.</p>
+            <dl class="pf-luses mt-6">
+                <div><dt>Tes sorties : distance, temps, dénivelé, fréquence cardiaque, tours</dt><dd>Ta charge d'entraînement&nbsp;: les minutes de chaque séance, pondérées par ta fréquence cardiaque.{% if plan and ath.pace_weeks %} Tes allures cibles&nbsp;: ta vitesse critique, tirée de tes meilleurs efforts de 400&nbsp;m à 5&nbsp;km des {{ ath.pace_weeks }} dernières semaines, avec au moins {{ ath.pace_runs }} sorties. Ton plan d'entraînement suit ce que tu fais vraiment.{% endif %}</dd></div>
+                <div><dt>Tes nuits : sommeil et phases, VFC et FC de nuit</dt><dd>Ta récupération{% if ath.usual_nights %}&nbsp;: la semaine passée, comparée à tes propres valeurs habituelles, lues sur {{ ath.usual_nights }} nuits (complètes dès {{ ath.usual_full }} nuits mesurées){% endif %}. Ton sommeil, comparé à un repère de 8&nbsp;h. Tes nuits n'entrent pas dans le calcul du temps de course.</dd></div>
+                <div><dt>Tes courses et tes longues sorties</dt><dd>Ton niveau, puis ta façon de finir&nbsp;: voir «&nbsp;Puis ton niveau&nbsp;» plus haut.</dd></div>
+            </dl>
+            <p class="mt-5 text-sm sm:text-base text-gray-600 leading-relaxed"><b class="font-semibold text-gray-900">Ce qu'on n'en fait pas&nbsp;:</b> ni revente, ni publicité, ni apprentissage automatique. Serveur en France. Le détail&nbsp;: <a href="/privacy" class="underline">confidentialité</a>.</p>
+        </div>
+    </section>
+
+    {% if sd.cited or studies %}
+    <!-- Les études -->
+    <section class="bg-gray-50 py-12 sm:py-14" aria-labelledby="etudes">
+        <div class="max-w-3xl mx-auto px-5 sm:px-6">
+            <h2 id="etudes" class="text-xl sm:text-2xl font-bold tracking-tight text-gray-900">Les études</h2>
+            <div class="mt-4 space-y-3 text-sm sm:text-base text-gray-600 leading-relaxed">
+                {% if sd.cited and plan %}<p data-studies><b class="font-semibold text-gray-900 tabular-nums">{{ sd.cited }}</b> études, revues et recommandations publiées sont citées par les règles du plan d'entraînement, de la récupération et de la préparation de course. On compte celles qui figurent à la fois dans nos sources et dans le code, à côté de la règle qu'elles fixent.{% if sd.measured %} Comptées le {{ sd.measured }}.{% endif %}</p>{% endif %}
+                <p>Une étude fixe rarement un chiffre exact. Quand le chiffre est le nôtre, la règle le dit&nbsp;; quand ce n'est pas une décision d'entraînement (un arrondi, par exemple), elle dit «&nbsp;choix pratique&nbsp;».</p>
+            </div>
+            {% if studies %}
+            <ul class="pf-lstudies mt-6 rounded-2xl bg-white p-5 sm:p-6">
+                {% for s in studies %}<li><p>{{ s.rule }}</p><p class="pf-lstudy-who">{{ s.who }} · {{ s.about }}</p></li>{% endfor %}
+            </ul>
+            {% endif %}
         </div>
     </section>
     {% endif %}
@@ -180,7 +223,7 @@
                 </details>
                 <details class="group border-t border-line">
                     <summary class="list-none cursor-pointer select-none flex items-center justify-between gap-3 py-4 font-semibold text-gray-900">Et mes données ?<span class="text-gray-400 group-open:rotate-45 transition-transform text-lg leading-none">+</span></summary>
-                    <p class="pb-4 text-[15px] text-gray-500 leading-relaxed">Elles servent seulement à toi, jamais revendues. Un seul cookie, celui de session, pas de pub. Tu supprimes ton compte et tout ce qu'il contient depuis Réglages.</p>
+                    <p class="pb-4 text-[15px] text-gray-500 leading-relaxed">Elles servent seulement à toi&nbsp;: ni revente, ni publicité, ni apprentissage automatique. Un seul cookie, celui de session, pas de pub. Tu supprimes ton compte et tout ce qu'il contient depuis Réglages.</p>
                 </details>
             </div>
         </div>

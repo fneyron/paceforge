@@ -955,7 +955,7 @@ a.pf-ring:active { background: rgb(var(--pf-soft)); }
 :is(.pf-lsrc-note, .pf-lsrc-date, .pf-llimit) a { color: rgb(var(--pf-ink)); font-weight: 600; text-decoration: underline; text-decoration-color: rgb(var(--pf-line)); text-underline-offset: 3px; white-space: nowrap; }
 .pf-llimit { margin: 4px 0 8px; background: rgb(var(--pf-soft)); border-radius: 16px; padding: 14px 16px; font-size: 0.9375rem; line-height: 1.5; color: rgb(var(--pf-gray-600)); }
 .pf-llimit b { color: rgb(var(--pf-ink)); font-weight: 650; }
-@media (min-width: 640px) { .pf-ltiles { grid-template-columns: repeat(3, minmax(0, 1fr)); } .pf-ltile.is-key { grid-column: auto; } }
+@media (min-width: 640px) { .pf-ltiles { grid-template-columns: repeat(3, minmax(0, 1fr)); } .pf-ltile:is(.is-key, .is-wide) { grid-column: auto; } }
 @media (min-width: 900px) {
     .pf-ldata { padding-top: 72px; }
     .pf-ldata-h2 { font-size: 2.75rem; }
