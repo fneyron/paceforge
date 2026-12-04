@@ -99,6 +99,17 @@ La personne qui suit un plan ne lit aucune donnée de santé (« Séance adapté
   données COROS ou d’une fuite des identifiants d’API ; 11.4 : enquête et compte rendu.
 - Art. 12 : les sous-traitants qui reçoivent des données COROS (OVH, hébergement et sauvegardes) liés par écrit à des
   obligations au moins aussi protectrices ; 12.3 : les nommer si COROS le demande.
+- Art. 12, depuis le 4 déc. 2026 : **Anthropic** (Anthropic Ireland, Limited, le contractant des clients de l’EEE)
+  devient un tel destinataire pour les athlètes qui activent « Ajustement automatique du plan par une IA »
+  (docs/coaching.md › « L’ajustement par une IA ») : leurs séances COROS (durée, distance, D+, allure, fréquence
+  cardiaque, tours) entrent dans le dossier envoyé. Avant d’allumer `PLAN_AI_ENABLED` avec un athlète COROS, il faut
+  au propriétaire : le compte API d’Anthropic sous ses conditions commerciales (elles interdisent l’entraînement sur
+  le contenu du client) et leur avenant de traitement des données (DPA, clauses contractuelles types pour les
+  transferts hors UE), acceptés au nom de Hello Stay, gardés par écrit ; vérifier que ce DPA couvre des données de
+  santé (sa version lue le 4 déc. 2026, du 24 févr. 2025, déclare « Special categories of personal data : None » : à
+  faire compléter par Anthropic, ou ne pas envoyer l’état de récupération) ; et, si COROS le demande (12.3), le
+  nommer. Garmin, lui, n’est jamais concerné : aucune donnée Garmin n’est envoyée et un athlète relié à Garmin n’a
+  pas l’option.
 - Art. 13 : audit et pièces sur demande ; 23.5 d : certifier la suppression sur demande.
 - Art. 14.2, 14.3 : charte de marque COROS (aucun logo utilisé), aucune annonce publique sans accord écrit ;
   14.5 : adopter sous 30 jours un modèle d’attribution que COROS fournirait.
