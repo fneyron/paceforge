@@ -43,7 +43,7 @@ POST /__preview/coaching/as/habit (and back: …/as/new) — so that no fourth s
 """
 import os
 from contextlib import asynccontextmanager
-from datetime import datetime, time, timedelta, timezone
+from datetime import date, datetime, time, timedelta, timezone
 
 from sqlalchemy import delete, select
 
@@ -59,6 +59,10 @@ from app.services import sante_training
 from tests.browser import preview_app as preview
 
 AS = os.environ.get("PF_COACHING_AS", "athlete")
+# PF_COACHING_AI=1: the plan adjusted by an AI exists (a fake model id and key: nothing is ever sent — the calls are
+# not queued) and Stella turned it on; two adjustments applied — next week's quality session moved to the day before
+# with one repetition less, this Sunday's long run 10 min shorter with a heart-rate target. Unset (the default): no AI.
+AI = os.environ.get("PF_COACHING_AI") == "1"
 if AS not in {"athlete", "coach", "new"}:
     raise ValueError("PF_COACHING_AS is athlete, coach or new")
 EMAILS = {"athlete": "camille@example.org", "coach": "coach@example.org", "new": "nouvelle@example.org"}
@@ -219,6 +223,8 @@ async def lifespan(app):
             if hasattr(co, "set_off"):  # (the same fixture also draws the page of before, for its comparison)
                 co.set_off(plan, monday + timedelta(days=13), True, today)
                 await co.sync(db, plan, athlete, noon)
+            if AI:
+                await ai_adjustments(db, plan, athlete, monday, noon)
             # Rémi's plan, made this morning: five days, the long run on Sunday, 4 h 20 a week, his 10 km
             road_plan = await co.save_plan(
                 db, road, co.Clock(noon, timezone.utc, today), route_id=None, days=[0, 1, 3, 4, 6], long_day=6,
@@ -234,6 +240,47 @@ async def lifespan(app):
             app.state.coaching_feed = plan.feed_token
         app.state.coaching_day = today.isoformat()
         yield
+
+
+async def ai_adjustments(db, plan, athlete, monday, noon) -> None:
+    """Two adjustments written as services/plan_ai.apply writes the ones its validator kept (the session changed and
+    marked, its PlanAdjustment with before, after and the reason), without a call."""
+    from app.models.plan_ai import PlanAdjustment
+    from app.services import plan_ai
+
+    settings.PLAN_AI_ENABLED, settings.PLAN_AI_MODEL, settings.ANTHROPIC_API_KEY = True, "preview-model", "preview-key"
+    plan_ai._send = lambda user_id: None  # never queued: no worker, no provider
+    plan_ai.enqueue_sync = lambda user_id: None
+    athlete.plan_ai_consent_at = noon - timedelta(days=9)
+    rows = await co.sessions_of(db, plan)
+    quality = next(r for r in rows if monday + timedelta(days=7) <= r.day < monday + timedelta(days=14)
+                   and r.kind == cp.QUALITY and r.status == co.PLANNED and not cp.is_fixed(r.structure))
+    long_run = next(r for r in rows if monday <= r.day < monday + timedelta(days=7) and r.kind == cp.LONG
+                    and r.status == co.PLANNED)
+    edits = []
+    key, reps = (quality.structure or {}).get("key") or "seuil", None
+    for step in (quality.structure or {}).get("steps") or []:
+        if step.get("t") == "bloc":
+            reps = int(step["reps"])
+    _kind, minutes, structure = cp.quality_session(key, max(2, (reps or 3) - 1))
+    edits.append((quality, quality.day - timedelta(days=1), minutes, structure, "move",
+                  "Ta récupération est basse depuis 3 matins : ta séance passe à mercredi, avec une répétition de "
+                  "moins."))
+    edits.append((long_run, long_run.day, long_run.minutes - 10, {**cp.steady(long_run.minutes - 10, 2),
+                                                                  "cible": {"hr": [118, 138]}}, "duration",
+                  "Tes 2 dernières sorties longues étaient 9 bpm au-dessus de la zone : 10 min de moins, 118–138 bpm."))
+    for row, day, minutes, structure, action, reason in edits:
+        was = plan_ai.snapshot(row)
+        row.day, row.minutes, row.structure = day, minutes, {**structure, plan_ai.AI_KEY: True}
+        row.slot_min, row.slot_chosen, row.slot_flag = None, False, None
+        co.touch(row, noon)
+        await db.flush()
+        db.add(PlanAdjustment(user_id=athlete.id, plan_id=plan.id, session_id=row.id, created_at=noon,
+                              trigger="recuperation", action=action, day=day,
+                              day_before=date.fromisoformat(was["day"]) if was["day"] != day.isoformat() else None,
+                              before=was, after=plan_ai.snapshot(row), reason=reason))
+    await db.flush()
+    await co.sync(db, plan, athlete, noon)
 
 
 def preview_laps(weekday: int, minutes: int, km: float) -> list[dict] | None:

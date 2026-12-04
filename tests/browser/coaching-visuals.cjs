@@ -464,6 +464,48 @@ async function sheet(page) {
       await page.close();
     }
 
+    // ── the plan adjusted by an AI (PF_COACHING_AI_URL: the athlete fixture with PF_COACHING_AI=1): « ajustée » in
+    //    the days and the key, the week's sentence opening the adjusted day, the day's adjustment after « Prévu »,
+    //    its undo redrawing the day, the options' line ──
+    const aiUrl = process.env.PF_COACHING_AI_URL;
+    if (aiUrl) {
+      const page = await open(browser, { width: 393 });
+      await page.goto(aiUrl + '/coaching', { waitUntil: 'networkidle' });
+      const link = page.locator('#coach-weekline-ai');
+      assert.match(await link.innerText(), /^1 séance ajustée automatiquement cette semaine\.$/);
+      const adjusted = page.locator('.pf-cal-week-view a.pf-cal-day', { hasText: 'ajustée' });
+      assert.equal(await adjusted.count(), 1, 'one adjusted day this week');
+      assert.match(await adjusted.getAttribute('aria-label'), /ajustée automatiquement/);
+      assert.match(await page.locator('.pf-cal-week-view .pf-cal-key').innerText(), /ajustée\s: changée par l’IA/);
+      await noOverflow(page, 'ai week');
+      await shot(page, 'week-393-ai');
+      await swap(page, () => link.click());
+      const detail = page.locator('#jour');
+      const text = (await detail.innerText()).replace(/\s+/g, ' ');
+      assert.match(text, /PRÉVU .*Séance ajustée par l’IA .*Durée .*Pourquoi .*Annuler cet ajustement .*Déplacer/i);
+      assert.match(await detail.locator('.pf-cal-plan-t').innerText(), /118\W+138\s*bpm/, 'the AI’s heart-rate target in « Prévu »');
+      await noOverflow(page, 'ai day');
+      await page.addStyleTag({ content: '.pf-tabbar, .pf-top { visibility: hidden !important; }' });
+      await detail.screenshot({ path: `${out}/day-ai-393.png` });
+      await theme(page, true);
+      await detail.screenshot({ path: `${out}/day-ai-393-dark.png` });
+      await theme(page, false);
+      // the options' line, then the undo (last: it changes the fixture)
+      await page.locator('#coach-options-btn').click();
+      await page.waitForTimeout(400);
+      assert.match(await page.locator('#coach-opt-ai').innerText(), /Ajustement automatique par une IA\s+Ajuste tes séances à venir, en disant pourquoi\.\s+Activé/);
+      await page.screenshot({ path: `${out}/options-393-ai.png` });
+      await page.keyboard.press('Escape');
+      await page.waitForTimeout(300);
+      const before = await detail.locator('.pf-cal-total').innerText();
+      await swap(page, () => detail.getByRole('button', { name: 'Annuler cet ajustement' }).click());
+      assert.match(await page.locator('#jour').innerText(), /ta séance/i, 'the undo said in the day');
+      assert.notEqual(await page.locator('#jour .pf-cal-total').innerText(), before, '« Prévu » redrawn with the session restored');
+      assert.equal(await page.locator('#jour .pf-adjust').count(), 0);
+      assert.deepEqual(page.errors, [], 'ai: browser errors');
+      await page.close();
+    }
+
     // ── before and after, the same fixture: the page at 7388c07 (PF_COACHING_BEFORE, a screenshot) beside the new ──
     if (process.env.PF_COACHING_BEFORE && fs.existsSync(process.env.PF_COACHING_BEFORE)) {
       const page = await open(browser, { width: 2600, height: 1200 });
