@@ -202,9 +202,10 @@ def select_due(todo, entries, today, maximum, only=()):
 
 
 def estimate_requests(item, previous, max_runners):
-    """Upper bound of one race's requests without retries: metadata, ranking, track, finishers."""
+    """Upper bound of one race's requests without retries: metadata, ranking and track (UTMB
+    Live), or course list and ranking (LiveTrail XML), then one per sampled finisher."""
     sample = max(max_runners, len((previous or {}).get("runners", {})))
-    return sample + (3 if item["source"] == "utmb" else 1)
+    return sample + (3 if item["source"] == "utmb" else 2)
 
 
 def miss(report, entry, key, exc):
