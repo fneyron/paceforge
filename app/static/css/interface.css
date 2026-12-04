@@ -922,6 +922,54 @@ a.pf-ring:active { background: rgb(var(--pf-soft)); }
     .pf-lnums dd { font-size: 3rem; }
     .pf-lsteps { grid-template-columns: repeat(3, 1fr); gap: 48px; padding: 88px 0 40px; }
 }
+/* ── public pages: « Les données » (landing, /methode; owner, 4 Dec. 2026: « mettant en avant les données utilisés ») ──
+   Three sources, each a block: its title on the left, its dated figures on the right from 900 px. A tile: the number
+   first (its unit in it), its label, one line of meaning. Phone first: one column, tiles two by two from 20 rem. */
+.pf-ldata { border-top: 1px solid rgb(var(--pf-line)); padding: 44px 0 8px; }
+.pf-ldata-h2 { font-family: var(--pf-font-display); font-size: 2rem; line-height: 1.1; font-weight: 750; letter-spacing: -.035em; color: rgb(var(--pf-ink)); }
+.pf-ldata-lead { margin-top: 8px; font-size: 1rem; line-height: 1.5; color: rgb(var(--pf-gray-600)); max-width: 34em; }
+.pf-lsrcs { margin-top: 20px; }
+.pf-lsrc-block { padding: 28px 0; border-top: 1px solid rgb(var(--pf-line)); }
+.pf-lsrc-block:first-child { border-top: 0; }
+.pf-lsrc-i { width: 28px; height: 28px; border-radius: 999px; display: flex; align-items: center; justify-content: center; font-size: 0.875rem; font-weight: 700; color: rgb(var(--pf-accent)); background: rgb(var(--pf-accent) / .1); }
+.pf-lsrc-h3 { margin-top: 12px; font-family: var(--pf-font-display); font-size: 1.375rem; line-height: 1.2; font-weight: 700; letter-spacing: -.02em; color: rgb(var(--pf-ink)); }
+.pf-lsrc-p { margin-top: 6px; font-size: 0.9375rem; line-height: 1.5; color: rgb(var(--pf-gray-600)); max-width: 30em; }
+.pf-lsrc-body { margin-top: 18px; display: flex; flex-direction: column; gap: 14px; }
+.pf-ltiles { display: grid; grid-template-columns: 1fr; gap: 10px; }
+.pf-ltile { display: flex; flex-direction: column; background: rgb(var(--pf-soft)); border-radius: 16px; padding: 14px 16px; min-width: 0; }
+.pf-ltile dt { order: 2; margin-top: 2px; font-size: 0.875rem; line-height: 1.35; font-weight: 600; color: rgb(var(--pf-ink)); }
+.pf-ltile-n { order: 1; font-family: var(--pf-font-display); font-size: 1.875rem; line-height: 1.1; font-weight: 750; letter-spacing: -.035em; color: rgb(var(--pf-ink)); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.pf-ltile-m { order: 3; margin-top: 2px; font-size: 0.8125rem; line-height: 1.4; color: rgb(var(--pf-gray-600)); }
+.pf-ltile.is-key .pf-ltile-n { color: rgb(var(--pf-accent)); }
+@media (min-width: 360px) { .pf-ltiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } .pf-ltile:is(.is-key, .is-wide) { grid-column: 1 / -1; } }
+.pf-luses > div { display: grid; gap: 2px; padding: 10px 0; border-top: 1px solid rgb(var(--pf-line)); }
+.pf-luses > div:first-child { border-top: 0; padding-top: 0; }
+.pf-luses dt { font-size: 0.9375rem; font-weight: 650; color: rgb(var(--pf-ink)); }
+.pf-luses dd { font-size: 0.9375rem; line-height: 1.5; color: rgb(var(--pf-gray-600)); }
+.pf-lstudies > li { padding: 10px 0; border-top: 1px solid rgb(var(--pf-line)); }
+.pf-lstudies > li:first-child { border-top: 0; padding-top: 0; }
+.pf-lstudies p { font-size: 0.9375rem; line-height: 1.45; color: rgb(var(--pf-ink)); }
+.pf-lstudies .pf-lstudy-who { margin-top: 2px; font-size: 0.8125rem; color: rgb(var(--pf-gray-600)); }
+.pf-lsrc-note { font-size: 0.875rem; line-height: 1.5; color: rgb(var(--pf-gray-600)); }
+.pf-lsrc-date { font-size: 0.8125rem; line-height: 1.5; color: rgb(var(--pf-gray-500)); }
+:is(.pf-lsrc-note, .pf-lsrc-date, .pf-llimit) a { color: rgb(var(--pf-ink)); font-weight: 600; text-decoration: underline; text-decoration-color: rgb(var(--pf-line)); text-underline-offset: 3px; white-space: nowrap; }
+.pf-llimit { margin: 4px 0 8px; background: rgb(var(--pf-soft)); border-radius: 16px; padding: 14px 16px; font-size: 0.9375rem; line-height: 1.5; color: rgb(var(--pf-gray-600)); }
+.pf-llimit b { color: rgb(var(--pf-ink)); font-weight: 650; }
+@media (min-width: 640px) { .pf-ltiles { grid-template-columns: repeat(3, minmax(0, 1fr)); } .pf-ltile.is-key { grid-column: auto; } }
+@media (min-width: 900px) {
+    .pf-ldata { padding-top: 72px; }
+    .pf-ldata-h2 { font-size: 2.75rem; }
+    .pf-lsrc-block { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 7fr); gap: 56px; padding: 40px 0; }
+    .pf-lsrc-body { margin-top: 0; }
+    .pf-ltile-n { font-size: 2.25rem; }
+}
+/* /methode: the corpus by distance band, drawn here (a list whose counts are its text; the bars are aria-hidden) */
+.pf-mbands { display: grid; gap: 10px; }
+.pf-mbands li { display: grid; grid-template-columns: 7.5rem minmax(0, 1fr) 3rem; align-items: center; gap: 10px; font-size: 0.875rem; color: rgb(var(--pf-gray-600)); }
+.pf-mbands b { text-align: right; font-weight: 650; color: rgb(var(--pf-ink)); font-variant-numeric: tabular-nums; }
+.pf-mbar { height: 10px; border-radius: 999px; background: rgb(var(--pf-gray-500) / .15); overflow: hidden; }
+.pf-mbar > span { display: block; height: 100%; border-radius: 999px; background: rgb(var(--pf-accent)); }
+/* ── end of « Les données » ─────────────────────────────────────────────── */
 .pf-auth { min-height: 100vh; min-height: 100dvh; display: flex; align-items: center; justify-content: center; padding: 40px 20px; }
 .pf-auth > div { width: 100%; max-width: 380px; }
 .pf-auth-logo { margin: 0 auto 28px; display: flex; width: max-content; }

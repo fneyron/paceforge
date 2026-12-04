@@ -1,13 +1,18 @@
 {% extends "base.html" %}
 {% import "partials/_viz.html" as viz %}
 {% set ds = stats.dataset if stats is defined and stats else {} %}
+{% set ft = stats.fit if stats is defined and stats else {} %}
 {% set va = stats.validation if stats is defined and stats else {} %}
+{% set sd = stats.studies if stats is defined and stats else {} %}
+{% set ath = athlete if athlete is defined and athlete else {} %}
 {% set has_dataset = stats is defined and stats and stats.has_dataset %}
 {% set has_validation = stats is defined and stats and stats.has_validation %}
+{% set garmin = garmin_offered is defined and garmin_offered() %}
+{% set plan = plan_for_all is defined and plan_for_all %}
 
-{% block meta_title %}Récupération et plans de course trail · PaceForge{% endblock meta_title %}
+{% block meta_title %}Plans de course trail et récupération · PaceForge{% endblock meta_title %}
 {% block title %}{{ self.meta_title() }}{% endblock title %}
-{% block meta_description %}Chaque matin, ton sommeil, ta récupération et ton entraînement. Pour tes courses, des temps de passage calés sur de vraies courses de trail.{% endblock meta_description %}
+{% block meta_description %}Tes temps de passage calés sur de vraies courses de trail, ta récupération lue sur tes nuits, des règles tirées d’études publiées.{% endblock meta_description %}
 
 {% block content_public %}
 <div class="pf-landing overflow-x-hidden">
@@ -17,14 +22,14 @@
         <section class="pf-lhero">
             <div>
                 <p class="pf-eyebrow">Trail et ultra</p>
-                <h1 class="pf-lh1">Ta forme et tes courses, calées sur <em>tes vraies données.</em></h1>
-                <p class="pf-llead">Chaque matin, ton sommeil, ta récupération et ton entraînement en trois anneaux. Pour tes courses, des temps de passage calés sur tes données.</p>
+                <h1 class="pf-lh1">Ta forme et tes courses, calées sur <em>des données réelles.</em></h1>
+                <p class="pf-llead">Chaque matin, ton sommeil, ta récupération et ton entraînement. Pour tes courses, tes temps de passage. Le tout calculé à partir de trois sources&nbsp;: des résultats de courses, tes mesures et des études publiées.</p>
                 <div class="pf-lctas">
                     <a href="/auth/register" class="pf-btn pf-btn-primary">Créer mon compte
                         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
                     <a href="/methode" class="pf-btn pf-btn-secondary">Voir la méthode</a>
                 </div>
-                <p class="pf-fine"><svg width="16" height="16" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg>Gratuit · COROS{% if garmin_offered is defined and garmin_offered() %} ou Garmin{% endif %} · Strava en option</p>
+                <p class="pf-fine"><svg width="16" height="16" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg>Gratuit · COROS{% if garmin %} ou Garmin{% endif %} · Strava en option</p>
                 {% if error %}
                 <div class="pf-note !text-danger mt-4" role="alert">La connexion a échoué. Réessaie.</div>
                 {% endif %}
@@ -57,21 +62,88 @@
             </div>
         </section>
 
-        {% if has_dataset %}
-        <section class="pf-lband" aria-label="La base de données">
-            <dl class="pf-lnums" data-stats>
-                <div><dt>courses analysées</dt><dd class="tabular-nums">{{ ds.races }}</dd></div>
-                <div><dt>finishers</dt><dd class="tabular-nums">{{ ds.finisher_results }}</dd></div>
-                {% if has_validation %}<div><dt>d’écart moyen aux passages, sur {{ va.held_out_races }} courses de test</dt><dd class="tabular-nums">{{ va.gap_after }}&nbsp;min</dd></div>{% endif %}
-            </dl>
-            <p class="pf-lsrc">Résultats publics UTMB Live et LiveTrail, sans aucun nom.</p>
-            {% if has_validation %}<p class="pf-lsrc">Temps d’arrivée connu : ce chiffre mesure la répartition du temps entre les passages, pas la précision d’un temps d’arrivée prédit.</p>{% endif %}
+        {# Owner, 4 Dec. 2026: « met à jour les pages marketing en mettant en avant les données utilisés ». Every figure
+           comes from app.services.model_stats (app/data/model_stats.json, the code's constants), dated. #}
+        <section class="pf-ldata" aria-labelledby="donnees">
+            <h2 id="donnees" class="pf-ldata-h2">Les données</h2>
+            <p class="pf-ldata-lead">Chaque chiffre de PaceForge vient de l’une de ces trois sources.</p>
+
+            <div class="pf-lsrcs">
+            {% if has_dataset %}
+            <article class="pf-lsrc-block" aria-labelledby="donnees-courses" data-family="races">
+                <div class="pf-lsrc-head">
+                <p class="pf-lsrc-i" aria-hidden="true">1</p>
+                <h3 id="donnees-courses" class="pf-lsrc-h3">Des résultats de courses réels</h3>
+                <p class="pf-lsrc-p">Les temps de passage publics de courses de trail{% if ds.years_from %}, de {{ ds.years_from }} à {{ ds.years_to }}{% endif %}. Aucun nom.</p>
+                </div>
+                <div class="pf-lsrc-body">
+                <dl class="pf-ltiles" data-stats>
+                    <div class="pf-ltile"><dt>courses</dt><dd class="pf-ltile-n">{{ ds.races }}</dd>{% if ds.events %}<dd class="pf-ltile-m">de {{ ds.events }} événements</dd>{% endif %}</div>
+                    <div class="pf-ltile"><dt>finishers</dt><dd class="pf-ltile-n">{{ ds.finisher_results }}</dd><dd class="pf-ltile-m">leur temps à chaque point de passage</dd></div>
+                    {% if has_validation %}
+                    <div class="pf-ltile is-key" data-validation><dt>d’écart moyen aux points de passage</dt><dd class="pf-ltile-n">{{ va.gap_after }}&nbsp;min</dd><dd class="pf-ltile-m">sur {{ va.held_out_races }} courses de test{% if va.held_out_finishers %}, {{ va.held_out_finishers }} finishers{% endif %}</dd></div>
+                    {% endif %}
+                </dl>
+                {% if has_validation %}<p class="pf-lsrc-note">Temps final connu&nbsp;: cet écart mesure comment le temps se répartit sur le parcours, pas la prédiction de ton temps final.</p>{% endif %}
+                <p class="pf-lsrc-date">{% if ds.measured %}Courses au {{ ds.measured }}{% endif %}{% if ds.measured and has_validation and va.measured %} · {% endif %}{% if has_validation and va.measured %}écart mesuré le {{ va.measured }}{% endif %}</p>
+                </div>
+            </article>
+            {% endif %}
+
+            <article class="pf-lsrc-block" aria-labelledby="donnees-toi" data-family="athlete">
+                <div class="pf-lsrc-head">
+                <p class="pf-lsrc-i" aria-hidden="true">2</p>
+                <h3 id="donnees-toi" class="pf-lsrc-h3">Tes propres mesures</h3>
+                <p class="pf-lsrc-p">Ce que ta montre COROS{% if garmin %} ou Garmin{% endif %}, Strava ou ton téléphone envoient, avec ton accord.</p>
+                </div>
+                <div class="pf-lsrc-body">
+                {% if ath.usual_nights %}
+                <dl class="pf-ltiles">
+                    <div class="pf-ltile"><dt>nuits</dt><dd class="pf-ltile-n">{{ ath.usual_nights }}</dd><dd class="pf-ltile-m">pour tes valeurs habituelles de VFC et de FC de nuit</dd></div>
+                    <div class="pf-ltile"><dt>semaines</dt><dd class="pf-ltile-n">{{ ath.pace_weeks }}</dd><dd class="pf-ltile-m">de meilleurs efforts pour tes allures cibles</dd></div>
+                </dl>
+                {% endif %}
+                <dl class="pf-luses">
+                    <div><dt>Tes sorties</dt><dd>Distance, temps, dénivelé, fréquence cardiaque, tours&nbsp;: ta charge d’entraînement{% if plan %}, tes allures et ton plan, qui suit ce que tu fais vraiment{% endif %}.</dd></div>
+                    <div><dt>Tes nuits</dt><dd>Sommeil et phases, VFC et FC de nuit&nbsp;: ta récupération, comparée à toi-même, pas à une moyenne.</dd></div>
+                    <div><dt>Tes courses</dt><dd>Ton rythme en course et sur tes longues sorties&nbsp;: le niveau de ton plan de course.</dd></div>
+                </dl>
+                <p class="pf-lsrc-note">Ni revente, ni publicité, ni apprentissage automatique. Serveur en France. <a href="/privacy">Confidentialité</a></p>
+                </div>
+            </article>
+
+            {% if sd.cited %}
+            <article class="pf-lsrc-block" aria-labelledby="donnees-etudes" data-family="studies">
+                <div class="pf-lsrc-head">
+                <p class="pf-lsrc-i" aria-hidden="true">3</p>
+                <h3 id="donnees-etudes" class="pf-lsrc-h3">Des études publiées</h3>
+                <p class="pf-lsrc-p">Chaque règle cite son étude, ou dit qu’elle n’en a pas.</p>
+                </div>
+                <div class="pf-lsrc-body">
+                {% if plan %}{# the count includes the training plan's studies #}
+                <dl class="pf-ltiles">
+                    <div class="pf-ltile is-wide"><dt>études citées par les règles</dt><dd class="pf-ltile-n">{{ sd.cited }}</dd><dd class="pf-ltile-m">plan d’entraînement, récupération, préparation de course</dd></div>
+                </dl>
+                {% endif %}
+                {% if studies %}
+                <ul class="pf-lstudies">
+                    {% for s in studies[:3] %}<li><p>{{ s.rule }}</p><p class="pf-lstudy-who">{{ s.who }} · {{ s.about }}</p></li>{% endfor %}
+                </ul>
+                {% endif %}
+                <p class="pf-lsrc-date">{% if sd.measured %}Comptées le {{ sd.measured }} · {% endif %}<a href="/methode#etudes">Les règles et leurs études</a></p>
+                </div>
+            </article>
+            {% endif %}
+            </div>
+
+            {% if ft.km_min and ft.km_max %}
+            <p class="pf-llimit"><b>La limite&nbsp;:</b> le modèle de course est vérifié sur des courses de {{ ft.km_min }} à {{ ft.km_max }}&nbsp;km. Plus court ou plus long, il est moins sûr. <a href="/methode#limites">Toutes les limites</a></p>
+            {% endif %}
         </section>
-        {% endif %}
 
         <section class="pf-lsteps" aria-label="En 3 étapes">
             <div><p class="pf-lstep-i">01</p><h2 class="pf-h2">Crée ton compte</h2><p>Inscris-toi avec ton email. Tu peux utiliser PaceForge sans Strava et sans montre connectée.</p></div>
-            <div><p class="pf-lstep-i">02</p><h2 class="pf-h2">Suis ta forme</h2><p>Relie ta montre COROS{% if garmin_offered is defined and garmin_offered() %} ou Garmin{% endif %}&nbsp;: chaque matin tes anneaux, tes courbes sur 30 jours et tes tendances sur 3 mois. Strava importe aussi tes sorties.</p></div>
+            <div><p class="pf-lstep-i">02</p><h2 class="pf-h2">Suis ta forme</h2><p>Relie ta montre COROS{% if garmin %} ou Garmin{% endif %}&nbsp;: chaque matin tes anneaux, tes courbes sur 30 jours et tes tendances sur 3 mois. Strava importe aussi tes sorties.</p></div>
             <div><p class="pf-lstep-i">03</p><h2 class="pf-h2">Prépare ta course</h2><p>Importe le GPX&nbsp;: tes temps de passage calés sur tes courses et tes longues sorties. Sur ta montre, imprimé ou sur ton téléphone.</p></div>
         </section>
 
