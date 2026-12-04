@@ -34,7 +34,7 @@
     <span class="pf-cal-line"><b class="pf-cal-word">{% if it.race %}{{ icon("flag", "w-3.5 h-3.5", "2.2") }}{% endif %}{{ (it.name or it.word) if full else it.word }}</b>{% if it.dur %}<span class="pf-cal-dur">{{ it.dur }}</span>{% endif %}</span>
     {{ graph(it.graph, it.status == "done") }}
     {% if it.planned or (it.note and it.note != "fait") %}<span class="pf-cal-state">{% if it.note and it.note != "fait" %}{{ it.note }}{% endif %}{% if it.planned %}{{ " · " if it.note and it.note != "fait" }}{{ it.planned }}{% endif %}</span>{% endif %}
-    {% if full and it.lines %}<span class="pf-cal-targets">{% for l in it.lines.lines %}<span><b>{{ l.what }}</b>{% if l.dur %} · {{ l.dur }}{% endif %}{% for t in l.targets %} · {{ t }}{% endfor %}</span>{% endfor %}</span>{% endif %}
+    {% if full and it.lines %}<span class="pf-cal-targets">{% if it.lines.lines|length == 1 %}<span>{{ it.lines.lines[0].targets|join(" · ") }}</span>{% else %}{% for l in it.lines.lines %}<span><b>{{ l.what }}</b>{% if l.dur %} · {{ l.dur }}{% endif %}{% for t in l.targets %} · {{ t }}{% endfor %}</span>{% endfor %}{% endif %}</span>{% endif %}
 </span>
 {%- endmacro %}
 {#- one day: a link that opens it (a button of the move's form while « Déplacer » waits for a day) -#}
