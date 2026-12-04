@@ -66,7 +66,8 @@ def test_planned_lines_label_every_number():
     assert whats == [("Échauffement", "15 min"), ("6 × 3\u00a0min", ""), ("Récup", "2\u00a0min"),
                      ("Retour au calme", out["lines"][-1]["dur"])]
     effort = out["lines"][1]["targets"]
-    assert re.fullmatch(r"\d:\d\d–\d:\d\d\u202f/km", effort[0]) and effort[1] == "171–181\u202fbpm en fin d’effort"
+    assert re.fullmatch(r"\d:\d\d\u2060–\u2060\d:\d\d\u202f/km", effort[0])
+    assert effort[1] == "171\u2060–\u2060181\u202fbpm en fin d’effort"
     assert out["lines"][2]["targets"] == ["trot"] and out["distance"].startswith("≈")
     hills = CoachingSession(kind=cp.HILLS, minutes=50, structure=cp.quality_session("cotes_longues", 4)[2])
     lines = screen.plan_lines(hills, critical=critical, reference=None)["lines"]

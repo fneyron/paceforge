@@ -934,7 +934,7 @@ async def test_the_page_prints_each_number_once_and_explains_in_one_fold(client,
     assert not re.search(r"Bosquet|Mujika|Seiler|\(H\)", page), "sources and (H) stay in the docs and the code"
     # a heart-rate range once a maximum is known (the app's zones), none without
     easy = next(r for r in await _rows(db_session, athlete) if r.day > same_today and r.kind == cp.FOOTING)
-    assert "112–148" in (await client.get(f"/coaching?d={easy.day}")).text
+    assert "112\u2060–\u2060148" in (await client.get(f"/coaching?d={easy.day}")).text
     athlete.max_heart_rate = None
     assert "bpm" not in (await client.get(f"/coaching?d={easy.day}")).text
     # the address of the « Mois » view of before (v=mois): answered with the calendar of its day
