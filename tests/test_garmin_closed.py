@@ -121,7 +121,9 @@ async def test_privacy_keeps_what_it_says_of_garmin_data(client):
     assert "Mise à jour le 4 décembre 2026" in html
     assert "Activités importées de Strava, COROS" in html and "ou Garmin</th>" in html
     assert "Données de santé (COROS, Garmin, Apple Santé" in html
-    assert "si tu relies Garmin par sa connexion officielle" not in html  # the official text only when enabled
+    # the official paragraph always shows since 4 Dec 2026: Garmin reads the policy before it issues the keys
+    assert "si tu relies Garmin par sa connexion officielle" in html and "sans lui donner ton mot de passe" in html
+    assert "ni vendues, ni partagées, et aucun apprentissage automatique ne les lit" in html and "Seul OVH" in html
 
 
 # ── the old URLs and the syncs ───────────────────────────────────────────────

@@ -202,7 +202,8 @@ async def test_off_every_route_answers_404_and_nothing_is_scheduled_shown_or_cal
     page = (await as_user.get("/settings")).text
     assert "connexion officielle" not in page and "/connect/" not in page and 'id="official-' not in page
     privacy = (await as_user.get("/privacy")).text
-    assert "connexion officielle" not in privacy
+    # Garmin's paragraph alone shows before its connector is on (Garmin reads the policy before issuing the keys)
+    assert privacy.count("connexion officielle") == 1 and "si tu relies Garmin par sa connexion officielle" in privacy
     as_user.headers["Accept"] = "application/json"
     payload = (await as_user.get(f"/mobile/connections?nonce={'c' * 64}")).json()
     assert "official" not in payload
