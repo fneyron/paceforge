@@ -2368,7 +2368,7 @@ html[data-coach-vue="mois"] .pf-cal-page:not([data-vue]) .pf-cal-week-view, .pf-
 .pf-cal-num { font-weight: 700; color: rgb(var(--pf-ink)); }
 .pf-cal-day.is-today .pf-cal-num { display: inline-grid; place-items: center; min-width: 22px; height: 22px; padding: 0 4px; border-radius: 11px; background: rgb(var(--pf-accent)); color: rgb(var(--pf-accent-ink)); }
 .pf-cal-day.is-outside .pf-cal-num, .pf-cal-day.is-quiet .pf-cal-num { color: rgb(var(--pf-gray-500)); font-weight: 500; }
-.pf-cal-todayword { font-size: 0.75rem; font-weight: 700; color: rgb(var(--pf-accent-strong)); }
+.pf-cal-todayword { font-size: 0.6875rem; font-weight: 700; color: rgb(var(--pf-accent-strong)); }
 .dark .pf-cal-todayword { color: rgb(var(--pf-accent)); }
 .pf-cal-items { display: grid; gap: 4px; min-width: 0; width: 100%; }
 .pf-cal-off { font-size: 0.75rem; font-weight: 700; color: rgb(var(--pf-gray-700)); }
@@ -2478,7 +2478,8 @@ html[data-coach-vue="mois"] .pf-cal-page:not([data-vue]) .pf-cal-week-view, .pf-
 .pf-cal-why { margin: 0 0 8px; }
 .pf-cal-feel { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; margin: 0; }
 .pf-cal-feel button { display: grid; justify-items: center; gap: 4px; min-height: 64px; padding: 6px 2px; border: 1px solid rgb(var(--pf-line)); border-radius: 12px; background: rgb(var(--pf-surface)); font: inherit; color: rgb(var(--pf-ink)); cursor: pointer; }
-.pf-cal-feel i { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: color-mix(in srgb, rgb(var(--pf-accent)) calc(100% - var(--n) * 20%), rgb(var(--pf-warn)) calc(var(--n) * 25%)); color: rgb(var(--pf-accent-ink)); font-style: normal; font-weight: 700; font-size: 0.875rem; }
+.pf-cal-feel i { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: rgb(var(--pf-soft)); color: rgb(var(--pf-ink)); font-style: normal; font-weight: 700; font-size: 0.875rem; }
+.pf-cal-feel button[aria-pressed="true"] i { background: rgb(var(--pf-accent)); color: rgb(var(--pf-accent-ink)); }
 .pf-cal-feel span { font-size: 0.75rem; font-weight: 600; line-height: 1.15; text-align: center; overflow-wrap: anywhere; }
 .pf-cal-feel button[aria-pressed="true"] { border-color: rgb(var(--pf-ink)); box-shadow: inset 0 0 0 1px rgb(var(--pf-ink)); background: rgb(var(--pf-soft)); }
 .pf-cal-feel button:focus-visible { outline: 2px solid rgb(var(--pf-accent)); outline-offset: 2px; }
