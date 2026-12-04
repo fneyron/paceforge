@@ -125,8 +125,9 @@ async def test_landing_numbers_come_from_the_json(client: AsyncClient, stats_fil
         "sur 47 courses de test",  # validation.held_out_races
     ):
         assert expected in html, expected
-    # each number once: the passages count, the training base and the date live on /methode only
-    for gone in (f"2{NNBSP}345{NNBSP}678", f"15{NNBSP}432", ">84<", "de 50 à 170&nbsp;km", "7 mars 2026"):
+    # each number once: the passages count, the training base and the file's date live on /methode only (the km
+    # range is the landing's one limit since 4 Dec. 2026)
+    for gone in (f"2{NNBSP}345{NNBSP}678", f"15{NNBSP}432", ">84<", "7 mars 2026"):
         assert gone not in html, gone
     assert html.count(f"98{NNBSP}765") == 1 and html.count(f"1{NNBSP}234") == 1
     # fit.races / fit.finisher_results count the test races too: never shown as the training base
@@ -134,6 +135,7 @@ async def test_landing_numbers_come_from_the_json(client: AsyncClient, stats_fil
     # the real numbers are not hard-coded in the template (the assets' build hash, ?v=…, aside: any digits)
     text = re.sub(r"\?v=[0-9a-f]+", "", html)
     assert "995" not in text and f"119{NNBSP}512" not in text and "21,5" not in text
+    assert "de 50 à 170&nbsp;km" in html and html.count("de 50 à 170&nbsp;km") == 1
 
 
 @pytest.mark.asyncio

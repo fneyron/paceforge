@@ -937,9 +937,9 @@ a.pf-ring:active { background: rgb(var(--pf-soft)); }
 .pf-lsrc-body { margin-top: 18px; display: flex; flex-direction: column; gap: 14px; }
 .pf-ltiles { display: grid; grid-template-columns: 1fr; gap: 10px; }
 .pf-ltile { display: flex; flex-direction: column; background: rgb(var(--pf-soft)); border-radius: 16px; padding: 14px 16px; min-width: 0; }
-.pf-ltile dt { order: 2; margin-top: 2px; font-size: 0.875rem; line-height: 1.35; font-weight: 600; color: rgb(var(--pf-ink)); }
-.pf-ltile-n { order: 1; font-family: var(--pf-font-display); font-size: 1.875rem; line-height: 1.1; font-weight: 750; letter-spacing: -.035em; color: rgb(var(--pf-ink)); white-space: nowrap; font-variant-numeric: tabular-nums; }
-.pf-ltile-m { order: 3; margin-top: 2px; font-size: 0.8125rem; line-height: 1.4; color: rgb(var(--pf-gray-600)); }
+.pf-ltile-l { margin-top: 2px; font-size: 0.875rem; line-height: 1.35; font-weight: 600; color: rgb(var(--pf-ink)); }
+.pf-ltile-n { font-family: var(--pf-font-display); font-size: 1.875rem; line-height: 1.1; font-weight: 750; letter-spacing: -.035em; color: rgb(var(--pf-ink)); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.pf-ltile-m { margin-top: 2px; font-size: 0.8125rem; line-height: 1.4; color: rgb(var(--pf-gray-600)); }
 .pf-ltile.is-key .pf-ltile-n { color: rgb(var(--pf-accent)); }
 @media (min-width: 360px) { .pf-ltiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } .pf-ltile:is(.is-key, .is-wide) { grid-column: 1 / -1; } }
 .pf-luses > div { display: grid; gap: 2px; padding: 10px 0; border-top: 1px solid rgb(var(--pf-line)); }
