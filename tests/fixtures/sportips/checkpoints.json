@@ -1,0 +1,115 @@
+{
+ "success": true,
+ "data": [
+  {
+   "id": 1508,
+   "id_race": 541,
+   "id_event": 104,
+   "name": "Départ au top",
+   "type": "start",
+   "distance": 0,
+   "km_effort": 0,
+   "display_order": 0
+  },
+  {
+   "id": 1509,
+   "id_race": 541,
+   "id_event": 104,
+   "name": "Point d'arrivée",
+   "type": "end",
+   "distance": 58.71,
+   "km_effort": 71.01,
+   "display_order": 6
+  },
+  {
+   "id": 1510,
+   "id_race": 542,
+   "id_event": 104,
+   "name": "Départ au top",
+   "type": "start",
+   "distance": 0,
+   "km_effort": 0,
+   "display_order": 0
+  },
+  {
+   "id": 1511,
+   "id_race": 542,
+   "id_event": 104,
+   "name": "Point d'arrivée",
+   "type": "end",
+   "distance": 24.63,
+   "km_effort": 28.98,
+   "display_order": 3
+  },
+  {
+   "id": 1629,
+   "id_race": 541,
+   "id_event": 104,
+   "name": "Détection de présence",
+   "type": "presence",
+   "distance": 0,
+   "km_effort": 0,
+   "display_order": 1
+  },
+  {
+   "id": 1630,
+   "id_race": 541,
+   "id_event": 104,
+   "name": "Ravitaillement 1 : Belvédère de Malpasset",
+   "type": "intermediate",
+   "distance": 15.5,
+   "km_effort": 19.24,
+   "display_order": 2
+  },
+  {
+   "id": 1631,
+   "id_race": 541,
+   "id_event": 104,
+   "name": "Ravitaillement 2 : Maison Forestière La Duchesse",
+   "type": "intermediate",
+   "distance": 27.8,
+   "km_effort": 35.83,
+   "display_order": 3
+  },
+  {
+   "id": 1632,
+   "id_race": 541,
+   "id_event": 104,
+   "name": "Ravitaillement 3 : Piste Castelli",
+   "type": "intermediate",
+   "distance": 35.7,
+   "km_effort": 44.09,
+   "display_order": 4
+  },
+  {
+   "id": 1633,
+   "id_race": 541,
+   "id_event": 104,
+   "name": "Ravitaillement 4 : Parking barrage de Malpasset",
+   "type": "intermediate",
+   "distance": 49.2,
+   "km_effort": 60.33,
+   "display_order": 5
+  },
+  {
+   "id": 1635,
+   "id_race": 542,
+   "id_event": 104,
+   "name": "Ravitaillement 2 : La Tranchée",
+   "type": "intermediate",
+   "distance": 17,
+   "km_effort": 20.65,
+   "display_order": 2
+  },
+  {
+   "id": 1691,
+   "id_race": 542,
+   "id_event": 104,
+   "name": "Détection de présence",
+   "type": "presence",
+   "distance": 0,
+   "km_effort": 0,
+   "display_order": 1
+  }
+ ]
+}

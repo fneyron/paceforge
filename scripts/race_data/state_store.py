@@ -1,6 +1,6 @@
 """Persist the research corpus on a dedicated branch, never on application main.
 
-Only the three explicitly listed paths are restored/saved. No force-push and
+Only the explicitly listed paths are restored/saved. No force-push and
 no credentials, app code, caches or fitted Python objects enter the snapshot.
 """
 
@@ -17,7 +17,12 @@ import tempfile
 import uuid
 from pathlib import Path
 
-PATHS = ("data/races", "scripts/race_data/utmb_tenants.json", "reports/race-data")
+PATHS = (
+    "data/races",
+    "scripts/race_data/utmb_tenants.json",
+    "scripts/race_data/sportips_events.json",
+    "reports/race-data",
+)
 BRANCH = "race-data"
 
 

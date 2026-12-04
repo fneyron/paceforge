@@ -16,6 +16,8 @@ from datetime import datetime
 
 ROOT = pathlib.Path(__file__).resolve().parents[2] / "data" / "races"
 ROAD, TRACK = {"R"}, {"F"}
+# Sources stored in the utmb record shape (read by load_utmb): the source is the folder's name.
+RECORD_SOURCES = ("utmb", "sportips")
 
 # Not a solo running race: bike / triathlon / relay / team / walk / stage or
 # time-limited formats. Matched on the race name, its course id and the edition.
@@ -100,6 +102,8 @@ def load_utmb(path: pathlib.Path) -> dict | None:
     track = d.get("track")
     if track and len(track) > 50:
         pts, surface = _profile_from_track(track)
+        if not any(p[4] for p in track):
+            surface = None  # a GPX without terrain classes (Sportips): the surface is unknown
         scale = (track[-1][0] / 1000) / total_official if total_official else 1.0
     else:
         cps0 = [{"km": p["distance"] / 1000, "alt": p["altitude"], "dplus": p.get("gainElevation"), "lat": p.get("latitude"), "lon": p.get("longitude")} for p in points]
@@ -132,7 +136,9 @@ def load_utmb(path: pathlib.Path) -> dict | None:
             local = start.astimezone(ZoneInfo(tz))
         except Exception:
             local = start
-    return {"id": f"utmb/{path.parent.name}/{path.stem.replace('.json', '')}", "source": "utmb", "name": d["summary"].get("name"),
+    # the utmb record shape is also the one of other sources (Sportips): the source is the folder
+    source = path.parent.parent.name if path.parent.parent.name in RECORD_SOURCES else "utmb"
+    return {"id": f"{source}/{path.parent.name}/{path.stem.replace('.json', '')}", "source": source, "name": d["summary"].get("name"),
             "start": local.isoformat() if local else None, "cps": cps, "points": pts, "surface": surface,
             "has_track": bool(track), "runners": runners}
 

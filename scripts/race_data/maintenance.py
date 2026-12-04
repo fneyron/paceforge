@@ -21,6 +21,7 @@ from urllib.parse import quote, urlsplit
 import httpx
 
 from scripts.race_data import collect_livetrail as lt
+from scripts.race_data import collect_sportips as sp
 from scripts.race_data import collect_utmb as ut
 from scripts.race_data.dataset import is_running
 
@@ -102,6 +103,11 @@ class PublicClient:
         self.client.close()
 
     def get(self, url: str, tenant: str | None = None):
+        return self.request("GET", url, headers={"X-Tenant": tenant} if tenant else {})
+
+    def request(self, method: str, url: str, **options):
+        """One polite request: the spacing, the budget, bounded retries on 429/5xx with
+        ``Retry-After``; None on 404."""
         if urlsplit(url).scheme != "https":
             raise ValueError("Public results must use HTTPS")
         for attempt in range(3):
@@ -110,7 +116,7 @@ class PublicClient:
             self.requests += 1
             time.sleep(self.delay)
             try:
-                response = self.client.get(url, headers={"X-Tenant": tenant} if tenant else {})
+                response = self.client.request(method, url, **options)
                 if response.status_code == 404:
                     return None
                 response.raise_for_status()
@@ -127,6 +133,11 @@ class PublicClient:
 
     def json(self, url: str, tenant: str | None = None):
         response = self.get(url, tenant)
+        return response.json() if response is not None else None
+
+    def post_json(self, url: str, body: dict):
+        """A read through a public POST endpoint (Sportips' results API reads that way)."""
+        response = self.request("POST", url, json=body)
         return response.json() if response is not None else None
 
     def xml(self, url: str):
@@ -255,6 +266,15 @@ def collect_json(client, tenant: str, race_id: str, maximum: int, previous=None)
     return record
 
 
+def collect_sportips(client, edition: str, base: str, race_id: str, maximum: int, previous=None):
+    """A Sportips race in the ``utmb`` record shape (collect_sportips.py), None out of scope."""
+    return sp.collect(
+        client, edition, base, race_id, maximum, previous, pick=sample,
+        unavailable=UnavailableError, incomplete=IncompleteDownloadError,
+        allowed_drops=allowed_drops,
+    )
+
+
 def xml_courses(client, base: str):
     host = urlsplit(base).hostname or ""
     if host != "livetrail.net" and not host.endswith(".livetrail.net"):
@@ -369,10 +389,11 @@ def store_archive(path: Path, record: dict) -> bool:
             candidate, separators=(",", ":"), ensure_ascii=False, allow_nan=False
         ).encode()
         tmp.write_bytes(gzip.compress(payload, mtime=0))
+        # the utmb record shape (UTMB Live, Sportips) or the LiveTrail XML archive's
         return (
-            dataset.load_utmb(tmp)
-            if path.parent.parent.name == "utmb"
-            else dataset.load_livetrail(tmp)
+            dataset.load_livetrail(tmp)
+            if path.parent.parent.name == "livetrail"
+            else dataset.load_utmb(tmp)
         )
 
     path.parent.mkdir(parents=True, exist_ok=True)

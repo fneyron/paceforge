@@ -119,6 +119,58 @@ def discover(client, events, tenants, entries, today, maximum, errors, only):
     return max(0, len(due) - maximum)
 
 
+def discover_sportips(client, catalog, entries, today, errors):
+    """Refresh the Sportips events of the seed catalog (sportips_events.json, by event base such
+    as ``UTTDM26``): their races, distances and status (2 requests an event). Due like the UTMB
+    Live catalog: weekly while the event is recent, then less often; a missing event backs off."""
+    for base in sorted(catalog):
+        m.safe_id(base)
+        context = catalog[base]
+        ended = m.day(context.get("date"))
+        if ended and ended > today - timedelta(days=2):
+            continue  # allow final rankings to settle after the event
+        entry = entries.setdefault("catalog/sportips/" + base, {})
+        if not m.is_due(entry, ended or today, today):
+            continue
+        try:
+            found = m.sp.event(client, base)
+            if found is None:
+                m.mark(entry, "unavailable")
+                continue
+            catalog[base] = m.sp.catalog_entry(base, found)
+            m.mark(entry, "ok")
+        except m.RequestBudgetError:
+            raise
+        except Exception as exc:
+            errors.append({"item": "catalog/sportips/" + base, "error": type(exc).__name__})
+            m.mark(entry, "failed")
+
+
+def sportips_candidates(todo, catalog):
+    """The finished races of the discovered Sportips events that the catalog already places in
+    scope (solo, 40-180 km, a running race by name): an out-of-scope race costs no request.
+    The collector checks the scope again on the race's own metadata."""
+    for base, context in catalog.items():
+        m.safe_id(base)
+        edition = context.get("edition")
+        if not edition:
+            continue  # not discovered yet
+        m.safe_id(edition)
+        for cid, name, status, distance, kind in context.get("races", []):
+            m.safe_id(cid)
+            key = f"sportips/{edition}/{cid}"
+            if (
+                status != "finished"
+                or kind != "solo"
+                or not m.sp.MIN_KM <= float(distance or 0) <= m.sp.MAX_KM
+                or not m.is_running(name, edition, cid)
+                or key in todo
+            ):
+                continue
+            todo[key] = {"source": "sportips", "edition": edition, "race": cid, "base": base,
+                         "date": context.get("date"), "exists": False}
+
+
 def race_candidates(root, events, tenants, today, entries=None, held=None, known=None):
     """Every race the queue knows: stored archives, races of the UTMB Live catalog (the current
     and previous year, editions the weekly discovery found, and past editions since
@@ -249,7 +301,10 @@ def select_due(todo, entries, today, maximum, only=(), catch_up=False):
 
 def estimate_requests(item, previous, max_runners):
     """Upper bound of one race's requests without retries: metadata, ranking and track (UTMB
-    Live), or course list and ranking (LiveTrail XML), then one per sampled finisher."""
+    Live), or course list and ranking (LiveTrail XML), then one per sampled finisher. A
+    Sportips race reads its event, races, checkpoints, track and every passing at once: 5."""
+    if item["source"] == "sportips":
+        return 5
     sample = max(max_runners, len((previous or {}).get("runners", {})))
     return sample + (3 if item["source"] == "utmb" else 2)
 
@@ -298,10 +353,25 @@ def backlog(todo, entries, today, held=None):
             race_date = m.day(item.get("date"))
             year = str(race_date.year) if race_date else "undated"
             result["never_attempted"][year] = result["never_attempted"].get(year, 0) + 1
+            by_source = result.setdefault("never_attempted_by_source", {})
+            by_source[item["source"]] = by_source.get(item["source"], 0) + 1
     result["never_attempted"] = dict(sorted(result["never_attempted"].items()))
+    result["never_attempted_by_source"] = dict(sorted(
+        result.get("never_attempted_by_source", {}).items()))
     for name in ("never_attempted", "archives_due"):
         result[name]["total"] = sum(result[name].values())
     return result
+
+
+def by_source(report):
+    """The report's outcomes counted per source (utmb, livetrail, sportips)."""
+    counts = {}
+    for name in ("new", "reverified", "excluded", "unavailable", "failed"):
+        for item in report.get(name, []):
+            key = item["item"] if isinstance(item, dict) else item
+            source = counts.setdefault(key.split("/", 1)[0], {})
+            source[name] = source.get(name, 0) + 1
+    return dict(sorted(counts.items()))
 
 
 def refresh(args, client=None, today=None):
@@ -317,6 +387,8 @@ def refresh(args, client=None, today=None):
     events = read_json(catalog_dir / "livetrail_events.json", {})
     tenants_path = catalog_dir / "utmb_tenants.json"
     tenants = read_json(tenants_path, {})
+    sportips_path = catalog_dir / "sportips_events.json"
+    sportips = read_json(sportips_path, {})
     catch_up = bool(getattr(args, "catch_up", False)) and not args.only
     held = {}
     report = {
@@ -344,7 +416,11 @@ def refresh(args, client=None, today=None):
                 args.only,
             )
             m.save_json(tenants_path, tenants)
+            if sportips and (not args.only or any(k.startswith("sportips/") for k in args.only)):
+                discover_sportips(client, sportips, entries, today, report["failed"])
+                m.save_json(sportips_path, sportips)
         todo = race_candidates(root, events, tenants, today, entries, held)
+        sportips_candidates(todo, sportips)
         for key in args.only:
             if key not in todo:
                 raise ValueError(f"Unknown requested race: {key}")
@@ -411,6 +487,11 @@ def refresh(args, client=None, today=None):
                         record = m.collect_json(
                             client, item["edition"], cid, args.max_runners, previous
                         )
+                    elif item["source"] == "sportips":
+                        record = m.collect_sportips(
+                            client, item["edition"], item["base"], cid, args.max_runners,
+                            previous,
+                        )
                     else:
                         record = m.collect_xml(
                             client,
@@ -459,6 +540,7 @@ def refresh(args, client=None, today=None):
             archives=len(list(root.glob("*/*/*.json.gz"))),
         )
         report["backlog"] = backlog(todo, entries, today, held)
+        report["by_source"] = by_source(report)
         if systemic(report, examined, retried):
             report["errors"].append({"item": "collection", "error": "most_races_failed"})
         elif args.only and report["failed"]:  # a targeted run asked for these very races
