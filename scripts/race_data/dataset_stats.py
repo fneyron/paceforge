@@ -38,6 +38,17 @@ def classify(path: pathlib.Path, source: str):
     return race, "ok"
 
 
+BANDS = ((40, 60), (60, 100), (100, 140), (140, 181))  # the validation's distance bands (fit_model.BANDS)
+
+
+def band(km: float) -> str:
+    """'40-60', '60-100', '100-140', '140-180' (half-open, as fit_model.py counts them), else 'other'."""
+    for lo, hi in BANDS:
+        if lo <= km < hi:
+            return f"{lo}-{min(hi, 180)}"
+    return "other"
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--list", action="store_true")
@@ -87,6 +98,7 @@ def main():
         res["years"] = [min(out["years"]), max(out["years"])] if out["years"] else []
         res["km"] = [round(min(out["km"])), round(max(out["km"]))]
         res["finishers_per_race"] = {"min": per[0], "median": per[len(per) // 2], "max": per[-1]}
+        res["by_band"] = dict(collections.Counter(band(km) for km in out["km"]))
     print(json.dumps(res, indent=1, ensure_ascii=False))
 
 
