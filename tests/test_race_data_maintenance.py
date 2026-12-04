@@ -130,7 +130,8 @@ def test_partial_download_preserves_archive_and_is_not_stamped_success(tmp_path,
     path, args = prepare(tmp_path, monkeypatch)
     before = path.read_bytes()
     report = refresh.refresh(args, Source(missing_bib="5"), date(2026, 10, 10))
-    assert report["status"] == "partial" and report["errors"]
+    assert report["status"] == "partial" and report["errors"]  # a targeted run: its race failed
+    assert [f["item"] for f in report["failed"]] == ["utmb/example_2026/50k"]
     assert path.read_bytes() == before
     state = json.loads((path.parents[2] / "maintenance.json").read_text())
     entry = state["entries"]["utmb/example_2026/50k"]
@@ -337,6 +338,38 @@ def test_a_race_the_source_does_not_serve_is_unavailable_not_a_failed_run(tmp_pa
     state = json.loads((path.parents[2] / "maintenance.json").read_text())
     entry = state["entries"]["utmb/example_2026/50k"]
     assert entry["status"] == "unavailable" and entry["misses"] == 1 and "checked_at" not in entry
+
+
+def test_a_failed_race_stays_out_without_making_the_scheduled_run_partial(tmp_path, monkeypatch):
+    scopes = {"a10k": 10, "d50k": 50, "e60k": 60}
+    source_json = Source.json
+
+    def broken(self, url, tenant=None):  # every finisher of the 50 km lacks timing
+        if "/races/" in url:
+            self.race = url.split("/races/")[1].split("/")[0]
+        if "/runners/" in url and getattr(self, "race", None) == "d50k":
+            return None
+        return source_json(self, url, tenant)
+
+    monkeypatch.setattr(Source, "json", broken)
+    report, _ = batch(tmp_path, monkeypatch, scopes, max_races=1)
+    assert report["status"] == "complete" and not report["errors"]  # the evaluation may run
+    assert [f["item"] for f in report["failed"]] == ["utmb/example_2026/d50k"]
+    assert report["excluded"] == ["utmb/example_2026/a10k"] and report["new"] == []
+    assert report["backlog"]["never_attempted"] == {"undated": 1, "total": 1}  # e60k waits
+    assert report["backlog"]["failed_due"] == 0  # backed off
+    assert not (tmp_path / "races/utmb/example_2026/d50k.json.gz").exists()
+    report, _ = batch(tmp_path / "next", monkeypatch, {"e60k": 60})
+    assert report["new"] == ["utmb/example_2026/e60k"] and report["reverified"] == []
+
+
+def test_most_races_failing_is_a_broken_collection(tmp_path, monkeypatch):
+    monkeypatch.setattr(Source, "json", lambda self, url, tenant=None: (
+        {"selector": [{"raceId": c, "name": c, "status": "FINISHED"} for c in "abcde"]}
+        if url.endswith("/event-context") and tenant == "example_2026" else {}))
+    report, _ = batch(tmp_path, monkeypatch, dict.fromkeys("abcde", 50), max_races=5)
+    assert len(report["failed"]) == 5 and report["status"] == "partial"
+    assert report["errors"] == [{"item": "collection", "error": "most_races_failed"}]
 
 
 def test_http_retry_is_bounded_and_respects_request_budget(monkeypatch):
