@@ -247,8 +247,9 @@ async def test_menu_lists_share_print_then_race_settings_and_gpx(as_user: AsyncC
     courses »)."""
     rid = await _route(as_user)
     html = (await as_user.get(f"/simulator/routes/{rid}")).text
+    # « Revenir aux estimations » after the settings: this race holds values of his own (docs/page-de-course.md)
     assert _menu_items(html) == ["Partager le plan", "Bande imprimable", "Garder hors connexion",
-                                 "Nom, date et départ", "Réglages du plan", "Remplacer la trace GPX"]
+                                 "Nom, date et départ", "Réglages du plan", "Revenir aux estimations", "Remplacer la trace GPX"]
     assert "Finisher de référence" not in html and "/reference" not in html
     menu = html.split('id="plan-more"')[1].split("</details>")[0]
     assert menu.count('class="pf-menu-sep"') == 1 and "<small" not in menu
@@ -282,7 +283,8 @@ async def test_debrief_appears_only_when_it_applies(as_user: AsyncClient, db_ses
     for rd in ("", same_today.isoformat()):
         html = (await as_user.get(f"/simulator/routes/{await _route(as_user, race_date=rd)}")).text
         assert _menu_items(html) == ["Partager le plan", "Bande imprimable", "Garder hors connexion", "Débrief",
-                                     "Nom, date et départ", "Réglages du plan", "Remplacer la trace GPX"], rd
+                                     "Nom, date et départ", "Réglages du plan", "Revenir aux estimations",
+                                     "Remplacer la trace GPX"], rd
         assert html.count("data-primary-export") == 1 and 'id="rpanel-realise"' in html and "/result?" in html
     # after race day: « Voir le débrief » is the main button, « Exporter pour ma montre » heads the menu (the 4 formats stay)
     html = (await as_user.get(f"/simulator/routes/{await _route(as_user, race_date='2020-10-02')}")).text
@@ -290,7 +292,7 @@ async def test_debrief_appears_only_when_it_applies(as_user: AsyncClient, db_ses
     assert _surface(html).count("pf-btn-primary") == 1
     assert 'id="heat-line"' not in html  # the forecast heat is for before the race
     assert _menu_items(html) == ["Exporter pour ma montre", "Partager le plan", "Bande imprimable", "Garder hors connexion",
-                                 "Nom, date et départ", "Réglages du plan", "Remplacer la trace GPX"]
+                                 "Nom, date et départ", "Réglages du plan", "Revenir aux estimations", "Remplacer la trace GPX"]
     assert 'id="rtab-realise"' in html and "/result?" in html
     for call in ('data-sim="exportPace" data-sim-arg="gpx"', 'data-sim="exportPace" data-sim-arg="tcx"',
                  'data-sim="exportPace" data-sim-arg="csv"', 'data-sim="exportGpx"'):  # app/static/js/gpx-result.js
