@@ -31,6 +31,7 @@ from app.services import coaching_agenda as ag
 from app.services import coaching_ics as ics
 from app.services import coaching_plan as cp
 from app.services import coaching_runs as cr
+from app.services import coaching_screen as cs_
 from app.services import coaching_slots as cs
 from app.services import coaching_start as cst
 from app.services import coaching_view as cv
@@ -161,31 +162,71 @@ async def _coros(db: AsyncSession, scope: Scope, state: co.State) -> dict | None
     return {"nights": used["nights"], "runs": from_coros}
 
 
+def _month(value: str | None) -> date | None:
+    """« 2026-12 » (the month shown), or a whole date."""
+    text = str(value or "").strip()
+    try:
+        return date.fromisoformat(text + "-01") if len(text) == 7 else date.fromisoformat(text) if text else None
+    except ValueError:
+        return None
+
+
+def _vue(value) -> str | None:
+    value = str(value or "").strip()
+    return value if value in cs_.VUES else None
+
+
+async def _laps(db: AsyncSession, ids: list[int]) -> dict[int, list]:
+    """The laps of the runs the calendar shows, in one query (their mini-graphs, the day's « Fait »): never a
+    stream."""
+    if not ids:
+        return {}
+    from sqlalchemy import select
+
+    from app.models.activity import Activity
+
+    found = await db.execute(select(Activity.id, Activity.laps).where(Activity.id.in_(ids)))
+    return {i: laps for i, laps in found.all() if isinstance(laps, list)}
+
+
+async def _view(db: AsyncSession, scope: Scope, state: co.State, *, d: date | None, w: date | None,
+                m: date | None, vue: str | None, move: int | None = None) -> dict:
+    """The calendar (coaching_screen.page) for the day, week and month asked."""
+    return cs_.page(state, d=d, w=w, m=m, vue=vue, move=move, coach=scope.coach, **await _targets(db, scope, state),
+                    names=await _names(db, scope), laps=await _laps(db, cs_.run_ids(state, d, w, m)),
+                    base=scope.base)
+
+
 async def _main(request: Request, db: AsyncSession, scope: Scope, state: co.State, *, d: date | None = None,
-                w: date | None = None, v: str | None = None, move: int | None = None, error: str | None = None,
-                status_code: int = 200) -> Response:
-    """The swapped part (partials/coaching_main.html), for an htmx swap. `v`: the address of the « Mois » view of
-    before, still answered — with the week board (the road took its place)."""
-    p = cv.page(state, d=d, w=w, move=move, coach=scope.coach, **await _targets(db, scope, state),
-                names=await _names(db, scope))
+                w: date | None = None, m: date | None = None, vue: str | None = None, move: int | None = None,
+                error: str | None = None, status_code: int = 200) -> Response:
+    """The swapped part (partials/coaching_main.html), for an htmx swap."""
+    p = await _view(db, scope, state, d=d, w=w, m=m, vue=vue, move=move)
     return templates.TemplateResponse(request, "partials/coaching_main.html", status_code=status_code, context={
         "p": p, "scope": scope, "error": error, "coros": await _coros(db, scope, state)})
 
 
-async def _after(request: Request, db: AsyncSession, scope: Scope, *, d: date | None, v: str | None,
+def _query(d: date | None, w: date | None, m: date | None, vue: str | None) -> str:
+    parts = [f"jour={d.isoformat()}" if d else "", f"w={w.isoformat()}" if w else "",
+             f"m={m.isoformat()[:7]}" if m else "", f"vue={vue}" if vue else ""]
+    return "&".join(x for x in parts if x)
+
+
+async def _after(request: Request, db: AsyncSession, scope: Scope, *, d: date | None, v: str | None = None,
                  error: str | None = None) -> Response:
     """After a change: the plan read again (matching, adaptation, regeneration), then the swapped part in place, or
-    the page for a browser without JavaScript. Every form of the board says which week it was showing (`w`); the
-    debrief asked at the top says which day was open (`back`): the board stays where it was."""
+    the page for a browser without JavaScript. Every form says what the calendar was showing (`w`, `m`, `vue`) and
+    which day was open (`back`): the calendar stays where it was."""
     form = await request.form()
-    w, back = _day(str(form.get("w") or "")), _day(str(form.get("back") or ""))
+    w, back, m = _day(str(form.get("w") or "")), _day(str(form.get("back") or "")), _month(str(form.get("m") or ""))
+    vue = _vue(form.get("vue"))
     d = back or d
     state = await _state(db, scope)
     await db.commit()
     if not _htmx(request):
-        query = "&".join(x for x in (f"d={d.isoformat()}" if d else "", f"w={w.isoformat()}" if w else "") if x)
-        return RedirectResponse(scope.base + (f"?{query}" if query else ""), status_code=303)
-    return await _main(request, db, scope, state, d=d, w=w, v=v, error=error)
+        query = _query(d, w, m, vue)
+        return RedirectResponse(scope.base + (f"?{query}" if query else "") + "#jour", status_code=303)
+    return await _main(request, db, scope, state, d=d, w=w, m=m, vue=vue, error=error)
 
 
 async def _row(db: AsyncSession, scope: Scope, session_id: int) -> tuple[CoachingPlan, CoachingSession]:
@@ -492,12 +533,12 @@ def _queue_agenda(user_id: int) -> None:
 
 
 async def _page(request: Request, db: AsyncSession, scope: Scope, d: str | None, w: str | None, v: str | None,
-                tool: str | None = None, tool_error: str | None = None, tool_note: str | None = None):
+                tool: str | None = None, tool_error: str | None = None, tool_note: str | None = None,
+                m: str | None = None, vue: str | None = None):
     """`tool`: what the options' sheet opens on (« agenda », « forme »…), with the agenda's error or note."""
     state = await _state(db, scope)
     await db.commit()
-    p = cv.page(state, d=_day(d), w=_day(w), coach=scope.coach, **await _targets(db, scope, state),
-                names=await _names(db, scope))
+    p = await _view(db, scope, state, d=_day(d), w=_day(w), m=_month(m), vue=_vue(vue))
     return templates.TemplateResponse(request, "coaching.html", context={
         "user": scope.viewer, "scope": scope, "p": p,
         "athlete_name": scope.athlete.firstname or "Athlète", "error": None, "open": tool,
@@ -509,9 +550,14 @@ async def _page(request: Request, db: AsyncSession, scope: Scope, d: str | None,
 
 @router.get("/coaching", response_class=HTMLResponse)
 async def coaching_page(request: Request, d: str | None = None, w: str | None = None, v: str | None = None,
+                        jour: str | None = None, m: str | None = None, vue: str | None = None,
                         refaire: str | None = None, course: str | None = None, outil: str | None = None,
                         connexion: str | None = None, resultat: str | None = None,
                         scope: Scope = Depends(own_scope), db: AsyncSession = Depends(get_db)):
+    """The athlete's calendar. `jour=YYYY-MM-DD` opens that day (its week and its month; `#ressenti` lands on its
+    ressenti: the address a notification after a run opens — `d` is the same, kept for the addresses of before);
+    `w` a week, `m=YYYY-MM` a month, `vue=semaine|mois` the view (else the screen's own, or the one the athlete
+    chose on this device)."""
     plan = await co.get_plan(db, scope.athlete.id)
     if plan is None and refaire != "1" and await co.athletes_of(db, scope.viewer.id):
         return RedirectResponse("/coaching/athletes", status_code=303)  # a coach without a plan of their own
@@ -519,9 +565,10 @@ async def coaching_page(request: Request, d: str | None = None, w: str | None = 
         return await _onboarding(request, db, scope.viewer, plan=plan, course=_int(course))
     # back from a Google Agenda or Outlook sign-in: its outcome in one line (two codes, never a message)
     said = accounts.result_line(connexion, resultat) if outil == "agenda" else None
-    return await _page(request, db, scope, d, w, v, tool=TOOLS.get(outil or ""),
+    return await _page(request, db, scope, jour or d, w, v, tool=TOOLS.get(outil or ""),
                        tool_error=said[0] if said and not said[1] else None,
-                       tool_note=AGENDA_ASKED if outil == "agenda-lu" else said[0] if said and said[1] else None)
+                       tool_note=AGENDA_ASKED if outil == "agenda-lu" else said[0] if said and said[1] else None,
+                       m=m, vue=vue)
 
 
 @router.get("/coaching/apercu", response_class=HTMLResponse)
@@ -997,8 +1044,9 @@ async def coaching_leave(scope: Scope = Depends(coach_scope), db: AsyncSession =
 
 @router.get("/coaching/athletes/{athlete_id}", response_class=HTMLResponse)
 async def coaching_athlete_page(request: Request, d: str | None = None, w: str | None = None, v: str | None = None,
+                                jour: str | None = None, m: str | None = None, vue: str | None = None,
                                 scope: Scope = Depends(coach_scope), db: AsyncSession = Depends(get_db)):
-    return await _page(request, db, scope, d, w, v)
+    return await _page(request, db, scope, jour or d, w, v, m=m, vue=vue)
 
 
 # ── the calendar's taps: the athlete's (/coaching/…) and the coach's (/coaching/athletes/<id>/…) ──
@@ -1008,15 +1056,38 @@ def _session_routes(prefix: str, scope_of) -> APIRouter:
 
     @r.get(prefix + "/calendar", response_class=HTMLResponse)
     async def calendar_part(request: Request, d: str | None = None, w: str | None = None, v: str | None = None,
+                            jour: str | None = None, m: str | None = None, vue: str | None = None,
                             move: int | None = None, scope: Scope = Depends(scope_of),
                             db: AsyncSession = Depends(get_db)):
-        """A day or a week chosen; `move`: the session being moved (the days become its targets)."""
+        """A day, a week or a month chosen; `move`: the session being moved (the days become its targets)."""
         if not _htmx(request):  # an address someone opened by itself: the page
             query = str(request.url.query)
             return RedirectResponse(scope.base + (f"?{query}" if query else ""), status_code=303)
         state = await _state(db, scope)
         await db.commit()
-        return await _main(request, db, scope, state, d=_day(d), w=_day(w), v=v, move=move)
+        return await _main(request, db, scope, state, d=_day(jour or d), w=_day(w), m=_month(m), vue=_vue(vue),
+                           move=move)
+
+    @r.post(prefix + "/days/{day}/indispo", response_class=HTMLResponse)
+    async def day_off(day: str, request: Request, value: str = Form(default="on"), scope: Scope = Depends(scope_of),
+                      db: AsyncSession = Depends(get_db)):
+        """« Je ne suis pas disponible ce jour » (`on`) and back (`off`): kept with the plan (coaching.set_off),
+        then the plan read again — that day's session moves as a full agenda day's does. The athlete's own."""
+        if scope.coach:
+            raise HTTPException(status_code=404)
+        plan = await co.get_plan(db, scope.athlete.id)
+        target = _day(day)
+        if plan is None or target is None:
+            raise HTTPException(status_code=404)
+        c = await co.clock(db, scope.athlete)
+        error = None
+        try:
+            co.set_off(plan, target, value != "off", c.today)
+        except co.Invalid as e:
+            error = str(e)
+        if not error:
+            logger.info("Coaching: day %s %s for user %d", "off" if value != "off" else "on", day, scope.athlete.id)
+        return await _after(request, db, scope, d=target, error=error)
 
     @r.post(prefix + "/sessions/{session_id}/status", response_class=HTMLResponse)
     async def session_status(session_id: int, request: Request, value: str = Form(...), minutes: str = Form(default=""),

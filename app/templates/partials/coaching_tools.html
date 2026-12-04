@@ -1,12 +1,15 @@
 {#- Coaching: the athlete's options, in the sheet the round button opens (coaching-sheet.js; without JavaScript, the
-    section at the end of the page). First « Adapter à ma forme » (a switch, alone: what it does is in « Comment ça
-    marche »), then one tile per tool (its title only), then « Refaire le plan » and, small and red, « Arrêter le
-    coaching ». Inside a tool, one short sentence at most above its controls, and every sentence that says what is
-    read or shared. A tile opens its tool in the sheet, a back control returns
-    to the tiles; without JavaScript a tile is the link to its tool, which follows the tiles (the pages never say
-    « coach »: the plan is automatic, the person who follows it is named by what they do). Swapped in place after a
-    new code, a revoked access or a regenerated link (`open` then says which tool stays open). Expects `tools` =
-    {feed: {https, webcal} | None, coaches: [{id, name}], code, form, agenda, fixed, method}. -#}
+    section at the end of the page). A short list where each line has a title AND one sentence saying what it does,
+    with its icon (owner, 4 Dec 2026: six tiles with only a title « c'est mal fait »): « Adapter à ma forme » (a
+    switch), « Mes jours de course » (the start screen's answers, done sessions kept), « Ma séance fixe », « Éviter mes
+    rendez-vous », « Envoyer mes séances dans mon calendrier », « Partager mon plan », « Suivre un plan », « Comment ça
+    marche »; then « Refaire le plan » and, small and red, « Arrêter le coaching ». Inside a tool, one short sentence
+    at most above its controls, and every sentence that says what is read or shared. A line opens its tool in the
+    sheet, a back control returns to the list; without JavaScript a line is the link to its tool, which follows the
+    list (the pages never say « coach »: the plan is automatic, the person who follows it is named by what they do).
+    Swapped in place after a new code, a revoked access or a regenerated link (`open` then says which tool stays
+    open). Expects `tools` = {feed: {https, webcal} | None, coaches: [{id, name}], code, form, agenda, fixed,
+    method}. -#}
 {% from "partials/_icons.html" import icon %}
 {% set swap = 'hx-target="#coach-tools" hx-swap="outerHTML"' %}
 {% set fixed = tools.fixed %}{% set a = tools.agenda %}
@@ -17,19 +20,22 @@
         once. What it reads and that nobody else sees why: « Comment ça marche ». -#}
     {% if tools.form %}
     <form id="coach-form" class="pf-coach-formopt pf-coach-home" method="post" action="/coaching/form">
-        <button type="submit" name="value" value="{{ 'off' if tools.form.on else 'on' }}" id="coach-form-switch" class="pf-coach-switch" role="switch" aria-checked="{{ 'true' if tools.form.on else 'false' }}">
-            <span><b>Adapter à ma forme</b></span>
+        <button type="submit" name="value" value="{{ 'off' if tools.form.on else 'on' }}" id="coach-form-switch" class="pf-coach-switch" role="switch" aria-checked="{{ 'true' if tools.form.on else 'false' }}" aria-describedby="coach-form-said">
+            {{ icon("heart", "w-6 h-6", "1.8") }}<span><b>Adapter à ma forme</b><small id="coach-form-said">Allège la séance du jour quand ta récupération est basse.</small></span>
             <span class="pf-coach-switch-track" aria-hidden="true"><i></i></span>
         </button>
     </form>
     {% endif %}
-    <nav class="pf-coach-optgrid pf-coach-home" aria-label="Les outils du plan">
-        {% if fixed %}<a class="pf-coach-opt" id="coach-opt-fixed" href="/coaching?outil=fixe#coach-tool-fixed" data-tool="coach-tool-fixed">{{ icon("repeat", "w-6 h-6", "1.8") }}<b>Ma séance fixe</b></a>{% endif %}
-        <a class="pf-coach-opt" id="coach-opt-feed" href="/coaching?outil=calendrier#coach-tool-feed" data-tool="coach-tool-feed">{{ icon("calendar", "w-6 h-6", "1.8") }}<b>Dans mon calendrier</b></a>
-        <a class="pf-coach-opt" id="coach-opt-agenda" href="/coaching?outil=agenda#coach-tool-agenda" data-tool="coach-tool-agenda">{{ icon("watch", "w-6 h-6", "1.8") }}<b>Mon agenda</b></a>
-        <a class="pf-coach-opt" id="coach-opt-share" href="/coaching?outil=partage#coach-tool-share" data-tool="coach-tool-share">{{ icon("share", "w-6 h-6", "1.8") }}<b>Partager mon plan</b></a>
-        <a class="pf-coach-opt" id="coach-opt-follow" href="/coaching/athletes">{{ icon("heart", "w-6 h-6", "1.8") }}<b>Suivre un plan</b></a>
-        <a class="pf-coach-opt" id="coach-opt-how" href="/coaching?outil=methode#coach-tool-how" data-tool="coach-tool-how">{{ icon("info", "w-6 h-6", "1.8") }}<b>Comment ça marche</b></a>
+    {#- each line: its icon, its title, what it does in one sentence -#}
+    {% macro opt(id, href, tool, ic, title, said) %}<a class="pf-coach-opt" id="{{ id }}" href="{{ href }}"{% if tool %} data-tool="{{ tool }}"{% endif %}>{{ icon(ic, "w-6 h-6", "1.8") }}<span><b>{{ title }}</b><small>{{ said }}</small></span>{{ icon("chev-r", "pf-chev") }}</a>{% endmacro %}
+    <nav class="pf-coach-optlist pf-coach-home" aria-label="Les options du plan">
+        {{ opt("coach-opt-days", "/coaching?refaire=1#coach-first-h", none, "days", "Mes jours de course", "Les jours où tu peux courir, ta sortie longue.") }}
+        {% if fixed %}{{ opt("coach-opt-fixed", "/coaching?outil=fixe#coach-tool-fixed", "coach-tool-fixed", "repeat", "Ma séance fixe", "Une séance qui revient chaque semaine (club, groupe).") }}{% endif %}
+        {{ opt("coach-opt-agenda", "/coaching?outil=agenda#coach-tool-agenda", "coach-tool-agenda", "clock", "Éviter mes rendez-vous", "Le plan place tes séances hors de ton agenda.") }}
+        {{ opt("coach-opt-feed", "/coaching?outil=calendrier#coach-tool-feed", "coach-tool-feed", "calendar-out", "Envoyer mes séances dans mon calendrier", "Apple, Google ou Outlook.") }}
+        {{ opt("coach-opt-share", "/coaching?outil=partage#coach-tool-share", "coach-tool-share", "share", "Partager mon plan", "Une personne de confiance suit tes séances.") }}
+        {{ opt("coach-opt-follow", "/coaching/athletes", none, "eye", "Suivre un plan", "Voir le plan de quelqu’un avec son code.") }}
+        {{ opt("coach-opt-how", "/coaching?outil=methode#coach-tool-how", "coach-tool-how", "info", "Comment ça marche", "Les règles du plan et leurs sources.") }}
     </nav>
 
     {#- « Ma séance fixe »: the weekly session the athlete brings (or the plan keeps, from a habit), around which the plan is written. A plain
@@ -53,7 +59,7 @@
     </section>
     {% endif %}
     <section class="pf-coach-panel{% if opened == 'feed' %} is-asked{% endif %}" id="coach-tool-feed" aria-labelledby="coach-tool-feed-h">
-        <h3 class="pf-coach-panel-h" id="coach-tool-feed-h" tabindex="-1">Dans mon calendrier</h3>
+        <h3 class="pf-coach-panel-h" id="coach-tool-feed-h" tabindex="-1">Envoyer mes séances dans mon calendrier</h3>
         <div class="pf-coach-tool-body">
             {% if tools.feed %}
             {#- one tap each, no address to type (owner, 24 Nov 2026): Apple's Calendar takes the webcal:// link (a
@@ -81,7 +87,7 @@
         back with the times found again. -#}
     {% set phone_state = "refused" if a.phone.refused else "stale" if a.phone.stale else "fresh" if a.phone.id else "none" %}
     <section class="pf-coach-panel{% if opened == 'agenda' %} is-asked{% endif %}" id="coach-tool-agenda" aria-labelledby="coach-tool-agenda-h">
-        <h3 class="pf-coach-panel-h" id="coach-tool-agenda-h" tabindex="-1">Mon agenda <small>Des séances hors réunions et rendez-vous</small></h3>
+        <h3 class="pf-coach-panel-h" id="coach-tool-agenda-h" tabindex="-1">Éviter mes rendez-vous <small>Le plan place tes séances hors de ton agenda</small></h3>
         <div class="pf-coach-tool-body pf-coach-agenda" data-phone-calendar-state="{{ phone_state }}">
             {% if agenda_error %}<p class="pf-coach-error" role="alert">{{ agenda_error }}</p>{% endif %}
             {% if agenda_note %}<p class="pf-label" role="status">{{ agenda_note }}</p>{% endif %}
@@ -138,7 +144,7 @@
     </section>
 
     <div class="pf-coach-sheetend pf-coach-home">
-        <a class="pf-coach-redo" id="coach-redo" href="/coaching?refaire=1">{{ icon("pencil", "w-5 h-5") }}Refaire le plan</a>
+        <a class="pf-coach-redo" id="coach-redo" href="/coaching?refaire=1">{{ icon("pencil", "w-5 h-5") }}<span><b>Refaire le plan</b><small>Toutes tes réponses ; tes séances faites restent.</small></span></a>
         <form method="post" action="/coaching/stop" onsubmit="event.preventDefault(); var f = this; var msg = 'Arrêter le coaching ? Ton plan et tes séances seront supprimés, et les personnes qui le suivent n’y auront plus accès.'; if (window.pfConfirm) { pfConfirm(msg, function () { f.submit(); }, 'Arrêter'); } else if (confirm(msg)) { f.submit(); }">
             <button type="submit" class="pf-coach-stop" id="coach-stop">Arrêter le coaching</button>
         </form>

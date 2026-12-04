@@ -1,328 +1,322 @@
-{#- Coaching: the part swapped in place on every tap (htmx; a link or a form without JavaScript).
-    Expects `p` = coaching_view.page(...), `scope` (routers.coaching.Scope: who looks at whose plan), `error`.
-    Four zones (docs/coaching.md › « Les écrans »), each saying as little as it can (owner, 26 Nov 2026: « supprime
-    le max de texte et bouton ») — what leaves a screen is in « Comment ça marche »:
-    - the road: ONE line, « J‑54 · Trail des Crêtes · 5h00 » (the time, the way to the race page), then every week of
-      the plan as a bar as tall as its volume, tinted by its phase (coaching-calendar.js scrubs it: the week under the
-      finger is said over the line, loaded once let go); the lost race's line, the only alert;
-    - one card at the top (#debrief): the notice of a run the plan read by itself — one sentence, a second only when
-      the plan changed something, the ressenti, « Corriger » (the ways back, revealed in place), « × » — else the
-      debrief, « Mardi · footing 42 min. C’était comment ? » and the five round levels;
-    - the week as a board: « 2h27 sur 5h00 · Spécifique », seven columns, each session a tile as tall as it is long,
-      at most one line about an automatic change, the next week as a compact row; a tile held and dropped
-      (coaching-calendar.js), or « ⋯ » › « Déplacer » and a day (every day a button of one form);
-    - the day: « Aujourd’hui » (else « Vendredi 27 »), a ticket per session — the name, the duration large, the
-      effort drawn, the structure, the target as bare values —, the slot's time (a tap asks for another), at most one
-      line about what changed, ONE main action and « ⋯ » (coaching-menu: the other actions; without JavaScript the
-      same actions as a plain list).
+{#- Coaching: the calendar, the part swapped in place on every tap (htmx; a link or a form without JavaScript).
+    Expects `p` = coaching_screen.page(...), `scope` (routers.coaching.Scope: who looks at whose plan), `error`.
+    docs/coaching.md › « Les écrans ». Owner, 2–4 Dec 2026: every element says what it is and what to do, in the
+    fewest words that still do that (no bare icon, no unlabeled number, no state word to explain).
+    - the plan at a glance: « J‑176 · MaaXi 26 · 12h49 », one bar per week (its planned time), its legend right under
+      it (the phases present and their spans), one sentence on how the volume evolves;
+    - the calendar, as a week or as a month (both drawn; the stylesheet shows one: the month from 900 px, the week
+      below, the athlete's choice — « Semaine | Mois » — remembered on the device; `p.vue` a choice made by a link);
+      each week's line « Base · 3h59 / 8h15 » with its progress and at most one sentence about an automatic change;
+      each day: what is planned (its kind, its duration, its structure drawn, outlined), what was done (filled, the
+      run's laps drawn, « prévu 55′ » when it differs), « pas faite », « Indispo », « hors plan », « → jeu. 10 »;
+    - the day chosen (#jour): « Prévu » (one line per block with its targets), « Fait » (the run, its laps, the
+      comparison in one sentence, what the plan changed), « Ressenti » (#ressenti: five labelled levels), the actions
+      as words, « Je ne suis pas disponible ce jour ».
     Every interactive element has an id: htmx puts the focus back on it after the swap. -#}
 {% import "partials/_viz.html" as vz %}
 {% from "partials/_icons.html" import icon %}
 {% import "partials/coros_source.html" as coros_src %}{% set coros_said = namespace(done=false) %}
-{% set base = scope.base %}{% set wq = "&w=" ~ p.cal.anchor %}
+{% set base = scope.base %}
 {% set swap = 'hx-target="#coach-main" hx-swap="outerHTML"' %}
-{% set check %}<svg class="pf-coach-check" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>{% endset %}
-{#- what every form of the board sends back: the week shown (the board stays where it was) -#}
-{% macro keep() %}<input type="hidden" name="w" value="{{ p.cal.anchor }}">{% endmacro %}
-{% macro tiles(c, mini=false) -%}
-{% for b in c.blocks %}<i class="pf-coach-tile is-{{ b.cls }} is-{{ b.status }}"{% if not mini %} style="--h: {{ b.h }}"{% endif %}{% if b.hand %} data-move="{{ base }}/sessions/{{ b.id }}/move" data-to="{{ b.hand.to }}" data-warn="{{ b.hand.warn }}" data-what="{{ b.hand.what }}"{% elif b.run %} data-run="{{ b.run }}" data-what="{{ b.what }}"{% endif %}>{% if b.status == "done" and not mini and b.cls != "extra" %}{{ check|safe }}{% endif %}{% if b.race %}{{ icon("flag", "w-3.5 h-3.5", "2.2") }}{% else %}<span>{{ b.label }}</span>{% endif %}</i>{% endfor %}
+{% set vq = "&vue=" ~ p.vue if p.vue else "" %}
+{% set mq = "&m=" ~ p.month.first %}{% set wq = "&w=" ~ p.week.monday %}
+{% set mv = "&move=" ~ p.moving.id if p.moving else "" %}
+{% set dt = p.detail %}
+{#- what every form sends back: what the calendar shows, and the day open -#}
+{% macro keep() %}<input type="hidden" name="w" value="{{ p.week.monday }}"><input type="hidden" name="m" value="{{ p.month.first }}"><input type="hidden" name="back" value="{{ p.selected }}">{% if p.vue %}<input type="hidden" name="vue" value="{{ p.vue }}">{% endif %}{% endmacro %}
+{#- a mini-graph: planned (outlined blocks: warm-up, efforts, recoveries, cool-down), done (the run's laps, filled) -#}
+{% macro graph(g, done=false) -%}
+{% if g %}<svg class="pf-cal-graph{{ ' is-done' if done }}{{ ' is-plain' if g.plain }}" viewBox="0 0 100 24" preserveAspectRatio="none" aria-hidden="true" focusable="false">{% for b in g.blocks %}<rect x="{{ b.x }}" y="{{ b.y }}" width="{{ b.w }}" height="{{ b.h }}" rx="1.2" class="{% if b.level %}is-l{{ b.level }}{% endif %}{% if b.effort %} is-effort{% endif %}"/>{% endfor %}</svg>{% endif %}
 {%- endmacro %}
-{% macro cell(c, mini=false) %}
-{% set inner %}{% if not mini %}<span class="pf-coach-wd" aria-hidden="true">{{ c.wd }}</span><span class="pf-coach-num" aria-hidden="true">{{ c.num }}</span>{% endif %}<span class="pf-coach-blocks" aria-hidden="true">{{ tiles(c, mini) }}</span>{% if not mini %}<span class="pf-coach-word" aria-hidden="true">{{ c.word }}</span>{% endif %}{% if c.todo %}<span class="pf-coach-todo" aria-hidden="true"></span>{% endif %}{% endset %}
-{% set cls %}pf-coach-day{% if mini %} is-mini{% endif %}{% if c.today %} is-today{% endif %}{% if c.selected %} is-selected{% endif %}{% if c.past %} is-past{% endif %}{% if c.target %} is-target{% endif %}{% if c.warn %} is-warn{% endif %}{% endset %}
+{#- one session (or a run outside the plan) inside a day: its word, its duration, its graph, its state in words -#}
+{% macro item(it, full=false) -%}
+<span class="pf-cal-item is-{{ it.cls }} is-{{ it.status }}{{ ' is-run' if it.type == 'run' }}"{% if it.hand %} data-move="{{ base }}/sessions/{{ it.id }}/move" data-to="{{ it.hand.to }}" data-warn="{{ it.hand.warn }}" data-what="{{ it.hand.what }}"{% elif it.drag %} data-run="{{ it.drag }}"{% endif %}>
+    <span class="pf-cal-line"><b class="pf-cal-word">{% if it.race %}{{ icon("flag", "w-3.5 h-3.5", "2.2") }}{% endif %}{{ it.word }}</b>{% if it.dur %}<span class="pf-cal-dur">{{ it.dur }}</span>{% endif %}</span>
+    {{ graph(it.graph, it.status == "done") }}
+    {% if it.planned or (it.note and it.note != "fait") %}<span class="pf-cal-state">{% if it.note and it.note != "fait" %}{{ it.note }}{% endif %}{% if it.planned %}{{ " · " if it.note and it.note != "fait" }}{{ it.planned }}{% endif %}</span>{% endif %}
+    {% if full and it.lines %}<span class="pf-cal-targets">{% for l in it.lines.lines %}<span><b>{{ l.what }}</b>{% if l.dur %} · {{ l.dur }}{% endif %}{% for t in l.targets %} · {{ t }}{% endfor %}</span>{% endfor %}</span>{% endif %}
+</span>
+{%- endmacro %}
+{#- one day: a link that opens it (a button of the move's form while « Déplacer » waits for a day) -#}
+{% macro day(c, view, full=false) %}
+{% set inner %}<span class="pf-cal-date" aria-hidden="true"><span class="pf-cal-wd">{{ c.wd }}</span> <span class="pf-cal-num">{{ c.num }}</span>{% if c.today %} <span class="pf-cal-todayword">aujourd’hui</span>{% endif %}</span><span class="pf-cal-items" aria-hidden="true">{% if c.off %}<span class="pf-cal-off">Indispo</span>{% endif %}{% for it in c.entries %}{{ item(it, full) }}{% endfor %}{% for g in c.went %}<span class="pf-cal-went">{{ g.word }} → {{ g.to }}</span>{% endfor %}{% if c.rest and full %}<span class="pf-cal-rest">Repos</span>{% endif %}</span>{% if c.target and c.warn %}<span class="pf-cal-warn" aria-hidden="true">2 jours durs</span>{% endif %}{% endset %}
+{% set cls %}pf-cal-day{% if c.today %} is-today{% endif %}{% if c.selected %} is-selected{% endif %}{% if c.past %} is-past{% endif %}{% if c.outside %} is-outside{% endif %}{% if not c.in_plan %} is-quiet{% endif %}{% if c.off %} is-off{% endif %}{% if c.target %} is-target{% endif %}{% if c.warn %} is-warn{% endif %}{% if c.entries %} has-items{% endif %}{% endset %}
 {% if p.moving %}
-<button type="submit" name="to" value="{{ c.iso }}" id="coach-day-{{ c.iso }}" class="{{ cls }}"{% if not c.target %} disabled{% endif %} aria-label="Déplacer au {{ c.aria }}{% if c.warn %} — deux jours durs de suite{% endif %}">{{ inner }}</button>
+<button type="submit" name="to" value="{{ c.iso }}" id="coach-{{ view }}-{{ c.iso }}" class="{{ cls }}"{% if not c.target %} disabled{% endif %} aria-label="Déplacer au {{ c.aria }}{% if c.warn %} — deux jours durs de suite{% endif %}">{{ inner }}</button>
 {% else %}
-{% set wk = p.cal.anchor if not mini else c.monday %}
-<a href="{{ base }}?d={{ c.iso }}&w={{ wk }}" id="coach-day-{{ c.iso }}" data-day="{{ c.iso }}" hx-get="{{ base }}/calendar?d={{ c.iso }}&w={{ wk }}" {{ swap|safe }} class="{{ cls }}"{% if c.selected %} aria-current="true"{% endif %} aria-label="{{ c.aria }}{% if c.today %} (aujourd’hui){% endif %}">{{ inner }}</a>
+{% set q = (mq if view == "m" else "&w=" ~ c.monday) ~ vq %}
+<a href="{{ base }}?jour={{ c.iso }}{{ q }}#jour" id="coach-{{ view }}-{{ c.iso }}" data-day="{{ c.iso }}" hx-get="{{ base }}/calendar?jour={{ c.iso }}{{ q }}" {{ swap|safe }} class="{{ cls }}"{% if c.selected %} aria-current="date"{% endif %} tabindex="{{ '0' if c.selected else '-1' }}" aria-label="{{ c.aria }}">{{ inner }}</a>
 {% endif %}
 {% endmacro %}
-{% macro durations(first, chosen) %}{% for m in range(first, 365, 5) %}<option value="{{ m }}"{% if m == chosen %} selected{% endif %}>{% if m >= 60 %}{{ "%dh%02d"|format(m // 60, m % 60) }}{% else %}{{ m }} min{% endif %}</option>{% endfor %}{% endmacro %}
-{#- the ressenti: five round numbered levels, the words under the two ends only (every button keeps its word for a
-    screen reader) -#}
+{#- a week's line: « Base · 3h59 / 8h15 », its progress, at most one sentence about an automatic change -#}
+{% macro weekline(h, id) %}
+<div class="pf-cal-weekline{{ ' is-current' if h.current }}" id="{{ id }}">
+    <p class="pf-cal-weeksum">{% if h.phase %}<b>{{ h.phase }}</b>{{ " · " if h.line }}{% endif %}{% if h.line %}<span aria-hidden="true">{{ h.line }}</span><span class="sr-only">{{ h.aria }}</span>{% endif %}</p>
+    {% if not h.future and h.line %}<span class="pf-cal-prog" aria-hidden="true"><i style="width: {{ (h.fill * 100)|round(1) }}%"></i></span>{% endif %}
+    {% if h.auto %}<p class="pf-cal-auto">{{ h.auto }}</p>{% endif %}
+    {% if h.hard %}<p class="pf-cal-auto is-warn">{{ h.hard }}</p>{% endif %}
+</div>
+{% endmacro %}
+{#- the ressenti: five buttons, each with its level and its word, all visible -#}
 {% macro feel(action, ids, chosen, label_id) %}
-<form class="pf-coach-feel" role="group" aria-labelledby="{{ label_id }}" method="post" action="{{ action }}" hx-post="{{ action }}" {{ swap|safe }}>
-    {{ caller() }}
-    {% for n, word in p.ressenti %}<button type="submit" name="value" value="{{ n }}" id="{{ ids }}{{ n }}" data-feel aria-pressed="{{ 'true' if chosen == n else 'false' }}" style="--n: {{ n - 1 }}"><i aria-hidden="true">{{ n }}</i><span{% if n not in (1, 5) %} class="sr-only"{% endif %}>{{ word }}</span></button>{% endfor %}
+<form class="pf-cal-feel" role="group" aria-labelledby="{{ label_id }}" method="post" action="{{ action }}" hx-post="{{ action }}" {{ swap|safe }}>
+    {{ keep() }}
+    {% for n, word in p.ressenti %}<button type="submit" name="value" value="{{ n }}" id="{{ ids }}{{ n }}" data-feel aria-pressed="{{ 'true' if chosen == n else 'false' }}" style="--n: {{ n - 1 }}"><i aria-hidden="true">{{ n }}</i><span>{{ word }}</span></button>{% endfor %}
 </form>
 {% endmacro %}
+{% macro durations(first, chosen) %}{% for m in range(first, 365, 5) %}<option value="{{ m }}"{% if m == chosen %} selected{% endif %}>{% if m >= 60 %}{{ "%dh%02d"|format(m // 60, m % 60) }}{% else %}{{ m }} min{% endif %}</option>{% endfor %}{% endmacro %}
+{#- « Fait »: the run's figures, its laps drawn, the link to the activity -#}
+{% macro done_run(r) %}
+<dl class="pf-cal-facts">{% for f in r.facts %}<div><dt>{{ f.label }}</dt><dd>{{ f.value }}</dd></div>{% endfor %}</dl>
+{% if r.chart %}<div class="pf-cal-laps">{{ vz.viz_laps(r.chart) }}</div>{% endif %}
+{% if coros and r.id in coros.runs %}{{ coros_src.line() }}{% endif %}
+{% if r.href %}<a class="pf-cal-link" href="{{ r.href }}">Voir l’activité « {{ r.name }} »{{ icon("chev-r", "pf-chev") }}</a>{% else %}<p class="pf-cal-runname">{{ r.name }}</p>{% endif %}
+{% endmacro %}
 {% set head = p.head %}
-<div id="coach-main" class="pf-coach-main{% if p.moving %} is-moving{% endif %}">
+<div id="coach-main" class="pf-coach-main pf-cal-page{% if p.moving %} is-moving{% endif %}"{% if p.vue %} data-vue="{{ p.vue }}"{% endif %}>
     {% if error %}<p class="pf-coach-error" role="alert">{{ error }}</p>{% endif %}
 
-    {#- ── the road: one line, the bars ── -#}
-    <section class="pf-coach-road" aria-labelledby="coach-road-h">
+    {#- ── the plan at a glance ── -#}
+    <section class="pf-cal-plan" aria-labelledby="coach-road-h">
         <h2 class="pf-coach-goal" id="coach-road-h"><b class="pf-coach-lead">{{ head.lead }}</b>{% if head.race %} · <span class="pf-coach-race">{{ head.race }}</span>{% endif %}{% if head.time %} · {% if head.time.href %}<a class="pf-coach-goal-time" href="{{ head.time.href }}"><span class="sr-only">{{ head.time.word }} </span>{{ head.time.label }}</a>{% else %}<span class="pf-coach-goal-time"><span class="sr-only">{{ head.time.word }} </span>{{ head.time.label }}</span>{% endif %}{% endif %}</h2>
-        {% if p.road %}{% set r = p.road %}
-        {#- the week under the finger, said over the line while the bars are scrubbed (empty otherwise) -#}
-        <p class="pf-coach-road-tip" id="coach-road-tip" aria-live="polite"></p>
-        <nav class="pf-coach-bars" id="coach-road" aria-label="{{ r.aria }} : choisis une semaine">
-            {% for b in r.bars %}<a class="pf-coach-wbar is-{{ b.phase }}{% if b.current %} is-current{% endif %}{% if b.shown %} is-shown{% endif %}{% if b.race %} is-race{% endif %}" style="--h: {{ b.h }}" href="{{ base }}?w={{ b.monday }}" hx-get="{{ base }}/calendar?w={{ b.monday }}" {{ swap|safe }} id="coach-w-{{ b.monday }}" tabindex="{{ '0' if b.shown else '-1' }}" data-label="{{ b.label }}" aria-label="{{ b.aria }}"{% if b.shown %} aria-current="true"{% endif %}><i></i></a>{% endfor %}
+        {% if p.strip %}{% set s = p.strip %}
+        <nav class="pf-cal-strip" id="coach-road" aria-label="{{ s.aria }}">
+            {% for b in s.bars %}<a class="pf-cal-bar is-{{ b.cls }}{{ ' is-current' if b.current }}{{ ' is-shown' if b.shown }}" style="--h: {{ b.h }}" href="{{ base }}?w={{ b.monday }}{{ vq }}" hx-get="{{ base }}/calendar?w={{ b.monday }}{{ vq }}" {{ swap|safe }} id="coach-w-{{ b.monday }}" aria-label="{{ b.aria }}"{% if b.current %} aria-current="date"{% endif %}>{% if b.label %}<span class="pf-cal-barlabel" aria-hidden="true">{{ b.label }}</span>{% endif %}<i></i>{% if b.current %}<span class="pf-cal-now" aria-hidden="true">cette semaine</span>{% endif %}</a>{% endfor %}
         </nav>
+        {% if s.legend %}<ul class="pf-cal-legend" aria-label="Les phases du plan">{% for l in s.legend %}<li class="is-{{ l.cls }}"><i aria-hidden="true"></i><b>{{ l.word }}</b> <span>{{ l.span }}</span></li>{% endfor %}</ul>{% endif %}
+        {% if s.sentence %}<p class="pf-cal-sentence">{{ s.sentence }}</p>{% endif %}
         {% endif %}
         {% if head.ended %}<p class="pf-coach-reason pf-coach-ended">{{ head.ended }}</p>{% endif %}
     </section>
 
-    {#- ── a run the plan read by itself: what happened, what the plan changed, the ressenti, « Corriger », « × »;
-        nothing here is required ── -#}
-    {% if p.card and not p.moving %}{% set k = p.card %}{% set ra = base ~ "/runs/" ~ k.run %}
-    <section class="pf-coach-debrief pf-coach-runcard" id="debrief" role="group" aria-labelledby="coach-run-h" data-answer-card>
-        <form class="pf-coach-x" method="post" action="{{ ra }}/fermer" hx-post="{{ ra }}/fermer" {{ swap|safe }}>{{ keep() }}<input type="hidden" name="back" value="{{ p.selected }}"><button type="submit" id="coach-run-close" class="pf-coach-close" aria-label="Fermer">{{ icon("close", "w-5 h-5", "2.2") }}</button></form>
-        <h2 id="coach-run-h" class="pf-coach-debrief-h" tabindex="-1">{{ k.title }}</h2>
-        {% if k.said %}<p class="pf-coach-run-said" id="coach-run-said">{{ k.said }}</p>{% endif %}
-        {% if k.row %}
-        <p id="coach-run-feel" class="sr-only">C’était comment&nbsp;?</p>
-        {% call feel(base ~ "/sessions/" ~ k.row ~ "/ressenti", "coach-run-r-", k.ressenti, "coach-run-feel") %}{{ keep() }}<input type="hidden" name="back" value="{{ p.selected }}">{% endcall %}
-        {% endif %}
-        {% if k.flip or k.back or k.out %}
-        <details class="pf-coach-fix" id="coach-run-fix">
-            <summary class="pf-coach-fixlink" id="coach-run-fix-btn">Corriger</summary>
-            <div class="pf-coach-fixlist">
-                {% if k.flip %}<form method="post" action="{{ ra }}/corriger" hx-post="{{ ra }}/corriger" {{ swap|safe }}>{{ keep() }}<input type="hidden" name="back" value="{{ p.selected }}"><button type="submit" id="coach-run-flip" class="pf-coach-menuitem">{{ k.flip }}</button></form>{% endif %}
-                {% if k.back %}<form method="post" action="{{ ra }}/pas-chaque-semaine" hx-post="{{ ra }}/pas-chaque-semaine" {{ swap|safe }}>{{ keep() }}<input type="hidden" name="back" value="{{ p.selected }}"><button type="submit" id="coach-run-weekly" class="pf-coach-menuitem">{{ k.back }}</button></form>{% endif %}
-                {% if k.out and k.out.not %}<form method="post" action="{{ ra }}/pas-celle" hx-post="{{ ra }}/pas-celle" {{ swap|safe }}>{{ keep() }}<input type="hidden" name="back" value="{{ p.selected }}"><button type="submit" id="coach-run-not" class="pf-coach-menuitem">{{ k.out.not }}</button></form>
-                {% elif k.out and k.out.attach %}{% set at = k.out.attach %}<form method="post" action="{{ ra }}/seance" hx-post="{{ ra }}/seance" {{ swap|safe }}>{{ keep() }}<input type="hidden" name="value" value="{{ at.id }}"><button type="submit" id="coach-run-attach" class="pf-coach-menuitem">{{ at.label }} <span>· {{ at.what }}</span></button></form>{% endif %}
-            </div>
-        </details>
-        {% endif %}
-    </section>
-    {% endif %}
-
-    {#- ── the debrief: a session done whose ressenti is not said yet is asked about first, in one tap ── -#}
-    {% if p.debrief and not p.moving %}
-    <section class="pf-coach-debrief is-{{ p.debrief.cls }}" id="debrief" aria-labelledby="coach-debrief-h">
-        <h2 id="coach-debrief-h" class="pf-coach-debrief-h"><b>{{ p.debrief.title }}</b> C’était comment&nbsp;?</h2>
-        {% call feel(base ~ "/sessions/" ~ p.debrief.id ~ "/ressenti", "coach-ask-", none, "coach-debrief-h") %}{{ keep() }}<input type="hidden" name="back" value="{{ p.selected }}">{% endcall %}
-    </section>
-    {% endif %}
-
-    {#- ── the week as a board, the next week as a row ── -#}
-    {% set wk = p.cal.weeks[0] %}{% set nx = p.cal.weeks[1] if p.cal.weeks|length > 1 else none %}
-    {% set mv = "&move=" ~ p.moving.id if p.moving else "" %}
-    <section class="pf-coach-calendar" aria-labelledby="coach-cal-h">
-        <div class="pf-coach-cal-main">
-        <div class="pf-coach-weekhead">
-            <div class="pf-coach-weektitle">
-                <h2 id="coach-cal-h" class="pf-coach-period">{{ wk.name }}</h2>
-                <p class="pf-coach-weeksub">{% if wk.summary.line %}<span aria-hidden="true">{{ wk.summary.line }}</span><span class="sr-only">{{ wk.summary.aria }}</span>{% endif %}{% if wk.phase %}{{ " · " if wk.summary.line }}<span class="pf-coach-phase">{{ wk.phase }}</span>{% endif %}</p>
-            </div>
-            <div class="pf-coach-nav">
-                {% if not p.cal.has_today %}<a id="coach-today" class="pf-coach-todaybtn" href="{{ base }}" hx-get="{{ base }}/calendar?d={{ p.today }}{{ mv }}" {{ swap|safe }}>Aujourd’hui</a>{% endif %}
-                {% if p.cal.prev %}<a id="coach-prev" class="pf-coach-step" href="{{ base }}?w={{ p.cal.prev }}" hx-get="{{ base }}/calendar?w={{ p.cal.prev }}{{ mv }}" {{ swap|safe }} aria-label="Semaine précédente">{{ icon("chev-l", "w-5 h-5", "2.2") }}</a>{% else %}<span class="pf-coach-step" aria-disabled="true" aria-hidden="true">{{ icon("chev-l", "w-5 h-5", "2.2") }}</span>{% endif %}
-                {% if p.cal.next %}<a id="coach-next" class="pf-coach-step" href="{{ base }}?w={{ p.cal.next }}" hx-get="{{ base }}/calendar?w={{ p.cal.next }}{{ mv }}" {{ swap|safe }} aria-label="Semaine suivante">{{ icon("chev-r", "w-5 h-5", "2.2") }}</a>{% else %}<span class="pf-coach-step" aria-disabled="true" aria-hidden="true">{{ icon("chev-r", "w-5 h-5", "2.2") }}</span>{% endif %}
+    <div class="pf-cal-layout">
+    <section class="pf-cal" aria-label="Calendrier du plan">
+        {#- « Semaine | Mois »: links (without JavaScript the address chooses), remembered on the device by the script -#}
+        <div class="pf-cal-bar-top">
+            <div class="pf-cal-switch" role="group" aria-label="Affichage">
+                <a id="coach-vue-semaine" data-vue-link="semaine" href="{{ base }}?jour={{ p.selected }}&vue=semaine" {% if p.vue == "semaine" %}aria-current="true"{% endif %}>Semaine</a>
+                <a id="coach-vue-mois" data-vue-link="mois" href="{{ base }}?jour={{ p.selected }}&vue=mois" {% if p.vue == "mois" %}aria-current="true"{% endif %}>Mois</a>
             </div>
         </div>
-        <div class="pf-coach-prog" aria-hidden="true"><i style="width: {{ (wk.summary.fill * 100)|round(1) }}%"></i></div>
         {% if p.moving %}
-        <p class="pf-coach-moving" id="coach-moving" role="status" tabindex="-1"><span>Où placer «&nbsp;{{ p.moving.what }}&nbsp;»&nbsp;? Touche un jour.</span> <a id="coach-move-cancel" href="{{ base }}?d={{ p.selected }}{{ wq }}" hx-get="{{ base }}/calendar?d={{ p.selected }}{{ wq }}" {{ swap|safe }}>Annuler</a></p>
+        <p class="pf-coach-moving" id="coach-moving" role="status" tabindex="-1"><span>Où placer «&nbsp;{{ p.moving.what }}&nbsp;»&nbsp;? Choisis un jour.</span> <a id="coach-move-cancel" href="{{ base }}?jour={{ p.selected }}{{ wq }}{{ mq }}{{ vq }}#jour" hx-get="{{ base }}/calendar?jour={{ p.selected }}{{ wq }}{{ mq }}{{ vq }}" {{ swap|safe }}>Annuler</a></p>
+        {% if p.moving.hard %}<p class="pf-cal-hint">« 2 jours durs » : ce jour touche une autre séance dure.</p>{% endif %}
         <form method="post" action="{{ base }}/sessions/{{ p.moving.id }}/move" hx-post="{{ base }}/sessions/{{ p.moving.id }}/move" {{ swap|safe }}>
         {{ keep() }}
         {% endif %}
-        {#- by hand (coaching-calendar.js): a tile held, then dropped on another day — the move « Déplacer » posts; a
-            horizontal swipe is ‹ or ›. The keyboard, a screen reader and a browser without JavaScript keep the
-            links and « Déplacer ». -#}
-        <div class="pf-coach-grid"{% if not p.moving %} data-w="{{ p.cal.anchor }}"{% endif %}>
-            <div class="pf-coach-week is-board{% if wk.current %} is-current{% endif %}" role="group" aria-labelledby="coach-cal-h">
-                <div class="pf-coach-board">{% for c in wk.days %}{{ cell(c) }}{% endfor %}</div>
-                {#- at most one line about an automatic change (the others are on the sessions' tickets); two hard days in
-                    a row that a move made, the warning's look -#}
-                {% if wk.auto %}<p class="pf-coach-reason pf-coach-auto">{{ wk.auto }}</p>{% endif %}
-                {% if wk.hard %}<p class="pf-coach-reason pf-coach-hardpair">{{ wk.hard }}</p>{% endif %}
+
+        {#- ── the week: seven days, each with its sessions in full ── -#}
+        {% set wk = p.week %}
+        <div class="pf-cal-view pf-cal-week-view" data-view="semaine" data-w="{{ wk.monday }}">
+            <div class="pf-cal-head">
+                <h2 class="pf-cal-title" id="coach-week-h">{{ wk.title }}</h2>
+                <div class="pf-cal-nav">
+                    {% if not wk.has_today %}<a id="coach-today-w" class="pf-coach-todaybtn" href="{{ base }}?{{ vq[1:] }}" hx-get="{{ base }}/calendar?jour={{ p.today }}{{ vq }}{{ mv }}" {{ swap|safe }}>Aujourd’hui</a>{% endif %}
+                    {% if wk.prev %}<a id="coach-prev-w" class="pf-coach-step" data-step="prev" href="{{ base }}?w={{ wk.prev }}{{ vq }}" hx-get="{{ base }}/calendar?w={{ wk.prev }}{{ vq }}{{ mv }}" {{ swap|safe }} aria-label="Semaine précédente">{{ icon("chev-l", "w-5 h-5", "2.2") }}</a>{% else %}<span class="pf-coach-step" aria-hidden="true">{{ icon("chev-l", "w-5 h-5", "2.2") }}</span>{% endif %}
+                    {% if wk.next %}<a id="coach-next-w" class="pf-coach-step" data-step="next" href="{{ base }}?w={{ wk.next }}{{ vq }}" hx-get="{{ base }}/calendar?w={{ wk.next }}{{ vq }}{{ mv }}" {{ swap|safe }} aria-label="Semaine suivante">{{ icon("chev-r", "w-5 h-5", "2.2") }}</a>{% else %}<span class="pf-coach-step" aria-hidden="true">{{ icon("chev-r", "w-5 h-5", "2.2") }}</span>{% endif %}
+                </div>
             </div>
-            {% if nx %}
-            <div class="pf-coach-week is-next" role="group" aria-labelledby="coach-next-h">
-                <p class="pf-coach-nextlabel"><span id="coach-next-h">{{ nx.name }}</span>{% if nx.summary.short %}<span aria-hidden="true"> · {{ nx.summary.short }}</span><span class="sr-only">, {{ nx.summary.aria }}</span>{% endif %}</p>
-                <div class="pf-coach-nextrow">{% for c in nx.days %}{{ cell(dict(c, monday=nx.monday), true) }}{% endfor %}</div>
+            {{ weekline(wk.head, "coach-weekline") }}
+            <div class="pf-cal-week" role="group" aria-labelledby="coach-week-h" data-grid>
+                {% for c in wk.days %}{{ day(c, "w", true) }}{% endfor %}
             </div>
-            {% endif %}
-        </div>
-        {% if p.moving %}
-        {% if p.moving.hard %}<p class="pf-label pf-coach-move-hint">Un point marque un jour voisin d’une autre séance dure.</p>{% endif %}
-        </form>
-        {% endif %}
         </div>
 
-        {#- ── the day opened: a ticket per session, one main action, « ⋯ » for the rest ── -#}
-        {#- #debrief: where a link to a day's debrief lands — the question at the top while it waits, else the day -#}
-        <div class="pf-coach-daycard" id="{{ 'coach-open' if scope.coach or ((p.debrief or p.card) and not p.moving) else 'debrief' }}" role="region" aria-labelledby="coach-day-h">
-            <h3 id="coach-day-h" class="pf-coach-date">{{ p.day_title }}</h3>
-            {% for s in p.sessions %}
-            {% set own_text = s.coach_comment if scope.coach else s.note %}
-            {% set can_write = scope.coach or s.status == "done" %}
-            {% set refeel = not scope.coach and s.status == "done" and s.ressenti and not s.asked %}
-            {% set more = not p.moving and (s.can_missed or s.can_move or s.undo or s.can_unlink or s.can_edit or can_write or refeel) %}
-            <article class="pf-coach-session is-{{ s.cls }} is-{{ s.status }}" aria-labelledby="coach-s-{{ s.id }}">
-                <div class="pf-coach-ticket">
-                    <div class="pf-coach-t-row">
-                        <h4 id="coach-s-{{ s.id }}" class="pf-coach-s-title">{{ s.title }}{% if s.duration %}<span class="sr-only"> {{ s.duration }}</span>{% endif %}</h4>
-                        {% if s.status == "done" and s.misfit %}<span class="pf-coach-status">Fait autrement</span>{% elif s.status == "done" %}<span class="pf-coach-status">{{ check|safe }}Fait</span>{% elif s.status == "missed" %}<span class="pf-coach-status">Pas faite</span>{% endif %}
-                    </div>
-                    {% if s.big %}<p class="pf-coach-t-dur" aria-hidden="true">{% if s.big.h %}{{ s.big.h }}<small>h</small>{{ s.big.m }}{% else %}{{ s.big.m }}<small>min</small>{% endif %}{% if s.planned_said %} <span>{{ s.planned_said }}</span>{% endif %}</p>
-                    {% elif s.kind == "course" and (s.text or head.race) %}<p class="pf-coach-t-dur is-name">{{ s.text or head.race }}</p>{% endif %}
-                    {#- how hard: a structured session keeps its profile, block by block; a steady one is one of four levels -#}
-                    {% if s.profile %}{{ vz.viz_profile(s.profile) }}{% elif s.gauge %}<span class="pf-coach-gauge is-l{{ s.gauge.level }}" role="img" aria-label="{{ s.gauge.aria }}"><i></i><i></i><i></i><i></i></span>{% endif %}
-                    {% if s.text and s.big %}<p class="pf-coach-s-text">{{ s.text }}</p>{% endif %}
-                    {#- the target: bare values in the large type, their whole meaning said to a screen reader; nothing to show:
-                        the way to the maximum heart rate -#}
-                    {% if s.target %}{% set t = s.target %}
-                    <div class="pf-coach-target" role="group" aria-label="{{ t.aria }}">
-                        {% for v in t.vals %}<p><b aria-hidden="true">{% if v.pre %}<small class="is-pre">{{ v.pre }}</small>{% endif %}{{ v.value }}<small>{{ v.unit }}</small></b><span class="sr-only">{{ v.aria }}</span></p>{% endfor %}
-                        {% if not t.vals and t.missing %}<a class="pf-coach-target-link" href="{{ t.href }}">{{ t.missing }}</a>{% endif %}
-                    </div>
-                    {% endif %}
+        {#- ── the month: a row per week, its line at its start ── -#}
+        {% set mo = p.month %}
+        <div class="pf-cal-view pf-cal-month-view" data-view="mois">
+            <div class="pf-cal-head">
+                <h2 class="pf-cal-title" id="coach-month-h">{{ mo.title }}</h2>
+                <div class="pf-cal-nav">
+                    {% if not mo.has_today %}<a id="coach-today-m" class="pf-coach-todaybtn" href="{{ base }}?{{ vq[1:] }}" hx-get="{{ base }}/calendar?jour={{ p.today }}{{ vq }}{{ mv }}" {{ swap|safe }}>Aujourd’hui</a>{% endif %}
+                    {% if mo.prev %}<a id="coach-prev-m" class="pf-coach-step" data-step="prev" href="{{ base }}?m={{ mo.prev }}{{ vq }}" hx-get="{{ base }}/calendar?m={{ mo.prev }}{{ vq }}{{ mv }}" {{ swap|safe }} aria-label="Mois précédent">{{ icon("chev-l", "w-5 h-5", "2.2") }}</a>{% else %}<span class="pf-coach-step" aria-hidden="true">{{ icon("chev-l", "w-5 h-5", "2.2") }}</span>{% endif %}
+                    {% if mo.next %}<a id="coach-next-m" class="pf-coach-step" data-step="next" href="{{ base }}?m={{ mo.next }}{{ vq }}" hx-get="{{ base }}/calendar?m={{ mo.next }}{{ vq }}{{ mv }}" {{ swap|safe }} aria-label="Mois suivant">{{ icon("chev-r", "w-5 h-5", "2.2") }}</a>{% else %}<span class="pf-coach-step" aria-hidden="true">{{ icon("chev-r", "w-5 h-5", "2.2") }}</span>{% endif %}
                 </div>
-                {% if s.feel and s.status in ("planned", "missed") %}<p class="pf-coach-s-guide">{{ s.feel }}</p>{% endif %}
-                {#- the agenda: the time the session was given — a tap asks for another free one -#}
+            </div>
+            <div class="pf-cal-month" role="group" aria-labelledby="coach-month-h" data-grid>
+                <div class="pf-cal-wdays" aria-hidden="true"><span class="pf-cal-gutter"></span>{% for w in p.weekdays %}<span>{{ w }}</span>{% endfor %}</div>
+                {% for row in mo.rows %}
+                <div class="pf-cal-row{{ ' is-current' if row.head.current }}">
+                    <div class="pf-cal-gutter">{{ weekline(row.head, "coach-mline-" ~ row.monday) }}</div>
+                    {% for c in row.days %}{{ day(c, "m") }}{% endfor %}
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+        {% if p.moving %}</form>{% endif %}
+    </section>
+
+    {#- ── the day chosen ── -#}
+    <section class="pf-cal-detail" id="jour" aria-labelledby="coach-day-h" tabindex="-1">
+        {% if not dt.rate_id %}<span id="ressenti" class="pf-cal-anchor"></span>{% endif %}
+        <h2 class="pf-cal-dtitle" id="coach-day-h">{{ dt.title }}</h2>
+        {% if dt.off %}<p class="pf-cal-offline"><b>Indispo</b> · tu as dit ne pas pouvoir courir ce jour.</p>
+        {% elif dt.away %}<p class="pf-cal-offline"><b>Indispo</b> · ton agenda est plein ce jour.</p>{% endif %}
+        {% for g in dt.went %}<p class="pf-cal-wentline">{{ g.title }} {{ g.dur }} déplacée au <a href="{{ base }}?jour={{ g.iso }}{{ vq }}#jour" hx-get="{{ base }}/calendar?jour={{ g.iso }}{{ vq }}" {{ swap|safe }} id="coach-went-{{ g.iso }}">{{ g.to }}</a>.</p>{% endfor %}
+
+        {% for s in dt.sessions %}
+        {% set own_text = s.coach_comment if scope.coach else s.note %}
+        <article class="pf-cal-session is-{{ s.cls }} is-{{ s.status }}" aria-labelledby="coach-s-{{ s.id }}">
+            <h3 class="pf-cal-stitle" id="coach-s-{{ s.id }}">{{ s.title }}{% if s.status_line %} <span class="pf-cal-status">{{ s.status_line }}</span>{% endif %}</h3>
+            {% if s.came %}<p class="pf-cal-came">{{ s.came }}</p>{% endif %}
+
+            {#- « Prévu »: the session as a small table, one line per block with its targets -#}
+            <div class="pf-cal-block">
+                <h4 class="pf-cal-bh">Prévu</h4>
+                <table class="pf-cal-plan-t">
+                    <caption class="sr-only">Prévu : {{ s.title }}, {{ s.planned.total }}</caption>
+                    <tbody>
+                    {% for l in s.planned.lines %}<tr{% if l.effort %} class="is-effort"{% endif %}><th scope="row">{{ l.what }}</th><td class="pf-cal-tdur">{{ l.dur }}</td><td>{{ l.targets|join(" · ") }}</td></tr>{% endfor %}
+                    </tbody>
+                </table>
+                {% if s.planned.total or s.planned.distance %}<p class="pf-cal-total">{% if s.planned.total %}<span>Total {{ s.planned.total }}</span>{% endif %}{% if s.planned.distance %}<span>Distance prévue {{ s.planned.distance }}</span>{% endif %}</p>{% endif %}
                 {% if s.slot and s.can_slot and not p.moving %}
-                <form class="pf-coach-slot" method="post" action="{{ base }}/sessions/{{ s.id }}/slot" hx-post="{{ base }}/sessions/{{ s.id }}/slot" {{ swap|safe }}>
-                    {{ keep() }}
-                    <button type="submit" id="coach-slot-{{ s.id }}" class="pf-coach-slot-time is-button" aria-label="{{ s.slot }} : demander un autre créneau">{{ s.slot }}</button>
-                </form>
-                {% elif s.slot %}<p class="pf-coach-slot"><span class="pf-coach-slot-time">{{ s.slot }}</span></p>
-                {% elif s.full %}<p class="pf-coach-slot"><span class="pf-coach-full">Journée chargée</span></p>{% endif %}
-                {#- at most one line about what changed for this session (the form: why to the athlete, with the way to
-                    Santé; to a follower only « adaptée ») -#}
-                {% if s.change %}<p class="pf-coach-formline{% if s.change.quiet %} is-quiet{% endif %}">{% if s.change.href %}<a href="{{ s.change.href }}">{{ s.change.text }}</a>{% else %}{{ s.change.text }}{% endif %}</p>{% endif %}
-                {#- the COROS contract: a recovery read from COROS nights says where it comes from, and once that it
-                    is not medical advice (the athlete's page only) -#}
-                {% if coros and coros.nights and not scope.coach and ((s.form and s.change and s.change.href) or s.suggest) and not coros_said.done %}{% set coros_said.done = true %}
-                {{ coros_src.line() }}{{ coros_src.fitness_only() }}
-                {% endif %}
-                {% if s.suggest %}
+                <form class="pf-cal-slot" method="post" action="{{ base }}/sessions/{{ s.id }}/slot" hx-post="{{ base }}/sessions/{{ s.id }}/slot" {{ swap|safe }}>{{ keep() }}<span>Créneau {{ s.slot }}</span> <button type="submit" id="coach-slot-{{ s.id }}" class="pf-cal-linkbtn">Autre créneau</button></form>
+                {% elif s.slot %}<p class="pf-cal-slot"><span>Créneau {{ s.slot }}</span></p>
+                {% elif s.full %}<p class="pf-cal-slot"><span>Journée chargée : aucun autre jour libre cette semaine.</span></p>{% endif %}
+                {% if s.form and s.form.href %}<p class="pf-cal-change"><a href="{{ s.form.href }}">{{ s.form.text }}</a>{% if s.form.moved %} {{ s.form.moved }}{% endif %}</p>
+                {% if coros and coros.nights and not scope.coach and not coros_said.done %}{% set coros_said.done = true %}{{ coros_src.line() }}{{ coros_src.fitness_only() }}{% endif %}{% endif %}
+                {% if s.suggest and not p.moving %}
                 <form class="pf-coach-suggest" method="post" action="{{ base }}/sessions/{{ s.id }}/lighten" hx-post="{{ base }}/sessions/{{ s.id }}/lighten" {{ swap|safe }}>
-                    {{ keep() }}
-                    <p><a href="/sante">{{ s.suggest }}</a></p>
+                    {{ keep() }}<p><a href="/sante">{{ s.suggest }}</a></p>
+                    {% if coros and coros.nights and not coros_said.done %}{% set coros_said.done = true %}{{ coros_src.line() }}{{ coros_src.fitness_only() }}{% endif %}
                     <button type="submit" id="coach-lighten-{{ s.id }}" class="pf-btn pf-btn-secondary pf-btn-sm">Alléger aujourd’hui</button>
                 </form>
                 {% endif %}
-                {% if s.race_href %}<a class="pf-coach-racelink" href="{{ s.race_href }}"><span>Voir le plan de course</span>{{ icon("chev-r", "pf-chev") }}</a>{% endif %}
+                {% if s.race_href %}<a class="pf-cal-link" href="{{ s.race_href }}">Voir le plan de course{{ icon("chev-r", "pf-chev") }}</a>{% endif %}
+            </div>
 
-                {% if s.activity %}
-                {% if s.activity.href %}<a class="pf-coach-activity" href="{{ s.activity.href }}"><span><b>{{ s.activity.name }}</b><small>{{ s.activity.line }}</small></span>{{ icon("chev-r", "pf-chev") }}</a>
-                {% else %}<p class="pf-coach-activity"><span><b>{{ s.activity.name }}</b><small>{{ s.activity.line }}</small></span></p>{% endif %}
-                {% if coros and s.activity.id in coros.runs %}{{ coros_src.line() }}{% endif %}
-                {% if s.misfit %}<p class="pf-coach-s-guide pf-coach-misfit">{{ s.misfit }}</p>{% endif %}
+            {#- « Fait »: the real run, the comparison, what the plan changed by itself -#}
+            {% if s.done %}
+            <div class="pf-cal-block is-done">
+                <h4 class="pf-cal-bh">Fait</h4>
+                {% if s.done.run %}{{ done_run(s.done.run) }}
                 {% elif s.done_manual %}
-                {% if scope.coach %}<p class="pf-coach-s-guide">Cochée sans montre · {{ s.done_manual }}</p>
+                {% if scope.coach %}<p class="pf-cal-text">Cochée sans montre · {{ s.done_manual }}</p>
                 {% else %}
                 <form class="pf-coach-manual" method="post" action="{{ base }}/sessions/{{ s.id }}/status" hx-post="{{ base }}/sessions/{{ s.id }}/status" hx-trigger="change" {{ swap|safe }}>
                     <input type="hidden" name="value" value="done">{{ keep() }}
-                    <label for="coach-min-{{ s.id }}">Durée réelle</label>
+                    <label for="coach-min-{{ s.id }}">Durée réelle (cochée sans montre)</label>
                     <select id="coach-min-{{ s.id }}" name="minutes" class="pf-coach-select">{{ durations(10, s.done_min) }}</select>
-                    <noscript><button type="submit" class="pf-btn pf-btn-secondary pf-btn-sm">OK</button></noscript>
+                    <noscript><button type="submit" class="pf-btn pf-btn-secondary pf-btn-sm">Enregistrer</button></noscript>
                 </form>
-                {% endif %}
-                {% endif %}
+                {% endif %}{% endif %}
+                {% if s.done.compare %}<p class="pf-cal-compare">{{ s.done.compare }}</p>{% endif %}
+            </div>
+            {% endif %}
+            {% for c in s.changed %}<p class="pf-cal-change">{{ c }}</p>{% endfor %}
 
-                {#- the ressenti while it is not said (asked at the top while it waits); once said, « ⋯ » changes it; a
-                    follower reads it -#}
-                {% if s.status == "done" and not (s.asked and not p.moving) and (scope.coach or not s.ressenti) %}
-                <div class="pf-coach-feel-block">
-                    <p id="coach-feel-{{ s.id }}" class="{{ 'pf-coach-q' if scope.coach else 'sr-only' }}">{% if scope.coach %}Ressenti{% else %}C’était comment&nbsp;?{% endif %}</p>
-                    {% if scope.coach %}
-                    <div class="pf-coach-feel is-readonly" role="img" aria-label="Ressenti : {% for n, word in p.ressenti if n == s.ressenti %}{{ word }}{% else %}non renseigné{% endfor %}">{% for n, word in p.ressenti %}<span{% if s.ressenti == n %} aria-current="true"{% endif %} style="--n: {{ n - 1 }}"><i>{{ n }}</i><span{% if n not in (1, 5) %} class="sr-only"{% endif %}>{{ word }}</span></span>{% endfor %}</div>
-                    {% else %}
-                    {% call feel(base ~ "/sessions/" ~ s.id ~ "/ressenti", "coach-r-" ~ s.id ~ "-", s.ressenti, "coach-feel-" ~ s.id) %}{{ keep() }}{% endcall %}
-                    {% endif %}
-                </div>
-                {% endif %}
-
-                {#- what was said: the athlete's note, the follower's comment, signed with their first name -#}
-                {% if s.note %}<p class="pf-coach-said is-note"><b>{{ "Sa note" if scope.coach else "Ta note" }}</b> {{ s.note }}</p>{% endif %}
-                {% if s.coach_comment %}<p class="pf-coach-said"><b>{{ "Ton commentaire" if scope.coach else s.comment_by }}</b> {{ s.coach_comment }}</p>{% endif %}
-
-                {#- ONE main action, « C’est fait »; « ⋯ » opens the rest (without JavaScript: the rest as a plain list) -#}
-                {% if (not p.moving and s.can_done) or more %}
-                <div class="pf-coach-do">
-                    {% if not p.moving and s.can_done %}
-                    <form method="post" action="{{ base }}/sessions/{{ s.id }}/status" hx-post="{{ base }}/sessions/{{ s.id }}/status" {{ swap|safe }}>
-                        {{ keep() }}
-                        <button type="submit" name="value" value="done" id="coach-done-{{ s.id }}" class="pf-btn {{ 'pf-btn-primary' if s.status == 'planned' else 'pf-btn-secondary' }}">C’est fait</button>
-                    </form>
-                    {% endif %}
-                    {% if more %}<button type="button" id="coach-more-{{ s.id }}" class="pf-coach-morebtn" aria-label="Autres actions" aria-expanded="false" aria-controls="coach-menu-{{ s.id }}" data-menu-button>{{ icon("more", "w-6 h-6") }}</button>{% endif %}
-                </div>
-                {% endif %}
-                {% if more %}
-                <div class="pf-coach-menu" id="coach-menu-{{ s.id }}" role="group" aria-label="Autres actions · {{ s.title }}" data-menu>
-                    {% if s.can_missed %}<form method="post" action="{{ base }}/sessions/{{ s.id }}/status" hx-post="{{ base }}/sessions/{{ s.id }}/status" {{ swap|safe }}>{{ keep() }}<button type="submit" name="value" value="missed" id="coach-missed-{{ s.id }}" class="pf-coach-menuitem">Pas faite</button></form>{% endif %}
-                    {% if s.can_move %}<a id="coach-move-{{ s.id }}" class="pf-coach-menuitem" href="{{ base }}?d={{ p.selected }}{{ wq }}" hx-get="{{ base }}/calendar?d={{ p.selected }}{{ wq }}&move={{ s.id }}" {{ swap|safe }}>{{ s.move_word }}</a>{% endif %}
-                    {% if s.can_edit %}
-                    <details class="pf-coach-edit" id="coach-edit-{{ s.id }}">
-                        <summary class="pf-coach-menuitem">Modifier</summary>
-                        <form method="post" action="{{ base }}/sessions/{{ s.id }}/edit" hx-post="{{ base }}/sessions/{{ s.id }}/edit" {{ swap|safe }} class="pf-coach-form">
-                            {{ keep() }}
-                            <label for="coach-kind-{{ s.id }}">Type</label>
-                            <select id="coach-kind-{{ s.id }}" name="kind" class="pf-coach-select">{% for k, word in p.kinds %}<option value="{{ k }}"{% if k == s.kind %} selected{% endif %}>{{ word }}</option>{% endfor %}</select>
-                            <label for="coach-dur-{{ s.id }}">Durée</label>
-                            <select id="coach-dur-{{ s.id }}" name="minutes" class="pf-coach-select">{{ durations(20, s.minutes) }}</select>
-                            <button type="submit" id="coach-save-{{ s.id }}" class="pf-btn pf-btn-primary pf-btn-sm">Enregistrer</button>
-                        </form>
-                        {% if scope.coach %}
-                        <form method="post" action="{{ base }}/sessions/{{ s.id }}/delete" hx-post="{{ base }}/sessions/{{ s.id }}/delete" {{ swap|safe }} hx-confirm="Supprimer cette séance du plan ?">
-                            {{ keep() }}
-                            <button type="submit" id="coach-del-{{ s.id }}" class="pf-btn pf-btn-ghost pf-btn-sm text-danger">Supprimer la séance</button>
-                        </form>
-                        {% endif %}
-                    </details>
-                    {% endif %}
-                    {% if s.can_unlink %}<form method="post" action="{{ base }}/sessions/{{ s.id }}/status" hx-post="{{ base }}/sessions/{{ s.id }}/status" {{ swap|safe }}>{{ keep() }}<button type="submit" name="value" value="missed" id="coach-unlink-{{ s.id }}" class="pf-coach-menuitem">Ce n’est pas cette séance</button></form>{% endif %}
-                    {% if s.undo %}<form method="post" action="{{ base }}/sessions/{{ s.id }}/status" hx-post="{{ base }}/sessions/{{ s.id }}/status" {{ swap|safe }}>{{ keep() }}<button type="submit" name="value" value="reset" id="coach-undo-{{ s.id }}" class="pf-coach-menuitem" aria-label="{{ s.undo }}">Annuler</button></form>{% endif %}
-                    {% if refeel %}
-                    <details class="pf-coach-edit" id="coach-refeel-{{ s.id }}">
-                        <summary class="pf-coach-menuitem" id="coach-feel-{{ s.id }}">Changer mon ressenti</summary>
-                        {% call feel(base ~ "/sessions/" ~ s.id ~ "/ressenti", "coach-r-" ~ s.id ~ "-", s.ressenti, "coach-feel-" ~ s.id) %}{{ keep() }}{% endcall %}
-                    </details>
-                    {% endif %}
-                    {% if can_write %}
-                    <details class="pf-coach-edit pf-coach-notefold" id="coach-notefold-{{ s.id }}">
-                        <summary class="pf-coach-menuitem">{% if scope.coach %}Commenter{% else %}{{ "Modifier ma note" if own_text else "Ajouter une note" }}{% endif %}</summary>
-                        <form class="pf-coach-note" method="post" action="{{ base }}/sessions/{{ s.id }}/note" hx-post="{{ base }}/sessions/{{ s.id }}/note" {{ swap|safe }}>
-                            {{ keep() }}
-                            <label class="sr-only" for="coach-note-{{ s.id }}">{{ "Ton commentaire sur cette séance" if scope.coach else "Ta note sur cette séance" }}</label>
-                            <textarea id="coach-note-{{ s.id }}" name="note" class="pf-input" rows="2" maxlength="280" placeholder="{{ 'Ton commentaire' if scope.coach else 'Ta note' }}">{{ own_text or '' }}</textarea>
-                            <button type="submit" id="coach-note-ok-{{ s.id }}" class="pf-btn pf-btn-secondary pf-btn-sm">Enregistrer</button>
-                        </form>
-                    </details>
-                    {% endif %}
-                </div>
-                {% endif %}
-            </article>
-            {% else %}
-            {#- a day without a session: « Repos », and the next one in one row, one tap away -#}
-            <div class="pf-coach-restcard">
-                <p class="pf-coach-rest-word">{{ "Repos" if not p.extras else "Rien de prévu" }}</p>
-                {% if p.next and not p.moving %}
-                <a id="coach-next-session" class="pf-coach-nextup is-{{ p.next.cls }}" href="{{ base }}?d={{ p.next.iso }}{{ wq }}" hx-get="{{ base }}/calendar?d={{ p.next.iso }}{{ wq }}" {{ swap|safe }}>
-                    <b><span class="sr-only">Prochaine séance&nbsp;: </span>{{ p.next.when }} · {{ p.next.title }}{% if p.next.duration %} {{ p.next.duration }}{% endif %}</b>{{ icon("chev-r", "pf-chev") }}
-                </a>
+            {#- « Ressenti »: on the done session, five labelled levels -#}
+            {% if s.status == "done" %}
+            <div class="pf-cal-block pf-cal-rate"{% if dt.rate_id == s.id %} id="ressenti"{% endif %}>
+                <h4 class="pf-cal-bh" id="coach-feel-{{ s.id }}">Ressenti</h4>
+                {% if scope.coach %}
+                <p class="pf-cal-text">{% for n, word in p.ressenti if n == s.ressenti %}{{ n }} · {{ word }}{% else %}Pas encore dit.{% endfor %}</p>
+                {% else %}
+                <p class="pf-cal-why">{{ p.ressenti_why }}</p>
+                {{ feel(base ~ "/sessions/" ~ s.id ~ "/ressenti", "coach-r-" ~ s.id ~ "-", s.ressenti, "coach-feel-" ~ s.id) }}
                 {% endif %}
             </div>
-            {% endfor %}
-            {#- the runs no session took: offered as they are, nothing to answer — or as the week's session they were -#}
-            {% for a in p.extras %}
-            {% if a.href %}<a class="pf-coach-activity is-extra" href="{{ a.href }}"><span><b>Hors plan · {{ a.name }}</b><small>{{ a.line }}</small></span>{{ icon("chev-r", "pf-chev") }}</a>
-            {% else %}<p class="pf-coach-activity is-extra"><span><b>Hors plan · {{ a.name }}</b><small>{{ a.line }}</small></span></p>{% endif %}
-            {% if a.attach and not p.moving %}
-            <form class="pf-coach-attach" method="post" action="{{ base }}/sessions/{{ a.attach.id }}/move" hx-post="{{ base }}/sessions/{{ a.attach.id }}/move" {{ swap|safe }}>
-                {{ keep() }}<input type="hidden" name="to" value="{{ a.attach.day }}">
-                <button type="submit" id="coach-attach-{{ a.attach.id }}" class="pf-coach-quietbtn">{{ a.attach.label }} <span>· {{ a.attach.what }}</span></button>
-            </form>
             {% endif %}
-            {% endfor %}
-            {% if p.can_add and not p.moving %}
-            <details class="pf-coach-edit pf-coach-add" id="coach-add">
-                <summary class="pf-coach-quietbtn">{{ icon("plus", "w-4 h-4") }}Ajouter une séance</summary>
-                <form method="post" action="{{ base }}/sessions" hx-post="{{ base }}/sessions" {{ swap|safe }} class="pf-coach-form">
-                    {{ keep() }}<input type="hidden" name="day" value="{{ p.selected }}">
-                    <label for="coach-add-kind">Type</label>
-                    <select id="coach-add-kind" name="kind" class="pf-coach-select">{% for k, word in p.kinds %}<option value="{{ k }}">{{ word }}</option>{% endfor %}</select>
-                    <label for="coach-add-dur">Durée</label>
-                    <select id="coach-add-dur" name="minutes" class="pf-coach-select">{{ durations(20, 45) }}</select>
-                    <button type="submit" id="coach-add-ok" class="pf-btn pf-btn-primary pf-btn-sm">Ajouter</button>
+
+            {% if s.note %}<p class="pf-coach-said is-note"><b>{{ "Sa note" if scope.coach else "Ta note" }}</b> {{ s.note }}</p>{% endif %}
+            {% if s.coach_comment %}<p class="pf-coach-said"><b>{{ "Ton commentaire" if scope.coach else s.comment_by }}</b> {{ s.coach_comment }}</p>{% endif %}
+
+            {#- the actions that apply, as words: the main one first -#}
+            {% if s.actions or s.fixes %}
+            <div class="pf-cal-actions">
+                {% for a in s.actions %}
+                {% if a.kind == "status" %}
+                <form method="post" action="{{ base }}/sessions/{{ s.id }}/status" hx-post="{{ base }}/sessions/{{ s.id }}/status" {{ swap|safe }}>{{ keep() }}<button type="submit" name="value" value="{{ a.value }}" id="coach-{{ 'unlink' if a.unlink else a.value }}-{{ s.id }}" class="pf-btn {{ 'pf-btn-primary' if a.main else 'pf-btn-secondary' }} pf-btn-sm">{{ a.label }}</button></form>
+                {% elif a.kind == "move" %}
+                <a id="coach-move-{{ s.id }}" class="pf-btn pf-btn-secondary pf-btn-sm" href="{{ base }}?jour={{ p.selected }}{{ wq }}{{ mq }}{{ vq }}&move={{ s.id }}#jour" hx-get="{{ base }}/calendar?jour={{ p.selected }}{{ wq }}{{ mq }}{{ vq }}&move={{ s.id }}" {{ swap|safe }}>{{ a.label }}</a>
+                {% elif a.kind == "edit" %}
+                <details class="pf-cal-fold" id="coach-edit-{{ s.id }}">
+                    <summary class="pf-btn pf-btn-secondary pf-btn-sm">{{ a.label }}</summary>
+                    <form method="post" action="{{ base }}/sessions/{{ s.id }}/edit" hx-post="{{ base }}/sessions/{{ s.id }}/edit" {{ swap|safe }} class="pf-coach-form">
+                        {{ keep() }}
+                        <label for="coach-kind-{{ s.id }}">Type</label>
+                        <select id="coach-kind-{{ s.id }}" name="kind" class="pf-coach-select">{% for k, word in p.kinds %}<option value="{{ k }}"{% if k == s.kind %} selected{% endif %}>{{ word }}</option>{% endfor %}</select>
+                        <label for="coach-dur-{{ s.id }}">Durée</label>
+                        <select id="coach-dur-{{ s.id }}" name="minutes" class="pf-coach-select">{{ durations(20, s.minutes) }}</select>
+                        <button type="submit" id="coach-save-{{ s.id }}" class="pf-btn pf-btn-primary pf-btn-sm">Enregistrer</button>
+                    </form>
+                    {% if scope.coach %}
+                    <form method="post" action="{{ base }}/sessions/{{ s.id }}/delete" hx-post="{{ base }}/sessions/{{ s.id }}/delete" {{ swap|safe }} hx-confirm="Supprimer cette séance du plan ?">
+                        {{ keep() }}<button type="submit" id="coach-del-{{ s.id }}" class="pf-btn pf-btn-ghost pf-btn-sm text-danger">Supprimer la séance</button>
+                    </form>
+                    {% endif %}
+                </details>
+                {% elif a.kind == "note" %}
+                <details class="pf-cal-fold" id="coach-notefold-{{ s.id }}">
+                    <summary class="pf-btn pf-btn-secondary pf-btn-sm">{{ a.label }}</summary>
+                    <form class="pf-coach-note" method="post" action="{{ base }}/sessions/{{ s.id }}/note" hx-post="{{ base }}/sessions/{{ s.id }}/note" {{ swap|safe }}>
+                        {{ keep() }}
+                        <label class="sr-only" for="coach-note-{{ s.id }}">{{ "Ton commentaire sur cette séance" if scope.coach else "Ta note sur cette séance" }}</label>
+                        <textarea id="coach-note-{{ s.id }}" name="note" class="pf-input" rows="2" maxlength="280" placeholder="{{ 'Ton commentaire' if scope.coach else 'Ta note' }}">{{ own_text or '' }}</textarea>
+                        <button type="submit" id="coach-note-ok-{{ s.id }}" class="pf-btn pf-btn-secondary pf-btn-sm">Enregistrer</button>
+                    </form>
+                </details>
+                {% endif %}
+                {% endfor %}
+                {% for f in s.fixes %}
+                <form method="post" action="{{ base }}/runs/{{ f.run }}/{{ f.action }}" hx-post="{{ base }}/runs/{{ f.run }}/{{ f.action }}" {{ swap|safe }}>{{ keep() }}<button type="submit" id="coach-run-{{ f.action }}-{{ f.run }}" class="pf-btn pf-btn-secondary pf-btn-sm">{{ f.label }}</button></form>
+                {% endfor %}
+            </div>
+            {% endif %}
+        </article>
+        {% endfor %}
+
+        {#- the runs no session took: « Fait », and the week's session they may have been -#}
+        {% for r in dt.extras %}
+        <article class="pf-cal-session is-extra is-done" aria-labelledby="coach-x-{{ r.id }}">
+            <h3 class="pf-cal-stitle" id="coach-x-{{ r.id }}">Sortie hors plan</h3>
+            <div class="pf-cal-block is-done">
+                <h4 class="pf-cal-bh">Fait</h4>
+                {{ done_run(r) }}
+            </div>
+            {% if (r.attach or r.fixes) and not p.moving %}
+            <div class="pf-cal-actions">
+                {% if r.attach %}
+                <form method="post" action="{{ base }}/sessions/{{ r.attach.id }}/move" hx-post="{{ base }}/sessions/{{ r.attach.id }}/move" {{ swap|safe }}>
+                    {{ keep() }}<input type="hidden" name="to" value="{{ r.attach.day }}">
+                    <button type="submit" id="coach-attach-{{ r.attach.id }}" class="pf-btn pf-btn-secondary pf-btn-sm">{{ r.attach.label }} · {{ r.attach.what }}</button>
                 </form>
-            </details>
+                {% endif %}
+                {% for f in r.fixes %}
+                <form method="post" action="{{ base }}/runs/{{ f.run }}/{{ f.action }}" hx-post="{{ base }}/runs/{{ f.run }}/{{ f.action }}" {{ swap|safe }}>{{ keep() }}<button type="submit" id="coach-run-{{ f.action }}-{{ f.run }}" class="pf-btn pf-btn-secondary pf-btn-sm">{{ f.label }}</button></form>
+                {% endfor %}
+            </div>
             {% endif %}
-        </div>
+        </article>
+        {% endfor %}
+
+        {% if dt.rest %}
+        <p class="pf-cal-text">{{ "Rien de prévu ce jour." if not dt.off else "Pas de séance ce jour." }}{% if dt.coming and not p.moving %} Prochaine séance : <a id="coach-next-session" href="{{ base }}?jour={{ dt.coming.iso }}{{ vq }}#jour" hx-get="{{ base }}/calendar?jour={{ dt.coming.iso }}{{ vq }}" {{ swap|safe }}>{{ dt.coming.what }}, {{ dt.coming.when }}</a>.{% endif %}</p>
+        {% endif %}
+
+        {#- « Je ne suis pas disponible ce jour »: the plan moves that day's session by itself -#}
+        {% if dt.can_off and not p.moving %}
+        <form class="pf-cal-offform" method="post" action="{{ base }}/days/{{ dt.iso }}/indispo" hx-post="{{ base }}/days/{{ dt.iso }}/indispo" {{ swap|safe }}>
+            {{ keep() }}<input type="hidden" name="value" value="{{ 'off' if dt.off else 'on' }}">
+            <button type="submit" id="coach-off-{{ dt.iso }}" class="pf-btn pf-btn-ghost pf-btn-sm">{{ dt.off_label }}</button>
+            {% if not dt.off %}<span class="pf-cal-why">Le plan déplace la séance de ce jour.</span>{% endif %}
+        </form>
+        {% endif %}
+
+        {% if dt.can_add and not p.moving %}
+        <details class="pf-cal-fold" id="coach-add">
+            <summary class="pf-btn pf-btn-secondary pf-btn-sm">{{ icon("plus", "w-4 h-4") }}Ajouter une séance</summary>
+            <form method="post" action="{{ base }}/sessions" hx-post="{{ base }}/sessions" {{ swap|safe }} class="pf-coach-form">
+                {{ keep() }}<input type="hidden" name="day" value="{{ p.selected }}">
+                <label for="coach-add-kind">Type</label>
+                <select id="coach-add-kind" name="kind" class="pf-coach-select">{% for k, word in p.kinds %}<option value="{{ k }}">{{ word }}</option>{% endfor %}</select>
+                <label for="coach-add-dur">Durée</label>
+                <select id="coach-add-dur" name="minutes" class="pf-coach-select">{{ durations(20, 45) }}</select>
+                <button type="submit" id="coach-add-ok" class="pf-btn pf-btn-primary pf-btn-sm">Ajouter</button>
+            </form>
+        </details>
+        {% endif %}
     </section>
+    </div>
 </div>
