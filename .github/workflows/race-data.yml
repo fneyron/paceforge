@@ -10,9 +10,9 @@ on:
         type: boolean
         default: false
       max_races:
-        description: Maximum races checked (1–60)
+        description: Maximum races downloaded (1–60; out-of-scope races do not count)
         type: number
-        default: 24
+        default: 48
       max_editions:
         description: Maximum event editions rediscovered (1–300)
         type: number
@@ -77,7 +77,7 @@ jobs:
         continue-on-error: true
         timeout-minutes: 180
         env:
-          MAX_RACES: ${{ inputs.max_races || 24 }}
+          MAX_RACES: ${{ inputs.max_races || 48 }}
           MAX_EDITIONS: ${{ inputs.max_editions || 120 }}
           MAX_RUNNERS: ${{ inputs.max_runners || 200 }}
           ONLY: ${{ inputs.only || '' }}

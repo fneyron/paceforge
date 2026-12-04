@@ -11,10 +11,20 @@ from __future__ import annotations
 import argparse
 import gzip
 import json
+import time
 from datetime import date, timedelta
 from pathlib import Path
 
 from scripts.race_data import maintenance as m
+
+# Measured on the stored reports (Oct.-Nov. 2026): a downloaded race costs about 200 requests
+# (metadata, ranking, track, one per sampled finisher), an out-of-scope race 1, and a request
+# 0.6 s with the 0.5 s spacing. 48 downloads ~ 9,800 requests ~ 100 min: under the 12,000-request
+# cap and the 180-minute step, which the time budget below never lets a run reach.
+DEFAULT_MAX_RACES = 48
+DEFAULT_MAX_MINUTES = 150
+# Out-of-scope races cost one request and no place, but the races read per run stay bounded.
+EXAMINED_PER_PLACE = 5
 
 
 def read_json(path: Path, default):
@@ -149,6 +159,12 @@ def race_candidates(root, events, tenants, today):
 
 
 def select_due(todo, entries, today, maximum, only=()):
+    """Every due race, in the order the batch takes them; the batch stops at ``maximum`` downloads.
+
+    New races and races of the last 90 days come first (never attempted, then oldest attempt,
+    most recent race first); two places go to older archives first so they are never starved.
+    Out-of-scope and unavailable races do not use a place (``refresh`` counts downloads).
+    """
     due = [
         (key, item)
         for key, item in todo.items()
@@ -171,9 +187,13 @@ def select_due(todo, entries, today, maximum, only=()):
             else old
         ).append(pair)
     reserve = min(2, len(old), maximum // 4)
-    selected = recent[: maximum - reserve]
-    selected += old[: maximum - len(selected)]
-    return selected, max(0, len(due) - len(selected))
+    return old[:reserve] + recent + old[reserve:]
+
+
+def estimate_requests(item, previous, max_runners):
+    """Upper bound of one race's requests without retries: metadata, ranking, track, finishers."""
+    sample = max(max_runners, len((previous or {}).get("runners", {})))
+    return sample + (3 if item["source"] == "utmb" else 1)
 
 
 def miss(report, entry, key, exc):
@@ -219,12 +239,24 @@ def refresh(args, client=None, today=None):
         for key in args.only:
             if key not in todo:
                 raise ValueError(f"Unknown requested race: {key}")
-        selected, report["races_deferred"] = select_due(
-            todo, entries, today, args.max_races, args.only
-        )
+        ordered = select_due(todo, entries, today, args.max_races, args.only)
+        report["races_deferred"] = 0
         cache = {}
-        processed = 0
-        for key, item in selected:
+        downloads = examined = 0
+        max_examined = EXAMINED_PER_PLACE * args.max_races
+        max_requests = getattr(client, "max_requests", None)
+        deadline = time.monotonic() + 60 * getattr(args, "max_minutes", DEFAULT_MAX_MINUTES)
+        stop = None
+        for position, (key, item) in enumerate(ordered):
+            if stop is None and downloads >= args.max_races:
+                stop = "race_limit"
+            elif stop is None and examined >= max_examined:
+                stop = "examined_limit"
+            elif stop is None and time.monotonic() >= deadline:
+                stop = "time_budget"
+            if stop:
+                report["races_deferred"] += len(ordered) - position
+                break
             entry = entries.setdefault(key, {})
             if item["race"] == "*":
                 entry["attempted_at"] = m.utc_now()
@@ -250,16 +282,21 @@ def refresh(args, client=None, today=None):
                 race_entry = entries.setdefault(race_key, {})
                 if item["race"] == "*" and not m.is_due(race_entry, m.day(item.get("date")), today):
                     continue
-                if processed >= args.max_races:
+                path = root / item["source"] / item["edition"] / (m.safe_id(cid) + ".json.gz")
+                previous = None
+                if path.exists():
+                    previous = json.loads(gzip.decompress(path.read_bytes()))
+                cost = estimate_requests(item, previous, args.max_runners)
+                if downloads >= args.max_races or examined >= max_examined:
+                    stop = stop or ("race_limit" if downloads >= args.max_races else "examined_limit")
+                elif max_requests is not None and client.requests + cost > max_requests:
+                    stop = "request_budget"  # stop cleanly instead of failing half-way through
+                if stop:
                     report["races_deferred"] += 1
                     finished = False
                     break
-                processed += 1
-                path = root / item["source"] / item["edition"] / (m.safe_id(cid) + ".json.gz")
+                examined += 1
                 try:
-                    previous = (
-                        json.loads(gzip.decompress(path.read_bytes())) if path.exists() else None
-                    )
                     if item["source"] == "utmb":
                         record = m.collect_json(
                             client, item["edition"], cid, args.max_runners, previous
@@ -277,18 +314,22 @@ def refresh(args, client=None, today=None):
                     if record is None:
                         report["excluded"].append(race_key)
                     else:
+                        downloads += 1
                         changed = m.store_archive(path, record)
                         report["updated" if changed else "unchanged"].append(race_key)
                     m.mark(race_entry, "ok" if record else "excluded")
                 except m.RequestBudgetError:
                     raise
                 except Exception as exc:
+                    if not isinstance(exc, m.UnavailableError):
+                        downloads += 1  # a download was started: it used its place
                     miss(report, race_entry, race_key, exc)
                     finished = finished and isinstance(exc, m.UnavailableError)
                 m.save_json(state_path, state)
             if item["race"] == "*" and finished:
                 m.mark(entry, "ok")
             m.save_json(state_path, state)
+        report["stopped_by"] = stop or "queue_empty"
     except m.RequestBudgetError:
         report["errors"].append({"item": "collection", "error": "request_budget_reached"})
     except Exception as exc:
@@ -319,11 +360,12 @@ def main():
     parser.add_argument("--root", default=str(m.REPO / "data/races"))
     parser.add_argument("--catalog-dir", default=str(m.HERE))
     parser.add_argument("--report", default="reports/race-data/collection.json")
-    parser.add_argument("--max-races", type=int, default=24)
+    parser.add_argument("--max-races", type=int, default=DEFAULT_MAX_RACES)
     parser.add_argument("--max-editions", type=int, default=120)
     parser.add_argument("--max-runners", type=int, default=200)
     parser.add_argument("--max-requests", type=int, default=12000)
     parser.add_argument("--delay", type=float, default=0.5)
+    parser.add_argument("--max-minutes", type=float, default=DEFAULT_MAX_MINUTES)
     parser.add_argument("--only", nargs="*", default=[])
     args = parser.parse_args()
     if not (
@@ -332,6 +374,7 @@ def main():
         and 10 <= args.max_runners <= 2000
         and 0.2 <= args.delay <= 10
         and 1 <= args.max_requests <= 30000
+        and 5 <= args.max_minutes <= 170
     ):
         parser.error("Collection limits out of bounds")
     report = refresh(args)
