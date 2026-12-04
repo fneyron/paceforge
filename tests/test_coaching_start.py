@@ -120,7 +120,7 @@ def test_the_first_week_is_the_generators_own(today, days, long_day, base):
     # the first session to come is this week's, from today on (never a day already behind)
     ahead = [s for w in weeks for s in w.sessions if s.day >= today]
     when = "aujourd’hui" if ahead[0].day == today else "demain" if ahead[0].day == today + timedelta(days=1) else None
-    assert pv["first"]["what"] == f"{cp.KINDS[ahead[0].kind]} {hm(ahead[0].minutes)}"
+    assert pv["first"]["what"] == f"{cv.session_name(ahead[0])} {hm(ahead[0].minutes)}", "the calendar's own name"
     assert when is None or pv["first"]["when"] == when
     assert f"{len(week.sessions)} séance" in pv["aria"] and pv["legend"] and pv["empty"] is None
 
@@ -175,7 +175,7 @@ async def test_a_new_account_gets_a_plan_proposed_with_nothing_to_fill(client, p
     rows = await _rows(db_session, athlete)
     week = [r for r in rows if MONDAY + timedelta(days=7) <= r.day < MONDAY + timedelta(days=14)]
     assert _as_bars(week) == _bars(pv), "the week drawn is the week made"
-    assert f"{cp.KINDS[rows[0].kind]} {hm(rows[0].minutes)}" == pv["first"]["what"] and rows[0].day == clock.day
+    assert f"{cv.session_name(rows[0])} {hm(rows[0].minutes)}" == pv["first"]["what"] and rows[0].day == clock.day
 
 
 async def test_the_onboarding_ticks_the_days_the_athlete_runs_and_their_next_race(client, people, db_session, clock):

@@ -194,4 +194,6 @@
     if (Date.now() < quietUntil && cellOf(event.target)) { event.preventDefault(); event.stopPropagation(); }
   }, true);
   document.addEventListener('keydown', function (event) { if (event.key === 'Escape' && drag) finish(true); });
+  // a link's own drag (the browser's) would take the pointer: the calendar's hand does
+  root.addEventListener('dragstart', function (event) { if (cellOf(event.target)) event.preventDefault(); });
 })();

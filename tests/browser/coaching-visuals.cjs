@@ -247,7 +247,7 @@ async function sheet(page) {
       // the strip: its legend right under it, its sentence; the current week labelled
       const plan = await sighted(page.locator('.pf-cal-plan'));
       assert.match(plan, /cette semaine/);
-      assert.match(plan, /Base .* Spécifique .* Affûtage .* Course/);
+      assert.match(plan, /Base .*Spécifique .*Affûtage .*Course/);
       assert.match(plan, /De \dh\d\d à \dh\d\d par semaine/);
       // the day beside the month
       const grid = await page.locator('.pf-cal').boundingBox(), detail = await page.locator('#jour').boundingBox();
@@ -258,12 +258,12 @@ async function sheet(page) {
       await page.locator(`#coach-m-${today}`).focus();
       await page.keyboard.press('ArrowLeft');
       assert.equal(await page.evaluate(() => document.activeElement.id), `coach-m-${wednesday}`);
-      await page.keyboard.press('ArrowUp');
-      assert.equal(await page.evaluate(() => document.activeElement.id), `coach-m-${at(-8)}`);
       await page.keyboard.press('ArrowDown');
+      assert.equal(await page.evaluate(() => document.activeElement.id), `coach-m-${at(6)}`, 'a row down: a week later');
+      await page.keyboard.press('ArrowUp');
       await swap(page, () => page.keyboard.press('Enter'));
       assert.match(await page.locator('#coach-day-h').innerText(), /^Hier · mercredi/);
-      assert.match(await sighted(page.locator('#jour')), /Sortie hors plan .*Fait .*Distance/);
+      assert.match((await page.locator('#jour').innerText()).replace(/\s+/g, ' '), /Sortie hors plan .*FAIT .*Distance/i);
       // « Semaine »: remembered on this device, applied at once and on the next visit
       await page.locator('#coach-vue-semaine').click();
       assert.equal(await page.locator('.pf-cal-week-view').isVisible(), true);
@@ -271,8 +271,9 @@ async function sheet(page) {
       await page.goto(athlete + '/coaching', { waitUntil: 'networkidle' });
       assert.equal(await page.locator('.pf-cal-week-view').isVisible(), true, 'the choice is kept');
       assert.equal(await page.locator('#coach-vue-semaine').getAttribute('aria-current'), 'true');
+      await swap(page, () => page.locator('#coach-next-w').click());
       const card = await sighted(page.locator(`#coach-w-${at(7)}`));
-      assert.match(card, /Seuil|Fartlek|Côtes|Intervalles/, 'the week on a wide screen: the full card');
+      assert.match(card, /seuil|Fartlek|Côtes|Intervalles/, 'the week on a wide screen: the full card');
       assert.match(card, /Échauffement · 15 min/, 'its targets visible without opening it');
       await noOverflow(page, 'week 1280');
       await shot(page, 'week-1280');
@@ -340,8 +341,8 @@ async function sheet(page) {
       assert.deepEqual(await page.locator('#ressenti [data-feel] span').allInnerTexts(), ['Très facile', 'Facile', 'Bien', 'Dur', 'Très dur']);
       assert.match(await rate.innerText(), /Ton ressenti ajuste les semaines suivantes\./);
       assert.equal(await page.locator('#jour figure[data-viz-key="intervalles"]').count(), 1, 'the laps drawn');
-      const words = await sighted(page.locator('#jour'));
-      assert.match(words, /Prévu .*Fait .*Distance .*Allure moyenne .*Ressenti/);
+      const words = (await page.locator('#jour').innerText()).replace(/\s+/g, ' ');
+      assert.match(words, /PRÉVU .*FAIT .*Distance .*Allure moyenne .*RESSENTI/i);
       assert.doesNotMatch(words, /Fait autrement|⋯/);
       await page.evaluate(() => scrollTo(0, 0));
       await page.locator('#jour').screenshot({ path: `${out}/detail-done-393.png` });
@@ -644,26 +645,20 @@ async function sheet(page) {
       await noOverflow(page, 'new onboarding');
       await page.getByRole('button', { name: 'Créer mon plan' }).click();
       await page.waitForURL('**/coaching');
-      assert.equal(await page.locator('.pf-coach-day').count(), 14);
+      assert.equal(await page.locator('.pf-cal-week-view a.pf-cal-day').count(), 7, 'the week, on a phone');
       assert.equal(await sighted(page.locator('.pf-coach-goal')), 'Progresser', 'no race: the intent’s word alone');
-      assert.equal(await page.locator('.pf-coach-wbar.is-race').count(), 0, 'no race: no flag on the road');
-      assert.equal(await page.locator('.pf-coach-date').innerText(), 'Aujourd’hui');
-      assert.equal((await page.locator('.pf-coach-s-title').innerText()).replace(/\s+/g, ' '), announced, 'the first session announced');
+      assert.equal(await page.locator('.pf-cal-bar.is-race').count(), 0, 'no race: no race week on the strip');
+      assert.match(await page.locator('#coach-day-h').innerText(), /^Aujourd’hui · /);
+      assert.equal((await page.locator('#jour .pf-cal-stitle').first().innerText()).replace(/\s+/g, ' ').split(' Fait')[0], announced.replace(/ \d.*$/, ''), 'the first session announced');
       assert.deepEqual(await seen(page, '#coach-main .pf-btn-primary'), ['C’est fait']);
-      assert.equal(await page.locator('.pf-coach-week.is-board .pf-coach-tile').count(), 2, 'this week: today and Sunday');
-      assert.equal(await page.locator('.pf-coach-debrief').count(), 0, 'nothing to debrief yet');
       await noOverflow(page, 'new plan');
       await shot(page, 'new-393-plan-app-old');
-      // « C’est fait »: one tap, in place; the ressenti is asked at once
+      // « C’est fait »: one tap, in place; the five labelled levels right there
       await swap(page, () => page.locator('[id^="coach-done-"]').click());
-      assert.equal(await page.locator('[data-feel]').count(), 5);
-      assert.match(await page.locator('#debrief.pf-coach-debrief h2').innerText(), /^Aujourd’hui · \S.* \d\S*( min)?\. C’était comment/, 'asked at the top, once, in one line');
-      assert.equal(await page.locator('.pf-coach-daycard [data-feel]').count(), 0);
-      assert.equal(await page.locator('.pf-coach-status').innerText(), 'Fait');
-      assert.deepEqual(await seen(page, '.pf-coach-daycard :is(button, summary)'), [''], 'only « ⋯ » in sight');
-      await page.locator('[id^="coach-more-"]').click();
-      assert.deepEqual(await seen(page, '.pf-coach-menu .pf-coach-menuitem'), ['Annuler', 'Ajouter une note']);
-      assert.equal(await page.locator('[id^="coach-undo-"]').getAttribute('aria-label'), 'Annuler « fait »');
+      assert.deepEqual(await page.locator('#ressenti [data-feel] span').allInnerTexts(), ['Très facile', 'Facile', 'Bien', 'Dur', 'Très dur']);
+      assert.match(await page.locator('#jour .pf-cal-status').innerText(), /^Fait · /);
+      assert.ok((await seen(page, '#jour .pf-cal-actions :is(button, summary, a)')).includes('Ajouter une note'));
+      assert.equal(await page.locator('[id^="coach-reset-"]').innerText(), 'Annuler « fait »');
       await targets(page, 'ticked by hand');
       await noOverflow(page, 'ticked by hand');
       assert.deepEqual(page.errors, [], 'onboarding: browser errors');

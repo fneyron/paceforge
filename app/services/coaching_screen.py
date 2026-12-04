@@ -46,18 +46,9 @@ PHASE_WORD = {"base": "Base", "progression": "Progression", "entretien": "Entret
 KIND_WORD = {cp.FOOTING: "Footing", cp.LONG: "Sortie longue", cp.QUALITY: "Séance", cp.HILLS: "Côtes",
              cp.RECUP: "Récup", cp.RACE: "Course"}
 STEP_WORD = {"echauffement": "Échauffement", "retour": "Retour au calme"}
-# a quality session by its own name (the detail's title) and in one word (a day's cell)
-NAME_BY_KEY = {"seuil": "Séance au seuil", "fartlek": "Fartlek", "intervalles": "Intervalles",
-               "cotes_courtes": "Côtes courtes", "cotes_longues": "Côtes longues", "rappels": "Rappels"}
 WORD_BY_KEY = {"seuil": "Seuil", "fartlek": "Fartlek", "intervalles": "Intervalles", "cotes_courtes": "Côtes",
-               "cotes_longues": "Côtes", "rappels": "Rappels"}
-
-
-def session_name(row) -> str:
-    """« Séance au seuil », « Côtes longues »; the plan's own name otherwise (« Footing », « Sortie longue », the
-    fixed session's)."""
-    key = (row.structure or {}).get("key")
-    return NAME_BY_KEY.get(key) or cp.title(row.kind, row.structure)
+               "cotes_longues": "Côtes", "rappels": "Rappels"}  # a quality session in one word (a day's cell)
+session_name = cv.session_name
 
 
 def _join(text: str) -> str:
