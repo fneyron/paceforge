@@ -216,8 +216,9 @@ async def lifespan(app):
             await db.flush()
             await co.sync(db, plan, athlete, noon)
             # « Je ne suis pas disponible ce jour »: next Sunday — its long run goes to another day of that week
-            co.set_off(plan, monday + timedelta(days=13), True, today)
-            await co.sync(db, plan, athlete, noon)
+            if hasattr(co, "set_off"):  # (the same fixture also draws the page of before, for its comparison)
+                co.set_off(plan, monday + timedelta(days=13), True, today)
+                await co.sync(db, plan, athlete, noon)
             # Rémi's plan, made this morning: five days, the long run on Sunday, 4 h 20 a week, his 10 km
             road_plan = await co.save_plan(
                 db, road, co.Clock(noon, timezone.utc, today), route_id=None, days=[0, 1, 3, 4, 6], long_day=6,
