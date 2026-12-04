@@ -371,6 +371,8 @@ async def dossier(db: AsyncSession, state: co.State, user: User) -> tuple[rules.
     # the weeks the rules wrote
     weeks = {}
     for w in state.weeks:
+        if w.monday > horizon:  # the weeks the window touches, no more (the dossier stays small)
+            continue
         info = {"target": w.target, "light": w.light, "easy": w.reason in ("ressenti", "manquees", cp.FORM)}
         weeks[w.monday] = rules.WeekBound(w.monday, w.target, w.limit, w.phase,
                                           cp.week_quality(w.monday, inp, info, w.phase, w.index))
