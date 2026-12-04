@@ -15,6 +15,7 @@ import time
 from datetime import date, timedelta
 from pathlib import Path
 
+from scripts.race_data import dataset
 from scripts.race_data import maintenance as m
 
 # Measured on the stored reports (Oct.-Nov. 2026): a downloaded race costs about 200 requests
@@ -25,6 +26,26 @@ DEFAULT_MAX_RACES = 48
 DEFAULT_MAX_MINUTES = 150
 # Out-of-scope races cost one request and no place, but the races read per run stay bounded.
 EXAMINED_PER_PLACE = 5
+# Past editions of the known catalog (utmb_tenants.json, years before the previous one) are
+# queued too, after the never-read races of the current and previous year: 2,671 finished races
+# of 2019-2024 had never been attempted (owner, 4 Dec. 2026). The catalog holds nothing older.
+FIRST_PAST_YEAR = 2019
+LOCKBOX_BASELINE = m.HERE / "lockbox_baseline.json"
+
+
+def past_edition_held(tenant, root, known):
+    """Why a past edition stays out of the queue, or None. ``xml_archive``: the edition is already
+    in the corpus as a LiveTrail XML archive (the same race twice, re-verified by the XML route).
+    ``livetrail_event``: an event the baseline knows only from its LiveTrail archives, whose
+    editions serve as LiveTrail validation; in the ``utmb`` format the lockbox rule (per source)
+    would put its other editions in the reserve, splitting one event across two sides. Held back
+    rather than changing either rule (docs/race-data-maintenance.md)."""
+    if any((root / "livetrail" / tenant).glob("*.json.gz")):
+        return "xml_archive"
+    event = tenant.rsplit("_", 1)[0]
+    if known and event in known.get("livetrail", set()) and event not in known.get("utmb", set()):
+        return "livetrail_event"
+    return None
 
 
 def read_json(path: Path, default):
@@ -98,7 +119,14 @@ def discover(client, events, tenants, entries, today, maximum, errors, only):
     return max(0, len(due) - maximum)
 
 
-def race_candidates(root, events, tenants, today, entries=None):
+def race_candidates(root, events, tenants, today, entries=None, held=None, known=None):
+    """Every race the queue knows: stored archives, races of the UTMB Live catalog (the current
+    and previous year, editions the weekly discovery found, and past editions since
+    FIRST_PAST_YEAR flagged ``past``), and LiveTrail XML editions. ``held`` counts the past
+    editions' races left out, by reason (past_edition_held)."""
+    if known is None:
+        known = dataset.known_events(LOCKBOX_BASELINE)
+    held = {} if held is None else held
     todo = {}
     for path in sorted(root.glob("*/*/*.json.gz")):
         record = json.loads(gzip.decompress(path.read_bytes()))
@@ -129,21 +157,28 @@ def race_candidates(root, events, tenants, today, entries=None):
         m.safe_id(tenant)
         year = int(tenant.rsplit("_", 1)[-1])
         discovered = entries.get("catalog/" + tenant, {}).get("status") == "ok"
-        if year < today.year - 1 and not discovered:
+        past = year < today.year - 1 and not discovered
+        if past and year < FIRST_PAST_YEAR:
             continue
+        reason = past_edition_held(tenant, root, known) if past else None
         for cid, name, status in context.get("races", []):
             m.safe_id(cid)
             key = f"utmb/{tenant}/{cid}"
-            if status != "FINISHED" or not m.is_running(name, tenant, cid):
+            if status != "FINISHED" or not m.is_running(name, tenant, cid) or key in todo:
                 continue
-            if key not in todo:
-                todo[key] = {
-                    "source": "utmb",
-                    "edition": tenant,
-                    "race": cid,
-                    "date": context.get("date"),
-                    "exists": False,
-                }
+            if reason:
+                held[reason] = held.get(reason, 0) + 1
+                continue
+            todo[key] = {
+                "source": "utmb",
+                "edition": tenant,
+                "race": cid,
+                # a past edition of the seed catalog carries no date: the last day of its year
+                # bounds it, as for the XML archives (never older than the race)
+                "date": context.get("date") or (f"{year:04d}-12-31" if past else None),
+                "exists": False,
+                "past": past,
+            }
     # Previously downloaded XML archives already carry their verified source URL.
     # The recent history also discovers new courses on the old XML platform.
     for event in events.values():
@@ -169,26 +204,37 @@ def race_candidates(root, events, tenants, today, entries=None):
     return todo
 
 
-def select_due(todo, entries, today, maximum, only=()):
+def never_read(key, todo, entries):
+    return not todo[key]["exists"] and not entries.get(key, {}).get("attempted_at")
+
+
+def select_due(todo, entries, today, maximum, only=(), catch_up=False):
     """Every due race, in the order the batch takes them; the batch stops at ``maximum`` downloads.
 
-    New races and races of the last 90 days come first (never attempted, then oldest attempt,
+    Never-read races of the current and previous year come first, then the never-read past
+    editions, newest year first, then races of the last 90 days and retries (oldest attempt,
     most recent race first); two places go to older archives first so they are never starved.
     Out-of-scope and unavailable races do not use a place (``refresh`` counts downloads).
+    ``catch_up``: never-read races only (the catch-up nights), no reserve.
     """
     due = [
         (key, item)
         for key, item in todo.items()
         if (not only or key in only)
+        and (not catch_up or never_read(key, todo, entries))
         and m.is_due(entries.get(key, {}), m.day(item.get("date")), today)
     ]
     due.sort(
         key=lambda pair: (
+            not never_read(pair[0], todo, entries),
+            bool(pair[1].get("past")) and never_read(pair[0], todo, entries),
             entries.get(pair[0], {}).get("attempted_at", ""),
             -(m.day(pair[1].get("date")) or date.min).toordinal(),
             pair[0],
         )
     )
+    if catch_up:
+        return due
     recent, old = [], []
     for pair in due:
         race_date = m.day(pair[1].get("date"))
@@ -232,11 +278,12 @@ def systemic(report, examined, retried):
     return misses >= SYSTEMIC_MIN and misses * 2 > max(examined - retried, 1)
 
 
-def backlog(todo, entries, today):
+def backlog(todo, entries, today, held=None):
     """What is left, by kind: never attempted (by year), archives due for re-verification (by
-    source), and the verdicts or misses due again."""
+    source), the verdicts or misses due again, and the past editions' races held out of the
+    queue (by reason, past_edition_held)."""
     result = {"never_attempted": {}, "archives_due": {}, "excluded_due": 0, "unavailable_due": 0,
-              "failed_due": 0}
+              "failed_due": 0, "past_editions_held": dict(sorted((held or {}).items()))}
     for key, item in todo.items():
         entry = entries.get(key, {})
         if not m.is_due(entry, m.day(item.get("date")), today):
@@ -270,9 +317,11 @@ def refresh(args, client=None, today=None):
     events = read_json(catalog_dir / "livetrail_events.json", {})
     tenants_path = catalog_dir / "utmb_tenants.json"
     tenants = read_json(tenants_path, {})
+    catch_up = bool(getattr(args, "catch_up", False)) and not args.only
+    held = {}
     report = {
         "started_at": m.utc_now(),
-        "scope": args.only or "scheduled queue",
+        "scope": args.only or ("catch-up" if catch_up else "scheduled queue"),
         "new": [],
         "reverified": [],
         "updated": [],
@@ -287,15 +336,19 @@ def refresh(args, client=None, today=None):
     client = client or m.PublicClient(args.delay, args.max_requests)
     todo, examined, retried = {}, 0, 0
     try:
-        report["catalog_deferred"] = discover(
-            client, events, tenants, entries, today, args.max_editions, report["failed"], args.only
-        )
-        m.save_json(tenants_path, tenants)
-        todo = race_candidates(root, events, tenants, today, entries)
+        if catch_up:  # the catch-up nights read never-read races only: no discovery
+            report["catalog_deferred"] = None
+        else:
+            report["catalog_deferred"] = discover(
+                client, events, tenants, entries, today, args.max_editions, report["failed"],
+                args.only,
+            )
+            m.save_json(tenants_path, tenants)
+        todo = race_candidates(root, events, tenants, today, entries, held)
         for key in args.only:
             if key not in todo:
                 raise ValueError(f"Unknown requested race: {key}")
-        ordered = select_due(todo, entries, today, args.max_races, args.only)
+        ordered = select_due(todo, entries, today, args.max_races, args.only, catch_up)
         report["races_deferred"] = 0
         cache = {}
         downloads = examined = retried = 0
@@ -405,7 +458,7 @@ def refresh(args, client=None, today=None):
             corpus_sha256=m.digest_corpus(root),
             archives=len(list(root.glob("*/*/*.json.gz"))),
         )
-        report["backlog"] = backlog(todo, entries, today)
+        report["backlog"] = backlog(todo, entries, today, held)
         if systemic(report, examined, retried):
             report["errors"].append({"item": "collection", "error": "most_races_failed"})
         elif args.only and report["failed"]:  # a targeted run asked for these very races
@@ -432,6 +485,12 @@ def main():
     parser.add_argument("--delay", type=float, default=0.5)
     parser.add_argument("--max-minutes", type=float, default=DEFAULT_MAX_MINUTES)
     parser.add_argument("--only", nargs="*", default=[])
+    parser.add_argument(
+        "--catch-up",
+        action="store_true",
+        help="read never-read races only (no discovery, no re-verification); does nothing when "
+        "none is left",
+    )
     args = parser.parse_args()
     if not (
         1 <= args.max_races <= 60

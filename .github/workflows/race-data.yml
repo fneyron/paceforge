@@ -2,7 +2,10 @@ name: Refresh race results and evaluate model
 
 on:
   schedule:
-    - cron: '23 3 * * 1' # Monday, 03:23 UTC
+    - cron: '23 3 * * 1' # Monday, 03:23 UTC: the weekly run (discovery, re-verification, monthly evaluation)
+    # Catch-up nights (Wednesday, Friday): never-read races only, same batch; a night with none left
+    # makes no request to the source, so the rhythm falls back to the weekly run by itself
+    - cron: '23 3 * * 3,5'
   workflow_dispatch:
     inputs:
       reevaluate:
@@ -63,14 +66,19 @@ jobs:
         env:
           REQUESTED: ${{ inputs.reevaluate || false }}
           EVENT: ${{ github.event_name }}
+          SCHEDULE: ${{ github.event.schedule || '' }}
         run: |
           echo "PACEFORGE_FIT_DIR=$RUNNER_TEMP/paceforge-fit" >> "$GITHUB_ENV"
           python - <<'PY'
           import datetime, os
-          monthly = os.environ['EVENT'] == 'schedule' and datetime.datetime.now(datetime.timezone.utc).day <= 7
+          weekly = os.environ['EVENT'] == 'schedule' and os.environ['SCHEDULE'] == '23 3 * * 1'
+          catch_up = os.environ['EVENT'] == 'schedule' and not weekly
+          # the first Monday only: a catch-up night of the first week never evaluates
+          monthly = weekly and datetime.datetime.now(datetime.timezone.utc).day <= 7
           enabled = monthly or os.environ['REQUESTED'] == 'true'
           with open(os.environ['GITHUB_OUTPUT'], 'a') as out:
               out.write(f'evaluate={str(enabled).lower()}\n')
+              out.write(f'catch_up={str(catch_up).lower()}\n')
           PY
       - name: Refresh public results
         id: collect
@@ -81,10 +89,13 @@ jobs:
           MAX_EDITIONS: ${{ inputs.max_editions || 120 }}
           MAX_RUNNERS: ${{ inputs.max_runners || 200 }}
           ONLY: ${{ inputs.only || '' }}
+          CATCH_UP: ${{ steps.mode.outputs.catch_up }}
         run: |
           read -r -a races <<< "$ONLY"
+          extra=()
+          [ "$CATCH_UP" = true ] && extra=(--catch-up)
           python -m scripts.race_data.refresh --max-races "$MAX_RACES" --max-editions "$MAX_EDITIONS" \
-            --max-runners "$MAX_RUNNERS" --only "${races[@]}"
+            --max-runners "$MAX_RUNNERS" "${extra[@]}" --only "${races[@]}"
       - name: Allow the push to the race-data branch
         # a fine-grained token of its own when the repository has one (docs/race-data-maintenance.md), else the
         # workflow's token as before; either enters git's config only now, after the collectors ran
@@ -160,6 +171,11 @@ jobs:
                       out.write(f"\nFile d’attente : {never['total']} courses jamais lues ({years}), "
                                 f"{due['total']} archives à revérifier, {backlog['excluded_due']} verdicts hors périmètre, "
                                 f"{backlog['unavailable_due']} indisponibles et {backlog['failed_due']} échecs à reprendre.\n")
+                      held = backlog.get('past_editions_held') or {}
+                      if held:
+                          out.write(f"Éditions passées tenues hors de la file : {held.get('xml_archive', 0)} courses déjà "
+                                    f"archivées en XML LiveTrail, {held.get('livetrail_event', 0)} d’événements connus "
+                                    "seulement par LiveTrail (docs/race-data-maintenance.md).\n")
                   else:
                       out.write(f"\nCourses en attente : {data.get('races_deferred', 0)}.\n")
               out.write('\nLe modèle en production reste inchangé.\n')
