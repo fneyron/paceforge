@@ -215,3 +215,20 @@ async def test_the_page_draws_the_laps_above_their_table_and_only_with_it(as_use
         assert "Intervalles <span" not in page and "intervalles" not in page and "pf-viz.js" not in page
     page = (await as_user.get(f"/activity/{odd.id}")).text
     assert "Intervalles <span" in page and 'data-viz-key="intervalles"' not in page and "pf-viz.js" not in page
+
+
+def test_a_steady_run_s_laps_are_tours_and_repetitions_are_intervals():
+    """A watch's kilometre laps of a steady run are « tours »; « intervalles » is kept for real repetitions (a lap
+    10 % faster than the session's mean) — the chart's title, its readout, its keyboard and screen-reader words."""
+    from app.services.activity_laps import lap_chart
+
+    steady = [{"distance": 1000, "moving_time": 360 + (k % 3) * 5} for k in range(6)]
+    c = lap_chart(steady, "run")
+    d = json.loads(c["data"])
+    assert c["title"] == "Tours" and c["lap_word"] == "tour"
+    assert d["rest"][0].startswith("6 tours") and d["r"][0][0].startswith(f"Tour{NBSP}1")
+    assert d["a"][0].startswith("Tour 1 : ") and "Choisis un tour" in d["restA"]
+    assert c["summary"].startswith("Tours : 6 tours en")
+    reps = lap_chart([{"distance": 2000, "moving_time": 720}] + [{"distance": 300, "moving_time": 60},
+                                                                 {"distance": 200, "moving_time": 75}] * 4, "run")
+    assert reps["title"] == "Intervalles" and json.loads(reps["data"])["rest"][0].startswith("9 intervalles")
