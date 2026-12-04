@@ -1,0 +1,271 @@
+"""Coaching is a calendar (owner, 2–4 Dec 2026; docs/coaching.md › « Les écrans »): the plan at a glance with its
+legend right under it and one sentence on its volume; the week or the month, each day saying what is planned, what
+was done, « pas faite », « Indispo », « hors plan »; the day's « Prévu » (a line per block, its targets labelled),
+« Fait » (the run, its laps, the comparison in one sentence) and « Ressenti » (five labelled levels); the actions as
+words; a day the athlete is not available moves its session; the address a notification opens
+(/coaching?jour=YYYY-MM-DD#ressenti); the follower reads none of the athlete's health, heart rate, agenda or
+ressenti buttons; a month draws without a stream and without a query per session."""
+import re
+from datetime import timedelta
+
+from sqlalchemy import event
+
+from app.models.coaching import CoachingLink, CoachingSession
+from app.services import coaching as co
+from app.services import coaching_plan as cp
+from app.services import coaching_screen as screen
+from tests.test_coaching import HTMX, _as, _plan, _rows, _run, people  # noqa: F401
+from tests.test_coaching_runs import INTERVALS, _club
+from tests.test_coaching_start import MONDAY, _main, clock  # noqa: F401
+
+TUE, WED, THU, FRI, SAT, SUN = (MONDAY + timedelta(days=i) for i in range(1, 7))
+STEADY = [{"distance": 1900 + 50 * k, "moving_time": 600} for k in range(4)]  # four 10-min laps, steady
+
+
+def _detail(page: str) -> str:
+    return page.split('<section class="pf-cal-detail" id="jour"')[1].split("</section>")[0]
+
+
+def _cell(page: str, view: str, day) -> str:
+    return re.search(rf'<(?:a|button)[^>]*id="coach-{view}-{day}".*?</(?:a|button)>', page, re.S).group(0)
+
+
+# ── the pure parts ──────────────────────────────────────────────────────────
+
+def test_the_volume_sentence_says_how_it_evolves_and_why_it_stops():
+    """« De … à … par semaine ; une semaine plus légère sur quatre. », and the real reason when it stops rising: the
+    ceiling for the race, or — a three-day plan — the running days and the long run's cap (a rule doing its job:
+    said, not changed)."""
+    race = MONDAY + timedelta(weeks=25, days=5)
+    goal = cp.Goal(race, 769, True, 1, "MaaXi", "objectif", 250.0, 80.0)
+
+    def state_of(days, fixed=None):
+        inp = cp.Inputs(days, 6, 300, MONDAY, goal, {}, intent=cp.COURSE, level=cp.REGULIER, fixed=fixed)
+        weeks = cp.build(inp, MONDAY)
+        rows = [CoachingSession(day=s.day, kind=s.kind, minutes=s.minutes, structure=s.structure, status=co.PLANNED)
+                for w in weeks for s in w.sessions]
+        plan = type("P", (), {"start_monday": MONDAY})()
+        return type("S", (), {"rows": rows, "weeks": weeks, "inputs": inp, "plan": plan, "goal": goal})()
+
+    five = screen.volume_line(state_of((1, 2, 3, 5, 6)))
+    assert five == "De 5h00 à 11h25 par semaine ; une semaine plus légère sur quatre. Plafonné à 11h25\u00a0: le " \
+                   "plafond pour une course de 12h49."
+    three = screen.volume_line(state_of((0, 2, 6), cp.Fixed(2, 95)))
+    assert three.endswith("Plafonné à 8h35\u00a0: trois jours de course, sortie longue de 3h30 au plus.")
+
+
+def test_planned_lines_label_every_number():
+    """« Prévu »: a line per block; the repetitions with their pace and heart rate « en fin d’effort », the
+    recoveries « trot », the warm-up and the cool-down; on a hill « à l’effort », never a flat pace."""
+    from app.services import coaching_pace as pace
+
+    critical = pace.Critical(cs=4.0, d_prime=150.0, points=(), runs=30)
+    row = CoachingSession(kind=cp.QUALITY, minutes=55, structure=cp.quality_session("intervalles", 6)[2])
+    out = screen.plan_lines(row, critical=critical, reference=190)
+    whats = [(line["what"], line["dur"]) for line in out["lines"]]
+    assert whats == [("Échauffement", "15 min"), ("6 × 3\u00a0min", ""), ("Récup", "2\u00a0min"),
+                     ("Retour au calme", out["lines"][-1]["dur"])]
+    effort = out["lines"][1]["targets"]
+    assert re.fullmatch(r"\d:\d\d–\d:\d\d\u202f/km", effort[0]) and effort[1] == "171–181\u202fbpm en fin d’effort"
+    assert out["lines"][2]["targets"] == ["trot"] and out["distance"].startswith("≈")
+    hills = CoachingSession(kind=cp.HILLS, minutes=50, structure=cp.quality_session("cotes_longues", 4)[2])
+    lines = screen.plan_lines(hills, critical=critical, reference=None)["lines"]
+    assert lines[1]["targets"][0] == "en côte, à l’effort" and "/km" not in " ".join(lines[1]["targets"])
+    assert not any("bpm" in t for line in lines for t in line["targets"]), "no maximum: no heart rate"
+    fixed = CoachingSession(kind=cp.QUALITY, minutes=95, structure=cp.fixed_structure(cp.Fixed(2, 95, "VMA club")))
+    out = screen.plan_lines(fixed)
+    assert out["fixed"] and out["lines"] == [{"what": "VMA club", "dur": "1h35", "targets": ["Son contenu est le tien"]}]
+
+
+def test_the_laps_draw_the_run_and_a_run_without_laps_is_a_plain_block():
+    graph = screen.laps_graph(INTERVALS)
+    assert len(graph["blocks"]) == len(INTERVALS) and sum(b["effort"] for b in graph["blocks"]) == 8
+    assert screen.laps_graph(None) is None and screen.laps_graph([{"moving_time": 600, "distance": 2000}]) is None
+    assert screen.block_graph()["plain"]
+
+
+# ── the page ────────────────────────────────────────────────────────────────
+
+async def test_the_page_is_the_plan_at_a_glance_and_a_calendar(client, people, db_session, clock):
+    athlete = people.athlete
+    await _plan(client, db_session, athlete, days=("1", "3", "5", "6"), base="240")
+    page = _main((await client.get("/coaching")).text)
+    plan = page[:page.index('<div class="pf-cal-layout">')]
+    # the strip, its legend directly under it, one sentence
+    assert plan.index('id="coach-road"') < plan.index('class="pf-cal-legend"') < plan.index('class="pf-cal-sentence"')
+    assert '<span class="pf-cal-now" aria-hidden="true">cette semaine</span>' in plan
+    assert re.search(r'<li class="is-base"><i aria-hidden="true"></i><b>Progression</b> <span>', plan)
+    assert re.search(r'<p class="pf-cal-sentence">De \dh\d\d à \dh\d\d par semaine', plan)
+    # the switch, both views, the day; never a « semaine prochaine » row nor a notice at the top
+    assert ">Semaine</a>" in page and ">Mois</a>" in page and 'data-view="semaine"' in page and 'data-view="mois"' in page
+    assert "Semaine prochaine" not in page and "pf-coach-runcard" not in page and "⋯" not in page
+    assert "Fait autrement" not in page and 'aria-label="Autres actions"' not in page
+    # every day says what it is to a screen reader; today's cell carries its date and « aujourd’hui »
+    cell = _cell(page, "m", MONDAY)
+    assert 'aria-label="lundi 16 novembre (aujourd’hui), ' in cell and 'aria-current="date"' in cell
+    tue = _cell(page, "w", TUE)
+    assert re.search(r'aria-label="mardi 17 novembre, [a-zé ]+ prévue, \d+ (minutes|heures?)', tue)
+
+
+async def test_a_done_session_says_planned_and_done_with_its_laps_and_five_labelled_levels(client, people, db_session,
+                                                                                            clock):
+    athlete = people.athlete
+    athlete.max_heart_rate = 190
+    await _plan(client, db_session, athlete, days=("1", "2", "4", "5", "6"), base="300")
+    clock.day = TUE
+    db_session.add(_club(athlete, TUE, 1, minutes=40, laps=STEADY))
+    await db_session.flush()
+    page = _main((await client.get(f"/coaching?jour={TUE}")).text)
+    tue = next(r for r in await _rows(db_session, athlete) if r.day == TUE)
+    cell = _cell(page, "w", TUE)
+    assert "is-done" in cell and 'class="pf-cal-graph is-done"' in cell and cell.count("<rect ") == 4, "its laps"
+    assert "prévu 55′" in cell and ">40′<" in cell
+    detail = _detail(page)
+    assert detail.index(">Prévu</h4>") < detail.index(">Fait</h4>") < detail.index(">Ressenti</h4>")
+    assert "Fait · 40 min (prévu 55 min)" in detail and "15 min de moins que prévu." in detail
+    assert "<dt>Distance</dt>" in detail and "<dt>Allure moyenne</dt>" in detail and 'data-viz-key="intervalles"' in detail
+    assert f'href="/activity/{tue.activity_id}"' in detail
+    # the ressenti: five buttons, each with its word, what it is for; #ressenti on it
+    assert "Ton ressenti ajuste les semaines suivantes." in detail and 'id="ressenti"' in detail
+    words = re.findall(rf'id="coach-r-{tue.id}-\d" data-feel aria-pressed="false" style="--n: \d"><i aria-hidden="true">'
+                       r'\d</i><span>([^<]+)</span>', detail)
+    assert words == ["Très facile", "Facile", "Bien", "Dur", "Très dur"]
+    # the actions that apply, as words
+    assert ">Ce n’est pas cette séance</button>" in detail and ">Ajouter une note</summary>" in detail
+
+
+async def test_the_address_a_notification_opens(client, people, db_session, clock):
+    """/coaching?jour=YYYY-MM-DD#ressenti: that day open, its week and its month shown, the ressenti's anchor on it
+    (`d=` stays the same address of before); a day with nothing to rate keeps the anchor on the day."""
+    athlete = people.athlete
+    await _plan(client, db_session, athlete, days=("1", "3", "6"), base="180")
+    clock.day = THU
+    db_session.add(_run(athlete, TUE, 45, 1, name="Footing"))
+    await db_session.flush()
+    page = (await client.get(f"/coaching?jour={TUE}")).text
+    detail = _detail(page)
+    assert "Mardi 17 novembre" in detail and detail.count('id="ressenti"') == 1
+    assert 'class="pf-cal-block pf-cal-rate" id="ressenti"' in detail
+    assert '<h2 class="pf-cal-title" id="coach-month-h">Novembre 2026</h2>' in page
+    assert page == (await client.get(f"/coaching?d={TUE}")).text, "the address of before"
+    rest = _detail((await client.get(f"/coaching?jour={MONDAY}")).text)
+    assert '<span id="ressenti" class="pf-cal-anchor"></span>' in rest
+    other = (await client.get("/coaching?jour=2026-12-24")).text
+    assert '<h2 class="pf-cal-title" id="coach-month-h">Décembre 2026</h2>' in other
+
+
+async def test_a_day_off_moves_its_session_and_back(client, people, db_session, clock):
+    """« Je ne suis pas disponible ce jour »: kept with the plan, its session moved as a full agenda day's is (the
+    week's free day), the cell « Indispo » and where it went; « Finalement, je suis disponible » brings it back."""
+    athlete = people.athlete
+    plan = await _plan(client, db_session, athlete, days=("1", "2", "3", "4", "5", "6"), base="150")
+    rows = [r for r in await _rows(db_session, athlete) if MONDAY < r.day <= SUN]
+    taken = {r.day for r in rows}
+    assert len(taken) < 6, "a free available day this week"
+    thu = next(r for r in rows if r.kind in (cp.FOOTING, cp.RECUP) and r.day > TUE)
+    WED_ = thu.day
+    r = await client.post(f"/coaching/days/{WED_}/indispo", data={"value": "on", "w": str(MONDAY)}, headers=HTMX)
+    assert r.status_code == 200
+    await db_session.refresh(plan)
+    assert co.off_days(plan) == {WED_} and plan.fixed == {"off": [WED_.isoformat()]}
+    moved = await db_session.get(CoachingSession, thu.id)
+    assert moved.day != WED_ and moved.auto_day == WED_ and moved.day.weekday() in plan.weekdays
+    cell = _cell(r.text, "w", WED_)
+    assert "is-off" in cell and '<span class="pf-cal-off">Indispo</span>' in cell and "→" in cell
+    assert "indisponible" in cell
+    detail = _detail(r.text)
+    assert "<b>Indispo</b> · tu as dit ne pas pouvoir courir ce jour." in detail
+    assert ">Finalement, je suis disponible</button>" in detail
+    assert f"{screen.JOURS_L[WED_.weekday()].capitalize()} indispo\u00a0: séance déplacée à" in r.text
+    # idempotent
+    state = await co.sync(db_session, plan, athlete)
+    assert next(x for x in state.rows if x.id == thu.id).day == moved.day
+    # back
+    r = await client.post(f"/coaching/days/{WED_}/indispo", data={"value": "off"}, headers=HTMX)
+    await db_session.refresh(plan)
+    assert not co.off_days(plan) and (await db_session.get(CoachingSession, thu.id)).day == WED_
+    # today and the days behind: « Déplacer » instead; a follower: never
+    r = await client.post(f"/coaching/days/{MONDAY}/indispo", data={"value": "on"}, headers=HTMX)
+    assert "Choisis un jour à venir" in r.text
+    db_session.add(CoachingLink(athlete_id=athlete.id, coach_id=people.coach.id))
+    await db_session.flush()
+    assert (await _as(client, people.coach).post(f"/coaching/athletes/{athlete.id}/days/{WED_}/indispo",
+                                                 data={"value": "on"})).status_code == 404
+
+
+async def test_moving_by_keyboard_turns_the_days_into_buttons(client, people, db_session, clock):
+    athlete = people.athlete
+    await _plan(client, db_session, athlete, days=("1", "3", "6"), base="180")
+    thu = next(r for r in await _rows(db_session, athlete) if r.day == THU)
+    page = _main((await client.get(f"/coaching?jour={THU}")).text)
+    assert f'id="coach-move-{thu.id}" class="pf-btn pf-btn-secondary pf-btn-sm"' in page
+    moving = (await client.get(f"/coaching/calendar?jour={THU}&move={thu.id}", headers=HTMX)).text
+    assert "Choisis un jour." in moving and f'action="/coaching/sessions/{thu.id}/move"' in moving
+    sat = _cell(moving, "w", SAT)
+    assert sat.startswith('<button type="submit" name="to" value="2026-11-21"') and 'aria-label="Déplacer au ' in sat
+    assert "2 jours durs" in sat, "next to Sunday's long run: said in words, never refused"
+    r = await client.post(f"/coaching/sessions/{thu.id}/move", data={"to": str(FRI), "w": str(MONDAY)}, headers=HTMX)
+    assert (await db_session.get(CoachingSession, thu.id)).day == FRI and "Vendredi 20 novembre" in _detail(r.text)
+
+
+async def test_the_follower_reads_the_calendar_and_none_of_the_athletes_private_data(client, people, db_session,
+                                                                                    clock):
+    athlete = people.athlete
+    athlete.max_heart_rate = 190
+    plan = await _plan(client, db_session, athlete, days=("1", "2", "4", "5", "6"), base="300")
+    clock.day = TUE
+    run = _club(athlete, TUE, 1, minutes=40, laps=[{**lap, "average_heartrate": 150} for lap in INTERVALS], hr=150)
+    db_session.add(run)
+    db_session.add(CoachingLink(athlete_id=athlete.id, coach_id=people.coach.id))
+    await db_session.flush()
+    co.set_off(plan, THU, True, TUE)
+    page = (await _as(client, people.coach).get(f"/coaching/athletes/{athlete.id}?jour={TUE}")).text
+    main = page.split('id="coach-main"')[1].split('<nav aria-label="Navigation mobile"')[0]
+    assert "Fait · 40 min" in main and 'data-viz-key="intervalles"' in main, "what was done, its laps"
+    for word in ("bpm", "Cardio", "Indispo", "indisponible", "Ton ressenti", "data-feel aria-pressed", "/activity/",
+                 "Je ne suis pas disponible", "comptée comme", "Récupération", "/sante"):
+        assert word not in main, word
+
+
+async def test_without_javascript_every_part_is_a_link_or_a_form(client, people, db_session, clock):
+    athlete = people.athlete
+    await _plan(client, db_session, athlete, days=("1", "3", "6"), base="180")
+    page = (await client.get("/coaching?vue=mois")).text
+    assert 'class="pf-coach-main pf-cal-page" data-vue="mois"' in page and 'id="coach-vue-mois" data-vue-link="mois"' \
+        in page and 'aria-current="true">Mois</a>' in page
+    assert f'href="/coaching?jour={TUE}&amp;m=2026-11&amp;vue=mois#jour"' in page, "a day is its address"
+    assert 'href="/coaching?m=2026-12&amp;vue=mois"' in page, "the next month"
+    thu = next(r for r in await _rows(db_session, athlete) if r.day == THU)
+    r = await client.post(f"/coaching/sessions/{thu.id}/status", data={"value": "missed", "back": str(THU),
+                                                                         "m": "2026-11", "vue": "mois"})
+    assert r.status_code == 303 and r.headers["location"] == f"/coaching?jour={THU}&m=2026-11-01&vue=mois#jour" \
+        or r.headers["location"].startswith(f"/coaching?jour={THU}")
+
+
+async def test_a_month_draws_without_a_stream_and_without_a_query_per_session(client, people, db_session, clock):
+    """The month's runs and laps in one query; the query count does not grow with the sessions shown."""
+    athlete = people.athlete
+    athlete.max_heart_rate = 190
+    await _plan(client, db_session, athlete, days=("0", "1", "2", "3", "5", "6"), base="360")
+    clock.day = MONDAY + timedelta(days=13)
+    for k in range(13):
+        db_session.add(_club(athlete, MONDAY + timedelta(days=k), 10 + k, minutes=50, laps=INTERVALS))
+    await db_session.flush()
+    await client.get("/coaching")  # the plan read once (the matching writes)
+    seen: list[str] = []
+    engine = db_session.bind.sync_engine if hasattr(db_session.bind, "sync_engine") else db_session.bind
+
+    def count(conn, cursor, statement, *a):
+        seen.append(statement)
+    event.listen(engine, "before_cursor_execute", count)
+    try:
+        page = (await client.get("/coaching?vue=mois")).text
+    finally:
+        event.remove(engine, "before_cursor_execute", count)
+    sessions = page.count('class="pf-cal-item ')
+    assert sessions >= 25, sessions
+    assert not [s for s in seen if "streams_data" in s and "IS NOT NULL" not in s], "no stream read"
+    laps = [s for s in seen if s.startswith("SELECT activities.id, activities.laps")]
+    assert len(laps) == 1, laps
+    assert len(seen) < 60, len(seen)
+    print(f"queries for a month of {sessions} sessions: {len(seen)}")

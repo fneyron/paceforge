@@ -169,6 +169,7 @@
                     {% for l in s.planned.lines %}<tr{% if l.effort %} class="is-effort"{% endif %}><th scope="row">{{ l.what }}</th><td class="pf-cal-tdur">{{ l.dur }}</td><td>{{ l.targets|join(" · ") }}</td></tr>{% endfor %}
                     </tbody>
                 </table>
+                {% if s.hr_missing %}<p class="pf-cal-text"><a class="pf-cal-link" href="{{ s.hr_href }}">Confirme ta FC max</a> pour voir tes zones de cardio.</p>{% endif %}
                 {% if s.planned.total or s.planned.distance %}<p class="pf-cal-total">{% if s.planned.total %}<span>Total {{ s.planned.total }}</span>{% endif %}{% if s.planned.distance %}<span>Distance prévue {{ s.planned.distance }}</span>{% endif %}</p>{% endif %}
                 {% if s.slot and s.can_slot and not p.moving %}
                 <form class="pf-cal-slot" method="post" action="{{ base }}/sessions/{{ s.id }}/slot" hx-post="{{ base }}/sessions/{{ s.id }}/slot" {{ swap|safe }}>{{ keep() }}<span>Créneau {{ s.slot }}</span> <button type="submit" id="coach-slot-{{ s.id }}" class="pf-cal-linkbtn">Autre créneau</button></form>
