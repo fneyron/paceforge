@@ -16,6 +16,9 @@
 {% import "partials/_viz.html" as vz %}
 {% from "partials/_icons.html" import icon %}
 {% import "partials/coros_source.html" as coros_src %}{% set coros_said = namespace(done=false) %}
+{#- the Garmin contract (services/garmin_data, routers/coaching._garmin): a Garmin run says it right under « Fait »,
+    a week or a month drawing one says it under its title, the recovery line read from Garmin nights says it once -#}
+{% import "partials/data_source.html" as data_src %}{% set gar = p.garmin if p.garmin is defined and p.garmin else {} %}{% set garmin_said = namespace(done=false) %}
 {% set base = scope.base %}
 {% set swap = 'hx-target="#coach-main" hx-swap="outerHTML"' %}
 {% set vq = "&vue=" ~ p.vue if p.vue else "" %}
@@ -72,6 +75,7 @@
 {% macro durations(first, chosen) %}{% for m in range(first, 365, 5) %}<option value="{{ m }}"{% if m == chosen %} selected{% endif %}>{% if m >= 60 %}{{ "%dh%02d"|format(m // 60, m % 60) }}{% else %}{{ m }} min{% endif %}</option>{% endfor %}{% endmacro %}
 {#- « Fait »: the run's figures, its laps drawn, the link to the activity -#}
 {% macro done_run(r) %}
+{% if gar.runs and r.id in gar.runs %}{{ data_src.line(gar.runs[r.id], "pf-cal-source") }}{% endif %}
 <dl class="pf-cal-facts">{% for f in r.facts %}<div><dt>{{ f.label }}</dt><dd>{{ f.value }}</dd></div>{% endfor %}</dl>
 {% if r.chart %}<div class="pf-cal-laps">{{ vz.viz_laps(r.chart) }}</div>{% endif %}
 {% if coros and r.id in coros.runs %}{{ coros_src.line() }}{% endif %}
@@ -121,6 +125,7 @@
                     {% if wk.next %}<a id="coach-next-w" class="pf-coach-step" data-step="next" href="{{ base }}?w={{ wk.next }}{{ vq }}" hx-get="{{ base }}/calendar?w={{ wk.next }}{{ vq }}{{ mv }}" {{ swap|safe }} aria-label="Semaine suivante">{{ icon("chev-r", "w-5 h-5", "2.2") }}</a>{% else %}<span class="pf-coach-step" aria-hidden="true">{{ icon("chev-r", "w-5 h-5", "2.2") }}</span>{% endif %}
                 </div>
             </div>
+            {{ data_src.line(gar.week, "pf-cal-source") }}
             {{ weekline(wk.head, "coach-weekline") }}
             <div class="pf-cal-week" role="group" aria-labelledby="coach-week-h" data-grid>
                 {% for c in wk.days %}{{ day(c, "w", true) }}{% endfor %}
@@ -139,6 +144,7 @@
                     {% if mo.next %}<a id="coach-next-m" class="pf-coach-step" data-step="next" href="{{ base }}?m={{ mo.next }}{{ vq }}" hx-get="{{ base }}/calendar?m={{ mo.next }}{{ vq }}{{ mv }}" {{ swap|safe }} aria-label="Mois suivant">{{ icon("chev-r", "w-5 h-5", "2.2") }}</a>{% else %}<span class="pf-coach-step" aria-hidden="true">{{ icon("chev-r", "w-5 h-5", "2.2") }}</span>{% endif %}
                 </div>
             </div>
+            {{ data_src.line(gar.month, "pf-cal-source") }}
             <div class="pf-cal-month" role="group" aria-labelledby="coach-month-h" data-grid>
                 <div class="pf-cal-wdays" aria-hidden="true"><span class="pf-cal-gutter"></span>{% for w in p.weekdays %}<span>{{ w }}</span>{% endfor %}</div>
                 {% for row in mo.rows %}
@@ -189,11 +195,13 @@
                 {% elif s.full %}<p class="pf-cal-slot"><span>Journée chargée : aucun autre jour libre cette semaine.</span></p>{% endif %}
                 {% if s.form and not s.form.href %}<p class="pf-cal-change">{{ s.form.text }}</p>{% endif %}
                 {% if s.form and s.form.href %}<p class="pf-cal-change"><a href="{{ s.form.href }}">{{ s.form.text }}</a>.{% if s.form.moved %} {{ s.form.moved }}{% endif %}</p>
-                {% if coros and coros.nights and not scope.coach and not coros_said.done %}{% set coros_said.done = true %}{{ coros_src.line() }}{{ coros_src.fitness_only() }}{% endif %}{% endif %}
+                {% if coros and coros.nights and not scope.coach and not coros_said.done %}{% set coros_said.done = true %}{{ coros_src.line() }}{{ coros_src.fitness_only() }}{% endif %}
+                {% if gar.nights and not scope.coach and not garmin_said.done %}{% set garmin_said.done = true %}{{ data_src.line(gar.derived) }}{% endif %}{% endif %}
                 {% if s.suggest and not p.moving %}
                 <form class="pf-coach-suggest" method="post" action="{{ base }}/sessions/{{ s.id }}/lighten" hx-post="{{ base }}/sessions/{{ s.id }}/lighten" {{ swap|safe }}>
                     {{ keep() }}<p><a href="/sante">{{ s.suggest }}</a></p>
                     {% if coros and coros.nights and not coros_said.done %}{% set coros_said.done = true %}{{ coros_src.line() }}{{ coros_src.fitness_only() }}{% endif %}
+                    {% if gar.nights and not scope.coach and not garmin_said.done %}{% set garmin_said.done = true %}{{ data_src.line(gar.derived) }}{% endif %}
                     <button type="submit" id="coach-lighten-{{ s.id }}" class="pf-btn pf-btn-secondary pf-btn-sm">Alléger aujourd’hui</button>
                 </form>
                 {% endif %}

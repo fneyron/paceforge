@@ -6,6 +6,7 @@
         <span class="pf-hr-zones-status">Course à pied · {{ 'Estimation' if z.estimated else 'Repères' if z.ready else 'Données insuffisantes' }}</span>
     </header>
     <div class="pf-panel-body">
+    {%- if p.garmin and p.garmin.sessions %}{% import "partials/data_source.html" as data_src %}{{ data_src.line(p.garmin.derived, "pf-source-panel") }}{% endif %}
     {% if z.ready %}
     <ol class="pf-hr-zone-list" aria-label="Cinq zones de fréquence cardiaque en course à pied">
         {% for row in z.rows %}

@@ -1,6 +1,13 @@
 {% import "partials/_viz.html" as viz %}
 {% import "partials/coros_source.html" as coros_src %}
+{% import "partials/data_source.html" as data_src %}
 {% set p = page %}{% set s = p.sleep %}{% set from_coros = p.coros and p.coros.any %}
+{#- the Garmin contract (services/garmin_data): right under the page's heading, above the rings (title level), then
+    under the heading of each panel it feeds (its nights, its sessions, its weigh-ins); « Calculé à partir de données
+    d’appareils Garmin » under a derived value (an index, the load, the FC en footing) -#}
+{% set g = p.garmin if p.garmin is defined and p.garmin else none %}
+{% macro garmin_for(g, kind, derived=false) %}{% if g and g[kind] %}{{ data_src.line(g.derived if derived else g.line, "pf-source-panel") }}{% endif %}{% endmacro %}
+{% if g and g.any %}{{ data_src.line(g.line, "pf-source-head") }}{% endif %}
 <div class="pf-dials">
     {% for d in p.dials %}{{ viz.viz_ring(d, show_note=d.key != "recup" or d.reason) }}{% endfor %}
 </div>
@@ -21,6 +28,7 @@
 <section id="courbes" class="pf-health-panel pf-health-curves" aria-labelledby="h-courbes">
     <header class="pf-health-panel-heading"><h2 id="h-courbes" class="pf-health-panel-title">Courbes</h2></header>
     <div class="pf-panel-body pf-curves">
+    {{ garmin_for(g, "nights") }}
     {% if has_sleep_detail %}
         <section id="sommeil-detail" class="pf-card pf-curve" aria-labelledby="h-sommeil-detail" data-viz-scope>
             <div class="pf-card-top">
@@ -67,6 +75,7 @@
         {{ viz.help('sommeil', 'Les horaires et phases sont estimés par ta montre. La répartition montre les durées par phase, pas leur ordre. Le déroulé de la nuit s’affiche lorsque les horaires des phases sont disponibles. Survole ou touche une phase pour la mettre en évidence.', 'du sommeil') }}</span>
     </header>
     <div class="pf-panel-body">
+    {{ garmin_for(g, "nights") }}
     {% if s.state == "old" %}<p class="pf-sante-note">Ta montre n'a enregistré aucune nuit ces 3 derniers mois.</p>
     {% elif s.hero %}{% set h = s.hero %}
         <div class="pf-sleep-times"><span><small>Coucher</small><b>{{ h.bed }}</b>{% if s.habits %}<small>Habituel {{ s.habits.stats[0][1] }}</small>{% endif %}</span><span><small>Lever</small><b>{{ h.wake }}</b>{% if s.habits and s.habits.stats|length > 1 %}<small>Habituel {{ s.habits.stats[1][1] }}</small>{% endif %}</span></div>
@@ -92,6 +101,7 @@
         {{ viz.help('recuperation', 'Indice sur 100 calculé à partir des signaux nocturnes disponibles et de tes repères personnels. Les seuils 40 et 70 délimitent les zones de lecture. Un score élevé indique des signaux plus favorables ; il ne garantit pas l’absence de fatigue. Les jours sans données restent vides.', 'de la récupération') }}</span>
     </header>
     <div class="pf-panel-body">
+    {{ garmin_for(g, "nights", true) }}
         {% if p.recup %}<div id="recuperation-detail" class="pf-card pf-recup14">
             {{ viz.viz_day_bars(p.recup, "Signaux nocturnes sur 14 jours", quiet=True) }}
         </div>{% endif %}
@@ -106,6 +116,7 @@
         {% if not t.chart %}<span class="pf-panel-value">{{ t.week or 'Tes repères' }}</span>{% endif %}
     </header>
     <div class="pf-panel-body">
+    {{ garmin_for(g, "sessions", true) }}
         {% if p.load %}{% set c = p.load %}
         <section id="charge-detail" class="pf-load-detail">
             {#- no sentence under the chart (owner): what it counts and a usual line still building are said in its (i) -#}
@@ -125,6 +136,7 @@
 <section id="activites-recentes" class="pf-health-panel" aria-labelledby="h-activites-recentes">
     <header class="pf-health-panel-heading"><h2 id="h-activites-recentes" class="pf-health-panel-title">Activités des 7 derniers jours</h2></header>
     <div class="pf-panel-body">
+    {{ garmin_for(g, "sessions") }}
         <ul class="pf-recent-activities">{% for a in p.recent_activities %}<li><a href="/activity/{{ a.id }}"><span><b>{{ a.name }}</b><small>{{ a.date }}</small></span><span>{{ a.duration }}{% if a.distance %}<small>{{ a.distance }}</small>{% endif %}</span></a></li>{% else %}<li class="pf-viz-cap">Aucune activité enregistrée.</li>{% endfor %}</ul>
     </div>
 </section>
@@ -134,6 +146,7 @@
 <section id="forme" class="pf-health-panel" aria-labelledby="h-forme">
     <header class="pf-health-panel-heading"><h2 id="h-forme" class="pf-health-panel-title">Forme<small>Sur plusieurs semaines</small></h2></header>
     <div class="pf-panel-body">
+    {{ garmin_for(g, "sessions", true) }}
         {#- the same chart, name and headline as Activités (training_view.footing): no sentence under it (owner), how to
             read it in its (i) -#}
         <div class="pf-measurement-head"><h3 class="pf-card-h">FC en footing</h3><span class="pf-head-end">{% if e.trend and e.trend.status %}<span class="pf-health-status">{{ e.trend.status }}</span>{% endif %}{{ viz.help('forme', e.help, 'de la FC en footing') }}</span></div>

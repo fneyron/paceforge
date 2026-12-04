@@ -198,9 +198,39 @@ async def _view(db: AsyncSession, scope: Scope, state: co.State, *, d: date | No
     ai = not scope.coach and features.plan_ai_for(scope.athlete)
     day = cs_.anchors(state, d, w, m)[0]
     adjustments = await plan_ai.adjustments(db, scope.athlete, day=day, coach=scope.coach) if ai else []
-    return cs_.page(state, d=d, w=w, m=m, vue=vue, move=move, coach=scope.coach, **await _targets(db, scope, state),
-                    names=await _names(db, scope), laps=await _laps(db, cs_.run_ids(state, d, w, m)),
+    ids = cs_.run_ids(state, d, w, m)
+    page = cs_.page(state, d=d, w=w, m=m, vue=vue, move=move, coach=scope.coach, **await _targets(db, scope, state),
+                    names=await _names(db, scope), laps=await _laps(db, ids),
                     base=scope.base, ai=ai, adjustments=adjustments)
+    page["garmin"] = await _garmin(db, scope, state, ids, d, w, m)
+    return page
+
+
+async def _garmin(db: AsyncSession, scope: Scope, state: co.State, ids: list[int], d: date | None, w: date | None,
+                  m: date | None) -> dict:
+    """The Garmin contract (services/garmin_data) on the calendar: the runs its official connector brought, each
+    attributed in its day's « Fait » (« Données fournies par Garmin [modèle] »), the week and the month that draw
+    one of them (a cell's graph is its laps) saying it once under their title, a multi-entry view's header; the
+    recovery line read from Garmin nights « Calculé à partir de données d’appareils Garmin » (the athlete only: the
+    person who follows the plan never reads a health word). A follower sees the runs' name, time and distance: data
+    shown to a third party, attributed too."""
+    from app.services import garmin_data
+
+    runs = await garmin_data.sources_of(db, ids)
+    by_day: dict[date, list[dict]] = {}
+    for run in state.runs:
+        if run.id in runs:
+            by_day.setdefault(run.day, []).append(runs[run.id])
+    _sel, monday, month = cs_.anchors(state, d, w, m)
+
+    def header(days) -> dict | None:
+        found = [src for day in days for src in by_day.get(day, [])]
+        return garmin_data.source(header=garmin_data.header_line(s["model"] for s in found)) if found else None
+
+    nights = False if scope.coach else (await garmin_data.uses_garmin(db, scope.athlete.id))["nights"]
+    return {"runs": runs, "week": header(monday + timedelta(days=i) for i in range(7)),
+            "month": header(cs_.month_days(month)), "nights": nights,
+            "derived": garmin_data.derived() if nights else None}
 
 
 async def _main(request: Request, db: AsyncSession, scope: Scope, state: co.State, *, d: date | None = None,
