@@ -185,16 +185,16 @@ def study_examples() -> list[dict]:
 
     return [
         {"who": "Frandsen et al., 2025", "plan": True, "about": f"{fmt_int(5205)} coureurs suivis 18 mois",
-         "rule": f"Aucune séance ne dépasse de plus de {pct(cp.SPIKE)} % ta plus longue sortie "
+         "rule": f"Aucune séance ne dépasse de plus de {pct(cp.SPIKE)}\u00a0% ta plus longue sortie "
                  f"des {cp.SPIKE_DAYS} derniers jours."},
         {"who": "Muñoz et al., 2014", "plan": True, "about": "30 coureurs amateurs, 10 semaines",
-         "rule": f"Au plus {pct(cp.HARD_SHARE)} % du temps de la semaine en efforts durs."},
+         "rule": f"Au plus {pct(cp.HARD_SHARE)}\u00a0% du temps de la semaine en efforts durs."},
         {"who": "Smyth et Muniz-Pumares, 2020", "plan": True,
          "about": f"carnets de plus de {fmt_int(25000)} marathoniens amateurs",
-         "rule": f"Tes allures cibles viennent de tes meilleurs efforts de 400 m à 5 km "
+         "rule": f"Tes allures cibles viennent de tes meilleurs efforts de 400\u00a0m à 5\u00a0km "
                  f"des {cpace.WINDOW_DAYS // 7} dernières semaines."},
         {"who": "Hunter et al., 2024", "plan": True, "about": "méta-analyse, 26 études, 527 participants",
-         "rule": f"Un footing ne va pas plus vite que {pct(cpace.EASY_CAP, 1)} % de ta vitesse critique."},
+         "rule": f"Un footing ne va pas plus vite que {pct(cpace.EASY_CAP, 1)}\u00a0% de ta vitesse critique."},
         {"who": "Bosquet et al., 2007", "plan": False, "about": "méta-analyse, 27 études",
          "rule": f"Les {rp.TAPER_DAYS} jours avant ta course : moins de volume, la même intensité."},
         {"who": "Plews et al., 2014", "plan": False, "about": "combien de nuits pour une lecture valide",
