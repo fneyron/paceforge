@@ -46,6 +46,23 @@ PHASE_WORD = {"base": "Base", "progression": "Progression", "entretien": "Entret
 KIND_WORD = {cp.FOOTING: "Footing", cp.LONG: "Sortie longue", cp.QUALITY: "Séance", cp.HILLS: "Côtes",
              cp.RECUP: "Récup", cp.RACE: "Course"}
 STEP_WORD = {"echauffement": "Échauffement", "retour": "Retour au calme"}
+# a quality session by its own name (the detail's title) and in one word (a day's cell)
+NAME_BY_KEY = {"seuil": "Séance au seuil", "fartlek": "Fartlek", "intervalles": "Intervalles",
+               "cotes_courtes": "Côtes courtes", "cotes_longues": "Côtes longues", "rappels": "Rappels"}
+WORD_BY_KEY = {"seuil": "Seuil", "fartlek": "Fartlek", "intervalles": "Intervalles", "cotes_courtes": "Côtes",
+               "cotes_longues": "Côtes", "rappels": "Rappels"}
+
+
+def session_name(row) -> str:
+    """« Séance au seuil », « Côtes longues »; the plan's own name otherwise (« Footing », « Sortie longue », the
+    fixed session's)."""
+    key = (row.structure or {}).get("key")
+    return NAME_BY_KEY.get(key) or cp.title(row.kind, row.structure)
+
+
+def _join(text: str) -> str:
+    """A range never broken at its dash (« 112–148 bpm » stays whole)."""
+    return text.replace("–", "\u2060–\u2060")
 WARM_FEEL = "Très facile, pour te chauffer."
 COOL_FEEL = "Très facile, pour finir."
 REST_WORD = "Repos"
@@ -271,6 +288,8 @@ def plan_lines(row, *, critical=None, reference=None, goal: cp.Goal | None = Non
             else:
                 timed = False
     distance = f"≈{NNBSP}{viz.fr_num(km, 1)}{NNBSP}km" if timed and km > 0 and critical is not None else None
+    for line in lines:
+        line["targets"] = [_join(t) for t in line["targets"]]
     return {"lines": lines, "total": hm(minutes), "distance": distance, "feel": None, "fixed": False}
 
 
@@ -436,8 +455,9 @@ def _session_item(r, ctx: Ctx, *, full: bool, shown: list[date]) -> dict:
     """A session in its cell: its kind in a word, its duration, its mini-graph; once done, what was run (and the
     planned time beside it when they differ); missed: « pas faite »."""
     run = ctx.runs.get(r.activity_id) if r.activity_id else None
-    name = cp.title(r.kind, r.structure)
-    word = name if len(name) <= 12 else cv.short_title(r.kind, r.structure)  # « Sortie longue »: « Longue »
+    name = session_name(r)
+    key = (r.structure or {}).get("key")
+    word = WORD_BY_KEY.get(key) or (name if len(name) <= 12 else cv.short_title(r.kind, r.structure))
     status = r.status
     item = {"type": "session", "id": r.id, "cls": cv.KIND_CLASS.get(r.kind, "easy"), "status": status,
             "word": word, "name": name, "race": r.kind == cp.RACE, "graph": None, "dur": "", "planned": None,
@@ -627,7 +647,7 @@ def _detail_session(r, ctx: Ctx, base: str) -> dict:
     state, coach, today = ctx.state, ctx.coach, ctx.today
     run = ctx.runs.get(r.activity_id) if r.activity_id else None
     info = cv._session(r, state, None if coach else ctx.reference, ctx.runs, coach, ctx.names, ctx.critical)
-    title = cp.title(r.kind, r.structure)
+    title = session_name(r)
     planned = plan_lines(r, critical=ctx.critical, reference=None if coach else ctx.reference, goal=state.goal)
     done = None
     status_line = None

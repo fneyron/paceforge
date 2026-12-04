@@ -255,8 +255,8 @@ async def test_the_ticket_shows_the_target_large_and_no_feel_beside_numbers(clie
     ticket = _ticket(page, easy.id)
     # « Prévu »: one line, every number labelled — the pace said as a ceiling, the heart rate with its unit
     assert ('<th scope="row">Footing</th><td class="pf-cal-tdur">' in ticket
-            and "pas plus vite que 5:30\u202f/km · 112–148\u202fbpm</td>" in ticket)
-    assert page.split('id="jour"')[1].count("112–148") == 1, "once in the day's detail"
+            and "pas plus vite que 5:30\u202f/km · 112\u2060–\u2060148\u202fbpm</td>" in ticket)
+    assert page.split('id="jour"')[1].count("112\u2060–\u2060148") == 1, "once in the day's detail"
     assert "conversation" not in ticket, "numbers: no talk test beside them"
     assert "D’où viennent" not in page and "data-tool-open" not in page, "the explanation lives in the tool"
     how = page.split('id="coach-tool-how"')[1]
@@ -268,7 +268,7 @@ async def test_the_ticket_shows_the_target_large_and_no_feel_beside_numbers(clie
     await client.post(f"/coaching/sessions/{q.id}/edit", data={"kind": cp.QUALITY, "minutes": "50"}, headers=HTMX)
     ticket = _ticket((await client.get(f"/coaching?d={q.day}")).text, q.id)
     assert re.search(r'<tr class="is-effort"><th scope="row">\d × 8\u00a0min</th><td class="pf-cal-tdur"></td>'
-                     r'<td>4:40–4:50\u202f/km · 149–167\u202fbpm</td></tr>', ticket), "the efforts' targets"
+                     r'<td>4:40\u2060–\u20604:50\u202f/km · 149\u2060–\u2060167\u202fbpm</td></tr>', ticket), "the efforts' targets"
     assert "Échauffement" in ticket and "Retour au calme" in ticket and "Distance prévue" in ticket
     # done: what was planned, and what was done
     done = await _past_session(db_session, plan, same_today - timedelta(days=1), status=co.DONE, done_minutes=45,

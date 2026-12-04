@@ -302,7 +302,7 @@
         {% if dt.can_off and not p.moving %}
         <form class="pf-cal-offform" method="post" action="{{ base }}/days/{{ dt.iso }}/indispo" hx-post="{{ base }}/days/{{ dt.iso }}/indispo" {{ swap|safe }}>
             {{ keep() }}<input type="hidden" name="value" value="{{ 'off' if dt.off else 'on' }}">
-            <button type="submit" id="coach-off-{{ dt.iso }}" class="pf-btn pf-btn-ghost pf-btn-sm">{{ dt.off_label }}</button>
+            <button type="submit" id="coach-off-{{ dt.iso }}" class="pf-btn pf-btn-secondary pf-btn-sm">{{ dt.off_label }}</button>
             {% if not dt.off %}<span class="pf-cal-why">Le plan déplace la séance de ce jour.</span>{% endif %}
         </form>
         {% endif %}
