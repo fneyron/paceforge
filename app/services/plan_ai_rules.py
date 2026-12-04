@@ -274,12 +274,12 @@ def phase_templates(phase: str, trail: bool) -> tuple[str, ...]:
     return cp.BY_PHASE.get(phase, ())
 
 
-def _quality(key: str | None, reps: int | None, phase: str, trail: bool) -> tuple[str, int, dict] | str:
-    """A quality session of `key` (a template of the week's phase, coaching_plan.BY_PHASE) with `reps` (within the
-    template's fewest and most); the error code otherwise."""
+def _quality(key: str | None, reps: int | None, phase: str | None, trail: bool) -> tuple[str, int, dict] | str:
+    """A quality session of `key` (a template of the week's phase, coaching_plan.BY_PHASE; `phase` None: the
+    session's own template, kept) with `reps` (within the template's fewest and most); the error code otherwise."""
     if key not in cp.TEMPLATES:
         return "template_unknown"
-    if key not in phase_templates(phase, trail):
+    if phase is not None and key not in phase_templates(phase, trail):
         return "template_not_in_phase"
     lo, hi = cp.TEMPLATES[key][4], cp.TEMPLATES[key][5]
     n = lo if reps is None else int(reps)
@@ -353,7 +353,7 @@ def build(frame: Frame, slots: list[Slot], change) -> tuple[Slot | None, Slot] |
             key = structure.get("key")
             if key not in cp.TEMPLATES or bloc(structure) is None:
                 return "reps_without_repetitions"
-            made = _quality(key, change.reps, phase, frame.trail)
+            made = _quality(key, change.reps, None, frame.trail)
             if isinstance(made, str):
                 return made
             _kind, minutes, rebuilt = made
