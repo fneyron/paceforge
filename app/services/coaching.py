@@ -1,6 +1,7 @@
 """Coaching (beta, docs/coaching.md): the plan in the database. The rules are coaching_plan's (pure); this module
 reads the athlete's day and runs, stores the plan, matches its sessions with the recorded activities, re-reads the
-adaptation and rewrites what a regeneration may rewrite. No AI.
+adaptation and rewrites what a regeneration may rewrite. The rules only: the AI adjustment, for an athlete who turned
+it on, is services/plan_ai's, queued from here and run elsewhere.
 
 `sync` is the one entry: called when a coaching page is rendered, after every change (a ressenti, a status, an
 edit) and once a day for every plan (app.tasks.coaching). Nothing hooks into the provider syncs: a new activity is
@@ -708,7 +709,8 @@ def replaceable(row: CoachingSession, today: date) -> bool:
     """What a regeneration may rewrite: a generated session still to come that nobody edited, did or missed."""
     return (row.origin == "auto" and not row.pinned and row.status == PLANNED and row.day >= today
             and not row.form  # what a low morning lightened or moved stays (services/coaching.lighten)
-            and not marked(row))  # … and what a run read « une séance dure » changed (coaching_runs)
+            and not marked(row)  # … and what a run read « une séance dure » changed (coaching_runs)
+            and not (row.structure or {}).get("ai"))  # … and what the AI adjustment changed (services/plan_ai)
 
 
 def marked(row: CoachingSession) -> bool:
@@ -819,6 +821,12 @@ async def sync(db: AsyncSession, plan: CoachingPlan, user: User, now: datetime |
         done = await coaching_runs.settle(db, state, user)
         if done:  # read once more; again with the runs left to read when a fixed session was just set by itself
             return await sync(db, plan, user, c.now, settle=done == coaching_runs.AGAIN)
+    # the AI adjustment (services/plan_ai), only for an athlete who turned it on: what changed since the last reading
+    # queues a call, later and elsewhere (a task); nothing else here, and nothing at all while the feature is off
+    if features.plan_ai_for(user) and getattr(user, "plan_ai_consent_at", None):
+        from app.services import plan_ai
+
+        await plan_ai.note(db, state, user, c.now)
     return state
 
 
