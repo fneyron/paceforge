@@ -1,0 +1,12 @@
+{
+ "success": true,
+ "data": {
+  "id": 104,
+  "name": "Ultra Trail des Troupes de Marine UTTDM 2026",
+  "start_date": "2026-11-21",
+  "end_date": "2026-11-22",
+  "base": "UTTDM26",
+  "timezone": "Europe/Paris",
+  "display_public": true
+ }
+}

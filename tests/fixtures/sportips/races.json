@@ -1,0 +1,71 @@
+{
+ "success": true,
+ "data": [
+  {
+   "id": 540,
+   "id_event": 104,
+   "name": "ULTRA TRAIL 128 KM RELAIS",
+   "start_date": "2026-11-21",
+   "start_time": "06:00:00",
+   "race_type": "relais",
+   "start_type": "mass_start_with_presence",
+   "loop_number": 1,
+   "status": "finished",
+   "started_at": "2026-11-21 06:00:00",
+   "distance": 130.96,
+   "elevation": 4155,
+   "elevation_loss": 4158,
+   "km_effort": 160.04,
+   "sport_type": "Course à pied",
+   "trace": {
+    "url_gpx": "https://inscription.sportips.fr/uploads/race/540/trace_1794922600.gpx",
+    "distance": 130.96,
+    "elevation_gain": 4154.9
+   }
+  },
+  {
+   "id": 541,
+   "id_event": 104,
+   "name": "INTERMEDIAIRE 58.8 KM - ITRA 3 - UTMB 50k",
+   "start_date": "2026-11-21",
+   "start_time": "10:00:00",
+   "race_type": "solo",
+   "start_type": "mass_start_with_presence",
+   "loop_number": 1,
+   "status": "finished",
+   "started_at": "2026-11-21 09:59:02",
+   "distance": 58.71,
+   "elevation": 1757,
+   "elevation_loss": 1759,
+   "km_effort": 71.01,
+   "sport_type": "Course à pied",
+   "trace": {
+    "url_gpx": "https://inscription.sportips.fr/uploads/race/541/trace_1794922607.gpx",
+    "distance": 58.71,
+    "elevation_gain": 1757.4
+   }
+  },
+  {
+   "id": 542,
+   "id_event": 104,
+   "name": "DECOUVERTE 24.4 KM",
+   "start_date": "2026-11-22",
+   "start_time": "08:00:00",
+   "race_type": "solo",
+   "start_type": "mass_start_with_presence",
+   "loop_number": 1,
+   "status": "finished",
+   "started_at": "2026-11-22 08:15:00",
+   "distance": 24.63,
+   "elevation": 622,
+   "elevation_loss": 625,
+   "km_effort": 28.98,
+   "sport_type": "Course à pied",
+   "trace": {
+    "url_gpx": "https://inscription.sportips.fr/uploads/race/542/trace_1794922721.gpx",
+    "distance": 24.63,
+    "elevation_gain": 622.4
+   }
+  }
+ ]
+}
