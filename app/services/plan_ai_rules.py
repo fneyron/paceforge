@@ -409,15 +409,15 @@ def check(frame: Frame, slots: list[Slot], before: Slot | None, after: Slot) -> 
             return "not_a_running_day"
     if any(live(s) and s.day == after.day for s in rest):
         return "one_session_per_day"
-    week = frame.weeks.get(cp.monday_of(after.day))
-    if week is None:
+    bound = frame.weeks.get(cp.monday_of(after.day))
+    if bound is None:
         return "outside_plan"
     # the session's length: in steps of 5, no shorter than 30 min (Garber 2011), no longer than the week's limit
     # (Frandsen 2025) unless it was already and gets no longer, the long run under its cap and never from J-3
     if after.minutes % cp.STEP or after.minutes < cp.MIN_SESSION or after.minutes > 600:
         return "minutes"
     grows = before is None or after.minutes > before.minutes
-    if week.limit is not None and after.minutes > week.limit and grows:
+    if bound.limit is not None and after.minutes > bound.limit and grows:
         return "longer_than_limit"
     if after.kind == cp.LONG:
         if after.minutes > frame.long_cap and grows:
@@ -429,7 +429,7 @@ def check(frame: Frame, slots: list[Slot], before: Slot | None, after: Slot) -> 
     if harder and frame.easy_until is not None and cp.monday_of(after.day) < frame.easy_until:
         return "beginner_easy_weeks"
     # Affûtage: only lighter — never longer, never harder, nothing added (Bosquet 2007)
-    if week.phase == "affutage":
+    if bound.phase == "affutage":
         if before is None:
             return "taper_add"
         if grows or (after.kind in cp.HARD and before.kind not in cp.HARD) or \

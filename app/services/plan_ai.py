@@ -94,7 +94,9 @@ def consented(user: User | None) -> bool:
 
 async def active(db: AsyncSession, user: User | None) -> bool:
     """The feature on, offered to this account, turned on by the athlete, not linked to Garmin."""
-    return bool(features.plan_ai_for(user) and consented(user) and not await garmin_linked(db, user.id))  # type: ignore[union-attr]
+    if user is None or not features.plan_ai_for(user) or not consented(user):
+        return False
+    return not await garmin_linked(db, user.id)
 
 
 async def offer(db: AsyncSession, user: User) -> dict | None:
@@ -108,8 +110,8 @@ async def offer(db: AsyncSession, user: User) -> dict | None:
     if on:
         from app.services.timezones import athlete_zone
 
-        at = user.plan_ai_consent_at
-        at = at if at.tzinfo else at.replace(tzinfo=timezone.utc)  # type: ignore[union-attr]
+        at = user.plan_ai_consent_at or datetime.now(timezone.utc)
+        at = at if at.tzinfo else at.replace(tzinfo=timezone.utc)
         since = SWITCH_ON.format(day=viz.d_long(at.astimezone(athlete_zone(user)).date()))
     return {"title": SWITCH_TITLE, "text": SWITCH_TEXT, "on": on, "since": since, "blocked": blocked,
             "off_text": SWITCH_OFF}
@@ -536,7 +538,7 @@ async def apply(db: AsyncSession, state: co.State, outcome: rules.Outcome, trigg
             state.rows.append(row)
             was = None
         else:
-            row = by_id[before.id]
+            row = by_id[int(before.id or 0)]
             was = snapshot(row)
             if row.day != after.day:
                 row.slot_min, row.slot_chosen, row.slot_flag = None, False, None
@@ -548,7 +550,7 @@ async def apply(db: AsyncSession, state: co.State, outcome: rules.Outcome, trigg
                              call_id=call.id if call is not None else None, created_at=now, trigger=trigger,
                              action=_action(before, after, change), day=after.day,
                              day_before=before.day if before is not None and before.day != after.day else None,
-                             before=was, after=snapshot(row), reason=" ".join(str(change.reason).split()))
+                             before=was, after=snapshot(row), reason=" ".join(str(getattr(change, "reason", "")).split()))
         db.add(adj)
         out.append(adj)
     await db.flush()
@@ -687,10 +689,10 @@ def _changes(before: dict | None, after: dict) -> list[dict]:
     bc, ac = (before.get("structure") or {}).get("cible") or {}, (after.get("structure") or {}).get("cible") or {}
     if ac.get("pace") and ac.get("pace") != bc.get("pace"):
         out.append({"label": LABELS["pace"], "before": _pace_text(bc.get("pace")) or "sans cible",
-                    "after": _pace_text(ac["pace"])})
+                    "after": _pace_text(ac["pace"]) or ""})
     if ac.get("hr") and ac.get("hr") != bc.get("hr"):
         out.append({"label": LABELS["hr"], "before": _hr_text(bc.get("hr")) or "sans cible",
-                    "after": _hr_text(ac["hr"])})
+                    "after": _hr_text(ac["hr"]) or ""})
     return out
 
 
