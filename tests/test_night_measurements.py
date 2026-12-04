@@ -11,7 +11,7 @@ from app.models.user import User
 from app.services import garmin, nights, viz
 from app.services.health import _daily_series
 from app.services.night_measurements import ASLEEP, WINDOW, measurement_note, select_readings
-from tests.test_garmin import night
+from tests.garmin_history_fixtures import night
 from tests.test_nights import night_rows
 
 D = date(2026, 10, 10)
