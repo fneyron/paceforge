@@ -369,7 +369,8 @@ def strip(state: co.State, shown: set[date]) -> dict | None:
     tallest = next(m for m in mondays if planned.get(m, 0) == peak)
     race_day = state.goal.race_day
     race_week = cp.monday_of(race_day) if race_day else None
-    bars, spans = [], []
+    bars: list[dict] = []
+    spans: list[dict] = []
     for m in mondays:
         key = "course" if m == race_week else _phase(m, state)
         cls = "race" if key == "course" else PHASE_CLASS.get(key, "none")
@@ -389,7 +390,7 @@ def strip(state: co.State, shown: set[date]) -> dict | None:
         for s in spans:
             if s["cls"] == "race":
                 s["first"] = s["last"] = race_day
-    legend = []
+    legend: list[dict] = []
     for s in spans:  # one entry per phase (a phase back after another keeps its first span's start)
         same = next((x for x in legend if x["word"] == s["word"]), None)
         if same is None:
@@ -448,7 +449,7 @@ def _session_item(r, ctx: Ctx, *, full: bool, shown: list[date]) -> dict:
     run = ctx.runs.get(r.activity_id) if r.activity_id else None
     name = session_name(r)
     key = (r.structure or {}).get("key")
-    word = WORD_BY_KEY.get(key) or (name if len(name) <= 12 else cv.short_title(r.kind, r.structure))
+    word = WORD_BY_KEY.get(str(key)) or (name if len(name) <= 12 else cv.short_title(r.kind, r.structure))
     status = r.status
     item = {"type": "session", "id": r.id, "cls": cv.KIND_CLASS.get(r.kind, "easy"), "status": status,
             "word": word, "name": name, "race": r.kind == cp.RACE, "graph": None, "dur": "", "planned": None,

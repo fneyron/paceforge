@@ -865,14 +865,14 @@ def week_sessions(monday: date, inp: Inputs, info: dict, phase: str, index: int,
             easy = 0
         if easy < 0 or (slots == 0 and easy != 0):
             continue
-        found = None
+        found: tuple[int, int, int] | None = None  # (the long run's minutes, the footings, their minutes)
         if not has_long:
             for k in range(slots, 0, -1):
                 if easy >= MIN_SESSION * k and fits(ceil5(easy / k)):
-                    found = (0, k)
+                    found = (0, k, easy)
                     break
             if found is None and easy == 0:
-                found = (0, 0)
+                found = (0, 0, 0)
         else:
             # as many footings as fit; the long run about 35 % of the week and never shorter than a footing
             for k in range(slots - 1, -1, -1):
@@ -895,7 +895,7 @@ def week_sessions(monday: date, inp: Inputs, info: dict, phase: str, index: int,
                     break
         if found is None:
             continue
-        chosen = (quals, found[0], found[1], found[2] if has_long else easy - found[0])
+        chosen = (quals, found[0], found[1], found[2])
         break
     if chosen is None:  # only when the long run's cap leaves no room: the same week without a long run
         chosen, has_long = ([], 0, n, own if limit is None else min(own, n * limit)), False
