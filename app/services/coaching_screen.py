@@ -455,6 +455,8 @@ def _session_item(r, ctx: Ctx, *, full: bool, shown: list[date]) -> dict:
         item["graph"] = None if r.kind == cp.RACE else planned_graph(r.structure)
         if status == co.MISSED:
             item["note"] = "pas faite"
+        elif r.day in ctx.off and not ctx.coach and r.kind != cp.RACE:
+            item["note"] = "à déplacer"  # no other day of its week took it
     if r.kind == cp.RACE:
         t = cv.goal_time(ctx.state.goal, ctx.coach)
         item["dur"] = t["label"] if t and status != co.DONE else item["dur"]
