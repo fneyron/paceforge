@@ -74,16 +74,16 @@ FIXED_RACE_WEEK = "Semaine de la course : ta séance fixe laisse la place au rap
 METHOD = (
     "Ton plan est en temps, pas en kilomètres. Il part de ton volume habituel (tes 4 dernières semaines de course) "
     "et monte d’environ 10 % par semaine ; une semaine sur quatre est plus légère.",
-    "En haut, chaque barre est une semaine du plan, aussi haute que son temps prévu et teintée par sa phase "
-    "(progression, spécifique, affûtage) : fais glisser le doigt dessus pour lire une semaine, lâche pour l’ouvrir.",
+    "En haut, chaque barre est une semaine du plan, aussi haute que son temps prévu et colorée par sa phase (la "
+    "légende est dessous) : touche-la pour ouvrir sa semaine.",
     "Ton niveau est lu sur tes 12 dernières semaines, jamais demandé. Si tu débutes : huit semaines en aisance "
     "d’abord, puis une séance de qualité courte par semaine au plus, et quatre jours de course au plus.",
     "Une sortie qui n’est pas la séance prévue : le plan la lit tout seul, séance dure ou sortie tranquille, "
     "d’après tes tours, ton cardio et ton allure, se met à jour et te dit ce qu’il a fait. Une séance dure compte "
-    "comme une séance de qualité de la semaine : une autre peut devenir un footing ou changer de jour. Un lien te "
-    "permet de le corriger.",
+    "comme une séance de qualité de la semaine : une autre peut devenir un footing ou changer de jour. Sur le "
+    "jour de la sortie, « Corriger » change sa lecture.",
     "Une séance dure qui revient le même jour la plupart des semaines : le plan la garde ce jour-là et s’écrit "
-    "autour. « Corriger » › « Pas tous les … » l’annule.",
+    "autour. « Pas tous les … », sur ce jour, l’annule.",
     "Ta séance fixe (un club, un groupe) : le plan écrit ses séances autour, sans toucher à son jour ni à sa durée, "
     "et elle compte comme ta séance de qualité de la semaine.",
     "Le plan se recalcule tout seul, à chaque ouverture de la page et chaque nuit : il relie tes sorties aux séances, "
@@ -115,9 +115,10 @@ METHOD = (
     "« Adapter à ma forme » : si tu l’actives, le plan lit ta récupération de Santé chaque matin (VFC, sommeil, FC "
     "de repos) : basse, ta séance dure devient un footing et se décale. Une bonne récupération n’ajoute jamais rien. "
     "La personne qui suit ton plan ne voit jamais pourquoi.",
-    "Tes sorties enregistrées cochent les séances du jour. Sans montre, touche « C’est fait ». Le reste (pas faite, "
-    "déplacer, modifier, une note) est sous « ⋯ ». Sur le calendrier, maintiens une séance puis lâche-la sur un "
-    "autre jour pour la déplacer.",
+    "Tes sorties enregistrées cochent les séances du jour. Sans montre, touche « C’est fait ». Touche un jour pour "
+    "voir ce qui était prévu et ce qui a été fait, noter ton ressenti, déplacer la séance ou dire que tu n’es pas "
+    "disponible : le plan déplace alors la séance de ce jour. Avec une souris, tu peux aussi faire glisser une séance "
+    "sur un autre jour.",
     "Si tu relies ton agenda, chaque séance prend un créneau libre, hors réunions et rendez-vous ; un jour plein "
     "décale sa séance. Touche l’heure d’une séance pour en demander une autre. PaceForge n’en garde que tes heures "
     "occupées.",
