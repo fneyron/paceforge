@@ -136,12 +136,13 @@ async def lifespan(app):
             await db.execute(delete(Activity).where(Activity.user_id == athlete.id))
             n = 0
             for week in range(11, -1, -1):
-                for wd, name, minutes, km, up in ((1, "Footing du mardi", 42, 6.9, 40), (3, "Côtes au parc", 47, 7.2, 160),
+                for wd, name, minutes, km, up in ((0, "Footing du lundi", 36, 6.0, 30),
+                                                  (1, "Footing du mardi", 42, 6.9, 40), (3, "Côtes au parc", 47, 7.2, 160),
                                                   (4, "Footing du vendredi", 38, 6.2, 30),
                                                   (6, "Sortie longue en forêt", 78 - 2 * week, 12.4, 320)):
                     day = monday - timedelta(weeks=week) + timedelta(days=wd)
-                    if day >= today or (week == 1 and wd == 3):
-                        continue  # last Thursday's session was skipped: « pas faite »
+                    if day >= today or (week == 1 and wd == 3) or (week == 0 and wd == 1):
+                        continue  # last Thursday's session and this Tuesday's were skipped: « pas faite »
                     n += 1
                     db.add(Activity(user_id=athlete.id, strava_activity_id=700000 + n, name=name, sport_type="TrailRun"
                                     if wd in (3, 6) else "Run", start_date=datetime.combine(day, time(7), timezone.utc),
@@ -149,13 +150,13 @@ async def lifespan(app):
                                     total_elevation_gain=up, average_heartrate=141, max_heartrate=168,
                                     average_speed=km * 1000 / (minutes * 60), raw_data={"utc_offset": 0},
                                     best_efforts=best_efforts(3.6, 140, (400, 805, 1000, 1609, 5000), slower=week)
-                                    if wd == 1 else None))
+                                    if wd == 1 else None, laps=preview_laps(wd, minutes, km)))
             # yesterday, a run outside the plan (Wednesday is not one of her days)
             db.add(Activity(user_id=athlete.id, strava_activity_id=700900, name="Footing avec Léa", sport_type="Run",
                             start_date=datetime.combine(monday + timedelta(days=2), time(18), timezone.utc),
                             distance=5600, moving_time=35 * 60, elapsed_time=36 * 60, total_elevation_gain=25,
                             average_heartrate=134, max_heartrate=151, average_speed=5600 / (35 * 60),
-                            raw_data={"utc_offset": 0}))
+                            raw_data={"utc_offset": 0}, laps=preview_laps(1, 35, 5.6)))
             route = (await db.execute(select(Route).where(Route.user_id == athlete.id))).scalars().first()
             route.name, route.race_date = "Trail des Crêtes", (today + timedelta(days=54)).isoformat()
             # an objective the athlete set on the race page (today's page marks its saves): « Objectif 5h00 »
@@ -164,7 +165,7 @@ async def lifespan(app):
             # the plan was made 3 weeks ago: its past weeks are generated as they were then, then read against the runs
             start = today - timedelta(weeks=3)
             plan = await co.save_plan(db, athlete, co.Clock(datetime.now(timezone.utc), timezone.utc, start),
-                                      route_id=route.id, days=[1, 3, 4, 6], long_day=6, base=200)
+                                      route_id=route.id, days=[0, 1, 3, 4, 6], long_day=6, base=200)
             goal = co.goal_of(await co.plan_route(db, plan), route.target_time_s)
             for week in cp.build(co.inputs(plan, goal), start):
                 for s in week.sessions:
@@ -214,6 +215,9 @@ async def lifespan(app):
                                         end_at=datetime.combine(day, time(h2, m2), timezone.utc)))
             await db.flush()
             await co.sync(db, plan, athlete, noon)
+            # « Je ne suis pas disponible ce jour »: next Sunday — its long run goes to another day of that week
+            co.set_off(plan, monday + timedelta(days=13), True, today)
+            await co.sync(db, plan, athlete, noon)
             # Rémi's plan, made this morning: five days, the long run on Sunday, 4 h 20 a week, his 10 km
             road_plan = await co.save_plan(
                 db, road, co.Clock(noon, timezone.utc, today), route_id=None, days=[0, 1, 3, 4, 6], long_day=6,
@@ -229,6 +233,24 @@ async def lifespan(app):
             app.state.coaching_feed = plan.feed_token
         app.state.coaching_day = today.isoformat()
         yield
+
+
+def preview_laps(weekday: int, minutes: int, km: float) -> list[dict] | None:
+    """The laps the athlete's watch recorded: the Thursday hills as their efforts (a warm-up, four 3-min climbs and
+    their jogs down, a cool-down), the Tuesday footing by kilometre; none on the other days (their cells draw a plain
+    block)."""
+    if weekday == 3:
+        out = [{"distance": 2300, "moving_time": 900, "average_heartrate": 132}]
+        for _ in range(4):
+            out += [{"distance": 780, "moving_time": 180, "average_heartrate": 166},
+                    {"distance": 420, "moving_time": 180, "average_heartrate": 141}]
+        rest = max(60, minutes * 60 - 900 - 8 * 180)
+        return out + [{"distance": int(rest * 2.4), "moving_time": rest, "average_heartrate": 128}]
+    if weekday in (0, 1):
+        per = minutes * 60 / km
+        return [{"distance": 1000, "moving_time": int(per * (1 + 0.03 * ((k % 3) - 1))), "average_heartrate": 140}
+                for k in range(int(km))]
+    return None
 
 
 # 16 × 300 m at 5 m/s, jogged back at 2.7 m/s, between a warm-up and a cool-down: what a club's VMA evening records
