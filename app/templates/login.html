@@ -108,7 +108,7 @@
                     <div><dt>Tes nuits</dt><dd>Sommeil et phases, VFC et FC de nuit&nbsp;: ta récupération, comparée à toi-même, pas à une moyenne.</dd></div>
                     <div><dt>Tes courses</dt><dd>Ton rythme en course et sur tes longues sorties&nbsp;: le niveau de ton plan de course.</dd></div>
                 </dl>
-                <p class="pf-lsrc-note">Ni revente, ni publicité, ni apprentissage automatique. Serveur en France. <a href="/privacy">Confidentialité</a></p>
+                <p class="pf-lsrc-note">{% if plan_ai_active is defined and plan_ai_active() %}Ni revente, ni publicité&nbsp;; tes données n’entraînent aucun modèle. Serveur en France&nbsp;; l’ajustement automatique du plan, si tu l’actives, passe par un prestataire hors UE.{% else %}Ni revente, ni publicité, ni apprentissage automatique. Serveur en France.{% endif %} <a href="/privacy">Confidentialité</a></p>
                 </div>
             </article>
 
