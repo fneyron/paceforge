@@ -77,13 +77,13 @@
                 <p class="pf-lsrc-p">Les temps de passage publics de courses de trail{% if ds.years_from %}, de {{ ds.years_from }} à {{ ds.years_to }}{% endif %}. Aucun nom.</p>
                 </div>
                 <div class="pf-lsrc-body">
-                <dl class="pf-ltiles" data-stats>
-                    <div class="pf-ltile"><dt>courses</dt><dd class="pf-ltile-n">{{ ds.races }}</dd>{% if ds.events %}<dd class="pf-ltile-m">de {{ ds.events }} événements</dd>{% endif %}</div>
-                    <div class="pf-ltile"><dt>finishers</dt><dd class="pf-ltile-n">{{ ds.finisher_results }}</dd><dd class="pf-ltile-m">leur temps à chaque point de passage</dd></div>
+                <ul class="pf-ltiles" data-stats>
+                    <li class="pf-ltile"><span class="pf-ltile-n">{{ ds.races }}</span> <span class="pf-ltile-l">courses</span>{% if ds.events %} <span class="pf-ltile-m">de {{ ds.events }} événements</span>{% endif %}</li>
+                    <li class="pf-ltile"><span class="pf-ltile-n">{{ ds.finisher_results }}</span> <span class="pf-ltile-l">finishers</span> <span class="pf-ltile-m">leur temps à chaque point de passage</span></li>
                     {% if has_validation %}
-                    <div class="pf-ltile is-key" data-validation><dt>d’écart moyen aux points de passage</dt><dd class="pf-ltile-n">{{ va.gap_after }}&nbsp;min</dd><dd class="pf-ltile-m">sur {{ va.held_out_races }} courses de test{% if va.held_out_finishers %}, {{ va.held_out_finishers }} finishers{% endif %}</dd></div>
+                    <li class="pf-ltile is-key" data-validation><span class="pf-ltile-n">{{ va.gap_after }}&nbsp;min</span> <span class="pf-ltile-l">d’écart moyen aux points de passage</span> <span class="pf-ltile-m">sur {{ va.held_out_races }} courses de test{% if va.held_out_finishers %}, {{ va.held_out_finishers }} finishers{% endif %}</span></li>
                     {% endif %}
-                </dl>
+                </ul>
                 {% if has_validation %}<p class="pf-lsrc-note">Temps final connu&nbsp;: cet écart mesure comment le temps se répartit sur le parcours, pas la prédiction de ton temps final.</p>{% endif %}
                 <p class="pf-lsrc-date">{% if ds.measured %}Courses au {{ ds.measured }}{% endif %}{% if ds.measured and has_validation and va.measured %} · {% endif %}{% if has_validation and va.measured %}écart mesuré le {{ va.measured }}{% endif %}</p>
                 </div>
@@ -98,10 +98,10 @@
                 </div>
                 <div class="pf-lsrc-body">
                 {% if ath.usual_nights %}
-                <dl class="pf-ltiles">
-                    <div class="pf-ltile"><dt>nuits</dt><dd class="pf-ltile-n">{{ ath.usual_nights }}</dd><dd class="pf-ltile-m">pour tes valeurs habituelles de VFC et de FC de nuit</dd></div>
-                    <div class="pf-ltile"><dt>semaines</dt><dd class="pf-ltile-n">{{ ath.pace_weeks }}</dd><dd class="pf-ltile-m">de meilleurs efforts pour tes allures cibles</dd></div>
-                </dl>
+                <ul class="pf-ltiles">
+                    <li class="pf-ltile"><span class="pf-ltile-n">{{ ath.usual_nights }}</span> <span class="pf-ltile-l">nuits</span> <span class="pf-ltile-m">pour tes valeurs habituelles de VFC et de FC de nuit</span></li>
+                    <li class="pf-ltile"><span class="pf-ltile-n">{{ ath.pace_weeks }}</span> <span class="pf-ltile-l">semaines</span> <span class="pf-ltile-m">de meilleurs efforts pour tes allures cibles</span></li>
+                </ul>
                 {% endif %}
                 <dl class="pf-luses">
                     <div><dt>Tes sorties</dt><dd>Distance, temps, dénivelé, fréquence cardiaque, tours&nbsp;: ta charge d’entraînement{% if plan %}, tes allures et ton plan, qui suit ce que tu fais vraiment{% endif %}.</dd></div>
@@ -121,9 +121,9 @@
                 </div>
                 <div class="pf-lsrc-body">
                 {% if plan %}{# the count includes the training plan's studies #}
-                <dl class="pf-ltiles">
-                    <div class="pf-ltile is-wide"><dt>études citées par les règles</dt><dd class="pf-ltile-n">{{ sd.cited }}</dd><dd class="pf-ltile-m">plan d’entraînement, récupération, préparation de course</dd></div>
-                </dl>
+                <ul class="pf-ltiles">
+                    <li class="pf-ltile is-wide"><span class="pf-ltile-n">{{ sd.cited }}</span> <span class="pf-ltile-l">études citées par les règles</span> <span class="pf-ltile-m">plan d’entraînement, récupération, préparation de course</span></li>
+                </ul>
                 {% endif %}
                 {% if studies %}
                 <ul class="pf-lstudies">
