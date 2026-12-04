@@ -43,7 +43,8 @@ def main():
     ap.add_argument("--list", action="store_true")
     a = ap.parse_args()
     out = {"races": 0, "events": set(), "editions": set(), "finisher_results": 0, "checkpoint_passages": 0,
-           "sources": {}, "stored": {}, "left_out": collections.Counter(), "with_gps_track": 0, "by_source": {}}
+           "sources": {}, "stored": {}, "left_out": collections.Counter(), "with_gps_track": 0, "by_source": {},
+           "years": set(), "km": [], "per_race": []}
     for src in ("utmb", "livetrail"):
         paths = sorted((dataset.ROOT / src).glob("*/*.json.gz"))
         out["stored"][src] = len(paths)
@@ -59,7 +60,12 @@ def main():
             n += 1
             out["events"].add(path.parent.name.rsplit("_", 1)[0])
             out["editions"].add(f"{src}/{path.parent.name}")
+            year = path.parent.name.rsplit("_", 1)[-1]
+            if year.isdigit():
+                out["years"].add(int(year))
+            out["km"].append(race["cps"][-1].get("km_official", race["cps"][-1]["km"]))
             fr = len(race["runners"])
+            out["per_race"].append(fr)
             cp = sum(1 for r in race["runners"] for t in r["arr"][1:] if t is not None)
             out["finisher_results"] += fr
             out["checkpoint_passages"] += cp
@@ -76,6 +82,11 @@ def main():
            "by_source": {"utmb_live": out["by_source"]["utmb"], "livetrail": out["by_source"]["livetrail"]},
            "stored": {"utmb_live": out["stored"]["utmb"], "livetrail": out["stored"]["livetrail"]},
            "left_out": dict(sorted(out["left_out"].items()))}
+    if out["races"]:  # the public pages' range lines (app/data/model_stats.json › dataset.years / km / per_race)
+        per = sorted(out["per_race"])
+        res["years"] = [min(out["years"]), max(out["years"])] if out["years"] else []
+        res["km"] = [round(min(out["km"])), round(max(out["km"]))]
+        res["finishers_per_race"] = {"min": per[0], "median": per[len(per) // 2], "max": per[-1]}
     print(json.dumps(res, indent=1, ensure_ascii=False))
 
 
