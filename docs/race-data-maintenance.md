@@ -8,8 +8,8 @@ manuel est également possible depuis GitHub Actions.
 
 ## Collecte et conservation
 
-- Le catalogue part des événements connus dans `livetrail_events.json` et
-  `utmb_tenants.json`. Les éditions de l’année courante et précédente sont
+- Le catalogue part des événements connus dans `livetrail_events.json`,
+  `utmb_tenants.json` et `sportips_events.json`. Les éditions de l’année courante et précédente sont
   redécouvertes auprès de l’API publique : une nouvelle année ne nécessite pas
   de modifier le code. L’ajout d’une nouvelle famille d’événements au catalogue
   reste une opération distincte ; ce n’est pas un moteur couvrant tous les sites
@@ -64,7 +64,7 @@ manuel est également possible depuis GitHub Actions.
   un lot lit ~95 courses (≈ 46 téléchargées) pour ~9 500 à 10 400 requêtes,
   soit **~29 500 requêtes par semaine** sur la source pendant le rattrapage
   (trois nuits espacées d’au moins un jour, jamais deux nuits de suite), puis
-  ~4 000 à 7 500 par semaine (le lundi seul). Rejoué hors ligne sur l’état
+  ~3 700 à 10 800 par semaine (le lundi seul : revérifications et reprises). Rejoué hors ligne sur l’état
   stocké du 30 novembre (`simulate.py`, taux observés : 47 % hors périmètre,
   5 % indisponibles, 2 % en échec) : les **2 940 courses** jamais lues (1 644 de
   2025-2026 et 1 296 passées) sont lues en **31 lots, le 15 février 2027**
@@ -92,6 +92,14 @@ manuel est également possible depuis GitHub Actions.
   proprement avant une course qui dépasserait les 12 000 requêtes et après
   150 minutes (l’étape en a 180) : le reste attend la semaine suivante, sans
   rendre l’exécution partielle.
+- **Sportips** (décision du 4 décembre 2026, voir
+  [race-data-sources.md](race-data-sources.md)) : troisième source, au format
+  `utmb`, sous `data/races/sportips/`. Catalogue de départ
+  `sportips_events.json`, redécouvert le lundi (2 requêtes par événement) et
+  conservé sur la branche `race-data` ; 5 requêtes par course téléchargée ;
+  mêmes limites, verdicts et délais. Toutes ses courses sont dans la réserve
+  (événements absents de `lockbox_baseline.json`) et ne sont lues par aucune
+  étape d’ajustement ni de validation.
 - Une revérification relit le classement, les points, le parcours et les temps
   des arrivants ; elle ne se contente pas de constater qu’un fichier existe.
   Aucun nom de participant ni coordonnée de contact n’est conservé.
@@ -184,8 +192,11 @@ La branche `race-data` contient :
   `reverified` (archives revérifiées ; `updated`/`unchanged` selon qu’elles ont
   changé), `excluded`, `unavailable`, `failed`, `errors` (collecte), `requests`,
   `stopped_by` (limite de courses, de requêtes, de temps, ou file vide),
-  `backlog` (courses jamais lues par année, archives à revérifier par source,
-  verdicts et échecs à reprendre) et empreinte du corpus ;
+  `by_source` (les mêmes comptes par source : `utmb`, `livetrail`, `sportips`),
+  `backlog` (courses jamais lues par année et par source, archives à
+  revérifier par source, verdicts et échecs à reprendre, éditions passées
+  tenues hors de la file par motif) et empreinte du corpus ; `scope` vaut
+  `catch-up` pour une nuit de rattrapage ;
 - `reports/race-data/model/{candidate.json,validation.json,summary.md}` : candidat,
   comparaison au modèle courant et critères de décision. L’historique Git garde
   les rapports précédents.

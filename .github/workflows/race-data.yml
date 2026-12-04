@@ -162,6 +162,11 @@ jobs:
                             ('errors', 'erreurs de collecte'))
                   for key, label in labels:
                       out.write(f"- {label} : {len(data.get(key, []))}\n")
+                  sources = data.get('by_source') or {}
+                  if sources:
+                      out.write('\nPar source : ' + ' ; '.join(
+                          f"{name} " + ', '.join(f'{k} {v}' for k, v in counts.items())
+                          for name, counts in sources.items()) + '.\n')
                   for failure in data.get('failed', []):
                       print(f"::warning title=Course non collectée::{failure['item']} : {failure.get('detail') or failure['error']}")
                   backlog = data.get('backlog') or {}
