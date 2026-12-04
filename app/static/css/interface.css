@@ -535,19 +535,23 @@ body.pf-app > .pf-main { flex: 1 0 auto; }
 /* the top (2026-10-08, owner: « Fais comme WHOOP, ça doit rester simple »): three equal dials in a row, Sommeil ·
    Récupération · Entraînement, each a percentage over its name and a plain word (never colour alone), a link to its
    card below; the alert's sentence (or the line that says why there is no score) and the connect links under them */
-.pf-dials { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: 8px; margin-top: 22px; padding: 20px 8px 16px; background: rgb(var(--pf-surface)); border-radius: 22px; box-shadow: 0 2px 12px rgb(var(--pf-ink) / .025); }
+.pf-dials { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: 8px; margin-top: 22px; padding: 20px 8px 16px; background: rgb(var(--pf-surface)); border: 1px solid rgb(var(--pf-line)); border-radius: 22px; }
 .pf-ring { display: flex; flex-direction: column; align-items: center; text-align: center; min-height: 44px; padding: 2px 0 6px; border-radius: 20px; color: inherit; text-decoration: none; -webkit-tap-highlight-color: transparent; }
 a.pf-ring:active { background: rgb(var(--pf-soft)); }
 .pf-ring:focus-visible { outline: 2px solid rgb(var(--pf-accent)); outline-offset: 2px; }
 .pf-ring-dial { position: relative; display: block; width: min(100%, 108px); aspect-ratio: 1 / 1; }
 .pf-ring-dial svg { display: block; width: 100%; height: 100%; overflow: visible; }
 .pf-ring-track { fill: none; stroke: rgb(var(--pf-line)); stroke-width: 7; }
-.pf-ring-arc { fill: none; stroke: rgb(var(--pf-accent)); stroke-width: 7; stroke-linecap: round; }
-.pf-ring.is-ok .pf-ring-arc { stroke: rgb(var(--pf-ok)); }
-.pf-ring.is-warn .pf-ring-arc { stroke: rgb(var(--pf-warn-mark)); }
-.pf-ring.is-danger .pf-ring-arc { stroke: rgb(var(--pf-danger)); }
-.pf-ring.is-sleep .pf-ring-arc { stroke: rgb(var(--pf-sleep)); }   /* Sommeil: one stable hue (the warning one under 6 h) */
-.pf-ring .pf-ring-arc.pf-ring-over { stroke: rgb(var(--pf-ink)); }   /* beyond the full ring (Entraînement above the usual week): a second lap, darker; the value says it too */
+.pf-ring-arc { fill: none; stroke: rgb(var(--pf-tone-easy)); stroke-width: 7; stroke-linecap: round; }
+.pf-ring.is-ok .pf-ring-arc { stroke: rgb(var(--pf-state-ok)); }
+.pf-ring.is-warn .pf-ring-arc { stroke: rgb(var(--pf-state-warn)); }
+.pf-ring.is-danger .pf-ring-arc { stroke: rgb(var(--pf-state-alert)); }
+.pf-ring.is-sleep .pf-ring-arc { stroke: rgb(var(--pf-tone-long)); }   /* Sommeil: one stable hue, Coaching's lavender (the warning one under 6 h) */
+/* Entraînement: the last 7 days in ink, as Coaching draws the week in progress (Récupération, beside it, wears its
+   state: the teal while « dans tes valeurs »); beyond the full ring (above the usual week) a second lap in the teal,
+   apart from the first by its hue and lightness; the value says it too */
+.pf-ring-entrainement .pf-ring-arc { stroke: rgb(var(--pf-tone-race)); }
+.pf-ring .pf-ring-arc.pf-ring-over { stroke: rgb(var(--pf-tone-easy)); }
 .pf-ring-value { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-family: var(--pf-font-display); font-size: 1.6875rem; font-weight: 700; letter-spacing: -.045em; font-variant-numeric: tabular-nums; color: rgb(var(--pf-ink)); }
 .pf-ring-value.is-long { font-size: 1.0625rem; }   /* « 16h53 »: the week's time while there is no usual week */
 .pf-ring.is-none .pf-ring-value { color: rgb(var(--pf-gray-400)); }
@@ -579,9 +583,9 @@ a.pf-ring:active { background: rgb(var(--pf-soft)); }
 .pf-row-val { min-width: 0; margin-left: auto; display: flex; flex-direction: column; align-items: flex-end; text-align: right; font-size: 0.84375rem; line-height: 1.35; color: rgb(var(--pf-gray-600)); }
 .pf-row-val > span { text-wrap: balance; }
 .pf-row-val b { font-family: var(--pf-font-display); font-size: 1.0625rem; font-weight: 650; line-height: 1.25; letter-spacing: -.02em; font-variant-numeric: tabular-nums; color: rgb(var(--pf-ink)); }   /* « −8 % », « 8h36 », its word under it */
-.pf-row.is-ok .pf-dot { background: rgb(var(--pf-ok)); }
-.pf-row.is-warn .pf-dot { background: rgb(var(--pf-warn-mark)); }
-.pf-row.is-danger .pf-dot { background: rgb(var(--pf-danger)); }
+.pf-row.is-ok .pf-dot { background: rgb(var(--pf-state-ok)); }
+.pf-row.is-warn .pf-dot { background: rgb(var(--pf-state-warn)); }
+.pf-row.is-danger .pf-dot { background: rgb(var(--pf-state-alert)); }
 .pf-row.is-none .pf-dot { background: rgb(var(--pf-gray-400)); }   /* nothing to compare yet: grey, its words say why */
 .pf-row.pf-night, .pf-row.pf-week { padding-top: 8px; }   /* the first row under the card's title, no rule above it */
 .pf-row.pf-intensity { border-top: 1px solid rgb(var(--pf-line)); }   /* « Intensité » under the 7 days, a rule between them as between the rows */
@@ -605,7 +609,7 @@ a.pf-ring:active { background: rgb(var(--pf-soft)); }
 .pf-health-quality-link:focus-visible { outline: 2px solid rgb(var(--pf-accent)); outline-offset: 3px; border-radius: 4px; }
 /* Charts stay visible; explanations open on demand. */
 .pf-health-panels { display: grid; gap: 14px; align-items: start; margin-top: 22px; }
-.pf-health-panels > .pf-health-panel { background: rgb(var(--pf-surface)); border: 1px solid rgb(var(--pf-line) / .5); border-radius: 22px; box-shadow: 0 2px 12px rgb(var(--pf-ink) / .025); overflow: clip; min-width: 0; }
+.pf-health-panels > .pf-health-panel { background: rgb(var(--pf-surface)); border: 1px solid rgb(var(--pf-line)); border-radius: 22px; overflow: clip; min-width: 0; }   /* Coaching's card */
 .pf-health-panel > summary { display: flex; align-items: center; gap: 12px; min-height: 72px; padding: 18px 20px; cursor: pointer; list-style: none; color: rgb(var(--pf-ink)); font-weight: 650; font-size: 1.0625rem; letter-spacing: -.015em; }
 .pf-health-panel > summary::-webkit-details-marker { display: none; }
 .pf-health-panel > summary::after { content: ''; flex: none; width: 7px; height: 7px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: rotate(45deg); margin-left: auto; color: rgb(var(--pf-gray-500)); }
@@ -650,9 +654,9 @@ a.pf-ring:active { background: rgb(var(--pf-soft)); }
 .pf-viz-l1 { display: flex; align-items: baseline; column-gap: 8px; min-height: 30px; white-space: nowrap; overflow: hidden; }
 .pf-viz-l1 > b { flex: none; font-family: var(--pf-font-display); font-size: 1.375rem; font-weight: 700; letter-spacing: -.03em; line-height: 1.875rem; font-variant-numeric: tabular-nums; color: rgb(var(--pf-ink)); }
 .pf-viz-l1 > .pf-viz-w { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 0.9375rem; font-weight: 600; color: rgb(var(--pf-gray-600)); }
-.pf-viz[data-tone="ok"] .pf-viz-w { color: rgb(var(--pf-ok)); }
-.pf-viz[data-tone="warn"] .pf-viz-w { color: rgb(var(--pf-warn)); }
-.pf-viz[data-tone="danger"] .pf-viz-w { color: rgb(var(--pf-danger)); }
+.pf-viz[data-tone="ok"] .pf-viz-w { color: rgb(var(--pf-state-ok)); }
+.pf-viz[data-tone="warn"] .pf-viz-w { color: rgb(var(--pf-state-warn-text)); }
+.pf-viz[data-tone="danger"] .pf-viz-w { color: rgb(var(--pf-state-alert)); }
 .pf-viz-l2 { display: flex; align-items: baseline; column-gap: 10px; min-height: 20px; font-size: 0.8125rem; line-height: 1.25rem; color: rgb(var(--pf-gray-600)); }
 .pf-viz-l2 > span { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
 .pf-viz-l2 > .pf-viz-link { flex: none; min-height: 0; padding: 12px 8px; margin: -12px -8px -12px 0; font-size: 0.8125rem; line-height: 1.25rem; }   /* a 44 px target in a 20 px row */
@@ -672,9 +676,9 @@ a.pf-ring:active { background: rgb(var(--pf-soft)); }
 .pf-card-status b { font-family: var(--pf-font-display); font-weight: 700; font-variant-numeric: tabular-nums; color: rgb(var(--pf-ink)); }   /* « −8 % » */
 .pf-dot { flex: none; display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: rgb(var(--pf-accent)); transform: translateY(-1px); }
 .pf-pill-soft .pf-dot { background: rgb(var(--pf-gray-400)); }   /* « Non connecté »: a grey dot, never the accent */
-.pf-card-status.is-ok .pf-dot { background: rgb(var(--pf-ok)); }
-.pf-card-status.is-warn .pf-dot { background: rgb(var(--pf-warn-mark)); }
-.pf-card-status.is-danger .pf-dot { background: rgb(var(--pf-danger)); }
+.pf-card-status.is-ok .pf-dot { background: rgb(var(--pf-state-ok)); }
+.pf-card-status.is-warn .pf-dot { background: rgb(var(--pf-state-warn)); }
+.pf-card-status.is-danger .pf-dot { background: rgb(var(--pf-state-alert)); }
 .pf-card-meaning { font-size: 0.8125rem; line-height: 1.4; color: rgb(var(--pf-gray-600)); margin-top: 1px; }
 .pf-health-explanations .pf-indicator-explanation { margin-top: 16px; padding-top: 14px; border-top: 1px solid rgb(var(--pf-line)); }
 .pf-indicator-explanation h3 { font-size: 0.875rem; font-weight: 650; color: rgb(var(--pf-ink)); }
@@ -704,17 +708,17 @@ a.pf-ring:active { background: rgb(var(--pf-soft)); }
 .pf-card .pf-viz-band.is-prov { fill: rgb(var(--pf-accent) / .08); }
 .pf-viz-edge.is-prov { stroke-dasharray: 3 3; }
 /* the cards' bars: one per day, a lighter part on top (the naps), today's day on an ink disc */
-.pf-bar { fill: rgb(var(--pf-accent)); }
-.pf-bar.is-ok { fill: rgb(var(--pf-ok)); }
-.pf-bar.is-warn { fill: rgb(var(--pf-warn-mark)); }
-.pf-bar.is-danger { fill: rgb(var(--pf-danger)); }
+.pf-bar { fill: rgb(var(--pf-tone-easy)); }
+.pf-bar.is-ok { fill: rgb(var(--pf-state-ok)); }
+.pf-bar.is-warn { fill: rgb(var(--pf-state-warn)); }
+.pf-bar.is-danger { fill: rgb(var(--pf-state-alert)); }
 .pf-bar-top { fill: rgb(var(--pf-accent) / .38); stroke: rgb(var(--pf-accent)); stroke-width: 1; }   /* the nap's edge ≥ 3:1 on the card */
 .pf-bar-brk { fill: rgb(var(--pf-soft)); }   /* a bar past the axis: a gap across it */
 /* a score estimated without a night measured: hatched and outlined in its state's colour, named in the legend */
 .pf-bar-est { stroke-width: 1.25; }
-.pf-bar-est.is-ok, .pf-est-hatch.is-ok { stroke: rgb(var(--pf-ok)); }
-.pf-bar-est.is-warn, .pf-est-hatch.is-warn { stroke: rgb(var(--pf-warn-mark)); }
-.pf-bar-est.is-danger, .pf-est-hatch.is-danger { stroke: rgb(var(--pf-danger)); }
+.pf-bar-est.is-ok, .pf-est-hatch.is-ok { stroke: rgb(var(--pf-state-ok)); }
+.pf-bar-est.is-warn, .pf-est-hatch.is-warn { stroke: rgb(var(--pf-state-warn)); }
+.pf-bar-est.is-danger, .pf-est-hatch.is-danger { stroke: rgb(var(--pf-state-alert)); }
 .pf-est-hatch { stroke-width: 1.6; }
 .pf-viz-faint .pf-bar { opacity: .4; }   /* a long range: each day's 24 h faint, the 7-night mean is the mark */
 .pf-viz-hair { stroke: rgb(var(--pf-gray-400) / .55); stroke-width: 1; stroke-dasharray: 2 3; shape-rendering: crispEdges; }
@@ -756,9 +760,12 @@ a.pf-ring:active { background: rgb(var(--pf-soft)); }
 .pf-tl-night, .pf-tl-seg { fill: rgb(var(--pf-accent)); }
 .pf-tl-step { stroke: rgb(var(--pf-gray-400)); stroke-width: 1; opacity: .6; }
 /* sleep stages (the hero's bar and legend, the hypnogram's lanes): calm colours, no good/bad colour, each ≥ 3:1 on
-   the cards in both themes; the legend names each one with its minutes (never colour alone) */
-:root { --pf-st-awake: 120 128 140; --pf-st-light: 52 120 190; --pf-st-deep: 37 45 128; --pf-st-rem: 124 79 200; }
-.dark { --pf-st-awake: 140 146 160; --pf-st-light: 96 165 232; --pf-st-deep: 108 116 232; --pf-st-rem: 196 150 255; }
+   the cards in both themes; the legend names each one with its minutes (never colour alone). Coaching's families
+   (owner, 4 déc. 2026): léger a lighter teal than the easy runs' (a night without stages stays in that one),
+   profond the lavender's deep tone, paradoxal Coaching's lavender itself, éveil a warm taupe (never the orange of
+   « à surveiller »); neighbours apart in hue and lightness, also under deuteranopia and protanopia (docs/design-palette.md) */
+:root { --pf-st-awake: 140 122 108; --pf-st-light: 38 140 156; --pf-st-deep: 40 36 120; --pf-st-rem: var(--pf-tone-long); }
+.dark { --pf-st-awake: 170 152 138; --pf-st-light: 64 160 176; --pf-st-deep: 112 104 236; --pf-st-rem: var(--pf-tone-long); }
 .pf-tl-seg.is-awake, .pf-ph.is-awake { fill: rgb(var(--pf-st-awake)); background: rgb(var(--pf-st-awake)); }
 .pf-tl-seg.is-light, .pf-ph.is-light { fill: rgb(var(--pf-st-light)); background: rgb(var(--pf-st-light)); }
 .pf-tl-seg.is-deep, .pf-ph.is-deep { fill: rgb(var(--pf-st-deep)); background: rgb(var(--pf-st-deep)); }
@@ -1294,8 +1301,8 @@ a.pf-ring:active { background: rgb(var(--pf-soft)); }
 }
 
 /* Health: one visual level, dates on chart interaction, one shared help page. */
-body:has(.pf-sante4) { background: #f4f6f8; }
-.dark body:has(.pf-sante4) { background: rgb(var(--pf-bg)); }
+/* the page's own ground, as Coaching's (owner, 4 déc. 2026): its cards stand on a hairline, not on a grey page */
+body:has(.pf-sante4) { background: rgb(var(--pf-bg)); }
 .pf-sante4 { --pf-font-display: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; --pf-font-text: var(--pf-font-display); font-family: var(--pf-font-text); }
 .pf-sante4 .pf-seg { border-radius: 10px; padding: 3px; gap: 2px; }
 .pf-sante4 .pf-seg button { border-radius: 8px; }
@@ -1321,7 +1328,7 @@ body:has(.pf-sante4) { background: #f4f6f8; }
 .pf-sante4 .pf-panel-body > .pf-card, .pf-sante4 #sommeil-detail > .pf-card { background: transparent; padding: 0; border-radius: 0; }
 .pf-sante4 .pf-health-context { background: transparent; }
 .pf-sante4 .pf-daily-grid { gap: 12px; margin-top: 0; }
-.pf-sante4 .pf-daily-grid > .pf-card, .pf-sante4 .pf-health-nights > .pf-card { background: rgb(var(--pf-surface)); border: 1px solid rgb(var(--pf-line) / .5); border-radius: 22px; padding: 20px; box-shadow: 0 2px 12px rgb(var(--pf-ink) / .025); }
+.pf-sante4 .pf-daily-grid > .pf-card, .pf-sante4 .pf-health-nights > .pf-card { background: rgb(var(--pf-surface)); border: 1px solid rgb(var(--pf-line)); border-radius: 22px; padding: 20px; }
 .pf-sante4 .pf-habits { gap: 10px; }
 .pf-sante4 .pf-habits > div { padding: 12px 0 0; background: transparent; border-radius: 0; border-top: 1px solid rgb(var(--pf-line)); }
 .pf-viz-quiet .pf-viz-read { position: relative; padding-bottom: 0; }
@@ -1417,7 +1424,7 @@ body:has(.pf-sante4) { background: #f4f6f8; }
 .pf-sante4 .pf-ring-label { margin-top: 8px; }
 .pf-sante4 .pf-ring-sub { font-size: .6875rem; line-height: 1.35; }
 .pf-sante4 .pf-health-panels { margin-top: 18px; gap: 16px; grid-template-columns: minmax(0, 1fr); grid-template-areas: none; grid-template-rows: auto; }
-.pf-sante4 .pf-health-panels > .pf-health-panel { grid-area: auto; border-radius: 20px; overflow: visible; }
+.pf-sante4 .pf-health-panels > .pf-health-panel { grid-area: auto; border-radius: 22px; overflow: visible; }
 .pf-health-panel-heading { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 4px 12px; padding: 16px 16px 8px; min-height: 52px; }
 .pf-health-panel-title { font-size: 1.0625rem; line-height: 1.3; font-weight: 700; letter-spacing: -.025em; }
 .pf-health-panel-heading small { display: block; margin-top: 2px; color: rgb(var(--pf-gray-600)); font-size: .75rem; font-weight: 400; letter-spacing: 0; }
@@ -1444,18 +1451,21 @@ body:has(.pf-sante4) { background: #f4f6f8; }
 .pf-sante4 .pf-health-nights > .pf-card { margin: 0; padding: 14px; background: rgb(var(--pf-soft)); border: 0; border-radius: 16px; box-shadow: none; }
 .pf-sante4 .pf-health-nights .pf-viz-read2 { margin-top: 6px; }
 .pf-sante4 .pf-health-nights .pf-viz-l1 > b { font-size: 1.625rem; line-height: 1.25; }
-.pf-sante4 .pf-health-nights .pf-viz-line { stroke: rgb(var(--pf-accent-strong)); stroke-width: 2.5; }
-.pf-sante4 .pf-health-nights .pf-viz-dot:not(.is-sel) { fill: rgb(var(--pf-accent-strong)); }
-.dark .pf-sante4 .pf-health-nights .pf-viz-line { stroke: rgb(var(--pf-accent)); }
-.dark .pf-sante4 .pf-health-nights .pf-viz-dot:not(.is-sel) { fill: rgb(var(--pf-accent)); }
-/* their legend wears the series' colours: the night's dot, the rolling mean's line */
-.pf-sante4 .pf-health-nights .pf-viz-legend .pf-lg.is-dot { background: rgb(var(--pf-accent-strong)); }
-.pf-sante4 .pf-health-nights .pf-viz-legend .pf-lg.is-mean { border-top-color: rgb(var(--pf-accent-strong)); }
-.dark .pf-sante4 .pf-health-nights .pf-viz-legend .pf-lg.is-dot { background: rgb(var(--pf-accent)); }
-.dark .pf-sante4 .pf-health-nights .pf-viz-legend .pf-lg.is-mean { border-top-color: rgb(var(--pf-accent)); }
+/* the night cards and the trends (VFC, FC de nuit, respiration, poids, masse grasse), in Coaching's language
+   (owner, 4 déc. 2026): each measure a dot in the easy runs' teal, their rolling mean the main line in ink (as
+   Coaching draws the week in progress), the usual values a soft teal tint (the 15 % of a planned tile); the
+   selected night in ink with its ring */
+.pf-sante4 :is(.pf-health-nights, .pf-daily-grid) .pf-viz-line { stroke: rgb(var(--pf-tone-race)); stroke-width: 2.5; }
+.pf-sante4 :is(.pf-health-nights, .pf-daily-grid) .pf-viz-dot:not(.is-sel) { fill: rgb(var(--pf-tone-easy)); }
+.pf-sante4 :is(.pf-health-nights, .pf-daily-grid) .pf-viz-band:not(.is-prov) { fill: rgb(var(--pf-tone-easy) / .15); }
+/* their legend wears the series' colours: the night's dot, the rolling mean's line, the band's tint */
+.pf-sante4 :is(.pf-health-nights, .pf-daily-grid) .pf-viz-legend .pf-lg.is-dot { background: rgb(var(--pf-tone-easy)); }
+.pf-sante4 :is(.pf-health-nights, .pf-daily-grid) .pf-viz-legend .pf-lg.is-mean { border-top-color: rgb(var(--pf-tone-race)); }
+.pf-sante4 :is(.pf-health-nights, .pf-daily-grid) .pf-viz-legend .pf-lg.is-band { background: rgb(var(--pf-tone-easy) / .15); }
 @media (forced-colors: active) {
-    .pf-sante4 .pf-health-nights .pf-viz-legend .pf-lg.is-dot { background: CanvasText; }
-    .pf-sante4 .pf-health-nights .pf-viz-legend .pf-lg.is-mean { border-top-color: CanvasText; }
+    .pf-sante4 :is(.pf-health-nights, .pf-daily-grid) .pf-viz-legend .pf-lg.is-dot { background: CanvasText; }
+    .pf-sante4 :is(.pf-health-nights, .pf-daily-grid) .pf-viz-legend .pf-lg.is-mean { border-top-color: CanvasText; }
+    .pf-sante4 :is(.pf-health-nights, .pf-daily-grid) .pf-viz-legend .pf-lg.is-band { background: Canvas; }
 }
 .pf-measurement-head { display: flex; align-items: baseline; flex-wrap: wrap; justify-content: space-between; gap: 4px 10px; }
 .pf-measurement-value { font-size: 1.625rem; font-weight: 700; font-variant-numeric: tabular-nums; }
@@ -1489,10 +1499,12 @@ a.pf-health-status { min-height: 44px; display: inline-flex; align-items: center
 .pf-hr-zones-status { color: rgb(var(--pf-gray-600)); font-size: .75rem; }
 .pf-hr-zone-list { display: grid; gap: 6px; margin: 12px 0; list-style: none; padding: 0; }
 .pf-hr-zone { --zone-color: var(--pf-gray-500); display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 10px 10px 10px 12px; border-left: 3px solid rgb(var(--zone-color)); border-radius: 4px 10px 10px 4px; background: rgb(var(--pf-soft)); font-size: .875rem; }
-.pf-hr-zone[data-zone="2"] { --zone-color: var(--pf-accent); }
-.pf-hr-zone[data-zone="3"] { --zone-color: var(--pf-ok); }
-.pf-hr-zone[data-zone="4"] { --zone-color: var(--pf-warn); }
-.pf-hr-zone[data-zone="5"] { --zone-color: var(--pf-danger); }
+/* Coaching's order of effort: grey, the easy teal, the long run's lavender, the quality sessions' brown-orange (its
+   solid: the zone's number is text), the alert's brick; the number and the label say the zone, never colour alone */
+.pf-hr-zone[data-zone="2"] { --zone-color: var(--pf-tone-easy); }
+.pf-hr-zone[data-zone="3"] { --zone-color: var(--pf-tone-long); }
+.pf-hr-zone[data-zone="4"] { --zone-color: var(--pf-tone-hard-solid); }
+.pf-hr-zone[data-zone="5"] { --zone-color: var(--pf-tone-alert); }
 .pf-hr-zone-number { font-weight: 700; color: rgb(var(--zone-color)); }
 .pf-hr-zone-label { overflow-wrap: anywhere; }
 .pf-hr-zone-value { font-variant-numeric: tabular-nums; font-weight: 700; white-space: nowrap; }
@@ -1572,6 +1584,9 @@ a.pf-health-status { min-height: 44px; display: inline-flex; align-items: center
 .pf-sleep-times b { font-size: 1.125rem; font-variant-numeric: tabular-nums; }
 .pf-help { position: relative; display: inline-flex; flex: 0 0 auto; align-self: center; }
 .pf-help-button { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; padding: 0; border: 1px solid rgb(var(--pf-line)); border-radius: 50%; font-size: .75rem; color: rgb(var(--pf-gray-600)); cursor: help; }
+/* on Santé, Coaching's round buttons: a soft fill, no ring (the surface on a soft card); its « i » 4.5:1 or more */
+.pf-sante4 .pf-help-button { border-color: transparent; background: rgb(var(--pf-soft)); color: rgb(var(--pf-gray-700)); }
+.pf-sante4 :is(.pf-curves > .pf-card, .pf-health-nights > .pf-card) .pf-help-button { background: rgb(var(--pf-surface)); }
 .pf-help-button::before { content: ''; position: absolute; inset: -8px; }
 .pf-help-tip { display: none; position: absolute; z-index: 30; top: calc(100% + 8px); right: -12px; width: min(270px, 75vw); padding: 12px 14px; border-radius: 12px; background: rgb(var(--pf-ink)); color: rgb(var(--pf-bg)); font-size: .8125rem; font-weight: 400; line-height: 1.55; box-shadow: 0 6px 22px #0002; }
 .pf-help:hover .pf-help-tip, .pf-help:focus-within .pf-help-tip { display: block; }

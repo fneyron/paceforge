@@ -35,6 +35,25 @@
     --pf-danger-soft: 253 236 234;
     --pf-sleep: 79 70 229;           /* #4F46E5  indigo: the Sommeil dial's one stable hue (≥ 3:1 as a large mark) */
 
+    /* the shared palette (owner, 4 déc. 2026: « uniformise le code couleur de la page santé sur la page coaching »):
+       Coaching's four families, by name, for every page that draws them — the same values the Coaching page reads
+       (aliases, so they never drift): teal for the easy runs, warm brown-orange for the quality sessions (a brighter
+       mark for large fills, the solid for text and grounds), lavender for the long run, ink for the race and the week
+       in progress; and the alert, the warm family's deep brick (dark: a rose), set apart from the orange by its
+       lightness so it holds under deuteranopia and protanopia. Santé's states read them through --pf-state-*:
+       « dans tes valeurs » the teal, « à surveiller » the orange, the alert the brick — never colour alone.
+       docs/design-palette.md has the table and the measured contrasts (tests/test_palette.py checks them). */
+    --pf-tone-easy: var(--pf-accent);
+    --pf-tone-hard: var(--pf-warn-mark);
+    --pf-tone-hard-solid: var(--pf-warn);
+    --pf-tone-long: var(--pf-sleep);
+    --pf-tone-race: var(--pf-ink);
+    --pf-tone-alert: 140 28 40;      /* #8C1C28  deep brick: 9.1:1 on white, 2.4:1 against the orange mark */
+    --pf-state-ok: var(--pf-tone-easy);
+    --pf-state-warn: var(--pf-tone-hard);            /* marks: arcs, bars, dots */
+    --pf-state-warn-text: var(--pf-tone-hard-solid); /* words */
+    --pf-state-alert: var(--pf-tone-alert);
+
     /* neutrals: page, surfaces, ink. Tailwind's gray-* classes read this ramp. */
     --pf-bg: 255 255 255;            /* page */
     --pf-surface: 255 255 255;       /* cards, sheets, inputs */
@@ -72,6 +91,7 @@
     --pf-danger: 248 128 116;
     --pf-danger-soft: 60 22 20;
     --pf-sleep: 165 160 255;
+    --pf-tone-alert: 236 118 124;    /* #EC767C  rose: 6.3:1 on the cards */
 
     --pf-bg: 14 14 16;
     --pf-surface: 24 24 27;
