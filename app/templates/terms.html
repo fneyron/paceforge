@@ -9,7 +9,7 @@
 <main id="main-content" tabindex="-1" class="pf-legal">
     {% include "partials/legal_back.html" %}
     <h1>Conditions d’utilisation</h1>
-    <p class="pf-legal-date">Version du 15 novembre 2026</p>
+    <p class="pf-legal-date">Version du 4 décembre 2026</p>
 
     <section aria-labelledby="service">
         <h2 id="service">Le service</h2>
@@ -38,6 +38,24 @@
     <section aria-labelledby="donnees">
         <h2 id="donnees">Tes données</h2>
         <p>Elles sont traitées selon la <a href="/privacy">politique de confidentialité</a>.</p>
+    </section>
+
+    {#- The Garmin contract (art. 5.3 a; docs/official-connectors.md › « Contrat Garmin »): the protections for the
+        data providers' benefit. Garmin is named only once its official connection is open (no public page names it
+        before); the clause covers every provider, named or not, so opening it changes no obligation. -#}
+    {% set garmin_named = official_connectors_active is defined and 'garmin' in official_connectors_active() %}
+    <section aria-labelledby="fournisseurs">
+        <h2 id="fournisseurs">Les données de tes montres et services</h2>
+        <p>PaceForge lit les données des services que tu relies toi-même&nbsp;: des fabricants de montres et des applications comme COROS{% if garmin_named %}, Garmin{% endif %}, Strava, Apple Santé ou Health Connect (ici, «&nbsp;les fournisseurs&nbsp;»). Tu les relies et tu les déconnectes quand tu veux, depuis Réglages.</p>
+        <p>Ces données te sont transmises telles que les fournisseurs les donnent, sans garantie de leur part&nbsp;: ni d’exactitude, ni d’exhaustivité, ni de disponibilité, ni d’adéquation à ton usage. Un fournisseur peut modifier ou couper son service à tout moment&nbsp;; PaceForge ne reçoit alors plus ses données.</p>
+        <p>Les fournisseurs ne sont pas parties à ces conditions. Ils n’ont envers toi aucune obligation au titre de PaceForge et, dans toute la mesure permise par la loi, ne sont responsables d’aucun dommage lié à PaceForge&nbsp;: son fonctionnement, ses estimations, ses plans, ses indices, ni l’usage que tu fais de leurs données dans PaceForge. Ces protections et celles de la section «&nbsp;Le service&nbsp;» valent aussi au profit des fournisseurs, qui peuvent s’en prévaloir.</p>
+        <p>Leurs données, comme ce que PaceForge en tire, ne sont pas un avis médical&nbsp;: elles servent à la forme et à la performance uniquement.</p>
+        <p>Leurs noms et leurs marques restent les leurs. Les voir dans PaceForge ne veut pas dire qu’ils soutiennent, recommandent ou garantissent PaceForge, ni qu’ils en sont partenaires. Leur propre service reste régi par leurs propres conditions.</p>
+    </section>
+
+    <section aria-labelledby="abus">
+        <h2 id="abus">Signaler un abus</h2>
+        <p>Un accès à ton compte que tu n’as pas autorisé, une donnée utilisée contre ces conditions, une personne qui détourne le service&nbsp;: écris à <a href="mailto:contact@paceforge.fr">contact@paceforge.fr</a> en décrivant ce que tu as vu. Chaque signalement est lu, examiné et reçoit une réponse.</p>
     </section>
 
     <section aria-labelledby="changements">
