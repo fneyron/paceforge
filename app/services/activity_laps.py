@@ -130,6 +130,10 @@ def lap_chart(laps, sport_group: str | None) -> dict | None:
     seconds = sum(r["t"] for r in drawn)
     mean = (sum(r["w"] * r["t"] for r in drawn) if power else sum(r["d"] for r in drawn)) / seconds
 
+    # repetitions (a lap 10 % faster than the session's mean, EFFORT): « intervalles »; laps of a steady run (a
+    # watch's kilometre laps): « tours » — the word says what the bars are
+    reps = any(r["v"] >= mean * EFFORT for r in drawn)
+    one, many = ("Intervalle", "intervalles") if reps else ("Tour", "tours")
     timed = [r for r in rows if r["t"]]
     total = sum(r["t"] for r in timed)
     gap = min(GAP, X1 * 0.3 / len(timed)) if len(timed) > 1 else 0.0
@@ -149,7 +153,7 @@ def lap_chart(laps, sport_group: str | None) -> dict | None:
             x += w + gap
             first = False
         # the readout: « Intervalle 12 · 1'02" · 300 m » over « 3:27/km » and « 172 bpm », only what the lap has
-        head, spoken = [f"Intervalle{NBSP}{i + 1}"], []
+        head, spoken = [f"{one}{NBSP}{i + 1}"], []
         if r["t"]:
             head.append(_time(r["t"]))
             spoken.append(_time_said(r["t"]))
@@ -177,7 +181,7 @@ def lap_chart(laps, sport_group: str | None) -> dict | None:
             spoken.append(f"{int(r['hr'])} battements par minute")
         # the large value with a plain no-break space (the display font has no U+202F: viz.py's formats)
         reads.append([f"{NBSP}· ".join(head), (main or "—").replace(NNBSP, NBSP), f"{NBSP}· ".join(more)])
-        said.append(f"Intervalle {i + 1} : " + (", ".join(spoken) if spoken else "pas de mesure"))
+        said.append(f"{one} {i + 1} : " + (", ".join(spoken) if spoken else "pas de mesure"))
 
     for i in range(len(rows) - 1, -1, -1):  # laps without a time after the last bar: never under the finger
         if rows[i]["t"]:
@@ -190,19 +194,19 @@ def lap_chart(laps, sport_group: str | None) -> dict | None:
                  else _pace_said(fast))
     n = len(rows)
     word = "le plus fort" if power else "le plus rapide"
-    rest = [f"{n} intervalles{NBSP}· {hm(total / 60)}", best_txt.replace(NNBSP, NBSP), f"{word}{NBSP}: n°{NBSP}{best + 1}"]
+    rest = [f"{n} {many}{NBSP}· {hm(total / 60)}", best_txt.replace(NNBSP, NBSP), f"{word}{NBSP}: n°{NBSP}{best + 1}"]
     efforts = sum(1 for b in bars if b["effort"])
-    summary = (f"Intervalles : {n} tours en {hm_long(total / 60)}. {word.capitalize()} : le numéro {best + 1}, "
+    summary = (f"{many.capitalize()} : {n} tours en {hm_long(total / 60)}. {word.capitalize()} : le numéro {best + 1}, "
                f"{best_said}." + (f" {efforts} tour{'s' if efforts > 1 else ''} nettement plus "
                                   f"{'fort' if power else 'rapide'}{'s' if efforts > 1 else ''} que la moyenne "
                                   "de la séance, en couleur." if efforts else "")
                + " Le tableau qui suit donne chaque tour.")
-    rest_said = (f"{n} intervalles en {hm_long(total / 60)}. {word.capitalize()} : le numéro {best + 1}, {best_said}. "
-                 "Choisis un intervalle pour le lire.")
+    rest_said = (f"{n} {many} en {hm_long(total / 60)}. {word.capitalize()} : le numéro {best + 1}, {best_said}. "
+                 + ("Choisis un intervalle pour le lire." if reps else "Choisis un tour pour le lire."))
     data = {"x": xs, "e": edges, "y": [], "r": reads, "a": said, "sel": n, "rest": rest, "restA": rest_said,
             "rows": "#laps-rows"}
     unit = {"pace": "/km", "speed": "km/h", "power": "W"}[kind]
-    return {"key": "intervalles", "n": n, "W": W, "H": H, "X1": X1, "top": TOP, "base": BASE, "bars": bars,
+    return {"key": "intervalles", "title": many.capitalize(), "lap_word": one.lower(), "n": n, "W": W, "H": H, "X1": X1, "top": TOP, "base": BASE, "bars": bars,
             "refs": _refs(floor, vmax, y, kind), "unit": unit, "kind": kind, "floor": floor, "mean": mean,
             "summary": summary, "rest": True, "read": rest, "aria_now": rest_said, "sel": n, "links": False,
             "link_now": None, "tone_now": "",

@@ -249,6 +249,9 @@ async function sheet(page) {
       assert.match(plan, /cette semaine/);
       assert.match(plan, /Base .*Spécifique .*Affûtage .*Course/);
       assert.match(plan, /De \dh\d\d à \dh\d\d par semaine/);
+      const fills = await page.locator('.pf-cal-bar i').evaluateAll(all => [...new Set(all.map(i => getComputedStyle(i).backgroundColor))]);
+      const swatches = await page.locator('.pf-cal-legend i').evaluateAll(all => all.map(i => getComputedStyle(i).backgroundColor));
+      assert.deepEqual(fills.filter(f => !swatches.includes(f)), [], 'every bar colour is in the legend');
       // the day beside the month
       const grid = await page.locator('.pf-cal').boundingBox(), detail = await page.locator('#jour').boundingBox();
       assert.ok(detail.x > grid.x + grid.width - 2, 'the day beside the month');
@@ -304,6 +307,7 @@ async function sheet(page) {
         assert.equal(await page.locator('.pf-cal-month-view').isVisible(), true);
         const box = await page.locator(`#coach-m-${today}`).boundingBox();
         assert.ok(box.width >= 44 && box.width <= 60, key + ': a month cell about 50 px ' + box.width);
+        assert.match(await page.locator('.pf-cal-month-view .pf-cal-key').innerText(), /Facile.*Qualité.*Sortie longue.*entouré : prévu, plein : fait.*pas faite.*hors plan.*Indispo/s, 'the grid’s key');
         await noOverflow(page, key + ' month');
         await shot(page, 'month-393');
         await page.evaluate(() => localStorage.removeItem('pf-coach-vue'));
@@ -343,6 +347,10 @@ async function sheet(page) {
       assert.deepEqual(await page.locator('#ressenti [data-feel] span').allInnerTexts(), ['Très facile', 'Facile', 'Bien', 'Dur', 'Très dur']);
       assert.match(await rate.innerText(), /Ton ressenti ajuste les semaines suivantes\./);
       assert.equal(await page.locator('#jour figure[data-viz-key="intervalles"]').count(), 1, 'the laps drawn');
+      assert.match(await page.locator('#jour .pf-viz-laps .pf-viz-read-txt').innerText(), /^6 tours/, 'kilometre laps are « tours »');
+      const refs = await page.locator('#jour .pf-viz-laps svg text').evaluateAll(all => all.map(t => t.getBoundingClientRect().left));
+      const bars = await page.locator('#jour .pf-viz-laps rect.pf-lap').evaluateAll(all => Math.max(...all.map(r => r.getBoundingClientRect().right)));
+      assert.ok(refs.every(x => x >= bars - 1), 'the reference labels beside the bars, never under them');
       const words = (await page.locator('#jour').innerText()).replace(/\s+/g, ' ');
       assert.match(words, /PRÉVU .*FAIT .*Distance .*Allure moyenne .*RESSENTI/i);
       assert.doesNotMatch(words, /Fait autrement|⋯/);
