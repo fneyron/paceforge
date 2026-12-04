@@ -487,6 +487,7 @@ Le plan est en **minutes** (arrondies à 5), jamais en kilomètres.
 | Semaine légère | Une semaine sur quatre à 75 % de la dernière semaine de charge ; la suivante reprend la progression. | (H) chiffre `LIGHT_EVERY`, `LIGHT_FACTOR`. Le principe : une charge élevée et sans variation va avec plus de maladies bénignes (Foster 1998, 25 athlètes) ; « éviter une monotonie excessive » (Meeusen 2013). Aucune étude ne fixe le cycle ni la baisse. |
 | Plafond | 150 min + 70 % du temps de course attendu (l’objectif de la course, sinon l’estimation du simulateur : voir « L’objectif et le temps de course »), entre 3 h et 12 h. Sans course : 1,5 × la base, entre 3 h et 8 h. Jamais sous la base. | (H) chiffre `CEILING`, `CEILING_RANGE`, `FREE_CEILING`. **Aucune étude.** Plus de volume va avec un meilleur temps sur marathon (Doherty 2020 ; Fokkema 2020) ; aucune ne donne un maximum. Ce plafond est un garde-fou : il arrête la hausse, il ne retire jamais rien à la base de l’athlète. |
 | Plancher | Une semaine d’entraînement ne descend pas sous 1 h (hors affûtage). | choix pratique `WEEK_FLOOR` : deux séances de 30 min. |
+| Semaine tenue par sa sortie longue | Quand la sortie longue est à son plafond et qu’une autre sortie dépasserait la limite d’une séance, la semaine demande moins que sa cible : ses footings sont tenus à cette limite et à la durée de la sortie longue (jamais plus longs qu’elle), aucun jour n’est perdu. Un plan à trois jours plafonne ainsi sous le plafond de la course ; la phrase sous les barres le dit (« Plafonné à 8h35 : trois jours de course, sortie longue de 3h30 au plus. »). | choix pratique `week_sessions` (corrigé le 4 déc. 2026 : la semaine perdait son autre sortie, docs/decisions.md). |
 | Facile / dur | Au plus 20 % du temps de la semaine en efforts durs (les répétitions des séances) ; le reste en aisance. | Seiler 2010 (environ 80 % de séances faciles, 20 % dures, chez des athlètes de haut niveau) ; compté **en temps** par Muñoz 2014 `HARD_SHARE` : 30 coureurs amateurs, 10 semaines, un groupe à 77 % du temps en aisance et 20 % au-dessus du second seuil a progressé de 5,0 % sur 10 km (3,6 % pour le groupe « entre les seuils » ; écart non significatif). Une répartition polarisée fait mieux qu’une répartition au seuil (Rosenblat 2019, 3 essais). 20 % est ici un plafond, pas une cible. |
 | Sortie longue | Environ 35 % de la semaine (au moins autant que les autres séances), plafonnée à 55 % du temps de course attendu, ce plafond tenu entre 2 h et 3 h 30 ; sans course : 2 h 30. Course courte, plan fait avec les profils : 1,5 fois le temps de course, jamais sous 1 h (voir « Deux jours par semaine »). Aucune à partir de J-3. | (H) chiffre `LONG_SHARE`, `LONG_RACE_SHARE`, `LONG_CAP_RANGE`, `FREE_LONG_CAP`, `NO_LONG_BEFORE_RACE`. Le principe : plus la plus longue sortie de la préparation est longue, meilleur est le temps sur semi et marathon, sans plus de blessures (Fokkema 2020 ; Doherty 2020). **Aucune étude** ne fixe sa part de la semaine ni son plafond. J-3 : l’affûtage baisse le volume (Bosquet 2007) ; le jour est le nôtre. Sa progression suit « Progression d’une séance ». |
 | Séances de qualité | Une par semaine à partir de deux séances dans la semaine (la course comptant pour une) et de 75 min, jamais à côté d’un autre jour dur (voir « Deux jours par semaine » ; un plan fait avant les profils : à partir de 3 jours disponibles) ; deux à partir de 5 jours et d’une base de 4 h, hors semaine légère et hors affûtage, seulement pour une course « pour performer » ou « Progresser » entraîné (voir « Les profils »). Jamais plus de deux. | Deux au plus : Seiler & Tønnessen 2009 (« environ deux séances par semaine suffisent pour progresser sans stress excessif »). Les seuils (3 jours ; 5 jours et 4 h) sont (H) chiffre `QUALITY_FROM_DAYS`, `TWO_QUALITY` : les essais cités font 2 séances d’intervalles parmi 4 à 5 séances par semaine (Esfarjani 2007 ; Seiler 2013). |
@@ -1232,144 +1233,97 @@ lues à travers le validateur de production. Sans option, il construit les dossi
 
 ## Les écrans
 
-Demandes du propriétaire, 22 novembre 2026 : d’abord « qu’est-ce que je fais aujourd’hui », une action principale par
-séance, le reste discret, les outils repliés ; puis « le centre de l’application doit être un calendrier ». Le
-23 novembre, une maquette touchable : « La maquette est top » — la route vers la course, la semaine en tableau, le
-jour en ticket, les options dans une feuille. Le 26 novembre, après plusieurs tours (« pas user friendly, on ne sait
-pas où cliquer et quoi faire ») : **« Repars de 0 supprime le max de texte et bouton pour la gui si pas utile »**.
-La règle depuis : **un mot reste seulement si l’enlever empêcherait d’agir ou de comprendre ce que le plan a fait** ;
-une commande reste seulement si son action n’existe nulle part ailleurs, et alors un toucher plus loin (« ⋯ ») plutôt
-qu’en vue. Ce qui quitte un écran est dit dans « Comment ça marche », en une phrase. Aucune règle du plan n’a changé.
-Tout ce qui porte un nom accessible le garde : une commande sans texte a son `aria-label`, une valeur nue garde en
-`sr-only` son sens entier.
+Demandes du propriétaire, 22 novembre 2026 : « le centre de l’application doit être un calendrier » ; le 26 novembre :
+« supprime le max de texte et bouton ». Cette réduction est allée trop loin. Le 2 décembre : « je trouve toujours que
+ce n'est pas clair... C'est pas utilisable pour un humain on ne comprend pas ce qu'on doit faire » ; le 4 : « Le
+mieux est d'avoir un calendrier peut être global par mois où on affiche les séances prévues, les effectuées avec un
+graph de la séance dans chaque case », « ou par semaine sinon selon ce qui est le mieux en terme d'ux » (citations
+complètes : docs/decisions.md, 2 et 4 décembre 2026). **La règle depuis : chaque élément dit ce qu’il est et ce
+qu’il faut faire, avec le moins de mots qui le disent encore.** Une icône seule, un nombre sans étiquette ou un mot
+d’état qu’il faut expliquer est un défaut. Aucune règle du plan n’a changé avec les écrans.
 
-**`/coaching`, de haut en bas** (`partials/coaching_main.html`, la partie remplacée à chaque toucher, puis
-`coaching.html` autour).
+**`/coaching`, de haut en bas** (`partials/coaching_main.html`, la partie remplacée sur place à chaque toucher ;
+`services/coaching_screen.py` fait chaque chaîne) :
 
-1. **L’en-tête** : « Coaching » et **un bouton rond** à droite (« Options du plan ») qui ouvre les options (l’athlète
-   seul). Plus de badge « bêta ».
-2. **La route** (`coaching_view.road`, `header`) :
-   - **une ligne** : « J‑54 » en grand, puis « · Trail des Crêtes · 5h00 ». Le temps est celui sur lequel le plan
-     tourne, dit une fois, lien de la page de la course ; d’où il vient (« Objectif », « Estimation », « Environ »)
-     reste dit au lecteur d’écran. Sans course, le mot de l’intention seul : « Progresser », « Garder la forme » ;
-     une course passée : « Course passée » ;
-   - **chaque semaine du plan est une barre**, haute comme le temps qu’elle prévoit, teintée par sa phase, la semaine
-     en cours à l’encre, celle de la course pleine avec un point ; 30 barres au plus (`ROAD_WEEKS`), les premières
-     semaines cèdent la place, jamais la semaine en cours ;
-   - **chaque barre est l’adresse de sa semaine**. Un doigt ou une souris **la balaie** : la barre sous le doigt
-     s’allume et sa semaine (ses dates, son temps prévu, sa phase) s’écrit par-dessus la fin de la ligne, le temps du
-     geste seulement ; **la semaine se charge une fois, au lâcher** (`coaching-calendar.js`). Au clavier : une barre
-     dans l’ordre de tabulation, les flèches, Début et Fin, Entrée. Sans JavaScript ce sont des liens ;
-   - **retirés** : « Semaine 4 sur 12 », les noms des phases sous les barres, la ligne du niveau, la ligne de deux
-     jours voisins. **Reste une seule alerte** : la course perdue (« Trail des Crêtes est derrière toi : dès lundi,
-     le plan continue sans course. »).
-3. **Une carte en haut** (`#debrief`), une à la fois — l’avis d’une sortie, sinon le débrief :
-   - **l’avis d’une sortie qui n’est pas la séance prévue** (voir « Une sortie qui n’est pas la séance prévue »),
-     un groupe titré par **une phrase** — ce qui s’est passé et comment c’est lu : « Hier, 1h35 au lieu du fartlek
-     de 45 min : comptée comme une séance dure. » — et **une seconde, courte, seulement quand le plan a changé
-     quelque chose** : « Jeudi devient une récup. », « La séance de mercredi passe à jeudi. », « Le plan garde une
-     séance dure chaque mercredi. » ; puis les cinq boutons du ressenti (une séance la porte), **un seul lien
-     discret, « Corriger »**, qui déplie sur place les retours qui existent (« C’était une sortie tranquille » ou
-     « C’était une séance dure », « Pas tous les mercredis », « Ce n’est pas cette séance » ou « C’est ma séance
-     de … ») — un `<details>`, sans JavaScript aussi —, et **« × » dans le coin** (44 px, nommé « Fermer »). Après
-     une correction, le focus va au titre de l’avis, qui dit la nouvelle lecture ;
-   - **le débrief** : une ligne, « **Mardi · footing 42 min.** C’était comment ? » (le temps couru), et **cinq
-     boutons ronds numérotés**, un toucher, enregistré sur place. Des mots sous 1 et 5 seulement (« Très facile »,
-     « Très dur ») ; chaque bouton garde son mot pour le lecteur d’écran. Une question à la fois : celle du jour
-     demandé, sinon la plus récente ; les autres gardent leur pastille sur leur jour (« Puis 2 autres à débriefer. »
-     est retiré). Une séance faite est demandée pendant `DEBRIEF_DAYS` = 7 jours (H). Le lien
-     `/coaching?d=2026-11-24#debrief` ouvre la page sur ce jour, la question en haut. `coaching_view.page` donne
-     `waiting` (aucune notification n’est envoyée d’ici).
-4. **La semaine en tableau** :
-   - « Cette semaine » (« Semaine prochaine », « Semaine dernière » ou ses dates) avec ‹ ›, « Aujourd’hui » seulement
-     quand on est ailleurs ; **une ligne**, « 2h27 sur 5h00 · Spécifique », et sa fine barre ;
-   - **le tableau, inchangé** : sept colonnes, chaque séance une tuile haute comme sa durée, de la couleur de son
-     type, teintée et cernée tant qu’elle est prévue, pleine avec une coche une fois faite, en pointillés manquée,
-     grise hors plan, sa durée courte dessus, un mot dessous ; le lecteur d’écran a le nom complet de chaque jour ;
-   - dessous, **au plus une ligne sur un changement automatique** : la plus récente qui concerne la semaine montrée —
-     ce qu’une sortie déclarée dure a changé, sinon un jour plein de l’agenda (« Mardi est plein : séance déplacée à
-     vendredi. »), sinon la semaine allégée et sa raison, sinon la séance fixe la semaine de la course. Les autres
-     restent dites sur le ticket de leur séance. Deux jours durs de suite qu’un déplacement a faits restent dits, en
-     couleur d’avertissement (« Samedi et dimanche : deux jours durs de suite. ») ; « Tu peux courir la séance en
-     footing » est dans « Comment ça marche » ;
-   - « Semaine prochaine · 5h30 » et sa rangée compacte (chaque case un lien, une cible où poser une séance) ;
-   - **retirés** : « Maintiens une séance pour la déplacer » (le geste reste, dit dans « Comment ça marche » ;
-     « Déplacer » reste dans « ⋯ »), « Semaine plus légère, pour assimiler. » (une semaine sur quatre : « Comment ça
-     marche »), les lignes de la semaine suivante.
-5. **Le jour** — aujourd’hui à l’ouverture, même un jour sans séance ; son titre, « Aujourd’hui », sinon
-   « Vendredi 27 » (« Vendredi 27 décembre » au-delà de trois semaines), la date une fois :
-   - **un ticket par séance**, un bloc de sa couleur : le nom, le statut une fois faite ou manquée (« Fait »,
-     « Fait autrement », « Pas faite »), **la durée en très grand** (le temps couru une fois faite, « prévu 45 min »
-     à côté s’il diffère), **l’effort dessiné**, la phrase de structure d’une séance structurée ; texte à 4,5:1 au
-     moins sur sa couleur dans les deux thèmes ;
-   - **la cible en valeurs nues**, dans le grand type tabulaire : « 3:50–4:00 /km », « 171–181 bpm », le plafond du
-     facile « max 5:15 /km », l’allure de course « 4:30 /km ». **Plus de titre « Cible », plus d’étiquettes**
-     (« Allure, sur le plat », « Cardio en fin d’effort », « pendant les efforts »), plus de « D’où viennent ces
-     chiffres ? » : le groupe s’appelle « Cible » (« Cible pendant les efforts ») pour le lecteur d’écran, et chaque
-     valeur garde son sens entier en `sr-only` (« Pas plus vite que, sur le plat : 5 min 15 au km », « Cardio en fin
-     d’effort : 171 à 181 bpm ») ; l’explication est dans « Comment ça marche ». Les efforts courts sans chiffre :
-     rien (la phrase « À la sensation… » reste celle du calendrier synchronisé). Sans aucune donnée : le seul lien
-     « Confirme ta FC max ». La phrase du test de la parole sous le ticket garde sa règle : seulement quand la cible
-     n’a aucun chiffre. Seulement tant que la séance est à faire (ou manquée) ;
-   - sous lui, **l’heure du créneau seule** (« 12 h 00 – 12 h 30 ») : la toucher demande un autre créneau libre
-     (son nom accessible : « 12 h 00 – 12 h 30 : demander un autre créneau ») ; « Journée chargée » quand l’agenda
-     n’a rien trouvé ;
-   - **au plus une ligne sur ce qui a changé pour cette séance** : la forme (« Séance allégée : récupération basse
-     ce matin. La séance prévue passe à vendredi. », lien de Santé ; à la personne qui suit le plan « Séance adaptée
-     ce matin »), sinon une réponse à une sortie (« Récup : lendemain de la séance dure de mardi. »), sinon l’agenda
-     (« Séance déplacée de mardi : journée pleine. » ; à la personne qui suit le plan « Séance déplacée de mardi. »),
-     sinon qui l’a modifiée (« Modifiée par Florent », discret) ; « Alléger aujourd’hui » reste une action, un matin
-     bas, quand le plan ne change pas la séance seul ;
-   - **une action principale, « C’est fait », et un bouton rond « ⋯ »** (nommé « Autres actions ») qui ouvre un petit
-     menu sous eux, sur place, avec tout ce qui existe pour cette séance et cet état : « Pas faite », « Déplacer » ou
-     « Reporter », « Modifier » (et, pour la personne qui suit le plan, « Supprimer la séance » dedans), « Ce n’est
-     pas cette séance », « Annuler », « Changer mon ressenti » (une fois dit), « Ajouter une note » ou « Modifier ma
-     note », « Commenter ». Rien n’est perdu, c’est un toucher plus loin. **Au toucher et au clavier** : il s’ouvre
-     sur Entrée ou Espace, le focus va à sa première action ; Échap le ferme et rend le focus à « ⋯ » ; un toucher
-     ailleurs le ferme ; après une action, le focus revient à « ⋯ ». **Sans JavaScript**, « ⋯ » n’est pas dessiné et
-     les mêmes actions sont une liste sous le ticket (le script de la page ajoute la classe qui les replie). Une
-     séance à venir n’a pas « C’est fait » : « ⋯ » seul ;
-   - **une séance faite** : le statut, ce qui a été couru (l’activité liée et son lien, « 3h17 au lieu de 45 min »,
-     la durée réelle d’une coche à la main), le ressenti tant qu’il n’est pas dit, la note et le commentaire s’il y
-     en a ; le reste dans « ⋯ » ;
-   - la course : son ticket à l’encre, son nom en grand, « Voir le plan de course » ;
-   - une sortie hors plan : « Hors plan · Footing avec Léa » et ses chiffres ; cette semaine, « C’est ma séance de
-     jeudi » ;
-   - **un jour sans séance** : « Repos » (« Rien de prévu » quand une sortie hors plan est là) et **une rangée**,
-     « Demain · Côtes 45 min » (sinon « Samedi 28 · … »), qui ouvre ce jour ; « Prochaine séance » reste dit au
-     lecteur d’écran.
-6. **Les options** : le bouton rond ouvre **une feuille** venue du bas (`coaching-sheet.js`, un `<dialog>` modal) :
-   le titre, **« Adapter à ma forme »** en interrupteur seul (sa phrase, ce qu’il lit — VFC, sommeil, FC de repos — et
-   que la personne qui suit le plan ne voit jamais pourquoi sont dans « Comment ça marche »), **six tuiles à leur
-   seul titre** — « Ma séance fixe », « Dans mon calendrier », « Mon agenda », « Partager mon plan », « Suivre un
-   plan », « Comment ça marche » —, « Refaire le plan » et, petit et rouge, « Arrêter le coaching ». Une tuile ouvre
-   son outil dans la feuille, « ‹ Options » revient aux tuiles. Le focus reste dans la feuille (Tab tourne), Échap et
-   un toucher sur le fond la ferment et rendent le focus au bouton rond ; la page derrière ne défile pas.
-   - **Dans chaque outil, une phrase courte au plus au-dessus des commandes**, et toutes les phrases qui disent ce
-     qui est lu ou partagé : « Ma séance fixe » (« Une séance qui revient chaque semaine », ou la séance réglée ;
-     l’alerte quand elle touche la sortie longue ; « Lu sur tes mercredis. » sous la durée proposée) ; « Dans mon
-     calendrier » (trois boutons d’un toucher, « Copier l’adresse », « Régénérer le lien » ; aucune adresse
-     affichée) ; « Mon agenda » (« Des séances hors réunions et rendez-vous », les boutons de connexion, **« PaceForge
-     lit seulement quand tu es occupé. Jamais les titres. »**, la ligne iCloud, les sources, « Actualiser », « Quand
-     peux-tu courir ? ») ; « Partager mon plan » (**« La personne à qui tu donnes le code voit ton plan et peut
-     l’ajuster ; jamais tes données de santé. »**, le code, « Valable 7 jours, une seule fois. ») ; « Comment ça
-     marche » complet.
-   - **Un formulaire d’un outil revient dans la feuille**, ouverte sur cet outil (`/coaching?outil=agenda#…`, etc.).
-   - **Sans JavaScript**, les options sont une section à la fin de la page ; le bouton rond et chaque adresse
-     `?outil=…#…` y mènent.
-7. **L’écran de départ** (`coaching_onboarding.html`) : « Coaching », les trois intentions à leur seul mot et leur
-   icône (ce que chacune fait est dans « Comment ça marche »), la course, la première semaine dessinée, les jours
-   (la ligne sous eux ne parle que quand il en manque ou en trop), « J’ai déjà une séance chaque semaine », ne restent
-   que les lignes sur ce que les réponses entraînent et qu’on peut vouloir changer (la séance fixe contre la sortie
-   longue, deux jours voisins, une course trop proche pour la sortie longue), la note d’un jour resté libre, la
-   légende, la sortie longue, le volume, « Créer mon plan », la première séance. **Retirés** : « Ton plan est prêt.
-   Ajuste-le si tu veux. », la phrase de chaque intention, la ligne du niveau, « pour finir » / « pour performer »,
-   les deux phrases de deux jours par semaine, « … est ta séance de qualité de la semaine », « Calculé sur tes 4
-   dernières semaines de course. », « Touche un jour pour l’ajouter ou l’enlever. », « Sans fichier GPX : un nom, une
-   date, une distance ». « Refaire le plan » garde « Tes séances faites restent. ».
+1. **L’en-tête** : une ligne, « J‑54 · Trail des Crêtes · 5h00 » (le temps est le lien de la page de course ; sans
+   course, le mot de l’intention), et « Options » (un bouton qui dit son nom).
+2. **Le plan d’un coup d’œil** : une barre par semaine, haute comme son temps prévu, colorée par sa phase ; la
+   semaine en cours entourée et marquée « cette semaine » ; la plus haute et la semaine en cours portent leurs heures.
+   **Juste dessous, la légende des phases présentes**, chacune avec sa couleur et ses dates (« Base 9 nov. – 29 nov. »,
+   « Spécifique », « Affûtage », « Course 26 janv. »). Toucher une barre ouvre sa semaine (et son mois). Puis **une
+   phrase tirée du plan** sur son volume (`coaching_screen.volume_line`) : « De 3h00 à 8h15 par semaine ; une semaine
+   plus légère sur quatre. », et — quand il cesse de monter avant l’affûtage — sa vraie raison : « Plafonné à 11h25 :
+   le plafond pour une course de 12h49. », ou, quand ce sont les jours et la sortie longue qui tiennent la semaine,
+   « Plafonné à 8h35 : trois jours de course, sortie longue de 3h30 au plus. » (une règle qui fait son travail : dite,
+   pas changée).
+3. **Le calendrier, en semaine ou en mois.** Les deux vues sont dans la page ; la feuille de style en montre une : le
+   **mois à partir de 900 px**, la **semaine en dessous** (un mois en cases de 50 px ne porte pas un graphique lisible
+   sur un téléphone). « Semaine | Mois », en vue sur toutes les largeurs, change de vue sur place et **retient le choix
+   sur l’appareil** (`localStorage`, lu avant le dessin de la page ; sans lui, la vue de l’écran ; sans JavaScript, les
+   deux sont des liens `?vue=semaine|mois`).
+   - **La semaine** : sur un téléphone, sept rangées pleine largeur — la date, la séance en un mot et sa durée, son
+     graphique à une largeur lisible, « pas faite », « prévu 55′ » quand le fait diffère, « Indispo », « Hors plan » ;
+     ‹ › et un balayage changent de semaine. Sur un écran large, sept colonnes avec la carte entière de chaque séance :
+     ses blocs et leurs cibles se lisent sans l’ouvrir.
+   - **Le mois** : lundi → dimanche, une rangée par semaine, aujourd’hui marqué, les jours hors du plan en retrait. Sur
+     un écran large, chaque case montre la séance (son mot, sa durée, son graphique) ; sur un téléphone, une grille
+     compacte (la date, une marque colorée par séance avec sa durée) qui sert à sauter à un jour.
+   - **La ligne de chaque semaine** (à gauche de sa rangée sur un écran large, au-dessus sur un téléphone, en tête de
+     la vue semaine) : « Spécifique · 3h59 / 8h15 » (fait / prévu) avec une fine barre de progression, et au plus
+     **une phrase** quand le plan a changé la semaine tout seul (« Semaine allégée : plusieurs séances manquées la
+     semaine dernière. », « Mardi est plein : séance déplacée à vendredi. », « Dimanche indispo : séance déplacée à
+     vendredi. »), ou deux jours durs de suite qu’un déplacement a faits.
+   - **Chaque jour** dit son état en mots, la couleur ne fait que le répéter : une séance **prévue** est entourée (son
+     mot — « Footing », « Seuil », « Côtes », « Longue », « Séance fixe » —, sa durée, le dessin de sa structure :
+     échauffement, efforts, récupérations, retour au calme) ; **faite**, elle est pleine, avec la durée courue, le
+     dessin de la sortie réelle (ses tours, `activity_laps` : aucun flux n’est lu ; un bloc uni sans tours) et
+     « prévu 55′ » à côté quand elle diffère ; **pas faite** est en pointillés et le dit ; une séance **déplacée**
+     laisse sur son jour « Footing → ven. 11 » ; un jour **indisponible** est hachuré, « Indispo » (une séance qu’aucun
+     autre jour n’a prise y dit « à déplacer ») ; une sortie **hors plan** est faite, « Hors plan ». Le lecteur
+     d’écran entend chaque case en une phrase : « mercredi 2 décembre, séance fixe faite, 1 heure 03, prévu 1 heure
+     35 ». Au clavier : un seul jour dans l’ordre de tabulation, les flèches se déplacent (une rangée = une semaine
+     dans le mois), Début / Fin, Entrée ouvre le jour.
+   - Il n’y a plus de rangée « semaine prochaine » ni de carte en haut de page : le calendrier montre la suite en
+     place.
+4. **Le jour choisi** (`#jour` : à côté du mois sur un écran large, sous le calendrier sinon, et sur la page même
+   sans JavaScript), en blocs titrés :
+   - **« Prévu »** : la séance en petit tableau, une ligne par bloc avec ses cibles concrètes, chaque nombre étiqueté
+     (`coaching_screen.plan_lines`) : « Échauffement · 15 min · pas plus vite que 5:40 /km · 112–148 bpm »,
+     « 6 × 3 min · 4:05–4:15 /km · 171–181 bpm en fin d’effort », « Récup · 2 min · trot », « Retour au calme ·
+     12 min ». Les allures viennent de la vitesse critique (« L’intensité »), jamais en côte (« en côte, à l’effort ») ;
+     le cardio de la FC max, à l’athlète seul ; la sensation seulement quand aucun nombre n’existe. Puis « Total
+     45 min » et « Distance prévue ≈ 8,3 km » (le temps aux allures visées, quand chaque bloc en a une). La séance fixe
+     dit que son contenu est celui de l’athlète, à sa durée habituelle. Le créneau de l’agenda et « Autre créneau ».
+   - **« Fait »** : la sortie réelle — distance, temps, allure moyenne, cardio moyen (l’athlète seul), dénivelé (et le
+     dénivelé visé) —, le graphique de ses tours (celui de la page de l’activité), le lien de l’activité ; puis la
+     comparaison en **une phrase** (« 19 min de moins que prévu. », « Durée prévue tenue. ») et ce que le plan a
+     changé tout seul à cause d’elle (« Le plan l’a comptée comme une séance dure. », « Mercredi devient une récup. »,
+     « Ton fartlek passe à vendredi. »). Le titre dit « Fait · 1h03 (prévu 1h35) » : « Fait autrement » n’existe plus.
+   - **« Ressenti »** : l’échelle 1 à 5 avec **ses cinq mots en vue** (Très facile, Facile, Bien, Dur, Très dur) et
+     « Ton ressenti ajuste les semaines suivantes. ». Il vit sur la séance faite.
+   - **Les actions, en mots**, seulement celles qui s’appliquent, la principale en bouton plein : « C’est fait »,
+     « Pas faite », « Déplacer » (« Reporter » pour une séance manquée), « Modifier », « Ce n’est pas cette séance »
+     (une sortie liée), « Ajouter une note », « Corriger : c’était une séance dure » (la lecture d’une sortie), « Pas
+     tous les mercredis » (la séance fixe posée par l’habitude), « C’est ma séance de mardi » (une sortie hors plan).
+   - **« Je ne suis pas disponible ce jour »** (et « Finalement, je suis disponible ») sur chaque jour à venir : la date
+     est gardée avec le plan (`coaching_plans.fixed`, sous « off », à côté des jours refusés à la séance fixe —
+     `coaching.set_off`) et le plan déplace la séance de ce jour **par le chemin d’un jour plein de l’agenda**
+     (`coaching_slots.place` : un autre jour libre de la même semaine, jamais deux jours durs de suite, seulement une
+     séance générée que personne n’a touchée ; sans agenda, `coaching_agenda.avoid` ; avec, la date rejoint ses jours
+     « absent »). La case dit où la séance est allée. Le jour même, « Déplacer » à la main.
 
-Sur un écran large (900 px et plus), la route et la carte en travers, puis le tableau et le ticket côte à côte ; la
-feuille est un panneau centré.
+**L’adresse d’une notification.** `/coaching?jour=AAAA-MM-JJ#ressenti` ouvre ce jour, sa semaine et son mois ;
+`#ressenti` est posé sur le ressenti de la séance faite de ce jour (sinon sur le jour lui-même). `?d=` est la même
+adresse, gardée pour les liens d’avant ; `?w=` une semaine, `?m=AAAA-MM` un mois, `?vue=semaine|mois` la vue.
+
+**Les options** (le bouton « Options » : une feuille avec JavaScript, la fin de la page sans) : une courte liste où
+chaque ligne a son titre **et une phrase qui dit ce qu’elle fait**, avec son icône — « Adapter à ma forme — Allège la
+séance du jour quand ta récupération est basse. » (l’interrupteur), « Mes jours de course — Les jours où tu peux
+courir, ta sortie longue. » (l’écran de départ, les séances faites restent), « Ma séance fixe — Une séance qui
+revient chaque semaine (club, groupe). », « Éviter mes rendez-vous — Le plan place tes séances hors de ton agenda. »
+(ex « Mon agenda »), « Envoyer mes séances dans mon calendrier — Apple, Google ou Outlook. » (ex « Dans mon
+calendrier »), « Partager mon plan », « Suivre un plan », « Comment ça marche » ; puis « Refaire le plan » et
+« Arrêter le coaching ».
 
 **Les mots.** La fonction et son onglet s’appellent « Coaching » ; l’onglet « Courses » garde son nom. **À
 l’intérieur, les écrans ne disent jamais « coach »** (propriétaire, 22 novembre 2026 : « décide ce qui est le
@@ -1384,57 +1338,23 @@ les routes et les tables gardent « coach » pour le rôle : la personne qui sui
 | « La personne qui suit ton plan ne voit jamais pourquoi. » (l’option « forme ») | L’athlète |
 | « la personne avec qui tu partages ton plan » : le rôle, dit en toutes lettres | La politique de confidentialité |
 
-- **« Déplacer »**, la chose la plus simple de la page : on ouvre le jour, « ⋯ » › « Déplacer », puis le jour voulu.
-  Une séance encore à faire va sur **n’importe quel jour à partir d’aujourd’hui** — pas seulement les jours donnés à
-  la création du plan, cette semaine, la suivante ou plus loin (les flèches restent actives pendant qu’on choisit) —
-  et y reste **épinglée** : une régénération ne la réécrit plus. Une séance manquée plus tôt cette semaine se
-  « Reporte » de même (elle redevient prévue). Un jour passé de cette semaine qui porte une sortie hors plan est
-  accepté aussi : la lecture suivante lie la sortie à la séance. Un jour qui porte déjà une séance prévue l’échange.
-  **Deux jours durs de suite ne sont jamais refusés** : pendant le choix, un point marque les jours voisins d’une
-  autre séance dure (« Un point marque un jour voisin d’une autre séance dure. »), puis la semaine le dit (« Samedi et dimanche : deux jours
-  durs de suite. »). Le générateur, lui, n’en fait toujours jamais (« Jours durs » ci-dessus). Tout se fait au
-  clavier : les jours du tableau et de la rangée suivante deviennent des boutons, la consigne prend le focus. La
-  course ne se déplace pas.
-- **À la main, le même déplacement** (`static/js/coaching-calendar.js`, chargé par la page Coaching seule ; ses
-  seuils sont des choix pratiques, des gestes et non des règles d’entraînement) :
-  - **un doigt maintenu 250 ms** sur un jour (sans bouger de plus de 8 px : avant, c’est le défilement de la page ou un
-    balayage) soulève sa tuile, au tableau comme dans la rangée suivante ; **une souris** la soulève après 5 px. **La
-    tuile elle-même se soulève** — un peu plus grande, penchée, avec une ombre — et suit le doigt **au-dessus de
-    lui** ; sa place garde une copie pâle ; les cases qui la prennent sont entourées en pointillés, les autres
-    pâlissent, un jour voisin d’une autre séance dure prend la couleur et le point de l’avertissement ; le jour sous
-    le doigt se remplit. (La maquette échangeait deux séances posées l’une sur l’autre : ici les listes du serveur
-    décident, comme avant.)
-  - **lâchée sur un jour qui la prend**, elle y est montrée aussitôt et part par la même adresse que le bouton
-    (`POST …/sessions/<id>/move`, `to`, avec la semaine affichée) : la réponse redessine la page et ouvre son
-    nouveau jour (le tableau suit le jour dans sa semaine), où la tuile rebondit un instant ; c’est le serveur qui décide et qui dit l’avertissement ensuite. Une réponse qui
-    n’arrive pas la remet à sa place (le message habituel : « Impossible de charger. Réessaie. »). Lâchée ailleurs,
-    ou Échap : elle revient, rien n’est envoyé. Un doigt maintenu puis relâché sans bouger reste un toucher : le jour
-    s’ouvre ;
-  - **le serveur dit tout** : chaque tuile déplaçable porte les jours affichés qui le prennent et ceux qui
-    avertissent (`coaching_view.drops`, les réponses mêmes du mode « Déplacer », `drop`) ; le script ne fait que les
-    lire. Seules les séances que « Déplacer » prend se soulèvent ; rien pendant que « Déplacer » a fait des jours des
-    cibles ;
-  - **une sortie hors plan** de cette semaine (la tuile grise) se pose sur une séance de sa semaine : c’est « C’est ma
-    séance de … », à la main — cette séance va au jour de la sortie, que la lecture suivante lui lie ;
-  - **la personne qui suit le plan** a les droits de son bouton « Déplacer » : les mêmes séances ; jamais la sortie
-    hors plan (le bouton « C’est ma séance de … » est à l’athlète) ;
-  - **un balayage horizontal** (48 px au moins, deux fois plus large que haut, en moins de 0,8 s, pas à moins de
-    24 px d’un bord de l’écran, gardés aux gestes du système) suit le lien ‹ ou › ; les semaines glissent de côté
-    (moins de 300 ms, rien quand le système demande moins d’animations) ;
-  - **le défilement reste celui de la page** : rien n’est retenu tant qu’une séance n’est pas soulevée ; seul le
-    jour soulevé coupe les gestes du navigateur. Pas de menu du lien ni de sélection sur un jour (iOS : un appui
-    long est le geste). Vérifié dans Chromium (vrais événements tactiles), pas sur un iPhone.
-- Chaque toucher remplace la partie du milieu sur place (htmx), sans recharger la page ; le focus reste sur
-  l’élément touché. Sans JavaScript, les mêmes liens et formulaires renvoient à la page.
-- `/coaching/athletes` (« Plans suivis ») : la liste du coach (la barre de la semaine, les dernières séances avec statut et ressenti) et
-  le champ du code. `/coaching/athletes/<id>` : **la même mise en page**, au prénom de l’athlète — la route (le
-  temps visé sans le lien de la page de course), le tableau, le ticket et son « ⋯ » — sans débrief ni
-  pastille (le ressenti est à l’athlète), sans bouton rond ni feuille, avec ce qu’un coach peut faire : il ajoute, déplace, modifie, supprime des séances
-  (épinglées, origine « coach ») et écrit un commentaire (« Commenter »). Il ne coche jamais une séance et n’a pas
-  les options. Il voit le plan, les statuts, le ressenti (la même échelle, en lecture), les notes et le résumé de
-  l’activité liée, et une sortie hors plan sur son jour (son résumé seul) ; **jamais les données de Santé**, ni le
-  détail d’une activité, ni les heures occupées de l’agenda ou son adresse. Une séance allégée par la forme
-  lui dit « Séance adaptée ce matin », sans la cause.
+- **« Déplacer »** : depuis le jour, « Déplacer », puis le jour voulu — les jours du calendrier deviennent les boutons
+  d’un formulaire (le clavier et le lecteur d’écran les prennent). Une séance encore à faire va sur **n’importe quel
+  jour à partir d’aujourd’hui** et y reste **épinglée** ; une séance manquée plus tôt cette semaine se « Reporte » ; un
+  jour passé de cette semaine qui porte une sortie hors plan est accepté aussi. **Deux jours durs de suite ne sont
+  jamais refusés** : les jours concernés disent « 2 jours durs » pendant le choix, puis la semaine le dit. Le nouveau
+  jour de la séance s’ouvre ensuite.
+- **À la main** (`static/js/coaching-calendar.js` ; ses seuils sont des gestes, pas des règles d’entraînement) : une
+  souris soulève une séance après 5 px, un doigt après 250 ms sans bouger ; les jours qui la prennent sont entourés,
+  celui sous le pointeur se teinte ; lâchée, elle part par la même adresse que « Déplacer ». Le serveur dit tout
+  (`coaching_view.drops`). Une sortie hors plan posée sur une séance de sa semaine : « C’est ma séance de … ».
+- Chaque toucher remplace la partie du milieu sur place (htmx) ; sans JavaScript, les mêmes liens et formulaires
+  renvoient à la page, sur `#jour`.
+- `/coaching/athletes` (« Plans suivis ») : la liste et le champ du code. `/coaching/athletes/<id>` : **le même
+  calendrier**, en lecture, au prénom de l’athlète, avec ce que la personne qui suit peut faire (ajouter, déplacer,
+  modifier, supprimer une séance ; « Commenter »). **Jamais** les données de Santé, les cibles de cardio, le cardio
+  moyen ni le cardio des tours, les jours indisponibles et les raisons de l’agenda, les boutons du ressenti (il le lit),
+  ni la lecture d’une sortie et ses corrections. Une séance allégée par la forme lui dit « Séance adaptée ce matin ».
 - Le lien : l’athlète touche « Partager mon plan » → un code de 8 caractères affiché une fois, valable 7 jours et
   une seule fois, stocké par son empreinte → le coach le saisit. L’athlète retire l’accès, le coach arrête de
   suivre : immédiat dans les deux sens. « Arrêter le coaching » supprime le plan, ses séances, les liens et les codes.

@@ -331,6 +331,8 @@ async function sheet(page) {
       assert.match(table, /bpm/);
       assert.match(table, /Retour au calme/);
       assert.match(await page.locator('#jour .pf-cal-total').innerText(), /Total \d/);
+      const noBar = () => page.addStyleTag({ content: '.pf-tabbar, .pf-top { visibility: hidden !important; }' });
+      await noBar();
       await page.locator('#jour').screenshot({ path: `${out}/detail-planned-393.png` });
       // the address a notification opens: the day, its rating in view
       await page.goto(`${athlete}/coaching?jour=${monday}#ressenti`, { waitUntil: 'networkidle' });
@@ -344,7 +346,7 @@ async function sheet(page) {
       const words = (await page.locator('#jour').innerText()).replace(/\s+/g, ' ');
       assert.match(words, /PRÉVU .*FAIT .*Distance .*Allure moyenne .*RESSENTI/i);
       assert.doesNotMatch(words, /Fait autrement|⋯/);
-      await page.evaluate(() => scrollTo(0, 0));
+      await noBar();
       await page.locator('#jour').screenshot({ path: `${out}/detail-done-393.png` });
       // the rating, by touch: saved, shown chosen
       await swap(page, () => page.locator('#ressenti [data-feel]').nth(2).click());
