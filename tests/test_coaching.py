@@ -388,11 +388,11 @@ async def test_an_activity_marks_its_session_done_and_another_is_out_of_the_plan
     assert rows[today_row.id].activity_id is not None and not rows[today_row.id].manual
     assert rows[yesterday.id].status == "missed" and rows[before.id].status == "missed", "a ride is not a run"
     assert "Footing du jour" in page and f'href="/activity/{rows[today_row.id].activity_id}"' in page
-    assert "Hors plan · Retour à pied" in page
-    # the run arrived and its ressenti is not said yet: the calendar asks first (a second, short run the same day is
-    # not asked about: the day had its session)
-    assert f"<b>Aujourd’hui · footing {viz.hm(today_row.minutes + 4)}.</b> C’était comment" in page, "the time run"
-    assert page.count('id="coach-ask-') == 5
+    assert "Sortie hors plan" in page and "« Retour à pied »" in page
+    # the run arrived and its ressenti is not said yet: today's « Fait » and its five labelled levels (a second,
+    # short run the same day is not rated: the day had its session)
+    assert f"Fait · {viz.hm(today_row.minutes + 4)}" in page, "the time run"
+    assert page.count(f'id="coach-r-{today_row.id}-') == 5 and 'id="ressenti"' in page
     state = await co.sync(db_session, plan, athlete)
     done = co.done_by_week(state.runs, state.rows)
     assert sum(done.values()) == today_row.minutes + 4 + 15 + 33, "every run counts in the week's done time"
@@ -505,7 +505,7 @@ async def test_fait_pas_faite_and_the_ressenti_are_saved_on_the_tap(client, peop
     row = await _past_session(db_session, plan, same_today - timedelta(days=1), minutes=45)
     future = next(r for r in await _rows(db_session, athlete) if r.day > same_today)
     r = await client.post(f"/coaching/sessions/{row.id}/status", data={"value": "done"}, headers=HTMX)
-    assert r.status_code == 200 and "</b> C’était comment" in r.text and 'id="coach-main"' in r.text
+    assert r.status_code == 200 and f'id="coach-r-{row.id}-1"' in r.text and 'id="coach-main"' in r.text
     await db_session.refresh(row)
     assert (row.status, row.manual, row.done_minutes) == ("done", True, 45)
     r = await client.post(f"/coaching/sessions/{row.id}/status", data={"value": "done", "minutes": "52"}, headers=HTMX)
@@ -531,7 +531,7 @@ async def test_fait_pas_faite_and_the_ressenti_are_saved_on_the_tap(client, peop
     assert "à venir" in r.text and (await db_session.get(CoachingSession, future.id)).status == "planned"
     # without JavaScript the same form comes back to the page
     r = await client.post(f"/coaching/sessions/{row.id}/status", data={"value": "done"})
-    assert r.status_code == 303 and r.headers["location"] == f"/coaching?d={row.day.isoformat()}"
+    assert r.status_code == 303 and r.headers["location"] == f"/coaching?jour={row.day.isoformat()}#jour"
     # nobody else's session
     other = await _plan(client, db_session, people.coach)
     theirs = (await _rows(db_session, people.coach))[0]
@@ -568,7 +568,7 @@ async def test_the_ressenti_lightens_the_next_week_and_says_why(client, people, 
     assert abs(sum(r.minutes for r in light) - was * 0.8) <= 5
     page = (await client.get(f"/coaching/calendar?w={nxt}", headers=HTMX)).text
     assert "Semaine allégée : tes séances faciles t’ont paru dures." in page
-    assert page.count("Semaine allégée") == 1, "one short line"
+    assert page.split('data-view="mois"')[0].count("Semaine allégée") == 1, "one short line (the week's view)"
     # the ressenti changed back: the planned progression is back
     await client.post(f"/coaching/sessions/{row.id}/ressenti", data={"value": "3"}, headers=HTMX)
     await db_session.refresh(plan)
@@ -663,7 +663,7 @@ async def test_the_coach_sees_the_plan_and_edits_it_never_more(client, people, b
     assert "Stella" in listing and "Footing" in listing and ">Dur<" in listing and f'href="{base}"' in listing
     page = (await client.get(f"{base}?d={past.day}")).text
     assert "<h1" in page and "Stella" in page and "Footing du matin" in page and "Jambes lourdes" in page
-    assert "Ressenti : Dur" in page and "/activity/" not in page, "the activity's summary, never its page"
+    assert ">4 · Dur<" in page and "/activity/" not in page, "the activity's summary, never its page"
     assert not re.search(r"VFC|Sommeil|sommeil|FC de nuit|/sante\?|Poids", page.split('id="main-content"')[1].split("pf-tabbar")[0])
     assert "Arrêter le coaching" not in page and "Ajouter à mon calendrier" not in page
     # the coach comments, adds, edits, moves, removes: pinned, origin coach
@@ -673,7 +673,7 @@ async def test_the_coach_sees_the_plan_and_edits_it_never_more(client, people, b
     target = same_today + timedelta(days=2)
     r = await client.post(f"{base}/sessions", data={"day": target.isoformat(), "kind": "seance", "minutes": "55"},
                           headers=HTMX)
-    assert r.status_code == 200 and "3 × 8 min soutenu, récup 2 min" in r.text
+    assert r.status_code == 200 and '<th scope="row">3 × 8\u00a0min</th>' in r.text and ">Récup</th>" in r.text
     added = next(r for r in await _rows(db_session, athlete) if r.origin == "coach")
     assert (added.day, added.kind, added.minutes, added.pinned, added.auto_day) == (target, "seance", 55, True, None)
     generated = next(r for r in await _rows(db_session, athlete) if r.origin == "auto" and r.day > same_today)
@@ -923,13 +923,13 @@ async def test_the_page_prints_each_number_once_and_explains_in_one_fold(client,
     nxt = next(r for r in await _rows(db_session, athlete) if r.day > same_today and r.kind in (cp.QUALITY, cp.HILLS))
     page = (await _as(client, athlete).get(f"/coaching?d={nxt.day}")).text
     main = page[page.index('id="coach-main"'):page.index('<section id="coach-options"')]
-    assert main.count(cp.describe(nxt.kind, nxt.structure)) == 1
-    assert 'class="pf-effort"' in main and 'role="img"' in main
-    assert re.search(r"Efforts (soutenus|vifs)", main)
+    detail = main.split('id="jour"')[1]
+    assert "<h4 class=\"pf-cal-bh\">Prévu</h4>" in detail and "Échauffement" in detail and "Retour au calme" in detail
+    assert re.search(r"<th scope=\"row\">\d+ × \d+\u00a0min</th>", detail), "the repetitions, labelled"
+    assert "Total " in detail
     summary = cv.week_summary(await co.sync(db_session, plan, athlete), cp.monday_of(nxt.day), {})
-    assert main.count(f">{summary['line']}<") == 1, "the week's time, under its title only"
-    assert "pf-viz" not in main and 'id="coach-plan"' not in main, "no chart: the road says the weeks"
-    assert page.count(">Comment ça marche<") == 2, "a tile of the options, and its tool's title"
+    assert f"{viz.hm(summary['planned'])} prévues" in main, "the week's planned time on its line"
+    assert page.count("<b>Comment ça marche</b>") == 1 and ">Comment ça marche</h3>" in page, "its line, its tool"
     assert "10 %" in page.split('id="coach-tool-how"')[1]
     assert not re.search(r"Bosquet|Mujika|Seiler|\(H\)", page), "sources and (H) stay in the docs and the code"
     # a heart-rate range once a maximum is known (the app's zones), none without
@@ -937,8 +937,8 @@ async def test_the_page_prints_each_number_once_and_explains_in_one_fold(client,
     assert "112–148" in (await client.get(f"/coaching?d={easy.day}")).text
     athlete.max_heart_rate = None
     assert "bpm" not in (await client.get(f"/coaching?d={easy.day}")).text
-    # the address of the « Mois » view of before: answered with the week board of its day
+    # the address of the « Mois » view of before (v=mois): answered with the calendar of its day
     month = (await client.get(f"/coaching/calendar?d={easy.day}&v=mois", headers=HTMX)).text
-    assert f'id="coach-day-{easy.day}"' in month and "is-month" not in month and ">Mois<" not in month
+    assert f'id="coach-m-{easy.day}"' in month and f'id="coach-w-{easy.day}"' in month
     assert (await client.get("/coaching/calendar?d=nonsense", headers=HTMX)).status_code == 200
     assert (await client.get("/coaching/calendar?d=2026-11-21")).status_code == 303, "a partial opened by itself"

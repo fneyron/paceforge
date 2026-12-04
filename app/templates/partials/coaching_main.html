@@ -81,7 +81,7 @@
         <h2 class="pf-coach-goal" id="coach-road-h"><b class="pf-coach-lead">{{ head.lead }}</b>{% if head.race %} · <span class="pf-coach-race">{{ head.race }}</span>{% endif %}{% if head.time %} · {% if head.time.href %}<a class="pf-coach-goal-time" href="{{ head.time.href }}"><span class="sr-only">{{ head.time.word }} </span>{{ head.time.label }}</a>{% else %}<span class="pf-coach-goal-time"><span class="sr-only">{{ head.time.word }} </span>{{ head.time.label }}</span>{% endif %}{% endif %}</h2>
         {% if p.strip %}{% set s = p.strip %}
         <nav class="pf-cal-strip" id="coach-road" aria-label="{{ s.aria }}">
-            {% for b in s.bars %}<a class="pf-cal-bar is-{{ b.cls }}{{ ' is-current' if b.current }}{{ ' is-shown' if b.shown }}" style="--h: {{ b.h }}" href="{{ base }}?w={{ b.monday }}{{ vq }}" hx-get="{{ base }}/calendar?w={{ b.monday }}{{ vq }}" {{ swap|safe }} id="coach-w-{{ b.monday }}" aria-label="{{ b.aria }}"{% if b.current %} aria-current="date"{% endif %}>{% if b.label %}<span class="pf-cal-barlabel" aria-hidden="true">{{ b.label }}</span>{% endif %}<i></i>{% if b.current %}<span class="pf-cal-now" aria-hidden="true">cette semaine</span>{% endif %}</a>{% endfor %}
+            {% for b in s.bars %}<a class="pf-cal-bar is-{{ b.cls }}{{ ' is-current' if b.current }}{{ ' is-shown' if b.shown }}" style="--h: {{ b.h }}" href="{{ base }}?w={{ b.monday }}{{ vq }}" hx-get="{{ base }}/calendar?w={{ b.monday }}{{ vq }}" {{ swap|safe }} id="coach-bar-{{ b.monday }}" aria-label="{{ b.aria }}"{% if b.current %} aria-current="date"{% endif %}>{% if b.label %}<span class="pf-cal-barlabel" aria-hidden="true">{{ b.label }}</span>{% endif %}<i></i>{% if b.current %}<span class="pf-cal-now" aria-hidden="true">cette semaine</span>{% endif %}</a>{% endfor %}
         </nav>
         {% if s.legend %}<ul class="pf-cal-legend" aria-label="Les phases du plan">{% for l in s.legend %}<li class="is-{{ l.cls }}"><i aria-hidden="true"></i><b>{{ l.word }}</b> <span>{{ l.span }}</span></li>{% endfor %}</ul>{% endif %}
         {% if s.sentence %}<p class="pf-cal-sentence">{{ s.sentence }}</p>{% endif %}
@@ -174,7 +174,8 @@
                 <form class="pf-cal-slot" method="post" action="{{ base }}/sessions/{{ s.id }}/slot" hx-post="{{ base }}/sessions/{{ s.id }}/slot" {{ swap|safe }}>{{ keep() }}<span>Créneau {{ s.slot }}</span> <button type="submit" id="coach-slot-{{ s.id }}" class="pf-cal-linkbtn">Autre créneau</button></form>
                 {% elif s.slot %}<p class="pf-cal-slot"><span>Créneau {{ s.slot }}</span></p>
                 {% elif s.full %}<p class="pf-cal-slot"><span>Journée chargée : aucun autre jour libre cette semaine.</span></p>{% endif %}
-                {% if s.form and s.form.href %}<p class="pf-cal-change"><a href="{{ s.form.href }}">{{ s.form.text }}</a>{% if s.form.moved %} {{ s.form.moved }}{% endif %}</p>
+                {% if s.form and not s.form.href %}<p class="pf-cal-change">{{ s.form.text }}</p>{% endif %}
+                {% if s.form and s.form.href %}<p class="pf-cal-change"><a href="{{ s.form.href }}">{{ s.form.text }}</a>.{% if s.form.moved %} {{ s.form.moved }}{% endif %}</p>
                 {% if coros and coros.nights and not scope.coach and not coros_said.done %}{% set coros_said.done = true %}{{ coros_src.line() }}{{ coros_src.fitness_only() }}{% endif %}{% endif %}
                 {% if s.suggest and not p.moving %}
                 <form class="pf-coach-suggest" method="post" action="{{ base }}/sessions/{{ s.id }}/lighten" hx-post="{{ base }}/sessions/{{ s.id }}/lighten" {{ swap|safe }}>
