@@ -21,6 +21,11 @@
 {% set dmode = 'primary' if (compare_activity_id is defined and compare_activity_id) else (debrief_mode if debrief_mode is defined else none) %}
 {% set deb_primary = dmode == 'primary' and saved_route_id %}
 {% set est_hm = '%dh%02d'|format(est_s // 3600, (est_s % 3600) // 60) %}
+{# « Revenir aux estimations » (simulator.reset_route_to_estimates): shown only when he set something in place of an
+   estimate; beside the hero when it shows his objective or where his pinned times lead, always in the « ••• » menu #}
+{% set own = own_values if own_values is defined and own_values else [] %}
+{% set hero_own = 'objective' in own or 'pins' in own %}
+{% set reset_url = '/api/simulator/routes/%s/reset'|format(saved_route_id) if saved_route_id else '' %}
 <div id="simulator-root" class="pf-plan" data-est-s="{{ est_s }}" data-objective-set="{{ '1' if has_obj else '' }}" data-sport="{{ saved_sport_type if saved_sport_type is defined and saved_sport_type else 'trail' }}" data-route-id="{{ saved_route_id if saved_route_id else '' }}" data-asset-v="{{ request.app.state.build_id if request is defined and request else 0 }}">
 
     {# ── title: name, then date · start · km · D+ as plain text (edited in « Nom, date et départ ») ── #}
@@ -50,6 +55,7 @@
                 <button type="button" data-sim="openRaceSheet">{{ ic.icon('calendar') }}Nom, date et départ</button>
                 {% if saved_route_id %}
                 <button type="button" data-sim="openTool" data-sim-arg="advanced">{{ ic.icon('sliders') }}Réglages du plan</button>
+                <form method="post" action="{{ reset_url }}" data-reset="ask" id="own-reset-menu" class="pf-menu-form{% if not own %} hidden{% endif %}"><button type="submit">{{ ic.icon('repeat') }}Revenir aux estimations</button></form>
                 <form hx-post="/api/simulator/routes/{{ saved_route_id }}/reimport" hx-encoding="multipart/form-data" hx-target="#reimport-error" hx-swap="innerHTML" class="pf-menu-form">
                     <label>{{ ic.icon('upload') }}Remplacer la trace GPX<input type="file" name="gpx_file" accept=".gpx" class="pf-file-input" data-sim-submit></label>
                 </form>
@@ -62,7 +68,8 @@
     {# ── hero: one number, one arrival line, one button ───────────────────── #}
     <section class="pf-hero" aria-label="Objectif">
         <div class="pf-hero-main">
-            <div class="pf-label" id="hero-label">{% if has_obj %}Objectif{% else %}Estimation{% endif %}</div>
+            <div class="pf-hero-top"><div class="pf-label" id="hero-label">{% if has_obj %}Objectif{% else %}Estimation{% endif %}</div>
+                {%- if reset_url %}<form method="post" action="{{ reset_url }}" data-reset="ask" id="own-reset-hero" class="pf-own-reset{% if not hero_own %} hidden{% endif %}"><button type="submit" class="pf-objlink">Revenir aux estimations</button></form>{% endif %}</div>
             {% set hero_hm = '%dh%02d'|format(hero_s // 3600, (hero_s % 3600) // 60) %}
             {#- its name carries the number it shows (updateHero keeps it in step) -#}
             <button id="hero-time" type="button" data-sim="heroEdit" aria-label="{% if has_obj %}Modifier l'objectif : {{ hero_hm }}{% else %}Fixer un objectif (estimation {{ hero_hm }}){% endif %}" class="pf-hero-btn"><span id="hero-num" class="pf-big pf-hero-num">{{ hero_hm }}</span>{{ ic.icon('pencil', 'pf-hero-pen', '2.2') }}</button>
@@ -76,6 +83,7 @@
                     <button id="obj-est" type="button" data-sim="resetTarget" class="absolute top-1/2 -translate-y-1/2 w-6 h-6 -ml-3 flex items-center justify-center hidden" title="estimé"><span class="block w-0.5 h-3 bg-gray-500 rounded-sm"></span></button>
                 </div>
                 <div class="pf-objline">
+                    {#- the objective alone back on the estimate (« Revenir aux estimations » puts back everything he set) -#}
                     <span id="obj-est-line">Ton estimation : <b class="tabular-nums">{{ est_hm }}</b><span id="obj-reset"{% if not has_obj %} class="hidden"{% endif %}> · <button type="button" data-sim="resetTarget" class="pf-objlink">Revenir à l'estimation</button></span></span>
                     <button type="button" class="pf-objok" data-sim="heroOk">OK</button>
                 </div>
@@ -202,6 +210,21 @@
                     <button type="button" id="wx-refresh" data-sim="fetchWeather" class="pf-btn pf-btn-secondary pf-btn-sm mt-2 hidden">Actualiser la météo</button>
                 </div>
             </div>
+        </div>
+    </div>
+    {% endif %}
+    {% if reset_url %}
+    {# the confirmation of « Revenir aux estimations »: what it puts back, in one sentence (the script keeps it in step) #}
+    <div id="reset-sheet" class="hidden fixed inset-0 z-[80]" role="dialog" aria-modal="true" aria-labelledby="reset-title">
+        <div class="absolute inset-0 bg-black/30" data-sim="closeReset"></div>
+        <div class="{{ sheet_panel }}" style="padding-bottom:max(20px, env(safe-area-inset-bottom))">
+            <div class="flex items-center justify-between mb-2"><h2 id="reset-title" class="pf-h2">Revenir aux estimations ?</h2><button type="button" data-sim="closeReset" class="pf-ibtn -mr-2 text-2xl leading-none" aria-label="Fermer">×</button></div>
+            <p id="reset-what" class="text-[15px] text-ink">{{ reset_sentence if reset_sentence is defined else '' }}</p>
+            <p class="mt-1 text-[13px] text-gray-500">Le nom, la date, le départ et tes points restent comme ils sont.</p>
+            <form method="post" action="{{ reset_url }}" data-reset="go" class="mt-5 flex flex-col gap-2">
+                <button type="submit" class="pf-btn pf-btn-primary pf-btn-block">Revenir aux estimations</button>
+                <button type="button" data-sim="closeReset" class="pf-btn pf-btn-secondary pf-btn-block">Garder mon plan</button>
+            </form>
         </div>
     </div>
     {% endif %}
