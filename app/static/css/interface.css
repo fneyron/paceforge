@@ -2265,8 +2265,8 @@ html.pf-coach-locked, html.pf-coach-locked body { overflow: hidden; }
 .pf-adjust-title { margin: 0; font-weight: 700; font-size: 0.9375rem; color: rgb(var(--pf-ink)); }
 .pf-adjust-when { margin: 2px 0 0; font-size: 0.8125rem; color: rgb(var(--pf-gray-600)); }
 .pf-adjust-changes { margin: 8px 0 0; display: grid; gap: 4px; }
-.pf-adjust-change { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; }
-.pf-adjust-change dt { min-width: 6.5rem; font-size: 0.8125rem; color: rgb(var(--pf-gray-600)); }
+.pf-adjust-change { display: grid; grid-template-columns: 6.25rem minmax(0, 1fr); align-items: baseline; gap: 0 10px; }
+.pf-adjust-change dt { font-size: 0.8125rem; color: rgb(var(--pf-gray-600)); }
 .pf-adjust-change dd { margin: 0; font-variant-numeric: tabular-nums; font-size: 0.9375rem; color: rgb(var(--pf-ink)); }
 .pf-adjust-before { color: rgb(var(--pf-gray-600)); }
 .pf-adjust-arrow { color: rgb(var(--pf-gray-500)); }

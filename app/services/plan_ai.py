@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import hashlib
 import logging
+import re
 import uuid
 from datetime import date, datetime, time, timedelta, timezone
 
@@ -713,6 +714,14 @@ def _hr_text(hr) -> str | None:
     return f"{hr[0]}–{hr[1]}{viz.NNBSP}bpm" if hr else None
 
 
+UNITS = re.compile(r"(\d) (bpm|min|h|km|m|s|%|séances?|footings?|matins?|jours?)\b")
+
+
+def tidy(reason: str) -> str:
+    """A reason as printed: a number never parted from its unit at a line's end, French spacing before « : »."""
+    return UNITS.sub(lambda m: f"{m.group(1)}\u00a0{m.group(2)}", reason).replace(" : ", "\u00a0: ")
+
+
 def item(adj: PlanAdjustment, today: date, zone) -> dict:
     """One adjustment as the partial shows it: what (the session and its day), when, before → after, why, undo."""
     after = adj.after or {}
@@ -724,7 +733,7 @@ def item(adj: PlanAdjustment, today: date, zone) -> dict:
         title = f"{_kind_word(adj.before['kind'], adj.before.get('structure'))} · {viz.d_short(day)}"
     first = min(day, date.fromisoformat(adj.before["day"])) if adj.before else day
     return {"id": adj.id, "title": title, "when": WHEN.format(day=f"{local.day} {viz.MOIS[local.month - 1]}"),
-            "changes": _changes(adj.before, after), "reason": adj.reason, "undo": UNDO,
+            "changes": _changes(adj.before, after), "reason": tidy(adj.reason), "undo": UNDO,
             "undo_url": f"/coaching/ajustements/{adj.id}/annuler", "can_undo": first >= today}
 
 
