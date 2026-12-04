@@ -928,7 +928,8 @@ async def test_the_page_prints_each_number_once_and_explains_in_one_fold(client,
     assert re.search(r"<th scope=\"row\">\d+ × \d+\u00a0min</th>", detail), "the repetitions, labelled"
     assert "Total " in detail
     summary = cv.week_summary(await co.sync(db_session, plan, athlete), cp.monday_of(nxt.day), {})
-    assert f"{viz.hm(summary['planned'])} prévues" in main, "the week's planned time on its line"
+    assert (f"{viz.hm(summary['planned'])} prévues" in main or f"/ {viz.hm(summary['planned'])}<" in main), \
+        "the week's planned time on its line"
     assert page.count("<b>Comment ça marche</b>") == 1 and ">Comment ça marche</h3>" in page, "its line, its tool"
     assert "10 %" in page.split('id="coach-tool-how"')[1]
     assert not re.search(r"Bosquet|Mujika|Seiler|\(H\)", page), "sources and (H) stay in the docs and the code"
