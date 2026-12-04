@@ -33,6 +33,15 @@ const required = ['#sommeil-detail [data-range-panel]:not([hidden]) figure', '#r
         const dot = document.querySelector('#vfc .pf-viz-dot:not(.is-sel)'), swatch = document.querySelector('#vfc .pf-lg.is-dot');
         return getComputedStyle(dot).fill === getComputedStyle(swatch).backgroundColor;
       }), true, `${label}: the night legend's dot wears the dots' colour`);
+      // Coaching's palette (owner, 4 Dec 2026): the rings, the night line and the page read the shared tokens
+      assert.deepEqual(await page.evaluate(() => {
+        const root = getComputedStyle(document.documentElement), rgb = name => `rgb(${root.getPropertyValue(name).trim().split(/\s+/).join(', ')})`;
+        const stroke = sel => getComputedStyle(document.querySelector(sel)).stroke;
+        return [stroke('.pf-ring-sommeil .pf-ring-arc') === rgb('--pf-tone-long'), stroke('.pf-ring-recup .pf-ring-arc') === rgb('--pf-state-ok'),
+          stroke('.pf-ring-entrainement .pf-ring-arc') === rgb('--pf-tone-race'), stroke('#vfc .pf-viz-line') === rgb('--pf-tone-race'),
+          getComputedStyle(document.querySelector('#vfc .pf-lg.is-mean')).borderTopColor === rgb('--pf-tone-race'),
+          getComputedStyle(document.body).backgroundColor === rgb('--pf-bg')];
+      }), [true, true, true, true, true, true], `${label}: the rings, the night line and the page wear Coaching's tokens`);
       for (const head of await page.locator('.pf-health-panel-heading:has(.pf-help), .pf-measurement-head:has(.pf-help), .pf-card-top:has(.pf-help)').all()) {
         const right = await head.evaluate(el => { const h = el.querySelector('.pf-help').getBoundingClientRect(), b = el.getBoundingClientRect(), pad = parseFloat(getComputedStyle(el).paddingRight) || 0; return b.right - pad - h.right; });
         assert.ok(right < 2, `${label}: an (i) off the header's right edge (${right}px)`);
