@@ -59,6 +59,8 @@ templates.env.globals["official_connectors_active"] = active_providers
 templates.env.globals["coaching_active"] = coaching_enabled
 # the plan adjusted by an AI exists (features.plan_ai_enabled): the COROS notice and /privacy say so, never before
 templates.env.globals["plan_ai_active"] = plan_ai_enabled
+# … and whether its recovery state (health data) is sent: the « IA » section says exactly what goes, in each state
+templates.env.globals["plan_ai_health"] = lambda: bool(settings.PLAN_AI_HEALTH_DATA)
 
 
 def agenda_accounts_active() -> list[str]:

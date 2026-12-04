@@ -1046,13 +1046,29 @@ l’offre à un pilote, comme `OFFICIAL_CONNECTORS_PILOT_USERS`. Il faut aussi C
 ### Le consentement
 
 Dans Réglages › Données et confidentialité, « Ajustement automatique du plan par une IA », **éteint par défaut**,
-avec la phrase : « Si tu l’actives, ton plan, tes séances faites avec leur allure et ta fréquence cardiaque, ton
-ressenti et ton état de récupération sont envoyés à Anthropic, qui peut les traiter hors de l’Union européenne,
-notamment aux États-Unis, pour ajuster tes séances à venir. Anthropic ne s’en sert pas pour entraîner ses modèles.
-Le désactiver l’arrête aussitôt. » L’activer enregistre la date (`users.plan_ai_consent_at` : le consentement
-explicite de l’art. 9 RGPD) ; un geste le retire : la file est vidée, un appel en attente relit le consentement et
-s’arrête, les réponses gardées pour le coût sont effacées (les jetons restent). L’état de récupération n’est envoyé
-que si l’accord sur les données de santé est aussi donné. La politique de confidentialité a sa section « IA »
+avec la phrase de l’état où est la porte des données de santé (ci-dessous). Porte fermée (par défaut) : « Si tu
+l’actives, ton plan, tes séances faites (durée, distance, dénivelé, allure, fréquence cardiaque pendant la course,
+tours) et ton ressenti sont envoyés à Anthropic, qui peut les traiter hors de l’Union européenne, notamment aux
+États-Unis, pour ajuster tes séances à venir. Anthropic ne s’en sert pas pour entraîner ses modèles. Le désactiver
+l’arrête aussitôt. » Porte ouverte, la même avec « ton ressenti et, avec ton accord aux données de santé, ton état de
+récupération du matin (l’indice de Santé et ce qui l’a fait baisser) ». L’activer enregistre la date
+(`users.plan_ai_consent_at` : le consentement explicite de l’art. 9 RGPD) ; un geste le retire : la file est vidée,
+un appel en attente relit le consentement et s’arrête, les réponses gardées pour le coût sont effacées (les jetons
+restent).
+
+**La porte des données de santé : `PLAN_AI_HEALTH_DATA`, fermée par défaut.** Le DPA du fournisseur lu le 4 déc. 2026
+déclare ne couvrir aucune catégorie particulière de données. Porte fermée, le dossier ne porte ni état de
+récupération ni matins bas, et rien n’est lu des lignes de santé pour lui (nuits, VFC, FC de repos, poids) ; le
+déclencheur du matin bas est éteint. Restent le plan, les sorties (durée, distance, D+, allure, fréquence cardiaque
+pendant la course, tours), le ressenti, les jours. Porte ouverte : en plus, avec l’accord aux données de santé,
+l’indice de Santé de chaque matin et ce qui l’a fait baisser. `tests/test_plan_ai.py` prouve qu’aucune valeur tirée
+d’une ligne de santé n’atteint le dossier porte fermée.
+
+**Où le modèle tourne : `PLAN_AI_INFERENCE_GEO`**, vide par défaut (le défaut de l’espace de travail de l’API),
+sinon le paramètre `inference_geo` de la requête. Le fournisseur n’accepte, le 4 déc. 2026, que « us » (aux États-Unis
+seulement, 1,1 × le prix) et « global » (le défaut) : aucune valeur européenne ; une autre valeur est ignorée. Aucune
+page ne promet un traitement en Europe.
+La politique de confidentialité a sa section « IA »
 (nature, finalité, données envoyées, destinataire, transferts, consentement et retrait, pas d’entraînement, Garmin
 jamais), affichée seulement quand la fonction existe.
 
@@ -1082,12 +1098,21 @@ et son contrat interdit tout entraînement, évaluation ou banc d’essai d’IA
 
 ### Ce qui déclenche un appel
 
-À la fin de chaque lecture du plan (`coaching.sync` : la page, la tournée de la nuit, celle du matin), pour un athlète
+**Une nouvelle activité, aussitôt** (propriétaire : « Lorsque l’appli détecte une nouvelle activité … réajuster
+automatiquement ») : le commit qui l’enregistre, quelle que soit la source (webhook ou relève Strava, COROS,
+connecteurs officiels), passe l’athlète aux abonnés de `app/services/new_activity.py` — un seul point d’entrée,
+« une nouvelle activité est enregistrée », sur les événements de session (`_seen` après le flush, `_committed`
+après le commit, `_rolled_back`), les mêmes noms que les notifications de la branche push-notify, qui peuvent s’y
+abonner. Pour une sortie finie dans les 12 dernières heures (jamais un import d’historique) et la fonction allumée,
+une tâche (`paceforge.plan_ai_new_activity`, 2 minutes après : un second exemplaire de la sortie a été fusionné)
+relit le plan comme sa page, pour un athlète qui l’a activé : la sortie est reliée à sa séance ou lue comme une
+sortie hors plan, et la fin de la lecture, `note`, déclenche l’appel. Sinon, et pour le reste, à la fin de chaque
+lecture du plan (`coaching.sync` : la page, la tournée de la nuit, celle du matin), pour un athlète
 qui l’a activé, `plan_ai.note` compare ce que la lecture voit à ce que la précédente avait vu (des empreintes) :
 une sortie des 2 derniers jours (reliée ou non à une séance), une séance passée « manquée » (en fin de journée, par
 la tournée de la nuit), un ressenti des 7 derniers jours, un matin de récupération basse (l’option « Adapter à ma
-forme »), les jours disponibles (les jours du plan, la séance fixe, les jours indisponibles, les absences de
-l’agenda). Un changement met l’athlète en file : **une tâche Celery après `PLAN_AI_DEBOUNCE_MIN` minutes (20)**,
+forme », et seulement porte des données de santé ouverte), les jours disponibles (les jours du plan, la séance fixe,
+les jours indisponibles, les absences de l’agenda). Un changement met l’athlète en file : **une tâche Celery après `PLAN_AI_DEBOUNCE_MIN` minutes (20)**,
 jamais dans la requête d’une page ; ce qui arrive pendant l’attente la rejoint (un appel pour tous). Une file restée
 plus de 2 h (sa tâche perdue avec un worker) est renvoyée (choix pratique). Plafonds :
 `PLAN_AI_DAILY_PER_ATHLETE` (2) et `PLAN_AI_DAILY_TOTAL` (200) appels par jour UTC ; au-delà, une ligne « capped »
@@ -1110,7 +1135,7 @@ Un JSON compact (`plan_ai.dossier`), le même que le validateur lit :
 - les volumes des 8 dernières semaines (minutes, km, D+, sorties) et la cible des semaines du plan ;
 - les références : FC max, bornes cardio par niveau (les zones de l’app), allures de la vitesse critique (facile
   « pas plus vite que », seuil, V̇O2max) ;
-- l’état de récupération des 14 derniers matins (l’indice de Santé, son état, ce qui l’a fait baisser : VFC, FC de
+- porte des données de santé ouverte seulement, l’état de récupération des 14 derniers matins (l’indice de Santé, son état, ce qui l’a fait baisser : VFC, FC de
   nuit, respiration, sommeil court, signe de maladie) et les matins bas de l’option « forme » ;
 - l’enveloppe (ci-dessous), en chiffres.
 Jamais : nom, e-mail, date de naissance, tracé GPS, lieu, nom de course ou de séance fixe, nom d’activité, titre
@@ -1120,7 +1145,8 @@ PaceForge garde l’empreinte SHA-256 du dossier, jamais son contenu.
 ### L’appel
 
 Un seul appel à l’API Messages d’Anthropic par le SDK officiel (client asynchrone) : un prompt système stable et mis
-en cache, le dossier en message, une réponse contrainte au schéma `Proposal` (sortie structurée, `messages.parse`),
+en cache, le dossier en message, une réponse contrainte au schéma `Proposal` (sortie structurée, `output_config.format`,
+relue dans `Proposal`), `inference_geo` seulement s’il est réglé,
 la réflexion adaptative à l’effort `PLAN_AI_EFFORT` (high), aucun outil forcé. Refus (`stop_reason` « refusal »),
 réponse coupée, illisible, erreur d’API ou de réseau : un statut, rien d’appliqué, le plan des règles reste. Les
 jetons de chaque appel sont gardés (`plan_ai_calls` : entrée, sortie, cache lu et écrit), avec la réponse.

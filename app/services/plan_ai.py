@@ -64,10 +64,23 @@ TRIGGERS = {ACTIVITY: "après ta sortie", MISSED: "après une séance manquée",
 
 # the words of Réglages and of the adjustments (docs/coaching.md › « L’ajustement par une IA »)
 SWITCH_TITLE = "Ajustement automatique du plan par une IA"
-SWITCH_TEXT = ("Si tu l’actives, ton plan, tes séances faites avec leur allure et ta fréquence cardiaque, ton ressenti "
-               "et ton état de récupération sont envoyés à Anthropic, qui peut les traiter hors de l’Union européenne, "
-               "notamment aux États-Unis, pour ajuster tes séances à venir. Anthropic ne s’en sert pas pour entraîner ses modèles. Le désactiver l’arrête "
-               "aussitôt.")
+def health_data(user: User | None) -> bool:
+    """Health data may go in the dossier: PLAN_AI_HEALTH_DATA (off until the provider's DPA covers special
+    categories) and the athlete's consent to health data."""
+    from app.services import health_consent
+
+    return bool(settings.PLAN_AI_HEALTH_DATA and health_consent.given(user))
+
+
+SWITCH_TEXT_BASE = ("Si tu l’actives, ton plan, tes séances faites (durée, distance, dénivelé, allure, fréquence "
+                    "cardiaque pendant la course, tours) et ton ressenti sont envoyés à Anthropic, qui peut les "
+                    "traiter hors de l’Union européenne, notamment aux États-Unis, pour ajuster tes séances à venir. "
+                    "Anthropic ne s’en sert pas pour entraîner ses modèles. Le désactiver l’arrête aussitôt.")
+SWITCH_TEXT = ("Si tu l’actives, ton plan, tes séances faites (durée, distance, dénivelé, allure, fréquence cardiaque "
+               "pendant la course, tours), ton ressenti et, avec ton accord aux données de santé, ton état de "
+               "récupération du matin (l’indice de Santé et ce qui l’a fait baisser) sont envoyés à Anthropic, qui "
+               "peut les traiter hors de l’Union européenne, notamment aux États-Unis, pour ajuster tes séances à "
+               "venir. Anthropic ne s’en sert pas pour entraîner ses modèles. Le désactiver l’arrête aussitôt.")
 SWITCH_GARMIN = ("Indisponible avec Garmin relié : ses données ne sont jamais confiées à une IA, ton plan reste ajusté "
                  "par ses règles.")
 SWITCH_ON = "Activé le {day}."
@@ -119,7 +132,8 @@ async def offer(db: AsyncSession, user: User) -> dict | None:
         at = user.plan_ai_consent_at or datetime.now(timezone.utc)
         at = at if at.tzinfo else at.replace(tzinfo=timezone.utc)
         since = SWITCH_ON.format(day=viz.d_long(at.astimezone(athlete_zone(user)).date()))
-    return {"title": SWITCH_TITLE, "text": SWITCH_TEXT, "on": on, "since": since, "blocked": blocked,
+    text = SWITCH_TEXT if settings.PLAN_AI_HEALTH_DATA else SWITCH_TEXT_BASE
+    return {"title": SWITCH_TITLE, "text": text, "on": on, "since": since, "blocked": blocked,
             "off_text": SWITCH_OFF}
 
 
@@ -161,7 +175,7 @@ def seen(state: co.State) -> dict[str, str]:
         ACTIVITY: _h(sorted((s.id, s.day.isoformat()) for s in state.runs if s.day >= today - timedelta(days=2))),
         MISSED: _h(sorted(r.id or 0 for r in recent if r.status == co.MISSED)),
         RESSENTI: _h(sorted((r.id or 0, r.ressenti) for r in recent if r.ressenti)),
-        RECOVERY: _h(today in state.low),
+        RECOVERY: _h(today in state.low and settings.PLAN_AI_HEALTH_DATA),  # health data: only through the gate
         AVAILABILITY: _h((plan.days, plan.long_day, plan.fixed, agenda_away)),
     }
 
@@ -220,6 +234,50 @@ def _send(user_id: int) -> None:
         logger.exception("Plan AI: the call could not be queued for user %d", user_id)
 
 
+# ── a new activity: the plan read again at once, not at the next page or round ────────────────────────────
+# owner: « Lorsque l'appli détecte une nouvelle activité … réajuster automatiquement ». The commit that stores it hands
+# the athlete to `enqueue_sync` (services/new_activity); the task (app.tasks.plan_ai: plan_ai_new_activity) reads the
+# plan as its page would (coaching.sync), whose end is `note`: the trigger, the debounce and the caps as ever.
+
+def wants_activity(act: Activity, now: datetime) -> bool:
+    """At the flush, no database: the feature on, and a run that ended in the last hours (never a history import)."""
+    from app.services import new_activity
+
+    return features.plan_ai_enabled() and new_activity.recent(act, now)
+
+
+def enqueue_sync(user_id: int) -> None:
+    from app.celery_app import celery_app
+    from app.services import new_activity
+
+    celery_app.send_task("paceforge.plan_ai_new_activity", args=[user_id], countdown=new_activity.DELAY_S,
+                         retry=False)
+
+
+async def sync_after_activity(db: AsyncSession, user_id: int, now: datetime | None = None) -> list[str]:
+    """The task's body: for an athlete who turned the switch on (not linked to Garmin), the plan read again — the run
+    matched or read as an outside run — and `note` queues the AI's call. The triggers it queued."""
+    user = await db.get(User, user_id)
+    if user is None or not await active(db, user):
+        return []
+    plan = await co.get_plan(db, user_id)
+    if plan is None:
+        return []
+    before = list((plan.ai_state or {}).get("triggers") or [])
+    await co.sync(db, plan, user, now)
+    return [t for t in (plan.ai_state or {}).get("triggers") or [] if t not in before]
+
+
+def _subscribe() -> None:
+    from app.services import new_activity
+
+    # looked up at each call (the tests replace them)
+    new_activity.subscribe("plan_ai", lambda act, now: wants_activity(act, now), lambda user_id: enqueue_sync(user_id))
+
+
+_subscribe()
+
+
 # ── the dossier ─────────────────────────────────────────────────────────────
 
 def _off_days(plan: CoachingPlan) -> set[date]:
@@ -266,21 +324,24 @@ def slot_of(row: CoachingSession, ref: str, today: date, horizon: date) -> rules
 
 
 async def _garmin(db: AsyncSession, user_id: int, today: date) -> tuple[set[int], bool]:
-    """The athlete's activities whose source is Garmin (never in the dossier), and whether Garmin touched what the
-    derived references read (an activity of the critical speed's window, a health row of Santé's): then neither the
-    critical speed's paces nor the recovery state is sent — they would carry Garmin's data."""
+    """The athlete's activities whose source is Garmin (never in the dossier), and whether one falls in the critical
+    speed's window: then its paces are not sent — they would carry Garmin's data."""
     ids = set((await db.execute(select(Activity.id).where(
         Activity.user_id == user_id, Activity.garmin_activity_id.is_not(None)))).scalars().all())
     since = datetime.combine(today - timedelta(days=GARMIN_ACTIVITY_DAYS), time(), timezone.utc)
     recent = bool((await db.execute(select(exists().where(
         Activity.user_id == user_id, Activity.garmin_activity_id.is_not(None), Activity.start_date >= since)))).scalar())
+    return ids, recent
+
+
+async def _garmin_health(db: AsyncSession, user_id: int, today: date) -> bool:
+    """A health row of source Garmin in what Santé's index reads (only asked when health data may be sent at all)."""
     first = today - timedelta(days=GARMIN_HEALTH_DAYS)
-    health = bool((await db.execute(select(exists().where(
+    return bool((await db.execute(select(exists().where(
         HealthMetric.user_id == user_id, HealthMetric.source == GARMIN, HealthMetric.date >= first)))).scalar()) or \
         bool((await db.execute(select(exists().where(
             HealthSample.user_id == user_id, HealthSample.source == GARMIN,
             HealthSample.start_at >= datetime.combine(first, time()))))).scalar())
-    return ids, recent or health
 
 
 def _sport(sport: str) -> str:
@@ -349,7 +410,6 @@ async def _recovery(db: AsyncSession, user: User, state: co.State) -> list[dict]
 async def dossier(db: AsyncSession, state: co.State, user: User) -> tuple[rules.Frame, list[rules.Slot], dict]:
     """The frame the validator reads, the sessions it reads, and the dossier sent — built from the same values."""
     from app.services import coaching_pace as pace
-    from app.services import health_consent
     from app.services.heart_rate_zones import running_zones
 
     c, plan, inp, goal = state.clock, state.plan, state.inputs, state.goal
@@ -462,8 +522,11 @@ async def dossier(db: AsyncSession, state: co.State, user: User) -> tuple[rules.
                         "km": round(sum(float(s.km or 0) for s in week_runs), 1),
                         "dplus_m": int(round(sum(s.dplus or 0 for s in week_runs))), "runs": len(week_runs),
                         "target": weeks[monday].target if monday in weeks else None})
+    # health data (the recovery state, the low mornings) only through the gate: PLAN_AI_HEALTH_DATA, the health
+    # consent, and nothing of Garmin in what Santé reads; otherwise no health row is read for the dossier at all
     recovery = None
-    if not garmin_touched and health_consent.given(user):
+    health = health_data(user)
+    if health and not garmin_touched and not await _garmin_health(db, user.id, today):
         recovery = await _recovery(db, user, state)
     race = None
     if goal.race_day is not None:
@@ -493,10 +556,11 @@ async def dossier(db: AsyncSession, state: co.State, user: User) -> tuple[rules.
         "next_14_days": planned,
         "last_28_days": days,
         "weekly_volumes": volumes,
-        "recovery_mornings": recovery,
-        "low_mornings": [d.isoformat() for d in state.low],
         "envelope": rules.envelope(frame, beginner),
     }
+    if health:
+        out["recovery_mornings"] = recovery
+        out["low_mornings"] = [d.isoformat() for d in state.low]
     return frame, slots, out
 
 

@@ -1,7 +1,7 @@
 """Coaching › the AI adjustment's one call to the provider (Anthropic's Messages API, the official SDK's async client).
 
 One request per adjustment: a stable system prompt (cached), the dossier as the user message, the answer constrained
-to `Proposal` (structured output, messages.parse), adaptive thinking at the effort of PLAN_AI_EFFORT. The model id
+to `Proposal` (structured output: output_config.format), adaptive thinking at the effort of PLAN_AI_EFFORT. The model id
 comes from PLAN_AI_MODEL only. Nothing here decides anything: what comes back is a proposal, checked by plan_ai_rules
 before anything is written. Every failure — refused, cut, unreadable, a network or API error — is an outcome with its
 status, never an exception for the caller: the rule-based plan then stands.
@@ -94,6 +94,33 @@ def effort() -> str:
     return value if value in EFFORTS else "high"
 
 
+GEOS = ("us", "global")  # what the API's inference_geo accepts (its data-residency page, read 4 Dec 2026): no EU value
+
+
+def inference_geo() -> str | None:
+    """PLAN_AI_INFERENCE_GEO when it is a value the API accepts, else None (the workspace's default geography)."""
+    value = (settings.PLAN_AI_INFERENCE_GEO or "").strip().lower()
+    if value and value not in GEOS:
+        logger.warning("Plan AI: PLAN_AI_INFERENCE_GEO %r is not one of %s: left out", value, GEOS)
+    return value if value in GEOS else None
+
+
+def request(dossier: dict, model: str) -> dict:
+    """The Messages request: the stable system prompt cached, the dossier as the user message, adaptive thinking at
+    PLAN_AI_EFFORT, the answer constrained to Proposal's schema (output_config.format), no tool; `inference_geo`
+    (a top-level parameter) only when PLAN_AI_INFERENCE_GEO is set."""
+    out = {"model": model, "max_tokens": MAX_TOKENS,
+           "system": [{"type": "text", "text": SYSTEM, "cache_control": {"type": "ephemeral"}}],
+           "messages": [{"role": "user", "content": dossier_text(dossier)}],
+           "thinking": {"type": "adaptive"},
+           "output_config": {"effort": effort(), "format": {"type": "json_schema",
+                                                             "schema": anthropic.transform_schema(Proposal)}}}
+    geo = inference_geo()
+    if geo:
+        out["inference_geo"] = geo
+    return out
+
+
 def make_client() -> anthropic.AsyncAnthropic:
     return anthropic.AsyncAnthropic(api_key=settings.ANTHROPIC_API_KEY.strip(), timeout=TIMEOUT_S, max_retries=2)
 
@@ -118,15 +145,7 @@ async def propose(dossier: dict, client=None) -> Result:
         return Result(ERROR, detail="no_model")
     client = client or make_client()
     try:
-        response = await client.messages.parse(
-            model=model,
-            max_tokens=MAX_TOKENS,
-            system=[{"type": "text", "text": SYSTEM, "cache_control": {"type": "ephemeral"}}],
-            messages=[{"role": "user", "content": dossier_text(dossier)}],
-            thinking={"type": "adaptive"},
-            output_config={"effort": effort()},
-            output_format=Proposal,
-        )
+        response = await client.messages.create(**request(dossier, model))
     except anthropic.BadRequestError as e:
         logger.error("Plan AI: the request was refused as invalid (%s)", getattr(e, "type", None))
         return Result(ERROR, model=model, detail="bad_request")
@@ -159,7 +178,10 @@ async def propose(dossier: dict, client=None) -> Result:
         return Result(REFUSAL, model=model, usage=usage, detail="refusal")
     if stop == "max_tokens":
         return Result(TRUNCATED, model=model, usage=usage, detail="max_tokens")
-    proposal = getattr(response, "parsed_output", None)
-    if not isinstance(proposal, Proposal):
+    # output_config.format guarantees the text block is JSON of the schema; read back into Proposal all the same
+    text = next((b.text for b in getattr(response, "content", None) or () if getattr(b, "type", None) == "text"), None)
+    try:
+        proposal = Proposal.model_validate_json(text or "")
+    except pydantic.ValidationError:
         return Result(INVALID, model=model, usage=usage, detail=f"stop_{stop}")
     return Result(OK, proposal=proposal, model=model, usage=usage)
