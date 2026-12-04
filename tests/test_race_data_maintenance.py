@@ -252,8 +252,9 @@ def test_recent_results_rechecked_weekly_old_archives_rotate():
 
 def batch(tmp_path, monkeypatch, scopes, **limits):
     """A catalog of 50 km and 20 km races, one tenant; returns the report of one scheduled run."""
+    today = limits.pop("today", date(2026, 10, 10))
     catalog = tmp_path / "catalog"
-    catalog.mkdir(parents=True)
+    catalog.mkdir(parents=True, exist_ok=True)
     races = [[cid, f"Race {cid}", "FINISHED"] for cid in scopes]
     (catalog / "utmb_tenants.json").write_text(json.dumps({"example_2026": {"races": races}}))
     (catalog / "livetrail_events.json").write_text("{}")
@@ -279,7 +280,7 @@ def batch(tmp_path, monkeypatch, scopes, **limits):
                            max_races=2, max_editions=5, max_runners=10, only=[])
     for key, value in limits.items():
         setattr(args, key, value)
-    return refresh.refresh(args, source, date(2026, 10, 10)), source
+    return refresh.refresh(args, source, today), source
 
 
 def test_out_of_scope_races_do_not_use_the_weekly_places(tmp_path, monkeypatch):
@@ -367,9 +368,16 @@ def test_most_races_failing_is_a_broken_collection(tmp_path, monkeypatch):
     monkeypatch.setattr(Source, "json", lambda self, url, tenant=None: (
         {"selector": [{"raceId": c, "name": c, "status": "FINISHED"} for c in "abcde"]}
         if url.endswith("/event-context") and tenant == "example_2026" else {}))
+    monkeypatch.setattr(m, "utc_now", lambda: "2026-10-10T03:30:00+00:00")
     report, _ = batch(tmp_path, monkeypatch, dict.fromkeys("abcde", 50), max_races=5)
     assert len(report["failed"]) == 5 and report["status"] == "partial"
     assert report["errors"] == [{"item": "collection", "error": "most_races_failed"}]
+    # the same five failing again when their back-off ends say nothing new: the run is complete
+    monkeypatch.setattr(m, "utc_now", lambda: "2026-10-17T03:30:00+00:00")
+    report, _ = batch(tmp_path, monkeypatch, dict.fromkeys("abcde", 50), max_races=5,
+                      today=date(2026, 10, 17))
+    assert len(report["failed"]) == 5 and report["repeated_misses"] == 5
+    assert report["status"] == "complete"
 
 
 def test_http_retry_is_bounded_and_respects_request_budget(monkeypatch):

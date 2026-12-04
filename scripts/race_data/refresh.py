@@ -209,6 +209,8 @@ def estimate_requests(item, previous, max_runners):
 
 def miss(report, entry, key, exc):
     """A 404 is remembered as unavailable (backed off, not a failed run); anything else failed."""
+    if entry.get("status") in m.MISSES:
+        report["repeated_misses"] += 1
     if isinstance(exc, m.UnavailableError):
         m.mark(entry, "unavailable")
         report["unavailable"].append(key)
@@ -220,12 +222,13 @@ def miss(report, entry, key, exc):
 # A race that fails stays out of the corpus (its previous archive, if any, is kept) and comes
 # back with the back-off; the run stays complete. When most races fail it is the collection
 # itself that is broken (an API change, a block): the run is partial and nothing is evaluated.
+# Races that were already missing and miss again say nothing about the collection: left out.
 SYSTEMIC_MIN = 4
 
 
-def systemic(report, examined):
-    misses = len(report["failed"]) + len(report["unavailable"])
-    return misses >= SYSTEMIC_MIN and misses * 2 > max(examined, 1)
+def systemic(report, examined, retried):
+    misses = len(report["failed"]) + len(report["unavailable"]) - report["repeated_misses"]
+    return misses >= SYSTEMIC_MIN and misses * 2 > max(examined - retried, 1)
 
 
 def backlog(todo, entries, today):
@@ -276,11 +279,12 @@ def refresh(args, client=None, today=None):
         "excluded": [],
         "unavailable": [],
         "failed": [],
+        "repeated_misses": 0,
         "errors": [],
     }
     own_client = client is None
     client = client or m.PublicClient(args.delay, args.max_requests)
-    todo, examined = {}, 0
+    todo, examined, retried = {}, 0, 0
     try:
         report["catalog_deferred"] = discover(
             client, events, tenants, entries, today, args.max_editions, report["failed"], args.only
@@ -293,7 +297,7 @@ def refresh(args, client=None, today=None):
         ordered = select_due(todo, entries, today, args.max_races, args.only)
         report["races_deferred"] = 0
         cache = {}
-        downloads = examined = 0
+        downloads = examined = retried = 0
         max_examined = EXAMINED_PER_PLACE * args.max_races
         max_requests = getattr(client, "max_requests", None)
         deadline = time.monotonic() + 60 * getattr(args, "max_minutes", DEFAULT_MAX_MINUTES)
@@ -347,6 +351,7 @@ def refresh(args, client=None, today=None):
                     finished = False
                     break
                 examined += 1
+                retried += race_entry.get("status") in m.MISSES
                 try:
                     if item["source"] == "utmb":
                         record = m.collect_json(
@@ -400,7 +405,7 @@ def refresh(args, client=None, today=None):
             archives=len(list(root.glob("*/*/*.json.gz"))),
         )
         report["backlog"] = backlog(todo, entries, today)
-        if systemic(report, examined):
+        if systemic(report, examined, retried):
             report["errors"].append({"item": "collection", "error": "most_races_failed"})
         elif args.only and report["failed"]:  # a targeted run asked for these very races
             report["errors"].append({"item": "collection", "error": "requested_race_failed"})
