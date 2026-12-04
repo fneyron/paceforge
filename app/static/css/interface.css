@@ -1687,7 +1687,7 @@ a.pf-health-status { min-height: 44px; display: inline-flex; align-items: center
    ground colour) at 4.5:1 or more in both themes — the hard sessions' mark (--pf-warn-mark, 3.7:1 under white) gives
    way to --pf-warn there. 44 px targets; 320 px wide at least. */
 .pf-tabbar.is-four { grid-template-columns: repeat(4, 1fr); }
-.pf-coach { --pf-coach-easy: var(--pf-accent); --pf-coach-long: var(--pf-sleep); --pf-coach-hard: var(--pf-warn-mark); --pf-coach-hard-solid: var(--pf-warn); --pf-coach-race: var(--pf-ink); --pf-coach-on: var(--pf-bg); --pf-viz-mark: var(--pf-accent); max-width: 1240px; }
+.pf-coach { --pf-coach-easy: var(--pf-tone-easy); --pf-coach-long: var(--pf-tone-long); --pf-coach-hard: var(--pf-tone-hard); --pf-coach-hard-solid: var(--pf-tone-hard-solid); --pf-coach-race: var(--pf-tone-race); --pf-coach-on: var(--pf-bg); --pf-viz-mark: var(--pf-accent); max-width: 1240px; }
 .pf-coach :is(.is-easy, .is-recup) { --c: var(--pf-coach-easy); --cs: var(--pf-coach-easy); }
 .pf-coach .is-long { --c: var(--pf-coach-long); --cs: var(--pf-coach-long); }
 .pf-coach .is-hard { --c: var(--pf-coach-hard); --cs: var(--pf-coach-hard-solid); }
@@ -2074,7 +2074,7 @@ html[data-coach-vue="mois"] .pf-cal-page:not([data-vue]) .pf-cal-week-view, .pf-
 .pf-cal-prog i { display: block; height: 100%; border-radius: 3px; background: rgb(var(--pf-accent)); }
 .pf-cal-auto { margin: 6px 0 0; padding: 6px 10px; border-radius: 10px; background: rgb(var(--pf-accent-soft)); color: rgb(var(--pf-accent-strong)); font-size: 0.8125rem; font-weight: 600; line-height: 1.35; }
 .dark .pf-cal-auto { color: rgb(var(--pf-accent)); }
-.pf-cal-auto.is-warn, .dark .pf-cal-auto.is-warn { background: rgb(var(--pf-warn-soft)); color: rgb(var(--pf-warn)); }
+.pf-cal-auto.is-warn, .dark .pf-cal-auto.is-warn { background: rgb(var(--pf-warn-soft)); color: rgb(var(--pf-state-warn-text)); }
 
 /* a day: a link (a button while « Déplacer » waits) */
 .pf-cal-day { position: relative; display: flex; -webkit-user-drag: none; -webkit-touch-callout: none; min-width: 0; padding: 6px; border: 0; border-radius: 12px; background: rgb(var(--pf-surface)); color: rgb(var(--pf-ink)); font: inherit; text-align: left; text-decoration: none; cursor: pointer; }
@@ -2093,7 +2093,7 @@ html[data-coach-vue="mois"] .pf-cal-page:not([data-vue]) .pf-cal-week-view, .pf-
 .pf-cal-off { font-size: 0.75rem; font-weight: 700; color: rgb(var(--pf-gray-700)); }
 .pf-cal-went { font-size: 0.75rem; font-weight: 600; color: rgb(var(--pf-gray-600)); }
 .pf-cal-rest { font-size: 0.8125rem; color: rgb(var(--pf-gray-500)); }
-.pf-cal-warn { position: absolute; right: 4px; bottom: 4px; padding: 1px 5px; border-radius: 6px; background: rgb(var(--pf-warn-soft)); color: rgb(var(--pf-warn)); font-size: 0.6875rem; font-weight: 700; }
+.pf-cal-warn { position: absolute; right: 4px; bottom: 4px; padding: 1px 5px; border-radius: 6px; background: rgb(var(--pf-warn-soft)); color: rgb(var(--pf-state-warn-text)); font-size: 0.6875rem; font-weight: 700; }
 .pf-cal-day.is-target { box-shadow: inset 0 0 0 2px rgb(var(--pf-accent)); }
 .pf-cal-day:disabled { opacity: .45; cursor: default; }
 
@@ -2246,7 +2246,7 @@ html[data-coach-vue="mois"] .pf-cal-page:not([data-vue]) .pf-cal-week-view, .pf-
 .pf-cal-item.is-lifted { opacity: .35; }
 .pf-cal-day.is-drop { box-shadow: inset 0 0 0 2px rgb(var(--pf-accent)); }
 .pf-cal-day.is-over { background: rgb(var(--pf-accent-soft)); }
-.pf-cal-day.is-drop-warn::after { content: "2 jours durs"; position: absolute; right: 4px; bottom: 4px; padding: 1px 5px; border-radius: 6px; background: rgb(var(--pf-warn-soft)); color: rgb(var(--pf-warn)); font-size: 0.6875rem; font-weight: 700; }
+.pf-cal-day.is-drop-warn::after { content: "2 jours durs"; position: absolute; right: 4px; bottom: 4px; padding: 1px 5px; border-radius: 6px; background: rgb(var(--pf-warn-soft)); color: rgb(var(--pf-state-warn-text)); font-size: 0.6875rem; font-weight: 700; }
 /* « Prévu » on a phone (and with large text): each block on its line — its name and duration, then its targets
    under them, full width (a table of three columns would push them out of the card) */
 @media (max-width: 599.98px) {
@@ -2273,7 +2273,8 @@ html[data-coach-vue="mois"] .pf-cal-page:not([data-vue]) .pf-cal-week-view, .pf-
 .pf-viz-laps .pf-lap-ref { stroke: rgb(var(--pf-bg) / .7); stroke-dasharray: 2 3; pointer-events: none; }
 
 /* the calendar and the plan adjusted by an AI: the option's state, the key's word, the adjustments inside a day */
-.pf-coach-optstate { font-weight: 650; color: rgb(var(--pf-ink)) !important; }
+.pf-coach-opt .pf-coach-optstate { font-weight: 650; color: rgb(var(--pf-ink)); }
+.pf-cal-session .pf-adjust-after, .pf-cal-session .pf-adjust-before { white-space: nowrap; }
 .pf-cal-key .is-ai { font-style: italic; }
 .pf-cal-session .pf-adjust { margin-top: 12px; }
 .pf-cal-auto a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
