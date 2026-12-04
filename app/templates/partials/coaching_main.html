@@ -39,7 +39,7 @@
 {%- endmacro %}
 {#- one day: a link that opens it (a button of the move's form while « Déplacer » waits for a day) -#}
 {% macro day(c, view, full=false) %}
-{% set inner %}<span class="pf-cal-date" aria-hidden="true"><span class="pf-cal-wd">{{ c.wd }}</span> <span class="pf-cal-num">{{ c.num }}</span>{% if c.today %} <span class="pf-cal-todayword">aujourd’hui</span>{% endif %}</span><span class="pf-cal-items" aria-hidden="true">{% if c.off %}<span class="pf-cal-off">Indispo</span>{% endif %}{% for it in c.entries %}{{ item(it, full) }}{% endfor %}{% for g in c.went %}<span class="pf-cal-went">{{ g.word }} → {{ g.to }}</span>{% endfor %}{% if c.rest and full %}<span class="pf-cal-rest">Repos</span>{% endif %}</span>{% if c.target and c.warn %}<span class="pf-cal-warn" aria-hidden="true">2 jours durs</span>{% endif %}{% endset %}
+{% set inner %}<span class="pf-cal-date" aria-hidden="true"><span class="pf-cal-wd">{{ c.wd }}</span> <span class="pf-cal-num">{{ c.num }}</span>{% if c.today %} <span class="pf-cal-todayword">aujourd’hui</span>{% endif %}</span><span class="pf-cal-items" aria-hidden="true">{% if c.off %}<span class="pf-cal-off">{{ c.off_word }}</span>{% endif %}{% for it in c.entries %}{{ item(it, full) }}{% endfor %}{% for g in c.went %}<span class="pf-cal-went">{{ g.word }} → {{ g.to }}</span>{% endfor %}{% if c.rest and full %}<span class="pf-cal-rest">Repos</span>{% endif %}</span>{% if c.target and c.warn %}<span class="pf-cal-warn" aria-hidden="true">2 jours durs</span>{% endif %}{% endset %}
 {% set cls %}pf-cal-day{% if c.today %} is-today{% endif %}{% if c.selected %} is-selected{% endif %}{% if c.past %} is-past{% endif %}{% if c.outside %} is-outside{% endif %}{% if not c.in_plan %} is-quiet{% endif %}{% if c.off %} is-off{% endif %}{% if c.target %} is-target{% endif %}{% if c.warn %} is-warn{% endif %}{% if c.entries %} has-items{% endif %}{% endset %}
 {% if p.moving %}
 <button type="submit" name="to" value="{{ c.iso }}" id="coach-{{ view }}-{{ c.iso }}" class="{{ cls }}"{% if not c.target %} disabled{% endif %} aria-label="Déplacer au {{ c.aria }}{% if c.warn %} — deux jours durs de suite{% endif %}">{{ inner }}</button>
@@ -47,6 +47,10 @@
 {% set q = (mq if view == "m" else "&w=" ~ c.monday) ~ vq %}
 <a href="{{ base }}?jour={{ c.iso }}{{ q }}#jour" id="coach-{{ view }}-{{ c.iso }}" data-day="{{ c.iso }}" hx-get="{{ base }}/calendar?jour={{ c.iso }}{{ q }}" {{ swap|safe }} class="{{ cls }}"{% if c.selected %} aria-current="date"{% endif %} tabindex="{{ '0' if c.selected else '-1' }}" aria-label="{{ c.aria }}">{{ inner }}</a>
 {% endif %}
+{% endmacro %}
+{#- what the colours and shapes of the days shown mean, in one line -#}
+{% macro daykey(k) %}
+{% if k.kinds or k.missed or k.extra or k.off %}<p class="pf-cal-key">{% for cls, word in k.kinds %}<span class="is-{{ cls }}"><i aria-hidden="true"></i>{{ word }}</span>{% endfor %}{% if k.shapes %}<span class="is-shapes">entouré&nbsp;: prévu, plein&nbsp;: fait</span>{% endif %}{% if k.missed %}<span class="is-missed"><i aria-hidden="true"></i>pas faite</span>{% endif %}{% if k.extra %}<span class="is-extra"><i aria-hidden="true"></i>hors plan</span>{% endif %}{% if k.off %}<span class="is-off"><i aria-hidden="true"></i>Indispo</span>{% endif %}</p>{% endif %}
 {% endmacro %}
 {#- a week's line: « Base · 3h59 / 8h15 », its progress, at most one sentence about an automatic change -#}
 {% macro weekline(h, id) %}
@@ -81,7 +85,7 @@
         <h2 class="pf-coach-goal" id="coach-road-h"><b class="pf-coach-lead">{{ head.lead }}</b>{% if head.race %} · <span class="pf-coach-race">{{ head.race }}</span>{% endif %}{% if head.time %} · {% if head.time.href %}<a class="pf-coach-goal-time" href="{{ head.time.href }}"><span class="sr-only">{{ head.time.word }} </span>{{ head.time.label }}</a>{% else %}<span class="pf-coach-goal-time"><span class="sr-only">{{ head.time.word }} </span>{{ head.time.label }}</span>{% endif %}{% endif %}</h2>
         {% if p.strip %}{% set s = p.strip %}
         <nav class="pf-cal-strip" id="coach-road" aria-label="{{ s.aria }}">
-            {% for b in s.bars %}<a class="pf-cal-bar is-{{ b.cls }}{{ ' is-current' if b.current }}{{ ' is-shown' if b.shown }}" style="--h: {{ b.h }}" href="{{ base }}?w={{ b.monday }}{{ vq }}" hx-get="{{ base }}/calendar?w={{ b.monday }}{{ vq }}" {{ swap|safe }} id="coach-bar-{{ b.monday }}" aria-label="{{ b.aria }}"{% if b.current %} aria-current="date"{% endif %}>{% if b.label %}<span class="pf-cal-barlabel" aria-hidden="true">{{ b.label }}</span>{% endif %}<i></i>{% if b.current %}<span class="pf-cal-now" aria-hidden="true">cette semaine</span>{% endif %}</a>{% endfor %}
+            {% for b in s.bars %}<a class="pf-cal-bar is-{{ b.cls }}{{ ' is-current' if b.current }}" style="--h: {{ b.h }}" href="{{ base }}?w={{ b.monday }}{{ vq }}" hx-get="{{ base }}/calendar?w={{ b.monday }}{{ vq }}" {{ swap|safe }} id="coach-bar-{{ b.monday }}" aria-label="{{ b.aria }}"{% if b.current %} aria-current="date"{% endif %}>{% if b.label %}<span class="pf-cal-barlabel" aria-hidden="true">{{ b.label }}</span>{% endif %}<i></i>{% if b.current %}<span class="pf-cal-now" aria-hidden="true">cette semaine</span>{% endif %}</a>{% endfor %}
         </nav>
         {% if s.legend %}<ul class="pf-cal-legend" aria-label="Les phases du plan">{% for l in s.legend %}<li class="is-{{ l.cls }}"><i aria-hidden="true"></i><b>{{ l.word }}</b> <span>{{ l.span }}</span></li>{% endfor %}</ul>{% endif %}
         {% if s.sentence %}<p class="pf-cal-sentence">{{ s.sentence }}</p>{% endif %}
@@ -120,6 +124,7 @@
             <div class="pf-cal-week" role="group" aria-labelledby="coach-week-h" data-grid>
                 {% for c in wk.days %}{{ day(c, "w", true) }}{% endfor %}
             </div>
+            {{ daykey(wk.key) }}
         </div>
 
         {#- ── the month: a row per week, its line at its start ── -#}
@@ -142,6 +147,7 @@
                 </div>
                 {% endfor %}
             </div>
+            {{ daykey(mo.key) }}
         </div>
         {% if p.moving %}</form>{% endif %}
     </section>
