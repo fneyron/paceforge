@@ -1,9 +1,10 @@
 # Actualisation des résultats publics
 
 Le workflow [race-data.yml](../.github/workflows/race-data.yml) s’exécute chaque
-lundi à **03:23 UTC**. Il est indépendant du serveur web et des synchronisations
-personnelles Garmin, COROS et Strava. Un lancement manuel est également possible
-depuis GitHub Actions.
+lundi à **03:23 UTC** (le lot hebdomadaire), et le **mercredi et le vendredi** à
+la même heure pour un **rattrapage** (ci-dessous). Il est indépendant du serveur
+web et des synchronisations personnelles Garmin, COROS et Strava. Un lancement
+manuel est également possible depuis GitHub Actions.
 
 ## Collecte et conservation
 
@@ -29,6 +30,46 @@ depuis GitHub Actions.
 - Une édition trouvée par la découverte hebdomadaire garde ses courses dans la
   file après le changement d’année, jusqu’à ce qu’elles soient lues : sans cela,
   le 1er janvier 2027, les 843 courses jamais lues des éditions 2025 en sortaient.
+- **Éditions passées** (décision du 4 décembre 2026) : les éditions 2019 à 2024
+  du catalogue connu (`utmb_tenants.json` ; `FIRST_PAST_YEAR`, rien de plus
+  ancien n’y figure) entrent dans la file, datées du 31 décembre de leur année
+  (une borne, comme les archives XML). **Ordre** : les courses jamais lues de
+  l’année courante et précédente, puis les éditions passées jamais lues, la plus
+  récente année d’abord, puis les revérifications et les reprises (les deux places
+  réservées aux anciennes archives restent en tête du lot). Sur les 2 671 courses
+  terminées de 2019-2024 jamais tentées, deux groupes restent **hors de la file**,
+  comptés dans le rapport (`backlog.past_editions_held`) :
+  - `xml_archive` (1 036 courses, 254 éditions) : l’édition est déjà dans le
+    corpus en archive XML LiveTrail (mêmes identifiants de course) ; la relire au
+    format `utmb` dupliquerait la course, et la copie irait dans la réserve
+    (règle par source) alors que l’archive XML sert à la validation LiveTrail ;
+  - `livetrail_event` (339 courses) : un événement que `lockbox_baseline.json`
+    ne connaît que par ses archives LiveTrail (validation LiveTrail). Au format
+    `utmb`, la règle de la réserve (par source) mettrait ces éditions dans la
+    réserve : un même événement de deux côtés. Elles attendent une décision au
+    lieu de changer une règle (la même situation existe déjà pour les éditions
+    2025-2026 de ces événements : 24 archives, 719 courses en file, inchangé).
+  Restent **1 296 courses** passées en file : 344 d’événements d’ajustement ou de
+  validation (240 d’ajustement, 104 des six événements de validation), qui
+  suivent le côté de leur événement (`fit_model.split`, inchangé), et 952
+  d’événements absents de la base de référence, qui vont dans la réserve.
+- **Rattrapage** (mercredi et vendredi, `--catch-up`) : même lot (48 courses
+  téléchargées, 12 000 requêtes, 150 minutes, 0,5 s), mais seulement les courses
+  jamais lues, sans découverte ni revérification ni reprise. Une nuit sans course
+  jamais lue ne fait **aucune requête** à la source : le rythme revient de
+  lui-même au seul lundi. La réévaluation mensuelle reste liée au premier
+  **lundi** du mois (le cron hebdomadaire), jamais à une nuit de rattrapage.
+  Justification : ~203 requêtes par course téléchargée, 1 par course écartée ;
+  un lot lit ~95 courses (≈ 46 téléchargées) pour ~9 500 à 10 400 requêtes,
+  soit **~29 500 requêtes par semaine** sur la source pendant le rattrapage
+  (trois nuits espacées d’au moins un jour, jamais deux nuits de suite), puis
+  ~4 000 à 7 500 par semaine (le lundi seul). Rejoué hors ligne sur l’état
+  stocké du 30 novembre (`simulate.py`, taux observés : 47 % hors périmètre,
+  5 % indisponibles, 2 % en échec) : les **2 940 courses** jamais lues (1 644 de
+  2025-2026 et 1 296 passées) sont lues en **31 lots, le 15 février 2027**
+  (~10 semaines) ; au lundi seul, il en faudrait 32, jusqu’au 12 juillet 2027.
+  Avant ce changement : 1 644 courses en 18 lundis (5 avril 2027), les éditions
+  passées jamais.
 - **Ce qui revient, et quand** (`maintenance.json`, champ `status`) :
   - `ok` : selon l’âge de la course, ci-dessus ;
   - `excluded` (hors périmètre : moins de 40 km, plus de 180 km, pas une course
