@@ -153,7 +153,7 @@ def publish(path: pathlib.Path, after: list, night: str, out: dict, say) -> None
     if t26:
         g = round(score(t26, night)[2], 1)
         tj.update({"mean_abs_gap_min": g, "all_finishers_mean_abs_gap_min": g})
-    stats["updated"] = date.today().isoformat()
+    val["measured"] = stats["updated"] = date.today().isoformat()  # the public pages date this figure with it
     path.write_text(json.dumps(stats, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     say(f"  published to {path}: {val['mean_abs_gap_min_after']} min (legacy {val['legacy_mean_abs_gap_min']}), "
         f"better on {improved}/{len(per)} races, Transjeju 2026 {tj.get('all_finishers_mean_abs_gap_min')} min")

@@ -1,21 +1,22 @@
 {
   "updated": "2026-10-15",
   "dataset": {
-    "races": 787,
-    "events": 168,
-    "editions": 350,
-    "finisher_results": 109765,
-    "checkpoint_passages": 949687,
-    "races_with_gps_track": 138,
+    "measured": "2026-11-30",
+    "races": 850,
+    "events": 179,
+    "editions": 374,
+    "finisher_results": 121021,
+    "checkpoint_passages": 1044992,
+    "races_with_gps_track": 201,
     "sources": {
-      "utmb_live": 183,
+      "utmb_live": 246,
       "livetrail": 604
     },
     "by_source": {
       "utmb_live": {
-        "finisher_results": 64763,
-        "checkpoint_passages": 606549,
-        "with_gps_track": 138
+        "finisher_results": 76019,
+        "checkpoint_passages": 701854,
+        "with_gps_track": 201
       },
       "livetrail": {
         "finisher_results": 45002,
@@ -24,10 +25,30 @@
       }
     },
     "stored": {
-      "utmb_live": 192,
+      "utmb_live": 254,
       "livetrail": 827
     },
-    "note": "solo running races only (scripts/race_data/dataset_stats.py): left out 216 bike / triathlon / relay / duo / pairs / team / walk / hike / stage / time-limited formats and PTL by name, 3 courses whose median finisher effort speed is a bike's or broken timing, 5 with fewer than 10 finishers, 2 without checkpoint distances. events = event series (an event's editions count once); finishers are those stored (UTMB Live up to 676 per race; of the 175 races stored, all finishers on 68, the fastest third whole then an even sample by rank on 60, an even sample of 150-450 by rank on the 47 collected first; LiveTrail up to 80, an even sample by rank)"
+    "years": [
+      2016,
+      2026
+    ],
+    "km": [
+      37,
+      397
+    ],
+    "finishers_per_race": {
+      "min": 10,
+      "median": 80,
+      "max": 676
+    },
+    "by_band": {
+      "140-180": 84,
+      "100-140": 169,
+      "60-100": 221,
+      "40-60": 368,
+      "other": 8
+    },
+    "note": "solo running races only (scripts/race_data/dataset_stats.py, run on the race-data branch at dc0e4de: the collection of 2026-11-30, corpus_sha256 6663a98f): left out 219 bike / triathlon / relay / duo / team / walk / hike / stage / time-limited formats by name, 5 whose median finisher effort speed is a bike's or broken timing, 5 with fewer than 10 finishers, 2 without checkpoint distances. events = event series (an event's editions count once); editions = an event's year; years and km = the range of the races counted (km: the official distance of the finish; by_band: the validation's distance bands, other = under 40 or over 180 km, archives read before the 40-180 km collection rule); finishers are those stored, an even sample by rank (200 per race collected weekly, larger samples kept, up to 676; LiveTrail up to 80)"
   },
   "fit": {
     "races": 115,
@@ -87,6 +108,12 @@
     },
     "note": "mean |gap| between the plan and the finishers' times at the checkpoints, each finisher planned at his own finish, on the 6 events held out by event since the first fit (chiangmai, kullamannen, puertovallarta, transjeju, utmb, whistler): the curve is not fitted on them, but the -20 % gradient value, the fatigue's level anchor, the trail factor, the Transjeju guard, the night rule (by the sun), the pin floor (0.70), the safety switch ratio (5 %) and the median stop were chosen looking at them. before = legacy = the app before the first fit; after = the app as it ships (night by the sun since 2026-10-14); races_improved = races where the app beats legacy. mean_abs_ln_ratio_pct_* = the primary metric, mean |ln(predicted / actual)| x 100. Written by scripts/race_data/validate_app.py --publish",
     "mean_abs_ln_ratio_pct_after": 4.449,
-    "mean_abs_ln_ratio_pct_legacy": 5.654
+    "mean_abs_ln_ratio_pct_legacy": 5.654,
+    "measured": "2026-10-15"
+  },
+  "studies": {
+    "measured": "2026-12-04",
+    "cited_in_rules": 81,
+    "note": "references of the « Sources » of docs/coaching.md and docs/sante-estimates.md whose first author and year the app's code writes next to a rule: scripts/count_cited_studies.py (tests/test_public_figures.py recounts)"
   }
 }
