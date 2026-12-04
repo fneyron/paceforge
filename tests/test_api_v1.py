@@ -390,7 +390,8 @@ async def test_the_activities_their_pages_and_filters(client, db_session, athlet
                      "start": "2026-11-13T08:00:00+01:00", "distance_m": 10003.0, "moving_time_s": 3600,
                      "elapsed_time_s": 3700, "elevation_gain_m": 500.0, "average_heartrate_bpm": 140.0,
                      "max_heartrate_bpm": 170.0, "average_speed_mps": 2.8, "max_speed_mps": 4.0,
-                     "calories_kcal": 700.0, "sources": ["strava", "garmin"]}
+                     "calories_kcal": 700.0, "sources": ["strava", "garmin"],
+                     "attribution": None}  # the former Garmin link's history: no attribution (services/garmin_data)
     trail = (await client.get("/api/v1/activities?sport=trail", headers=bearer(token))).json()["data"]
     assert [a["name"] for a in trail] == ["Sortie 2", "Sortie 1", "Sortie 0"]
     exact = (await client.get("/api/v1/activities?sport=Run", headers=bearer(token))).json()["data"]
@@ -446,11 +447,12 @@ async def test_the_health_data_need_the_scope_and_the_consent(client, db_session
     assert set(metrics) == {"sleep", "hrv", "hr_night", "weight"}  # never the feel, nor a brand's own value
     assert metrics["sleep"] == {"metric": "sleep", "value": 26700.0, "unit": "s", "source": "Garmin", "details": {
         "start": "2026-11-13T23:12:00+01:00", "end": "2026-11-14T06:37:00+01:00",
-        "stages_s": {"deep": 5160, "light": 14280, "rem": 6060, "awake": 1200}}}
+        "stages_s": {"deep": 5160, "light": 14280, "rem": 6060, "awake": 1200}}, "attribution": None}
     assert metrics["hrv"]["unit"] == "ms" and metrics["hrv"]["details"] == {"method": "ln_mean_main"}
     assert metrics["hr_night"]["details"] == {"min_bpm": 42.0, "max_bpm": 61.0}
     assert metrics["weight"] == {"metric": "weight", "value": 64.8, "unit": "kg", "source": "Apple Santé",
-                                 "details": {"measured_at": "2026-11-14T06:58:00+00:00", "apps": ["Balance"]}}
+                                 "details": {"measured_at": "2026-11-14T06:58:00+00:00", "apps": ["Balance"]},
+                                 "attribution": None}
     assert "readings" not in r.text and "feel" not in r.text and "daily_checkin" not in r.text
     assert len(body["days"][0]["metrics"]) == 4  # the other athlete's rows are theirs
     default = (await client.get("/api/v1/health/daily", headers=bearer(scoped))).json()

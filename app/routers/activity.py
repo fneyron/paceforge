@@ -22,7 +22,7 @@ from app.models.route import Route
 from app.models.user import User
 from app.schemas.activity import ActivityDetail
 from app.services.activity_dedupe import sport_group
-from app.services import coros_data
+from app.services import coros_data, garmin_data
 from app.services.activity_laps import lap_chart
 from app.services.viz import fr_int, fr_num
 
@@ -39,8 +39,8 @@ _COMPARE_MAX = 5
 # The detail renders these schema fields and the computed summary. Provider
 # payloads, GPS streams and legacy AI analyses can be much larger than the page.
 _DETAIL_COLUMNS = tuple(getattr(Activity, name) for name in ActivityDetail.model_fields
-                        if name not in {"has_analysis", "is_duplicate", "is_false_start", "best_efforts"}) + (
-    Activity.computed_metrics, Activity.coros_activity_id,
+                        if name not in {"has_analysis", "is_duplicate", "is_false_start", "best_efforts", "source"}) + (
+    Activity.computed_metrics, Activity.coros_activity_id, Activity.garmin_activity_id,
 )
 
 
@@ -101,6 +101,10 @@ async def activity_detail(
             "laps_chart": lap_chart(detail.laps, detail.sport_group) if show_laps else None,
             "back": _back(request),
             "coros_source": coros_data.activity_source(source) if source is not None else None,
+            # the Garmin contract (services/garmin_data): « Données fournies par Garmin [modèle] » under the date and in
+            # the laps' card (a fold: an expanded view says it too)
+            "garmin_source": (await garmin_data.sources_of(db, [activity_id])).get(activity_id)
+            if activity.garmin_activity_id is not None else None,
         },
     )
 

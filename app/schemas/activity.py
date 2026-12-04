@@ -18,6 +18,8 @@ class ActivitySummary(BaseModel):
     # Hygiene flags (see services/activity_dedupe): set by the list handler.
     is_duplicate: bool = False
     is_false_start: bool = False
+    # the Garmin contract (services/garmin_data): « Garmin [modèle] » on a session its official connector brought
+    source: dict | None = None
 
     model_config = {"from_attributes": True}
 

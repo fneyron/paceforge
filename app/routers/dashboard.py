@@ -13,7 +13,7 @@ from app.features import coaching_for_everyone, cycling_enabled, plan_ai_enabled
 from app.models.activity import Activity
 from app.models.user import User
 from app.schemas.activity import ActivitySummary
-from app.services import coros_data
+from app.services import coros_data, garmin_data
 from app.services import sante_training as st
 from app.services import strava_state
 from app.services.activity_dedupe import SPORT_GROUPS, find_duplicate_ids, is_false_start
@@ -55,7 +55,7 @@ _MONTHS_FR = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août"
 _SUMMARY_COLUMNS = (
     Activity.id, Activity.strava_activity_id, Activity.sport_type, Activity.name,
     Activity.start_date, Activity.distance, Activity.moving_time,
-    Activity.average_speed, Activity.average_heartrate, Activity.total_elevation_gain,
+    Activity.average_speed, Activity.average_heartrate, Activity.total_elevation_gain, Activity.garmin_activity_id,
 )
 
 
@@ -144,7 +144,8 @@ async def activities_page(
         return templates.TemplateResponse(request, "activities.html", context={
             "user": user, "recent": recent, "weeks": [], "has_more": False,
             "page": 1, "sport": None, "filters": FILTERS, "training": None, "spikes": set(),
-            "coros": await coros_data.uses_coros(db, user.id, since_days=40)})
+            "coros": await coros_data.uses_coros(db, user.id, since_days=40),
+            "garmin": await garmin_data.uses_garmin(db, user.id, since_days=40)})
 
     sessions = None
     if page == 1:
@@ -171,6 +172,8 @@ async def activities_page(
             "spikes": spikes,
             # the COROS contract: « Données fournies par COROS » when a session of the list came from it
             "coros": await coros_data.uses_coros(db, user.id, since_days=36500),
+            # the Garmin contract: « Données fournies par Garmin » under the title, each entry naming its device
+            "garmin": await garmin_data.uses_garmin(db, user.id, since_days=36500),
         },
     )
 
@@ -298,10 +301,21 @@ async def _recent(db: AsyncSession, user_id: int, depuis: str, zone: tzinfo | No
         Activity.user_id == user_id, Activity.id.in_(ids)
     ))).all()} if ids else {}
     dplus = sum(s.dplus for s in sessions)
+    activities = [_activity_to_summary(rows[s.id], zone=zone) for s in sessions if s.id in rows]
+    await _attribute(db, activities, {i for i, a in rows.items() if a.garmin_activity_id is not None})
     return {"label": "7 derniers jours" if (today - since).days in (6, 7) else f"Depuis le {d_short(since)}",
-            "activities": [_activity_to_summary(rows[s.id], zone=zone) for s in sessions if s.id in rows],
+            "activities": activities,
             "hours": hm(sum(s.minutes for s in sessions)), "km": sum(s.km for s in sessions),
             "dplus_formatted": dplus_fmt(dplus) if round(dplus) >= 1 else None}
+
+
+async def _attribute(db: AsyncSession, summaries: list[ActivitySummary], garmin_ids: set[int]) -> None:
+    """The Garmin contract (services/garmin_data): each session its official connector brought names its device in
+    the list (« Garmin Forerunner 965 »), the list's header saying « Données fournies par Garmin ». One more query,
+    only when a session of the list has a Garmin id."""
+    found = await garmin_data.sources_of(db, garmin_ids) if garmin_ids else {}
+    for a in summaries:
+        a.source = found.get(a.id)
 
 
 def _monday(day: date) -> date:
@@ -390,6 +404,7 @@ async def _week_groups(
     duplicate_ids = find_duplicate_ids(activities)
 
     groups: dict[str, dict] = {}
+    listed: list[ActivitySummary] = []
     for a in activities:
         summary = _activity_to_summary(a, duplicate_ids, zone)
         monday = _monday(summary.start_date.date())
@@ -399,12 +414,14 @@ async def _week_groups(
             "km": 0.0, "dplus": 0.0, "seconds": 0, "count": 0,
         })
         g["activities"].append(summary)
+        listed.append(summary)
         if not (summary.is_duplicate or summary.is_false_start):
             g["km"] += (a.distance or 0) / 1000
             g["dplus"] += a.total_elevation_gain or 0
             g["seconds"] += a.moving_time or 0
             g["count"] += 1
 
+    await _attribute(db, listed, {a.id for a in activities if a.garmin_activity_id is not None})
     weeks = []
     for key in sorted(groups, reverse=True):
         g = groups[key]
