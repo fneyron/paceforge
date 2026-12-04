@@ -1007,7 +1007,11 @@ async def _build_route_context(route: Route, db: AsyncSession, user_id: int) -> 
         own_cap = int(float(p.get("hr_cap_climb"))) if p.get("hr_cap_climb") not in (None, "") else None
     except (TypeError, ValueError):
         own_cap = None
+    scenario = _scenario_settings(p, profile, course, await _known_course(db, user_id, route))
+    own = own_values(route, cps, objective_s, scenario)
     return {
+        # what he set in place of an estimate (« Revenir aux estimations »: reset_route_to_estimates)
+        "own_values": own, "reset_sentence": reset_sentence(own),
         "course": course,
         "profile": profile,
         "initial_table_html": initial_table_html,
@@ -1016,7 +1020,7 @@ async def _build_route_context(route: Route, db: AsyncSession, user_id: int) -> 
         "show_debrief": mode is not None,
         "race_date_label": fr_date_label(route.race_date, today=today),
         "start_label": "%02d:%02d" % (route.start_hour if route.start_hour is not None else 6, route.start_minute or 0),
-        "scenario": _scenario_settings(p, profile, course, await _known_course(db, user_id, route)),
+        "scenario": scenario,
         "course_json": course.model_dump_json(),
         "gpx_waypoints": _script_json(cps),
         "geojson": json.dumps(geojson),
@@ -2564,6 +2568,80 @@ async def save_route_scenarios(
     route.params_json = p
     await _commit(db)  # read by the recalculation the page asks for as soon as this answers
     return HTMLResponse(status_code=204)
+
+
+# ── « Revenir aux estimations » (owner, 4 Dec 2026: « il faudrait pouvoir simplement réinitialiser aux estimations ») ──
+# What the athlete can set on the race page in place of a computed value, in the order the page names them. Each one
+# is put back by reset_route_to_estimates. Not among them: what only he can answer (the name, the date and the start,
+# the points, their kinds, crew, drop bag and cutoffs, the weather fetched for the date, the result, race day's
+# recorded passage, his profile).
+OWN_LABELS = (
+    ("objective", "Objectif"),          # Route.target_time_s (+ params_json.target_v): the estimate's finish instead
+    ("pins", "heures fixées"),          # RouteCheckpoint.target_s: each point's estimated passage instead
+    ("stops", "arrêts"),                # RouteCheckpoint.stop_s, Route.stop_minutes: the stop model per kind instead
+    ("scenarios", "plans de rechange"),  # params_json scenario_* / switch_km: the 20th / 80th percentiles, automatic switch
+    ("hr_cap", "plafond cardio"),       # params_json hr_cap_climb: 75 % of the max HR instead
+)
+_OWN_PLURAL = {"pins", "stops", "scenarios"}
+# the plan's settings a reset removes (the older Pilotage form's ceilings and walk grade with « plafond cardio »)
+RESET_PARAMS = ("target_v", "scenario_fast_pct", "scenario_safe_pct", "switch_km", "scenario_v",
+                "hr_cap_climb", "hr_cap_flat", "hr_release_descent", "walk_grade")
+
+
+def own_values(route: Route, cps: list[dict], objective_s: int | None, scenario: dict) -> list[str]:
+    """The keys of OWN_LABELS he has set on this race, read as the page reads them: the objective it shows
+    (_route_objective: an older page's saved estimate is not one), the points' own times and stops, « Même durée
+    partout », his own Optimiste / Sécurité / switch point (_scenario_settings), his own cardio ceiling."""
+    p = route.params_json or {}
+    found = {
+        "objective": bool(objective_s),
+        "pins": any(c.get("target_s") is not None for c in cps),
+        "stops": bool(route.stop_minutes) or any(c.get("stop_s") is not None for c in cps),
+        "scenarios": scenario.get("fast_own") is not None or scenario.get("safe_own") is not None
+        or scenario.get("switch_km") not in (None, ""),
+        "hr_cap": p.get("hr_cap_climb") not in (None, ""),
+    }
+    return [k for k, _ in OWN_LABELS if found[k]]
+
+
+def reset_sentence(keys: list[str]) -> str:
+    """What « Revenir aux estimations » puts back, naming only what is set: « Objectif, heures fixées et arrêts
+    reviennent aux estimations. » (gpx-result.js resetSentence writes the same)."""
+    words = [label for k, label in OWN_LABELS if k in keys]
+    if not words:
+        return ""
+    text = words[0] if len(words) == 1 else ", ".join(words[:-1]) + " et " + words[-1]
+    plural = len(words) > 1 or keys[0] in _OWN_PLURAL
+    return text[0].upper() + text[1:] + (" reviennent aux estimations." if plural else " revient à l'estimation.")
+
+
+@router.post("/api/simulator/routes/{route_id}/reset")
+async def reset_route_to_estimates(
+    route_id: int,
+    request: Request,
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """« Revenir aux estimations »: everything of OWN_LABELS back on the estimates in one request — no objective, no
+    point pinned, no stop of his own, the plan's settings automatic. The page's script asks for JSON and redraws;
+    a plain form post (no script) comes back to the page."""
+    from sqlalchemy import update
+
+    route = await _get_owned_route(route_id, user, db)
+    if not route or not route.course_json or (route.sport_type or "trail") in ("bike", "triathlon"):
+        return JSONResponse({"error": "Parcours introuvable"}, status_code=404)
+    route.target_time_s = None
+    route.stop_minutes = None
+    route.params_json = {k: v for k, v in (route.params_json or {}).items() if k not in RESET_PARAMS}
+    await db.execute(update(RouteCheckpoint).where(RouteCheckpoint.route_id == route.id)
+                     .values(target_s=None, stop_s=None))
+    await _commit(db)  # the page recalculates, and an export may follow, as soon as this answers
+    logger.info("Route %d back on the estimates for user %d", route.id, user.id)
+    if "application/json" in request.headers.get("accept", ""):
+        return JSONResponse({"id": route.id, "own_values": []})
+    from fastapi.responses import RedirectResponse
+
+    return RedirectResponse(f"/simulator/routes/{route.id}", status_code=303)
 
 
 # ── Pace strategy export (COROS / Garmin) ──
