@@ -1,6 +1,8 @@
 """Synthetic explanation/respiration fixtures; temporary SQLite, localhost only.
 
-PF_HEALTH_EXPLANATION_SCENARIO=low|isolated|respiration|day-only|mixed
+PF_HEALTH_EXPLANATION_SCENARIO=low|isolated|respiration|day-only|mixed|alert
+    (alert: a lower VFC for a few days, then two nights of a much higher FC de nuit: days « à surveiller » and
+    alert days side by side in the 14-day bars)
     uvicorn tests.browser.health_explanations:app --host 127.0.0.1 --port 8871
 """
 import math
@@ -19,8 +21,8 @@ from app.services.health import HRV_METHOD
 from app.services.night_measurements import ASLEEP
 
 SCENARIO = os.environ.get("PF_HEALTH_EXPLANATION_SCENARIO", "low")
-if SCENARIO not in {"low", "isolated", "respiration", "day-only", "mixed"}:
-    raise ValueError("Use a synthetic low, isolated, respiration, day-only or mixed scenario")
+if SCENARIO not in {"low", "isolated", "respiration", "day-only", "mixed", "alert"}:
+    raise ValueError("Use a synthetic low, isolated, respiration, day-only, mixed or alert scenario")
 
 
 @asynccontextmanager
@@ -35,7 +37,7 @@ async def lifespan(app):
                 if SCENARIO == "respiration":
                     row.source = "Garmin"
                 if row.metric == "hrv":
-                    row.value = 40 if SCENARIO in {"low", "day-only"} and age < 7 else 70 * math.exp(.08 * (age % 5 - 2))
+                    row.value = 40 if (SCENARIO in {"low", "day-only"} and age < 7) or (SCENARIO == "alert" and 8 < age < 12) else 70 * math.exp(.08 * (age % 5 - 2))
                     row.details = {"method": HRV_METHOD, "n": 24}
                     if SCENARIO == "mixed" and age == 0:
                         row.value, row.source = 30, "Apple Santé:" + "b" * 64
@@ -44,7 +46,7 @@ async def lifespan(app):
                     row.source = "Apple Santé:" + "b" * 64
                     row.details = {**row.details, "window_id": "synthetic-night"}
                 elif row.metric == "hr_night":
-                    row.value = 44 + age % 3
+                    row.value = (53 if age < 2 else 44 + age % 5 * 1.5) if SCENARIO == "alert" else 44 + age % 3
                     row.details = {"method": "points" if SCENARIO == "respiration" else "coros_sleep_summary"}
                 if SCENARIO == "respiration" and row.metric in {"hrv", "hr_night"}:
                     row.details = {**row.details, "scope": ASLEEP}
