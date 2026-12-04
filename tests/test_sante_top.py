@@ -241,18 +241,17 @@ def test_cycle_pending_keeps_the_dial_chart_and_activity_link_on_the_same_seven_
 
 def test_the_dials_arcs_reach_3_to_1_in_both_themes():
     """Each arc is a large mark: ≥ 3:1 on the page and on its track in both themes (WCAG 1.4.11) — Sommeil's one
-    hue (--pf-sleep, indigo), Entraînement's accent, Récupération's state colours (the brighter amber for marks);
-    under forced colours every arc is CanvasText over a thin track (the words say the rest)."""
-    theme = (ROOT / "app/static/css/theme.css").read_text()
+    hue (Coaching's lavender), Entraînement's ink and its second lap's teal, Récupération's states (owner, 4 déc.
+    2026: Coaching's teal, brown-orange and the alert's brick); under forced colours every arc is CanvasText over a
+    thin track (the words say the rest)."""
+    from tests.test_palette import THEMES, contrast as ratio
+
     css = (ROOT / "app/static/css/interface.css").read_text()
-    light, dark = _tokens(theme, ":root"), {**_tokens(theme, ":root"), **_tokens(theme, ".dark")}
-    mark = tuple(int(x) for x in re.search(r":root \{ --pf-warn-mark: (\d+ \d+ \d+); \}", css).group(1).split())
-    for name, t, warn in (("light", light, mark), ("dark", dark, dark["pf-warn"])):
-        for key, rgb in (("sleep", t["pf-sleep"]), ("accent", t["pf-accent"]), ("ok", t["pf-ok"]), ("warn", warn),
-                         ("danger", t["pf-danger"])):
+    for name, t in THEMES:
+        for key in ("pf-tone-long", "pf-tone-race", "pf-tone-easy", "pf-state-ok", "pf-state-warn", "pf-state-alert"):
             for ground in ("pf-bg", "pf-line"):
-                assert contrast(rgb, t[ground]) >= 3, (name, key, ground)
-    assert ".pf-ring.is-sleep .pf-ring-arc { stroke: rgb(var(--pf-sleep)); }" in css
+                assert ratio(t[key], t[ground]) >= 3, (name, key, ground)
+    assert ".pf-ring.is-sleep .pf-ring-arc { stroke: rgb(var(--pf-tone-long)); }" in css
     assert re.search(r"\.pf-ring-arc, [^{]*\.pf-ring\.is-sleep \.pf-ring-arc[^{]*\{ stroke: CanvasText; \}", css)
 
 

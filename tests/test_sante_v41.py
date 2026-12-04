@@ -143,20 +143,12 @@ async def test_the_stages_bar_and_its_legend_on_the_owners_page(as_user: AsyncCl
 
 
 def test_the_stage_colours_reach_3_to_1_on_the_cards():
-    from tests.test_viz import _tokens, contrast
+    from tests.test_palette import THEMES, contrast
 
-    theme = (ROOT / "app/static/css/theme.css").read_text()
-    css = (ROOT / "app/static/css/interface.css").read_text()
-    light, dark = _tokens(theme, ":root"), {**_tokens(theme, ":root"), **_tokens(theme, ".dark")}
-    def stages(block):
-        body = re.search(re.escape(block) + r" \{ (--pf-st-awake[^}]*)\}", css).group(1)
-        return {k: tuple(int(x) for x in v.split()) for k, v in re.findall(r"--(pf-st-\w+): (\d+ \d+ \d+)", body)}
-    st_light, st_dark = stages(":root"), stages(".dark")
-    assert set(st_light) == set(st_dark) == {"pf-st-awake", "pf-st-light", "pf-st-deep", "pf-st-rem"}
-    for t, stages in ((light, st_light), (dark, st_dark)):
-        for name, rgb in stages.items():
+    for name, t in THEMES:
+        for stage in ("awake", "light", "deep", "rem"):
             for ground in ("pf-soft", "pf-surface", "pf-bg"):
-                assert contrast(rgb, t[ground]) >= 3, (name, ground)
+                assert contrast(t[f"pf-st-{stage}"], t[ground]) >= 3, (name, stage, ground)
 
 
 # ── A3: recovery on Santé only ──────────────────────────────────────────────
