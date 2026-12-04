@@ -1,0 +1,165 @@
+"""Coaching › the AI adjustment's one call to the provider (Anthropic's Messages API, the official SDK's async client).
+
+One request per adjustment: a stable system prompt (cached), the dossier as the user message, the answer constrained
+to `Proposal` (structured output, messages.parse), adaptive thinking at the effort of PLAN_AI_EFFORT. The model id
+comes from PLAN_AI_MODEL only. Nothing here decides anything: what comes back is a proposal, checked by plan_ai_rules
+before anything is written. Every failure — refused, cut, unreadable, a network or API error — is an outcome with its
+status, never an exception for the caller: the rule-based plan then stands.
+
+Tests replace `make_client` with a fake: the test suite never calls the provider.
+"""
+from __future__ import annotations
+
+import json
+import logging
+from dataclasses import dataclass, field
+from typing import Literal
+
+import anthropic
+import pydantic
+from pydantic import BaseModel, Field
+
+from app.config import settings
+
+logger = logging.getLogger(__name__)
+
+EFFORTS = ("low", "medium", "high", "xhigh", "max")
+MAX_TOKENS = 16000  # non-streaming: under the SDK's request timeout (the answer itself is a few hundred tokens)
+TIMEOUT_S = 600.0
+OK, REFUSAL, TRUNCATED, INVALID, ERROR = "ok", "refusal", "truncated", "invalid", "error"
+
+
+class Change(BaseModel):
+    """One change to one session of the next 14 days (or one easy run added)."""
+    ref: str | None = Field(None, description="La référence de la séance (S1, S2…) ; vide pour « add ».")
+    action: Literal["keep", "move", "duration", "kind", "targets", "cancel", "add"]
+    date: str | None = Field(None, description="AAAA-MM-JJ : la nouvelle date (move) ou le jour ajouté (add).")
+    minutes: int | None = Field(None, description="La durée en minutes, multiple de 5.")
+    kind: Literal["footing", "sortie_longue", "seance", "cotes", "recup"] | None = None
+    template: str | None = Field(None, description="Pour seance/cotes : la clé du template.")
+    reps: int | None = Field(None, description="Le nombre de répétitions du template.")
+    pace_fast_s: int | None = Field(None, description="Allure cible, borne rapide, en secondes par km.")
+    pace_slow_s: int | None = Field(None, description="Allure cible, borne lente, en secondes par km.")
+    hr_low: int | None = Field(None, description="Fréquence cardiaque cible, borne basse, bpm.")
+    hr_high: int | None = Field(None, description="Fréquence cardiaque cible, borne haute, bpm.")
+    reason: str = Field(description="Une phrase en français, tutoiement, 140 caractères au plus, chiffres concrets.")
+
+
+class Proposal(BaseModel):
+    changes: list[Change]
+    summary: str = Field(description="Une phrase en français, tutoiement : ce que la proposition change et pourquoi.")
+
+
+# Stable across calls (cached): nothing about the athlete, no date, no id. The dossier carries everything else.
+SYSTEM = """Tu ajustes le plan d'entraînement de course à pied (route ou trail) d'un athlète, le plus précisément possible.
+
+Ce que tu reçois : un dossier JSON. Il contient la course visée, la phase du plan, les 14 prochains jours de séances
+prévues avec leurs cibles concrètes, les 28 derniers jours (prévu contre fait, jour par jour : durée, distance, D+,
+allure moyenne, fréquence cardiaque moyenne, tours des séances de qualité, ressenti de 1 très facile à 5 très dur),
+les volumes hebdomadaires, les allures et zones cardiaques de l'athlète calculées par le plan, son état de
+récupération du matin quand il est disponible, ses jours disponibles et indisponibles, et l'enveloppe : les actions
+permises et les bornes numériques qu'un validateur appliquera.
+
+Ce que tu fais :
+1. Compare ce qui était prévu et ce qui a été fait : séances manquées, plus longues ou plus courtes, plus rapides ou
+   plus lentes que la cible, cardio au-dessus ou au-dessous de la zone, ressentis durs sur des séances faciles,
+   séances dures non prévues, récupération basse plusieurs matins, jours devenus indisponibles.
+2. Propose seulement les changements que ces faits justifient, sur les séances marquées changeable=true des 14
+   prochains jours. Aucun changement est une bonne réponse quand le plan colle à ce qui a été fait.
+3. Reste dans l'enveloppe : chaque borne est vérifiée, un changement qui en sort est jeté. Ne dépasse jamais le volume
+   de la semaine, ne mets jamais deux jours durs de suite, ne touche ni à la course ni à la séance fixe, ne mets rien
+   dans le passé ni un jour indisponible. Pour une cible, reste dans les zones et allures données (tolérance
+   indiquée) ; sans allures ou sans zones dans le dossier, ne propose pas de cible de ce type.
+4. Préfère alléger, décaler ou préciser une cible plutôt qu'ajouter. Après une absence ou une fatigue, reprends en
+   douceur. Après une surperformance nette et répétée, une répétition de plus reste possible, dans le template.
+
+Chaque changement a une raison : une phrase en français, au tutoiement, 140 caractères au plus, avec les chiffres
+concrets qui la fondent (bpm, minutes, allure, nombre de séances), sans jargon, sans diagnostic médical, sans le mot
+« coach ». Exemple : « Tes 3 derniers footings étaient 8 bpm au-dessus de la cible : la sortie longue passe de 1 h 45
+à 1 h 30. » Ajoute une phrase de résumé. Les durées sont des multiples de 5 minutes ; les allures sont en secondes
+par km ; les dates au format AAAA-MM-JJ ; les séances sont désignées par leur référence (S1, S2…)."""
+
+
+@dataclass
+class Result:
+    status: str
+    proposal: Proposal | None = None
+    model: str | None = None
+    usage: dict = field(default_factory=dict)
+    detail: str | None = None  # a short code for the logs (never the athlete's data)
+
+
+def effort() -> str:
+    value = (settings.PLAN_AI_EFFORT or "").strip().lower()
+    return value if value in EFFORTS else "high"
+
+
+def make_client() -> anthropic.AsyncAnthropic:
+    return anthropic.AsyncAnthropic(api_key=settings.ANTHROPIC_API_KEY.strip(), timeout=TIMEOUT_S, max_retries=2)
+
+
+def _usage(response) -> dict:
+    u = getattr(response, "usage", None)
+    return {"input_tokens": int(getattr(u, "input_tokens", 0) or 0),
+            "output_tokens": int(getattr(u, "output_tokens", 0) or 0),
+            "cache_read_tokens": int(getattr(u, "cache_read_input_tokens", 0) or 0),
+            "cache_write_tokens": int(getattr(u, "cache_creation_input_tokens", 0) or 0)}
+
+
+def dossier_text(dossier: dict) -> str:
+    """The user message: the dossier as compact, sorted JSON (the same dossier always gives the same bytes)."""
+    return json.dumps(dossier, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+
+
+async def propose(dossier: dict, client=None) -> Result:
+    """One call: the proposal, or why there is none."""
+    model = settings.PLAN_AI_MODEL.strip()
+    if not model:
+        return Result(ERROR, detail="no_model")
+    client = client or make_client()
+    try:
+        response = await client.messages.parse(
+            model=model,
+            max_tokens=MAX_TOKENS,
+            system=[{"type": "text", "text": SYSTEM, "cache_control": {"type": "ephemeral"}}],
+            messages=[{"role": "user", "content": dossier_text(dossier)}],
+            thinking={"type": "adaptive"},
+            output_config={"effort": effort()},
+            output_format=Proposal,
+        )
+    except anthropic.BadRequestError as e:
+        logger.error("Plan AI: the request was refused as invalid (%s)", getattr(e, "type", None))
+        return Result(ERROR, model=model, detail="bad_request")
+    except anthropic.AuthenticationError:
+        logger.error("Plan AI: the API key was refused")
+        return Result(ERROR, model=model, detail="authentication")
+    except anthropic.PermissionDeniedError:
+        logger.error("Plan AI: the API key lacks the permission")
+        return Result(ERROR, model=model, detail="permission")
+    except anthropic.NotFoundError:
+        logger.error("Plan AI: the model id was not found")
+        return Result(ERROR, model=model, detail="not_found")
+    except anthropic.RateLimitError:
+        logger.warning("Plan AI: still rate limited after the SDK's retries")
+        return Result(ERROR, model=model, detail="rate_limit")
+    except anthropic.APIStatusError as e:
+        logger.warning("Plan AI: the API answered %s", e.status_code)
+        return Result(ERROR, model=model, detail=f"status_{e.status_code}")
+    except anthropic.APIConnectionError:
+        logger.warning("Plan AI: the API could not be reached")
+        return Result(ERROR, model=model, detail="connection")
+    except pydantic.ValidationError:
+        logger.warning("Plan AI: the answer did not read as a proposal")
+        return Result(INVALID, model=model, detail="validation")
+    usage = _usage(response)
+    stop = getattr(response, "stop_reason", None)
+    if stop == "refusal":
+        details = getattr(response, "stop_details", None)
+        logger.warning("Plan AI: the model declined (%s)", getattr(details, "category", None))
+        return Result(REFUSAL, model=model, usage=usage, detail="refusal")
+    if stop == "max_tokens":
+        return Result(TRUNCATED, model=model, usage=usage, detail="max_tokens")
+    proposal = getattr(response, "parsed_output", None)
+    if not isinstance(proposal, Proposal):
+        return Result(INVALID, model=model, usage=usage, detail=f"stop_{stop}")
+    return Result(OK, proposal=proposal, model=model, usage=usage)
