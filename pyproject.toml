@@ -21,6 +21,7 @@ dependencies = [
     "cryptography>=43.0",
     "bcrypt>=4.2",
     "sentry-sdk[fastapi]>=2.0",
+    "anthropic>=2.16",
 ]
 
 [project.optional-dependencies]
