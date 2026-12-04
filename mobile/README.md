@@ -9,8 +9,11 @@ serveur ; leurs écrans sont dans l’application (propriétaire, 17 octobre 202
 « tout dans l’application »). COROS et Strava se connectent dans une feuille de
 connexion ouverte par-dessus l’application (ASWebAuthenticationSession sur
 iPhone, Custom Tabs sur Android), qui se referme d’elle-même sur
-`paceforge://devices` avec le résultat. Garmin se connecte sur sa page, dans
-l’application. Le profil, l’apparence et les données personnelles restent disponibles
+`paceforge://devices` avec le résultat. Garmin ne se connecte plus que par sa
+connexion officielle, dans la même feuille, quand le serveur l’offre (`official`) :
+l’ancienne connexion, qui demandait le mot de passe Garmin, est fermée depuis le
+4 décembre 2026 ; tant que le serveur la dit fermée (`closed`), l’écran n’a ni ligne
+ni bouton Garmin, seulement la phrase du serveur pour un ancien athlète Garmin. Le profil, l’apparence et les données personnelles restent disponibles
 dans « Compte, apparence et confidentialité ». Les connexions web ne sont pas
 dupliquées dans cette page lorsqu’elle est ouverte dans l’application.
 
@@ -152,7 +155,7 @@ téléphone ni synchronisation des montres, et n’existe pas sur « Refaire le
 plan », un formulaire.
 
 L’action vérifie le compte, relit les mesures autorisées du téléphone associé,
-relance COROS/Garmin et Strava connectés, puis remplace le contenu sans navigation.
+relance COROS et Strava connectés, puis remplace le contenu sans navigation.
 Un seul indicateur discret accompagne l’action manuelle, sans bouton ni message
 flottant. Les reprises automatiques restent silencieuses. Un échec affiche une
 ligne qui nomme le service concerné et ouvre son détail ; les causes et le reçu
