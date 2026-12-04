@@ -878,17 +878,24 @@ def week_sessions(monday: date, inp: Inputs, info: dict, phase: str, index: int,
             for k in range(slots - 1, -1, -1):
                 long_minutes = int(min(cap, max(round5(LONG_SHARE * volume), ceil5(easy / (k + 1)))))
                 rest = easy - long_minutes
+                if (k > 0 and limit is not None and long_minutes == cap and not fits(ceil5(rest / k))
+                        and (spots or fixed) and rules != BEFORE):
+                    # the long run at its cap beside a quality session, the footings past `limit`: they are held to
+                    # it and to the long run (never longer than it) — the week asks for less, as the branch below
+                    # does at one free day, rather than losing its footings (until now a three-day trail
+                    # plan aimed at 11 h 25 fell to it and planned 5 h 05, less than its own lighter weeks)
+                    rest = k * floor5(min(limit, long_minutes))
                 if k == 0 and rest >= 0 and long_minutes + rest <= cap:
-                    found = (long_minutes + rest, 0)
+                    found = (long_minutes + rest, 0, 0)
                 elif k == 0 and rest > 0 and (spots or fixed) and rules != BEFORE and long_minutes >= MIN_SESSION:
-                    found = (long_minutes, 0)  # a quality session and a long run at its cap: the week asks for less
+                    found = (long_minutes, 0, 0)  # a quality session and a long run at its cap: the week asks for less
                 elif k > 0 and rest >= MIN_SESSION * k and long_minutes >= MIN_SESSION and fits(ceil5(rest / k)):
-                    found = (long_minutes, k)
+                    found = (long_minutes, k, rest)
                 if found:
                     break
         if found is None:
             continue
-        chosen = (quals, found[0], found[1], easy - found[0])
+        chosen = (quals, found[0], found[1], found[2] if has_long else easy - found[0])
         break
     if chosen is None:  # only when the long run's cap leaves no room: the same week without a long run
         chosen, has_long = ([], 0, n, own if limit is None else min(own, n * limit)), False
