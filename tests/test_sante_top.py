@@ -15,7 +15,7 @@ from app.services import sante_score as sc
 from app.services import sante_today as td
 from app.services import sante_training as st
 from tests.test_sante_score import _session
-from tests.test_viz import _tokens, contrast, render
+from tests.test_viz import render
 
 D = date(2026, 10, 8)  # a Thursday: this week's Monday is 05/10
 ROOT = Path(__file__).resolve().parent.parent
