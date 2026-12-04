@@ -434,11 +434,12 @@ def _session_item(r, ctx: Ctx, *, full: bool, shown: list[date]) -> dict:
     """A session in its cell: its kind in a word, its duration, its mini-graph; once done, what was run (and the
     planned time beside it when they differ); missed: « pas faite »."""
     run = ctx.runs.get(r.activity_id) if r.activity_id else None
-    word = cv.short_title(r.kind, r.structure) if r.kind != cp.QUALITY or cp.is_fixed(r.structure) else (
-        cp.title(r.kind, r.structure) if cp.is_declared(r.structure) else KIND_WORD.get(r.kind, "Séance"))
+    name = cp.title(r.kind, r.structure)
+    word = name if len(name) <= 12 else cv.short_title(r.kind, r.structure)  # « Sortie longue »: « Longue »
     status = r.status
     item = {"type": "session", "id": r.id, "cls": cv.KIND_CLASS.get(r.kind, "easy"), "status": status,
-            "word": word, "race": r.kind == cp.RACE, "graph": None, "dur": "", "planned": None, "note": None}
+            "word": word, "name": name, "race": r.kind == cp.RACE, "graph": None, "dur": "", "planned": None,
+            "note": None}
     if status == co.DONE:
         did = run.minutes if run is not None else (r.done_minutes or r.minutes)
         item["dur"] = short(did)
@@ -492,7 +493,7 @@ def cell(day: date, ctx: Ctx, selected: date, *, full: bool, shown: list[date], 
     for run in ctx.extras.get(day, []):
         laps = ctx.laps.get(run.id)
         items.append({"type": "run", "id": run.id, "cls": "extra", "status": co.DONE, "word": EXTRA_WORD,
-                      "dur": short(run.minutes), "graph": laps_graph(laps) or block_graph(), "note": "hors plan",
+                      "dur": short(run.minutes), "graph": laps_graph(laps) or block_graph(), "note": None,
                       "planned": None, "race": False,
                       "drag": day.isoformat() if not ctx.coach and ctx.moving is None else None})
         said.append(f"sortie hors plan, {hm_long(run.minutes)}")
@@ -559,6 +560,29 @@ def _card_for(state: co.State, run) -> "runs_.Card | None":
     return runs_.Card(run, a.get("case") or runs_.FREE, row, holder, a)
 
 
+def reading(state: co.State, card: "runs_.Card") -> list[str]:
+    """What the plan did with a run that was not the session planned, in plain sentences (the notice's sentence of
+    before — « Hier, 36 min au lieu du footing de 55 min : comptée comme une sortie tranquille. », owner, 2 Dec 2026:
+    « on ne sait pas ce qu'on doit faire et à quoi ça sert » — split into what it counted it as and what it moved):
+    « Le plan l’a comptée comme une sortie tranquille. », « Ton fartlek passe à vendredi. »."""
+    a = card.answer or {}
+    what = str(a.get("what") or runs_.EASY)
+    if (a.get("case") or card.case) == runs_.BRISK and what == runs_.EASY and not runs_.worth_saying(a):
+        return []  # its footing, run as a footing: nothing to say
+    out = [f"Le plan l’a {cv.RUN_AS[what]}."] if what in cv.RUN_AS else []
+    report = a.get("report") or {}
+    case = a.get("case") or card.case
+    planned = (a.get("was") or (runs_.snapshot(card.row) if card.row is not None else None)) \
+        if case in (runs_.MISFIT, runs_.MISSED, runs_.BRISK) else None
+    if what == runs_.EASY and planned and report.get("state") in (runs_.YES, runs_.NONE):
+        mine, goes, _them = cv._your_session(planned)
+        if report.get("state") == runs_.YES:
+            out.append(cv._sentence(f"{mine} {goes.split()[1]} à {cv._wd(report['to'])}."))
+        else:
+            out.append(cv._sentence(f"aucun autre jour ne peut accueillir {mine} cette semaine."))
+    return out
+
+
 def compare(did: float, planned: float) -> str:
     """The comparison in one plain sentence: « 19 min de moins que prévu. », « Durée prévue tenue. »."""
     gap = did - planned
@@ -619,16 +643,19 @@ def _detail_session(r, ctx: Ctx, base: str) -> dict:
         card = _card_for(state, run)
         if card is not None:
             rc = cv.run_card(state, card)
+            said = reading(state, card) if not coach else []
+            changed += said
             if rc["said"]:
                 changed.append(rc["said"])
-            if not coach:
+            if said:
                 if rc["flip"]:
-                    fixes.append({"action": "corriger", "label": rc["flip"], "run": run.id})
+                    fixes.append({"action": "corriger", "label": f"Corriger : {rc['flip'][:1].lower()}{rc['flip'][1:]}",
+                                  "run": run.id})
                 if rc["back"]:
                     fixes.append({"action": "pas-chaque-semaine", "label": rc["back"], "run": run.id})
     if info["why"] and info["why"] not in changed:
         changed.append(info["why"])
-    if info["change"] and info["change"]["text"] not in changed and not info["why"]:
+    if info["change"] and info["change"]["text"] not in changed and not info["why"] and not info["form"]:
         changed.append(info["change"]["text"])
     came = None
     if (not coach and r.auto_day is not None and r.auto_day != r.day and r.status == co.PLANNED
@@ -674,11 +701,14 @@ def detail(day: date, ctx: Ctx, base: str) -> dict:
         attach = None if ctx.coach else cv._attach(run, ctx.live, today)
         fixes = []
         card = _card_for(state, run)
+        said = []
         if card is not None and not ctx.coach:
             rc = cv.run_card(state, card)
+            said = reading(state, card) + ([rc["said"]] if rc["said"] else [])
             if rc["flip"]:
-                fixes.append({"action": "corriger", "label": rc["flip"], "run": run.id})
-        extras.append({**block, "attach": attach, "fixes": fixes})
+                fixes.append({"action": "corriger", "label": f"Corriger : {rc['flip'][:1].lower()}{rc['flip'][1:]}",
+                              "run": run.id})
+        extras.append({**block, "attach": attach, "fixes": fixes, "changed": said})
     went = [{"title": cp.title(r.kind, r.structure), "to": day_long(r.day), "iso": r.day.isoformat(),
              "dur": hm(r.minutes)} for r in ctx.away.get(day, [])]
     off = not ctx.coach and day in ctx.off
