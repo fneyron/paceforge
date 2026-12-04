@@ -43,16 +43,17 @@ manuel est également possible depuis GitHub Actions.
     corpus en archive XML LiveTrail (mêmes identifiants de course) ; la relire au
     format `utmb` dupliquerait la course, et la copie irait dans la réserve
     (règle par source) alors que l’archive XML sert à la validation LiveTrail ;
-  - `livetrail_event` (339 courses) : un événement que `lockbox_baseline.json`
+  - `livetrail_event` (339 courses, 95 éditions) : un événement que `lockbox_baseline.json`
     ne connaît que par ses archives LiveTrail (validation LiveTrail). Au format
     `utmb`, la règle de la réserve (par source) mettrait ces éditions dans la
     réserve : un même événement de deux côtés. Elles attendent une décision au
     lieu de changer une règle (la même situation existe déjà pour les éditions
     2025-2026 de ces événements : 24 archives, 719 courses en file, inchangé).
-  Restent **1 296 courses** passées en file : 344 d’événements d’ajustement ou de
-  validation (240 d’ajustement, 104 des six événements de validation), qui
-  suivent le côté de leur événement (`fit_model.split`, inchangé), et 952
-  d’événements absents de la base de référence, qui vont dans la réserve.
+  Restent **1 296 courses** passées en file (état du 30 novembre) : 215
+  d’événements d’ajustement ou de validation (152 d’ajustement, 63 des six
+  événements de validation), qui suivent le côté de leur événement
+  (`fit_model.split`, inchangé), et 1 081 d’événements absents de
+  `lockbox_baseline.json`, qui vont dans la réserve.
 - **Rattrapage** (mercredi et vendredi, `--catch-up`) : même lot (48 courses
   téléchargées, 12 000 requêtes, 150 minutes, 0,5 s), mais seulement les courses
   jamais lues, sans découverte ni revérification ni reprise. Une nuit sans course
