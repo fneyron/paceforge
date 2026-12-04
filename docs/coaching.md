@@ -1312,6 +1312,18 @@ d’état qu’il faut expliquer est un défaut. Aucune règle du plan n’a cha
      séance générée que personne n’a touchée ; sans agenda, `coaching_agenda.avoid` ; avec, la date rejoint ses jours
      « absent »). La case dit où la séance est allée. Le jour même, « Déplacer » à la main.
 
+**Avec l’ajustement par une IA** (« L’ajustement par une IA » ; seulement tant que la fonction existe pour
+l’athlète, rien du tout sinon, jamais sur la page de la personne qui suit le plan) : une séance changée par l’IA dit
+« ajustée » sur sa propre ligne dans sa case (comme « pas faite »), dans la clé sous la grille (« ajustée : changée
+par l’IA ») et au lecteur d’écran (« …, ajustée automatiquement ») ; le jour montre l’ajustement après « Prévu » et
+avant les actions — avant → après, pourquoi, « Annuler cet ajustement », dont l’annulation redessine le jour entier
+(« Prévu » montre aussitôt la séance revenue) ; « Prévu » imprime la cible posée par l’IA (son cardio jamais à la
+personne qui suit). **La phrase de la semaine** nomme l’IA en premier (« 2 séances ajustées automatiquement cette
+semaine. », un lien qui ouvre le premier jour ajusté), puis, dans cet ordre, la lecture d’une sortie, un jour
+indisponible, l’agenda, l’allègement de la semaine, la semaine de course de la séance fixe : une phrase au plus.
+Les options ont la ligne « Ajustement automatique par une IA » et son état (« Activé » / « Désactivé »), qui mène à
+l’interrupteur de Réglages ; « Comment ça marche » en a la phrase.
+
 **L’adresse d’une notification.** `/coaching?jour=AAAA-MM-JJ#ressenti` ouvre ce jour, sa semaine et son mois ;
 `#ressenti` est posé sur le ressenti de la séance faite de ce jour (sinon sur le jour lui-même). `?d=` est la même
 adresse, gardée pour les liens d’avant ; `?w=` une semaine, `?m=AAAA-MM` un mois, `?vue=semaine|mois` la vue.
