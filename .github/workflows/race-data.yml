@@ -142,10 +142,26 @@ jobs:
               out.write('## Résultats publics\n\n')
               if path.exists():
                   data = json.loads(path.read_text())
-                  out.write(f"Statut : {data['status']}. Archives : {data['archives']}.\n\n")
-                  for key in ('updated', 'unchanged', 'excluded', 'errors'):
-                      out.write(f"- {key} : {len(data[key])}\n")
-                  out.write(f"\nCourses en attente : {data.get('races_deferred', 0)}.\n")
+                  out.write(f"Statut : {data['status']}. Archives : {data['archives']}. "
+                            f"Requêtes : {data.get('requests', 0)}. Arrêt : {data.get('stopped_by', '-')}.\n\n")
+                  labels = (('new', 'nouvelles courses enregistrées'), ('reverified', 'archives revérifiées'),
+                            ('excluded', 'hors périmètre (verdict gardé un an)'),
+                            ('unavailable', 'non servies par la source (reprises plus tard)'),
+                            ('failed', 'échecs (restent hors du corpus, reprises plus tard)'),
+                            ('errors', 'erreurs de collecte'))
+                  for key, label in labels:
+                      out.write(f"- {label} : {len(data.get(key, []))}\n")
+                  for failure in data.get('failed', []):
+                      print(f"::warning title=Course non collectée::{failure['item']} : {failure.get('detail') or failure['error']}")
+                  backlog = data.get('backlog') or {}
+                  if backlog:
+                      never, due = backlog['never_attempted'], backlog['archives_due']
+                      years = ', '.join(f'{k} : {v}' for k, v in never.items() if k != 'total')
+                      out.write(f"\nFile d’attente : {never['total']} courses jamais lues ({years}), "
+                                f"{due['total']} archives à revérifier, {backlog['excluded_due']} verdicts hors périmètre, "
+                                f"{backlog['unavailable_due']} indisponibles et {backlog['failed_due']} échecs à reprendre.\n")
+                  else:
+                      out.write(f"\nCourses en attente : {data.get('races_deferred', 0)}.\n")
               out.write('\nLe modèle en production reste inchangé.\n')
               if '${{ steps.evaluate.outcome }}' == 'success':
                   out.write(pathlib.Path('reports/race-data/model/summary.md').read_text())

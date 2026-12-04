@@ -214,7 +214,43 @@ def miss(report, entry, key, exc):
         report["unavailable"].append(key)
         return
     m.mark(entry, "failed")
-    report["errors"].append({"item": key, "error": type(exc).__name__, "detail": str(exc)[:180]})
+    report["failed"].append({"item": key, "error": type(exc).__name__, "detail": str(exc)[:180]})
+
+
+# A race that fails stays out of the corpus (its previous archive, if any, is kept) and comes
+# back with the back-off; the run stays complete. When most races fail it is the collection
+# itself that is broken (an API change, a block): the run is partial and nothing is evaluated.
+SYSTEMIC_MIN = 4
+
+
+def systemic(report, examined):
+    misses = len(report["failed"]) + len(report["unavailable"])
+    return misses >= SYSTEMIC_MIN and misses * 2 > max(examined, 1)
+
+
+def backlog(todo, entries, today):
+    """What is left, by kind: never attempted (by year), archives due for re-verification (by
+    source), and the verdicts or misses due again."""
+    result = {"never_attempted": {}, "archives_due": {}, "excluded_due": 0, "unavailable_due": 0,
+              "failed_due": 0}
+    for key, item in todo.items():
+        entry = entries.get(key, {})
+        if not m.is_due(entry, m.day(item.get("date")), today):
+            continue
+        status = entry.get("status")
+        if status in ("excluded", "unavailable", "failed"):
+            result[status + "_due"] += 1
+        elif item["exists"]:
+            group = result["archives_due"]
+            group[item["source"]] = group.get(item["source"], 0) + 1
+        elif not entry:
+            race_date = m.day(item.get("date"))
+            year = str(race_date.year) if race_date else "undated"
+            result["never_attempted"][year] = result["never_attempted"].get(year, 0) + 1
+    result["never_attempted"] = dict(sorted(result["never_attempted"].items()))
+    for name in ("never_attempted", "archives_due"):
+        result[name]["total"] = sum(result[name].values())
+    return result
 
 
 def refresh(args, client=None, today=None):
@@ -233,17 +269,21 @@ def refresh(args, client=None, today=None):
     report = {
         "started_at": m.utc_now(),
         "scope": args.only or "scheduled queue",
+        "new": [],
+        "reverified": [],
         "updated": [],
         "unchanged": [],
         "excluded": [],
         "unavailable": [],
+        "failed": [],
         "errors": [],
     }
     own_client = client is None
     client = client or m.PublicClient(args.delay, args.max_requests)
+    todo, examined = {}, 0
     try:
         report["catalog_deferred"] = discover(
-            client, events, tenants, entries, today, args.max_editions, report["errors"], args.only
+            client, events, tenants, entries, today, args.max_editions, report["failed"], args.only
         )
         m.save_json(tenants_path, tenants)
         todo = race_candidates(root, events, tenants, today, entries)
@@ -328,6 +368,9 @@ def refresh(args, client=None, today=None):
                         downloads += 1
                         changed = m.store_archive(path, record)
                         report["updated" if changed else "unchanged"].append(race_key)
+                        report["new" if previous is None else "reverified"].append(race_key)
+                        if race_key in todo:
+                            todo[race_key]["exists"] = True
                     m.mark(race_entry, "ok" if record else "excluded")
                 except m.RequestBudgetError:
                     raise
@@ -356,6 +399,11 @@ def refresh(args, client=None, today=None):
             corpus_sha256=m.digest_corpus(root),
             archives=len(list(root.glob("*/*/*.json.gz"))),
         )
+        report["backlog"] = backlog(todo, entries, today)
+        if systemic(report, examined):
+            report["errors"].append({"item": "collection", "error": "most_races_failed"})
+        elif args.only and report["failed"]:  # a targeted run asked for these very races
+            report["errors"].append({"item": "collection", "error": "requested_race_failed"})
         report["status"] = "partial" if report["errors"] else "complete"
         m.save_json(state_path, state)
         m.save_json(Path(args.report), report)
