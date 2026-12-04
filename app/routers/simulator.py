@@ -107,11 +107,14 @@ async def simulator_page(
     # names its device on the race's line
     from app.services import garmin_data
 
-    results = {rt.id: (rt.result_json or {}).get("activity_id") for rt in saved_routes if rt.result_json}
+    results: dict[int, int] = {rt.id: aid for rt in saved_routes
+                               if isinstance(aid := (rt.result_json or {}).get("activity_id"), int)}
     garmin = await garmin_data.sources_of(db, results.values())
     for rt in saved_routes:
-        rt.card = _route_card(rt, *run.get(rt.id, (None, None)), today=today, estimate_s=estimates.get(rt.id))
-        rt.card["source"] = garmin.get(results.get(rt.id)) if rt.card.get("real") else None
+        card = _route_card(rt, *run.get(rt.id, (None, None)), today=today, estimate_s=estimates.get(rt.id))
+        aid = results.get(rt.id)
+        card["source"] = garmin.get(aid) if card.get("real") and aid is not None else None
+        rt.card = card
 
     return templates.TemplateResponse(
         request,
@@ -2022,7 +2025,8 @@ async def _result_compare_context(request: Request, route: Route, db: AsyncSessi
     # the Garmin contract (services/garmin_data): the real time and the legs read from a Garmin session say so
     from app.services import garmin_data
 
-    ctx["garmin_source"] = (await garmin_data.sources_of(db, [result.get("activity_id")])).get(result.get("activity_id"))
+    aid = result.get("activity_id")
+    ctx["garmin_source"] = (await garmin_data.sources_of(db, [aid])).get(aid) if isinstance(aid, int) else None
     return ctx
 
 
