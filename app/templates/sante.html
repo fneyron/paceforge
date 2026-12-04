@@ -42,7 +42,7 @@
         <div class="pf-browser-only">
         <div class="flex flex-wrap gap-2">
             <a href="/settings#coros" class="pf-btn pf-btn-primary pf-btn-sm">Connecter COROS</a>
-            {% if garmin_offered(user) %}<a href="/settings#official-garmin" class="pf-btn pf-btn-primary pf-btn-sm">Connecter Garmin</a>{% endif %}
+            {% if garmin_offered is defined and garmin_offered(user) %}<a href="/settings#official-garmin" class="pf-btn pf-btn-primary pf-btn-sm">Connecter Garmin</a>{% endif %}
             <a href="/settings#strava" class="pf-btn pf-btn-secondary pf-btn-sm">Connecter Strava</a>
         </div>
         </div>
