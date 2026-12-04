@@ -814,12 +814,13 @@ def page(state: co.State, *, d: date | None = None, w: date | None = None, m: da
               names=names)
     done = co.done_by_week(state.runs, state.rows)
     week_days = [monday + timedelta(days=i) for i in range(7)]
+    week_cells: list[dict] = []
     mdays = month_days(month)
     shown_days = sorted(set(week_days) | set(mdays))
     week = {"monday": monday.isoformat(), "title": week_title(monday), "head": week_head(monday, ctx, done),
             "prev": (monday - timedelta(weeks=1)).isoformat() if monday > ctx.first else None,
             "next": (monday + timedelta(weeks=1)).isoformat() if monday < ctx.last else None,
-            "days": [cell(x, ctx, selected, full=True, shown=shown_days) for x in week_days],
+            "days": week_cells,
             "has_today": monday <= today < monday + timedelta(days=7)}
     rows = []
     for i in range(0, len(mdays), 7):
@@ -827,7 +828,8 @@ def page(state: co.State, *, d: date | None = None, w: date | None = None, m: da
         rows.append({"head": week_head(mon, ctx, done), "monday": mon.isoformat(),
                      "days": [cell(x, ctx, selected, full=False, shown=shown_days, month=month)
                               for x in mdays[i:i + 7]]})
-    week["key"] = key(week["days"])
+    week_cells += [cell(x, ctx, selected, full=True, shown=shown_days) for x in week_days]
+    week["key"] = key(week_cells)
     lo_m, hi_m = first_of(ctx.first), first_of(ctx.last + timedelta(days=6))
     mon_view = {"first": month.isoformat()[:7], "title": month_title(month), "rows": rows,
                 "prev": add_months(month, -1).isoformat()[:7] if month > lo_m else None,
