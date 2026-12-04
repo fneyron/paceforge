@@ -6,6 +6,8 @@
     <span id="forme"></span>
     {#- how to read it in its (i), as on Santé (no sentence under the chart: owner), on the title's line, by the chevron -#}
     <div class="pf-fold-help">{{ vz.help('footing', e.help, 'de la FC en footing') }}</div>
+    {#- the Garmin contract: inside the fold, under its title (a derived value: « Calculé à partir de données… ») -#}
+    {% if garmin is defined and garmin and garmin.sessions %}{% import "partials/data_source.html" as data_src %}{{ data_src.line(garmin.derived) }}{% endif %}
     {% if e.line %}<p class="pf-train-note">{{ e.line }}</p>{% endif %}
     {{ vz.viz_dots(e, "FC en footing", "footing") }}
     {{ vz.viz_legend([("is-dot", "sortie facile")] + ([("is-hot", "journée chaude")] if e.dots|selectattr("hot")|list else []) + ([("is-trend", "ta FC habituelle (4 semaines)")] if e.trend_line else [])) }}

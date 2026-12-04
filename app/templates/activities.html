@@ -4,12 +4,15 @@
 
 {% block content %}
 {% import "partials/coros_source.html" as coros_src %}
+{% import "partials/data_source.html" as data_src %}
 <div class="pf-activities">
     <div class="pf-head">
         <div>
             <h1 class="pf-h1">Activités</h1>
             <div id="sync-msg" role="status" aria-live="polite" class="pf-label"></div>
             {% if coros and coros.sessions %}{{ coros_src.line() }}{% endif %}
+            {#- the Garmin contract: once for the list (each Garmin entry names its device), and the chart under it -#}
+            {% if garmin and garmin.sessions %}{{ data_src.line(garmin.line) }}{% endif %}
         </div>
         {% if user.has_strava_linked and user.has_strava_app and user.strava_credentials_valid %}
         <button hx-post="/api/sync" hx-target="#sync-msg" hx-swap="innerHTML" hx-indicator="#sync-spinner" hx-disabled-elt="this"

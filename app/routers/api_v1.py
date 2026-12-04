@@ -28,7 +28,7 @@ from fastapi import APIRouter, Depends, Query, Request, Response
 from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, ConfigDict, Field
-from sqlalchemy import and_, func, or_, select
+from sqlalchemy import and_, case, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import defer
 from starlette.templating import Jinja2Templates
@@ -43,7 +43,7 @@ from app.models.mobile import MobileDaily
 from app.models.route import Route, RouteCheckpoint
 from app.models.user import User
 from app.routers.mobile import PhoneLimiter
-from app.services import api_tokens, health_consent
+from app.services import api_tokens, garmin_data, health_consent
 from app.services.auth import QUOTAS, client_ip, over_quota
 
 logger = logging.getLogger(__name__)
@@ -161,6 +161,10 @@ class PlanDetail(PlanSummary):
     passages: list[Passage]
 
 
+ATTRIBUTION = ("La mention de la source à garder avec la donnée partout où tu l’affiches, l’exportes ou la "
+               "transmets, telle quelle ; null quand aucune n’est demandée.")
+
+
 class ActivitySummary(BaseModel):
     id: int
     name: str
@@ -177,6 +181,7 @@ class ActivitySummary(BaseModel):
     max_speed_mps: float | None
     calories_kcal: float | None
     sources: list[Literal["strava", "garmin", "coros", "wahoo", "polar"]]
+    attribution: str | None = Field(None, description=ATTRIBUTION)
 
 
 class Split(BaseModel):
@@ -199,6 +204,7 @@ class HealthValue(BaseModel):
     unit: str
     source: str
     details: dict[str, Any] = Field(default_factory=dict)
+    attribution: str | None = Field(None, description=ATTRIBUTION)
 
 
 class HealthDay(BaseModel):
@@ -522,7 +528,11 @@ ACTIVITY_COLUMNS = (Activity.id, Activity.name, Activity.sport_type, Activity.st
                     Activity.moving_time, Activity.elapsed_time, Activity.total_elevation_gain,
                     Activity.average_heartrate, Activity.max_heartrate, Activity.average_speed, Activity.max_speed,
                     Activity.calories, Activity.strava_activity_id, Activity.garmin_activity_id,
-                    Activity.coros_activity_id, Activity.wahoo_activity_id, Activity.polar_activity_id)
+                    Activity.coros_activity_id, Activity.wahoo_activity_id, Activity.polar_activity_id,
+                    # the Garmin contract (services/garmin_data): the keys that say a session came through its official
+                    # connector and from which device, read only on the rows Garmin linked
+                    *(case((Activity.garmin_activity_id.is_not(None), column), else_=None).label(f"garmin_{i}")
+                      for i, column in enumerate(garmin_data.raw_columns())))
 
 
 def _activity(row: Any, zone) -> dict:
@@ -536,7 +546,16 @@ def _activity(row: Any, zone) -> dict:
             "average_heartrate_bpm": _number(row.average_heartrate), "max_heartrate_bpm": _number(row.max_heartrate),
             "average_speed_mps": _number(row.average_speed), "max_speed_mps": _number(row.max_speed),
             "calories_kcal": _number(row.calories),
-            "sources": [name for name, column in SOURCES if getattr(row, column) is not None]}
+            "sources": [name for name, column in SOURCES if getattr(row, column) is not None],
+            "attribution": _attribution(row)}
+
+
+def _attribution(row: Any) -> str | None:
+    """« Garmin [modèle] » for a session the official Garmin connector brought (the guidelines: « In APIs or webhook
+    transfers, receiving systems must preserve attribution »; the developers' page says to keep it)."""
+    values = [getattr(row, f"garmin_{i}", None) for i in range(len(garmin_data.RAW_KEYS))]
+    src = garmin_data.activity_source(garmin_data.raw_of(values))
+    return src["name"] if src else None
 
 
 def _bound(value: str | None, zone, name: str, end: bool) -> datetime | None:
@@ -688,16 +707,19 @@ async def health_daily(from_: date | None = Query(None, alias="from"), to: date 
         HealthMetric.date, HealthMetric.metric, HealthMetric.value, HealthMetric.source,
         details["main_start"].as_string(), details["main_end"].as_string(), details["tz"], details["stages"],
         details["min"], details["max"], details["method"].as_string(), details["measured_at"].as_string(),
+        details["via"].as_string(),
     ).where(HealthMetric.user_id == c.user.id, HealthMetric.metric.in_(HEALTH_METRICS),  # never the former feel
             HealthMetric.date >= first, HealthMetric.date <= to))).all()
     days: dict[date, list[dict]] = {}
-    for day, metric, value, source, *extra in rows:
+    for day, metric, value, source, *extra, via in rows:
         unit, factor = HEALTH_METRICS[metric]
         if _number(value) is None:
             continue
+        official = source == garmin_data.SOURCE and via == garmin_data.VIA  # the Garmin contract: « Garmin »
         days.setdefault(day, []).append({"metric": metric, "value": round(float(value) * factor, 3), "unit": unit,
                                          "source": source or "Inconnue",
-                                         "details": _health_details(metric, *extra)})
+                                         "details": _health_details(metric, *extra),
+                                         "attribution": garmin_data.name() if official else None})
     phone = (await db.execute(select(MobileDaily.date, MobileDaily.metric, MobileDaily.value, MobileDaily.platform,
                                      MobileDaily.sources, MobileDaily.measured_at).where(
         MobileDaily.user_id == c.user.id, MobileDaily.metric.in_(PHONE_METRICS),

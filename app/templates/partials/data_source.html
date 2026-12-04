@@ -1,0 +1,11 @@
+{#- Where data from a watch's official program shows, one quiet line says where it came from, per source: a screen
+    mixing sources says each. `src`: {"source", "line"} from services/garmin_data.py (the Garmin contract: « Données
+    fournies par Garmin [modèle] », or « Calculé à partir de données d’appareils Garmin » under a derived value).
+    COROS keeps its own macro (partials/coros_source.html), same class, same place. Text only: no logo. -#}
+{% macro line(src, cls="") -%}
+{% if src %}<p class="pf-source text-xs text-gray-500 {{ cls }}" data-source="{{ src.source }}">{{ src.line }}</p>{% endif %}
+{%- endmacro %}
+{#- a span for a line already holding other words (an entry of a list: its date · « Garmin Forerunner 965 ») -#}
+{% macro inline(src) -%}
+{% if src %}<span class="pf-source-inline" data-source="{{ src.source }}">{{ src.name }}</span>{% endif %}
+{%- endmacro %}

@@ -31,7 +31,7 @@
                   title="Enregistrement très court">faux départ</span>
             {% endif %}
         </span>
-        <span class="pf-item-sub block">{{ days[activity.start_date.weekday()] }} {{ activity.start_date.strftime('%d/%m') }}</span>
+        <span class="pf-item-sub block">{{ days[activity.start_date.weekday()] }} {{ activity.start_date.strftime('%d/%m') }}{% if activity.source %} · <span class="pf-source-inline" data-source="{{ activity.source.source }}">{{ activity.source.name }}</span>{% endif %}</span>
         {% if spikes and activity.id in spikes %}<span class="pf-item-flag">plus longue que d'habitude</span>{% endif %}
     </span>
     <span class="pf-activity-mobile-stats tabular-nums">

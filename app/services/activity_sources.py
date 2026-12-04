@@ -21,6 +21,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.activity import Activity
 from app.models.route import Route
+from app.services import garmin_data
 from app.services.activity_dedupe import _DUP_DISTANCE_TOL, _DUP_WINDOW_S, _same_family
 
 WATCH_IDS = ("garmin_activity_id", "coros_activity_id", "wahoo_activity_id", "polar_activity_id")
@@ -73,11 +74,13 @@ async def adopt_watch_twin(db: AsyncSession, activity: Activity) -> Activity:
         db.add(activity)
         return activity
     revision = (twin.raw_data or {}).get("paceforge_revision", 0)
+    old_raw = twin.raw_data
     for col in Activity.__table__.columns.keys():
         value = getattr(activity, col)
         if col not in KEEP and value is not None:
             setattr(twin, col, value)
-    twin.raw_data = {**twin.raw_data,
+    # the Garmin contract: a row that held Garmin's values keeps saying so (garmin_data.carry)
+    twin.raw_data = {**garmin_data.carry(old_raw, twin.raw_data),
                      "paceforge_revision": (revision if type(revision) is int and revision >= 0 else 0) + 1}
     return twin
 
@@ -111,12 +114,13 @@ async def merge_twins(db: AsyncSession, user_id: int, since: datetime) -> int:
             if route.result_json:
                 route.result_json = {**route.result_json, "activity_id": s.id}
         revisions = [(a.raw_data or {}).get("paceforge_revision", 0) for a in (w, s)]
+        w_raw = dict(w.raw_data or {})
         revision = max(v if type(v) is int and v >= 0 else 0 for v in revisions)
         await db.delete(w)  # its ids are unique: free them first
         await db.flush()
         for k, v in {**keep, **ids}.items():
             setattr(s, k, v)
-        s.raw_data = {**(s.raw_data or {}), "paceforge_revision": revision + 1}
+        s.raw_data = {**garmin_data.carry(w_raw, s.raw_data), "paceforge_revision": revision + 1}
         merged += 1
     if merged:
         await db.flush()
