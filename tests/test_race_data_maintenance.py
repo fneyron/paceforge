@@ -217,9 +217,80 @@ def test_editions_found_by_the_weekly_discovery_stay_queued_after_new_year(tmp_p
     }
     entries = {"catalog/found_2025": {"status": "ok"}, "catalog/seed_2024": {"status": "unavailable"}}
     todo = refresh.race_candidates(tmp_path, {}, tenants, date(2027, 1, 4), entries)
-    assert set(todo) == {"utmb/found_2025/50k"}
+    # the seed's 2024 edition is a past edition now: queued too, dated by its year's last day
+    assert set(todo) == {"utmb/found_2025/50k", "utmb/seed_2024/50k"}
+    assert not todo["utmb/found_2025/50k"]["past"] and todo["utmb/seed_2024/50k"]["past"]
+    assert todo["utmb/seed_2024/50k"]["date"] == "2024-12-31"
     assert set(refresh.race_candidates(tmp_path, {}, tenants, date(2026, 12, 28), entries)) == {
-        "utmb/found_2025/50k"}
+        "utmb/found_2025/50k", "utmb/seed_2024/50k"}
+
+
+def test_past_editions_come_after_the_recent_never_read_races_newest_year_first(tmp_path):
+    today = date(2026, 12, 7)
+    tenants = {
+        f"trail_{year}": {"races": [["50k", "Trail 50k", "FINISHED"], ["bike", "VTT 50", "FINISHED"]]}
+        for year in (2018, 2019, 2021, 2024, 2025, 2026)
+    }
+    tenants["trail_2026"]["date"] = None  # undated current edition: still before the past ones
+    todo = refresh.race_candidates(tmp_path, {}, tenants, today, {"catalog/trail_2025": {"status": "ok"}})
+    assert "utmb/trail_2018/50k" not in todo  # before FIRST_PAST_YEAR
+    assert not any("/bike" in key for key in todo)
+    path = tmp_path / "utmb/trail_2025/old.json.gz"
+    path.parent.mkdir(parents=True)
+    path.write_bytes(gzip.compress(json.dumps({"summary": {"date": "2025-12-01"}}).encode()))
+    todo = refresh.race_candidates(tmp_path, {}, tenants, today, {"catalog/trail_2025": {"status": "ok"}})
+    retry = {"status": "failed", "misses": 5, "attempted_at": "2026-08-01T03:30:00+00:00"}
+    todo["utmb/trail_2025/retry"] = {"source": "utmb", "edition": "trail_2025", "race": "retry",
+                                     "date": "2025-06-01", "exists": False}
+    entries = {"utmb/trail_2025/retry": retry}
+    ordered = [key for key, _ in refresh.select_due(todo, entries, today, 48)]
+    # the old archive keeps its reserved place; then the never-read races of 2025-2026, the past
+    # editions newest year first, the retry
+    assert ordered == ["utmb/trail_2025/old", "utmb/trail_2025/50k", "utmb/trail_2026/50k",
+                       "utmb/trail_2024/50k", "utmb/trail_2021/50k", "utmb/trail_2019/50k",
+                       "utmb/trail_2025/retry"]
+    # the catch-up nights: never-read races only, no re-verification, no retry
+    caught = [key for key, _ in refresh.select_due(todo, entries, today, 48, catch_up=True)]
+    assert caught == ordered[1:6]
+
+
+def test_past_editions_already_in_the_corpus_or_of_livetrail_only_events_are_held(tmp_path):
+    known = {"utmb": {"transjeju"}, "livetrail": {"chiltern50", "oldxml"}}
+    race = [["100k", "Ultra 100", "FINISHED"]]
+    tenants = {"transjeju_2021": {"races": race}, "chiltern50_2022": {"races": race},
+               "oldxml_2023": {"races": race}, "brandnew_2020": {"races": race},
+               "chiltern50_2026": {"races": race, "date": "2026-07-01"}}
+    xml = tmp_path / "livetrail/oldxml_2023/100k.json.gz"
+    xml.parent.mkdir(parents=True)
+    xml.write_bytes(gzip.compress(json.dumps({"summary": {}, "base": "https://livetrail.net/histo/oldxml_2023",
+                                              "runners": {}}).encode()))
+    held = {}
+    todo = refresh.race_candidates(tmp_path, {}, tenants, date(2026, 12, 7), {}, held, known)
+    utmb = {key for key in todo if key.startswith("utmb/")}
+    # a known utmb event's past edition follows its side; a new event's goes to the lockbox; the
+    # current edition of a LiveTrail-known event is queued as before
+    assert utmb == {"utmb/transjeju_2021/100k", "utmb/brandnew_2020/100k", "utmb/chiltern50_2026/100k"}
+    assert held == {"xml_archive": 1, "livetrail_event": 1}
+    report = refresh.backlog(todo, {}, date(2026, 12, 7), held)
+    assert report["past_editions_held"] == {"livetrail_event": 1, "xml_archive": 1}
+    assert report["never_attempted"] == {"2020": 1, "2021": 1, "2026": 1, "total": 3}
+
+
+def test_a_catch_up_night_reads_never_read_races_only_and_costs_nothing_when_none_is_left(
+    tmp_path, monkeypatch
+):
+    scopes = {"a10k": 10, "d50k": 50}
+    monkeypatch.setattr(m, "utc_now", lambda: "2026-10-10T03:30:00+00:00")
+    report, source = batch(tmp_path, monkeypatch, scopes, catch_up=True)
+    assert report["scope"] == "catch-up" and report["catalog_deferred"] is None
+    assert not any(url.endswith("/event-context") for url in source.calls)
+    assert report["new"] == ["utmb/example_2026/d50k"] and report["excluded"] == ["utmb/example_2026/a10k"]
+    report, source = batch(tmp_path, monkeypatch, scopes, catch_up=True, today=date(2026, 10, 17))
+    # the 50 km is due for its weekly re-verification, the 10 km verdict is kept: nothing to read
+    assert report["requests"] == 0 and source.calls == [] and report["stopped_by"] == "queue_empty"
+    assert report["status"] == "complete"
+    report, source = batch(tmp_path, monkeypatch, scopes, today=date(2026, 10, 17))
+    assert report["reverified"] == ["utmb/example_2026/d50k"]  # the weekly run still re-verifies
 
 
 def test_final_results_older_than_a_year_are_reverified_yearly(tmp_path):
