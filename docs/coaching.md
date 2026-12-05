@@ -1041,7 +1041,7 @@ tel quel. Code : `app/services/plan_ai.py` (déclencheurs, dossier, application,
 `PLAN_AI_ENABLED` (faux), `PLAN_AI_MODEL` (vide : aucun identifiant de modèle n’est écrit dans le code ; un test
 le vérifie sur tout le dépôt), `ANTHROPIC_API_KEY` (vide). Sans les trois, la fonction n’existe pas : aucune route
 (404), aucun interrupteur dans Réglages, aucune tâche chargée ni mise en file, aucune section dans la politique de
-confidentialité, rien envoyé. `PLAN_AI_PILOT_USERS` (identifiants de comptes, séparés par des virgules) limite
+confidentialité, rien envoyé. `PLAN_AI_PILOT_USERS` (identifiants ou e-mails de comptes, séparés par des virgules) limite
 l’offre à un pilote, comme `OFFICIAL_CONNECTORS_PILOT_USERS`. Il faut aussi Coaching.
 
 ### Le consentement

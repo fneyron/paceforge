@@ -72,7 +72,7 @@ def coaching_for(user) -> bool:
 
 # ── Coaching › the plan adjusted by an AI (docs/coaching.md › « L’ajustement par une IA ») ─────────────────
 # Dark until PLAN_AI_ENABLED with a model id and an API key (config.Settings.plan_ai_ready), and only where Coaching
-# is; PLAN_AI_PILOT_USERS limits it to listed account ids (a pilot). Each athlete then turns it on in Réglages.
+# is; PLAN_AI_PILOT_USERS limits it to listed account ids or e-mails (a pilot). Each athlete then turns it on in Réglages.
 
 def plan_ai_enabled() -> bool:
     """Whether the feature exists at all: off, no route, no switch, no task, no line in the privacy policy."""
@@ -83,13 +83,21 @@ def plan_ai_pilot_ids() -> set[int]:
     return {int(x) for x in settings.PLAN_AI_PILOT_USERS.replace(" ", "").split(",") if x.isdigit()}
 
 
+def plan_ai_pilot_emails() -> set[str]:
+    """The pilot's accounts named by their e-mail (as COACHING_BETA_USERS does), lower-cased."""
+    words = (x.strip().strip("'\"").lower() for x in (settings.PLAN_AI_PILOT_USERS or "").split(","))
+    return {w for w in words if "@" in w}
+
+
 def plan_ai_for(user) -> bool:
     """Whether this account is offered the switch: the feature on, Coaching for it, and in the pilot when there is
     one. (Its consent, and an official Garmin link that rules it out, are services/plan_ai's.)"""
     if user is None or not plan_ai_enabled() or not coaching_for(user):
         return False
-    pilot = plan_ai_pilot_ids()
-    return not pilot or getattr(user, "id", None) in pilot
+    ids, emails = plan_ai_pilot_ids(), plan_ai_pilot_emails()
+    if not ids and not emails:
+        return True
+    return getattr(user, "id", None) in ids or (getattr(user, "email", None) or "").strip().lower() in emails
 
 
 def coaching_beat_schedule() -> dict:
