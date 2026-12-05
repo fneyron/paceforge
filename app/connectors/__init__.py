@@ -4,7 +4,7 @@ AccessLink v3 (docs/official-connectors.md).
 Off until the provider's credentials arrive. A connector is ACTIVE only when its *_ENABLED flag is on and its client
 id and secret are set (config.Settings.coros_partner_ready, garmin_connect_ready, wahoo_cloud_ready,
 polar_accesslink_ready); until then its routes answer 404,
-no page shows it, nothing is scheduled and nothing calls the provider. OFFICIAL_CONNECTORS_PILOT_USERS limits who
+no page shows it, nothing is scheduled and nothing calls the provider. OFFICIAL_CONNECTORS_PILOT_USERS (account ids or e-mails) limits who
 sees and can start them (a first try on the owner's own account); links already made keep receiving their data.
 
 - base: OAuth (state, PKCE where the provider wants it), encrypted tokens and their refresh (rotation safe),
@@ -38,16 +38,36 @@ def ready(provider: str) -> bool:
     return False
 
 
+# the pilot's accounts named by their e-mail, as account ids: read from the database once per process, when the web
+# app starts (base.load_pilot_emails). Until then, and if that read fails, a listed e-mail opens nothing.
+_PILOT_FROM_EMAILS: set[int] = set()
+
+
+def pilot_emails() -> set[str]:
+    """The pilot's accounts named by their e-mail (as COACHING_BETA_USERS does), lower-cased."""
+    words = (x.strip().strip("'\"").lower() for x in (settings.OFFICIAL_CONNECTORS_PILOT_USERS or "").split(","))
+    return {w for w in words if "@" in w}
+
+
 def pilot_ids() -> set[int]:
-    return {int(x) for x in settings.OFFICIAL_CONNECTORS_PILOT_USERS.replace(" ", "").split(",") if x.isdigit()}
+    listed = {int(x) for x in settings.OFFICIAL_CONNECTORS_PILOT_USERS.replace(" ", "").split(",") if x.isdigit()}
+    return listed | _PILOT_FROM_EMAILS if pilot_emails() else listed
+
+
+def set_pilot_from_emails(ids: set[int]) -> None:
+    _PILOT_FROM_EMAILS.clear()
+    _PILOT_FROM_EMAILS.update(ids)
 
 
 def visible_to(provider: str, user_id: int | None) -> bool:
-    """Whether this account may see and start the official connection (active, and in the pilot when there is one)."""
+    """Whether this account may see and start the official connection (active, and in the pilot when there is one:
+    a pilot that names accounts nobody could resolve yet is still a pilot, closed to everyone else)."""
     if not ready(provider):
         return False
     pilot = pilot_ids()
-    return not pilot or user_id in pilot
+    if not pilot and not pilot_emails():
+        return True
+    return user_id in pilot
 
 
 def active_providers() -> list[str]:
