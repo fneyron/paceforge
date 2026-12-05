@@ -1405,10 +1405,10 @@ les routes et les tables gardent « coach » pour le rôle : la personne qui sui
 - 404 quand la fonction est éteinte, quand le jeton est inconnu ou régénéré, ou quand une liste restreint la fonction
   et que son propriétaire n’y est pas.
 
-**Le jeton dans l’adresse est l’exception documentée.** L’API personnelle (`/api/v1`, supprimée le 5 déc. 2026)
-refusait toute clé dans une URL ; une application de calendrier, elle, ne peut pas envoyer d’en-tête. Ce jeton ne donne que ce
+**Le jeton dans l’adresse est l’exception documentée.** L’API (`/api/v1`) refuse toute clé dans une URL
+(`token_in_url`) ; une application de calendrier, elle, ne peut pas envoyer d’en-tête. Ce jeton ne donne que ce
 flux, en lecture : 32 octets aléatoires, stocké chiffré (`EncryptedString`, pour le réafficher à son propriétaire)
-et par son empreinte SHA-256 (c’est par elle qu’une requête le retrouve) ; il est masqué dans
+et par son empreinte SHA-256 (c’est par elle qu’une requête le retrouve, comme les clés d’API) ; il est masqué dans
 les journaux d’accès (`log_redaction.FEED_TOKEN`) et limité à 120 requêtes par 10 minutes et par adresse.
 
 **Dans l’app.** La WebView ne suit que `https://` : elle ignorait le lien `webcal://`. Depuis la version 1.1.0,
