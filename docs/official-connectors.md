@@ -201,6 +201,21 @@ seulement quand sa connexion officielle est active ; la clause couvre tout fourn
 l’ouverture ne change aucune obligation. La politique de confidentialité nommait déjà Garmin (paragraphe
 conditionnel) et le consentement aux données de santé existe.
 
+### État au 5 déc. 2026 : ouverte au seul compte du propriétaire
+
+Sur sa demande (« Garmin fonctionne la liaison ? », après « Mon compte paceforge c'est… ») : dans Coolify,
+`GARMIN_CONNECT_ENABLED=true` et `OFFICIAL_CONNECTORS_PILOT_USERS` = l’e-mail de son compte (le pilote accepte
+désormais un e-mail, lu en base au démarrage du site) ; aucun autre compte ne voit ni ne peut lancer la connexion, les
+pages publiques ne nomment toujours pas Garmin. Chez Garmin (« API Tools › Endpoint Configuration », connecté avec
+les clés de l’application) : neuf adresses enregistrées, chacune « enabled », aucune « on hold » —
+`https://paceforge.fr/webhook/garmin/{activities, activityDetails, manuallyUpdatedActivities, deregistrations,
+userPermissionsChange, bodyComps, dailies, hrv, sleeps}` (« Successfully saved configuration. »). Le site répond 401
+à un envoi sans l’en-tête `garmin-client-id`. **Non vérifié** : qu’un envoi réel de Garmin porte cet en-tête (sinon
+`GARMIN_CONNECT_REQUIRE_CLIENT_HEADER=false`), et toute la chaîne avec un vrai compte Garmin Connect — à faire par le
+propriétaire depuis Réglages, ou avec le « Data Generator » de Garmin. Avant d’ouvrir à tous : le préavis de
+l’art. 6.6 (brouillon dans sa boîte, non envoyé), la tuile « Garmin Connect » officielle sur l’écran de connexion
+(charte de marque), la vérification « Partner Verification » de Garmin.
+
 ### Ce qui reste hors du code (au propriétaire)
 
 - **Art. 6.6** : un nouveau format d’affichage de données Garmin demande 30 jours de préavis écrit à Garmin, avec
