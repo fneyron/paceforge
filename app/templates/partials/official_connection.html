@@ -26,6 +26,7 @@
     <a href="/connect/{{ oc.provider }}" class="pf-btn pf-btn-primary pf-btn-sm">{{ ('Reconnecter ' if oc.needs_reauth else 'Connecter ') ~ oc.name }}</a>
     {% else %}
     <p class="text-xs text-gray-500">{% if oc.last_sync_ago %}Dernières données reçues {{ oc.last_sync_ago }}.{% else %}Les données apparaîtront après la prochaine synchronisation de ta {{ 'montre ou de ton compteur' if oc.provider == 'wahoo' else 'montre' }}.{% endif %}</p>
+    {% if oc.provider == 'garmin' and not oc.last_sync_ago %}<p class="text-sm text-gray-600" data-garmin-no-history>Garmin ne transmet que ce que ta montre synchronise à partir de maintenant, pas encore ton historique. Ouvre l’app Garmin Connect pour synchroniser ta montre ; pour retrouver tes anciennes sorties, relie aussi Strava.</p>{% endif %}
     {% if oc.missing %}<p class="text-xs text-gray-600">{{ oc.name }} ne partage pas tes {{ oc.missing|join(' ni tes ') }} : change-le dans les autorisations de {{ oc.name if oc.provider == 'garmin' else 'ton compte ' ~ oc.name }}.</p>{% endif %}
     {% if oc.last_error %}<p class="text-xs text-gray-600">Dernière synchro échouée : {{ oc.last_error }}</p>{% endif %}
     {% endif %}

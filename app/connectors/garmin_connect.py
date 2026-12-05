@@ -69,7 +69,12 @@ PROVIDER, NAME, SOURCE = "garmin", "Garmin", "Garmin"
 VIA = "garmin_connect_api"
 HEALTH = True  # brings health data: the consent to health data before connecting
 BACKFILL = False  # Garmin pushes what is new only (no history on this program)
-CONNECTED = "Garmin Connect connecté. Tes prochaines activités et mesures arrivent dès que ta montre se synchronise."
+# no history: Garmin answers 412 « required HISTORICAL_DATA_EXPORT » to a backfill on this program (asked for on
+# 5 Dec 2026); said plainly, with the one way to get past outings today
+CONNECTED = ("Garmin Connect connecté. Tes prochaines activités et mesures arrivent dès que ta montre se synchronise. "
+             "Garmin ne transmet pas encore ton historique : pour retrouver tes anciennes sorties, relie aussi Strava.")
+NO_HISTORY = ("Garmin ne transmet que ce que ta montre synchronise à partir de maintenant, pas encore ton historique. "
+              "Pour retrouver tes anciennes sorties, relie aussi Strava.")
 PKCE = True
 # Garmin: « subtract 600 seconds or more from the expiration value » (access tokens last a day)
 REFRESH_MARGIN = timedelta(minutes=15)
