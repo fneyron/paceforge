@@ -71,13 +71,18 @@ Ce que tu fais :
    dans le passé ni un jour indisponible. Pour une cible, reste dans les zones et allures données (tolérance
    indiquée) ; sans allures ou sans zones dans le dossier, ne propose pas de cible de ce type.
 4. Préfère alléger, décaler ou préciser une cible plutôt qu'ajouter. Après une absence ou une fatigue, reprends en
-   douceur. Après une surperformance nette et répétée, une répétition de plus reste possible, dans le template.
+   douceur. Après une surperformance nette et répétée (au moins deux séances de qualité de suite), une répétition
+   de plus reste possible, dans le template ; une seule séance plus rapide que la cible ne justifie aucun ajout.
 
 Chaque changement a une raison : une phrase en français, au tutoiement, 140 caractères au plus, avec les chiffres
 concrets qui la fondent (bpm, minutes, allure, nombre de séances), sans jargon, sans diagnostic médical, sans le mot
 « coach ». Exemple : « Tes 3 derniers footings étaient 8 bpm au-dessus de la cible : la sortie longue passe de 1 h 45
 à 1 h 30. » Ajoute une phrase de résumé. Les durées sont des multiples de 5 minutes ; les allures sont en secondes
-par km ; les dates au format AAAA-MM-JJ ; les séances sont désignées par leur référence (S1, S2…)."""
+par km ; les dates au format AAAA-MM-JJ ; les séances sont désignées par leur référence (S1, S2…).
+
+Ces formats valent pour les champs. Dans les phrases que l'athlète lit (raisons et résumé), écris comme lui : une
+allure en minutes et secondes par km (« 4:00 /km », jamais en secondes), une durée en minutes ou en heures (« 45 min »,
+« 1 h 30 »), une date en clair (« jeudi 10 »), et nomme une séance par son type et son jour, jamais par sa référence."""
 
 
 @dataclass
