@@ -213,8 +213,8 @@ userPermissionsChange, bodyComps, dailies, hrv, sleeps}` (« Successfully saved 
 à un envoi sans l’en-tête `garmin-client-id`. **Non vérifié** : qu’un envoi réel de Garmin porte cet en-tête (sinon
 `GARMIN_CONNECT_REQUIRE_CLIENT_HEADER=false`), et toute la chaîne avec un vrai compte Garmin Connect — à faire par le
 propriétaire depuis Réglages, ou avec le « Data Generator » de Garmin. Avant d’ouvrir à tous : le préavis de
-l’art. 6.6 (brouillon dans sa boîte, non envoyé), la tuile « Garmin Connect » officielle sur l’écran de connexion
-(charte de marque), la vérification « Partner Verification » de Garmin.
+l’art. 6.6 (brouillon dans sa boîte, non envoyé), la vérification « Partner Verification » de Garmin, et une version
+TestFlight de l’app qui porte la tuile (« Tuile Garmin Connect » ci-dessous ; la tuile est faite sur le site).
 
 ### Ce qui reste hors du code (au propriétaire)
 
@@ -227,13 +227,32 @@ l’art. 6.6 (brouillon dans sa boîte, non envoyé), la tuile « Garmin Connect
   comptes existants, comme les CGU le prévoient (« annoncée dans l’app ou par e-mail ») : aucun mécanisme d’annonce
   n’existe dans le code, et l’acceptation à l’inscription (« En créant un compte, tu acceptes les CGU ») n’enregistre
   ni date ni version.
-- **Tuile Garmin Connect** : les guidelines demandent le nom complet **et la tuile** pour afficher la connexion. La
-  tuile n’est pas dessinée ici : la prendre dans `Garmin-Connect-Branding-Assets.zip`
-  (developer.garmin.com/brand-guidelines/connect/) ou ses URL dynamiques
-  (`static.garmincdn.com/com.garmin.connect/content/images/developer/gc-app-tile/…`, hauteur minimale 88 px), après
-  acceptation de l’accord de confidentialité de Garmin qui conditionne le téléchargement. L’app iPhone
-  (`mobile/src/DevicesScreen.tsx`) montre l’icône App Store de Garmin Connect et le libellé « Garmin » : les
-  remplacer par la tuile officielle et « Garmin Connect™ » demande une version TestFlight.
+- **Tuile Garmin Connect** (faite le 5 déc. 2026, sur la demande du propriétaire : « Prends le logo officiel et fait
+  toute les étapes pour la mise en production ») : les guidelines (« Authenticating applications ») demandent le nom
+  complet de l’app, « Garmin Connect », jamais abrégé, tronqué ni stylisé, **et la tuile** Garmin Connect, « Please do
+  not alter these images », hauteur minimale 88 px. Le fichier est celui de l’URL dynamique de Garmin
+  `static.garmincdn.com/com.garmin.connect/content/images/developer/gc-app-tile/xhdpi/gc-app-tile_@240.png`,
+  téléchargé le 5 déc. 2026 avec l’accord du propriétaire aux conditions de confidentialité de Garmin qui conditionnent
+  le téléchargement : `app/static/img/garmin-connect-tile.png` (PNG 240 × 240, sha256
+  `6a523348b7b3e936fae6c3abf5738d1063425e6afe67a6db4c0436a5cff08175`), et sa copie à l’octet près dans l’app,
+  `mobile/assets/connections/garmin.png`. **Ne jamais le modifier** : ni recompression, ni recoloration, ni coins
+  arrondis, ni recadrage ; affiché seulement à l’échelle, jamais sous 88 px de haut, sans rayon, filtre, opacité ni
+  fond ajoutés, la même image en mode sombre (jamais inversée). `tests/test_garmin_tile.py` épingle son sha256, la
+  copie de l’app, chaque balise `<img>` (88 × 88) et la règle `.pf-gc-tile` de `interface.css`. Où il s’affiche, avec
+  « Garmin Connect » en toutes lettres (« Connecter Garmin Connect »), et seulement pour un compte à qui la connexion
+  officielle est ouverte (`garmin_offered()`, `visible_to`) : Réglages › `#official-garmin`
+  (`partials/official_connection.html`) ; Santé, le panneau « Tes premiers repères » sans données (`sante.html`) ; la
+  page `/connections/garmin` qu’ouvre une ancienne version de l’app (elle propose alors la connexion officielle,
+  `/connect/garmin?next=devices`) ; la page de la feuille de connexion de l’app (`/mobile/oauth/garmin/confirm`) ;
+  dans l’app, l’écran Garmin Connect (88 × 88 pt au-dessus de l’intro, `ProviderCard`). Seule exception sous 88 : la
+  ligne de la liste des sources dans l’app (36 pt, la même image à l’échelle, sans rayon ajouté), l’écran où la
+  connexion se fait montrant la tuile à 88 pt. Le lien « Connecter Garmin Connect › » sous les anneaux de Santé et la
+  phrase de la liste vide d’Activités nomment l’app en entier et mènent à Réglages, où est la tuile. Le nom de la
+  connexion est « Garmin Connect » partout où il la désigne (`app.connectors.NAMES`, `PROVIDERS` de
+  `app/routers/mobile.py` : textes envoyés à l’app, que les anciennes versions affichent tels quels ;
+  `providerNames` de l’app) ; la mention des données reste « Garmin » (`garmin_data`). **Reste** : une version
+  TestFlight de l’app pour que l’iPhone montre la tuile et le nom complet (l’écran natif n’a été vu que dans le banc
+  de test web, pas sur un iPhone).
 - **Modèle d’appareil** : le champ `deviceName` du résumé d’activité est supposé ; le vérifier dans la documentation
   de Garmin (portail) et, si le nom diffère, l’ajouter à `garmin_data.DEVICE_KEY`.
 - **Dérivés du modèle de course** : l’allure prédite et les cibles du plan lisent l’historique de l’athlète, Garmin
