@@ -27,7 +27,7 @@ logging.basicConfig(
     format="%(asctime)s %(levelname)s %(name)s %(message)s",
 )
 # the pages a search engine may list (sitemap.xml; base.html gives each its canonical URL)
-PUBLIC_PAGES = ("/", "/methode", "/privacy", "/mentions-legales", "/cgu", "/developpeurs", "/aide/coros")
+PUBLIC_PAGES = ("/", "/methode", "/privacy", "/mentions-legales", "/cgu", "/aide/coros")
 logger = logging.getLogger(__name__)
 # httpx logs every request URL at INFO, query string included (Strava's
 # deauthorize and webhook calls carry a token or the app secret there)
@@ -278,7 +278,7 @@ def create_app() -> FastAPI:
     register_exception_handlers(app)
 
     # Routers
-    from app.routers import activity, api_v1, auth, coros, dashboard, garmin, mobile, sante, lactate, simulator, webhook
+    from app.routers import activity, api_closed, auth, coros, dashboard, garmin, mobile, sante, lactate, simulator, webhook
     from app.routers import settings as settings_router
     from app.routers import official_connectors
 
@@ -294,8 +294,8 @@ def create_app() -> FastAPI:
     app.include_router(lactate.router)
     app.include_router(sante.router)      # Santé: recovery, load, trends from the watch
     app.include_router(webhook.router)
-    app.include_router(api_v1.router)     # the personal API: read-only, a key per use (Réglages › Accès API)
-    app.include_router(api_v1.pages)      # its documentation, /developpeurs
+    # the personal API, removed (5 Dec. 2026): /api/v1/… is a plain 404, its page and Réglages' forms redirect
+    app.include_router(api_closed.router)
     # the official COROS, Garmin, Wahoo and Polar connectors: every route 404 while it is off (app.connectors)
     app.include_router(official_connectors.router)
     # Coaching (beta, docs/coaching.md): open to every account; every route 404 once COACHING_BETA_USERS switches
