@@ -60,6 +60,12 @@ def coaching_enabled() -> bool:
     return coaching_for_everyone() or bool(coaching_beta_emails())
 
 
+def personal_api_visible() -> bool:
+    """Whether the personal API's option shows (the footer's « API » link, Réglages › « Accès API »). The API and the
+    keys already made keep working either way (config.PERSONAL_API_VISIBLE)."""
+    return bool(settings.PERSONAL_API_VISIBLE)
+
+
 def coaching_for(user) -> bool:
     """Whether this account has Coaching: any signed-in account by default, the listed emails when restricted."""
     if user is None:
