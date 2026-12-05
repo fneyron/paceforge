@@ -422,6 +422,22 @@ async def status(db: AsyncSession, user_id: int, provider: str) -> dict:
     return out
 
 
+async def load_pilot_emails(db: AsyncSession) -> set[int]:
+    """The pilot's e-mails (OFFICIAL_CONNECTORS_PILOT_USERS) as account ids, kept for this process: read once when
+    the web app starts. An e-mail no account holds resolves to nothing."""
+    from sqlalchemy import func
+
+    from app import connectors
+    from app.models.user import User
+
+    emails = connectors.pilot_emails()
+    ids: set[int] = set()
+    if emails:
+        ids = set((await db.execute(select(User.id).where(func.lower(User.email).in_(emails)))).scalars().all())
+    connectors.set_pilot_from_emails(ids)
+    return ids
+
+
 async def statuses(db: AsyncSession, user_id: int, session: dict | None = None) -> list[dict]:
     """The official connections this account may see (none while every connector is off), each with its one-time
     flashes from the session (Post/Redirect/Get)."""

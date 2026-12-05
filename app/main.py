@@ -199,13 +199,36 @@ async def _redis_answers() -> bool:
         return False
 
 
+async def _resolve_connector_pilot() -> None:
+    """The official connectors' pilot named by e-mail, as account ids (connectors.base.load_pilot_emails): in the
+    background, tried again while the database does not answer; until it has, a listed e-mail opens nothing."""
+    from app import connectors
+
+    if not connectors.pilot_emails():
+        return
+    from app.connectors import base
+    from app.database import async_session_factory
+
+    for delay in (0, 5, 30, 120, 600):
+        await asyncio.sleep(delay)
+        try:
+            async with async_session_factory() as db:
+                found = await base.load_pilot_emails(db)
+            logger.info("Official connectors: %d pilot account(s) named by e-mail", len(found))
+            return
+        except Exception:
+            logger.warning("Official connectors: the pilot's e-mails could not be read yet", exc_info=True)
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):  # noqa: ARG001
     check_secrets()  # configuration only: stored data never stops the start
     scan = asyncio.get_running_loop().create_task(_scan_once_per_deploy())  # in the background: no delay
+    pilot = asyncio.get_running_loop().create_task(_resolve_connector_pilot())
     logger.info("PaceForge starting up")
     yield
     scan.cancel()
+    pilot.cancel()
     logger.info("PaceForge shutting down")
 
 

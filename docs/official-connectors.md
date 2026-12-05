@@ -280,7 +280,7 @@ relié à un seul compte PaceForge (sinon refus explicite).
 | `POLAR_ACCESSLINK_TOKEN_URL` | `https://polarremote.com/v2/oauth2/token` | Jetons (Basic client id:secret). |
 | `POLAR_ACCESSLINK_API_BASE_URL` | `https://www.polaraccesslink.com` | API v3. |
 | `POLAR_ACCESSLINK_URLS` | vide | JSON : clés `authorize`, `token`, `users`, `exercises`, `webhooks`. |
-| `OFFICIAL_CONNECTORS_PILOT_USERS` | vide | Ids de comptes PaceForge (séparés par des virgules) : eux seuls voient et lancent les connexions officielles. Vide : tout le monde. |
+| `OFFICIAL_CONNECTORS_PILOT_USERS` | vide | Ids ou e-mails de comptes PaceForge (séparés par des virgules ; un e-mail est lu en base au démarrage du site) : eux seuls voient et lancent les connexions officielles. Vide : tout le monde. |
 
 Toutes sont dans `docker-compose.prod.yml` et `.env.example`.
 
@@ -436,7 +436,7 @@ retrouvé (même sport, départ à 3 min, distance à 15 %) et rattaché.
    livraison Push.
 3. Merger la branche (migrations `k2f3a4b5c6d7` puis `l3a4b5c6d7e8` chaînées après les autres) et déployer : rien ne
    change encore.
-4. Dans Coolify : `OFFICIAL_CONNECTORS_PILOT_USERS=<id du compte du propriétaire>`, puis
+4. Dans Coolify : `OFFICIAL_CONNECTORS_PILOT_USERS=<id ou e-mail du compte du propriétaire>`, puis
    `GARMIN_CONNECT_CLIENT_ID`, `GARMIN_CONNECT_CLIENT_SECRET`, `GARMIN_CONNECT_ENABLED=true` (et/ou les variables
    COROS). Redéployer (le worker relit la planification au démarrage).
 5. Sur le compte pilote : Réglages › « Garmin · connexion officielle » › Connecter. Vérifier dans les journaux :

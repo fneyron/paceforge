@@ -232,6 +232,27 @@ async def test_the_pilot_list_limits_who_sees_and_starts_it(as_user, test_user, 
     assert 'id="official-garmin"' in (await as_user.get("/settings")).text
 
 
+async def test_the_pilot_may_name_an_account_by_its_e_mail(as_user, test_user, db_session, garmin_on, monkeypatch):
+    from app.connectors import base
+
+    monkeypatch.setattr(connectors, "_PILOT_FROM_EMAILS", set())
+    test_user.email = "Pilot.Owner@Example.org"
+    await db_session.commit()
+    # listed by e-mail but not read from the database yet: a pilot all the same, closed to everyone
+    monkeypatch.setattr(settings, "OFFICIAL_CONNECTORS_PILOT_USERS", " PILOT.owner@example.ORG ")
+    assert not connectors.visible_to("garmin", test_user.id)
+    assert (await as_user.get("/connect/garmin")).status_code == 404
+    # read once (the web app does it as it starts): that account, whatever the case of the e-mail, and no other
+    assert await base.load_pilot_emails(db_session) == {test_user.id}
+    assert connectors.visible_to("garmin", test_user.id) and not connectors.visible_to("garmin", test_user.id + 1)
+    assert (await as_user.get("/connect/garmin")).status_code == 302
+    # an e-mail no account holds opens nothing, and the list without e-mails forgets the resolved accounts
+    monkeypatch.setattr(settings, "OFFICIAL_CONNECTORS_PILOT_USERS", "nobody@example.org")
+    assert await base.load_pilot_emails(db_session) == set() and not connectors.visible_to("garmin", test_user.id)
+    monkeypatch.setattr(settings, "OFFICIAL_CONNECTORS_PILOT_USERS", "")
+    assert connectors.visible_to("garmin", test_user.id)
+
+
 # ── Garmin OAuth (PKCE) ─────────────────────────────────────────────────────
 
 async def _garmin_authorize(c: AsyncClient, fake: FakeProviders, next_: str = "") -> str:
