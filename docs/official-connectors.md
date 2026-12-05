@@ -216,6 +216,15 @@ propriétaire depuis Réglages, ou avec le « Data Generator » de Garmin. Avant
 l’art. 6.6 (brouillon dans sa boîte, non envoyé), la vérification « Partner Verification » de Garmin, et une version
 TestFlight de l’app qui porte la tuile (« Tuile Garmin Connect » ci-dessous ; la tuile est faite sur le site).
 
+**Le même jour, ouverte à tous les comptes**, sur décision du propriétaire (« Il faut l'affiche pour tout le monde
+sinon comment j'ai les comptes pour valider ») : la vérification de production de Garmin (« Partner Verification »)
+exige deux comptes Garmin Connect ayant envoyé des données dans les 24 h et des données reçues sur chacune des neuf
+adresses ; `OFFICIAL_CONNECTORS_PILOT_USERS` vidé dans Coolify, redéployé. Les pages publiques nomment désormais
+Garmin (accueil, CGU, politique de confidentialité). Le préavis de l’art. 6.6 n’a pas été envoyé avant cette
+ouverture (brouillon dans sa boîte) : le propriétaire en a été prévenu. La tuile « Garmin Connect » officielle est en
+place (site et app, build TestFlight du 5 déc.). Reste : deux comptes reliés, les données de test du « Data
+Generator », relancer « Partner Verification », demander le passage en production.
+
 ### Ce qui reste hors du code (au propriétaire)
 
 - **Art. 6.6** : un nouveau format d’affichage de données Garmin demande 30 jours de préavis écrit à Garmin, avec
