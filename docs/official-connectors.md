@@ -55,7 +55,8 @@ du lien MCP n’en donnent pas ; le résumé de la connexion officielle n’est 
 `device_name` dans le détail d’une activité). « PaceForge n’est pas un dispositif médical » figurait seulement dans la
 politique de confidentialité et les CGU. Les écrans de connexion disaient « Tes nuits et tes activités arrivent
 automatiquement » sans dire ce qui est lu, combien de temps c’est gardé ni comment l’effacer. Aucune page publique
-d’aide pour COROS (pages publiques : `/`, `/methode`, `/privacy`, `/cgu`, `/mentions-legales`, `/developpeurs`).
+d’aide pour COROS (pages publiques : `/`, `/methode`, `/privacy`, `/cgu`, `/mentions-legales`, `/developpeurs`, cette
+dernière supprimée le 5 déc. 2026 avec l’API personnelle).
 La personne qui suit un plan ne lit aucune donnée de santé (« Séance adaptée ce matin », jamais pourquoi).
 
 ### Ce que fait le produit depuis le 2 déc. (`app/services/coros_data.py`)
@@ -181,7 +182,7 @@ source : un écran qui mêle COROS et Garmin dit les deux.
 | Mes courses, la course dont le temps réel vient d’une séance Garmin | « Données fournies par Garmin Forerunner 965 » |
 | Débrief de course, sous l’écart et le temps réalisé | « Données fournies par Garmin Forerunner 965 » |
 | Export des données (Réglages) | `source_des_donnees` à côté de chaque activité et mesure Garmin, une phrase dans LISEZMOI.txt |
-| API publique | champ `attribution` (« Garmin Forerunner 965 », « Garmin » pour une mesure) ; `/developpeurs` demande de le garder |
+| API personnelle | supprimée le 5 déc. 2026 (voir « API personnelle : supprimée ») : plus de champ `attribution` à garder, aucune donnée Garmin ne sort par une API |
 | Réglages, bloc de la connexion officielle | « Garmin Connect™ · connexion officielle », bouton « Connecter Garmin Connect » |
 
 La personne qui suit un plan voit le nom, la durée et la distance des sorties de l’athlète : c’est montrer des
@@ -565,6 +566,41 @@ l’acceptation.
   compte ni relié, et la phrase dans `details.garmin.notice` pour un ancien athlète Garmin. L’app (livrée avec cette
   fermeture, TestFlight) masque la ligne Garmin et ses boutons, affiche la phrase, et n’ouvre Garmin que par la
   feuille officielle (`official.garmin`) ; elle n’ouvre plus jamais `/connections/garmin`.
+
+## API personnelle : supprimée (5 déc. 2026)
+
+Décision du propriétaire, le 5 déc. : « Supprime la partie api pour les user non ? ». Les connexions officielles
+Garmin et COROS passent en production et les deux contrats restreignent la transmission de leurs données à des
+tiers ; l’API personnelle (`/api/v1`, lecture seule, une clé par usage, ouverte le 15 nov.) remettait à n’importe
+quel outil tenant une clé des activités et des mesures venues de Garmin ou de COROS. Peu utilisée, elle est retirée
+plutôt que bornée.
+
+- **Adresses** : aucune route sous `/api/v1` ; toute adresse y répond 404 (JSON `{"detail": "Not Found"}` pour un
+  script, la page 404 pour un navigateur), connecté ou non, avec ou sans l’ancienne clé dans `Authorization` :
+  une intégration échoue franchement. `/developpeurs` renvoie vers `/` (301 : un favori, un résultat de recherche).
+  Les deux formulaires de Réglages (`POST /settings/api-tokens`, `…/{id}/revoke`), depuis une page restée ouverte,
+  renvoient vers `/settings` (303) sans rien lire (`app/routers/api_closed.py`).
+- **Supprimé** : `app/routers/api_v1.py` (et son `openapi.json`, ses erreurs JSON en français, le champ
+  `attribution` des activités), `app/services/api_tokens.py`, le modèle `ApiToken`, `developers.html`,
+  `partials/api_settings.html` et ses styles, le lien « API » du pied de page public, `/developpeurs` du sitemap
+  et des URL canoniques, la section « L’API » des CGU (version du 5 déc. 2026), la ligne « Accès API » et les deux
+  phrases sur les clés de la politique de confidentialité (mise à jour du 5 déc. 2026), `cles_api` de
+  `connexions.json` et sa mention dans LISEZMOI.txt, les quotas `api_auth`, `api_plan`, `api_token`, la
+  révocation des clés au nouveau mot de passe, le retrait du droit « santé » au retrait du consentement, la purge
+  horaire des clés révoquées (`oauth_cleanup`), le masquage des clés `pf_…` dans les journaux et Sentry. Aucun
+  réglage de configuration n’était propre à l’API : rien à retirer de `.env.example` ni de
+  `docker-compose.prod.yml`.
+- **Migration `w8b9c0d1e2f3`** : vide `api_tokens` (clés actives et révoquées : nom, premiers caractères,
+  empreinte, droits, dates). Irréversible : la descente ne restaure rien. La table reste, vide et sans modèle,
+  comme `garmin_connections` après la fermeture de l’ancienne connexion Garmin ; une version ultérieure pourra la
+  supprimer.
+- **Gardé** : tout ce qui n’appelle pas au nom d’un tiers — l’app iOS (`/mobile/…`, `/api/mobile/…`,
+  l’association du téléphone et ses jetons), les JSON internes des pages du site (`/api/simulator/…`, `/api/sync`,
+  les partiels htmx), les webhooks (`/webhook/…`), les retours OAuth, `/health`, le flux d’agenda de Coaching
+  (`/coaching/cal/<jeton>.ics`). `app/services/garmin_data.py` reste entier : l’attribution à l’écran et dans
+  l’export ne dépendait pas de l’API.
+- **App** : aucun lien de l’app vers `/developpeurs` ni vers Réglages › Accès API (affiché dans la WebView) ;
+  rien à livrer.
 
 ## Retour arrière
 
