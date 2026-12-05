@@ -6,7 +6,7 @@
 {% set app_name = 'Garmin Connect™' if oc.provider == 'garmin' else oc.name %}
 <div id="official-{{ oc.provider }}" class="pf-section space-y-4 scroll-mt-20">
     <div class="flex items-center justify-between gap-3">
-        <h2 class="pf-h2">{{ app_name }} <span class="text-sm font-normal text-gray-500">· connexion officielle</span></h2>
+        <h2 class="pf-h2">{{ app_name }} <span class="text-sm font-normal text-gray-500">·&nbsp;connexion officielle</span></h2>
         {% if oc.connected and oc.needs_reauth %}
         <span class="pf-pill pf-pill-bad"><span class="pf-dot"></span>À reconnecter</span>
         {% elif oc.connected %}
