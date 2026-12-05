@@ -7,8 +7,8 @@ the provider's payload, the health measurements and samples, the phone's daily v
 race plans with their checkpoints (waypoints, cut-offs, pinned times), the lactate tests, the nutrition products,
 which services and phones are linked, with their dates (never a token, a pairing code or a phone's key), the
 Coaching plan with its sessions, ressenti and notes, who it is shared with and whom the account follows (first names
-and dates: never the calendar feed's token nor a coach's code), and the account's rows in the tables of the
-features switched off, while the database still has them (legacy_tables).
+and dates: never the calendar feed's token nor a coach's code), the API
+keys' names, first characters, scopes and dates (never a key nor its hash), and the account's rows in the tables of the features switched off, while the database still has them (legacy_tables).
 
 Streamed: the ZIP is written as it is sent (zipfile on an output that cannot seek: each entry ends with a data
 descriptor), the tables read by keyset batches (a few rows at a time for activities and plans) and compressed off
@@ -27,6 +27,7 @@ from sqlalchemy import case, or_, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.activity import Activity
+from app.models.api_token import ApiToken
 from app.models.coaching import (
     CoachingBusy,
     CoachingCalendar,
@@ -61,13 +62,14 @@ LINK_FIELDS = ("connected_at", "last_sync_at", "last_error", "needs_reauth")
 OFFICIAL_FIELDS = ("provider", "provider_user_id", "scopes", "status", "created_at", "updated_at", "last_push_at",
                    "last_sync_at", "last_error")
 PHONE_FIELDS = ("platform", "created_at", "last_seen_at", "last_sync_at", "expires_at")
+API_KEY_FIELDS = ("name", "prefix", "scopes", "created_at", "last_used_at", "revoked_at")  # never token_hash
 
 README = """Tes données PaceForge, au format JSON (UTF-8). Dates en ISO 8601. Les heures portent leur fuseau, sauf
 les heures des nuits et des échantillons de santé (sante_echantillons.json), à l’heure locale ; les données reçues
 des services gardent leur format.
 
 compte.json             ton compte : identité, réglages, objectif de course, consentement aux données de santé
-connexions.json         les services et téléphones liés, et leurs dates (jamais un jeton ni un code)
+connexions.json         les services, téléphones et clés d’API liés, et leurs dates (jamais un jeton ni une clé)
 activites.json          tes activités : résumé, tours, flux (fréquence cardiaque, GPS…), données reçues du service
 sante_mesures.json      tes mesures de santé par jour (sommeil, VFC, fréquence cardiaque de nuit, pas…)
 sante_echantillons.json les phases de sommeil détaillées (Garmin)
@@ -141,7 +143,8 @@ def account(user: User) -> dict[str, Any]:
 
 
 async def connections(db: AsyncSession, user: User) -> dict[str, Any]:
-    """Which services and phones are linked, since when, their last use: no token, code, key or app secret."""
+    """Which services, phones and API keys are linked, since when, their last use: no token, code, key, key hash or
+    app secret."""
     coros = await db.scalar(select(CorosConnection).where(CorosConnection.user_id == user.id))
     garmin = await db.scalar(select(GarminConnection).where(GarminConnection.user_id == user.id))
     official = (await db.scalars(select(OfficialConnection).where(OfficialConnection.user_id == user.id)
@@ -149,6 +152,7 @@ async def connections(db: AsyncSession, user: User) -> dict[str, Any]:
     phones = (await db.scalars(select(MobileDevice).where(MobileDevice.user_id == user.id,
                                                           MobileDevice.token_hash.is_not(None))
                                .order_by(MobileDevice.created_at))).all()
+    keys = (await db.scalars(select(ApiToken).where(ApiToken.user_id == user.id).order_by(ApiToken.id))).all()
     return {
         "strava": {"lie": user.has_strava_linked, "athlete_id": user.strava_athlete_id,
                    "application": ("la tienne" if user.has_own_strava_app else
@@ -165,6 +169,7 @@ async def connections(db: AsyncSession, user: User) -> dict[str, Any]:
         "raccourci_apple_sante": {"cree_le": _plain(user.health_key_created_at),
                                   "dernier_envoi": _plain(user.health_last_push_at),
                                   "valeurs_du_dernier_envoi": user.health_last_push_count},
+        "cles_api": [{field: _plain(getattr(k, field)) for field in API_KEY_FIELDS} for k in keys],
     }
 
 

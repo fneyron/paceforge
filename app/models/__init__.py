@@ -1,4 +1,5 @@
 from app.models.activity import Activity
+from app.models.api_token import ApiToken
 from app.models.coaching import (
     CoachingBusy,
     CoachingCalendar,
@@ -19,5 +20,5 @@ from app.models.plan_ai import PlanAdjustment, PlanAiCall
 from app.models.route import Route, RouteCheckpoint
 from app.models.user import User
 
-__all__ = ["LactateTest", "MobileDaily", "MobileDevice", "OAuthAttempt", "User", "Activity", "Route", "RouteCheckpoint", "NutritionProduct", "HealthSample", "HealthMetric", "CorosConnection", "OAuthClient", "GarminConnection", "OfficialConnection", "CoachingPlan", "CoachingSession",
+__all__ = ["ApiToken", "LactateTest", "MobileDaily", "MobileDevice", "OAuthAttempt", "User", "Activity", "Route", "RouteCheckpoint", "NutritionProduct", "HealthSample", "HealthMetric", "CorosConnection", "OAuthClient", "GarminConnection", "OfficialConnection", "CoachingPlan", "CoachingSession",
            "CoachingLink", "CoachingInvite", "CoachingCalendar", "CoachingBusy", "PlanAiCall", "PlanAdjustment"]

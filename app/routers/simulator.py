@@ -1707,7 +1707,7 @@ async def offline_route_plan(
 
 
 async def _plan_snapshot(route: Route, db: AsyncSession, user: User) -> dict:
-    """The saved plan as the page shows it, for print and the phone's offline copy:
+    """The saved plan as the page shows it, for print, the phone's offline copy and the API (/api/v1/plans/{id}):
     the bundle (_plan_bundle), its sections replanned from the race-day passage when one is set (``live_applied``:
     then no scenarios), and the Cible / Optimiste / Sécurité columns."""
     from app.services.race_simulator import build_scenarios, replan_from_passage

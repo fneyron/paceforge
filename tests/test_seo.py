@@ -22,7 +22,7 @@ async def test_robots_keeps_the_app_out_and_points_to_the_sitemap(client: AsyncC
         assert f"Disallow: {private}" in lines
     # the sign-in pages are crawlable, so that their noindex is read
     assert not any(line in ("Disallow: /", "Disallow: /methode", "Disallow: /privacy", "Disallow: /auth/",
-                            "Disallow: /cgu", "Disallow: /mentions-legales",
+                            "Disallow: /cgu", "Disallow: /mentions-legales", "Disallow: /developpeurs",
                             "Disallow: /api") for line in lines)
 
 
@@ -30,9 +30,8 @@ async def test_the_sitemap_lists_the_public_pages(client: AsyncClient):
     r = await client.get("/sitemap.xml")
     assert r.status_code == 200 and r.headers["content-type"].startswith("application/xml")
     base = settings.BASE_URL.rstrip("/")
-    assert r.text.count("<loc>") == 6 == len(PUBLIC_PAGES)
-    assert "/developpeurs" not in r.text  # the personal API's page, removed (5 Dec. 2026)
-    for path in ("/", "/methode", "/privacy", "/mentions-legales", "/cgu", "/aide/coros"):
+    assert r.text.count("<loc>") == 7 == len(PUBLIC_PAGES)
+    for path in ("/", "/methode", "/privacy", "/mentions-legales", "/cgu", "/developpeurs", "/aide/coros"):
         assert f"<loc>{base}{path}</loc>" in r.text
 
 

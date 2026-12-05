@@ -685,6 +685,12 @@ async def test_the_polar_webhook_is_created_once_by_the_owner(polar_on, fake, ca
     assert call.headers["authorization"] == "Basic " + base64.b64encode(b"polar-client:polar-secret").decode()
 
 
+def test_the_api_names_the_new_sources():
+    from app.routers.api_v1 import SOURCES
+
+    assert ("wahoo", "wahoo_activity_id") in SOURCES and ("polar", "polar_activity_id") in SOURCES
+
+
 def test_migration_round_trips():
     from alembic.config import Config
     from alembic.migration import MigrationContext
