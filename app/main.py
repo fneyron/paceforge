@@ -294,7 +294,7 @@ def create_app() -> FastAPI:
     app.include_router(lactate.router)
     app.include_router(sante.router)      # Santé: recovery, load, trends from the watch
     app.include_router(webhook.router)
-    # the personal API, removed (5 Dec. 2026): /api/v1/… is a plain 404, its page and Réglages' forms redirect
+    # the personal API, removed (5 Dec. 2026): its paths are a plain 404, its page and Réglages' forms redirect
     app.include_router(api_closed.router)
     # the official COROS, Garmin, Wahoo and Polar connectors: every route 404 while it is off (app.connectors)
     app.include_router(official_connectors.router)
