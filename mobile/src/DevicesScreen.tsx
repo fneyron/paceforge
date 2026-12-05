@@ -20,7 +20,10 @@ type Props = {
   openConsent: () => void;
 };
 const healthName = Platform.OS === 'ios' ? 'Apple Santé' : 'Health Connect';
-// The apps' own icons (owner, 2026-10-17): Apple's Health icon, the App Store icons of COROS, Garmin Connect, Strava.
+// The apps' own icons (owner, 2026-10-17): Apple's Health icon, the App Store icons of COROS and Strava, and for
+// Garmin its Garmin Connect tile (a byte-identical copy of app/static/img/garmin-connect-tile.png: Garmin's brand
+// guidelines, « Please do not alter these images »). The list's 36 pt icon is that image scaled; the 88 pt tile, the
+// guidelines' minimum, is on Garmin's screen, where the connection is made (ProviderCard).
 const icons: Record<Provider, ImageSourcePropType> = { coros, garmin, strava };
 const summary: Record<Provider, string> = { coros: 'Activités et données de santé', garmin: 'Activités et données de santé',
   strava: 'Activités sportives' };
@@ -60,7 +63,7 @@ export function DevicesScreen(p: Props) {
         {providers.filter(key => !p.connections?.closed.includes(key)).map(key => {
           const state = p.connections?.providers[key];
           const unlinked = state === 'disconnected' || state === 'reconnect';
-          return <Row key={key} name={providerNames[key]} icon={icons[key]} description={summary[key]}
+          return <Row key={key} name={providerNames[key]} icon={icons[key]} tile={key === 'garmin'} description={summary[key]}
             state={connectionLabel(state)} action={state === 'reconnect' ? 'Reconnecter' : state && state !== 'disconnected' ? 'Gérer' : 'Connecter'}
             disabled={busy} last={key === 'strava'} onPress={() => { p.select(key); if (unlinked) p.connect(key); }} />;
         })}
@@ -106,7 +109,8 @@ export function DevicesScreen(p: Props) {
   </ScrollView>;
 }
 
-/** COROS, Garmin or Strava as the Apple Santé screen: its state, what it brings, the last sync, two actions. */
+/** COROS, Garmin Connect or Strava as the Apple Santé screen: its state, what it brings, the last sync, two actions;
+ *  Garmin's tile above its intro (its brand guidelines). */
 function ProviderCard({ provider, connections, busy, connect, act }: { provider: Provider; connections: Connections | null;
   busy: boolean; connect: (provider: Provider) => void; act: (action: ConnectionAction) => void }) {
   const ui = useDeviceUI();
@@ -114,6 +118,8 @@ function ProviderCard({ provider, connections, busy, connect, act }: { provider:
   const linked = !!state && state !== 'disconnected';
   if (connections?.closed.includes(provider)) return info?.notice ? <Text style={ui.body}>{info.notice}</Text> : null;
   return <>
+    {provider === 'garmin' && <Image source={icons.garmin} style={tileStyles.gcTile} accessibilityLabel="Garmin Connect"
+      accessibilityIgnoresInvertColors resizeMode="contain" />}
     <Text style={ui.body}>{intro[provider]}</Text>
     <View style={ui.card}>
       <Text style={ui.cardTitle}>{connectionLabel(state)}</Text>
@@ -129,11 +135,11 @@ function ProviderCard({ provider, connections, busy, connect, act }: { provider:
   </>;
 }
 
-function Row(p: { name: string; icon: ImageSourcePropType | null; description: string; state: string; action: string; onPress: () => void; disabled: boolean; last?: boolean }) {
+function Row(p: { name: string; icon: ImageSourcePropType | null; tile?: boolean; description: string; state: string; action: string; onPress: () => void; disabled: boolean; last?: boolean }) {
   const ui = useDeviceUI(), styles = useDeviceStyles();
   return <Pressable accessibilityRole="button" accessibilityLabel={`${p.name}. ${p.description}. ${p.state}. ${p.action}`} accessibilityState={{ disabled: p.disabled }}
     disabled={p.disabled} onPress={p.onPress} style={[styles.row, !p.last && styles.divider, p.disabled && ui.disabled]}>
-    {p.icon ? <Image source={p.icon} style={styles.logo} accessibilityIgnoresInvertColors />
+    {p.icon ? <Image source={p.icon} style={p.tile ? styles.tile : styles.logo} accessibilityIgnoresInvertColors />
       : <View style={styles.icon}><Text style={styles.iconText}>♥</Text></View>}
     <View style={{ flex: 1 }}><Text style={styles.name}>{p.name}</Text><Text style={styles.description}>{p.description}</Text><Text style={styles.state}>{p.state}</Text></View>
     <Text style={styles.action}>{p.action} ›</Text>
@@ -151,6 +157,11 @@ const styles = StyleSheet.create({
   state: { color: '#41554e', fontSize: 12, lineHeight: 18 }, action: { color: '#245e4e', fontSize: 12, fontWeight: '600', maxWidth: 86 },
   progress: { paddingTop: 18, gap: 8 },
   logo: { width: 36, height: 36, borderRadius: 9, borderWidth: StyleSheet.hairlineWidth, borderColor: '#e4ebe6' },
+  // the Garmin Connect tile scaled in the list: its own corners, no radius, no border added
+  tile: { width: 36, height: 36 },
 });
+// Garmin's tile where the connection is made: 88 × 88 pt, the guidelines' minimum, unaltered (no tint, no radius but
+// its own, no border), the same image at night (kept out of darkStyles)
+const tileStyles = StyleSheet.create({ gcTile: { width: 88, height: 88, marginTop: 16, marginBottom: 8 } });
 const nightStyles = darkStyles(styles);
 function useDeviceStyles() { return useContext(DeviceTheme) ? nightStyles : styles; }

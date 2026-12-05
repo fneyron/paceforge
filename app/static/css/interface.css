@@ -2287,6 +2287,15 @@ html[data-coach-vue="mois"] .pf-cal-page:not([data-vue]) .pf-cal-week-view, .pf-
 .pf-cal-session .pf-adjust { margin-top: 12px; }
 .pf-cal-auto a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
 
+/* ── Garmin Connect tile (partials/official_connection.html, sante.html, mobile.html) ──────────────────────────────
+   Garmin's own image, unaltered (« Please do not alter these images »): shown at its guidelines' minimum, 88 px high,
+   scaled uniformly, with clear space around it. Nothing here changes how it looks: no radius (its corners are its
+   own), no filter, no opacity, no background, no border, the same image in dark mode (never inverted). */
+.pf-gc-tile { display: block; flex: none; box-sizing: content-box; width: 88px; height: 88px; min-width: 88px; min-height: 88px; max-width: none; max-height: none; margin: 8px 0; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; filter: none; opacity: 1; object-fit: contain; }
+.pf-gc-connect { display: flex; flex-wrap: wrap; align-items: center; gap: 16px 20px; }
+.pf-gc-connect .pf-gc-tile { margin: 4px 0; }
+@media (forced-colors: active) { .pf-gc-tile { forced-color-adjust: none; } }
+
 /* ── Coaching › the plan adjusted by an AI: partials/coaching_adjustments.html (services/plan_ai) ─────────────
    One self-contained block: a card listing each adjustment — the session, when, before → after, why, the undo.
    The tones are the shared ones (theme.css): the « after » value in the accent, the undo a quiet outlined button. */

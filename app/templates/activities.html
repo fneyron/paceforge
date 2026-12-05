@@ -69,7 +69,7 @@
         <p class="text-sm text-gray-500 mt-1">Tes autres activités restent accessibles dans l’historique.</p>
         <a href="/activities" class="pf-secondary-button">Voir toutes les activités</a>
         {% else %}
-        <p class="text-sm text-gray-500 mt-1">Connecte COROS{% if garmin_offered is defined and garmin_offered(user) %}, Garmin{% endif %} ou Strava pour retrouver tes activités ici.</p>
+        <p class="text-sm text-gray-500 mt-1">Connecte COROS{% if garmin_offered is defined and garmin_offered(user) %}, Garmin Connect{% endif %} ou Strava pour retrouver tes activités ici.</p>
         <a href="/settings" class="pf-secondary-button">Choisir une connexion</a>
         {% endif %}
     </div>

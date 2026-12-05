@@ -300,7 +300,7 @@ async def test_garmin_callback_stores_the_link_encrypted_and_replaces_the_former
     assert conn.scopes == "ACTIVITY_EXPORT HEALTH_EXPORT WORKOUT_IMPORT" and conn.status == "active"
     assert (await db_session.execute(select(GarminConnection))).scalar_one_or_none() is None  # one link per brand
     page = (await as_user.get("/settings")).text
-    assert "Garmin connecté" in page and 'action="/connect/garmin/disconnect"' in page
+    assert "Garmin Connect connecté" in page and 'action="/connect/garmin/disconnect"' in page
     # the state is single use
     r = await as_user.get(f"/connect/garmin/callback?code=the-code&state={state}")
     assert "expiré" in (await as_user.get("/settings")).text and len(fake.token_calls) == 1
@@ -314,11 +314,11 @@ async def test_garmin_callback_refuses_a_forged_state_a_refusal_and_a_failed_exc
     assert "expiré" in (await as_user.get("/settings")).text
     state = await _garmin_authorize(as_user, fake)
     await as_user.get(f"/connect/garmin/callback?error=access_denied&state={state}")
-    assert "Connexion à Garmin annulée" in (await as_user.get("/settings")).text
+    assert "Connexion à Garmin Connect annulée" in (await as_user.get("/settings")).text
     fake.token_error = "invalid_grant"
     state = await _garmin_authorize(as_user, fake)
     await as_user.get(f"/connect/garmin/callback?code=bad&state={state}")
-    assert "La connexion à Garmin a échoué" in (await as_user.get("/settings")).text
+    assert "La connexion à Garmin Connect a échoué" in (await as_user.get("/settings")).text
     fake.token_error, fake.user_id_status = None, 500  # no user id: nothing to match the pushes with
     state = await _garmin_authorize(as_user, fake)
     await as_user.get(f"/connect/garmin/callback?code=the-code&state={state}")
@@ -740,7 +740,7 @@ async def test_reglages_offer_connect_then_show_the_link_and_disconnect_it(as_us
     assert r.status_code == 303 and r.headers["location"] == "/settings#official-garmin"
     assert fake.deregistered == ["Bearer at-1"]  # Garmin's program: the registration deleted
     assert (await db_session.execute(select(OfficialConnection))).scalar_one_or_none() is None
-    assert "Garmin déconnecté" in (await as_user.get("/settings")).text
+    assert "Garmin Connect déconnecté" in (await as_user.get("/settings")).text
 
 
 async def test_the_privacy_page_names_a_connector_only_while_it_is_active(client, garmin_on):
@@ -770,7 +770,7 @@ async def test_the_app_uses_the_official_flow_while_it_is_active(client, db_sess
     payload = (await client.get(f"/mobile/connections?nonce={nonce}")).json()
     assert payload["providers"]["garmin"] == "connected" and payload["details"]["garmin"]["last_sync"]
     r = await client.post(f"/mobile/connections?nonce={nonce}&provider=garmin&action=sync")
-    assert r.json()["result"] == "Garmin envoie tes données dès que ta montre se synchronise."
+    assert r.json()["result"] == "Garmin Connect envoie tes données dès que ta montre se synchronise."
 
 
 async def test_the_export_lists_the_links_never_their_tokens(as_user, db_session, test_user, garmin_on):

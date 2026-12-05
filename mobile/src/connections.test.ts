@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { ORIGIN } from './api';
-import { connectionLabel, readActionReply, readConnections, signInResult } from './connections';
+import { connectionLabel, providerNames, readActionReply, readConnections, signInResult } from './connections';
 
 test('connection status cannot come from a different origin, route, request or malformed payload', () => {
   const url = ORIGIN + '/mobile/connections';
@@ -37,6 +37,9 @@ test('details, action answers and the sign-in outcome are read strictly', () => 
   }
   assert.equal(readActionReply({ link }, { provider: 'coros', kind: 'sync' }).link, null);
   assert.equal(signInResult('paceforge://devices?connection=strava&result=ok', 'strava'), 'Strava connecté. Tes données arrivent.');
+  // Garmin's app in full (its brand guidelines): « Garmin Connect », never « Garmin » alone, as the connection's name
+  assert.equal(signInResult('paceforge://devices?connection=garmin&result=ok', 'garmin'), 'Garmin Connect connecté. Tes données arrivent.');
+  assert.equal(providerNames.garmin, 'Garmin Connect');
   assert.equal(signInResult('paceforge://devices?connection=coros&result=cancelled', 'coros'), 'Connexion annulée.');
   assert.equal(signInResult('paceforge://devices?connection=coros&result=<b>', 'coros'), '');
   assert.equal(signInResult(null, 'coros'), '');

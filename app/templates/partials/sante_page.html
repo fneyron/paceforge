@@ -20,7 +20,7 @@
 {% set has_sleep_detail = s and s.state not in ("never", "old") %}
 {% set has_curves = has_sleep_detail or p.vfc or p.fc or p.respiration %}
 
-{% if p.connect %}<p class="pf-state-links"><a class="pf-native-only" data-phone-connect href="paceforge://devices"><span>Connecter <span data-phone-health>Apple Santé</span> ›</span></a><span class="pf-browser-only"><a href="/settings#coros">Connecter COROS ›</a>{% if garmin_offered is defined and garmin_offered(user) %} <a href="/settings#official-garmin">Connecter Garmin ›</a>{% endif %}</span></p>{% endif %}
+{% if p.connect %}<p class="pf-state-links"><a class="pf-native-only" data-phone-connect href="paceforge://devices"><span>Connecter <span data-phone-health>Apple Santé</span> ›</span></a><span class="pf-browser-only"><a href="/settings#coros">Connecter COROS ›</a>{% if garmin_offered is defined and garmin_offered(user) %} <a href="/settings#official-garmin">Connecter Garmin Connect ›</a>{% endif %}</span></p>{% endif %}
 
 <div class="pf-health-panels">
 {# The curves stacked on the same days, under the rings (owner, 2026-10-17): a day touched on one is read on all #}

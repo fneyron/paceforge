@@ -168,7 +168,9 @@ async def session(request: Request, nonce: str, user: User = Depends(get_current
     return page(request, mode="session", message=message)
 
 
-PROVIDERS = {"coros": "COROS", "garmin": "Garmin", "strava": "Strava"}
+# the names the app is sent (its results, the sign-in sheet's pages): Garmin's app in full, « Garmin Connect »
+# (app.connectors.NAMES); plain text, an older app prints it as it comes
+PROVIDERS = {"coros": "COROS", "garmin": "Garmin Connect", "strava": "Strava"}
 HEALTH_PROVIDERS = ("coros", "garmin")  # their connection asks for the consent to health data
 Provider = Literal["coros", "garmin", "strava"]
 TICKET_TTL_S = 120  # the app opens its sign-in sheet at once: a ticket older than this was never used for it
@@ -316,7 +318,7 @@ async def _official_sync(link) -> str:
     if link.status != official.ACTIVE:
         return f"Reconnecte {PROVIDERS[link.provider]} pour reprendre les imports."
     if link.provider == "garmin":
-        return "Garmin envoie tes données dès que ta montre se synchronise."
+        return "Garmin Connect envoie tes données dès que ta montre se synchronise."
     from app.tasks.official_connectors import coros_sync
     try:
         await asyncio.to_thread(coros_sync.apply_async, args=[link.id, False], retry=False)
@@ -432,7 +434,7 @@ async def oauth_confirm(request: Request, provider: SheetProvider, user: User = 
     # COROS and Garmin through their official flow while it is active for this account (app.connectors)
     start = ("/auth/strava?next=app" if provider == "strava" else
              f"/connect/{provider}?next=app" if _official_sheet(provider, user) else "/coros/connect?next=app")
-    return page(request, mode="oauth-confirm", user=user, name=PROVIDERS[provider], start=start,
+    return page(request, mode="oauth-confirm", user=user, provider=provider, name=PROVIDERS[provider], start=start,
                 coros_official=provider == "coros" and _official_sheet(provider, user),
                 cancel=with_result(app_return(provider), "cancelled"), **(health_consent.texts() if ask else {}))
 

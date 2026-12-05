@@ -42,9 +42,13 @@
         <div class="pf-browser-only">
         <div class="flex flex-wrap gap-2">
             <a href="/settings#coros" class="pf-btn pf-btn-primary pf-btn-sm">Connecter COROS</a>
-            {% if garmin_offered is defined and garmin_offered(user) %}<a href="/settings#official-garmin" class="pf-btn pf-btn-primary pf-btn-sm">Connecter Garmin</a>{% endif %}
             <a href="/settings#strava" class="pf-btn pf-btn-secondary pf-btn-sm">Connecter Strava</a>
         </div>
+        {#- Garmin's brand guidelines: its app's full name and the Garmin Connect tile, unaltered, 88 px high -#}
+        {% if garmin_offered is defined and garmin_offered(user) %}<div class="pf-gc-connect mt-4">
+            <img src="/static/img/garmin-connect-tile.png?v=1" width="88" height="88" alt="Garmin Connect" class="pf-gc-tile">
+            <a href="/settings#official-garmin" class="pf-btn pf-btn-primary pf-btn-sm">Connecter Garmin Connect</a>
+        </div>{% endif %}
         </div>
     </section>
     {% endif %}

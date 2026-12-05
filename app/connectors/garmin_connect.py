@@ -69,11 +69,11 @@ PROVIDER, NAME, SOURCE = "garmin", "Garmin", "Garmin"
 VIA = "garmin_connect_api"
 HEALTH = True  # brings health data: the consent to health data before connecting
 BACKFILL = False  # Garmin pushes what is new only (no history on this program)
-CONNECTED = "Garmin connecté. Tes prochaines activités et mesures arrivent dès que ta montre se synchronise."
+CONNECTED = "Garmin Connect connecté. Tes prochaines activités et mesures arrivent dès que ta montre se synchronise."
 PKCE = True
 # Garmin: « subtract 600 seconds or more from the expiration value » (access tokens last a day)
 REFRESH_MARGIN = timedelta(minutes=15)
-EXPIRED = "La connexion à Garmin a expiré ou a été retirée : reconnecte-toi."
+EXPIRED = "La connexion à Garmin Connect a expiré ou a été retirée : reconnecte-toi."
 
 API_PATHS = {
     "user_id": "/wellness-api/rest/user/id",

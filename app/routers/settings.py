@@ -10,7 +10,7 @@ from sqlalchemy import delete, func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.templating import Jinja2Templates
 
-from app.connectors import HEALTH_PROVIDERS, ready
+from app.connectors import HEALTH_PROVIDERS, ready, visible_to
 from app.connectors import base as official
 from app.csrf import check_csrf, csrf
 from app.dependencies import get_current_user, get_optional_user, get_db
@@ -38,7 +38,7 @@ router = APIRouter(tags=["settings"])
 @router.get("/connections/{provider}", response_class=HTMLResponse)
 async def connection_page(provider: str, request: Request, user: User | None = Depends(get_optional_user),
                           db: AsyncSession = Depends(get_db)):
-    names = {"coros": "COROS", "garmin": "Garmin", "strava": "Strava"}
+    names = {"coros": "COROS", "garmin": "Garmin Connect", "strava": "Strava"}  # Garmin's app in full (its guidelines)
     if provider not in names:
         return HTMLResponse("", status_code=404)
     if user is None:
@@ -48,13 +48,14 @@ async def connection_page(provider: str, request: Request, user: User | None = D
     if provider != "strava" and ready(provider) and await official.connection_for(db, user.id, provider):
         state = await official.status(db, user.id, provider)  # the official link (app.connectors) wins
     closed = None
-    if provider == "garmin" and not state["connected"]:
+    if provider == "garmin" and not state["connected"] and not visible_to("garmin", user.id):
         # the former login is closed (4 Dec. 2026): one sentence, never a form (the phone app opens this page)
         closed = await garmin_service.closed_notice(db, user.id) or garmin_service.UNAVAILABLE
     return templates.TemplateResponse(request, "connection.html", context={
         "user": user, "provider": provider, "name": names[provider], "w": state, "closed": closed,
-        "ok": request.session.pop(f"{provider}_ok", None),
-        "error": request.session.pop(f"{provider}_error", None),
+        # the official flow (app.connectors) says its outcome under its own key (routers/official_connectors._back)
+        "ok": request.session.pop(f"{provider}_ok", None) or request.session.pop(f"official_{provider}_ok", None),
+        "error": request.session.pop(f"{provider}_error", None) or request.session.pop(f"official_{provider}_error", None),
         "connection_next": "devices",
     }, headers={"Cache-Control": "no-store", "Referrer-Policy": "no-referrer"})
 

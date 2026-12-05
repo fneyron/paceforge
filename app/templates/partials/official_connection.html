@@ -1,7 +1,8 @@
 {# An official connection (app.connectors): shown only while its connector is active (Réglages › Connexions) #}
 {#- Garmin's brand guidelines (« Authenticating applications »): the connection shows the app's full name, never
     abbreviated (« Garmin Connect™ »), with the Garmin Connect tile: Garmin's own image, unaltered (its dynamic URL's
-    file, kept in static/img), 88 px high, the guidelines' minimum (docs/official-connectors.md › « Contrat Garmin ») -#}
+    file, kept in static/img), 88 px high, the guidelines' minimum (docs/official-connectors.md › « Contrat Garmin »).
+    oc.name is « Garmin Connect » (app.connectors.NAMES): the button, the confirmation, the notes name the app in full -#}
 {% set app_name = 'Garmin Connect™' if oc.provider == 'garmin' else oc.name %}
 <div id="official-{{ oc.provider }}" class="pf-section space-y-4 scroll-mt-20">
     <div class="flex items-center justify-between gap-3">
@@ -22,10 +23,10 @@
     {% if oc.provider == 'coros' %}{% set coros_official = true %}{% include "partials/coros_notice.html" %}{% endif %}
     {% if oc.legacy %}<p class="text-xs text-gray-500">Elle remplace la connexion {{ oc.name }} actuelle. Les données déjà reçues restent.</p>{% endif %}
     {% if oc.needs_reauth and oc.last_error %}<p class="text-xs text-gray-600">{{ oc.last_error }}</p>{% endif %}
-    <a href="/connect/{{ oc.provider }}" class="pf-btn pf-btn-primary pf-btn-sm">{{ 'Reconnecter' if oc.needs_reauth else 'Connecter ' ~ ('Garmin Connect' if oc.provider == 'garmin' else oc.name) }}</a>
+    <a href="/connect/{{ oc.provider }}" class="pf-btn pf-btn-primary pf-btn-sm">{{ ('Reconnecter ' if oc.needs_reauth else 'Connecter ') ~ oc.name }}</a>
     {% else %}
     <p class="text-xs text-gray-500">{% if oc.last_sync_ago %}Dernières données reçues {{ oc.last_sync_ago }}.{% else %}Les données apparaîtront après la prochaine synchronisation de ta {{ 'montre ou de ton compteur' if oc.provider == 'wahoo' else 'montre' }}.{% endif %}</p>
-    {% if oc.missing %}<p class="text-xs text-gray-600">{{ oc.name }} ne partage pas tes {{ oc.missing|join(' ni tes ') }} : change-le dans les autorisations de {{ 'Garmin Connect' if oc.provider == 'garmin' else 'ton compte ' ~ oc.name }}.</p>{% endif %}
+    {% if oc.missing %}<p class="text-xs text-gray-600">{{ oc.name }} ne partage pas tes {{ oc.missing|join(' ni tes ') }} : change-le dans les autorisations de {{ oc.name if oc.provider == 'garmin' else 'ton compte ' ~ oc.name }}.</p>{% endif %}
     {% if oc.last_error %}<p class="text-xs text-gray-600">Dernière synchro échouée : {{ oc.last_error }}</p>{% endif %}
     {% endif %}
     {% if oc.connected %}

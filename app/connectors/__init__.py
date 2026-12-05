@@ -19,7 +19,9 @@ from celery.schedules import crontab
 from app.config import settings
 
 PROVIDERS = ("coros", "garmin", "wahoo", "polar")
-NAMES = {"coros": "COROS", "garmin": "Garmin", "wahoo": "Wahoo", "polar": "Polar"}
+# the connection's name on screen: Garmin's is its app's full name (its brand guidelines, « Authenticating
+# applications »: « Garmin Connect », never abbreviated); the data stays « Garmin »'s (garmin_connect.SOURCE)
+NAMES = {"coros": "COROS", "garmin": "Garmin Connect", "wahoo": "Wahoo", "polar": "Polar"}
 # the ones that bring health data (nights, HRV, daily data): the consent to health data before connecting, and
 # withdrawing it lets them go; Wahoo and Polar bring activities only, as Strava
 HEALTH_PROVIDERS = ("coros", "garmin")
