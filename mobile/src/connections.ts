@@ -11,7 +11,9 @@ export type Connections = { user_id: number; name: string; providers: Record<Pro
   details: Record<Provider, ConnectionDetail>; official: Provider[]; closed: Provider[] };
 /** The two actions of a connection's screen, and the link of COROS's or Strava's sign-in sheet. */
 export type ConnectionAction = { provider: Provider; kind: 'sync' | 'disconnect' | 'link' };
-export const providerNames: Record<Provider, string> = { coros: 'COROS', garmin: 'Garmin', strava: 'Strava' };
+/** Each connection's name on screen. Garmin's is its app's full name (its brand guidelines, « Authenticating
+ * applications »: « Garmin Connect », never abbreviated): its buttons, its confirmation, its sign-in message. */
+export const providerNames: Record<Provider, string> = { coros: 'COROS', garmin: 'Garmin Connect', strava: 'Strava' };
 const states: ConnectionState[] = ['connected', 'disconnected', 'reconnect', 'syncing', 'attention'];
 const empty: ConnectionDetail = { lastSync: null, notice: null };
 

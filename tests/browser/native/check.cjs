@@ -396,6 +396,38 @@ const bundle=fs.readFileSync(process.env.NATIVE_PREVIEW_BUNDLE||'/tmp/paceforge-
   assert.equal(await screens.getByRole('button',{name:/^Garmin\./}).count(),0,'no Garmin row while it is closed');
   assert.equal(await screens.locator('img').count(),3,'COROS, Strava and Apple Santé only');
   await screens.close();
+  // Garmin through its official connection (its brand guidelines, « Authenticating applications »): « Garmin Connect »
+  // in full on its row, its screen, its buttons and its message; its tile, unaltered, at 88 pt above the intro
+  const gc=await page();await gc.waitForFunction(()=>window.nonce);await gc.evaluate(()=>reply());
+  await gc.waitForFunction(()=>collects===1);
+  await gc.getByRole('button',{name:'Réglages et connexions',exact:true}).click();
+  await gc.waitForFunction(()=>window.connectionNonce);
+  await gc.evaluate(p=>reply({type:'connections',name:'Athlete',providers:p,official:{garmin:true}}),linked);
+  const garminRow=gc.getByRole('button',{name:/^Garmin Connect\. .*Connecter$/});
+  await garminRow.waitFor();
+  assert.equal(await gc.getByRole('button',{name:/^Garmin\. /}).count(),0,'never « Garmin » alone');
+  await gc.evaluate(()=>{window.authResult={type:'success',url:'paceforge://devices?connection=garmin&result=ok'};});
+  await garminRow.click();
+  await gc.getByRole('heading',{name:'Garmin Connect',exact:true}).waitFor();
+  await gc.waitForFunction(()=>scripts.at(-1).includes('provider=garmin&action=link'));
+  await gc.evaluate(p=>reply({type:'connections',name:'Athlete',providers:p,official:{garmin:true},link:'https://paceforge.fr/mobile/oauth/garmin#ticket'}),linked);
+  await gc.waitForFunction(()=>(window.authSessions||[]).length===1);
+  assert.equal(await gc.evaluate(()=>authSessions[0]),'https://paceforge.fr/mobile/oauth/garmin#ticket');
+  await gc.waitForFunction(()=>window.connectionNonce&&scripts.at(-1).includes('connections-unavailable')&&!scripts.at(-1).includes('action='));
+  await gc.evaluate(()=>{delete window.authResult;});
+  await gc.evaluate(p=>reply({type:'connections',name:'Athlete',providers:p,official:{garmin:true}}),linked);
+  await gc.getByText('Garmin Connect connecté. Tes données arrivent.',{exact:true}).waitFor();
+  const tile=gc.getByRole('img',{name:'Garmin Connect',exact:true});
+  const box=await tile.evaluate(el=>{const r=el.parentElement.getBoundingClientRect();return {x:r.x,y:r.y,width:r.width,height:r.height};});
+  assert.ok(box&&box.width===88&&box.height===88,`the tile at 88 × 88 pt: ${JSON.stringify(box)}`);
+  const intro=await gc.getByText('Retrouve les mesures et activités de Garmin Connect.',{exact:true}).boundingBox();
+  assert.ok(intro&&intro.y>=box.y+box.height,'the tile above the intro');
+  // react-native-web: the Image's view (its size, its style) holds the picture as a background; the <img> is its label
+  assert.deepEqual(await tile.evaluate(el=>[el.parentElement,...el.parentElement.children].map(n=>{const s=getComputedStyle(n);return [s.borderRadius,s.filter,s.opacity!=='0'||n===el];})),
+    [['0px','none',true],['0px','none',true],['0px','none',true]],'nothing alters it: no radius, no filter, no tint');
+  assert.ok(await gc.getByRole('button',{name:'Connecter Garmin Connect',exact:true}).isVisible());
+  if(process.env.PF_NATIVE_SCREENSHOTS) await gc.screenshot({path:require('path').join(process.env.PF_NATIVE_SCREENSHOTS,'native-garmin-connect.png'),fullPage:true});
+  await gc.close();
   // A push refused without the consent to health data (403 health_consent_required): Santé asks for it itself (its
   // card); elsewhere the server's sentence alone, with « Ouvrir Santé »; the consent page, then Santé, sends at once.
   const sentence='Accepte le suivi de tes données de santé dans PaceForge pour envoyer tes mesures.';

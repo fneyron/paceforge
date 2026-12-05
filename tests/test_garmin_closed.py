@@ -197,7 +197,7 @@ async def test_the_apps_payload_closes_garmin_and_says_the_sentence_to_a_former_
     assert payload["providers"]["garmin"] == "disconnected"
     assert payload["details"]["garmin"] == {"last_sync": None, "notice": garmin.CLOSED}
     sync = (await client.post(f"/mobile/connections?nonce={NONCE}&provider=garmin&action=sync")).json()
-    assert sync["result"] == "Garmin n’est pas connecté."
+    assert sync["result"] == "Garmin Connect n’est pas connecté."
     assert (await client.post(f"/mobile/connections?nonce={NONCE}&provider=garmin&action=link")).status_code == 400
 
 
