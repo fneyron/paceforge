@@ -5,8 +5,8 @@ logger line, the route (path without its query) and the request's method and hea
 (max_request_body_size="never": no form, password, GPX or health payload), a frame's local variables
 (include_local_variables=False: they held tokens, passwords and athletes' data), the query string, cookies, the
 Authorization and Referer headers, user ids or addresses (send_default_pii=False). before_send drops whatever an
-integration still attached of these, and masks the secret-bearing query values (?token=, ?code=…) left in a
-breadcrumb (its message and its data), a message or an error's message (app.log_redaction). No performance tracing. The integrations
+integration still attached of these, and masks the secret-bearing query values (?token=, ?code=…) and the API keys
+(pf_…) left in a breadcrumb (its message and its data), a message or an error's message (app.log_redaction). No performance tracing. The integrations
 are named rather than auto-enabled, so no breadcrumb records the query strings of outgoing requests (Strava's can
 carry a token).
 

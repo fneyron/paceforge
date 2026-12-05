@@ -118,7 +118,7 @@ async def test_public_pages_ask_for_no_garmin_password(client, path):
 
 async def test_privacy_keeps_what_it_says_of_garmin_data(client):
     html = (await client.get("/privacy")).text
-    assert "Mise à jour le 5 décembre 2026" in html
+    assert "Mise à jour le 4 décembre 2026" in html
     assert "Activités importées de Strava, COROS" in html and "ou Garmin</th>" in html
     assert "Données de santé (COROS, Garmin, Apple Santé" in html
     # the official paragraph always shows since 4 Dec 2026: Garmin reads the policy before it issues the keys
