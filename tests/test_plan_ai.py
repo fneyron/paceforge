@@ -170,6 +170,11 @@ async def test_the_pilot_limits_who_is_offered_the_switch(ai_on, athlete, monkey
     assert not features.plan_ai_for(athlete)
     monkeypatch.setattr(settings, "PLAN_AI_PILOT_USERS", f" {athlete.id} ")
     assert features.plan_ai_for(athlete) and not features.plan_ai_for(None)
+    # an account may be named by its e-mail, whatever its case; another e-mail does not open it
+    monkeypatch.setattr(settings, "PLAN_AI_PILOT_USERS", "someone.else@example.org")
+    assert not features.plan_ai_for(athlete)
+    monkeypatch.setattr(settings, "PLAN_AI_PILOT_USERS", f"99999, {athlete.email.upper()} ")
+    assert features.plan_ai_for(athlete)
 
 
 # ── consent ─────────────────────────────────────────────────────────────────
