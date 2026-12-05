@@ -733,9 +733,13 @@ async def test_reglages_offer_connect_then_show_the_link_and_disconnect_it(as_us
     assert 'id="official-garmin"' in page and 'href="/connect/garmin"' in page and "Connecter Garmin" in page
     assert 'href="/connect/coros"' in page and "Connecter COROS" in page
     conn = await _link(db_session, test_user)
+    # just linked, nothing received yet: Garmin sends no history on this program, said with the way to past outings
+    page = (await as_user.get("/settings")).text
+    assert "data-garmin-no-history" in page and "pas encore ton historique" in page and "relie aussi Strava" in page
     conn.last_push_at = datetime.now(timezone.utc)
     page = (await as_user.get("/settings")).text
     assert "Dernières données reçues" in page and 'action="/connect/garmin/disconnect"' in page
+    assert "data-garmin-no-history" not in page
     r = await as_user.post("/connect/garmin/disconnect")
     assert r.status_code == 303 and r.headers["location"] == "/settings#official-garmin"
     assert fake.deregistered == ["Bearer at-1"]  # Garmin's program: the registration deleted
