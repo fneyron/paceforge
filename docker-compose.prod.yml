@@ -66,6 +66,7 @@ x-env: &env
   # Coaching (beta, docs/coaching.md): every account by default (the variable unset or left empty); emails, only
   # those accounts; « off », the feature does not exist. No « * » default here: Coolify stores a default once.
   COACHING_BETA_USERS: ${COACHING_BETA_USERS:-}
+  PERSONAL_API_VISIBLE: ${PERSONAL_API_VISIBLE:-false}
   # Coaching › « Mon agenda »: Google Agenda and Outlook by OAuth, off until configured (docs/official-connectors.md)
   GOOGLE_CALENDAR_ENABLED: ${GOOGLE_CALENDAR_ENABLED:-false}
   GOOGLE_CALENDAR_CLIENT_ID: ${GOOGLE_CALENDAR_CLIENT_ID:-}

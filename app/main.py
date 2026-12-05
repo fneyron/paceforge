@@ -247,6 +247,7 @@ def create_app() -> FastAPI:
     from app import features
 
     app.state.coaching_for = features.coaching_for
+    app.state.api_visible = features.personal_api_visible  # the footer and Réglages ask it per request
     # the access log's lines without the tokens some links carry (?token=, ?code=…): in each worker, after uvicorn
     # has set its logging up (it does so before it imports the app)
     mask_secrets_in_access_logs()

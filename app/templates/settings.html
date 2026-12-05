@@ -150,7 +150,7 @@
         <p class="pf-native-only text-sm text-gray-500">Export&nbsp;: depuis paceforge.fr dans un navigateur.</p>
     </div>
 
-    {% include "partials/api_settings.html" %}
+    {% if request.app.state.api_visible() %}{% include "partials/api_settings.html" %}{% endif %}
 
     <!-- Danger: collapsed, out of the way -->
     <details class="pf-section pf-set-danger">

@@ -108,6 +108,9 @@ class Settings(BaseSettings):
     # (comma-separated, case-insensitive) only those accounts; empty or « off » the feature does not exist (every
     # route answers 404, no menu entry, no card, no line in the privacy policy, no scheduled task).
     COACHING_BETA_USERS: str = "*"
+    # the personal API (routers/api_v1) stays served; its option is hidden unless this is on: no « API » link in the
+    # public footer, no « Accès API » in Réglages (owner, 5 Dec 2026: « c'est juste masquer l'option »)
+    PERSONAL_API_VISIBLE: bool = False
 
     # Coaching › « Mon agenda »: Google Agenda and Outlook connected by OAuth to read the athlete's busy time, nothing
     # else (app.services.coaching_accounts, docs/official-connectors.md › « Agendas »). Dark until configured, as

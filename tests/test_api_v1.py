@@ -31,6 +31,12 @@ from tests.test_race_plan_services import CPS, _course
 NOW = datetime.now(timezone.utc)
 
 
+@pytest.fixture(autouse=True)
+def _option_shown(monkeypatch):
+    """These tests read Réglages › « Accès API »: the option is shown for them (hidden by default since 5 Dec 2026)."""
+    monkeypatch.setattr(settings, "PERSONAL_API_VISIBLE", True)
+
+
 def login(client: AsyncClient, user: User) -> None:
     """A session as dependencies.sign_in makes one (production cookies are Secure: over HTTPS)."""
     client.base_url = "https://test"
@@ -655,3 +661,24 @@ async def test_a_session_from_the_official_garmin_connector_carries_its_attribut
     assert one["attribution"] == "Garmin Forerunner 965"
     page = (await client.get("/developpeurs")).text
     assert "<code>attribution</code>" in page
+
+
+# ── the option hidden (owner, 5 Dec 2026: « c'est juste masquer l'option ») ───
+
+async def test_hidden_by_default_the_option_shows_nowhere_and_the_api_still_answers(client, db_session, athlete,
+                                                                                      monkeypatch):
+    token = await _key(db_session, athlete)
+    monkeypatch.setattr(settings, "PERSONAL_API_VISIBLE", False)
+    for path in ("/", "/methode", "/privacy", "/cgu"):  # the public footer: no « API » link
+        html = (await client.get(path)).text
+        assert 'href="/developpeurs"' not in html[html.rfind("<footer"):], path
+    login(client, athlete)
+    page = (await client.get("/settings")).text
+    assert 'id="api"' not in page and "Accès API" not in page and "Créer la clé" not in page
+    # nothing is removed: a key made earlier still reads, and the documentation still opens for who has its address
+    assert (await client.get("/api/v1/me", headers=bearer(token))).status_code == 200
+    assert (await client.get("/developpeurs")).status_code == 200
+    monkeypatch.setattr(settings, "PERSONAL_API_VISIBLE", True)
+    assert 'id="api"' in (await client.get("/settings")).text
+    html = (await client.get("/cgu")).text
+    assert 'href="/developpeurs"' in html[html.rfind("<footer"):]
