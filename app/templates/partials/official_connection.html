@@ -1,7 +1,7 @@
 {# An official connection (app.connectors): shown only while its connector is active (Réglages › Connexions) #}
 {#- Garmin's brand guidelines (« Authenticating applications »): the connection shows the app's full name, never
-    abbreviated (« Garmin Connect™ »); the tile those guidelines also ask for is Garmin's own asset, not drawn here
-    (docs/official-connectors.md › « Contrat Garmin ») -#}
+    abbreviated (« Garmin Connect™ »), with the Garmin Connect tile: Garmin's own image, unaltered (its dynamic URL's
+    file, kept in static/img), 88 px high, the guidelines' minimum (docs/official-connectors.md › « Contrat Garmin ») -#}
 {% set app_name = 'Garmin Connect™' if oc.provider == 'garmin' else oc.name %}
 <div id="official-{{ oc.provider }}" class="pf-section space-y-4 scroll-mt-20">
     <div class="flex items-center justify-between gap-3">
@@ -14,6 +14,7 @@
         <span class="pf-pill pf-pill-soft"><span class="pf-dot"></span>Non connecté</span>
         {% endif %}
     </div>
+    {% if oc.provider == 'garmin' %}<img src="/static/img/garmin-connect-tile.png?v=1" width="88" height="88" alt="Garmin Connect" class="pf-gc-tile">{% endif %}
     {% if oc.ok %}<div class="pf-note !text-ok" role="status">{{ oc.ok }}</div>{% endif %}
     {% if oc.error %}<div class="pf-note !text-danger" role="alert">{{ oc.error }}</div>{% endif %}
     {% if not oc.connected or oc.needs_reauth %}
