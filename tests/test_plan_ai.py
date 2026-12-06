@@ -294,6 +294,7 @@ async def test_no_garmin_sourced_value_ever_reaches_the_dossier(client, db_sessi
     from app.models.health import HealthSample
     from app.services import garmin_data
 
+    monkeypatch.setattr(settings, "PLAN_AI_GARMIN_DATA", False)  # the default: nothing from Garmin, ever
     monkeypatch.setattr(settings, "PLAN_AI_HEALTH_DATA", health_gate)
     plan = await _plan(client, db_session, athlete)
     _garmin_link(db_session, athlete)
@@ -741,8 +742,10 @@ async def test_the_privacy_policy_names_the_ai_only_while_it_exists_and_keeps_ga
     for words in ("Anthropic", "États-Unis", "consentement", "Réglages", "entraîner", "Garmin", "jamais",
                   "allure", "fréquence cardiaque", "ressenti", "récupération", "annuler"):
         assert words in section, words
-    official = (ROOT / "app" / "templates" / "partials" / "official_privacy.html").read_text(encoding="utf-8")
+    official = html[html.index("<strong>Garmin</strong> (Garmin Ltd."):]
+    official = official[:official.index("</li>")]
     assert "aucun apprentissage automatique ne les lit. Seul OVH, qui héberge PaceForge, les reçoit." in official
+    assert "Aucune donnée venue de Garmin n’est jamais envoyée" in section
     assert "Claude" not in html and "coach IA" not in html
     for path in ("/", "/methode"):
         page = (await client.get(path)).text
@@ -938,3 +941,138 @@ async def test_the_new_activity_task_reads_the_plan_and_the_ai_s_trigger_follows
     db_session.add(_run(athlete, same_today - timedelta(days=2), 30, 4))
     await db_session.flush()
     assert await plan_ai.sync_after_activity(db_session, athlete.id) == ["activite"]
+
+
+# ── PLAN_AI_GARMIN_DATA on (owner, 6 Dec 2026: « Si utilise les données issues de garmin je mettrais à jour ensuite en
+#    prévenant garmin »): Garmin's sessions go as any other source's, only with the athlete's consent (Garmin's
+#    agreement art. 15.10), and what the athlete reads says so ──────────────────────────────────────────────────────
+
+async def _garmin_athlete(client, db, athlete, today):
+    from app.services import garmin_data
+
+    plan = await _plan(client, db, athlete)
+    _garmin_link(db, athlete)
+    yesterday = today - timedelta(days=1)
+    run = _run(athlete, yesterday, 73, 1, garmin=987654321, hr=177.7, km=12.3456)
+    run.raw_data = {"utc_offset": 0, "via": garmin_data.VIA, "deviceName": "Forerunner 965"}
+    db.add_all([run, CoachingSession(plan_id=plan.id, user_id=athlete.id, day=yesterday, kind=cp.FOOTING, minutes=70,
+                                     structure=cp.steady(70, 2), status=co.PLANNED, origin="athlete", manual=False,
+                                     pinned=True, seq=0, updated_at=NOW)])
+    await db.flush()
+    return plan, yesterday
+
+
+async def test_with_the_garmin_setting_on_garmin_sessions_reach_the_dossier_of_a_consenting_athlete_only(
+        client, db_session, athlete, ai_on, same_today, monkeypatch):
+    monkeypatch.setattr(settings, "PLAN_AI_GARMIN_DATA", True)
+    plan, yesterday = await _garmin_athlete(client, db_session, athlete, same_today)
+    # no consent: nothing from Garmin, the « non communiqué » day as with the setting off
+    assert athlete.plan_ai_consent_at is None and not plan_ai.garmin_allowed(athlete)
+    state = await co.sync(db_session, plan, athlete)
+    _f, _s, d = await plan_ai.dossier(db_session, state, athlete)
+    text = pac.dossier_text(d)
+    assert "177" not in text and "12.35" not in text and plan_ai.NOT_TOLD in text
+    # consent on: the Garmin run is a session like any other — its values, its status, no « non communiqué »
+    athlete.plan_ai_consent_at = NOW
+    assert plan_ai.garmin_allowed(athlete)
+    state = await co.sync(db_session, plan, athlete)
+    _f, _s, d = await plan_ai.dossier(db_session, state, athlete)
+    text = pac.dossier_text(d)
+    done = [x for day in d["last_28_days"] for x in day["done"]]
+    assert [(x["minutes"], x["hr_avg"], x["km"]) for x in done] == [(73, 178, 12.35)]
+    assert plan_ai.NOT_TOLD not in text and "non_modifiable" not in text
+    day = next(x for x in d["last_28_days"] if x["date"] == yesterday.isoformat())
+    assert {p["status"] for p in day["planned"]} == {co.DONE} and all(p["kind"] for p in day["planned"])
+    assert sum(w["minutes"] for w in d["weekly_volumes"]) == 73
+    assert "Garmin" not in text and "Forerunner" not in text, "the brand and the device are never needed"
+    # health rows keep following PLAN_AI_HEALTH_DATA, whatever their source
+    assert "recovery_mornings" not in d and "low_mornings" not in d
+
+
+async def test_with_the_garmin_setting_on_a_garmin_run_is_a_trigger_and_withdrawing_stops_the_next_call(
+        client, db_session, athlete, ai_on, same_today, monkeypatch):
+    monkeypatch.setattr(settings, "PLAN_AI_GARMIN_DATA", True)
+    plan = await _plan(client, db_session, athlete)
+    _garmin_link(db_session, athlete)
+    athlete.plan_ai_consent_at = NOW
+    await co.sync(db_session, plan, athlete, NOW)  # the first reading records what it saw
+    db_session.add(_run(athlete, same_today, 40, 1, garmin=4242))
+    await db_session.flush()
+    await co.sync(db_session, plan, athlete, NOW)
+    assert ai_on == [athlete.id] and plan.ai_state["triggers"] == ["activite"], "a Garmin run starts a call"
+    # the athlete withdraws while the call waits: it never goes, and nothing of Garmin is read for it
+    r = await _as(client, athlete).post("/settings/plan-ai", data={"value": "off"})
+    assert r.status_code == 303 and athlete.plan_ai_consent_at is None and not plan_ai.garmin_allowed(athlete)
+    fake = FakeAI(_proposal())
+    assert await plan_ai.run_queued(db_session, athlete.id, NOW + timedelta(hours=1), ai=fake) is None
+    assert fake.calls == []
+
+
+async def test_with_both_gates_on_garmin_health_rows_go_too(client, db_session, athlete, ai_on, same_today,
+                                                           monkeypatch):
+    monkeypatch.setattr(settings, "PLAN_AI_GARMIN_DATA", True)
+    monkeypatch.setattr(settings, "PLAN_AI_HEALTH_DATA", True)
+    plan, _y = await _garmin_athlete(client, db_session, athlete, same_today)
+    db_session.add(HealthMetric(user_id=athlete.id, date=same_today - timedelta(days=1), metric="hrv", value=88.8,
+                                source="Garmin", details={"via": "garmin_connect_api"}))
+    athlete.plan_ai_consent_at = NOW
+    await db_session.flush()
+    read = []
+    real = plan_ai._recovery
+
+    async def recovery(db, user, state):
+        read.append(1)
+        return await real(db, user, state)
+    monkeypatch.setattr(plan_ai, "_recovery", recovery)
+    state = await co.sync(db_session, plan, athlete)
+    _f, _s, d = await plan_ai.dossier(db_session, state, athlete)
+    assert read == [1] and "recovery_mornings" in d, "Santé's index read, Garmin's nights included"
+
+
+async def test_what_the_athlete_reads_follows_the_garmin_setting(client, db_session, athlete, ai_on, monkeypatch):
+    """The consent's two sentences, the privacy policy's « IA » statement (Garmin's agreement art. 15.10: nature,
+    purpose, what is sent, the recipient, no training, consent and withdrawal) and Garmin's paragraph: true in each
+    state, never more than what happens."""
+    await _plan(client, db_session, athlete)
+
+    async def read():
+        page = (await _as(client, athlete).get("/settings")).text
+        block = page[page.index('id="plan-ia"'):page.index("</div>", page.index('id="plan-ia"'))]
+        html = (await client.get("/privacy")).text
+        section = html[html.index('id="ia"'):html.index("</section>", html.index('id="ia"'))]
+        garmin = html[html.index("<strong>Garmin</strong> (Garmin Ltd."):]
+        return block, section, garmin[:garmin.index("</li>")], html
+
+    block, section, garmin, html = await read()
+    assert "Garmin" not in block and plan_ai.SESSIONS in block
+    assert "Aucune donnée venue de Garmin n’est jamais envoyée" in section
+    assert "aucun apprentissage automatique ne les lit. Seul OVH, qui héberge PaceForge, les reçoit." in garmin
+    assert "jamais une donnée venue de Garmin" in html
+    monkeypatch.setattr(settings, "PLAN_AI_GARMIN_DATA", True)
+    block, section, garmin, html = await read()
+    assert plan_ai.SESSIONS_GARMIN in block and block.count(". ") <= 2, "still two sentences"
+    assert "y compris celles de tes montres et services connectés comme Garmin" in block
+    assert "Aucune donnée venue de Garmin" not in section and "non communiquée" not in section
+    for words in ("Ce que c’est", "ajustements de tes séances des 14 prochains jours", "Garmin compris",
+                  "tes séances venues de Garmin", "uniquement pour ajuster tes séances à venir", "Sans ton accord",
+                  "Anthropic", "hors de l’Union européenne", "entraîner, tester ou évaluer un modèle",
+                  "consentement explicite", "Réglages", "Tu le retires d’un geste"):
+        assert words in section, words
+    assert "aucun apprentissage automatique" not in garmin and "Seul OVH" not in garmin
+    for words in ("jamais vendues", "ne servent jamais à entraîner un modèle d’IA", "OVH, qui héberge PaceForge",
+                  "seulement si tu as activé l’ajustement de ton plan par une IA", "envoyées à Anthropic",
+                  "désactives d’un geste dans Réglages"):
+        assert words in garmin, words
+    assert "(tes séances venues de Garmin comprises)" in html and "jamais une donnée venue de Garmin" not in html
+    # the feature off: Garmin's paragraph says what is true then (no AI at all), whatever the setting
+    monkeypatch.setattr(settings, "PLAN_AI_ENABLED", False)
+    html = (await client.get("/privacy")).text
+    garmin = html[html.index("<strong>Garmin</strong> (Garmin Ltd."):]
+    assert "aucun apprentissage automatique ne les lit. Seul OVH" in garmin[:garmin.index("</li>")]
+    assert 'id="ia"' not in html
+
+
+def test_the_evaluation_says_why_it_never_holds_real_garmin_data():
+    text = (ROOT / "scripts" / "plan_ai_eval.py").read_text(encoding="utf-8")
+    assert "art. 15.11" in text and "Never put real Garmin data here, nor in any test fixture" in text
+

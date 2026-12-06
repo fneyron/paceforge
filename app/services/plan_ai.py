@@ -20,7 +20,11 @@ date, GPS trace, place, calendar title, nor any id but one random per call. Noth
 anything computed from it, ever goes in it (PaceForge told Garmin that no AI provider processes Garmin device-sourced
 data; owner, 6 Dec 2026: « l'ia est utilisé uniquement pour ajuster le plan de coaching »): an athlete linked to
 Garmin has the adjustment too, on their plan, their own entries and their other sources only (`Garmin`). A session
-whose only evidence is a Garmin run is sent as « non communiqué », neither done nor missed. The person who follows
+whose only evidence is a Garmin run is sent as « non communiqué », neither done nor missed. With PLAN_AI_GARMIN_DATA
+(owner, 6 Dec 2026: « Si utilise les données issues de garmin je mettrais à jour ensuite en prévenant garmin »),
+Garmin's activities go as any other source's for an athlete who turned the option on (`garmin_allowed`); never to
+train, test or evaluate a model (Garmin's agreement art. 15.11: the provider does not train on them, nothing is kept
+but the proposal, erased with the consent). The person who follows
 the plan sees the plan as it is, never a reason nor the undo.
 """
 from __future__ import annotations
@@ -88,6 +92,17 @@ SWITCH_TEXT_BASE = ("Si tu l’actives, ton plan, ton ressenti et tes séances f
 SWITCH_TEXT = ("Si tu l’actives, ton plan, ton ressenti, tes séances faites (dont l’allure et la fréquence cardiaque) "
                "et, avec ton accord aux données de santé, ta récupération du matin sont envoyés à Anthropic, hors de "
                "l’Union européenne, pour ajuster tes séances à venir. Le désactiver l’arrête aussitôt.")
+# PLAN_AI_GARMIN_DATA on: the sessions sent include those of the connected watches and services, Garmin named (its
+# agreement art. 15.10: the consent says what is processed)
+SESSIONS = "tes séances faites (dont l’allure et la fréquence cardiaque)"
+SESSIONS_GARMIN = ("tes séances faites, y compris celles de tes montres et services connectés comme Garmin (dont "
+                   "l’allure et la fréquence cardiaque)")
+
+
+def switch_text() -> str:
+    """The consent's two sentences, true in each state of PLAN_AI_HEALTH_DATA and PLAN_AI_GARMIN_DATA."""
+    text = SWITCH_TEXT if settings.PLAN_AI_HEALTH_DATA else SWITCH_TEXT_BASE
+    return text.replace(SESSIONS, SESSIONS_GARMIN) if settings.PLAN_AI_GARMIN_DATA else text
 SWITCH_ON = "Activé le {day}."
 SWITCH_OFF = "Désactivé : ton plan est ajusté par ses règles seules."
 # « Comment ça marche » (coaching_view.METHOD), one more line for an athlete who turned it on (to wire with the page)
@@ -129,7 +144,7 @@ async def offer(db: AsyncSession, user: User) -> dict | None:
         at = user.plan_ai_consent_at or datetime.now(timezone.utc)
         at = at if at.tzinfo else at.replace(tzinfo=timezone.utc)
         since = SWITCH_ON.format(day=viz.d_long(at.astimezone(athlete_zone(user)).date()))
-    text = SWITCH_TEXT if settings.PLAN_AI_HEALTH_DATA else SWITCH_TEXT_BASE
+    text = switch_text()
     return {"title": SWITCH_TITLE, "text": text, "on": on, "since": since, "off_text": SWITCH_OFF}
 
 
@@ -202,7 +217,8 @@ async def note(db: AsyncSession, state: co.State, user: User, now: datetime | No
         now = now or datetime.now(timezone.utc)
         plan = state.plan
         kept = dict(plan.ai_state or {})
-        mine = seen(state, await garmin_of(db, user.id, state, health=settings.PLAN_AI_HEALTH_DATA))
+        mine = seen(state, await garmin_of(db, user.id, state, health=settings.PLAN_AI_HEALTH_DATA,
+                                           allowed=garmin_allowed(user)))
         before = kept.get("seen")
         kept["seen"] = mine
         triggers = [] if before is None else [k for k, v in mine.items() if _changed(k, before.get(k), v)]
@@ -366,9 +382,20 @@ def _garmin_where(user_id: int) -> tuple:
             | (Activity.raw_data[garmin_data.CARRY_VIA].as_string() == garmin_data.VIA))
 
 
-async def garmin_of(db: AsyncSession, user_id: int, state: co.State, *, health: bool) -> Garmin:
+def garmin_allowed(user: User | None) -> bool:
+    """Garmin-sourced data may go in the dossier: PLAN_AI_GARMIN_DATA (owner, 6 Dec 2026: « Si utilise les données
+    issues de garmin je mettrais à jour ensuite en prévenant garmin ») and this athlete's consent to the adjustment
+    (Garmin's agreement art. 15.10: explicit consent before any processing; the privacy policy's « IA » statement)."""
+    return bool(settings.PLAN_AI_GARMIN_DATA and consented(user))
+
+
+async def garmin_of(db: AsyncSession, user_id: int, state: co.State, *, health: bool,
+                    allowed: bool = False) -> Garmin:
     """The athlete's Garmin data, in one query on the activities (ids and starts) and, when health data may be sent
-    at all (`health`), up to two on the health rows."""
+    at all (`health`), up to two on the health rows. `allowed` (garmin_allowed): Garmin's data goes as any other
+    source's — nothing is left out (health rows still only through PLAN_AI_HEALTH_DATA, whatever their source)."""
+    if allowed:
+        return Garmin()
     today = state.clock.today
     rows = (await db.execute(select(Activity.id, Activity.start_date).where(*_garmin_where(user_id)))).all()
     ids = frozenset(r[0] for r in rows)
@@ -492,7 +519,7 @@ async def dossier(db: AsyncSession, state: co.State, user: User) -> tuple[rules.
     today = c.today
     horizon = today + timedelta(days=rules.HORIZON_DAYS - 1)
     health = health_data(user)
-    g = await garmin_of(db, user.id, state, health=health)
+    g = await garmin_of(db, user.id, state, health=health, allowed=garmin_allowed(user))
     runs = [s for s in state.runs if s.id not in g.ids]
     # the athlete's references, from what is not Garmin's: the maximum heart rate they typed in Réglages, else the one
     # observed on their runs, not when a Garmin run is in its window; the paces, never with Garmin in their window

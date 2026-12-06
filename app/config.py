@@ -149,6 +149,10 @@ class Settings(BaseSettings):
     # in the dossier, and the low-morning trigger runs: health data (GDPR art. 9). Off until the provider's data
     # processing addendum covers special categories (the one read on 4 Dec 2026 declares none)
     PLAN_AI_HEALTH_DATA: bool = False
+    # Garmin-sourced activities (and what is computed from them) in what is sent, for an athlete who turned the option
+    # on: Garmin's agreement art. 15.10 (an AI transparency statement in the privacy policy, explicit consent); the
+    # owner updates PaceForge's declaration to Garmin (owner, 6 Dec 2026). Off: nothing from Garmin ever goes.
+    PLAN_AI_GARMIN_DATA: bool = False
     # where the provider runs the model: « us » or « global » (its only values on 4 Dec 2026, no EU one); empty: the
     # API workspace's default
     PLAN_AI_INFERENCE_GEO: str = ""

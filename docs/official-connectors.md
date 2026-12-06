@@ -225,8 +225,41 @@ ouverture (brouillon dans sa boîte) : le propriétaire en a été prévenu. La 
 place (site et app, build TestFlight du 5 déc.). Reste : deux comptes reliés, les données de test du « Data
 Generator », relancer « Partner Verification », demander le passage en production.
 
+### L’ajustement du plan par une IA (art. 15.10 et 15.11)
+
+Le contrat permet un traitement des données Garmin par une IA à deux conditions (art. 15.10) : une déclaration de
+transparence sur l’IA, visible, dans la politique de confidentialité (nature et finalité du traitement), et le
+consentement explicite de l’athlète avant tout traitement, retirable facilement. Il interdit (art. 15.11) d’utiliser
+les données Garmin, ou ce qui en dérive (invites et réponses comprises), pour entraîner, tester, évaluer ou comparer
+un modèle, et de les garder d’une façon qui le permettrait. Propriétaire, 6 déc. 2026 : « Si utilise les données
+issues de garmin je mettrais à jour ensuite en prévenant garmin ». Ce que fait le produit :
+- `PLAN_AI_GARMIN_DATA` (faux dans le code, `docker-compose.prod.yml`, `.env.example` ; le propriétaire le met à vrai
+  en production). **Faux** : rien de Garmin n’est envoyé, ni rien de ce qui en est calculé (docs/coaching.md ›
+  « Garmin »). **Vrai** : pour un athlète qui a activé l’option, ses séances Garmin (valeurs, tours, références qui en
+  sont tirées, statut fait ou manqué qu’elles établissent, séances qu’elles ont réécrites) partent comme celles des
+  autres sources ; sans consentement, rien (`plan_ai.garmin_allowed`). Les mesures de santé suivent toujours
+  `PLAN_AI_HEALTH_DATA`, fermée, quelle que soit leur source.
+- **La déclaration de transparence** : la section « IA » de /privacy dit la nature et la finalité (ajuster les séances
+  à venir du plan), ce qui est envoyé, que les séances Garmin en font partie quand l’athlète a activé l’option, le
+  destinataire (Anthropic, hors UE), qu’aucun modèle n’est entraîné, testé ou évalué avec, le consentement et son
+  retrait dans Réglages ; le paragraphe Garmin de « Qui reçoit quoi » (`partials/official_privacy.html`) remplace
+  alors « aucun apprentissage automatique ne les lit » et « Seul OVH… les reçoit », devenus faux, par : jamais vendues,
+  jamais utilisées pour entraîner un modèle ; reçues par OVH et, seulement pour un athlète qui a activé l’ajustement,
+  envoyées à Anthropic pour lui ; comment le désactiver. Réglage à faux, ces textes restent ceux d’avant.
+- **Le consentement** : l’interrupteur de Réglages, éteint par défaut, daté ; ses deux phrases nomment, réglage à vrai,
+  « tes séances faites, y compris celles de tes montres et services connectés comme Garmin ». L’éteindre arrête
+  aussitôt, y compris un appel en attente.
+- **Art. 15.11** : le fournisseur n’entraîne pas ses modèles sur les données des clients de son API (ses conditions
+  commerciales) ; PaceForge ne garde de chaque appel qu’une empreinte du dossier (jamais son contenu) et la réponse,
+  effacée au retrait du consentement ; l’évaluation (`scripts/plan_ai_eval.py`) et les tests n’utilisent que des
+  athlètes synthétiques, jamais une donnée Garmin réelle (dit dans le script).
+
 ### Ce qui reste hors du code (au propriétaire)
 
+- **Mettre à jour la déclaration faite à Garmin le 20 nov. 2026** avant de passer `PLAN_AI_GARMIN_DATA` à vrai : « No
+  other contractor, technology vendor, analytics, machine-learning or AI provider processes, analyzes or stores Garmin
+  device-sourced data » n’est plus vrai dès que le réglage est actif (Anthropic, pour les athlètes qui ont activé
+  l’ajustement). Le propriétaire a dit qu’il le ferait (6 déc. 2026). Rien n’a été envoyé par le code.
 - **Art. 6.6** : un nouveau format d’affichage de données Garmin demande 30 jours de préavis écrit à Garmin, avec
   maquettes. Les écrans ci-dessus n’ont jamais montré de données Garmin officielles : à notre lecture, **le préavis
   est à envoyer avant l’ouverture**, avec les captures du dossier de preuves (Activités, une activité, Santé, un jour

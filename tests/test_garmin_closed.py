@@ -126,6 +126,30 @@ async def test_privacy_keeps_what_it_says_of_garmin_data(client):
     assert "ni vendues, ni partagées, et aucun apprentissage automatique ne les lit" in html and "Seul OVH" in html
 
 
+async def test_privacy_says_who_receives_garmin_data_when_the_ai_may_read_it(client, monkeypatch):
+    """PLAN_AI_GARMIN_DATA on and the AI adjustment existing (owner, 6 Dec 2026): « aucun apprentissage automatique ne
+    les lit » and « Seul OVH… » would be false — never sold, never used to train a model, OVH and, for an athlete who
+    turned the adjustment on, Anthropic; how to turn it off. Either one off: the paragraph as before."""
+    from app.config import settings
+
+    def paragraph(html):
+        p = html[html.index("<strong>Garmin</strong> (Garmin Ltd."):]
+        return p[:p.index("</li>")]
+
+    monkeypatch.setattr(settings, "PLAN_AI_GARMIN_DATA", True)  # the AI adjustment does not exist: as before
+    assert "aucun apprentissage automatique ne les lit. Seul OVH" in paragraph((await client.get("/privacy")).text)
+    monkeypatch.setattr(settings, "PLAN_AI_ENABLED", True)
+    monkeypatch.setattr(settings, "PLAN_AI_MODEL", "model-under-test")
+    monkeypatch.setattr(settings, "ANTHROPIC_API_KEY", "key-under-test")
+    text = paragraph((await client.get("/privacy")).text)
+    assert "apprentissage automatique" not in text and "Seul OVH" not in text
+    assert "jamais vendues et ne servent jamais à entraîner un modèle d’IA" in text
+    assert "OVH, qui héberge PaceForge, les reçoit" in text and "envoyées à Anthropic pour cet ajustement" in text
+    assert "Tu le désactives d’un geste dans Réglages" in text
+    monkeypatch.setattr(settings, "PLAN_AI_GARMIN_DATA", False)
+    assert "aucun apprentissage automatique ne les lit. Seul OVH" in paragraph((await client.get("/privacy")).text)
+
+
 # ── the old URLs and the syncs ───────────────────────────────────────────────
 
 async def test_old_urls_go_to_reglages_and_read_nothing(as_user, former, db_session):

@@ -747,10 +747,20 @@ async def test_reglages_offer_connect_then_show_the_link_and_disconnect_it(as_us
     assert "Garmin Connect déconnecté" in (await as_user.get("/settings")).text
 
 
-async def test_the_privacy_page_names_a_connector_only_while_it_is_active(client, garmin_on):
+async def test_the_privacy_page_names_a_connector_only_while_it_is_active(client, garmin_on, monkeypatch):
     page = (await client.get("/privacy")).text
     assert "Garmin</strong> (Garmin Ltd." in page and "connexion officielle" in page
     assert "COROS</strong> (COROS Wearables Inc.)" not in page
+
+    # what it says Garmin's data is used for, in each state of PLAN_AI_GARMIN_DATA (with the AI adjustment on)
+    assert "aucun apprentissage automatique ne les lit" in page
+    from app.config import settings
+
+    for name, value in (("PLAN_AI_ENABLED", True), ("PLAN_AI_MODEL", "m"), ("ANTHROPIC_API_KEY", "k"),
+                        ("PLAN_AI_GARMIN_DATA", True)):
+        monkeypatch.setattr(settings, name, value)
+    page = (await client.get("/privacy")).text
+    assert "aucun apprentissage automatique ne les lit" not in page and "envoyées à Anthropic pour cet ajustement" in page
 
 
 async def test_the_app_uses_the_official_flow_while_it_is_active(client, db_session, test_user, garmin_on, coros_on,
