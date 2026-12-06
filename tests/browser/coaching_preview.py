@@ -63,6 +63,9 @@ AS = os.environ.get("PF_COACHING_AS", "athlete")
 # not queued) and Stella turned it on; two adjustments applied — next week's quality session moved to the day before
 # with one repetition less, this Sunday's long run 10 min shorter with a heart-rate target. Unset (the default): no AI.
 AI = os.environ.get("PF_COACHING_AI") == "1"
+# PF_COACHING_GARMIN=1: Stella is linked through the official Garmin connector (as she is: owner, 6 Dec 2026) and this
+# week's Monday run came from it (« Garmin Forerunner 965 »): the week and the day it is drawn in say so, once each.
+GARMIN = os.environ.get("PF_COACHING_GARMIN") == "1"
 if AS not in {"athlete", "coach", "new"}:
     raise ValueError("PF_COACHING_AS is athlete, coach or new")
 EMAILS = {"athlete": "camille@example.org", "coach": "coach@example.org", "new": "nouvelle@example.org"}
@@ -148,13 +151,22 @@ async def lifespan(app):
                     if day >= today or (week == 1 and wd == 3) or (week == 0 and wd == 1):
                         continue  # last Thursday's session and this Tuesday's were skipped: « pas faite »
                     n += 1
-                    db.add(Activity(user_id=athlete.id, strava_activity_id=700000 + n, name=name, sport_type="TrailRun"
+                    garmin = GARMIN and week == 0 and wd == 0
+                    db.add(Activity(user_id=athlete.id, strava_activity_id=None if garmin else 700000 + n,
+                                    garmin_activity_id=990000 + n if garmin else None, name=name, sport_type="TrailRun"
                                     if wd in (3, 6) else "Run", start_date=datetime.combine(day, time(7), timezone.utc),
                                     distance=km * 1000, moving_time=minutes * 60, elapsed_time=minutes * 60 + 90,
                                     total_elevation_gain=up, average_heartrate=141, max_heartrate=168,
-                                    average_speed=km * 1000 / (minutes * 60), raw_data={"utc_offset": 0},
+                                    average_speed=km * 1000 / (minutes * 60),
+                                    raw_data={"utc_offset": 0, "via": "garmin_connect_api", "deviceName": "Forerunner 965"}
+                                    if garmin else {"utc_offset": 0},
                                     best_efforts=best_efforts(3.6, 140, (400, 805, 1000, 1609, 5000), slower=week)
                                     if wd == 1 else None, laps=preview_laps(wd, minutes, km)))
+            if GARMIN:
+                from app.models.official_connection import OfficialConnection
+
+                db.add(OfficialConnection(user_id=athlete.id, provider="garmin", provider_user_id="preview-garmin",
+                                          access_token_encrypted=b"preview"))
             # yesterday, a run outside the plan (Wednesday is not one of her days)
             db.add(Activity(user_id=athlete.id, strava_activity_id=700900, name="Footing avec Léa", sport_type="Run",
                             start_date=datetime.combine(monday + timedelta(days=2), time(18), timezone.utc),
