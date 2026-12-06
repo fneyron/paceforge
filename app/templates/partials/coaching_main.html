@@ -1,12 +1,15 @@
 {#- Coaching: the calendar, the part swapped in place on every tap (htmx; a link or a form without JavaScript).
     Expects `p` = coaching_screen.page(...), `scope` (routers.coaching.Scope: who looks at whose plan), `error`.
     docs/coaching.md › « Les écrans ». Owner, 2–4 Dec 2026: every element says what it is and what to do, in the
-    fewest words that still do that (no bare icon, no unlabeled number, no state word to explain).
+    fewest words that still do that (no bare icon, no unlabeled number, no state word to explain); 6 Dec 2026
+    (« Il faut alléger la partie coaching »): nothing said twice, nothing the athlete does not need on this screen.
     - the plan at a glance: « J‑176 · MaaXi 26 · 12h49 », one bar per week (its planned time), its legend right under
-      it (the phases present and their spans), one sentence on how the volume evolves;
+      it on one line (the phases' names: their dates and the volume's sentence are in « Comment ça marche »);
     - the calendar, as a week or as a month (both drawn; the stylesheet shows one: the month from 900 px, the week
-      below, the athlete's choice — « Semaine | Mois » — remembered on the device; `p.vue` a choice made by a link);
-      each week's line « Base · 3h59 / 8h15 » with its progress and at most one sentence about an automatic change;
+      below, the athlete's choice — « Semaine | Mois » — remembered on the device; `p.vue` a choice made by a link),
+      « Semaine | Mois » and ‹ › on one row, the title under it;
+      each week's line « Base · 3h59 faites · 8h15 prévues » with its progress and at most one sentence about an
+      automatic change;
       each day: what is planned (its kind, its duration, its structure drawn, outlined), what was done (filled, the
       run's laps drawn, « prévu 55′ » when it differs), « pas faite », « Indispo », « hors plan », « → jeu. 10 »;
     - the day chosen (#jour): « Prévu » (one line per block with its targets), « Fait » (the run, its laps, the
@@ -16,9 +19,11 @@
 {% import "partials/_viz.html" as vz %}
 {% from "partials/_icons.html" import icon %}
 {% import "partials/coros_source.html" as coros_src %}{% set coros_said = namespace(done=false) %}
-{#- the Garmin contract (services/garmin_data, routers/coaching._garmin): a Garmin run says it right under « Fait »,
-    a week or a month drawing one says it under its title, the recovery line read from Garmin nights says it once -#}
+{#- the Garmin contract (services/garmin_data, routers/coaching._garmin): a Garmin run says it right under « Fait »
+    (once per day shown: the same line is not said again in the same day), a week or a month drawing one says it
+    under its title, the recovery line read from Garmin nights says it once -#}
 {% import "partials/data_source.html" as data_src %}{% set gar = p.garmin if p.garmin is defined and p.garmin else {} %}{% set garmin_said = namespace(done=false) %}
+{% set day_said = namespace(lines=[]) %}
 {% set base = scope.base %}
 {% set swap = 'hx-target="#coach-main" hx-swap="outerHTML"' %}
 {% set vq = "&vue=" ~ p.vue if p.vue else "" %}
@@ -52,13 +57,14 @@
 {% endif %}
 {% endmacro %}
 {#- what the colours and shapes of the days shown mean, in one line -#}
-{% macro daykey(k) %}
-{% if k.kinds or k.missed or k.extra or k.off %}<p class="pf-cal-key">{% for cls, word in k.kinds %}<span class="is-{{ cls }}"><i aria-hidden="true"></i>{{ word }}</span>{% endfor %}{% if k.shapes %}<span class="is-shapes">entouré&nbsp;: prévu, plein&nbsp;: fait</span>{% endif %}{% if k.missed %}<span class="is-missed"><i aria-hidden="true"></i>pas faite</span>{% endif %}{% if k.extra %}<span class="is-extra"><i aria-hidden="true"></i>hors plan</span>{% endif %}{% if k.off %}<span class="is-off"><i aria-hidden="true"></i>Indispo</span>{% endif %}{% if k.ai %}<span class="is-ai">ajustée&nbsp;: changée par l’IA</span>{% endif %}</p>{% endif %}
+{#- `narrow`: the month's small cells on a phone keep the duration alone — the dashed and the grey are said there only -#}
+{% macro daykey(k, narrow=false) %}
+{% if k.kinds or k.shapes %}<p class="pf-cal-key">{% for cls, word in k.kinds %}<span class="is-{{ cls }}"><i aria-hidden="true"></i>{{ word }}</span>{% endfor %}{% if k.shapes %}<span class="is-shapes">entouré&nbsp;: prévu · plein&nbsp;: fait</span>{% endif %}{% if narrow and k.missed %}<span class="is-missed is-narrow"><i aria-hidden="true"></i>pas faite</span>{% endif %}{% if narrow and k.extra %}<span class="is-extra is-narrow"><i aria-hidden="true"></i>hors plan</span>{% endif %}</p>{% endif %}
 {% endmacro %}
-{#- a week's line: « Base · 3h59 / 8h15 », its progress, at most one sentence about an automatic change -#}
+{#- a week's line: « Base · 3h59 faites · 8h15 prévues », its progress, at most one sentence about an automatic change -#}
 {% macro weekline(h, id) %}
 <div class="pf-cal-weekline{{ ' is-current' if h.current }}" id="{{ id }}">
-    <p class="pf-cal-weeksum">{% if h.phase %}<b>{{ h.phase }}</b>{{ " · " if h.line }}{% endif %}{% if h.line %}<span aria-hidden="true">{{ h.line }}</span><span class="sr-only">{{ h.aria }}</span>{% endif %}</p>
+    <p class="pf-cal-weeksum">{% if h.phase %}<b class="is-{{ h.phase_cls }}">{{ h.phase }}</b>{{ " · " if h.line }}{% endif %}{% if h.line %}<span aria-hidden="true">{{ h.line }}</span><span class="sr-only">{{ h.aria }}</span>{% endif %}</p>
     {% if not h.future and h.line %}<span class="pf-cal-prog" aria-hidden="true"><i style="width: {{ (h.fill * 100)|round(1) }}%"></i></span>{% endif %}
     {% if h.auto and h.auto_day %}<p class="pf-cal-auto"><a href="{{ base }}?jour={{ h.auto_day }}{{ vq }}#jour" hx-get="{{ base }}/calendar?jour={{ h.auto_day }}{{ vq }}" {{ swap|safe }} id="{{ id }}-ai">{{ h.auto }}</a></p>
     {% elif h.auto %}<p class="pf-cal-auto">{{ h.auto }}</p>{% endif %}
@@ -75,10 +81,10 @@
 {% macro durations(first, chosen) %}{% for m in range(first, 365, 5) %}<option value="{{ m }}"{% if m == chosen %} selected{% endif %}>{% if m >= 60 %}{{ "%dh%02d"|format(m // 60, m % 60) }}{% else %}{{ m }} min{% endif %}</option>{% endfor %}{% endmacro %}
 {#- « Fait »: the run's figures, its laps drawn, the link to the activity -#}
 {% macro done_run(r) %}
-{% if gar.runs and r.id in gar.runs %}{{ data_src.line(gar.runs[r.id], "pf-cal-source") }}{% endif %}
+{% if gar.runs and r.id in gar.runs and gar.runs[r.id].line not in day_said.lines %}{% set day_said.lines = day_said.lines + [gar.runs[r.id].line] %}{{ data_src.line(gar.runs[r.id], "pf-cal-source") }}{% endif %}
 <dl class="pf-cal-facts">{% for f in r.facts %}<div><dt>{{ f.label }}</dt><dd>{{ f.value }}</dd></div>{% endfor %}</dl>
 {% if r.chart %}<div class="pf-cal-laps">{{ vz.viz_laps(r.chart) }}</div>{% endif %}
-{% if coros and r.id in coros.runs %}{{ coros_src.line() }}{% endif %}
+{% if coros and r.id in coros.runs and "coros" not in day_said.lines %}{% set day_said.lines = day_said.lines + ["coros"] %}{{ coros_src.line() }}{% endif %}
 {% if r.href %}<a class="pf-cal-link" href="{{ r.href }}">Voir l’activité « {{ r.name }} »{{ icon("chev-r", "pf-chev") }}</a>{% else %}<p class="pf-cal-runname">{{ r.name }}</p>{% endif %}
 {% endmacro %}
 {% set head = p.head %}
@@ -92,19 +98,34 @@
         <nav class="pf-cal-strip" id="coach-road" aria-label="{{ s.aria }}">
             {% for b in s.bars %}<a class="pf-cal-bar is-{{ b.cls }}{{ ' is-current' if b.current }}" style="--h: {{ b.h }}" href="{{ base }}?w={{ b.monday }}{{ vq }}" hx-get="{{ base }}/calendar?w={{ b.monday }}{{ vq }}" {{ swap|safe }} id="coach-bar-{{ b.monday }}" aria-label="{{ b.aria }}"{% if b.current %} aria-current="date"{% endif %}>{% if b.label %}<span class="pf-cal-barlabel" aria-hidden="true">{{ b.label }}</span>{% endif %}<i></i>{% if b.current %}<span class="pf-cal-now" aria-hidden="true">cette semaine</span>{% endif %}</a>{% endfor %}
         </nav>
-        {% if s.legend %}<ul class="pf-cal-legend" aria-label="Les phases du plan">{% for l in s.legend %}<li class="is-{{ l.cls }}"><i aria-hidden="true"></i><b>{{ l.word }}</b> <span>{{ l.span }}</span></li>{% endfor %}</ul>{% endif %}
-        {% if s.sentence %}<p class="pf-cal-sentence">{{ s.sentence }}</p>{% endif %}
+        {% if s.legend %}<ul class="pf-cal-legend" aria-label="Les phases du plan">{% for l in s.legend %}<li class="is-{{ l.cls }}"><i aria-hidden="true"></i>{{ l.word }}</li>{% endfor %}</ul>{% endif %}
         {% endif %}
         {% if head.ended %}<p class="pf-coach-reason pf-coach-ended">{{ head.ended }}</p>{% endif %}
     </section>
 
     <div class="pf-cal-layout">
     <section class="pf-cal" aria-label="Calendrier du plan">
-        {#- « Semaine | Mois »: links (without JavaScript the address chooses), remembered on the device by the script -#}
+        {#- « Semaine | Mois »: links (without JavaScript the address chooses), remembered on the device by the script;
+            on the same row, ‹ › of the view shown (each view's own: the stylesheet shows the one of the view shown) -#}
+        {% set wk, mo = p.week, p.month %}
         <div class="pf-cal-bar-top">
             <div class="pf-cal-switch" role="group" aria-label="Affichage">
                 <a id="coach-vue-semaine" data-vue-link="semaine" href="{{ base }}?jour={{ p.selected }}&vue=semaine" {% if p.vue == "semaine" %}aria-current="true"{% endif %}>Semaine</a>
                 <a id="coach-vue-mois" data-vue-link="mois" href="{{ base }}?jour={{ p.selected }}&vue=mois" {% if p.vue == "mois" %}aria-current="true"{% endif %}>Mois</a>
+            </div>
+            <div class="pf-cal-navs pf-cal-week-nav" data-for="semaine">
+                <div class="pf-cal-nav">
+                    {% if not wk.has_today %}<a id="coach-today-w" class="pf-coach-todaybtn" href="{{ base }}?{{ vq[1:] }}" hx-get="{{ base }}/calendar?jour={{ p.today }}{{ vq }}{{ mv }}" {{ swap|safe }}>Aujourd’hui</a>{% endif %}
+                    {% if wk.prev %}<a id="coach-prev-w" class="pf-coach-step" data-step="prev" href="{{ base }}?w={{ wk.prev }}{{ vq }}" hx-get="{{ base }}/calendar?w={{ wk.prev }}{{ vq }}{{ mv }}" {{ swap|safe }} aria-label="Semaine précédente">{{ icon("chev-l", "w-5 h-5", "2.2") }}</a>{% else %}<span class="pf-coach-step" aria-hidden="true">{{ icon("chev-l", "w-5 h-5", "2.2") }}</span>{% endif %}
+                    {% if wk.next %}<a id="coach-next-w" class="pf-coach-step" data-step="next" href="{{ base }}?w={{ wk.next }}{{ vq }}" hx-get="{{ base }}/calendar?w={{ wk.next }}{{ vq }}{{ mv }}" {{ swap|safe }} aria-label="Semaine suivante">{{ icon("chev-r", "w-5 h-5", "2.2") }}</a>{% else %}<span class="pf-coach-step" aria-hidden="true">{{ icon("chev-r", "w-5 h-5", "2.2") }}</span>{% endif %}
+                </div>
+            </div>
+            <div class="pf-cal-navs pf-cal-month-nav" data-for="mois">
+                <div class="pf-cal-nav">
+                    {% if not mo.has_today %}<a id="coach-today-m" class="pf-coach-todaybtn" href="{{ base }}?{{ vq[1:] }}" hx-get="{{ base }}/calendar?jour={{ p.today }}{{ vq }}{{ mv }}" {{ swap|safe }}>Aujourd’hui</a>{% endif %}
+                    {% if mo.prev %}<a id="coach-prev-m" class="pf-coach-step" data-step="prev" href="{{ base }}?m={{ mo.prev }}{{ vq }}" hx-get="{{ base }}/calendar?m={{ mo.prev }}{{ vq }}{{ mv }}" {{ swap|safe }} aria-label="Mois précédent">{{ icon("chev-l", "w-5 h-5", "2.2") }}</a>{% else %}<span class="pf-coach-step" aria-hidden="true">{{ icon("chev-l", "w-5 h-5", "2.2") }}</span>{% endif %}
+                    {% if mo.next %}<a id="coach-next-m" class="pf-coach-step" data-step="next" href="{{ base }}?m={{ mo.next }}{{ vq }}" hx-get="{{ base }}/calendar?m={{ mo.next }}{{ vq }}{{ mv }}" {{ swap|safe }} aria-label="Mois suivant">{{ icon("chev-r", "w-5 h-5", "2.2") }}</a>{% else %}<span class="pf-coach-step" aria-hidden="true">{{ icon("chev-r", "w-5 h-5", "2.2") }}</span>{% endif %}
+                </div>
             </div>
         </div>
         {% if p.moving %}
@@ -117,14 +138,7 @@
         {#- ── the week: seven days, each with its sessions in full ── -#}
         {% set wk = p.week %}
         <div class="pf-cal-view pf-cal-week-view" data-view="semaine" data-w="{{ wk.monday }}">
-            <div class="pf-cal-head">
-                <h2 class="pf-cal-title" id="coach-week-h">{{ wk.title }}</h2>
-                <div class="pf-cal-nav">
-                    {% if not wk.has_today %}<a id="coach-today-w" class="pf-coach-todaybtn" href="{{ base }}?{{ vq[1:] }}" hx-get="{{ base }}/calendar?jour={{ p.today }}{{ vq }}{{ mv }}" {{ swap|safe }}>Aujourd’hui</a>{% endif %}
-                    {% if wk.prev %}<a id="coach-prev-w" class="pf-coach-step" data-step="prev" href="{{ base }}?w={{ wk.prev }}{{ vq }}" hx-get="{{ base }}/calendar?w={{ wk.prev }}{{ vq }}{{ mv }}" {{ swap|safe }} aria-label="Semaine précédente">{{ icon("chev-l", "w-5 h-5", "2.2") }}</a>{% else %}<span class="pf-coach-step" aria-hidden="true">{{ icon("chev-l", "w-5 h-5", "2.2") }}</span>{% endif %}
-                    {% if wk.next %}<a id="coach-next-w" class="pf-coach-step" data-step="next" href="{{ base }}?w={{ wk.next }}{{ vq }}" hx-get="{{ base }}/calendar?w={{ wk.next }}{{ vq }}{{ mv }}" {{ swap|safe }} aria-label="Semaine suivante">{{ icon("chev-r", "w-5 h-5", "2.2") }}</a>{% else %}<span class="pf-coach-step" aria-hidden="true">{{ icon("chev-r", "w-5 h-5", "2.2") }}</span>{% endif %}
-                </div>
-            </div>
+            <h2 class="pf-cal-title" id="coach-week-h"><span class="sr-only">Semaine du </span>{{ wk.title }}</h2>
             {{ data_src.line(gar.week, "pf-cal-source") }}
             {{ weekline(wk.head, "coach-weekline") }}
             <div class="pf-cal-week" role="group" aria-labelledby="coach-week-h" data-grid>
@@ -136,14 +150,7 @@
         {#- ── the month: a row per week, its line at its start ── -#}
         {% set mo = p.month %}
         <div class="pf-cal-view pf-cal-month-view" data-view="mois">
-            <div class="pf-cal-head">
-                <h2 class="pf-cal-title" id="coach-month-h">{{ mo.title }}</h2>
-                <div class="pf-cal-nav">
-                    {% if not mo.has_today %}<a id="coach-today-m" class="pf-coach-todaybtn" href="{{ base }}?{{ vq[1:] }}" hx-get="{{ base }}/calendar?jour={{ p.today }}{{ vq }}{{ mv }}" {{ swap|safe }}>Aujourd’hui</a>{% endif %}
-                    {% if mo.prev %}<a id="coach-prev-m" class="pf-coach-step" data-step="prev" href="{{ base }}?m={{ mo.prev }}{{ vq }}" hx-get="{{ base }}/calendar?m={{ mo.prev }}{{ vq }}{{ mv }}" {{ swap|safe }} aria-label="Mois précédent">{{ icon("chev-l", "w-5 h-5", "2.2") }}</a>{% else %}<span class="pf-coach-step" aria-hidden="true">{{ icon("chev-l", "w-5 h-5", "2.2") }}</span>{% endif %}
-                    {% if mo.next %}<a id="coach-next-m" class="pf-coach-step" data-step="next" href="{{ base }}?m={{ mo.next }}{{ vq }}" hx-get="{{ base }}/calendar?m={{ mo.next }}{{ vq }}{{ mv }}" {{ swap|safe }} aria-label="Mois suivant">{{ icon("chev-r", "w-5 h-5", "2.2") }}</a>{% else %}<span class="pf-coach-step" aria-hidden="true">{{ icon("chev-r", "w-5 h-5", "2.2") }}</span>{% endif %}
-                </div>
-            </div>
+            <h2 class="pf-cal-title" id="coach-month-h">{{ mo.title }}</h2>
             {{ data_src.line(gar.month, "pf-cal-source") }}
             <div class="pf-cal-month" role="group" aria-labelledby="coach-month-h" data-grid>
                 <div class="pf-cal-wdays" aria-hidden="true"><span class="pf-cal-gutter"></span>{% for w in p.weekdays %}<span>{{ w }}</span>{% endfor %}</div>
@@ -154,7 +161,7 @@
                 </div>
                 {% endfor %}
             </div>
-            {{ daykey(mo.key) }}
+            {{ daykey(mo.key, narrow=true) }}
         </div>
         {% if p.moving %}</form>{% endif %}
     </section>
@@ -195,12 +202,12 @@
                 {% elif s.full %}<p class="pf-cal-slot"><span>Journée chargée : aucun autre jour libre cette semaine.</span></p>{% endif %}
                 {% if s.form and not s.form.href %}<p class="pf-cal-change">{{ s.form.text }}</p>{% endif %}
                 {% if s.form and s.form.href %}<p class="pf-cal-change"><a href="{{ s.form.href }}">{{ s.form.text }}</a>.{% if s.form.moved %} {{ s.form.moved }}{% endif %}</p>
-                {% if coros and coros.nights and not scope.coach and not coros_said.done %}{% set coros_said.done = true %}{{ coros_src.line() }}{{ coros_src.fitness_only() }}{% endif %}
+                {% if coros and coros.nights and not scope.coach and not coros_said.done %}{% set coros_said.done = true %}{{ coros_src.line() }}{% endif %}
                 {% if gar.nights and not scope.coach and not garmin_said.done %}{% set garmin_said.done = true %}{{ data_src.line(gar.derived) }}{% endif %}{% endif %}
                 {% if s.suggest and not p.moving %}
                 <form class="pf-coach-suggest" method="post" action="{{ base }}/sessions/{{ s.id }}/lighten" hx-post="{{ base }}/sessions/{{ s.id }}/lighten" {{ swap|safe }}>
                     {{ keep() }}<p><a href="/sante">{{ s.suggest }}</a></p>
-                    {% if coros and coros.nights and not coros_said.done %}{% set coros_said.done = true %}{{ coros_src.line() }}{{ coros_src.fitness_only() }}{% endif %}
+                    {% if coros and coros.nights and not coros_said.done %}{% set coros_said.done = true %}{{ coros_src.line() }}{% endif %}
                     {% if gar.nights and not scope.coach and not garmin_said.done %}{% set garmin_said.done = true %}{{ data_src.line(gar.derived) }}{% endif %}
                     <button type="submit" id="coach-lighten-{{ s.id }}" class="pf-btn pf-btn-secondary pf-btn-sm">Alléger aujourd’hui</button>
                 </form>
@@ -350,4 +357,6 @@
         {% endif %}
     </section>
     </div>
+    {#- the COROS contract (art. 7.5): once per screen that reads something from it, at its bottom -#}
+    {% if coros_said.done %}{{ coros_src.fitness_only("pf-cal-fitness") }}{% endif %}
 </div>

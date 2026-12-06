@@ -79,15 +79,15 @@ def health_data(user: User | None) -> bool:
     return bool(settings.PLAN_AI_HEALTH_DATA and health_consent.given(user))
 
 
-SWITCH_TEXT_BASE = ("Si tu l’actives, ton plan, tes séances faites (durée, distance, dénivelé, allure, fréquence "
-                    "cardiaque pendant la course, tours) et ton ressenti sont envoyés à Anthropic, qui peut les "
-                    "traiter hors de l’Union européenne, notamment aux États-Unis, pour ajuster tes séances à venir. "
-                    "Anthropic ne s’en sert pas pour entraîner ses modèles. Le désactiver l’arrête aussitôt.")
-SWITCH_TEXT = ("Si tu l’actives, ton plan, tes séances faites (durée, distance, dénivelé, allure, fréquence cardiaque "
-               "pendant la course, tours), ton ressenti et, avec ton accord aux données de santé, ton état de "
-               "récupération du matin (l’indice de Santé et ce qui l’a fait baisser) sont envoyés à Anthropic, qui "
-               "peut les traiter hors de l’Union européenne, notamment aux États-Unis, pour ajuster tes séances à "
-               "venir. Anthropic ne s’en sert pas pour entraîner ses modèles. Le désactiver l’arrête aussitôt.")
+# the consent in two sentences (owner, 6 Dec 2026: « trop d'informations … pour l'ia »): what is sent and to whom, for
+# what; that turning it off stops it. The rest (each field, the provider's retention, no training, Garmin) is behind
+# « Ce qui est envoyé, en détail › » (privacy.html › « IA »), right under it.
+SWITCH_TEXT_BASE = ("Si tu l’actives, ton plan, ton ressenti et tes séances faites (dont l’allure et la fréquence "
+                    "cardiaque) sont envoyés à Anthropic, hors de l’Union européenne, pour ajuster tes séances à "
+                    "venir. Le désactiver l’arrête aussitôt.")
+SWITCH_TEXT = ("Si tu l’actives, ton plan, ton ressenti, tes séances faites (dont l’allure et la fréquence cardiaque) "
+               "et, avec ton accord aux données de santé, ta récupération du matin sont envoyés à Anthropic, hors de "
+               "l’Union européenne, pour ajuster tes séances à venir. Le désactiver l’arrête aussitôt.")
 SWITCH_ON = "Activé le {day}."
 SWITCH_OFF = "Désactivé : ton plan est ajusté par ses règles seules."
 # « Comment ça marche » (coaching_view.METHOD), one more line for an athlete who turned it on (to wire with the page)
@@ -96,7 +96,7 @@ METHOD_LINE = ("Ajustement par une IA, si tu l’actives dans Réglages : après
                "fait et ajuste tes séances des 14 prochains jours, dans les règles du plan. Chaque ajustement dit "
                "pourquoi et s’annule d’un geste. La personne qui suit ton plan ne voit jamais pourquoi.")
 UNDO = "Annuler cet ajustement"
-WHEN = "Ajusté automatiquement le {day}"
+WHEN = "Ajustée automatiquement le {day}"
 LABELS = {"day": "Jour", "minutes": "Durée", "kind": "Type", "reps": "Répétitions", "pace": "Allure",
           "hr": "Cardio", "status": "Séance"}
 UNDO_GONE = "Cette séance a changé depuis\u00a0: rien à annuler."

@@ -2031,45 +2031,47 @@ html.pf-coach-locked, html.pf-coach-locked body { overflow: hidden; }
 .pf-cal-bar:first-child .pf-cal-now, .pf-cal-bar:first-child .pf-cal-barlabel { left: 0; transform: none; }
 .pf-cal-bar:last-child .pf-cal-now, .pf-cal-bar:last-child .pf-cal-barlabel { left: auto; right: 0; transform: none; }
 .pf-cal-bar:focus-visible { outline: 2px solid rgb(var(--pf-accent)); outline-offset: 2px; }
-.pf-cal-legend { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 4px 0 0; padding: 0; list-style: none; font-size: 0.84375rem; color: rgb(var(--pf-gray-600)); }
-.pf-cal-legend li { display: inline-flex; align-items: center; gap: 6px; }
+.pf-cal-legend { display: flex; flex-wrap: wrap; gap: 2px 14px; margin: 4px 0 0; padding: 0; list-style: none; font-size: 0.8125rem; font-weight: 600; color: rgb(var(--pf-ink)); }
+.pf-cal-legend li { display: inline-flex; align-items: center; gap: 5px; }
 .pf-cal-legend i { width: 12px; height: 12px; border-radius: 3px; background: rgb(var(--p, var(--pf-gray-300))); }
 .pf-cal-legend .is-base { --p: var(--pf-coach-easy); }
 .pf-cal-legend .is-specifique { --p: var(--pf-coach-hard); }
 .pf-cal-legend .is-affutage { --p: var(--pf-coach-long); }
 .pf-cal-legend .is-race { --p: var(--pf-coach-race); }
 .pf-cal-legend .is-none { --p: var(--pf-gray-300); }
-.pf-cal-legend b { font-weight: 650; color: rgb(var(--pf-ink)); }
-.pf-cal-sentence { margin: 8px 0 0; font-size: 0.90625rem; line-height: 1.4; color: rgb(var(--pf-ink)); }
 
 .pf-cal-layout { display: grid; gap: 20px; min-width: 0; }
 .pf-cal { min-width: 0; }
-.pf-cal-bar-top { display: flex; justify-content: flex-end; margin-bottom: 4px; }
+/* « Semaine | Mois » and ‹ › of the view shown on one row, the view's title under it (owner, 6 Dec 2026) */
+.pf-cal-bar-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 8px; margin: 0 0 6px; }
+.pf-cal-navs { margin-left: auto; }
 .pf-cal-switch { display: inline-flex; padding: 3px; border-radius: 22px; background: rgb(var(--pf-soft)); }
-.pf-cal-switch a { display: grid; place-items: center; min-width: 76px; min-height: 42px; padding: 0 12px; border-radius: 21px; font-size: 0.875rem; font-weight: 600; color: rgb(var(--pf-gray-700)); text-decoration: none; }
+.pf-cal-switch a { display: grid; place-items: center; min-width: 68px; min-height: 42px; padding: 0 10px; border-radius: 21px; font-size: 0.875rem; font-weight: 600; color: rgb(var(--pf-gray-700)); text-decoration: none; }
 .pf-cal-switch a[aria-current="true"] { background: rgb(var(--pf-surface)); color: rgb(var(--pf-ink)); box-shadow: 0 1px 3px rgb(0 0 0 / .15); }
 .dark .pf-cal-switch a[aria-current="true"] { background: rgb(var(--pf-gray-300)); }
 .pf-cal-switch a:focus-visible { outline: 2px solid rgb(var(--pf-accent)); outline-offset: 2px; }
-.pf-cal-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .pf-cal-title { margin: 0; font-family: var(--pf-font-display); font-size: 1.125rem; font-weight: 650; letter-spacing: -.01em; color: rgb(var(--pf-ink)); }
 .pf-cal-nav { display: flex; align-items: center; gap: 6px; }
 .pf-cal-hint { margin: 6px 0 0; font-size: 0.84375rem; color: rgb(var(--pf-gray-600)); }
 
 /* which view: the week on phones, the month from 900 px; the athlete's choice, then a link's, win */
-.pf-cal-month-view { display: none; }
+.pf-cal-month-view, .pf-cal-month-nav { display: none; }
 @media (min-width: 900px) {
-    .pf-cal-week-view { display: none; }
-    .pf-cal-month-view { display: block; }
+    .pf-cal-week-view, .pf-cal-week-nav { display: none; }
+    .pf-cal-month-view, .pf-cal-month-nav { display: block; }
 }
-html[data-coach-vue="semaine"] .pf-cal-page:not([data-vue]) .pf-cal-week-view, .pf-cal-page[data-vue="semaine"] .pf-cal-week-view { display: block; }
-html[data-coach-vue="semaine"] .pf-cal-page:not([data-vue]) .pf-cal-month-view, .pf-cal-page[data-vue="semaine"] .pf-cal-month-view { display: none; }
-html[data-coach-vue="mois"] .pf-cal-page:not([data-vue]) .pf-cal-month-view, .pf-cal-page[data-vue="mois"] .pf-cal-month-view { display: block; }
-html[data-coach-vue="mois"] .pf-cal-page:not([data-vue]) .pf-cal-week-view, .pf-cal-page[data-vue="mois"] .pf-cal-week-view { display: none; }
+html[data-coach-vue="semaine"] .pf-cal-page:not([data-vue]) :is(.pf-cal-week-view, .pf-cal-week-nav), .pf-cal-page[data-vue="semaine"] :is(.pf-cal-week-view, .pf-cal-week-nav) { display: block; }
+html[data-coach-vue="semaine"] .pf-cal-page:not([data-vue]) :is(.pf-cal-month-view, .pf-cal-month-nav), .pf-cal-page[data-vue="semaine"] :is(.pf-cal-month-view, .pf-cal-month-nav) { display: none; }
+html[data-coach-vue="mois"] .pf-cal-page:not([data-vue]) :is(.pf-cal-month-view, .pf-cal-month-nav), .pf-cal-page[data-vue="mois"] :is(.pf-cal-month-view, .pf-cal-month-nav) { display: block; }
+html[data-coach-vue="mois"] .pf-cal-page:not([data-vue]) :is(.pf-cal-week-view, .pf-cal-week-nav), .pf-cal-page[data-vue="mois"] :is(.pf-cal-week-view, .pf-cal-week-nav) { display: none; }
 
 /* a week's line: « Base · 3h59 / 8h15 », its progress, one sentence */
 .pf-cal-weekline { min-width: 0; margin: 8px 0; }
 .pf-cal-weeksum { margin: 0; font-size: 0.875rem; font-variant-numeric: tabular-nums; color: rgb(var(--pf-ink)); }
-.pf-cal-weeksum b { font-weight: 650; }
+.pf-cal-weeksum b { font-weight: 700; color: rgb(var(--p, var(--pf-ink))); }
+.pf-cal-weeksum b.is-base { --p: var(--pf-coach-easy); }
+.pf-cal-weeksum b.is-specifique { --p: var(--pf-coach-hard-solid); }
+.pf-cal-weeksum b.is-affutage { --p: var(--pf-coach-long); }
 .pf-cal-prog { display: block; height: 5px; margin-top: 5px; border-radius: 3px; background: rgb(var(--pf-line)); overflow: hidden; }
 .pf-cal-prog i { display: block; height: 100%; border-radius: 3px; background: rgb(var(--pf-accent)); }
 .pf-cal-auto { margin: 6px 0 0; padding: 6px 10px; border-radius: 10px; background: rgb(var(--pf-accent-soft)); color: rgb(var(--pf-accent-strong)); font-size: 0.8125rem; font-weight: 600; line-height: 1.35; }
@@ -2282,8 +2284,11 @@ html[data-coach-vue="mois"] .pf-cal-page:not([data-vue]) .pf-cal-week-view, .pf-
 
 /* the calendar and the plan adjusted by an AI: the option's state, the key's word, the adjustments inside a day */
 .pf-coach-opt .pf-coach-optstate { font-weight: 650; color: rgb(var(--pf-ink)); }
+.pf-coach-opt.is-one > span { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 10px; }
+.pf-coach-opt.is-one .pf-coach-optstate { display: inline; }
 .pf-cal-session .pf-adjust-after, .pf-cal-session .pf-adjust-before { white-space: nowrap; }
-.pf-cal-key .is-ai { font-style: italic; }
+@media (min-width: 900px) { .pf-cal-key .is-narrow { display: none; } }
+.pf-cal-fitness { margin: 16px 0 0; }
 .pf-cal-session .pf-adjust { margin-top: 12px; }
 .pf-cal-auto a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
 
@@ -2297,15 +2302,13 @@ html[data-coach-vue="mois"] .pf-cal-page:not([data-vue]) .pf-cal-week-view, .pf-
 @media (forced-colors: active) { .pf-gc-tile { forced-color-adjust: none; } }
 
 /* ── Coaching › the plan adjusted by an AI: partials/coaching_adjustments.html (services/plan_ai) ─────────────
-   One self-contained block: a card listing each adjustment — the session, when, before → after, why, the undo.
+   One self-contained block: a card listing each adjustment — when (one line), before → after, why, the undo.
    The tones are the shared ones (theme.css): the « after » value in the accent, the undo a quiet outlined button. */
-.pf-adjust { min-width: 0; margin: 12px 0; padding: 14px; background: rgb(var(--pf-surface)); border: 1px solid rgb(var(--pf-line)); border-left: 4px solid rgb(var(--pf-tone-easy)); border-radius: 18px; }
-.pf-adjust-head { margin: 0 0 8px; font-family: var(--pf-font-display); font-size: 0.9375rem; font-weight: 700; color: rgb(var(--pf-ink)); }
+.pf-adjust { min-width: 0; margin: 12px 0; padding: 12px 14px; background: rgb(var(--pf-surface)); border: 1px solid rgb(var(--pf-line)); border-left: 4px solid rgb(var(--pf-tone-easy)); border-radius: 18px; }
 .pf-adjust-list { margin: 0; padding: 0; list-style: none; }
-.pf-adjust-item { padding: 10px 0 0; }
-.pf-adjust-item + .pf-adjust-item { margin-top: 10px; border-top: 1px solid rgb(var(--pf-line)); }
-.pf-adjust-title { margin: 0; font-weight: 700; font-size: 0.9375rem; color: rgb(var(--pf-ink)); }
-.pf-adjust-when { margin: 2px 0 0; font-size: 0.8125rem; color: rgb(var(--pf-gray-600)); }
+.pf-adjust-item { padding: 0; }
+.pf-adjust-item + .pf-adjust-item { margin-top: 10px; padding-top: 10px; border-top: 1px solid rgb(var(--pf-line)); }
+.pf-adjust-when { margin: 0; font-size: 0.875rem; font-weight: 650; color: rgb(var(--pf-ink)); }
 .pf-adjust-changes { margin: 8px 0 0; display: grid; gap: 4px; }
 .pf-adjust-change { display: grid; grid-template-columns: 6.25rem minmax(0, 1fr); align-items: baseline; gap: 0 10px; }
 .pf-adjust-change dt { font-size: 0.8125rem; color: rgb(var(--pf-gray-600)); }

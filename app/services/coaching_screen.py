@@ -9,8 +9,8 @@ no state word that needs explaining.
 What this module gives the template (`page`):
 - `head`: « J‑176 · MaaXi 26 · 12h49 » (coaching_view.header);
 - `strip`: the plan at a glance — one bar per week as tall as its planned time, the current week and the tallest
-  labelled with their hours, the phases present under it as a legend with their spans, and one sentence on how the
-  volume evolves, generated from the plan (`volume_line`: its real reason when it stops rising);
+  labelled with their hours, the phases present under it as a one-line legend of their names (their dates and how
+  the volume evolves — `plan_story`, `volume_line` — are in Options › « Comment ça marche »: owner, 6 Dec 2026);
 - `week` and `month`: the same days twice — the week shown (seven days, each with its sessions in full: what is
   planned with its targets, what was done) and the month shown (Monday-to-Sunday rows, each week's « Base · 3h59 /
   8h15 » and the one sentence of an automatic change). The page shows one of them (CSS: the month on wide screens,
@@ -101,9 +101,10 @@ def month_title(first: date) -> str:
 
 
 def week_title(monday: date) -> str:
-    """« Semaine du 30 nov. au 6 déc. »."""
+    """« 30 nov. – 6 déc. » (« Semaine | Mois » right above already says it is a week; owner, 6 Dec 2026: « Il faut
+    alléger la partie coaching »)."""
     sunday = monday + timedelta(days=6)
-    return f"Semaine du {monday.day}{NBSP}{MOIS[monday.month - 1]} au {sunday.day}{NBSP}{MOIS[sunday.month - 1]}"
+    return f"{monday.day}{NBSP}{MOIS[monday.month - 1]} – {sunday.day}{NBSP}{MOIS[sunday.month - 1]}"
 
 
 def first_of(day: date) -> date:
@@ -423,8 +424,31 @@ def strip(state: co.State, shown: set[date]) -> dict | None:
         s["span"] = (f"{s['first'].day}{NBSP}{MOIS[s['first'].month - 1]}" if s["first"] == s["last"]
                      else span(s["first"], s["last"]))
     return {"bars": bars, "legend": [{"word": s["word"], "cls": s["cls"], "span": s["span"]} for s in legend],
-            "sentence": volume_line(state),
             "aria": f"Le plan, {n} semaine{'s' if n > 1 else ''} : touche une semaine pour l’ouvrir"}
+
+
+def plan_story(state: co.State) -> list[str]:
+    """What the page no longer says under the bars, for Options › « Comment ça marche » (owner, 6 Dec 2026): each
+    phase with its dates, then how the volume evolves and, when it stops rising, why (`volume_line`: the cap and its
+    reason, with the plan's real numbers)."""
+    out = []
+    s = strip(state, set())
+    if s and s["legend"]:
+        parts = []
+        for x in s["legend"]:
+            dates = x["span"]
+            if x["cls"] == "race":
+                parts.append(f"la course le {dates}")
+            elif "–" in dates:
+                first, last = (t.strip() for t in dates.split("–", 1))
+                parts.append(f"{x['word']} du {first} au {last}")
+            else:
+                parts.append(f"{x['word']} le {dates}")
+        out.append(rp.fr("Ton plan : " + ", ".join(parts) + ".") or "")
+    sentence = volume_line(state)
+    if sentence:
+        out.append(sentence)
+    return [x for x in out if x]
 
 
 # ── the days ────────────────────────────────────────────────────────────────
@@ -507,7 +531,7 @@ def _session_item(r, ctx: Ctx, *, full: bool, shown: list[date]) -> dict:
 
 
 AI_WORD = "ajustée"
-AI_WEEK = "{n} séance{s} ajustée{s} automatiquement cette semaine."
+AI_WEEK = "{n} séance{s} ajustée{s} automatiquement."
 
 
 def adjusted(row) -> bool:
@@ -577,20 +601,20 @@ KEY_KINDS = (("easy", "Facile"), ("hard", "Qualité"), ("long", "Sortie longue")
 
 
 def key(cells: list[dict]) -> dict:
-    """What the colours and the shapes of the days shown mean, in one line under the grid (only what appears):
-    the session kinds (« Facile », « Qualité », « Sortie longue », « Course »), « entouré : prévu, plein : fait »,
-    « pas faite », « hors plan », « Indispo »."""
+    """What the colours and the shapes of the days shown mean, in one line under the grid (only what appears): the
+    session kinds (« Facile », « Qualité », « Sortie longue », « Course ») and « entouré : prévu · plein : fait ».
+    What a cell says in its own word is not explained again (owner, 6 Dec 2026: « trop d'informations »): « pas
+    faite », « hors plan », « Indispo », « ajustée ». Only the month's small cells on a phone, which keep the duration
+    alone, need the dashed and the grey said (`missed`, `extra`: the template shows them there only)."""
     seen = {(e["cls"] if e["cls"] != "recup" else "easy") for c in cells for e in c["entries"] if e["type"] == "session"}
     states = {e["status"] for c in cells for e in c["entries"]}
     return {"kinds": [(cls, word) for cls, word in KEY_KINDS if cls in seen],
             "shapes": bool(states & {co.PLANNED}) and bool(states & {co.DONE}),
-            "missed": co.MISSED in states, "extra": any(e["type"] == "run" for c in cells for e in c["entries"]),
-            "ai": any(e.get("note") == AI_WORD for c in cells for e in c["entries"]),
-            "off": any(c["off"] for c in cells)}
+            "missed": co.MISSED in states, "extra": any(e["type"] == "run" for c in cells for e in c["entries"])}
 
 
 def week_head(monday: date, ctx: Ctx, done: dict) -> dict:
-    """A week's line: « Base · 3h59 / 8h15 » with its progress (done / planned), and at most ONE sentence about an
+    """A week's line: « Base · 3h59 faites · 8h15 prévues » with its progress, and at most ONE sentence about an
     automatic change (a run's reading, the agenda's or a day off's move, the week's adaptation, the fixed session's
     race week); two hard days in a row a move made."""
     state = ctx.state
@@ -598,7 +622,7 @@ def week_head(monday: date, ctx: Ctx, done: dict) -> dict:
     note = cv.week_note(state, monday, ctx.coach)
     planned, did = summary["planned"], summary["done"]
     future = monday > cp.monday_of(ctx.today)
-    line = (f"{hm(planned)} prévues" if future else f"{hm(did)} / {hm(planned)}") if planned else (
+    line = (f"{hm(planned)} prévues" if future else f"{hm(did)} faites · {hm(planned)} prévues") if planned else (
         f"{hm(did)} faites" if did else "")
     aria = summary["aria"]
     runs_said, moves_said = cv.week_runs(state, monday), cv.week_moves(state, monday, ctx.coach)
@@ -624,6 +648,7 @@ def week_head(monday: date, ctx: Ctx, done: dict) -> dict:
     pairs = [rp.fr(cv.HARD_PAIR.format(a=JOURS_L[x.weekday()].capitalize(), b=JOURS_L[y.weekday()]))
              for x, y in cv.hard_neighbours(ctx.live, ctx.today) if cp.monday_of(x) == monday]
     return {"monday": monday.isoformat(), "phase": note["phase"], "line": line, "aria": aria,
+            "phase_cls": PHASE_CLASS.get(_phase(monday, state), "none"),
             "fill": summary["fill"], "future": future, "auto": auto,
             "auto_day": ai_days[0].isoformat() if ai_said and auto == ai_said else None, "hard": " ".join(p for p in pairs if p) or None,
             "current": monday == cp.monday_of(ctx.today)}

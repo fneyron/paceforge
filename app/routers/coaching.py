@@ -514,7 +514,7 @@ async def _fixed_tool(db: AsyncSession, plan: CoachingPlan, c: co.Clock, runs: l
 
 
 async def _tools(db: AsyncSession, scope: Scope, plan: CoachingPlan, code: str | None = None,
-                 runs: list | None = None) -> dict:
+                 runs: list | None = None, state: co.State | None = None) -> dict:
     # the form option: offered only with the health consent and an index in Santé (a switch, nothing else)
     c = await co.clock(db, scope.athlete)
     offer = await co.form_offer(db, plan, scope.athlete, c)
@@ -526,7 +526,10 @@ async def _tools(db: AsyncSession, scope: Scope, plan: CoachingPlan, code: str |
     return {"feed": feed_urls(plan), "coaches": [{"id": u.id, "name": u.firstname or "Quelqu’un"}
                                                  for u in await co.coaches_of(db, scope.athlete.id)], "code": code,
             "form": offer, "agenda": await _agenda(db, plan, c), "fixed": await _fixed_tool(db, plan, c, runs),
-            "method": cv.METHOD + ((plan_ai.METHOD_LINE,) if ai is not None else ()), "ai": ai}
+            # « Comment ça marche »: this plan first — its phases with their dates, how its volume evolves and its cap
+            # (what the page no longer says under the bars: owner, 6 Dec 2026), then the rules
+            "method": tuple(cs_.plan_story(state) if state is not None else ()) + cv.METHOD
+            + ((plan_ai.METHOD_LINE,) if ai is not None else ()), "ai": ai}
 
 
 def _read_word(row, c: co.Clock) -> str:
@@ -587,7 +590,7 @@ async def _page(request: Request, db: AsyncSession, scope: Scope, d: str | None,
         "agenda_error": tool_error if tool == "agenda" else None, "agenda_note": tool_note,
         "fixed_error": tool_error if tool == "fixed" else None,
         "coros": await _coros(db, scope, state),
-        "tools": None if scope.coach else await _tools(db, scope, state.plan, runs=state.runs)})
+        "tools": None if scope.coach else await _tools(db, scope, state.plan, runs=state.runs, state=state)})
 
 
 @router.get("/coaching", response_class=HTMLResponse)
@@ -1010,7 +1013,7 @@ async def coaching_share(request: Request, scope: Scope = Depends(own_scope), db
     code = await co.new_invite(db, scope.athlete.id, state.clock.now)
     await db.commit()
     return templates.TemplateResponse(request, "partials/coaching_tools.html", context={
-        "tools": await _tools(db, scope, state.plan, code=code), "scope": scope, "open": "share"})
+        "tools": await _tools(db, scope, state.plan, code=code, state=state), "scope": scope, "open": "share"})
 
 
 @router.post("/coaching/coaches/{coach_id}/revoke", response_class=HTMLResponse)
@@ -1025,7 +1028,8 @@ async def coaching_revoke(coach_id: int, request: Request, scope: Scope = Depend
     if not _htmx(request):
         return RedirectResponse("/coaching?outil=partage#coach-tool-share", status_code=303)
     return templates.TemplateResponse(request, "partials/coaching_tools.html", context={
-        "tools": await _tools(db, scope, plan), "scope": scope, "open": "share"})
+        "tools": await _tools(db, scope, plan, state=await co.sync(db, plan, scope.athlete)), "scope": scope,
+        "open": "share"})
 
 
 @router.post("/coaching/feed/regenerate", response_class=HTMLResponse)
@@ -1040,7 +1044,8 @@ async def coaching_feed_regenerate(request: Request, scope: Scope = Depends(own_
     if not _htmx(request):
         return RedirectResponse("/coaching?outil=calendrier#coach-tool-feed", status_code=303)
     return templates.TemplateResponse(request, "partials/coaching_tools.html", context={
-        "tools": await _tools(db, scope, plan), "scope": scope, "open": "feed"})
+        "tools": await _tools(db, scope, plan, state=await co.sync(db, plan, scope.athlete)), "scope": scope,
+        "open": "feed"})
 
 
 # ── the coach's pages ───────────────────────────────────────────────────────
