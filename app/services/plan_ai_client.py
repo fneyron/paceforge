@@ -58,7 +58,8 @@ prévues avec leurs cibles concrètes, les 28 derniers jours (prévu contre fait
 allure moyenne, fréquence cardiaque moyenne, tours des séances de qualité, ressenti de 1 très facile à 5 très dur),
 les volumes hebdomadaires, les allures et zones cardiaques de l'athlète calculées par le plan, son état de
 récupération du matin quand il est disponible, ses jours disponibles et indisponibles, et l'enveloppe : les actions
-permises et les bornes numériques qu'un validateur appliquera.
+permises et les bornes numériques qu'un validateur appliquera. Une séance au statut non_communique : l'athlète n'a
+pas communiqué si elle a été faite ; ne la compte ni comme faite ni comme manquée et n'en tire aucune conclusion.
 
 Ce que tu fais :
 1. Compare ce qui était prévu et ce qui a été fait : séances manquées, plus longues ou plus courtes, plus rapides ou

@@ -126,9 +126,7 @@
             {% if plan_ai_ok is defined and plan_ai_ok %}<p class="pf-note" role="status">{{ plan_ai_ok }}</p>{% endif %}
             <p class="text-sm text-gray-500" id="plan-ia-text">{{ plan_ai.text }}</p>
             <p class="text-sm"><a class="pf-link" href="/privacy#ia">Ce qui est envoyé, en détail ›</a></p>
-            {% if plan_ai.blocked %}
-            <p class="text-sm">{{ plan_ai.blocked }}</p>
-            {% elif plan_ai.on %}
+            {% if plan_ai.on %}
             <p class="text-sm">{{ plan_ai.since }}</p>
             <form method="post" action="/settings/plan-ai">
                 <input type="hidden" name="value" value="off">
