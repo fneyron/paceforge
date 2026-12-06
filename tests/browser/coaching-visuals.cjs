@@ -244,11 +244,15 @@ async function sheet(page) {
       assert.ok(cells.some(c => /indisponible/.test(c[1]) && /is-off/.test(c[2])), 'unavailable');
       assert.ok(cells.some(c => /déplacée au/.test(c[1])), 'moved, and where to');
       assert.ok(cells.some(c => /prévue, \d+/.test(c[1])), 'planned');
-      // the strip: its legend right under it, its sentence; the current week labelled
+      // the strip: its legend right under it, the phases' names only (owner, 6 Dec 2026: « alléger »); the current
+      // week labelled; the phases' dates and the volume's sentence are in « Comment ça marche »
       const plan = await sighted(page.locator('.pf-cal-plan'));
       assert.match(plan, /cette semaine/);
-      assert.match(plan, /Base .*Spécifique .*Affûtage .*Course/);
-      assert.match(plan, /De \dh\d\d à \dh\d\d par semaine/);
+      assert.match(plan, /Base\s*Spécifique\s*Affûtage\s*Course$/);
+      assert.doesNotMatch(plan, /par semaine|nov\.|janv\./);
+      const how = (await page.locator('#coach-tool-how').textContent()).replace(/\s+/g, ' ');
+      assert.match(how, /Ton plan\s: Base du \d+\s\S+ au \d+\s\S+, Spécifique du .* la course le \d+/);
+      assert.match(how, /De \dh\d\d à \dh\d\d par semaine/);
       const fills = await page.locator('.pf-cal-bar i').evaluateAll(all => [...new Set(all.map(i => getComputedStyle(i).backgroundColor))]);
       const swatches = await page.locator('.pf-cal-legend i').evaluateAll(all => all.map(i => getComputedStyle(i).backgroundColor));
       assert.deepEqual(fills.filter(f => !swatches.includes(f)), [], 'every bar colour is in the legend');
@@ -298,6 +302,23 @@ async function sheet(page) {
       assert.ok(rows.every(w => w > width - 60), key + ': seven full-width rows');
       assert.match(await sighted(page.locator(`#coach-w-${tuesday}`)), /pas faite/);
       assert.match(await sighted(page.locator(`#coach-w-${monday}`)), /\d+′/);
+      // the week's key: the colours and the shapes; what a cell says itself is not said again
+      const weekKey = await page.locator('.pf-cal-week-view .pf-cal-key').innerText();
+      assert.match(weekKey, /entouré\s: prévu · plein\s: fait/);
+      assert.doesNotMatch(weekKey, /pas faite|hors plan|Indispo/);
+      // « Semaine | Mois » and ‹ › on one row, the title under it on one line, the week's line in words
+      const sw = await page.locator('.pf-cal-switch').boundingBox(), nx = await page.locator('#coach-next-w').boundingBox();
+      assert.ok(Math.abs((sw.y + sw.height / 2) - (nx.y + nx.height / 2)) < 4, key + ': the switch and the arrows on one row');
+      const title = await page.locator('#coach-week-h').boundingBox();
+      assert.ok(title.y >= sw.y + sw.height - 1 && title.height < 34, key + ': the title under them, on one line');
+      assert.match(await sighted(page.locator('#coach-week-h')), /^\d+\s\S+ – \d+\s\S+$/);
+      assert.match(await sighted(page.locator('#coach-weekline .pf-cal-weeksum')), /^Spécifique · (\dh\d\d|\d+ min) faites · \dh\d\d prévues$/);
+      if (width === 393) {
+        // the first day of the week visible without scrolling, under the header, above the tab bar
+        const first = await page.locator('.pf-cal-week-view a.pf-cal-day').first().boundingBox();
+        const bar = await page.locator('.pf-tabbar').boundingBox();
+        assert.ok(first.y + 60 < (bar ? bar.y : 852), key + ': the first day seen at once ' + first.y);
+      }
       await noOverflow(page, key);
       await targets(page, key);
       await shot(page, `week-${key}`);
@@ -307,7 +328,10 @@ async function sheet(page) {
         assert.equal(await page.locator('.pf-cal-month-view').isVisible(), true);
         const box = await page.locator(`#coach-m-${today}`).boundingBox();
         assert.ok(box.width >= 44 && box.width <= 60, key + ': a month cell about 50 px ' + box.width);
-        assert.match(await page.locator('.pf-cal-month-view .pf-cal-key').innerText(), /Facile.*Qualité.*Sortie longue.*entouré\s: prévu, plein\s: fait.*pas faite.*hors plan.*Indispo/s, 'the grid’s key');
+        // the month's small cells keep the duration alone: the dashed and the grey said; « Indispo » is in its cell
+        const monthKey = await page.locator('.pf-cal-month-view .pf-cal-key').innerText();
+        assert.match(monthKey, /Facile.*Qualité.*Sortie longue.*entouré\s: prévu · plein\s: fait.*pas faite.*hors plan/s, 'the grid’s key');
+        assert.doesNotMatch(monthKey, /Indispo/);
         await noOverflow(page, key + ' month');
         await shot(page, 'month-393');
         await page.evaluate(() => localStorage.removeItem('pf-coach-vue'));
@@ -472,17 +496,18 @@ async function sheet(page) {
       const page = await open(browser, { width: 393 });
       await page.goto(aiUrl + '/coaching', { waitUntil: 'networkidle' });
       const link = page.locator('#coach-weekline-ai');
-      assert.match(await link.innerText(), /^1 séance ajustée automatiquement cette semaine\.$/);
+      assert.match(await link.innerText(), /^1 séance ajustée automatiquement\.$/);
       const adjusted = page.locator('.pf-cal-week-view a.pf-cal-day', { hasText: 'ajustée' });
       assert.equal(await adjusted.count(), 1, 'one adjusted day this week');
       assert.match(await adjusted.getAttribute('aria-label'), /ajustée automatiquement/);
-      assert.match(await page.locator('.pf-cal-week-view .pf-cal-key').innerText(), /ajustée\s: changée par l’IA/);
+      assert.doesNotMatch(await page.locator('.pf-cal-week-view .pf-cal-key').innerText(), /ajustée|IA/, 'the cell says « ajustée » itself');
       await noOverflow(page, 'ai week');
       await shot(page, 'week-393-ai');
       await swap(page, () => link.click());
       const detail = page.locator('#jour');
       const text = (await detail.innerText()).replace(/\s+/g, ' ');
-      assert.match(text, /PRÉVU .*Séance ajustée par l’IA .*Durée .*Pourquoi .*Annuler cet ajustement .*Déplacer/i);
+      assert.match(text, /PRÉVU .*Ajustée automatiquement le \d+ \S+ Durée .*Pourquoi\s: .*Annuler cet ajustement .*Déplacer/i);
+      assert.doesNotMatch(text, /Séance ajustée par l’IA/);
       assert.match(await detail.locator('.pf-cal-plan-t').innerText(), /118\W+138\s*bpm/, 'the AI’s heart-rate target in « Prévu »');
       await noOverflow(page, 'ai day');
       await page.addStyleTag({ content: '.pf-tabbar, .pf-top { visibility: hidden !important; }' });
@@ -493,7 +518,9 @@ async function sheet(page) {
       // the options' line, then the undo (last: it changes the fixture)
       await page.locator('#coach-options-btn').click();
       await page.waitForTimeout(400);
-      assert.match(await page.locator('#coach-opt-ai').innerText(), /Ajustement automatique par une IA\s+Ajuste tes séances à venir, en disant pourquoi\.\s+Activé/);
+      assert.match((await page.locator('#coach-opt-ai').innerText()).trim(), /^Ajustement par une IA\s+Activé$/, 'one line');
+      const opt = await page.locator('#coach-opt-ai').boundingBox();
+      assert.ok(opt.height < 70, 'the option on one line ' + opt.height);
       await page.screenshot({ path: `${out}/options-393-ai.png` });
       await page.keyboard.press('Escape');
       await page.waitForTimeout(300);
