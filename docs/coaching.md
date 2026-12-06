@@ -1082,20 +1082,41 @@ sa liste de sous-traitants — infrastructure « Worldwide », plusieurs aux Ét
 catégories particulières, le propriétaire doit le faire compléter avant d’envoyer un état de récupération
 (docs/official-connectors.md › « Ce qui reste hors du code »).
 
-### Garmin : jamais
+### Garmin : rien de ce qu’il envoie, rien de ce qui en est calculé
 
 PaceForge a déclaré par écrit à Garmin qu’aucun fournisseur d’IA ne traite les données venues d’une montre Garmin,
-et son contrat interdit tout entraînement, évaluation ou banc d’essai d’IA avec elles. Donc :
-- un athlète relié par la connexion officielle Garmin n’a pas l’option (l’interrupteur dit pourquoi : « Indisponible
-  avec Garmin relié : ses données ne sont jamais confiées à une IA, ton plan reste ajusté par ses règles. ») ; un
-  consentement donné avant le lien ne sert plus à rien, la tâche s’arrête ;
-- aucune activité portant un identifiant Garmin (`garmin_activity_id`, l’ancien lien comme l’officiel) n’entre dans
-  le dossier ; la fréquence cardiaque de référence est recalculée sans elles ;
-- si Garmin a touché ce que lisent les références dérivées — une activité dans la fenêtre de la vitesse critique (16
-  semaines), une mesure de santé de source « Garmin » dans celle de Santé (400 jours) —, ni les allures de la vitesse
-  critique ni l’état de récupération ne sont envoyés ;
-- l’évaluation (`scripts/plan_ai_eval.py`) n’utilise que des athlètes synthétiques.
-`tests/test_plan_ai.py` prouve qu’aucune valeur d’une activité ou d’une mesure Garmin n’atteint le dossier.
+et son contrat interdit tout entraînement, évaluation ou banc d’essai d’IA avec elles. Le propriétaire n’écrit rien
+à Garmin sur l’IA (5 déc. 2026 : « Envoie rien sur l'ia à garmin, l'ia est utilisé uniquement pour ajuster le plan de
+coaching ») et veut l’ajustement pour tous, y compris pour Stella, débutante reliée par la connexion officielle (6 déc. :
+« Active l'ia pour tout le monde », « Stella est le patient 0 son expérience doit être parfaite »). Donc **un athlète
+relié à Garmin a l’option comme les autres, et l’IA ne reçoit jamais rien qui vienne de Garmin ou en soit tiré**
+(`plan_ai.Garmin`, `garmin_of`, `told`) :
+- **Ce que porte son dossier** : le plan (ses semaines, ses séances à venir et leurs cibles), ses propres saisies (le
+  ressenti, « C’est fait » et « Pas faite » cochés à la main, ses jours indisponibles, sa séance fixe, la FC max qu’il
+  a tapée dans Réglages) et les sorties des autres sources (Strava, COROS, Wahoo, Polar, Apple).
+- **Ce qui n’y entre jamais** : une activité est à Garmin dès qu’un de ses champs a pu venir de Garmin — un
+  `garmin_activity_id` (l’ancien lien comme l’officiel) ou la marque du connecteur officiel, y compris celle qu’une
+  ligne reprise par Strava garde (`activity_sources`, `garmin_data.carry` : elle peut encore porter le cardio ou les
+  tours de Garmin) ; ses valeurs n’entrent ni dans les sorties, ni dans les volumes, ni dans les tours. Une séance
+  qu’une sortie Garmin a réécrite (sortie hors plan devenue séance, sortie lue « séance dure » écrite sur la séance
+  prévue : son type et sa durée sont ceux de la sortie) est envoyée sans type ni durée. Pas d’allures de vitesse
+  critique si une activité Garmin est dans ses 16 semaines ; pas de FC de référence observée si une est dans son
+  année (la FC max tapée par l’athlète reste) ; ni état de récupération ni matins bas si Garmin est dans ce que lit
+  Santé (mesures de source « Garmin » ou activités Garmin sur 400 jours). Pour un athlète qui a des données Garmin,
+  « allégée par la forme » et « changée par une sortie » deviennent « non_modifiable » (la raison peut être Garmin).
+- **Un jour « non communiqué »** : une séance faite par une sortie Garmin, ou passée sans sortie un jour où Garmin en
+  a une (elle était peut-être cette séance), est envoyée avec le statut `non_communique`, ni faite ni manquée ; le
+  prompt dit de n’en rien conclure. Elle ne déclenche pas l’appel « séance manquée » (ce déclencheur ne part plus que
+  pour une séance nouvellement manquée, jamais pour une qui cesse de l’être) ; le validateur la lit comme faite (la
+  lecture la plus stricte du lendemain : jamais un jour dur collé à elle), jamais comme manquée. Une sortie Garmin
+  ne déclenche pas d’appel, un matin bas lu de Garmin non plus.
+- Reste par construction : le plan des règles (cibles des semaines, séances qu’elles ont allégées après une sortie)
+  est le travail de PaceForge sur toutes les données de l’athlète ; il est envoyé comme « le plan ».
+- L’évaluation (`scripts/plan_ai_eval.py`) n’utilise que des athlètes synthétiques.
+Aucune phrase sur Garmin n’est dite sur l’interrupteur ni dans Coaching ; la politique de confidentialité (« IA »)
+dit une fois qu’aucune donnée venue de Garmin n’est envoyée. `tests/test_plan_ai.py` sème des valeurs distinctives
+dans des activités, tours et mesures Garmin d’un athlète relié et prouve, porte santé ouverte comme fermée, qu’aucune
+n’atteint le dossier, par valeur et par clé ; que l’ajustement tourne pour lui et s’annule.
 
 ### Ce qui déclenche un appel
 
@@ -1249,18 +1270,20 @@ d’état qu’il faut expliquer est un défaut. Aucune règle du plan n’a cha
    course, le mot de l’intention), et « Options » (un bouton qui dit son nom).
 2. **Le plan d’un coup d’œil** : une barre par semaine, haute comme son temps prévu, colorée par sa phase ; la
    semaine en cours entourée et marquée « cette semaine » ; la plus haute et la semaine en cours portent leurs heures.
-   **Juste dessous, la légende des phases présentes**, chacune avec sa couleur et ses dates (« Base 9 nov. – 29 nov. »,
-   « Spécifique », « Affûtage », « Course 26 janv. »). Toucher une barre ouvre sa semaine (et son mois). Puis **une
-   phrase tirée du plan** sur son volume (`coaching_screen.volume_line`) : « De 3h00 à 8h15 par semaine ; une semaine
-   plus légère sur quatre. », et — quand il cesse de monter avant l’affûtage — sa vraie raison : « Plafonné à 11h25 :
-   le plafond pour une course de 12h49. », ou, quand ce sont les jours et la sortie longue qui tiennent la semaine,
-   « Plafonné à 8h35 : trois jours de course, sortie longue de 3h30 au plus. » (une règle qui fait son travail : dite,
-   pas changée).
+   **Juste dessous, la légende des phases présentes, sur une ligne** : leur couleur et leur nom seulement (« Base »,
+   « Spécifique », « Affûtage », « Course »). Toucher une barre ouvre sa semaine (et son mois). Les dates des phases
+   et **la phrase tirée du plan** sur son volume (`coaching_screen.volume_line`) — « De 3h00 à 8h15 par semaine ; une
+   semaine plus légère sur quatre. », et quand il cesse de monter sa vraie raison : « Plafonné à 11h25 : le plafond
+   pour une course de 12h49. » ou « Plafonné à 8h35 : trois jours de course, sortie longue de 3h30 au plus. » — sont
+   les deux premières lignes d’Options › « Comment ça marche » (`coaching_screen.plan_story` : « Ton plan : Base du
+   9 nov. au 29 nov., Spécifique du …, la course le 26 janv. »), plus sous les barres (propriétaire, 6 déc. 2026 :
+   « Il faut alléger la partie coaching il y a trop d'informations »).
 3. **Le calendrier, en semaine ou en mois.** Les deux vues sont dans la page ; la feuille de style en montre une : le
    **mois à partir de 900 px**, la **semaine en dessous** (un mois en cases de 50 px ne porte pas un graphique lisible
    sur un téléphone). « Semaine | Mois », en vue sur toutes les largeurs, change de vue sur place et **retient le choix
    sur l’appareil** (`localStorage`, lu avant le dessin de la page ; sans lui, la vue de l’écran ; sans JavaScript, les
-   deux sont des liens `?vue=semaine|mois`).
+   deux sont des liens `?vue=semaine|mois`). Sur la même rangée, à droite, ‹ › (et « Aujourd’hui ») de la vue montrée ;
+   le titre dessous, sur une ligne : « 30 nov. – 6 déc. » (« Semaine du » au lecteur d’écran seul), « Décembre 2026 ».
    - **La semaine** : sur un téléphone, sept rangées pleine largeur — la date, la séance en un mot et sa durée, son
      graphique à une largeur lisible, « pas faite », « prévu 55′ » quand le fait diffère, « Indispo », « Hors plan » ;
      ‹ › et un balayage changent de semaine. Sur un écran large, sept colonnes avec la carte entière de chaque séance :
@@ -1269,8 +1292,8 @@ d’état qu’il faut expliquer est un défaut. Aucune règle du plan n’a cha
      un écran large, chaque case montre la séance (son mot, sa durée, son graphique) ; sur un téléphone, une grille
      compacte (la date, une marque colorée par séance avec sa durée) qui sert à sauter à un jour.
    - **La ligne de chaque semaine** (à gauche de sa rangée sur un écran large, au-dessus sur un téléphone, en tête de
-     la vue semaine) : « Spécifique · 3h59 / 8h15 » (fait / prévu) avec une fine barre de progression, et au plus
-     **une phrase** quand le plan a changé la semaine tout seul (« Semaine allégée : plusieurs séances manquées la
+     la vue semaine) : « Spécifique · 3h59 faites · 8h15 prévues » (la phase en petit, dans sa couleur ; « 5h30 prévues »
+     pour une semaine à venir) avec une fine barre de progression, et au plus **une phrase courte** quand le plan a changé la semaine tout seul (« Semaine allégée : plusieurs séances manquées la
      semaine dernière. », « Mardi est plein : séance déplacée à vendredi. », « Dimanche indispo : séance déplacée à
      vendredi. »), ou deux jours durs de suite qu’un déplacement a faits.
    - **Chaque jour** dit son état en mots, la couleur ne fait que le répéter : une séance **prévue** est entourée (son
@@ -1314,15 +1337,28 @@ d’état qu’il faut expliquer est un défaut. Aucune règle du plan n’a cha
 
 **Avec l’ajustement par une IA** (« L’ajustement par une IA » ; seulement tant que la fonction existe pour
 l’athlète, rien du tout sinon, jamais sur la page de la personne qui suit le plan) : une séance changée par l’IA dit
-« ajustée » sur sa propre ligne dans sa case (comme « pas faite »), dans la clé sous la grille (« ajustée : changée
-par l’IA ») et au lecteur d’écran (« …, ajustée automatiquement ») ; le jour montre l’ajustement après « Prévu » et
-avant les actions — avant → après, pourquoi, « Annuler cet ajustement », dont l’annulation redessine le jour entier
-(« Prévu » montre aussitôt la séance revenue) ; « Prévu » imprime la cible posée par l’IA (son cardio jamais à la
-personne qui suit). **La phrase de la semaine** nomme l’IA en premier (« 2 séances ajustées automatiquement cette
-semaine. », un lien qui ouvre le premier jour ajusté), puis, dans cet ordre, la lecture d’une sortie, un jour
+« ajustée » sur sa propre ligne dans sa case (comme « pas faite ») et au lecteur d’écran (« …, ajustée
+automatiquement ») ; la clé sous la grille ne le redit pas. Le jour montre l’ajustement après « Prévu » et avant les
+actions, **aussi court que possible** (propriétaire, 6 déc. 2026) : une ligne « Ajustée automatiquement le 4 déc. »
+(ni titre, ni nom de la séance répété : il est juste au-dessus ; le lecteur d’écran l’entend), avant → après étiquetés
+(« Durée 50 min → 40 min »), « Pourquoi : » en une phrase, « Annuler cet ajustement », dont l’annulation redessine le
+jour entier (« Prévu » montre aussitôt la séance revenue) ; « Prévu » imprime la cible posée par l’IA (son cardio
+jamais à la personne qui suit). **La phrase de la semaine** nomme l’IA en premier (« 2 séances ajustées
+automatiquement. », un lien qui ouvre le premier jour ajusté), puis, dans cet ordre, la lecture d’une sortie, un jour
 indisponible, l’agenda, l’allègement de la semaine, la semaine de course de la séance fixe : une phrase au plus.
-Les options ont la ligne « Ajustement automatique par une IA » et son état (« Activé » / « Désactivé »), qui mène à
-l’interrupteur de Réglages ; « Comment ça marche » en a la phrase.
+Les options ont une ligne « Ajustement par une IA » et son état réel (« Activé » / « Désactivé »), qui mène à
+l’interrupteur de Réglages ; « Comment ça marche » en a la phrase. Dans Réglages, le consentement tient en deux
+phrases — ce qui est envoyé (le plan, le ressenti, les séances faites dont l’allure et la fréquence cardiaque), à qui
+(Anthropic, hors de l’Union européenne), pour quoi, et que le désactiver l’arrête aussitôt — ; le reste est derrière
+« Ce qui est envoyé, en détail › » (la section « IA » de la politique de confidentialité).
+
+**La clé sous la grille** dit les couleurs (« Facile », « Qualité », « Sortie longue », « Course ») et « entouré :
+prévu · plein : fait » ; ce qu’une case dit dans son propre mot (« pas faite », « hors plan », « Indispo »,
+« ajustée ») n’y est pas répété. Seule exception : les petites cases du mois sur un téléphone, qui ne gardent que la
+durée, y ajoutent « pas faite » et « hors plan ». **Les attributions** (« Données fournies par Garmin … », COROS)
+restent sous le titre de chaque vue qui montre leurs données, une fois par vue (une deuxième sortie Garmin du même
+jour ne la répète pas) ; « Pour la forme et la performance uniquement : ce n’est pas un avis médical. » une fois, en
+bas de la page.
 
 **L’adresse d’une notification.** `/coaching?jour=AAAA-MM-JJ#ressenti` ouvre ce jour, sa semaine et son mois ;
 `#ressenti` est posé sur le ressenti de la séance faite de ce jour (sinon sur le jour lui-même). `?d=` est la même

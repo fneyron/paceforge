@@ -186,8 +186,8 @@ source : un écran qui mêle COROS et Garmin dit les deux.
 
 La personne qui suit un plan voit le nom, la durée et la distance des sorties de l’athlète : c’est montrer des
 données Garmin à un tiers, attribué comme chez l’athlète (« Fait », la semaine, le mois) ; elle ne voit jamais la
-ligne de récupération. L’ajustement du plan par une IA ne reçoit jamais de donnée Garmin (un athlète relié à Garmin
-n’a pas l’option) : rien à attribuer. Les exports de plan (GPX, TCX, CSV), l’impression et la copie hors connexion
+ligne de récupération. L’ajustement du plan par une IA ne reçoit jamais de donnée Garmin ni rien qui en soit calculé
+(un athlète relié à Garmin a l’option, sans ses données Garmin : docs/coaching.md) : rien à attribuer. Les exports de plan (GPX, TCX, CSV), l’impression et la copie hors connexion
 de l’app portent des temps de passage calculés par le modèle de course, pas une valeur Garmin : rien n’y est écrit
 (voir plus bas). Aucun écran natif de l’app n’affiche de valeur Garmin (WebView).
 
