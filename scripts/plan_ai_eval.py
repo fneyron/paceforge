@@ -12,6 +12,12 @@ data, and nobody's data is needed), with machine-checkable expectations on what 
     python scripts/plan_ai_eval.py --call -k taper   only the scenarios whose name holds « taper »
 
 Run --call by hand only, with the owner's agreement: it is never run by the test suite or CI.
+
+Never put real Garmin data here, nor in any test fixture (copied rows, exported payloads, a real athlete's dossier,
+the prompts or answers of a real call): Garmin's agreement (art. 15.11) forbids using Garmin data, or anything
+derived from it — prompts and responses included —, to train, test, evaluate or benchmark any model, and keeping it
+in a way that enables that. PLAN_AI_GARMIN_DATA lets an athlete's Garmin sessions reach the adjustment itself, with
+their consent (art. 15.10); it never makes them evaluation material. Synthetic athletes only.
 """
 from __future__ import annotations
 

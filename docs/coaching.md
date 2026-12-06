@@ -1113,6 +1113,18 @@ relié à Garmin a l’option comme les autres, et l’IA ne reçoit jamais rien
 - Reste par construction : le plan des règles (cibles des semaines, séances qu’elles ont allégées après une sortie)
   est le travail de PaceForge sur toutes les données de l’athlète ; il est envoyé comme « le plan ».
 - L’évaluation (`scripts/plan_ai_eval.py`) n’utilise que des athlètes synthétiques.
+
+**`PLAN_AI_GARMIN_DATA`** (faux dans le code ; le propriétaire le met à vrai en production : « Si utilise les données
+issues de garmin je mettrais à jour ensuite en prévenant garmin », 6 déc. 2026). **Faux** : tout ce qui précède.
+**Vrai**, pour un athlète dont le consentement est donné (`plan_ai.garmin_allowed`) : ses activités Garmin, leurs
+tours, les références qui en sont calculées, le statut fait ou manqué qu’elles établissent et les séances qu’elles ont
+réécrites partent comme celles de toute autre source ; plus de jour « non communiqué » ; une sortie Garmin redevient
+un déclencheur. Sans consentement, rien ne part, de Garmin ni d’ailleurs ; le retirer arrête l’appel suivant. Les
+mesures de santé (récupération, matins bas) suivent `PLAN_AI_HEALTH_DATA` quelle que soit leur source : les deux
+portes ouvertes, celles de Garmin partent aussi. Ce que lit l’athlète suit le réglage (les deux phrases de Réglages,
+la section « IA » de la politique de confidentialité, le paragraphe Garmin de « Qui reçoit quoi » :
+docs/official-connectors.md › « L’ajustement du plan par une IA (art. 15.10 et 15.11) ») ; Coaching n’en dit rien.
+Jamais une donnée Garmin réelle dans l’évaluation ni dans un test (art. 15.11).
 Aucune phrase sur Garmin n’est dite sur l’interrupteur ni dans Coaching ; la politique de confidentialité (« IA »)
 dit une fois qu’aucune donnée venue de Garmin n’est envoyée. `tests/test_plan_ai.py` sème des valeurs distinctives
 dans des activités, tours et mesures Garmin d’un athlète relié et prouve, porte santé ouverte comme fermée, qu’aucune

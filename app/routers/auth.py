@@ -61,6 +61,8 @@ templates.env.globals["coaching_active"] = coaching_enabled
 templates.env.globals["plan_ai_active"] = plan_ai_enabled
 # … and whether its recovery state (health data) is sent: the « IA » section says exactly what goes, in each state
 templates.env.globals["plan_ai_health"] = lambda: bool(settings.PLAN_AI_HEALTH_DATA)
+# … and whether Garmin-sourced activities go too (PLAN_AI_GARMIN_DATA): the « IA » section and Garmin's paragraph say so
+templates.env.globals["plan_ai_garmin"] = lambda: bool(settings.PLAN_AI_GARMIN_DATA)
 
 
 def agenda_accounts_active() -> list[str]:
