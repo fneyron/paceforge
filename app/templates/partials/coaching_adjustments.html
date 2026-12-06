@@ -1,6 +1,8 @@
 {#- Coaching › the plan adjusted by an AI (services/plan_ai, docs/coaching.md › « L’ajustement par une IA »): the
-    adjustments applied, for a day (`adjust_day`: its ISO date) or for the plan (none). Each says what changed — the
-    session and its day, before → after in numbers —, when, why, and offers « Annuler cet ajustement ». `adjustments`:
+    adjustments applied, for a day (`adjust_day`: its ISO date) or for the plan (none). Each says, as short as it can
+    (owner, 6 Dec 2026: « alléger »): when, in one line (« Ajustée automatiquement le 4 déc. »: it sits under the
+    session's « Prévu », whose title it does not repeat), what changed before → after (each labelled), « Pourquoi : »
+    in one sentence, and « Annuler cet ajustement ». `adjustments`:
     plan_ai.adjustments(…) — always empty for the person who follows the plan (never a reason, never the undo) and
     while the feature is off: then nothing at all is rendered. `adjust_note` / `adjust_error`: the last undo's line.
     Self-contained: include it in a day view or at the top of the plan; its styles are the « pf-adjust » block of
@@ -11,16 +13,14 @@
 {% set adjust_msg = adjust_note if adjust_note is defined and adjust_note else None %}
 {% set adjust_err = adjust_error if adjust_error is defined and adjust_error else None %}
 {% if adjust_list or adjust_msg or adjust_err %}
-<section class="pf-adjust" id="{{ adjust_id }}" aria-labelledby="{{ adjust_id }}-title">
-    <h3 class="pf-adjust-head" id="{{ adjust_id }}-title">{% if adjust_list|length == 1 %}Séance ajustée par l’IA{% else %}Séances ajustées par l’IA{% endif %}</h3>
+<section class="pf-adjust" id="{{ adjust_id }}" aria-label="Ajustement automatique">
     {% if adjust_msg %}<p class="pf-adjust-note" role="status">{{ adjust_msg }}</p>{% endif %}
     {% if adjust_err %}<p class="pf-adjust-error" role="alert">{{ adjust_err }}</p>{% endif %}
     {% if adjust_list %}
     <ul class="pf-adjust-list">
         {% for a in adjust_list %}
         <li class="pf-adjust-item">
-            <p class="pf-adjust-title">{{ a.title }}</p>
-            <p class="pf-adjust-when">{{ a.when }}</p>
+            <p class="pf-adjust-when"><span class="sr-only">{{ a.title }} · </span>{{ a.when }}</p>
             <dl class="pf-adjust-changes">
                 {% for c in a.changes %}
                 <div class="pf-adjust-change">

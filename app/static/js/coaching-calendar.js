@@ -182,7 +182,9 @@
     if (swipe && event.type === 'pointerup') {
       var dx = event.clientX - swipe.x, dy = event.clientY - swipe.y;
       if (Math.abs(dx) > SWIPE && Math.abs(dx) > 2 * Math.abs(dy)) {
-        var link = swipe.view.querySelector('[data-step="' + (dx < 0 ? 'next' : 'prev') + '"]');
+        // ‹ › of the view swiped: on the row of « Semaine | Mois » (.pf-cal-navs[data-for])
+        var navs = root.querySelector('.pf-cal-navs[data-for="' + swipe.view.getAttribute('data-view') + '"]');
+        var link = (navs || swipe.view).querySelector('[data-step="' + (dx < 0 ? 'next' : 'prev') + '"]');
         if (link && link.tagName === 'A') { quietUntil = Date.now() + 400; link.click(); }
       }
     }

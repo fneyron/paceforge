@@ -184,9 +184,14 @@ async def test_the_switch_is_off_by_default_says_what_is_sent_and_withdraws_in_o
     plan = await _plan(client, db_session, athlete)
     page = (await _as(client, athlete).get("/settings")).text
     assert plan_ai.SWITCH_TITLE in page and athlete.plan_ai_consent_at is None
-    for words in ("ton plan", "durée, distance, dénivelé, allure, fréquence cardiaque pendant la course", "ressenti",
-                  "Anthropic", "États-Unis", "entraîner ses modèles", "Le désactiver l’arrête aussitôt"):
+    # the explicit consent in two sentences (owner, 6 Dec 2026): what (the plan, the ressenti, the runs with their
+    # pace and heart rate), to whom (Anthropic, outside the EU), what for, how to stop; the rest behind the link
+    for words in ("ton plan", "ton ressenti", "tes séances faites", "l’allure et la fréquence cardiaque",
+                  "Anthropic", "hors de l’Union européenne", "pour ajuster tes séances à venir",
+                  "Le désactiver l’arrête aussitôt"):
         assert words in plan_ai.SWITCH_TEXT_BASE and words in page, words
+    assert plan_ai.SWITCH_TEXT_BASE.count(". ") == 1 and plan_ai.SWITCH_TEXT.count(". ") == 1, "two sentences"
+    assert 'href="/privacy#ia">Ce qui est envoyé, en détail ›' in page
     assert "récupération" not in page, "the health data gate is off by default: the sentence never says it"
     assert "Activer l’ajustement par une IA" in page and "coach" not in plan_ai.SWITCH_TEXT.lower()
     r = await client.post("/settings/plan-ai", data={"value": "on"})
@@ -556,7 +561,7 @@ async def test_the_kept_changes_are_written_with_before_after_and_the_rules_neve
     items = await plan_ai.adjustments(db_session, athlete)
     assert items[0]["changes"] == [{"label": "Durée", "before": cv.hm(was), "after": "30 min"}]
     assert items[0]["reason"] == plan_ai.tidy(reason) and "8\u00a0bpm" in items[0]["reason"] and items[0]["can_undo"] and items[0]["when"].startswith(
-        "Ajusté automatiquement le ")
+        "Ajustée automatiquement le ")
     assert await plan_ai.adjustments(db_session, athlete, day=row.day) == items
 
 
@@ -688,7 +693,7 @@ def _render(**context) -> str:
     return env.get_template("partials/coaching_adjustments.html").render(**context)
 
 
-ITEM = {"id": 7, "title": "Sortie longue · dim. 7 déc.", "when": "Ajusté automatiquement le 4 déc.",
+ITEM = {"id": 7, "title": "Sortie longue · dim. 7 déc.", "when": "Ajustée automatiquement le 4 déc.",
         "changes": [{"label": "Durée", "before": "1h45", "after": "1h30"},
                     {"label": "Cardio", "before": "sans cible", "after": "125–140 bpm"}],
         "reason": "Tes 3 derniers footings étaient 8 bpm au-dessus de la cible : la sortie longue passe de 1 h 45 à "
@@ -697,7 +702,11 @@ ITEM = {"id": 7, "title": "Sortie longue · dim. 7 déc.", "when": "Ajusté auto
 
 def test_the_partial_says_what_changed_before_after_why_and_how_to_undo():
     html = _render(adjustments=[ITEM], adjust_day="2026-12-07")
-    for words in ("Séance ajustée par l’IA", "Sortie longue · dim. 7 déc.", "Ajusté automatiquement le 4 déc.",
+    # as short as it can (owner, 6 Dec 2026): one line for when, the changes labelled, why, the undo — no heading, the
+    # session's title said to a screen reader only (the card sits under that session's « Prévu »)
+    assert "Séance ajustée par l’IA" not in html and "<h3" not in html
+    assert '<span class="sr-only">Sortie longue · dim. 7 déc. · </span>Ajustée automatiquement le 4 déc.' in html
+    for words in ("Ajustée automatiquement le 4 déc.",
                   "<dt>Durée</dt>", "1h45", "1h30", "<dt>Cardio</dt>", "125–140 bpm", "Pourquoi", "8 bpm",
                   "Annuler cet ajustement", 'action="/coaching/ajustements/7/annuler"', 'name="jour"',
                   'hx-target="#pf-adjust-2026-12-07"', "avant", "après"):
@@ -709,7 +718,7 @@ def test_the_partial_says_what_changed_before_after_why_and_how_to_undo():
 def test_the_partial_renders_nothing_without_an_adjustment_and_hides_a_past_undo():
     assert _render(adjustments=[]).strip() == "" and _render().strip() == ""
     html = _render(adjustments=[{**ITEM, "can_undo": False}, {**ITEM, "id": 8, "title": "Footing · mar. 9 déc."}])
-    assert html.count("Annuler cet ajustement") == 1 and "Séances ajustées par l’IA" in html
+    assert html.count("Annuler cet ajustement") == 1 and html.count("Ajustée automatiquement le") == 2
     assert 'id="pf-adjust-plan"' in html
     assert "ta séance" in _render(adjustments=[], adjust_note=plan_ai.UNDONE)
 
@@ -840,7 +849,7 @@ async def test_with_the_health_gate_off_no_health_row_derived_value_reaches_the_
     _f, _s, d = await plan_ai.dossier(db_session, state, athlete)
     assert read == [1] and d["recovery_mornings"][0]["index"] == 55 and d["low_mornings"] == [same_today.isoformat()]
     assert plan_ai.seen(state)[plan_ai.RECOVERY] == plan_ai._h(True)
-    assert "état de récupération" in (await plan_ai.offer(db_session, athlete))["text"]
+    assert "récupération du matin" in (await plan_ai.offer(db_session, athlete))["text"]
     athlete.health_consent_at = None
     _f, _s, d = await plan_ai.dossier(db_session, state, athlete)
     assert "recovery_mornings" not in d and read == [1]

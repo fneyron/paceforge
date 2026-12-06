@@ -46,9 +46,9 @@ async def test_an_adjusted_day_says_it_and_its_undo_redraws_the_day(client, db_s
     page = (await _as(client, athlete).get(f"/coaching?jour={row.day}")).text
     cell = re.search(rf'<a href="[^"]*" id="coach-w-{row.day}".*?</a>', page, re.S).group(0)
     assert '<span class="pf-cal-state">ajustée</span>' in cell and ", ajustée automatiquement" in cell
-    assert "ajustée&nbsp;: changée par l’IA" in page, "the key says it"
+    assert "changée par l’IA" not in page, "the cell says « ajustée » itself: the key does not say it again"
     week = re.search(r'<p class="pf-cal-auto"><a [^>]*id="coach-weekline-ai">([^<]+)</a></p>', page)
-    assert week and week.group(1) == "1 séance ajustée automatiquement cette semaine.", "the week's one sentence"
+    assert week and week.group(1) == "1 séance ajustée automatiquement.", "the week's one sentence, short"
     assert f'hx-get="/coaching/calendar?jour={row.day}" hx-target="#coach-main" hx-swap="outerHTML" id="coach-weekline-ai"' \
         in page, "it opens the adjusted day"
     detail = _detail(page)
@@ -99,8 +99,9 @@ async def test_the_options_and_the_method_name_it_only_while_it_exists(client, d
 
     await _plan(client, db_session, athlete)
     page = (await _as(client, athlete).get("/coaching?outil=options")).text
-    line = re.search(r'<a class="pf-coach-opt" id="coach-opt-ai" href="/settings#plan-ia">.*?</a>', page, re.S).group(0)
-    assert "Ajustement automatique par une IA" in line and ">Désactivé<" in line
+    line = re.search(r'<a class="pf-coach-opt is-one" id="coach-opt-ai" href="/settings#plan-ia">.*?</a>', page,
+                     re.S).group(0)
+    assert "<b>Ajustement par une IA</b>" in line and ">Désactivé<" in line and line.count("<small") == 1, "one line"
     assert plan_ai.METHOD_LINE in page
     athlete.plan_ai_consent_at = NOW
     assert ">Activé<" in (await client.get("/coaching?outil=options")).text

@@ -90,13 +90,30 @@ def test_the_laps_draw_the_run_and_a_run_without_laps_is_a_plain_block():
 async def test_the_page_is_the_plan_at_a_glance_and_a_calendar(client, people, db_session, clock):
     athlete = people.athlete
     await _plan(client, db_session, athlete, days=("1", "3", "5", "6"), base="240")
-    page = _main((await client.get("/coaching")).text)
+    full = (await client.get("/coaching")).text
+    page = _main(full)
     plan = page[:page.index('<div class="pf-cal-layout">')]
-    # the strip, its legend directly under it, one sentence
-    assert plan.index('id="coach-road"') < plan.index('class="pf-cal-legend"') < plan.index('class="pf-cal-sentence"')
+    # the strip, its legend directly under it: the phases' names only, on one line (owner, 6 Dec 2026: « Il faut
+    # alléger la partie coaching »); no dates and no volume sentence on the page
+    assert plan.index('id="coach-road"') < plan.index('class="pf-cal-legend"')
     assert '<span class="pf-cal-now" aria-hidden="true">cette semaine</span>' in plan
-    assert re.search(r'<li class="is-base"><i aria-hidden="true"></i><b>Progression</b> <span>', plan)
-    assert re.search(r'<p class="pf-cal-sentence">De \dh\d\d à \dh\d\d par semaine', plan)
+    assert '<li class="is-base"><i aria-hidden="true"></i>Progression</li>' in plan
+    assert "pf-cal-sentence" not in page and "par semaine" not in plan and "nov." not in plan.split("pf-cal-legend")[1]
+    # … they are in Options › « Comment ça marche », with the plan's own numbers
+    how = full[full.index('id="coach-tool-how"'):]
+    how = how[:how.index("</section>")]
+    assert re.search(r"<li>Ton plan\u00a0: Progression du \d+\u00a0[a-zéû]+\.? au \d+\u00a0[a-zéû]+\.?", how)
+    assert re.search(r"<li>De \dh\d\d à \dh\d\d par semaine", how)
+    # « Semaine | Mois » and ‹ › on one row, the week's title under it, short; the week's line in words
+    top = page[page.index('class="pf-cal-bar-top"'):page.index('data-view="semaine"')]
+    assert 'id="coach-vue-semaine"' in top and 'id="coach-next-w"' in top and 'id="coach-next-m"' in top
+    assert re.search(r'id="coach-week-h"><span class="sr-only">Semaine du </span>16\u00a0nov\. – 22\u00a0nov\.</h2>',
+                     page)
+    assert re.search(r'<p class="pf-cal-weeksum"><b class="is-base">Progression</b> · <span aria-hidden="true">(\dh\d\d|\d+ min) '
+                     r'faites · \dh\d\d prévues</span>', page)
+    # the key: the colours and « entouré : prévu · plein : fait »; what a cell says itself is not said again
+    week_key = page.split('data-view="semaine"')[1].split('data-view="mois"')[0].split('class="pf-cal-key"')[1]
+    assert "pas faite" not in week_key and "Indispo" not in week_key and "hors plan" not in week_key
     # the switch, both views, the day; never a « semaine prochaine » row nor a notice at the top
     assert ">Semaine</a>" in page and ">Mois</a>" in page and 'data-view="semaine"' in page and 'data-view="mois"' in page
     assert "Semaine prochaine" not in page and "pf-coach-runcard" not in page and "⋯" not in page

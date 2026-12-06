@@ -64,7 +64,7 @@ def _goal_line(page: str) -> str:
 
 def _phase(page: str) -> str | None:
     """The phase of the week shown, said beside the week's total."""
-    found = re.search(r'<p class="pf-cal-weeksum"><b>(.*?)</b>', page)
+    found = re.search(r'<p class="pf-cal-weeksum"><b class="is-[a-z]+">(.*?)</b>', page)
     return found.group(1) if found else None
 
 
