@@ -95,8 +95,8 @@ SWITCH_TEXT = ("Si tu l’actives, ton plan, ton ressenti, tes séances faites (
 # PLAN_AI_GARMIN_DATA on: the sessions sent include those of the connected watches and services, Garmin named (its
 # agreement art. 15.10: the consent says what is processed)
 SESSIONS = "tes séances faites (dont l’allure et la fréquence cardiaque)"
-SESSIONS_GARMIN = ("tes séances faites, y compris celles de tes montres et services connectés comme Garmin (dont "
-                   "l’allure et la fréquence cardiaque)")
+SESSIONS_GARMIN = ("tes séances faites (dont l’allure et la fréquence cardiaque), y compris celles de tes montres et "
+                   "services connectés comme Garmin,")
 
 
 def switch_text() -> str:
