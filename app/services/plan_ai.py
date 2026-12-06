@@ -16,9 +16,12 @@ agenda) — one adjustment per session, never two. Undoing it removes the mark: 
 
 Consent and privacy (GDPR art. 9): off by default; on records its date (users.plan_ai_consent_at); off stops at once
 (the queue cleared, a call waiting reads the consent again before it goes). The dossier holds no name, e-mail, birth
-date, GPS trace, place, calendar title, nor any id but one random per call. Nothing whose source is Garmin ever goes
-in it, and an athlete linked through the official Garmin connector gets no AI adjustment at all (Garmin's
-agreement). The person who follows the plan sees the plan as it is, never a reason nor the undo.
+date, GPS trace, place, calendar title, nor any id but one random per call. Nothing that came from Garmin, nor
+anything computed from it, ever goes in it (PaceForge told Garmin that no AI provider processes Garmin device-sourced
+data; owner, 6 Dec 2026: « l'ia est utilisé uniquement pour ajuster le plan de coaching »): an athlete linked to
+Garmin has the adjustment too, on their plan, their own entries and their other sources only (`Garmin`). A session
+whose only evidence is a Garmin run is sent as « non communiqué », neither done nor missed. The person who follows
+the plan sees the plan as it is, never a reason nor the undo.
 """
 from __future__ import annotations
 
@@ -28,6 +31,8 @@ import re
 import uuid
 from datetime import date, datetime, time, timedelta, timezone
 
+from dataclasses import dataclass
+
 from sqlalchemy import exists, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -36,11 +41,11 @@ from app.config import settings
 from app.models.activity import Activity
 from app.models.coaching import CoachingPlan, CoachingSession
 from app.models.health import HealthMetric, HealthSample
-from app.models.official_connection import OfficialConnection
 from app.models.plan_ai import PlanAdjustment, PlanAiCall
 from app.models.user import User
 from app.services import coaching as co
 from app.services import coaching_plan as cp
+from app.services import garmin_data
 from app.services import plan_ai_client as client
 from app.services import plan_ai_rules as rules
 from app.services import viz
@@ -53,7 +58,9 @@ PAST_DAYS = 28  # the dossier's days behind (planned against done)
 WEEKS_BEHIND = 8  # the weekly volumes behind
 RECOVERY_DAYS = 14  # the mornings of Santé's index (sante_score.HISTORY_DAYS, its own card's)
 GARMIN_ACTIVITY_DAYS = 16 * 7  # the critical speed's window (coaching_pace.WINDOW_DAYS)
+GARMIN_HR_DAYS = 365  # the observed heart-rate reference's window (heart_rate_reference.observed_reference)
 GARMIN_HEALTH_DAYS = 400  # what Santé's index reads (sante.HISTORY_DAYS)
+NOT_TOLD = "non_communique"  # a session whose only evidence is a Garmin run: neither done nor missed
 LAPS_MAX = 16  # choix pratique: a quality session's first 16 laps
 STALE = timedelta(hours=2)  # a queue waiting longer than this lost its task (a worker gone): it is sent again
 
@@ -81,8 +88,6 @@ SWITCH_TEXT = ("Si tu l’actives, ton plan, tes séances faites (durée, distan
                "récupération du matin (l’indice de Santé et ce qui l’a fait baisser) sont envoyés à Anthropic, qui "
                "peut les traiter hors de l’Union européenne, notamment aux États-Unis, pour ajuster tes séances à "
                "venir. Anthropic ne s’en sert pas pour entraîner ses modèles. Le désactiver l’arrête aussitôt.")
-SWITCH_GARMIN = ("Indisponible avec Garmin relié : ses données ne sont jamais confiées à une IA, ton plan reste ajusté "
-                 "par ses règles.")
 SWITCH_ON = "Activé le {day}."
 SWITCH_OFF = "Désactivé : ton plan est ajusté par ses règles seules."
 # « Comment ça marche » (coaching_view.METHOD), one more line for an athlete who turned it on (to wire with the page)
@@ -101,30 +106,22 @@ UNDONE = "Ajustement annulé\u00a0: ta séance est revenue comme avant."
 
 # ── who has it ──────────────────────────────────────────────────────────────
 
-async def garmin_linked(db: AsyncSession, user_id: int) -> bool:
-    """Linked through the official Garmin connector: no AI adjustment at all (Garmin's agreement)."""
-    return bool((await db.execute(select(exists().where(
-        OfficialConnection.user_id == user_id, OfficialConnection.provider == "garmin")))).scalar())
-
-
 def consented(user: User | None) -> bool:
     return bool(user is not None and getattr(user, "plan_ai_consent_at", None))
 
 
 async def active(db: AsyncSession, user: User | None) -> bool:
-    """The feature on, offered to this account, turned on by the athlete, not linked to Garmin."""
-    if user is None or not features.plan_ai_for(user) or not consented(user):
-        return False
-    return not await garmin_linked(db, user.id)
+    """The feature on, offered to this account, turned on by the athlete (a Garmin link changes nothing here: what
+    the dossier leaves out does)."""
+    return bool(user is not None and features.plan_ai_for(user) and consented(user))
 
 
 async def offer(db: AsyncSession, user: User) -> dict | None:
     """What Réglages shows of the switch: None (not offered: the feature off, not in the pilot, no Coaching), else
-    {title, text, on, since, blocked} — `blocked`: the sentence that says why it cannot be turned on."""
+    {title, text, on, since, off_text}."""
     if not features.plan_ai_for(user):
         return None
-    blocked = SWITCH_GARMIN if await garmin_linked(db, user.id) else None
-    on = consented(user) and blocked is None
+    on = consented(user)
     since = None
     if on:
         from app.services.timezones import athlete_zone
@@ -133,19 +130,16 @@ async def offer(db: AsyncSession, user: User) -> dict | None:
         at = at if at.tzinfo else at.replace(tzinfo=timezone.utc)
         since = SWITCH_ON.format(day=viz.d_long(at.astimezone(athlete_zone(user)).date()))
     text = SWITCH_TEXT if settings.PLAN_AI_HEALTH_DATA else SWITCH_TEXT_BASE
-    return {"title": SWITCH_TITLE, "text": text, "on": on, "since": since, "blocked": blocked,
-            "off_text": SWITCH_OFF}
+    return {"title": SWITCH_TITLE, "text": text, "on": on, "since": since, "off_text": SWITCH_OFF}
 
 
 async def set_consent(db: AsyncSession, user: User, on: bool, now: datetime | None = None) -> None:
-    """The switch. On: the consent recorded with its moment (not with Garmin linked). Off: withdrawn at once — the
+    """The switch. On: the consent recorded with its moment. Off: withdrawn at once — the
     consent cleared, the queue emptied (a call waiting reads the consent again and stops)."""
     now = now or datetime.now(timezone.utc)
     if on:
         if not features.plan_ai_for(user):
             raise co.Invalid("Cette option n’est pas disponible.")
-        if await garmin_linked(db, user.id):
-            raise co.Invalid(SWITCH_GARMIN)
         if user.plan_ai_consent_at is None:
             user.plan_ai_consent_at = now
         return
@@ -163,19 +157,37 @@ def _h(value) -> str:
     return hashlib.sha256(repr(value).encode()).hexdigest()[:16]
 
 
-def seen(state: co.State) -> dict[str, str]:
+def _ids(ids) -> str:
+    """The sessions missed, as their ids (a week's few): a session newly missed is a trigger, one that stops being
+    missed is not (a run that came late, or one only Garmin saw: then the session is « non communiqué »)."""
+    return "m:" + ",".join(str(i) for i in sorted(set(ids)))
+
+
+def _changed(kind: str, before, now: str) -> bool:
+    if kind == MISSED and isinstance(before, str) and before.startswith("m:"):
+        old = {x for x in before[2:].split(",") if x}
+        return not {x for x in now[2:].split(",") if x} <= old
+    return before != now
+
+
+def seen(state: co.State, garmin: Garmin | None = None) -> dict[str, str]:
     """What the plan's reading saw, kind by kind (hashes): a change in one of them is a trigger. The runs of the last
     2 days (matched or not), the sessions missed in the last 7, the ressentis of the last 7, this morning's recovery
-    read low, the days available (the plan's days, its fixed session and days off, the agenda's absences)."""
+    read low, the days available (the plan's days, its fixed session and days off, the agenda's absences). Nothing of
+    Garmin starts a call (`garmin`): its runs are not seen, a session « non communiqué » is not missed, a low morning
+    read from Garmin's rows is not a trigger."""
+    g = garmin or Garmin()
     today = state.clock.today
     recent = [r for r in state.rows if today - timedelta(days=7) <= r.day <= today]
     agenda_away = sorted(d for d in (state.agenda.away if state.agenda else ()) if d >= today)
     plan = state.plan
+    low = today in state.low and settings.PLAN_AI_HEALTH_DATA and not g.health  # health data: only through the gate
     return {
-        ACTIVITY: _h(sorted((s.id, s.day.isoformat()) for s in state.runs if s.day >= today - timedelta(days=2))),
-        MISSED: _h(sorted(r.id or 0 for r in recent if r.status == co.MISSED)),
+        ACTIVITY: _h(sorted((s.id, s.day.isoformat()) for s in state.runs
+                            if s.day >= today - timedelta(days=2) and s.id not in g.ids)),
+        MISSED: _ids(r.id or 0 for r in recent if told(r, g) == co.MISSED),
         RESSENTI: _h(sorted((r.id or 0, r.ressenti) for r in recent if r.ressenti)),
-        RECOVERY: _h(today in state.low and settings.PLAN_AI_HEALTH_DATA),  # health data: only through the gate
+        RECOVERY: _h(low),
         AVAILABILITY: _h((plan.days, plan.long_day, plan.fixed, agenda_away)),
     }
 
@@ -187,15 +199,13 @@ async def note(db: AsyncSession, state: co.State, user: User, now: datetime | No
     try:
         if not (features.plan_ai_for(user) and consented(user)):
             return []
-        if await garmin_linked(db, user.id):
-            return []
         now = now or datetime.now(timezone.utc)
         plan = state.plan
         kept = dict(plan.ai_state or {})
-        mine = seen(state)
+        mine = seen(state, await garmin_of(db, user.id, state, health=settings.PLAN_AI_HEALTH_DATA))
         before = kept.get("seen")
         kept["seen"] = mine
-        triggers = [] if before is None else [k for k, v in mine.items() if before.get(k) != v]
+        triggers = [] if before is None else [k for k, v in mine.items() if _changed(k, before.get(k), v)]
         if triggers:
             pending = kept.get("triggers") or []
             kept["triggers"] = sorted(set(pending) | set(triggers))
@@ -255,7 +265,7 @@ def enqueue_sync(user_id: int) -> None:
 
 
 async def sync_after_activity(db: AsyncSession, user_id: int, now: datetime | None = None) -> list[str]:
-    """The task's body: for an athlete who turned the switch on (not linked to Garmin), the plan read again — the run
+    """The task's body: for an athlete who turned the switch on, the plan read again — the run
     matched or read as an outside run — and `note` queues the AI's call. The triggers it queued."""
     user = await db.get(User, user_id)
     if user is None or not await active(db, user):
@@ -295,14 +305,16 @@ def ai_adjusted(row) -> bool:
     return bool((getattr(row, "structure", None) or {}).get(AI_KEY))
 
 
-def _why(row: CoachingSession, today: date) -> str | None:
-    """Why a session is not the AI's to change, in a word (the dossier's `why_not`)."""
+def _why(row: CoachingSession, today: date, garmin: Garmin | None = None) -> str | None:
+    """Why a session is not the AI's to change, in a word (the dossier's `why_not`). For an athlete with Garmin
+    data, what a low morning or a run's reading changed is only « non modifiable »: the reason may be Garmin's."""
+    g = garmin or Garmin()
     if row.kind == cp.RACE:
         return "course"
     if cp.is_fixed(row.structure):
         return "seance_fixe"
     if row.status != co.PLANNED:
-        return row.status
+        return told(row, g)
     if row.day < today:
         return "passee"
     if ai_adjusted(row):
@@ -310,38 +322,99 @@ def _why(row: CoachingSession, today: date) -> str | None:
     if row.pinned or row.origin != "auto":
         return "modifiee_a_la_main"
     if row.form:
-        return "allegee_par_la_forme"
+        return "non_modifiable" if g.any else "allegee_par_la_forme"
     if co.marked(row):
-        return "changee_par_une_sortie"
+        return "non_modifiable" if g.ids else "changee_par_une_sortie"
     return None
 
 
-def slot_of(row: CoachingSession, ref: str, today: date, horizon: date) -> rules.Slot:
-    why = _why(row, today)
+def slot_of(row: CoachingSession, ref: str, today: date, horizon: date, garmin: Garmin | None = None) -> rules.Slot:
+    """The session as the validator reads it. A session « non communiqué » is read as done, never as missed: its day
+    may hold a hard run, so the validator keeps the day after it as it would after one (the stricter reading); the
+    dossier itself says neither."""
+    g = garmin or Garmin()
+    why = _why(row, today, g)
     free = why is None and co.replaceable(row, today) and today <= row.day <= horizon
-    return rules.Slot(ref, row.id, row.day, row.kind, int(row.minutes), row.structure, row.status, free,
+    status = co.DONE if told(row, g) == NOT_TOLD else row.status
+    return rules.Slot(ref, row.id, row.day, row.kind, int(row.minutes), row.structure, status, free,
                       why or (None if free else "hors_fenetre"))
 
 
-async def _garmin(db: AsyncSession, user_id: int, today: date) -> tuple[set[int], bool]:
-    """The athlete's activities whose source is Garmin (never in the dossier), and whether one falls in the critical
-    speed's window: then its paces are not sent — they would carry Garmin's data."""
-    ids = set((await db.execute(select(Activity.id).where(
-        Activity.user_id == user_id, Activity.garmin_activity_id.is_not(None)))).scalars().all())
-    since = datetime.combine(today - timedelta(days=GARMIN_ACTIVITY_DAYS), time(), timezone.utc)
-    recent = bool((await db.execute(select(exists().where(
-        Activity.user_id == user_id, Activity.garmin_activity_id.is_not(None), Activity.start_date >= since)))).scalar())
-    return ids, recent
+# ── Garmin: nothing it sent, nothing computed from it ───────────────────────
+
+@dataclass(frozen=True)
+class Garmin:
+    """What of the athlete's data came from Garmin, as the dossier must leave it out. An activity is Garmin's when
+    any of its fields may have come from Garmin: a Garmin id on the row, or the official connector's mark (a row
+    Strava took over keeps both, and may still hold Garmin's heart rate or laps: activity_sources, garmin_data.carry).
+    The legacy link's rows (a Garmin id without the mark) are Garmin's too."""
+    ids: frozenset[int] = frozenset()  # Garmin's activities (any sport)
+    days: frozenset[date] = frozenset()  # the local days of Garmin's runs (what the plan's matching read)
+    pace: bool = False  # one in the critical speed's window: no pace reference
+    hr: bool = False  # one in the observed heart-rate reference's window: no observed reference
+    health: bool = False  # Garmin in what Santé's index reads (health rows, or activities in its window)
+
+    @property
+    def any(self) -> bool:
+        return bool(self.ids or self.health)
 
 
-async def _garmin_health(db: AsyncSession, user_id: int, today: date) -> bool:
-    """A health row of source Garmin in what Santé's index reads (only asked when health data may be sent at all)."""
-    first = today - timedelta(days=GARMIN_HEALTH_DAYS)
-    return bool((await db.execute(select(exists().where(
-        HealthMetric.user_id == user_id, HealthMetric.source == GARMIN, HealthMetric.date >= first)))).scalar()) or \
-        bool((await db.execute(select(exists().where(
-            HealthSample.user_id == user_id, HealthSample.source == GARMIN,
-            HealthSample.start_at >= datetime.combine(first, time()))))).scalar())
+def _garmin_where(user_id: int) -> tuple:
+    return (Activity.user_id == user_id,
+            Activity.garmin_activity_id.is_not(None)
+            | (Activity.raw_data["via"].as_string() == garmin_data.VIA)
+            | (Activity.raw_data[garmin_data.CARRY_VIA].as_string() == garmin_data.VIA))
+
+
+async def garmin_of(db: AsyncSession, user_id: int, state: co.State, *, health: bool) -> Garmin:
+    """The athlete's Garmin data, in one query on the activities (ids and starts) and, when health data may be sent
+    at all (`health`), up to two on the health rows."""
+    today = state.clock.today
+    rows = (await db.execute(select(Activity.id, Activity.start_date).where(*_garmin_where(user_id)))).all()
+    ids = frozenset(r[0] for r in rows)
+    days = frozenset(s.day for s in state.runs if s.id in ids)
+
+    def within(n: int) -> bool:
+        since = datetime.combine(today - timedelta(days=n), time(), timezone.utc)
+        return any(r[1] is not None and (r[1] if r[1].tzinfo else r[1].replace(tzinfo=timezone.utc)) >= since
+                   for r in rows)
+
+    touched_health = False
+    if health:
+        first = today - timedelta(days=GARMIN_HEALTH_DAYS)
+        touched_health = within(GARMIN_HEALTH_DAYS) or bool((await db.execute(select(exists().where(
+            HealthMetric.user_id == user_id, HealthMetric.source == GARMIN, HealthMetric.date >= first)))).scalar()) \
+            or bool((await db.execute(select(exists().where(
+                HealthSample.user_id == user_id, HealthSample.source == GARMIN,
+                HealthSample.start_at >= datetime.combine(first, time()))))).scalar())
+    return Garmin(ids=ids, days=days, pace=within(GARMIN_ACTIVITY_DAYS), hr=within(GARMIN_HR_DAYS),
+                  health=touched_health)
+
+
+def from_garmin(row: CoachingSession, garmin: Garmin) -> bool:
+    """A session a Garmin run is linked to, or that a Garmin run's reading wrote (services/coaching_runs: its answer
+    names the run)."""
+    run = ((row.structure or {}).get("answer") or {}).get("run") if isinstance(row.structure, dict) else None
+    return (row.activity_id is not None and row.activity_id in garmin.ids) or (isinstance(run, int) and run in garmin.ids)
+
+
+def blank(row: CoachingSession, garmin: Garmin) -> bool:
+    """A session whose content may be the Garmin run's own (a run outside the plan made a session, or read « une
+    séance dure » and written over the planned one: its type and minutes are the run's): said without them."""
+    return row.origin != "auto" and from_garmin(row, garmin)
+
+
+def told(row: CoachingSession, garmin: Garmin) -> str:
+    """A session's status as the dossier says it. What the athlete clicked (« C'est fait », « Pas faite ») is theirs
+    and said as it is; a session done by a Garmin run, or missed on a day that holds a Garmin run (the run may have
+    been it), is « non communiqué »."""
+    if row.manual or row.status not in (co.DONE, co.MISSED):
+        return row.status
+    if row.activity_id is not None and row.activity_id in garmin.ids:
+        return NOT_TOLD
+    if row.status == co.MISSED and row.day in garmin.days:
+        return NOT_TOLD
+    return row.status
 
 
 def _sport(sport: str) -> str:
@@ -372,9 +445,12 @@ def _laps(raw) -> list[dict]:
     return out
 
 
-def _session_out(row: CoachingSession) -> dict:
+def _session_out(row: CoachingSession, garmin: Garmin) -> dict:
+    if blank(row, garmin):
+        return {"kind": None, "minutes": None, "status": NOT_TOLD, "template": None, "reps": None, "effort_min": None,
+                "recovery_min": None, "ressenti": row.ressenti}
     b = rules.bloc(row.structure)
-    return {"kind": row.kind, "minutes": int(row.minutes), "status": row.status,
+    return {"kind": row.kind, "minutes": int(row.minutes), "status": told(row, garmin),
             "template": (row.structure or {}).get("key") if b else None,
             "reps": b.get("reps") if b else None, "effort_min": b.get("effort") if b else None,
             "recovery_min": b.get("recup") if b else None, "ressenti": row.ressenti}
@@ -415,20 +491,25 @@ async def dossier(db: AsyncSession, state: co.State, user: User) -> tuple[rules.
     c, plan, inp, goal = state.clock, state.plan, state.inputs, state.goal
     today = c.today
     horizon = today + timedelta(days=rules.HORIZON_DAYS - 1)
-    garmin_ids, garmin_touched = await _garmin(db, user.id, today)
-    runs = [s for s in state.runs if s.id not in garmin_ids]
-    # the athlete's references, from what is not Garmin's
+    health = health_data(user)
+    g = await garmin_of(db, user.id, state, health=health)
+    runs = [s for s in state.runs if s.id not in g.ids]
+    # the athlete's references, from what is not Garmin's: the maximum heart rate they typed in Réglages, else the one
+    # observed on their runs, not when a Garmin run is in its window; the paces, never with Garmin in their window
     reference = None
     try:
         from app.services import heart_rate_reference
         from app.services import sante_training as st
 
-        sessions = [s for s in await st.load_sessions(db, user.id, today, zone=c.zone) if s.id not in garmin_ids]
-        reference = (await heart_rate_reference.for_athlete(db, user.id, today, sessions=sessions))["reference"]
+        if g.hr:
+            reference = heart_rate_reference.resolve([], today, getattr(user, "max_heart_rate", None))["reference"]
+        else:
+            sessions = [s for s in await st.load_sessions(db, user.id, today, zone=c.zone) if s.id not in g.ids]
+            reference = (await heart_rate_reference.for_athlete(db, user.id, today, sessions=sessions))["reference"]
     except Exception:
         logger.exception("Plan AI: the heart-rate reference failed for user %d", user.id)
     critical = None
-    if not garmin_touched:
+    if not g.pace:
         try:
             critical = await pace.for_athlete(db, user.id, today)
         except Exception:
@@ -460,7 +541,8 @@ async def dossier(db: AsyncSession, state: co.State, user: User) -> tuple[rules.
         paces=paces, hr=hr, undone=frozenset(undone), trail=goal.trail)
     # the sessions: the week behind (hard days, the week's minutes) to the day after the window
     rows = [r for r in state.rows if today - timedelta(days=7) <= r.day <= horizon + timedelta(days=1)]
-    slots = [slot_of(r, f"S{i + 1}", today, horizon) for i, r in enumerate(rows)]
+    slots = [slot_of(r, f"S{i + 1}", today, horizon, g) for i, r in enumerate(rows)]
+    row_of = {s.ref: r for s, r in zip(slots, rows, strict=True)}
     by_day_runs: dict[date, list] = {}
     for s in runs:
         by_day_runs.setdefault(s.day, []).append(s)
@@ -476,6 +558,13 @@ async def dossier(db: AsyncSession, state: co.State, user: User) -> tuple[rules.
     for slot in slots:
         if not today <= slot.day <= horizon:
             continue
+        row = row_of[slot.ref]
+        if from_garmin(row, g) and (row.status == co.CANCELLED or blank(row, g)):
+            if row.status != co.CANCELLED:  # the day held a session; what it was is the run's
+                planned.append({"ref": slot.ref, "date": slot.day.isoformat(), "weekday": slot.day.weekday(),
+                                **_session_out(row, g), "level": None, "climb_m": None, "target": None,
+                                "changeable": False, "why_not": NOT_TOLD})
+            continue
         b = rules.bloc(slot.structure)
         cible = (slot.structure or {}).get("cible") or {}
         band_p, band_h = rules.pace_band(frame, slot), rules.hr_band(frame, slot)
@@ -490,7 +579,7 @@ async def dossier(db: AsyncSession, state: co.State, user: User) -> tuple[rules.
             target["hr"] = list(band_h)
         planned.append({
             "ref": slot.ref, "date": slot.day.isoformat(), "weekday": slot.day.weekday(), "kind": slot.kind,
-            "minutes": slot.minutes, "status": slot.status,
+            "minutes": slot.minutes, "status": told(row, g),
             "template": (slot.structure or {}).get("key") if b else None,
             "reps": b.get("reps") if b else None, "effort_min": b.get("effort") if b else None,
             "recovery_min": b.get("recup") if b else None, "level": rules.level_of(slot),
@@ -511,7 +600,7 @@ async def dossier(db: AsyncSession, state: co.State, user: User) -> tuple[rules.
                 item["laps"] = laps[s.id]
             done.append(item)
         if mine or done:
-            days.append({"date": d.isoformat(), "planned": [_session_out(r) for r in mine], "done": done})
+            days.append({"date": d.isoformat(), "planned": [_session_out(r, g) for r in mine], "done": done})
     # weekly volumes
     m0 = cp.monday_of(today)
     volumes = []
@@ -525,8 +614,7 @@ async def dossier(db: AsyncSession, state: co.State, user: User) -> tuple[rules.
     # health data (the recovery state, the low mornings) only through the gate: PLAN_AI_HEALTH_DATA, the health
     # consent, and nothing of Garmin in what Santé reads; otherwise no health row is read for the dossier at all
     recovery = None
-    health = health_data(user)
-    if health and not garmin_touched and not await _garmin_health(db, user.id, today):
+    if health and not g.health:
         recovery = await _recovery(db, user, state)
     race = None
     if goal.race_day is not None:
@@ -560,7 +648,7 @@ async def dossier(db: AsyncSession, state: co.State, user: User) -> tuple[rules.
     }
     if health:
         out["recovery_mornings"] = recovery
-        out["low_mornings"] = [d.isoformat() for d in state.low]
+        out["low_mornings"] = [] if g.health else [d.isoformat() for d in state.low]
     return frame, slots, out
 
 
@@ -666,7 +754,7 @@ async def adjust(db: AsyncSession, plan: CoachingPlan, user: User, triggers: lis
 async def run_queued(db: AsyncSession, user_id: int, now: datetime | None = None, ai=None) -> PlanAiCall | None:
     """The task's body (app.tasks.plan_ai): the athlete's queue read — gone (consent withdrawn, already done),
     nothing; not yet due (a trigger came later), sent again for the rest of the wait; due, one adjustment. The
-    consent and the Garmin link are read again here: turning the switch off stops a call that is waiting."""
+    consent is read again here: turning the switch off stops a call that is waiting."""
     now = now or datetime.now(timezone.utc)
     user = await db.get(User, user_id)
     plan = await co.get_plan(db, user_id) if user is not None else None

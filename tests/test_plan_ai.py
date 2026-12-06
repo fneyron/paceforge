@@ -1,7 +1,7 @@
 """Coaching › the plan adjusted by an AI (services/plan_ai, docs/coaching.md › « L’ajustement par une IA »).
 
 The provider is never called: its client is a fake. Here: the flag off = nothing exists; the pilot; the consent on
-and off (Réglages); the Garmin rules (a linked athlete gets nothing, no Garmin-sourced value reaches the dossier); the
+and off (Réglages); the Garmin rules (a linked athlete has it; no Garmin-sourced value, nor one computed from it, reaches the dossier); the
 dossier's minimisation; the triggers, the debounce and the caps; the call as sent; the changes kept and written,
 never rewritten by the rules; undo; what the person who follows the plan sees; the partial standalone; the privacy
 policy's « IA » section; no model id anywhere in the repository. The validator itself: tests/test_plan_ai_rules.py."""
@@ -219,51 +219,171 @@ async def test_a_consent_withdrawn_while_a_call_waits_stops_it(client, db_sessio
 
 # ── Garmin ──────────────────────────────────────────────────────────────────
 
-async def test_an_athlete_linked_through_the_official_garmin_connector_gets_no_ai_adjustment(client, db_session,
-                                                                                            athlete, ai_on):
+def _garmin_link(db, user) -> None:
+    db.add(OfficialConnection(user_id=user.id, provider="garmin", provider_user_id=f"g-{user.id}",
+                              access_token_encrypted=b"x"))
+
+
+async def test_an_athlete_linked_to_garmin_turns_it_on_and_gets_adjustments_and_undoes_one(client, db_session,
+                                                                                          athlete, ai_on, same_today):
+    """Owner, 6 Dec 2026 (« Active l'ia pour tout le monde », Stella linked through the official connector): the
+    switch is offered and works with Garmin linked; the dossier leaves Garmin out (next test), nothing else changes."""
     plan = await _plan(client, db_session, athlete)
-    db_session.add(OfficialConnection(user_id=athlete.id, provider="garmin", provider_user_id="g-1",
-                                      access_token_encrypted=b"x"))
+    _garmin_link(db_session, athlete)
     await db_session.flush()
     offer = await plan_ai.offer(db_session, athlete)
-    assert offer["blocked"] == plan_ai.SWITCH_GARMIN and not offer["on"]
+    assert offer is not None and not offer["on"] and "blocked" not in offer
     page = (await _as(client, athlete).get("/settings")).text
-    assert "ses données ne sont jamais confiées à une IA" in page and "Activer l’ajustement" not in page
-    await client.post("/settings/plan-ai", data={"value": "on"})
-    assert athlete.plan_ai_consent_at is None
-    athlete.plan_ai_consent_at = NOW  # a consent given before the link: still nothing
-    assert not await plan_ai.active(db_session, athlete)
-    db_session.add(_run(athlete, date.today(), 40, 1))
-    await db_session.flush()
-    state = await co.sync(db_session, plan, athlete)
-    assert await plan_ai.note(db_session, state, athlete) == [] and ai_on == []
-    plan.ai_state = {"since": (NOW - timedelta(hours=1)).isoformat(), "triggers": ["activite"]}
+    block = page[page.index('id="plan-ia"'):page.index("</div>", page.index('id="plan-ia"'))]
+    assert "Activer l’ajustement par une IA" in block and "Garmin" not in block
+    options = (await client.get("/coaching")).text
+    line = options[options.index('id="coach-opt-ai"'):options.index("</a>", options.index('id="coach-opt-ai"'))]
+    assert "Désactivé" in line and "Garmin" not in line
+    r = await client.post("/settings/plan-ai", data={"value": "on"})
+    assert r.status_code == 303 and athlete.plan_ai_consent_at is not None
+    assert await plan_ai.active(db_session, athlete)
+    options = (await client.get("/coaching")).text
+    line = options[options.index('id="coach-opt-ai"'):options.index("</a>", options.index('id="coach-opt-ai"'))]
+    assert "Activé" in line, "the option line says the real state"
+    # an adjustment runs (the fake provider) and is undone
+    row = await _free(db_session, athlete, same_today)
+    ref = await _ref(db_session, plan, athlete, row)
+    was = (row.day, row.kind, row.minutes)
+    fake = FakeAI(_proposal(pac.Change(action="duration", ref=ref, minutes=30, reason="Semaine chargée : 30 min.")))
+    call = await plan_ai.adjust(db_session, plan, athlete, ["disponibilite"], NOW, ai=fake)
+    assert call.status == "ok" and call.kept == 1 and len(fake.calls) == 1
+    await db_session.refresh(row)
+    assert row.minutes == 30
+    adj = (await db_session.execute(select(PlanAdjustment))).scalar_one()
+    r = await client.post(f"/coaching/ajustements/{adj.id}/annuler", data={"jour": row.day.isoformat()}, headers=HTMX)
+    assert r.status_code == 200 and plan_ai.UNDONE in r.text
+    await db_session.refresh(row)
+    assert (row.day, row.kind, row.minutes) == was
+    # a queued call goes too (no Garmin rule stops it)
+    plan.ai_state = {"since": (NOW - timedelta(hours=1)).isoformat(), "triggers": ["ressenti"]}
     fake = FakeAI(_proposal())
-    assert await plan_ai.run_queued(db_session, athlete.id, NOW, ai=fake) is None and fake.calls == []
+    assert (await plan_ai.run_queued(db_session, athlete.id, NOW, ai=fake)) is not None and len(fake.calls) == 1
 
 
-async def test_no_garmin_sourced_value_ever_reaches_the_dossier(client, db_session, athlete, ai_on, same_today):
-    """The legacy link's and the official connector's rows alike (same « Garmin » source): an activity with a Garmin
-    id, a health row of source Garmin. Their distinctive values never appear; the activities of other sources do;
-    the derived references that would read Garmin's data (the critical speed, Santé's index) are left out."""
+def _keys(value, out=None) -> set:
+    out = set() if out is None else out
+    if isinstance(value, dict):
+        for k, v in value.items():
+            out.add(k)
+            _keys(v, out)
+    elif isinstance(value, list):
+        for v in value:
+            _keys(v, out)
+    return out
+
+
+@pytest.mark.parametrize("health_gate", [False, True])
+async def test_no_garmin_sourced_value_ever_reaches_the_dossier(client, db_session, athlete, ai_on, same_today,
+                                                                monkeypatch, health_gate):
+    """A Garmin-linked athlete with Garmin's own activity (id, the official mark, laps), a Strava row that took a
+    Garmin one over (both ids, the carried mark: the conservative reading, it is Garmin's), Garmin health rows (a
+    metric, a sample), and a Strava-only run. With the health gate on or off: no Garmin value nor key appears; the
+    Strava-only run does; the session only Garmin saw is « non communiqué »; a « C'est fait » clicked by hand stays
+    done; no reference read from a window that holds a Garmin run (the paces; the observed heart rate — the maximum
+    the athlete typed stays); no recovery, no low morning."""
+    from app.models.health import HealthSample
+    from app.services import garmin_data
+
+    monkeypatch.setattr(settings, "PLAN_AI_HEALTH_DATA", health_gate)
     plan = await _plan(client, db_session, athlete)
-    yesterday = same_today - timedelta(days=1)
+    _garmin_link(db_session, athlete)
+    athlete.plan_ai_consent_at = NOW
+    yesterday, before = same_today - timedelta(days=1), same_today - timedelta(days=2)
+    garmin = _run(athlete, yesterday, 73, 1, garmin=987654321, hr=177.7, km=12.3456, name="Garmin du lundi")
+    garmin.raw_data = {"utc_offset": 0, "via": garmin_data.VIA, "deviceName": "Forerunner 965"}
+    garmin.max_heartrate, garmin.total_elevation_gain = 196.6, 432.1
+    garmin.laps = [{"distance": 1111.1, "moving_time": 333, "average_heartrate": 166.6}]
+    twin = _run(athlete, same_today - timedelta(days=3), 61, 2, hr=158.3, km=9.8765)
+    twin.garmin_activity_id = 123123123
+    twin.raw_data = {"utc_offset": 0, garmin_data.CARRY_VIA: garmin_data.VIA}
     db_session.add_all([
-        _run(athlete, yesterday, 73, 1, garmin=987654321, hr=177.7, km=12.3456, name="Garmin du lundi"),
-        _run(athlete, same_today - timedelta(days=3), 52, 2, hr=141.0, km=8.0),
+        garmin, twin,
+        _run(athlete, same_today - timedelta(days=4), 52, 3, hr=141.0, km=8.0),
         HealthMetric(user_id=athlete.id, date=yesterday, metric="hrv", value=88.8, source="Garmin",
-                     details={"via": "garmin_connect_api"}),
+                     details={"via": garmin_data.VIA}),
+        HealthMetric(user_id=athlete.id, date=yesterday, metric="rhr", value=47.7, source="Garmin",
+                     details={"via": garmin_data.VIA}),
+        HealthSample(user_id=athlete.id, metric="hrv", kind="", start_at=datetime.combine(yesterday, time(3)),
+                     end_at=datetime.combine(yesterday, time(4)), value=55.5, source="Garmin"),
+        # the session Garmin's run will be matched to, and one ticked « C'est fait » by hand
+        CoachingSession(plan_id=plan.id, user_id=athlete.id, day=yesterday, kind=cp.FOOTING, minutes=70,
+                        structure=cp.steady(70, 2), status=co.PLANNED, origin="athlete", manual=False, pinned=True,
+                        seq=0, updated_at=NOW),
+        CoachingSession(plan_id=plan.id, user_id=athlete.id, day=before, kind=cp.FOOTING, minutes=45,
+                        structure=cp.steady(45, 2), status=co.DONE, origin="athlete", manual=True, pinned=True,
+                        done_minutes=45, seq=0, updated_at=NOW),
     ])
     await db_session.flush()
     state = await co.sync(db_session, plan, athlete)
-    _frame, _slots, d = await plan_ai.dossier(db_session, state, athlete)
-    text = pac.dossier_text(d)
-    for leaked in ("987654321", "177", "12.35", "12.3456", "88.8", "Garmin", "garmin", "\"73\"", ":73,", "4380"):
+    _frame, slots, d = await plan_ai.dossier(db_session, state, athlete)
+    text = pac.dossier_text({k: v for k, v in d.items() if k != "dossier_id"})
+    for leaked in ("987654321", "123123123", "177.7", "196.6", "158.3", "12.3456", "12.35", "9.8765", "9.88",
+                   "1111", "166.6", "88.8", "47.7", "55.5", "432", "4380", "3660", "Forerunner", "Garmin", "garmin",
+                   ":73,", ":61,"):
         assert leaked not in text, leaked
+    assert not {k for k in _keys(d) if any(w in k.lower() for w in ("garmin", "via", "device", "lap"))}
     done = [x for day in d["last_28_days"] for x in day["done"]]
-    assert [x["minutes"] for x in done] == [52] and done[0]["hr_avg"] == 141
-    assert d["references"]["paces_s_per_km"] is None and "recovery_mornings" not in d
-    assert all(v["minutes"] != 73 for v in done) and sum(w["runs"] for w in d["weekly_volumes"]) == 1
+    assert done == [{"sport": "route", "minutes": 52, "km": 8.0, "dplus_m": 40, "pace_s": 385, "hr_avg": 141,
+                     "hr_max": None, "in_plan": done[0]["in_plan"]}]
+    assert sum(w["runs"] for w in d["weekly_volumes"]) == 1 and sum(w["minutes"] for w in d["weekly_volumes"]) == 52
+    by_day = {day["date"]: day for day in d["last_28_days"]}
+    assert {p["status"] for p in by_day[yesterday.isoformat()]["planned"]} == {plan_ai.NOT_TOLD}
+    assert by_day[yesterday.isoformat()]["done"] == []
+    # the run read « une séance dure » wrote its own type and minutes over that session: said without them
+    assert {(p["kind"], p["minutes"]) for p in by_day[yesterday.isoformat()]["planned"]} <= {(None, None),
+                                                                                             ("footing", 70)}
+    assert plan_ai.NOT_TOLD not in {p["status"] for p in by_day[before.isoformat()]["planned"]}
+    assert "done" in {p["status"] for p in by_day[before.isoformat()]["planned"]}, "the athlete's own tick"
+    # the validator reads it as done (the stricter reading of the day after), never as missed
+    mine = next(s for s in slots if s.day == yesterday)
+    assert mine.status == co.DONE and not mine.free
+    assert d["references"]["paces_s_per_km"] is None
+    assert d["references"]["hr_max"] in (None, 190), "only the maximum the athlete typed"
+    if health_gate:
+        assert d["recovery_mornings"] is None and d["low_mornings"] == []
+    else:
+        assert "recovery_mornings" not in d and "low_mornings" not in d
+
+
+def test_a_session_only_garmin_saw_is_neither_done_nor_missed():
+    g = plan_ai.Garmin(ids=frozenset({7}), days=frozenset({date(2026, 12, 1)}))
+    row = lambda **kw: SimpleNamespace(**{"manual": False, "status": co.DONE, "activity_id": None,  # noqa: E731
+                                          "day": date(2026, 12, 1), **kw})
+    assert plan_ai.told(row(activity_id=7), g) == plan_ai.NOT_TOLD, "done by Garmin's run"
+    assert plan_ai.told(row(activity_id=8), g) == co.DONE, "done by another source's run, the same day"
+    assert plan_ai.told(row(status=co.MISSED), g) == plan_ai.NOT_TOLD, "missed on a day Garmin saw a run"
+    assert plan_ai.told(row(status=co.MISSED, day=date(2026, 12, 2)), g) == co.MISSED
+    assert plan_ai.told(row(status=co.MISSED, manual=True), g) == co.MISSED, "« Pas faite » clicked: the athlete's"
+    assert plan_ai.told(row(activity_id=7, manual=True), g) == co.DONE, "« C'est fait » clicked: the athlete's"
+    assert plan_ai.told(row(status=co.PLANNED), g) == co.PLANNED
+
+
+async def test_a_garmin_run_never_starts_a_call(client, db_session, athlete, ai_on, same_today):
+    """Neither as a new activity nor by turning a missed session into one « non communiqué »."""
+    plan = await _plan(client, db_session, athlete)
+    _garmin_link(db_session, athlete)
+    athlete.plan_ai_consent_at = NOW
+    yesterday = same_today - timedelta(days=1)
+    db_session.add(CoachingSession(plan_id=plan.id, user_id=athlete.id, day=yesterday, kind=cp.FOOTING, minutes=70,
+                                   structure=cp.steady(70, 2), status=co.PLANNED, origin="athlete", manual=False,
+                                   pinned=True, seq=0, updated_at=NOW))
+    await db_session.flush()
+    await co.sync(db_session, plan, athlete, NOW)  # the first reading records what it saw: yesterday's missed
+    assert ai_on == []
+    db_session.add(_run(athlete, yesterday, 73, 1, garmin=555))
+    await db_session.flush()
+    state = await co.sync(db_session, plan, athlete, NOW)
+    assert ai_on == [] and not (plan.ai_state or {}).get("triggers"), "a late Garmin run: nothing queued"
+    assert any(r.day == yesterday and r.status == co.DONE for r in state.rows), "the plan itself reads it"
+    db_session.add(_run(athlete, same_today, 40, 2))  # a Strava run: as ever
+    await db_session.flush()
+    await co.sync(db_session, plan, athlete, NOW)
+    assert ai_on == [athlete.id] and plan.ai_state["triggers"] == ["activite"]
 
 
 async def test_the_dossier_holds_no_name_email_place_title_nor_id(client, db_session, athlete, ai_on, same_today):
@@ -512,19 +632,22 @@ async def test_undo_refuses_a_session_changed_since_or_behind(client, db_session
 
 
 async def test_an_added_easy_run_is_removed_by_undo(client, db_session, athlete, ai_on, same_today):
-    plan = await _plan(client, db_session, athlete, base="60")  # two sessions a week on four days: room for one
+    plan = await _plan(client, db_session, athlete, base="60")
     athlete.plan_ai_consent_at = NOW
+    # room for one: a session of the coming days cancelled by hand frees its day and its minutes (whatever the
+    # weekday the test runs on: on a Sunday the week left holds no free day)
+    gone = next(r for r in await _rows(db_session, athlete) if r.day > same_today and r.kind != cp.LONG
+                and r.status == co.PLANNED)
+    gone.status, gone.pinned = co.CANCELLED, True
+    await db_session.flush()
     state = await co.sync(db_session, plan, athlete)
     frame, slots, _d = await plan_ai.dossier(db_session, state, athlete)
-    taken = {s.day for s in slots if s.status in ("planned", "done")}
-    day = next(same_today + timedelta(days=k) for k in range(14)
-               if (same_today + timedelta(days=k)).weekday() in frame.days
-               and same_today + timedelta(days=k) not in taken)
+    day = gone.day
     fake = FakeAI(_proposal(pac.Change(action="add", date=day.isoformat(), kind="recup", minutes=30,
                                        reason="Une récup de 30 min ajoutée.")))
     call = await plan_ai.adjust(db_session, plan, athlete, ["activite"], NOW, ai=fake)
     assert call.kept == 1, (call.dropped, frame.weeks[cp.monday_of(day)])
-    added = next(r for r in await _rows(db_session, athlete) if r.day == day)
+    added = next(r for r in await _rows(db_session, athlete) if r.day == day and plan_ai.ai_adjusted(r))
     adj = (await db_session.execute(select(PlanAdjustment))).scalar_one()
     assert adj.before is None and adj.action == "add"
     await plan_ai.undo(db_session, athlete, adj.id, NOW)
@@ -798,7 +921,11 @@ async def test_the_new_activity_task_reads_the_plan_and_the_ai_s_trigger_follows
     await db_session.flush()
     assert await task.new_activity(db_session, athlete.id) == 1
     assert plan.ai_state["triggers"] == ["activite"] and athlete.id in ai_on, "the AI's debounce queued as ever"
-    db_session.add(OfficialConnection(user_id=athlete.id, provider="garmin", provider_user_id="g-2",
-                                      access_token_encrypted=b"x"))
+    _garmin_link(db_session, athlete)  # linked to Garmin: a Garmin run starts nothing, another run as ever
+    plan.ai_state = {"seen": plan.ai_state["seen"]}
+    db_session.add(_run(athlete, same_today - timedelta(days=2), 50, 3, garmin=4242))
     await db_session.flush()
-    assert await plan_ai.sync_after_activity(db_session, athlete.id) == [], "Garmin linked: nothing"
+    assert await plan_ai.sync_after_activity(db_session, athlete.id) == []
+    db_session.add(_run(athlete, same_today - timedelta(days=2), 30, 4))
+    await db_session.flush()
+    assert await plan_ai.sync_after_activity(db_session, athlete.id) == ["activite"]
