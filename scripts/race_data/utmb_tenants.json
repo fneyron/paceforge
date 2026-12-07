@@ -26887,17 +26887,17 @@
       [
         "solo",
         "DDM Trail Individuel",
-        "STARTED"
+        "FINISHED"
       ],
       [
         "relais",
         "DDM Trail Relais",
-        "STARTED"
+        "FINISHED"
       ],
       [
         "32k",
         "DDM Trail 32K",
-        "STARTED"
+        "FINISHED"
       ],
       [
         "13K",
@@ -27032,12 +27032,12 @@
       [
         "mgw50",
         "MGW50",
-        "STARTED"
+        "FINISHED"
       ],
       [
         "ngw30",
         "NGW30",
-        "STARTED"
+        "FINISHED"
       ]
     ],
     "date": "2026-09-13"
@@ -32802,7 +32802,7 @@
       [
         "TC",
         "Trail des Colombes",
-        "STARTED"
+        "FINISHED"
       ],
       [
         "rt",
@@ -33535,6 +33535,135 @@
       [
         "tl15",
         "TransLantau 15",
+        "FINISHED"
+      ]
+    ],
+    "date": null
+  },
+  "kosciuszko_2026": {
+    "event": "Kosciuszko By UTMB",
+    "races": [
+      [
+        "miler",
+        "Kosci Miler",
+        "FINISHED"
+      ],
+      [
+        "100k",
+        "Kosci 100",
+        "FINISHED"
+      ],
+      [
+        "50k",
+        "Kosci 50",
+        "FINISHED"
+      ],
+      [
+        "30k",
+        "Kosci 30",
+        "FINISHED"
+      ],
+      [
+        "KosciM7",
+        "Kosci Miler (1)",
+        "FINISHED"
+      ],
+      [
+        "MilerV3",
+        "Kosci Miler (2)",
+        "FINISHED"
+      ]
+    ],
+    "date": "2026-11-29"
+  },
+  "ultratraildubai_2026": {
+    "event": "Ultra Trail Dubai",
+    "races": [
+      [
+        "UTD100",
+        "Ultra Trail Dubai - UTD100",
+        "FINISHED"
+      ],
+      [
+        "UTD50",
+        "Ultra Trail Dubai - UTD50",
+        "FINISHED"
+      ],
+      [
+        "UTD30",
+        "Ultra Trail Dubai - UTD30",
+        "FINISHED"
+      ],
+      [
+        "UTD15",
+        "Ultra Trail Dubai - UTD15",
+        "FINISHED"
+      ]
+    ],
+    "date": "2026-11-29"
+  },
+  "3diastrailibiza_2026": {
+    "event": "3 DÍAS TRAIL IBIZA",
+    "races": [
+      [
+        "ultra",
+        "Ultra",
+        "FINISHED"
+      ],
+      [
+        "maraton",
+        "Maraton",
+        "FINISHED"
+      ],
+      [
+        "media",
+        "Media",
+        "FINISHED"
+      ],
+      [
+        "starter",
+        "Starter",
+        "FINISHED"
+      ],
+      [
+        "diurna",
+        "Diurna",
+        "FINISHED"
+      ],
+      [
+        "nocturn",
+        "Nocturna",
+        "FINISHED"
+      ]
+    ],
+    "date": null
+  },
+  "40bosses_2026": {
+    "event": "Les 40 Bosses 2026",
+    "races": [
+      [
+        "Monstre",
+        "Le Monstre",
+        "FINISHED"
+      ],
+      [
+        "Belle",
+        "La Belle",
+        "FINISHED"
+      ],
+      [
+        "Histo",
+        "L'Historique",
+        "FINISHED"
+      ],
+      [
+        "Class",
+        "La Classique",
+        "FINISHED"
+      ],
+      [
+        "Sprint",
+        "Le Sprint",
         "FINISHED"
       ]
     ],
