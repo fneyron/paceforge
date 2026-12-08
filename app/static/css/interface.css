@@ -1697,6 +1697,10 @@ a.pf-health-status { min-height: 44px; display: inline-flex; align-items: center
 .pf-coach-head .pf-h1 { font-size: 1.875rem; letter-spacing: -.02em; }
 .pf-coach-entry .pf-tag { vertical-align: middle; margin-left: 6px; font-family: var(--pf-font-text); letter-spacing: .02em; }
 .pf-coach-optbtn { flex: none; display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px; border-radius: 22px; background: rgb(var(--pf-soft)); color: rgb(var(--pf-ink)); font-weight: 600; text-decoration: none; }
+.pf-coach-plans { display: flex; gap: 8px; margin: 0 0 12px; overflow-x: auto; scrollbar-width: none; }
+.pf-coach-plans a { flex: none; display: inline-flex; align-items: center; min-height: 40px; padding: 0 14px; border-radius: 999px; background: rgb(var(--pf-soft)); color: rgb(var(--pf-gray-700)); font-weight: 600; font-size: 0.9375rem; }
+.pf-coach-plans a[aria-current] { background: rgb(var(--pf-ink)); color: rgb(var(--pf-bg)); }
+.pf-coach-plans a:focus-visible { outline: 3px solid rgb(var(--pf-accent)); outline-offset: 2px; }
 .pf-coach-optbtn:hover { background: rgb(var(--pf-line)); }
 .pf-rp-coaching { margin-top: 18px; }
 .pf-coach-main { display: grid; gap: 14px; align-items: start; }

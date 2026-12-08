@@ -370,3 +370,16 @@ async def test_the_privacy_policy_says_what_may_be_shown_and_how_to_stop(client)
     assert "Tu l’arrêtes à tout moment en touchant le même interrupteur." in row
     assert "Jamais ton agenda, le lieu de tes sorties, ton poids" in row
     assert "jamais la raison d’un ajustement" not in page and "jamais pourquoi" not in page, "no longer true for all"
+
+
+async def test_the_followed_plans_are_one_touch_away_at_the_top_of_coaching(client, people, db_session, clock):
+    """« Mon plan » and each plan followed under the title, on the follower's own page and on the followed one (owner,
+    8 Dec 2026: « Pourquoi je vois pas son plan ? »); nothing for who follows nobody."""
+    athlete, coach = people.athlete, people.coach
+    await _scene(client, db_session, people, clock)
+    page = (await _as(client, coach).get(f"/coaching/athletes/{athlete.id}")).text
+    nav = re.search(r'<nav class="pf-coach-plans" aria-label="Plans">(.*?)</nav>', page, re.S).group(1)
+    assert '<a href="/coaching">Mon plan</a>' in nav
+    assert f'<a href="/coaching/athletes/{athlete.id}" aria-current="page">Stella</a>' in nav
+    # the athlete follows nobody: no row on her own page
+    assert "pf-coach-plans" not in (await _as(client, athlete).get("/coaching")).text
