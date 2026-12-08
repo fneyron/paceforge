@@ -1,6 +1,6 @@
 """The plan adjusted by an AI, read by a person following the plan (owner, 8 Dec 2026; docs/coaching.md › « Ce que
 voit la personne qui suit ton plan »): with the athlete's switch off, nothing of it (tests/test_coaching_ai_calendar);
-on, the day's « ajustée », the week's sentence and each adjustment's « Pourquoi » — never « Annuler cet ajustement »,
+on, the day's « ajustée » and each adjustment's « Pourquoi » — never « Annuler cet ajustement »,
 which stays the athlete's own (the follower's write access is what it was)."""
 from sqlalchemy import select
 
@@ -30,7 +30,8 @@ async def test_on_the_follower_reads_why_never_the_undo(client, db_session, athl
     assert "120\u2060–\u2060140\u202fbpm" in detail, "the heart-rate target in « Prévu »"
     assert plan_ai.UNDO not in page and "coaching/ajustements" not in page, "the undo stays the athlete's"
     month = (await client.get(f"/coaching/athletes/{athlete.id}?vue=mois")).text.split('id="coach-main"')[1]
-    assert "séance ajustée automatiquement" in month
+    # the week counts no adjusted session for anyone (owner, 8 Dec 2026): the cell says « ajustée », the day says why
+    assert "ajustée automatiquement." not in month and "ajustée" in month
     # the athlete's route, asked by the follower: their own (absent) adjustment, nothing undone
     r = await client.post(f"/coaching/ajustements/{adj.id}/annuler", data={"jour": row.day.isoformat()},
                           headers=HTMX)
