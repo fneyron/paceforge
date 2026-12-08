@@ -96,7 +96,10 @@ async def test_the_page_is_the_plan_at_a_glance_and_a_calendar(client, people, d
     # the strip, its legend directly under it: the phases' names only, on one line (owner, 6 Dec 2026: « Il faut
     # alléger la partie coaching »); no dates and no volume sentence on the page
     assert plan.index('id="coach-road"') < plan.index('class="pf-cal-legend"')
-    assert '<span class="pf-cal-now" aria-hidden="true">cette semaine</span>' in plan
+    # the current week named once under its bar; no figure floating over the bars (owner, 8 Dec 2026)
+    assert re.search(r'<p class="pf-cal-nowline" aria-hidden="true"><span style="--pos: [\d.]+">cette semaine</span></p>', plan)
+    assert "pf-cal-barlabel" not in plan and "pf-cal-figures" not in plan
+    assert plan.index('id="coach-road"') < plan.index('class="pf-cal-nowline"') < plan.index('class="pf-cal-legend"')
     assert '<li class="is-base"><i aria-hidden="true"></i>Progression</li>' in plan
     assert "pf-cal-sentence" not in page and "par semaine" not in plan and "nov." not in plan.split("pf-cal-legend")[1]
     # … they are in Options › « Comment ça marche », with the plan's own numbers
@@ -111,9 +114,8 @@ async def test_the_page_is_the_plan_at_a_glance_and_a_calendar(client, people, d
                      page)
     assert re.search(r'<p class="pf-cal-weeksum"><b class="is-base">Progression</b> · <span aria-hidden="true">(\dh\d\d|\d+ min) '
                      r'faites · \dh\d\d prévues</span>', page)
-    # the key: the colours and « entouré : prévu · plein : fait »; what a cell says itself is not said again
-    week_key = page.split('data-view="semaine"')[1].split('data-view="mois"')[0].split('class="pf-cal-key"')[1]
-    assert "pas faite" not in week_key and "Indispo" not in week_key and "hors plan" not in week_key
+    # no key under the calendar (owner, 8 Dec 2026: « pas besoin de tout décrire en texte si l'ux est bien fait »)
+    assert "pf-cal-key" not in page and "entouré" not in page and "plein\u00a0: fait" not in page
     # the switch, both views, the day; never a « semaine prochaine » row nor a notice at the top
     assert ">Semaine</a>" in page and ">Mois</a>" in page and 'data-view="semaine"' in page and 'data-view="mois"' in page
     assert "Semaine prochaine" not in page and "pf-coach-runcard" not in page and "⋯" not in page

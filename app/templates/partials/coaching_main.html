@@ -56,11 +56,6 @@
 <a href="{{ base }}?jour={{ c.iso }}{{ q }}#jour" id="coach-{{ view }}-{{ c.iso }}" data-day="{{ c.iso }}" hx-get="{{ base }}/calendar?jour={{ c.iso }}{{ q }}" {{ swap|safe }} class="{{ cls }}"{% if c.selected %} aria-current="date"{% endif %} tabindex="{{ '0' if c.selected else '-1' }}" aria-label="{{ c.aria }}">{{ inner }}</a>
 {% endif %}
 {% endmacro %}
-{#- what the colours and shapes of the days shown mean, in one line -#}
-{#- `narrow`: the month's small cells on a phone keep the duration alone — the dashed and the grey are said there only -#}
-{% macro daykey(k, narrow=false) %}
-{% if k.kinds or k.shapes %}<p class="pf-cal-key">{% for cls, word in k.kinds %}<span class="is-{{ cls }}"><i aria-hidden="true"></i>{{ word }}</span>{% endfor %}{% if k.shapes %}<span class="is-shapes">entouré&nbsp;: prévu · plein&nbsp;: fait</span>{% endif %}{% if narrow and k.missed %}<span class="is-missed is-narrow"><i aria-hidden="true"></i>pas faite</span>{% endif %}{% if narrow and k.extra %}<span class="is-extra is-narrow"><i aria-hidden="true"></i>hors plan</span>{% endif %}</p>{% endif %}
-{% endmacro %}
 {#- a week's line: « Base · 3h59 faites · 8h15 prévues », its progress, at most one sentence about an automatic change -#}
 {% macro weekline(h, id) %}
 <div class="pf-cal-weekline{{ ' is-current' if h.current }}" id="{{ id }}">
@@ -96,8 +91,13 @@
         <h2 class="pf-coach-goal" id="coach-road-h"><b class="pf-coach-lead">{{ head.lead }}</b>{% if head.race %} · <span class="pf-coach-race">{{ head.race }}</span>{% endif %}{% if head.time %} · {% if head.time.href %}<a class="pf-coach-goal-time" href="{{ head.time.href }}"><span class="sr-only">{{ head.time.word }} </span>{{ head.time.label }}</a>{% else %}<span class="pf-coach-goal-time"><span class="sr-only">{{ head.time.word }} </span>{{ head.time.label }}</span>{% endif %}{% endif %}</h2>
         {% if p.strip %}{% set s = p.strip %}
         <nav class="pf-cal-strip" id="coach-road" aria-label="{{ s.aria }}">
-            {% for b in s.bars %}<a class="pf-cal-bar is-{{ b.cls }}{{ ' is-current' if b.current }}" style="--h: {{ b.h }}" href="{{ base }}?w={{ b.monday }}{{ vq }}" hx-get="{{ base }}/calendar?w={{ b.monday }}{{ vq }}" {{ swap|safe }} id="coach-bar-{{ b.monday }}" aria-label="{{ b.aria }}"{% if b.current %} aria-current="date"{% endif %}>{% if b.label %}<span class="pf-cal-barlabel" aria-hidden="true">{{ b.label }}</span>{% endif %}<i></i>{% if b.current %}<span class="pf-cal-now" aria-hidden="true">cette semaine</span>{% endif %}</a>{% endfor %}
+            {% for b in s.bars %}<a class="pf-cal-bar is-{{ b.cls }}{{ ' is-current' if b.current }}" style="--h: {{ b.h }}" href="{{ base }}?w={{ b.monday }}{{ vq }}" hx-get="{{ base }}/calendar?w={{ b.monday }}{{ vq }}" {{ swap|safe }} id="coach-bar-{{ b.monday }}" aria-label="{{ b.aria }}"{% if b.current %} aria-current="date"{% endif %}><i></i></a>{% endfor %}
         </nav>
+        {#- the current week is outlined and named once under its bar, kept inside the strip's width whatever its
+            place; no figure over the bars (owner, 8 Dec 2026: the labels were cut and sat on the neighbouring bars —
+            the week's own line says its volume) -#}
+        {% set ns = namespace(i=none) %}{% for b in s.bars %}{% if b.current %}{% set ns.i = loop.index0 %}{% endif %}{% endfor %}
+        {% if ns.i is not none %}<p class="pf-cal-nowline" aria-hidden="true"><span style="--pos: {{ ((ns.i + 0.5) / s.bars|length * 100)|round(2) }}">cette semaine</span></p>{% endif %}
         {% if s.legend %}<ul class="pf-cal-legend" aria-label="Les phases du plan">{% for l in s.legend %}<li class="is-{{ l.cls }}"><i aria-hidden="true"></i>{{ l.word }}</li>{% endfor %}</ul>{% endif %}
         {% endif %}
         {% if head.ended %}<p class="pf-coach-reason pf-coach-ended">{{ head.ended }}</p>{% endif %}
@@ -144,7 +144,6 @@
             <div class="pf-cal-week" role="group" aria-labelledby="coach-week-h" data-grid>
                 {% for c in wk.days %}{{ day(c, "w", true) }}{% endfor %}
             </div>
-            {{ daykey(wk.key) }}
         </div>
 
         {#- ── the month: a row per week, its line at its start ── -#}
@@ -161,7 +160,6 @@
                 </div>
                 {% endfor %}
             </div>
-            {{ daykey(mo.key, narrow=true) }}
         </div>
         {% if p.moving %}</form>{% endif %}
     </section>

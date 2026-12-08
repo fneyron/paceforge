@@ -531,7 +531,6 @@ def _session_item(r, ctx: Ctx, *, full: bool, shown: list[date]) -> dict:
 
 
 AI_WORD = "ajustée"
-AI_WEEK = "{n} séance{s} ajustée{s} automatiquement."
 
 
 def adjusted(row) -> bool:
@@ -597,20 +596,6 @@ def cell(day: date, ctx: Ctx, selected: date, *, full: bool, shown: list[date], 
     return out
 
 
-KEY_KINDS = (("easy", "Facile"), ("hard", "Qualité"), ("long", "Sortie longue"), ("race", "Course"))
-
-
-def key(cells: list[dict]) -> dict:
-    """What the colours and the shapes of the days shown mean, in one line under the grid (only what appears): the
-    session kinds (« Facile », « Qualité », « Sortie longue », « Course ») and « entouré : prévu · plein : fait ».
-    What a cell says in its own word is not explained again (owner, 6 Dec 2026: « trop d'informations »): « pas
-    faite », « hors plan », « Indispo », « ajustée ». Only the month's small cells on a phone, which keep the duration
-    alone, need the dashed and the grey said (`missed`, `extra`: the template shows them there only)."""
-    seen = {(e["cls"] if e["cls"] != "recup" else "easy") for c in cells for e in c["entries"] if e["type"] == "session"}
-    states = {e["status"] for c in cells for e in c["entries"]}
-    return {"kinds": [(cls, word) for cls, word in KEY_KINDS if cls in seen],
-            "shapes": bool(states & {co.PLANNED}) and bool(states & {co.DONE}),
-            "missed": co.MISSED in states, "extra": any(e["type"] == "run" for c in cells for e in c["entries"])}
 
 
 def week_head(monday: date, ctx: Ctx, done: dict) -> dict:
@@ -633,24 +618,17 @@ def week_head(monday: date, ctx: Ctx, done: dict) -> dict:
                 text = (f"Séance déplacée de {JOURS_L[d.weekday()]} à {JOURS_L[r.day.weekday()]}." if ctx.coach else
                         f"{JOURS_L[d.weekday()].capitalize()} indispo : séance déplacée à {JOURS_L[r.day.weekday()]}.")
                 offs.append(rp.fr(text) or text)
-    # the plan adjusted by an AI this week (the athlete's own page): first — the change most likely to surprise, and
-    # the one with an undo; it opens the first adjusted day. Then a run's reading, a day off, the agenda, the week's
-    # adaptation, the fixed session's race week: at most one sentence
-    from app.services import plan_ai
-
-    ai_days = sorted({r.day for r in state.rows if ctx.ai and cp.monday_of(r.day) == monday and plan_ai.ai_adjusted(r)
-                      and r.status in (co.PLANNED, co.CANCELLED)})
-    ai_n = sum(1 for r in state.rows if ctx.ai and cp.monday_of(r.day) == monday and plan_ai.ai_adjusted(r)
-               and r.status in (co.PLANNED, co.CANCELLED))
-    ai_said = AI_WEEK.format(n=ai_n, s="s" if ai_n > 1 else "") if ai_n else None
-    auto = next((x for x in (ai_said, runs_said[-1] if runs_said else None, offs[-1] if offs else None,
+    # the sessions an AI adjustment changed say « ajustée » in their own cell and the day shows what changed and why:
+    # the week does not count them (owner, 8 Dec 2026: « Je dis pas combien de séances tu as ajusté on s'en fout »).
+    # At most one sentence: a run's reading, a day off, the agenda, the week's adaptation, the fixed session's race week
+    auto = next((x for x in (runs_said[-1] if runs_said else None, offs[-1] if offs else None,
                              moves_said[-1] if moves_said else None, note["reason"], note["fixed"]) if x), None)
     pairs = [rp.fr(cv.HARD_PAIR.format(a=JOURS_L[x.weekday()].capitalize(), b=JOURS_L[y.weekday()]))
              for x, y in cv.hard_neighbours(ctx.live, ctx.today) if cp.monday_of(x) == monday]
     return {"monday": monday.isoformat(), "phase": note["phase"], "line": line, "aria": aria,
             "phase_cls": PHASE_CLASS.get(_phase(monday, state), "none"),
             "fill": summary["fill"], "future": future, "auto": auto,
-            "auto_day": ai_days[0].isoformat() if ai_said and auto == ai_said else None, "hard": " ".join(p for p in pairs if p) or None,
+            "auto_day": None, "hard": " ".join(p for p in pairs if p) or None,
             "current": monday == cp.monday_of(ctx.today)}
 
 
@@ -902,13 +880,11 @@ def page(state: co.State, *, d: date | None = None, w: date | None = None, m: da
                      "days": [cell(x, ctx, selected, full=False, shown=shown_days, month=month)
                               for x in mdays[i:i + 7]]})
     week_cells += [cell(x, ctx, selected, full=True, shown=shown_days) for x in week_days]
-    week["key"] = key(week_cells)
     lo_m, hi_m = first_of(ctx.first), first_of(ctx.last + timedelta(days=6))
     mon_view = {"first": month.isoformat()[:7], "title": month_title(month), "rows": rows,
                 "prev": add_months(month, -1).isoformat()[:7] if month > lo_m else None,
                 "next": add_months(month, 1).isoformat()[:7] if month < hi_m else None,
-                "has_today": month.year == today.year and month.month == today.month,
-                "key": key([c for row in rows for c in row["days"]])}
+                "has_today": month.year == today.year and month.month == today.month}
     shown_mondays = {cp.monday_of(x) for x in mdays} | {monday}
     return {
         "today": today.isoformat(), "selected": selected.isoformat(), "vue": vue if vue in VUES else None,

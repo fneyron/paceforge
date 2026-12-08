@@ -248,6 +248,9 @@ async function sheet(page) {
       // week labelled; the phases' dates and the volume's sentence are in « Comment ça marche »
       const plan = await sighted(page.locator('.pf-cal-plan'));
       assert.match(plan, /cette semaine/);
+      assert.equal(await page.locator('.pf-cal-barlabel, .pf-cal-figures').count(), 0, 'no figure over or under the bars');
+      const strip = await page.locator('.pf-cal-strip').boundingBox(), now = await page.locator('.pf-cal-nowline span').boundingBox();
+      assert.ok(now.x >= strip.x - 1 && now.x + now.width <= strip.x + strip.width + 1, '« cette semaine » inside the strip');
       assert.match(plan, /Base\s*Spécifique\s*Affûtage\s*Course$/);
       assert.doesNotMatch(plan, /par semaine|nov\.|janv\./);
       const how = (await page.locator('#coach-tool-how').textContent()).replace(/\s+/g, ' ');
@@ -302,10 +305,8 @@ async function sheet(page) {
       assert.ok(rows.every(w => w > width - 60), key + ': seven full-width rows');
       assert.match(await sighted(page.locator(`#coach-w-${tuesday}`)), /pas faite/);
       assert.match(await sighted(page.locator(`#coach-w-${monday}`)), /\d+′/);
-      // the week's key: the colours and the shapes; what a cell says itself is not said again
-      const weekKey = await page.locator('.pf-cal-week-view .pf-cal-key').innerText();
-      assert.match(weekKey, /entouré\s: prévu · plein\s: fait/);
-      assert.doesNotMatch(weekKey, /pas faite|hors plan|Indispo/);
+      // no key under the calendar (owner, 8 Dec 2026)
+      assert.equal(await page.locator('.pf-cal-key').count(), 0);
       // « Semaine | Mois » and ‹ › on one row, the title under it on one line, the week's line in words
       const sw = await page.locator('.pf-cal-switch').boundingBox(), nx = await page.locator('#coach-next-w').boundingBox();
       assert.ok(Math.abs((sw.y + sw.height / 2) - (nx.y + nx.height / 2)) < 4, key + ': the switch and the arrows on one row');
@@ -328,10 +329,6 @@ async function sheet(page) {
         assert.equal(await page.locator('.pf-cal-month-view').isVisible(), true);
         const box = await page.locator(`#coach-m-${today}`).boundingBox();
         assert.ok(box.width >= 44 && box.width <= 60, key + ': a month cell about 50 px ' + box.width);
-        // the month's small cells keep the duration alone: the dashed and the grey said; « Indispo » is in its cell
-        const monthKey = await page.locator('.pf-cal-month-view .pf-cal-key').innerText();
-        assert.match(monthKey, /Facile.*Qualité.*Sortie longue.*entouré\s: prévu · plein\s: fait.*pas faite.*hors plan/s, 'the grid’s key');
-        assert.doesNotMatch(monthKey, /Indispo/);
         await noOverflow(page, key + ' month');
         await shot(page, 'month-393');
         await page.evaluate(() => localStorage.removeItem('pf-coach-vue'));
@@ -495,15 +492,15 @@ async function sheet(page) {
     if (aiUrl) {
       const page = await open(browser, { width: 393 });
       await page.goto(aiUrl + '/coaching', { waitUntil: 'networkidle' });
-      const link = page.locator('#coach-weekline-ai');
-      assert.match(await link.innerText(), /^1 séance ajustée automatiquement\.$/);
+      // no sentence counting the adjusted sessions above the week (owner, 8 Dec 2026): the cell says « ajustée »
+      assert.equal(await page.locator('#coach-weekline-ai').count(), 0);
+      assert.doesNotMatch(await page.locator('.pf-cal-week-view').innerText(), /ajustées? automatiquement\./);
       const adjusted = page.locator('.pf-cal-week-view a.pf-cal-day', { hasText: 'ajustée' });
       assert.equal(await adjusted.count(), 1, 'one adjusted day this week');
       assert.match(await adjusted.getAttribute('aria-label'), /ajustée automatiquement/);
-      assert.doesNotMatch(await page.locator('.pf-cal-week-view .pf-cal-key').innerText(), /ajustée|IA/, 'the cell says « ajustée » itself');
       await noOverflow(page, 'ai week');
       await shot(page, 'week-393-ai');
-      await swap(page, () => link.click());
+      await swap(page, () => adjusted.click());
       const detail = page.locator('#jour');
       const text = (await detail.innerText()).replace(/\s+/g, ' ');
       assert.match(text, /PRÉVU .*Ajustée automatiquement le \d+ \S+ Durée .*Pourquoi\s: .*Annuler cet ajustement .*Déplacer/i);
