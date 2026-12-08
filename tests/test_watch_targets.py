@@ -49,6 +49,7 @@ class FakeGarmin:
         self.expired_tokens: set[str] = set()
         self.deregistered = 0
         self.n = 1
+        self.user_id = "g-1"
 
     def _id(self) -> int:
         self.next_id += 1
@@ -67,6 +68,8 @@ class FakeGarmin:
             self.n += 1
             return httpx.Response(200, json={"access_token": f"at-{self.n}", "refresh_token": f"rt-{self.n}",
                                              "expires_in": 86400})
+        if url == f"{WELLNESS}/user/id":
+            return httpx.Response(200, json={"userId": self.user_id})
         if url == f"{WELLNESS}/user/permissions":
             return httpx.Response(200, json={"permissions": self.permissions})
         if url == f"{WELLNESS}/user/registration":
@@ -377,6 +380,31 @@ async def test_the_switch_is_off_until_turned_on_then_remembered_and_sends(db_se
     await client.post("/connect/garmin/workouts", data={"value": "off"})  # off: what was sent goes
     await _run(db_session, user)
     assert garmin.calendar() == {} and garmin.workouts == {} and await _records(db_session, user) == []
+
+
+async def test_authorising_again_updates_the_same_link_and_turns_the_switch_on(db_session, garmin, web):
+    from urllib.parse import parse_qs, urlsplit
+
+    user, plan = await _athlete(db_session, scopes="ACTIVITY_EXPORT HEALTH_EXPORT", on=False)
+    await _week(db_session, plan)
+    from app.services.health_consent import HEALTH_CONSENT_VERSION
+    user.health_consent_at, user.health_consent_version = NOW, HEALTH_CONSENT_VERSION  # Garmin brings health data
+    await db_session.commit()
+    conn = await base.connection_for(db_session, user.id, "garmin")
+    link_id, garmin.user_id = conn.id, conn.provider_user_id
+    c = web.as_(user)
+    r = await c.get("/connect/garmin?next=workouts")
+    assert r.status_code == 302 and r.headers["location"].startswith("https://connect.garmin.com/oauth2Confirm")
+    state = parse_qs(urlsplit(r.headers["location"]).query)["state"][0]
+    r = await c.get(f"/connect/garmin/callback?code=c&state={state}")
+    assert r.status_code == 303 and r.headers["location"] == "/settings#official-garmin"
+    links = (await db_session.execute(select(OfficialConnection).where(OfficialConnection.user_id == user.id)
+                                      .execution_options(populate_existing=True))).scalars().all()
+    assert [x.id for x in links] == [link_id], "the same link, never a second one"
+    assert garmin_connect.can_send(links[0].scopes) and links[0].workouts_on_at is not None
+    assert garmin.queued == [user.id]
+    page = (await c.get("/settings")).text
+    assert "Envoi des séances autorisé" in page and 'aria-checked="true"' in page
 
 
 async def test_the_permission_granted_later_by_garmin_s_push_sends(db_session, garmin):
