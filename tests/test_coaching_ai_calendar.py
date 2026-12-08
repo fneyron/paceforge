@@ -47,10 +47,8 @@ async def test_an_adjusted_day_says_it_and_its_undo_redraws_the_day(client, db_s
     cell = re.search(rf'<a href="[^"]*" id="coach-w-{row.day}".*?</a>', page, re.S).group(0)
     assert '<span class="pf-cal-state">ajustée</span>' in cell and ", ajustée automatiquement" in cell
     assert "changée par l’IA" not in page, "the cell says « ajustée » itself: the key does not say it again"
-    week = re.search(r'<p class="pf-cal-auto"><a [^>]*id="coach-weekline-ai">([^<]+)</a></p>', page)
-    assert week and week.group(1) == "1 séance ajustée automatiquement.", "the week's one sentence, short"
-    assert f'hx-get="/coaching/calendar?jour={row.day}" hx-target="#coach-main" hx-swap="outerHTML" id="coach-weekline-ai"' \
-        in page, "it opens the adjusted day"
+    # the week does not count the adjusted sessions (owner, 8 Dec 2026: « on s'en fout »): the cell and the day say it
+    assert "coach-weekline-ai" not in page and "ajustée automatiquement." not in page and "ajustées automatiquement" not in page
     detail = _detail(page)
     assert detail.index(">Prévu</h4>") < detail.index(f'id="pf-adjust-{row.day}"') < detail.index("pf-cal-actions")
     assert REASON_START in detail and "Annuler cet ajustement" in detail and 'hx-target="#coach-main"' in detail
