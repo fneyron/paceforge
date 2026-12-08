@@ -140,7 +140,7 @@
             {% if tools.health_consent %}
             <form class="pf-coach-healthopt" method="post" action="/coaching/coaches/{{ c.id }}/sante" hx-post="/coaching/coaches/{{ c.id }}/sante" {{ swap|safe }}>
                 <button type="submit" name="value" value="{{ 'off' if c.health else 'on' }}" id="coach-health-{{ c.id }}" class="pf-coach-switch" role="switch" aria-checked="{{ 'true' if c.health else 'false' }}" aria-describedby="coach-health-said-{{ c.id }}">
-                    <span><b>Montrer aussi mon cardio et ma récupération à {{ who }}</b><small id="coach-health-said-{{ c.id }}">{{ (c.first or "Cette personne") }} verra aussi ton cardio (cibles, moyenne, par tour), ta récupération, la raison des ajustements de ton plan et ta page Santé (sommeil, VFC, FC de repos)&nbsp;; tu peux l’arrêter à tout moment.</small></span>
+                    {{ icon("heart", "w-6 h-6", "1.8") }}<span><b>Montrer aussi mon cardio et ma récupération à {{ who }}</b><small id="coach-health-said-{{ c.id }}">{{ (c.first or "Cette personne") }} verra aussi ton cardio (cibles, moyenne, par tour), ta récupération, la raison des ajustements de ton plan et ta page Santé (sommeil, VFC, FC de repos)&nbsp;; tu peux l’arrêter à tout moment.</small></span>
                     <span class="pf-coach-switch-track" aria-hidden="true"><i></i></span>
                 </button>
             </form>

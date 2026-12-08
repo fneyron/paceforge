@@ -66,6 +66,11 @@ AI = os.environ.get("PF_COACHING_AI") == "1"
 # PF_COACHING_GARMIN=1: Stella is linked through the official Garmin connector (as she is: owner, 6 Dec 2026) and this
 # week's Monday run came from it (« Garmin Forerunner 965 »): the week and the day it is drawn in say so, once each.
 GARMIN = os.environ.get("PF_COACHING_GARMIN") == "1"
+# PF_COACHING_HEALTH=1: Stella shows her coach her heart rate and recovery (« Montrer aussi mon cardio et ma
+# récupération à Florent », owner, 8 Dec 2026): his page reads them, and « Santé de Stella »; « consent »: her health
+# consent given, the switch still off (what her « Partager mon plan » offers). Unset: neither, the default.
+HEALTH = os.environ.get("PF_COACHING_HEALTH") == "1"
+CONSENT = HEALTH or os.environ.get("PF_COACHING_HEALTH") == "consent"
 if AS not in {"athlete", "coach", "new"}:
     raise ValueError("PF_COACHING_AS is athlete, coach or new")
 EMAILS = {"athlete": "camille@example.org", "coach": "coach@example.org", "new": "nouvelle@example.org"}
@@ -199,7 +204,13 @@ async def lifespan(app):
             if before:  # last Sunday's long run: her note, her coach's comment
                 before[-1].note = "Jambes lourdes au début, mieux après 20 minutes."
                 before[-1].coach_comment = "Bien géré. Garde cette allure sur les côtes de jeudi."
-            db.add(CoachingLink(athlete_id=athlete.id, coach_id=coach.id))
+            if CONSENT:
+                from app.services import health_consent
+
+                health_consent.record(athlete)
+                athlete.health_consent_at = noon - timedelta(days=30)
+            db.add(CoachingLink(athlete_id=athlete.id, coach_id=coach.id,
+                                health_shared_at=noon if HEALTH else None))
             await co.sync(db, plan, athlete)
             # « Adapter mes séances à ma forme », turned on a week ago; this morning Santé's index reads low (the
             # last 7 nights' HRV far under its usual values): today's quality session becomes a footing and moves
