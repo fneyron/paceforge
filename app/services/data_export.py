@@ -243,8 +243,10 @@ async def coaching(db: AsyncSession, user: User) -> dict[str, Any]:
                    for c in calendars],
         "heures_occupees": [{"debut": _plain(a), "fin": _plain(b), "absence": bool(w)} for a, b, w in busy],
         "plan": {field: _plain(getattr(plan, field)) for field in COACHING_PLAN_FIELDS} if plan else None,
-        "coachs": [{"prenom": name, "depuis": _plain(link.created_at)} for link, name in links
-                   if link.athlete_id == user.id],
+        # « voit_sante_depuis »: since when the athlete shows that person their heart rate and recovery (None: never,
+        # or turned off since); the athlete's choice, in the athlete's export
+        "coachs": [{"prenom": name, "depuis": _plain(link.created_at), "voit_sante_depuis": _plain(link.health_shared_at)}
+                   for link, name in links if link.athlete_id == user.id],
         "athletes_suivis": [{"prenom": name, "depuis": _plain(link.created_at)} for link, name in links
                             if link.coach_id == user.id],
         "codes": [{"cree_le": _plain(i.created_at), "expire_le": _plain(i.expires_at), "utilise_le": _plain(i.used_at)}

@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{#- « Santé de <Prénom> » (routers/coaching.coaching_athlete_health; owner, 8 Dec 2026): the athlete's Santé, read by
+    a person following their plan whom the athlete chose to show it to — read-only, the same panels as the athlete's
+    own page (partials/sante_page.html with `follower`: no source to connect, no link to an activity or to Réglages),
+    without the weight and the body composition. The providers' attributions as on the athlete's page, and « pas un
+    avis médical » always at its foot. -#}
+{% from "partials/_icons.html" import icon %}
+{% import "partials/coros_source.html" as coros_src %}
+
+{% block title %}Santé de {{ athlete_name }} — PaceForge{% endblock title %}
+
+{% block content %}
+<div class="pf-health pf-sante4">
+    <a href="{{ scope.base }}" class="pf-back">{{ icon("chev-l", "w-4 h-4") }}Plan de {{ athlete_name }}</a>
+    <div class="pf-sante-head pf-sante-follower-head">
+        <h1 class="pf-sante-h1">Santé de {{ athlete_name }}</h1>
+        {% if page and page.day_label %}<p class="pf-sante-lines"><span>{{ 'Dernier bilan · ' if page.cycle_pending }}{{ page.day_label }}</span></p>{% endif %}
+    </div>
+    {% if page is none %}
+    <section class="pf-note mt-4"><p>Impossible d'afficher ces données pour l'instant. Réessaie dans quelques minutes.</p></section>
+    {% elif not page.has_data %}
+    <section class="pf-note mt-4"><p>{{ athlete_name }} n’a pas encore de données de santé.</p></section>
+    {% else %}
+    {% include "partials/sante_page.html" %}
+    {% endif %}
+    {#- the COROS page already ends with it when COROS fed it; else said here, once -#}
+    {% if not (page and page.has_data and page.coros and page.coros.any) %}{{ coros_src.fitness_only("pf-fitness-foot") }}{% endif %}
+</div>
+{% endblock content %}
