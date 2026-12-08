@@ -366,7 +366,7 @@ async function sheet(page) {
       const r = await rate.boundingBox();
       assert.ok(r.y >= 0 && r.y < 852, 'scrolled to the rating ' + r.y);
       assert.deepEqual(await page.locator('#ressenti [data-feel] span').allInnerTexts(), ['Très facile', 'Facile', 'Bien', 'Dur', 'Très dur']);
-      assert.match(await rate.innerText(), /Ton ressenti ajuste les semaines suivantes\./);
+      assert.doesNotMatch(await rate.innerText(), /Ton ressenti ajuste/);
       assert.equal(await page.locator('#jour figure[data-viz-key="intervalles"]').count(), 1, 'the laps drawn');
       assert.match(await page.locator('#jour .pf-viz-laps .pf-viz-read-txt').innerText(), /^6 tours/, 'kilometre laps are « tours »');
       const refs = await page.locator('#jour .pf-viz-laps svg text').evaluateAll(all => all.map(t => t.getBoundingClientRect().left));
@@ -390,7 +390,7 @@ async function sheet(page) {
       const offDay = at(9);  // next Saturday? whatever the day: the toggle is on every day to come
       await page.goto(`${athlete}/coaching?jour=${offDay}`, { waitUntil: 'networkidle' });
       await swap(page, () => page.locator(`#coach-off-${offDay}`).click());
-      assert.match(await page.locator('#jour').innerText(), /Indispo · tu as dit ne pas pouvoir courir ce jour/);
+      assert.match(await page.locator('#jour .pf-cal-offline').innerText(), /^Indispo$/);
       assert.match(await page.locator(`#coach-off-${offDay}`).innerText(), /Finalement, je suis disponible/);
       await swap(page, () => page.locator(`#coach-off-${offDay}`).click());
       assert.match(await page.locator(`#coach-off-${offDay}`).innerText(), /Je ne suis pas disponible ce jour/);

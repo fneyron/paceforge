@@ -145,8 +145,9 @@ async def test_a_done_session_says_planned_and_done_with_its_laps_and_five_label
     assert "Fait · 40 min (prévu 55 min)" in detail and "15 min de moins que prévu." in detail
     assert "<dt>Distance</dt>" in detail and "<dt>Allure moyenne</dt>" in detail and 'data-viz-key="intervalles"' in detail
     assert f'href="/activity/{tue.activity_id}"' in detail
-    # the ressenti: five buttons, each with its word, what it is for; #ressenti on it
-    assert "Ton ressenti ajuste les semaines suivantes." in detail and 'id="ressenti"' in detail
+    # the ressenti: five buttons, each with its word; #ressenti on it (no sentence saying what it is for: removed on
+    # 8 Dec 2026, owner: texte inutile)
+    assert "Ton ressenti ajuste les semaines suivantes." not in detail and 'id="ressenti"' in detail
     words = re.findall(rf'id="coach-r-{tue.id}-\d" data-feel aria-pressed="false" style="--n: \d"><i aria-hidden="true">'
                        r'\d</i><span>([^<]+)</span>', detail)
     assert words == ["Très facile", "Facile", "Bien", "Dur", "Très dur"]
@@ -194,7 +195,7 @@ async def test_a_day_off_moves_its_session_and_back(client, people, db_session, 
     assert "is-off" in cell and '<span class="pf-cal-off">Indispo</span>' in cell and "→" in cell
     assert "indisponible" in cell
     detail = _detail(r.text)
-    assert "<b>Indispo</b> · tu as dit ne pas pouvoir courir ce jour." in detail
+    assert '<p class="pf-cal-offline"><b>Indispo</b></p>' in detail and "tu as dit ne pas pouvoir courir" not in detail
     assert ">Finalement, je suis disponible</button>" in detail
     assert f"{screen.JOURS_L[WED_.weekday()].capitalize()} indispo\u00a0: séance déplacée à" in r.text
     # idempotent

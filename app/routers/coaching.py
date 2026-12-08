@@ -422,7 +422,7 @@ async def _preview(db: AsyncSession, user: User, c: co.Clock, *, goal: str | Non
         picked = co.clean_days(days)
         # days out of range are said by the line under the days (`silent`: not twice)
         return {"error": str(e), "silent": not 2 <= len(picked) <= 6, "label": "", "aria": str(e), "empty": None,
-                "cols": [{"wd": w, "bars": []} for w in WEEKDAYS], "legend": [], "first": None, "note": None,
+                "cols": [{"wd": w, "bars": []} for w in WEEKDAYS], "legend": [], "first": None,
                 "lines": [], "long_day": _int(long_day), "long_days": [(d, WEEKDAYS_L[d]) for d in picked]}
     level = None
     if intent is not None:  # the level the plan would read, from the same history (never asked)
