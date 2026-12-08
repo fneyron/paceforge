@@ -79,6 +79,13 @@ class Settings(BaseSettings):
     GARMIN_CONNECT_URLS: str = ""
     # a push must carry the garmin-client-id header with this app's client id (as public integrations read it)
     GARMIN_CONNECT_REQUIRE_CLIENT_HEADER: bool = True
+    # Garmin's Training API (app/services/watch_targets, docs/official-connectors.md › « Contrat Garmin »): the
+    # Coaching plan's coming sessions sent to the athlete's Garmin Connect calendar, for an athlete who turned it on
+    # and whose link grants WORKOUT_IMPORT. Off: no switch, no line, no task, no call
+    GARMIN_TRAINING_ENABLED: bool = False
+    # pace targets on the watch, only once their unit is checked on a real watch (two public integrations read them
+    # as metres per second); off: the efforts keep their heart rate or an open target, the pace stays in the words
+    GARMIN_TRAINING_PACE: bool = False
     # Wahoo Cloud API (cloud-api.wahooligan.com): read-only, activities only
     WAHOO_CLOUD_ENABLED: bool = False
     WAHOO_CLOUD_CLIENT_ID: str = ""
