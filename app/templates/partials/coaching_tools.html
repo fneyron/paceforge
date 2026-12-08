@@ -8,8 +8,8 @@
     sheet, a back control returns to the list; without JavaScript a line is the link to its tool, which follows the
     list (the pages never say « coach »: the plan is automatic, the person who follows it is named by what they do).
     Swapped in place after a new code, a revoked access or a regenerated link (`open` then says which tool stays
-    open). Expects `tools` = {feed: {https, webcal} | None, coaches: [{id, name}], code, form, agenda, fixed,
-    method}. -#}
+    open). Expects `tools` = {feed: {https, webcal} | None, coaches: [{id, name, first, health}], health_consent,
+    code, form, agenda, fixed, method}. -#}
 {% from "partials/_icons.html" import icon %}
 {% set swap = 'hx-target="#coach-tools" hx-swap="outerHTML"' %}
 {% set fixed = tools.fixed %}{% set a = tools.agenda %}
@@ -125,12 +125,29 @@
     <section class="pf-coach-panel{% if opened == 'share' %} is-asked{% endif %}" id="coach-tool-share" aria-labelledby="coach-tool-share-h">
         <h3 class="pf-coach-panel-h" id="coach-tool-share-h" tabindex="-1">Partager mon plan</h3>
         <div class="pf-coach-tool-body">
-            <p class="pf-label">La personne à qui tu donnes le code voit ton plan et peut l’ajuster&nbsp;; jamais tes données de santé.</p>
+            {#- owner, 8 Dec 2026 (« Je veux voir toute ces données en fait »): the athlete decides, for each person,
+                whether they also see the heart rate and the recovery — off by default, off in one tap, offered only
+                while the athlete's health consent holds. The lead sentence stays true either way. -#}
+            <p class="pf-label">La personne à qui tu donnes le code voit ton plan et peut l’ajuster. Tes données de santé&nbsp;: seulement si tu le décides, pour chaque personne.</p>
+            {% if tools.share_error %}<p class="pf-coach-error" role="alert">{{ tools.share_error }}</p>{% endif %}
             {% for c in tools.coaches %}
+            {% set who = c.first or "cette personne" %}
+            <div class="pf-coach-follower">
             <form class="pf-coach-coachrow" method="post" action="/coaching/coaches/{{ c.id }}/revoke" hx-post="/coaching/coaches/{{ c.id }}/revoke" {{ swap|safe }} hx-confirm="Retirer l’accès de {{ c.name }} ?">
                 <span><b>{{ c.name }}</b> suit ton plan</span>
                 <button type="submit" id="coach-revoke-{{ c.id }}" class="pf-coach-textbtn text-danger">Retirer l’accès</button>
             </form>
+            {% if tools.health_consent %}
+            <form class="pf-coach-healthopt" method="post" action="/coaching/coaches/{{ c.id }}/sante" hx-post="/coaching/coaches/{{ c.id }}/sante" {{ swap|safe }}>
+                <button type="submit" name="value" value="{{ 'off' if c.health else 'on' }}" id="coach-health-{{ c.id }}" class="pf-coach-switch" role="switch" aria-checked="{{ 'true' if c.health else 'false' }}" aria-describedby="coach-health-said-{{ c.id }}">
+                    <span><b>Montrer aussi mon cardio et ma récupération à {{ who }}</b><small id="coach-health-said-{{ c.id }}">{{ (c.first or "Cette personne") }} verra aussi ton cardio (cibles, moyenne, par tour), ta récupération, la raison des ajustements de ton plan et ta page Santé (sommeil, VFC, FC de repos)&nbsp;; tu peux l’arrêter à tout moment.</small></span>
+                    <span class="pf-coach-switch-track" aria-hidden="true"><i></i></span>
+                </button>
+            </form>
+            {% elif loop.first %}
+            <p class="pf-label pf-coach-healthnote">Pour montrer ton cardio et ta récupération, donne d’abord ton accord sur tes données de santé dans <a href="/settings#donnees">Réglages</a>.</p>
+            {% endif %}
+            </div>
             {% endfor %}
             {% if tools.code %}
             <p class="pf-coach-code" aria-label="Ton code">{{ tools.code }}</p>

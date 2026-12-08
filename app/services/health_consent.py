@@ -148,7 +148,8 @@ async def holds_health_data(db: AsyncSession, user_id: int) -> bool:
 async def erase_health_data(db: AsyncSession, user_id: int) -> None:
     """The health data of the account, its phones' access and its API keys' health scope: measurements (watches,
     phones, the former feel's answers), raw samples, phone days, lactate tests, and what Coaching kept of the form
-    (its option, the low mornings). Activities, plans, the profile and the keys themselves (their reading of plans
+    (its option, the low mornings), and the heart rate and recovery shown to the people following the plan (each
+switch cleared). Activities, plans, the profile and the keys themselves (their reading of plans
     and activities) stay."""
     from app.models.health import HealthMetric, HealthSample
     from app.models.lactate import LactateTest
@@ -162,6 +163,8 @@ async def erase_health_data(db: AsyncSession, user_id: int) -> None:
     from app.services import coaching
 
     await coaching.clear_form(db, user_id)
+    # « Montrer aussi mon cardio et ma récupération à … »: every follower's switch goes with the consent
+    await coaching.clear_health_shares(db, user_id)
     await db.execute(update(User).where(User.id == user_id).values(
         health_consent_at=None, health_consent_version=None, health_key_hash=None, health_key_prefix=None,
         health_key_created_at=None, health_last_push_at=None, health_last_push_count=None))

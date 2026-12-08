@@ -200,13 +200,19 @@
                 {% elif s.full %}<p class="pf-cal-slot"><span>Journée chargée : aucun autre jour libre cette semaine.</span></p>{% endif %}
                 {% if s.form and not s.form.href %}<p class="pf-cal-change">{{ s.form.text }}</p>{% endif %}
                 {% if s.form and s.form.href %}<p class="pf-cal-change"><a href="{{ s.form.href }}">{{ s.form.text }}</a>.{% if s.form.moved %} {{ s.form.moved }}{% endif %}</p>
-                {% if coros and coros.nights and not scope.coach and not coros_said.done %}{% set coros_said.done = true %}{{ coros_src.line() }}{% endif %}
-                {% if gar.nights and not scope.coach and not garmin_said.done %}{% set garmin_said.done = true %}{{ data_src.line(gar.derived) }}{% endif %}{% endif %}
-                {% if s.suggest and not p.moving %}
+                {% if coros and coros.nights and scope.sees_health and not coros_said.done %}{% set coros_said.done = true %}{{ coros_src.line() }}{% endif %}
+                {% if gar.nights and scope.sees_health and not garmin_said.done %}{% set garmin_said.done = true %}{{ data_src.line(gar.derived) }}{% endif %}{% endif %}
+                {#- the low morning: the athlete may lighten the session; a follower the athlete shows their recovery to
+                    reads the line, never the button (the athlete's own) -#}
+                {% if s.suggest and scope.coach %}
+                <p class="pf-cal-change"><a href="{{ base }}/sante">{{ s.suggest }}</a></p>
+                {% if coros and coros.nights and not coros_said.done %}{% set coros_said.done = true %}{{ coros_src.line() }}{% endif %}
+                {% if gar.nights and not garmin_said.done %}{% set garmin_said.done = true %}{{ data_src.line(gar.derived) }}{% endif %}
+                {% elif s.suggest and not p.moving %}
                 <form class="pf-coach-suggest" method="post" action="{{ base }}/sessions/{{ s.id }}/lighten" hx-post="{{ base }}/sessions/{{ s.id }}/lighten" {{ swap|safe }}>
                     {{ keep() }}<p><a href="/sante">{{ s.suggest }}</a></p>
                     {% if coros and coros.nights and not coros_said.done %}{% set coros_said.done = true %}{{ coros_src.line() }}{% endif %}
-                    {% if gar.nights and not scope.coach and not garmin_said.done %}{% set garmin_said.done = true %}{{ data_src.line(gar.derived) }}{% endif %}
+                    {% if gar.nights and scope.sees_health and not garmin_said.done %}{% set garmin_said.done = true %}{{ data_src.line(gar.derived) }}{% endif %}
                     <button type="submit" id="coach-lighten-{{ s.id }}" class="pf-btn pf-btn-secondary pf-btn-sm">Alléger aujourd’hui</button>
                 </form>
                 {% endif %}
