@@ -1121,6 +1121,60 @@ async def unlink(db: AsyncSession, athlete_id: int, coach_id: int) -> None:
                                                 CoachingLink.coach_id == coach_id))
 
 
+# ── the athlete's heart rate and recovery, shown to one follower (owner, 8 Dec 2026) ──
+# « Je veux voir toute ces données en fait »: the athlete decides, per person following the plan, off by default. The
+# athlete's own health consent (services/health_consent) is a prerequisite: withdrawn, nothing is shown and every
+# switch is cleared (erase_health_data). Removing the follower, or the follower leaving, deletes the link and the
+# choice with it. docs/coaching.md › « Ce que voit la personne qui suit ton plan ».
+
+HEALTH_REFUSED = "Donne d’abord ton accord sur tes données de santé (Réglages)."
+
+
+def health_shared(link: CoachingLink | None, athlete: User) -> bool:
+    """Whether the person on this link sees the athlete's heart rate and recovery: the athlete turned it on for them
+    and the athlete's own health consent still holds — the consent they gave before turning it on (a consent given
+    again since, to a new text, does not bring an older choice back: the switch reads off until turned on again)."""
+    consented = athlete.health_consent_at
+    if link is None or link.health_shared_at is None or consented is None or not health_consent.given(athlete):
+        return False
+    return _utc(link.health_shared_at) >= _utc(consented)
+
+
+def _utc(at: datetime) -> datetime:
+    return at if at.tzinfo else at.replace(tzinfo=timezone.utc)
+
+
+async def set_health_shared(db: AsyncSession, athlete: User, coach_id: int, on: bool, now: datetime) -> CoachingLink:
+    """The athlete's switch for one follower: on records when (the consent's date), off clears it. Only for a person
+    who follows the plan; on needs the athlete's health consent (Invalid otherwise)."""
+    link = await link_of(db, athlete.id, coach_id)
+    if link is None:
+        raise Invalid("Cette personne ne suit plus ton plan.")
+    if on and not health_consent.given(athlete):
+        raise Invalid(HEALTH_REFUSED)
+    if on and not health_shared(link, athlete):
+        link.health_shared_at = now
+    elif not on:
+        link.health_shared_at = None
+    await db.flush()
+    return link
+
+
+async def clear_health_shares(db: AsyncSession, athlete_id: int) -> None:
+    """Every follower's switch off (the athlete withdrew their health consent)."""
+    await db.execute(update(CoachingLink).where(CoachingLink.athlete_id == athlete_id,
+                                                CoachingLink.health_shared_at.is_not(None))
+                     .values(health_shared_at=None))
+
+
+async def followers_of(db: AsyncSession, athlete_id: int) -> list[tuple[User, CoachingLink]]:
+    """The people who follow the plan with their link (its health switch), in the order they came."""
+    return [(u, link) for u, link in (await db.execute(
+        select(User, CoachingLink).join(CoachingLink, CoachingLink.coach_id == User.id)
+        .where(CoachingLink.athlete_id == athlete_id)
+        .order_by(CoachingLink.created_at, CoachingLink.id))).all()]
+
+
 async def coaches_of(db: AsyncSession, athlete_id: int) -> list[User]:
     return list((await db.execute(select(User).join(CoachingLink, CoachingLink.coach_id == User.id)
                                   .where(CoachingLink.athlete_id == athlete_id)

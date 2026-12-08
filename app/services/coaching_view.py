@@ -430,9 +430,10 @@ def moved_line(row, coach: bool = False) -> str | None:
     return rp.fr(text) or text
 
 
-def _form(row, state: co.State, coach: bool) -> dict | None:
+def _form(row, state: co.State, coach: bool, sante: str = "/sante") -> dict | None:
     """What a session the form touched says: lightened on a low morning — to the athlete why, with the way to Santé
-    and where the session went; to a coach only that it was adapted — or moved here from that morning."""
+    (`sante`: a follower the athlete shows their recovery to reads it too, with the way to « Santé de <Prénom> ») and
+    where the session went; to another follower only that it was adapted — or moved here from that morning."""
     if not row.form:
         return None
     today, monday = state.clock.today, cp.monday_of(row.day)
@@ -442,7 +443,7 @@ def _form(row, state: co.State, coach: bool) -> dict | None:
         if coach:
             return {"text": FORM_COACH + then, "href": None, "moved": None}
         to = next((r for r in week if r.form == cp.MOVED and r.day > row.day), None)
-        return {"text": rp.fr(FORM_ATHLETE + then), "href": "/sante",
+        return {"text": rp.fr(FORM_ATHLETE + then), "href": sante,
                 "moved": f"La séance prévue passe à {JOURS_L[to.day.weekday()]}." if to else None}
     if row.form == cp.MOVED:
         origin = next((r for r in reversed(week) if r.form == cp.LIGHTENED and r.day < row.day), None)
@@ -617,6 +618,15 @@ def run_card(state: co.State, card: "runs_.Card") -> dict:
 # never shown: the plan is automatic, nobody needs a coach to have one)
 FOLLOWER = "la personne qui suit ton plan"
 COMMENT = "Commentaire"
+# « Comment ça marche »: what a follower never reads, said while the athlete shows nobody their heart rate and
+# recovery; once they show someone, the true sentence (routers/coaching._tools)
+NEVER_WHY = "La personne qui suit ton plan ne voit jamais pourquoi."
+SHARED_WHY = "Seules les personnes à qui tu montres ton cardio et ta récupération voient pourquoi."
+
+
+def follower_sante(athlete_id: int) -> str:
+    """« Santé de <Prénom> »: the athlete's Santé as a follower they show it to reads it (routers/coaching)."""
+    return f"/coaching/athletes/{athlete_id}/sante"
 
 
 def _target(row, state: co.State, reference: float | None, critical, coach: bool) -> dict | None:
@@ -637,10 +647,14 @@ def _target(row, state: co.State, reference: float | None, critical, coach: bool
 
 
 def _session(row, state: co.State, reference, runs_by_id: dict, coach: bool, names: dict | None = None,
-             critical=None) -> dict:
+             critical=None, health: bool = False) -> dict:
     """`names`: {"athlete": first name, "follower": the first name of the one person who follows the plan, None
     when there are several or none} — a session someone else changed, or a comment, is signed with a first name.
-    `reference`: the athlete's maximum heart rate; `critical`: their critical speed (coaching_pace)."""
+    `reference`: the athlete's maximum heart rate; `critical`: their critical speed (coaching_pace). `health`: a
+    follower the athlete shows their heart rate and recovery to — the form's reason and the low morning's line too
+    (read-only: never an action of the athlete's)."""
+    health = coach and health
+    sees = not coach or health
     today = state.clock.today
     names = names or {}
     follower, athlete = names.get("follower"), names.get("athlete") or "l’athlète"
@@ -662,7 +676,7 @@ def _session(row, state: co.State, reference, runs_by_id: dict, coach: bool, nam
     shown = int(round(did)) if did else row.minutes  # the time run once done, else the time planned
     timed_race = row.kind == cp.RACE and goal_time(state.goal) is not None
     aim = _target(row, state, reference, critical, coach)
-    form = _form(row, state, coach)
+    form = _form(row, state, not sees, sante=follower_sante(state.plan.user_id) if health else "/sante")
     why = why_line(row)
     moved = moved_line(row, coach) if planned else None
     edited = ({"coach": f"Modifiée par {follower or FOLLOWER}", "athlete": "Modifiée par toi"}.get(row.origin)
@@ -707,7 +721,7 @@ def _session(row, state: co.State, reference, runs_by_id: dict, coach: bool, nam
         "why": why,
         # a low morning and a hard session the plan does not change by itself (pinned, or a coach's): the athlete
         # is offered to lighten it — never shown to a coach
-        "suggest": FORM_SUGGEST if (not coach and planned and row.day == today and today in state.low
+        "suggest": FORM_SUGGEST if (sees and planned and row.day == today and today in state.low
                                     and row.kind in co.HARD_KINDS and not row.form) else None,
         # one main action, « C’est fait »; the rest is quiet: « Pas faite » while it is still to do, and the way
         # back from a tick made by hand

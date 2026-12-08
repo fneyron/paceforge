@@ -917,11 +917,13 @@ def item(adj: PlanAdjustment, today: date, zone) -> dict:
 
 
 async def adjustments(db: AsyncSession, user: User, *, day: date | None = None, coach: bool = False,
-                      limit: int = 10) -> list[dict]:
+                      shared: bool = False, limit: int = 10) -> list[dict]:
     """The applied adjustments, newest first: of one day (the session's day now, or the day it left), else of the
     plan (those of sessions still to come, and of the last 7 days). Empty for the person who follows the plan: they
-    see the plan as it is, never a reason (it may speak of recovery) nor the undo; empty while the feature is off."""
-    if coach or not features.plan_ai_for(user):
+    see the plan as it is, never a reason (it may speak of recovery) nor the undo — unless the athlete shows them
+    their heart rate and recovery (`shared`, owner, 8 Dec 2026): then the reasons, still never the undo (the
+    athlete's own route); empty while the feature is off."""
+    if (coach and not shared) or not features.plan_ai_for(user):
         return []
     c = await co.clock(db, user)
     where = [PlanAdjustment.user_id == user.id, PlanAdjustment.undone_at.is_(None)]
@@ -931,4 +933,8 @@ async def adjustments(db: AsyncSession, user: User, *, day: date | None = None, 
         where.append(or_(PlanAdjustment.day >= c.today, PlanAdjustment.created_at >= c.now - timedelta(days=7)))
     rows = (await db.execute(select(PlanAdjustment).where(*where).order_by(
         PlanAdjustment.created_at.desc(), PlanAdjustment.id.desc()).limit(limit))).scalars().all()
-    return [item(a, c.today, c.zone) for a in rows]
+    items = [item(a, c.today, c.zone) for a in rows]
+    if coach:
+        for x in items:
+            x["can_undo"] = False
+    return items

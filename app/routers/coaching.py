@@ -11,7 +11,7 @@ forms post and come back to the page.
 """
 import logging
 from dataclasses import dataclass
-from datetime import date, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from typing import Any
 from urllib.parse import quote, urlsplit
 
@@ -35,6 +35,7 @@ from app.services import coaching_screen as cs_
 from app.services import coaching_slots as cs
 from app.services import coaching_start as cst
 from app.services import coaching_view as cv
+from app.services import health_consent
 from app.services import race_prep as rp
 from app.services.viz import d_short, fr_int, fr_num, hm
 
@@ -61,6 +62,14 @@ class Scope:
     viewer: User  # who is signed in
     athlete: User  # whose plan
     coach: bool  # the viewer follows the athlete (never their own plan)
+    # the athlete showed this follower their heart rate and recovery (services/coaching.health_shared: their switch,
+    # their health consent still given), read at every request; never set on the athlete's own scope
+    health: bool = False
+
+    @property
+    def sees_health(self) -> bool:
+        """The athlete's own page, or a follower the athlete chose to show their heart rate and recovery to."""
+        return not self.coach or self.health
 
     @property
     def base(self) -> str:
@@ -76,11 +85,13 @@ async def own_scope(user: User = Depends(coaching_user)) -> Scope:
 
 
 async def coach_scope(athlete_id: int, user: User = Depends(coaching_user), db: AsyncSession = Depends(get_db)) -> Scope:
-    """Checked at every request: the link exists, the athlete still has Coaching."""
-    athlete = await db.get(User, athlete_id) if await co.link_of(db, athlete_id, user.id) else None
+    """Checked at every request: the link exists, the athlete still has Coaching; and whether the athlete shows this
+    follower their heart rate and recovery (turned off: the next page load already hides it)."""
+    link = await co.link_of(db, athlete_id, user.id)
+    athlete = await db.get(User, athlete_id) if link else None
     if athlete is None or not features.coaching_for(athlete):
         raise HTTPException(status_code=404)
-    return Scope(user, athlete, True)
+    return Scope(user, athlete, True, co.health_shared(link, athlete))
 
 
 def _day(value: str | None) -> date | None:
@@ -125,9 +136,9 @@ async def _critical(db: AsyncSession, athlete: User, c: co.Clock, streams: bool 
 
 async def _targets(db: AsyncSession, scope: Scope, state: co.State) -> dict:
     """What the tickets' « Cible » reads, once per page: the critical speed, and the maximum heart rate for the
-    athlete's own page only — the person who follows a plan never reads a heart rate (docs/coaching.md)."""
+    athlete's own page — and a follower's only when the athlete shows them their heart rate (docs/coaching.md)."""
     return {"critical": await _critical(db, scope.athlete, state.clock),
-            "hr_reference": None if scope.coach else await _hr_reference(db, scope.athlete, state.clock)}
+            "hr_reference": await _hr_reference(db, scope.athlete, state.clock) if scope.sees_health else None}
 
 
 async def _state(db: AsyncSession, scope: Scope) -> co.State:
@@ -146,9 +157,10 @@ async def _names(db: AsyncSession, scope: Scope) -> dict:
 
 
 async def _coros(db: AsyncSession, scope: Scope, state: co.State) -> dict | None:
-    """The COROS contract on the athlete's own page (never a follower's: no health word reaches it): whether Santé's
-    nights come from COROS (the form's line then says where it was read), and which runs of the plan came from it."""
-    if scope.coach:
+    """The COROS contract on the athlete's own page, and on a follower's the athlete shows their heart rate and
+    recovery to (never another follower's: no health word reaches it): whether Santé's nights come from COROS (the
+    form's line then says where it was read), and which runs of the plan came from it."""
+    if not scope.sees_health:
         return None
     from sqlalchemy import select
 
@@ -192,14 +204,17 @@ async def _laps(db: AsyncSession, ids: list[int]) -> dict[int, list]:
 async def _view(db: AsyncSession, scope: Scope, state: co.State, *, d: date | None, w: date | None,
                 m: date | None, vue: str | None, move: int | None = None) -> dict:
     """The calendar (coaching_screen.page) for the day, week and month asked; with the plan adjusted by an AI
-    (services/plan_ai), the day's adjustments — never on a follower's page, nothing while the feature is off."""
+    (services/plan_ai), the day's adjustments — on a follower's page only when the athlete shows them their heart
+    rate and recovery (the reasons, never the undo), nothing while the feature is off."""
     from app.services import plan_ai
 
-    ai = not scope.coach and features.plan_ai_for(scope.athlete)
+    ai = scope.sees_health and features.plan_ai_for(scope.athlete)
     day = cs_.anchors(state, d, w, m)[0]
-    adjustments = await plan_ai.adjustments(db, scope.athlete, day=day, coach=scope.coach) if ai else []
+    adjustments = await plan_ai.adjustments(db, scope.athlete, day=day, coach=scope.coach,
+                                            shared=scope.health) if ai else []
     ids = cs_.run_ids(state, d, w, m)
-    page = cs_.page(state, d=d, w=w, m=m, vue=vue, move=move, coach=scope.coach, **await _targets(db, scope, state),
+    page = cs_.page(state, d=d, w=w, m=m, vue=vue, move=move, coach=scope.coach, health=scope.health,
+                    **await _targets(db, scope, state),
                     names=await _names(db, scope), laps=await _laps(db, ids),
                     base=scope.base, ai=ai, adjustments=adjustments)
     page["garmin"] = await _garmin(db, scope, state, ids, d, w, m)
@@ -211,8 +226,8 @@ async def _garmin(db: AsyncSession, scope: Scope, state: co.State, ids: list[int
     """The Garmin contract (services/garmin_data) on the calendar: the runs its official connector brought, each
     attributed in its day's « Fait » (« Données fournies par Garmin [modèle] »), the week and the month that draw
     one of them (a cell's graph is its laps) saying it once under their title, a multi-entry view's header; the
-    recovery line read from Garmin nights « Calculé à partir de données d’appareils Garmin » (the athlete only: the
-    person who follows the plan never reads a health word). A follower sees the runs' name, time and distance: data
+    recovery line read from Garmin nights « Calculé à partir de données d’appareils Garmin » (the athlete, and a
+    follower the athlete shows their recovery to: the others never read a health word). A follower sees the runs' name, time and distance: data
     shown to a third party, attributed too."""
     from app.services import garmin_data
 
@@ -227,7 +242,7 @@ async def _garmin(db: AsyncSession, scope: Scope, state: co.State, ids: list[int
         found = [src for day in days for src in by_day.get(day, [])]
         return garmin_data.source(header=garmin_data.header_line(s["model"] for s in found)) if found else None
 
-    nights = False if scope.coach else (await garmin_data.uses_garmin(db, scope.athlete.id))["nights"]
+    nights = (await garmin_data.uses_garmin(db, scope.athlete.id))["nights"] if scope.sees_health else False
     return {"runs": runs, "week": header(monday + timedelta(days=i) for i in range(7)),
             "month": header(cs_.month_days(month)), "nights": nights,
             "derived": garmin_data.derived() if nights else None}
@@ -523,13 +538,21 @@ async def _tools(db: AsyncSession, scope: Scope, plan: CoachingPlan, code: str |
     # the plan adjusted by an AI (services/plan_ai): its line in the options and in « Comment ça marche », only while
     # the feature exists for this athlete
     ai = await plan_ai.offer(db, scope.athlete)
-    return {"feed": feed_urls(plan), "coaches": [{"id": u.id, "name": u.firstname or "Quelqu’un"}
-                                                 for u in await co.coaches_of(db, scope.athlete.id)], "code": code,
+    # « Partager mon plan »: each person who follows it, with the athlete's switch « Montrer aussi mon cardio et ma
+    # récupération à <Prénom> » (offered only while the athlete's health consent holds)
+    consent = health_consent.given(scope.athlete)
+    coaches = [{"id": u.id, "name": u.firstname or "Quelqu’un", "first": u.firstname or None,
+                "health": co.health_shared(link, scope.athlete)}
+               for u, link in await co.followers_of(db, scope.athlete.id)]
+    method = tuple(cs_.plan_story(state) if state is not None else ()) + cv.METHOD + (
+        (plan_ai.METHOD_LINE,) if ai is not None else ())
+    if any(x["health"] for x in coaches):  # « ne voit jamais pourquoi » is no longer true for everyone
+        method = tuple(line.replace(cv.NEVER_WHY, cv.SHARED_WHY) for line in method)
+    return {"feed": feed_urls(plan), "coaches": coaches, "health_consent": consent, "code": code,
             "form": offer, "agenda": await _agenda(db, plan, c), "fixed": await _fixed_tool(db, plan, c, runs),
             # « Comment ça marche »: this plan first — its phases with their dates, how its volume evolves and its cap
             # (what the page no longer says under the bars: owner, 6 Dec 2026), then the rules
-            "method": tuple(cs_.plan_story(state) if state is not None else ()) + cv.METHOD
-            + ((plan_ai.METHOD_LINE,) if ai is not None else ()), "ai": ai}
+            "method": method, "ai": ai}
 
 
 def _read_word(row, c: co.Clock) -> str:
@@ -1030,6 +1053,32 @@ async def coaching_revoke(coach_id: int, request: Request, scope: Scope = Depend
     return templates.TemplateResponse(request, "partials/coaching_tools.html", context={
         "tools": await _tools(db, scope, plan, state=await co.sync(db, plan, scope.athlete)), "scope": scope,
         "open": "share"})
+
+
+@router.post("/coaching/coaches/{coach_id}/sante", response_class=HTMLResponse)
+async def coaching_share_health(coach_id: int, request: Request, value: str = Form(default=""),
+                                scope: Scope = Depends(own_scope), db: AsyncSession = Depends(get_db)):
+    """« Montrer aussi mon cardio et ma récupération à <Prénom> » (owner, 8 Dec 2026): the athlete's explicit choice
+    for one person who follows their plan — `on` records its date, anything else turns it off (at once: the
+    follower's next page load no longer shows it). The athlete's own route: a follower has no link of their own to
+    this person's plan as an athlete, so their request finds none (404)."""
+    plan = await co.get_plan(db, scope.athlete.id)
+    if plan is None or await co.link_of(db, scope.athlete.id, coach_id) is None:
+        raise HTTPException(status_code=404)
+    error = None
+    try:
+        await co.set_health_shared(db, scope.athlete, coach_id, value == "on", datetime.now(timezone.utc))
+    except co.Invalid as e:
+        error = str(e)
+    await db.commit()
+    if error is None:
+        logger.info("Coaching: user %d %s their health data to follower %d", scope.athlete.id,
+                    "shows" if value == "on" else "no longer shows", coach_id)
+    if not _htmx(request):
+        return RedirectResponse("/coaching?outil=partage#coach-tool-share", status_code=303)
+    tools = await _tools(db, scope, plan, state=await co.sync(db, plan, scope.athlete))
+    return templates.TemplateResponse(request, "partials/coaching_tools.html", context={
+        "tools": {**tools, "share_error": error}, "scope": scope, "open": "share"})
 
 
 @router.post("/coaching/feed/regenerate", response_class=HTMLResponse)

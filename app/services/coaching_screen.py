@@ -457,11 +457,16 @@ class Ctx:
     """What every cell and the detail read once per page."""
 
     def __init__(self, state: co.State, *, coach: bool, critical, reference, laps: dict, moving=None,
-                 names: dict | None = None, ai: bool = False):
+                 names: dict | None = None, ai: bool = False, health: bool = False):
         self.state, self.coach, self.critical, self.reference, self.laps = state, coach, critical, reference, laps
+        # the athlete's own page, or a follower the athlete shows their heart rate and recovery to (owner, 8 Dec
+        # 2026): the heart rate, the reasons, the recovery's lines, the run's readings — never an action of theirs
+        self.health = coach and health
+        self.sees = not coach or self.health
         # the plan adjusted by an AI exists for this athlete and this is their own page (services/plan_ai): a session
-        # it changed says « ajustée »; never on a follower's page, nothing at all while the feature is off
-        self.ai = ai and not coach
+        # it changed says « ajustée »; on a follower's page only with the athlete's heart rate and recovery shown,
+        # nothing at all while the feature is off
+        self.ai = ai and self.sees
         self.names = names or {}
         self.today = state.clock.today
         self.live = [r for r in state.rows if r.status != co.CANCELLED]
@@ -522,7 +527,7 @@ def _session_item(r, ctx: Ctx, *, full: bool, shown: list[date]) -> dict:
         t = cv.goal_time(ctx.state.goal, ctx.coach)
         item["dur"] = t["label"] if t and status != co.DONE else item["dur"]
     if full and status in (co.PLANNED, co.MISSED):  # the week view's card: the targets visible without opening
-        item["lines"] = plan_lines(r, critical=ctx.critical, reference=None if ctx.coach else ctx.reference,
+        item["lines"] = plan_lines(r, critical=ctx.critical, reference=ctx.reference if ctx.sees else None,
                                    goal=ctx.state.goal)
     if ctx.moving is None and co.movable(r, ctx.today):
         hand = cv.drops(r, shown, ctx.live, ctx.today, ctx.free)
@@ -604,7 +609,7 @@ def week_head(monday: date, ctx: Ctx, done: dict) -> dict:
     race week); two hard days in a row a move made."""
     state = ctx.state
     summary = cv.week_summary(state, monday, done)
-    note = cv.week_note(state, monday, ctx.coach)
+    note = cv.week_note(state, monday, not ctx.sees)
     planned, did = summary["planned"], summary["done"]
     future = monday > cp.monday_of(ctx.today)
     line = (f"{hm(planned)} prévues" if future else f"{hm(did)} faites · {hm(planned)} prévues") if planned else (
@@ -676,9 +681,9 @@ def compare(did: float, planned: float) -> str:
 
 
 def _done_block(run, ctx: Ctx, row=None) -> dict:
-    """« Fait »: the real run — distance, time, average pace, average heart rate (the athlete's page only), climb —,
-    its laps drawn (activity_laps.lap_chart, the activity page's own chart; no heart rate in it on a follower's
-    page), the link to the activity (the athlete's)."""
+    """« Fait »: the real run — distance, time, average pace, average heart rate (the athlete's page, and a follower's
+    the athlete shows it to), climb —, its laps drawn (activity_laps.lap_chart, the activity page's own chart; no
+    heart rate in it on another follower's page), the link to the activity (the athlete's)."""
     facts = []
     if run.km > 0:
         facts.append({"label": "Distance", "value": f"{viz.fr_num(run.km, 1)}{NNBSP}km"})
@@ -687,14 +692,14 @@ def _done_block(run, ctx: Ctx, row=None) -> dict:
                                               else None)
     if p:
         facts.append({"label": "Allure moyenne", "value": p})
-    if run.hr and not ctx.coach:
+    if run.hr and ctx.sees:
         facts.append({"label": "Cardio moyen", "value": f"{int(round(run.hr))}{NNBSP}bpm"})
     if run.dplus >= 1:
         climb = cv.climb_of(row) if row is not None else None
         facts.append({"label": "Dénivelé", "value": viz.dplus(run.dplus) + (f" (visé {viz.dplus(climb)})"
                                                                               if climb else "")})
     laps = ctx.laps.get(run.id)
-    if ctx.coach and isinstance(laps, list):
+    if not ctx.sees and isinstance(laps, list):
         laps = [{k: v for k, v in lap.items() if k != "average_heartrate"} for lap in laps if isinstance(lap, dict)]
     chart = activity_laps.lap_chart(laps, "run") if isinstance(laps, list) and len(laps) >= 2 else None
     if chart is not None:
@@ -706,9 +711,10 @@ def _done_block(run, ctx: Ctx, row=None) -> dict:
 def _detail_session(r, ctx: Ctx, base: str) -> dict:
     state, coach, today = ctx.state, ctx.coach, ctx.today
     run = ctx.runs.get(r.activity_id) if r.activity_id else None
-    info = cv._session(r, state, None if coach else ctx.reference, ctx.runs, coach, ctx.names, ctx.critical)
+    info = cv._session(r, state, ctx.reference if ctx.sees else None, ctx.runs, coach, ctx.names, ctx.critical,
+                       health=ctx.health)
     title = session_name(r)
-    planned = plan_lines(r, critical=ctx.critical, reference=None if coach else ctx.reference, goal=state.goal)
+    planned = plan_lines(r, critical=ctx.critical, reference=ctx.reference if ctx.sees else None, goal=state.goal)
     done = None
     status_line = None
     if r.status == co.DONE:
@@ -727,11 +733,11 @@ def _detail_session(r, ctx: Ctx, base: str) -> dict:
         card = _card_for(state, run)
         if card is not None:
             rc = cv.run_card(state, card)
-            said = reading(state, card) if not coach else []
+            said = reading(state, card) if ctx.sees else []
             changed += said
             if rc["said"]:
                 changed.append(rc["said"])
-            if said:
+            if said and not coach:  # the corrections are the athlete's own
                 if rc["flip"]:
                     fixes.append({"action": "corriger", "label": f"Corriger : {rc['flip'][:1].lower()}{rc['flip'][1:]}",
                                   "run": run.id})
@@ -788,10 +794,10 @@ def detail(day: date, ctx: Ctx, base: str) -> dict:
         fixes = []
         card = _card_for(state, run)
         said = []
-        if card is not None and not ctx.coach:
+        if card is not None and ctx.sees:
             rc = cv.run_card(state, card)
             said = reading(state, card) + ([rc["said"]] if rc["said"] else [])
-            if rc["flip"]:
+            if rc["flip"] and not ctx.coach:
                 fixes.append({"action": "corriger", "label": f"Corriger : {rc['flip'][:1].lower()}{rc['flip'][1:]}",
                               "run": run.id})
         extras.append({**block, "attach": attach, "fixes": fixes, "changed": said})
@@ -852,17 +858,19 @@ def anchors(state: co.State, d: date | None, w: date | None, m: date | None) -> 
 
 
 def page(state: co.State, *, d: date | None = None, w: date | None = None, m: date | None = None,
-         vue: str | None = None, move: int | None = None, coach: bool = False, hr_reference: float | None = None,
+         vue: str | None = None, move: int | None = None, coach: bool = False, health: bool = False,
+         hr_reference: float | None = None,
          critical=None, names: dict | None = None, laps: dict | None = None, base: str = "/coaching",
          ai: bool = False, adjustments: list | None = None) -> dict:
     """Everything the swapped part draws (see the module's docstring). `laps`: {activity id: laps} of the runs of
-    the days shown (one query, coaching_screen.run_ids: no stream is read)."""
+    the days shown (one query, coaching_screen.run_ids: no stream is read). `health`: a follower the athlete shows
+    their heart rate and recovery to (routers/coaching.Scope.health)."""
     today = state.clock.today
     selected, monday, month = anchors(state, d, w, m)
     live = [r for r in state.rows if r.status != co.CANCELLED]
     moving = next((r for r in live if r.id == move and co.movable(r, today)), None) if move else None
     ctx = Ctx(state, coach=coach, critical=critical, reference=hr_reference, laps=laps or {}, moving=moving,
-              names=names, ai=ai)
+              names=names, ai=ai, health=health)
     done = co.done_by_week(state.runs, state.rows)
     week_days = [monday + timedelta(days=i) for i in range(7)]
     week_cells: list[dict] = []
