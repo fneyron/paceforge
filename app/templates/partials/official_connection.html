@@ -35,11 +35,12 @@
         authorised again (routers/official_connectors: the switch is then on). Brand: « Garmin Connect »,
         « montre Garmin ». -#}
     {% if oc.provider == 'garmin' and watch is defined and watch %}
+    {% from "partials/_icons.html" import icon %}
     <div id="garmin-workouts" class="space-y-2">
         {% if watch.allowed %}
         <form method="post" action="/connect/garmin/workouts">
             <button type="submit" name="value" value="{{ 'off' if watch.on else 'on' }}" id="garmin-workouts-switch" class="pf-coach-switch" role="switch" aria-checked="{{ 'true' if watch.on else 'false' }}" aria-describedby="garmin-workouts-said">
-                <span><b>Envoyer mes séances sur ma montre Garmin</b><small id="garmin-workouts-said">Les séances des 14 prochains jours de ton plan, dans ton calendrier Garmin Connect.</small></span>
+                {{ icon("watch", "w-6 h-6", "1.8") }}<span><b>Envoyer mes séances sur ma montre Garmin</b><small id="garmin-workouts-said">Les séances des 14 prochains jours de ton plan, dans ton calendrier Garmin Connect.</small></span>
                 <span class="pf-coach-switch-track" aria-hidden="true"><i></i></span>
             </button>
         </form>
