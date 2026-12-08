@@ -336,3 +336,29 @@ async def test_the_runs_readings_follow_the_switch_never_their_corrections(clien
     on = _main((await _as(client, coach).get(url)).text)
     assert "Le plan l’a comptée comme une séance dure." in on
     assert "/runs/" not in on and "Corriger" not in on and "Pas tous les" not in on
+
+
+def test_the_migration_is_in_the_chain_and_round_trips():
+    from pathlib import Path
+
+    import sqlalchemy as sa
+    from alembic.config import Config
+    from alembic.script import ScriptDirectory
+
+    from tests.test_sleep_need_migrations import _load
+    from tests.test_sleep_need_migrations import _run as run_migration
+
+    root = Path(__file__).resolve().parents[1]
+    mig = _load("d5e6f7a8b9c1_follower_health")
+    cfg = Config(str(root / "alembic.ini"))
+    cfg.set_main_option("script_location", str(root / "alembic"))
+    script = ScriptDirectory.from_config(cfg)
+    assert mig.down_revision == "c4d5e6f7a8b9" and script.get_heads() == [mig.revision]
+    eng = sa.create_engine("sqlite://")
+    with eng.begin() as c:
+        c.execute(sa.text("CREATE TABLE coaching_links (id INTEGER PRIMARY KEY, athlete_id INTEGER, coach_id INTEGER)"))
+        c.execute(sa.text("INSERT INTO coaching_links (athlete_id, coach_id) VALUES (1, 2)"))
+        run_migration(c, mig.upgrade)
+        assert c.execute(sa.text("SELECT health_shared_at FROM coaching_links")).scalar() is None, "existing: off"
+        run_migration(c, mig.downgrade)
+        assert "health_shared_at" not in {x["name"] for x in sa.inspect(c).get_columns("coaching_links")}

@@ -220,6 +220,26 @@ async def test_a_coaching_link_goes_with_either_of_its_two_accounts(committing_s
     assert (await db.get(User, other.id)) is not None
 
 
+async def test_the_heart_rate_shown_to_a_follower_goes_with_either_account(committing_session, committing_client,
+                                                                          fake_coros, fake_official, strava):
+    """The athlete's choice to show a follower their heart rate and recovery (coaching_links.health_shared_at) is the
+    link's: deleting either account takes it."""
+    from datetime import datetime, timezone
+
+    db = committing_session
+    athlete, coach, other = [await _athlete(db, f"{name}-hs@x.fr") for name in ("athlete", "coach", "other")]
+    now = datetime.now(timezone.utc)
+    db.add_all([CoachingLink(athlete_id=athlete.id, coach_id=coach.id, health_shared_at=now),
+                CoachingLink(athlete_id=other.id, coach_id=coach.id, health_shared_at=now)])
+    await db.commit()
+    assert (await _delete(committing_client, athlete)).status_code == 302
+    await db.rollback()
+    assert (await db.execute(select(CoachingLink.athlete_id))).scalars().all() == [other.id]
+    assert (await _delete(committing_client, coach)).status_code == 302
+    await db.rollback()
+    assert (await db.execute(select(func.count()).select_from(CoachingLink))).scalar() == 0
+
+
 def test_every_table_goes_with_the_athlete_by_cascade():
     """What delete_account relies on (one DELETE on users): every table but the shared ones reaches users through
     foreign keys ON DELETE CASCADE, directly or through activities and routes (a SET NULL link is not ownership)."""
