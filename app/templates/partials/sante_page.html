@@ -2,6 +2,9 @@
 {% import "partials/coros_source.html" as coros_src %}
 {% import "partials/data_source.html" as data_src %}
 {% set p = page %}{% set s = p.sleep %}{% set from_coros = p.coros and p.coros.any %}
+{#- `follower`: « Santé de <Prénom> », read by a person the athlete shows it to (routers/coaching): the same page,
+    read-only — no way to connect a source, no link to an activity or to Réglages -#}
+{% set follower = follower if follower is defined else false %}
 {#- the Garmin contract (services/garmin_data): right under the page's heading, above the rings (title level), then
     under the heading of each panel it feeds (its nights, its sessions, its weigh-ins); « Calculé à partir de données
     d’appareils Garmin » under a derived value (an index, the load, the FC en footing) -#}
@@ -20,7 +23,7 @@
 {% set has_sleep_detail = s and s.state not in ("never", "old") %}
 {% set has_curves = has_sleep_detail or p.vfc or p.fc or p.respiration %}
 
-{% if p.connect %}<p class="pf-state-links"><a class="pf-native-only" data-phone-connect href="paceforge://devices"><span>Connecter <span data-phone-health>Apple Santé</span> ›</span></a><span class="pf-browser-only"><a href="/settings#coros">Connecter COROS ›</a>{% if garmin_offered is defined and garmin_offered(user) %} <a href="/settings#official-garmin">Connecter Garmin Connect ›</a>{% endif %}</span></p>{% endif %}
+{% if p.connect and not follower %}<p class="pf-state-links"><a class="pf-native-only" data-phone-connect href="paceforge://devices"><span>Connecter <span data-phone-health>Apple Santé</span> ›</span></a><span class="pf-browser-only"><a href="/settings#coros">Connecter COROS ›</a>{% if garmin_offered is defined and garmin_offered(user) %} <a href="/settings#official-garmin">Connecter Garmin Connect ›</a>{% endif %}</span></p>{% endif %}
 
 <div class="pf-health-panels">
 {# The curves stacked on the same days, under the rings (owner, 2026-10-17): a day touched on one is read on all #}
@@ -137,7 +140,7 @@
     <header class="pf-health-panel-heading"><h2 id="h-activites-recentes" class="pf-health-panel-title">Activités des 7 derniers jours</h2></header>
     <div class="pf-panel-body">
     {{ garmin_for(g, "sessions") }}
-        <ul class="pf-recent-activities">{% for a in p.recent_activities %}<li><a href="/activity/{{ a.id }}"><span><b>{{ a.name }}</b><small>{{ a.date }}</small></span><span>{{ a.duration }}{% if a.distance %}<small>{{ a.distance }}</small>{% endif %}</span></a></li>{% else %}<li class="pf-viz-cap">Aucune activité enregistrée.</li>{% endfor %}</ul>
+        <ul class="pf-recent-activities">{% for a in p.recent_activities %}<li>{% if follower %}<span class="pf-recent-row">{% else %}<a href="/activity/{{ a.id }}">{% endif %}<span><b>{{ a.name }}</b><small>{{ a.date }}</small></span><span>{{ a.duration }}{% if a.distance %}<small>{{ a.distance }}</small>{% endif %}</span>{% if follower %}</span>{% else %}</a>{% endif %}</li>{% else %}<li class="pf-viz-cap">Aucune activité enregistrée.</li>{% endfor %}</ul>
     </div>
 </section>
 {% include "partials/heart_rate_zones.html" %}

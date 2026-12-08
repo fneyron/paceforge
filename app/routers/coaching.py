@@ -1149,6 +1149,34 @@ async def coaching_athlete_page(request: Request, d: str | None = None, w: str |
     return await _page(request, db, scope, jour or d, w, v, m=m, vue=vue)
 
 
+@router.get("/coaching/athletes/{athlete_id}/sante", response_class=HTMLResponse)
+async def coaching_athlete_health(request: Request, scope: Scope = Depends(coach_scope),
+                                  db: AsyncSession = Depends(get_db)):
+    """« Santé de <Prénom> » (owner, 8 Dec 2026): the athlete's Santé as they see it — the three dials, the curves,
+    the sleep, the recovery, the load, the heart-rate zones —, read-only, for a person the athlete chose to show it
+    to (their switch on, their health consent still given: checked at every request, 404 otherwise, as for anyone
+    who does not follow the plan). Never the weight nor the body composition (Santé's « Tendances »), never a link
+    to an activity (its map, its start), to Réglages or to a source; nothing to export. The providers' attributions
+    and « pas un avis médical » as on the athlete's own page (services/coros_data, services/garmin_data)."""
+    from app.routers.sante import templates as sante_templates
+    from app.services import sante_explain
+    from app.services.sante import health_page
+
+    if not scope.health:
+        raise HTTPException(status_code=404)
+    try:
+        page = await health_page(db, scope.athlete.id)
+    except Exception:  # shown as an error, never as « nothing shared »
+        logger.exception("Coaching: the follower's Santé failed for user %d", scope.athlete.id)
+        page = None
+    if page is not None and page.get("has_data"):
+        page["trends"] = []  # the weight and the body composition: never shown to a follower
+        page["explanations"] = sante_explain.build(page)
+    return sante_templates.TemplateResponse(request, "sante_follower.html", context={
+        "user": scope.viewer, "scope": scope, "page": page, "follower": True,
+        "athlete_name": scope.athlete.firstname or "la personne"})
+
+
 # ── the calendar's taps: the athlete's (/coaching/…) and the coach's (/coaching/athletes/<id>/…) ──
 
 def _session_routes(prefix: str, scope_of) -> APIRouter:

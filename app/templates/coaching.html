@@ -20,6 +20,10 @@
         <h1 class="pf-h1">{{ athlete_name if scope.coach else "Coaching" }}</h1>
         {% if not scope.coach %}<a class="pf-coach-optbtn" id="coach-options-btn" href="/coaching?outil=options#coach-options" aria-controls="coach-options" aria-haspopup="dialog">{{ icon("sliders", "w-5 h-5", "1.9") }}<span>Options</span></a>{% endif %}
     </div>
+    {#- the follower: the way to « Santé de <Prénom> » when the athlete shows it to them (owner, 8 Dec 2026); else one
+        quiet line — no button that asks, nothing that insists (the athlete's choice, made on their side) -#}
+    {% if scope.coach and scope.health %}<a class="pf-coach-health" id="coach-health-link" href="{{ scope.base }}/sante">{{ icon("heart", "w-5 h-5", "1.9") }}<span>Santé de {{ scope.athlete.firstname or "la personne" }}</span>{{ icon("chev-r", "pf-chev") }}</a>
+    {% elif scope.coach %}<p class="pf-coach-private">{{ scope.athlete.firstname or "Cette personne" }} ne partage pas son cardio ni sa récupération.</p>{% endif %}
 
     {% include "partials/coaching_main.html" %}
 
