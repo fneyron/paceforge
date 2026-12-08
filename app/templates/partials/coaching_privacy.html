@@ -22,14 +22,22 @@
 <tr>
     <th scope="row">Coaching (bêta) · ta forme</th>
     <td data-label="Données">Seulement si tu actives «&nbsp;Adapter mes séances à ma forme&nbsp;»&nbsp;: la date d’activation, les matins où ton indice de récupération de Santé (VFC, sommeil, FC de repos) est bas — leur date, jamais l’indice ni une mesure —, et les séances allégées ces matins-là</td>
-    <td data-label="Base légale">Consentement explicite, donné à part dans Coaching (données de santé). Jamais partagé&nbsp;: la personne avec qui tu partages ton plan voit qu’une séance a été adaptée, jamais pourquoi.</td>
+    <td data-label="Base légale">Consentement explicite, donné à part dans Coaching (données de santé). Ce que voit la personne avec qui tu partages ton plan&nbsp;: qu’une séance a été adaptée&nbsp;; pourquoi, seulement si tu lui montres ton cardio et ta récupération (ci-dessous).</td>
     <td data-label="Durée">Jusqu’à la désactivation de l’option, le retrait de ton accord sur les données de santé, l’arrêt du coaching ou la suppression du compte</td>
+</tr>
+{#- owner, 8 Dec 2026 (« Je veux voir toute ces données en fait »): the athlete's choice, per person following the plan,
+    to show them the heart rate and the recovery (routers/coaching.coaching_share_health) -#}
+<tr>
+    <th scope="row">Coaching (bêta) · ton cardio et ta récupération montrés</th>
+    <td data-label="Données">Seulement si tu actives, pour une personne qui suit ton plan, «&nbsp;Montrer aussi mon cardio et ma récupération à …&nbsp;» dans «&nbsp;Partager mon plan&nbsp;»&nbsp;: la date où tu l’as activé. Cette personne voit alors, sans pouvoir les modifier ni les télécharger, ton cardio (cibles, moyenne, par tour), ta récupération, la raison des ajustements de ton plan et ta page Santé (sommeil, VFC, FC de repos). Jamais ton agenda, le lieu de tes sorties, ton poids, ta composition corporelle ni ton e-mail.</td>
+    <td data-label="Base légale">Consentement explicite, donné à part pour chaque personne, et seulement avec ton accord sur les données de santé. Tu l’arrêtes à tout moment en touchant le même interrupteur.</td>
+    <td data-label="Durée">Jusqu’à ce que tu l’arrêtes, que tu retires l’accès de cette personne ou qu’elle arrête de suivre ton plan, le retrait de ton accord sur les données de santé, l’arrêt du coaching ou la suppression du compte</td>
 </tr>
 {% if plan_ai_active is defined and plan_ai_active() %}
 <tr>
     <th scope="row">Coaching (bêta) · ajustement par une IA</th>
     <td data-label="Données">Seulement si tu actives «&nbsp;Ajustement automatique du plan par une IA&nbsp;» (Réglages)&nbsp;: la date d’activation, chaque ajustement (la séance avant et après, sa raison, sa date), et pour chaque appel à Anthropic sa date, ce qui l’a déclenché, les jetons facturés, une empreinte de ce qui a été envoyé et la réponse reçue. Ce qui est envoyé à Anthropic&nbsp;: voir <a href="#ia">IA</a></td>
-    <td data-label="Base légale">Consentement explicite, donné à part dans Réglages. Jamais partagé&nbsp;: la personne qui suit ton plan voit ton plan, jamais la raison d’un ajustement.</td>
+    <td data-label="Base légale">Consentement explicite, donné à part dans Réglages. La personne qui suit ton plan voit ton plan&nbsp;; la raison d’un ajustement, seulement si tu lui montres ton cardio et ta récupération.</td>
     <td data-label="Durée">La réponse reçue, jusqu’à la désactivation de l’option ou l’arrêt du coaching&nbsp;; les ajustements, jusqu’à l’arrêt du coaching&nbsp;; les appels (date, jetons), jusqu’à la suppression du compte</td>
 </tr>
 {% endif %}

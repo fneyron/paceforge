@@ -362,3 +362,12 @@ def test_the_migration_is_in_the_chain_and_round_trips():
         assert c.execute(sa.text("SELECT health_shared_at FROM coaching_links")).scalar() is None, "existing: off"
         run_migration(c, mig.downgrade)
         assert "health_shared_at" not in {x["name"] for x in sa.inspect(c).get_columns("coaching_links")}
+
+
+async def test_the_privacy_policy_says_what_may_be_shown_and_how_to_stop(client):
+    page = (await client.get("/privacy")).text
+    row = page.split("Coaching (bêta) · ton cardio et ta récupération montrés")[1].split("</tr>")[0]
+    assert "Montrer aussi mon cardio et ma récupération à …" in row and "ta page Santé (sommeil, VFC, FC de repos)" in row
+    assert "Tu l’arrêtes à tout moment en touchant le même interrupteur." in row
+    assert "Jamais ton agenda, le lieu de tes sorties, ton poids" in row
+    assert "jamais la raison d’un ajustement" not in page and "jamais pourquoi" not in page, "no longer true for all"
