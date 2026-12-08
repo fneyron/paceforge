@@ -607,8 +607,11 @@ async def _page(request: Request, db: AsyncSession, scope: Scope, d: str | None,
     state = await _state(db, scope)
     await db.commit()
     p = await _view(db, scope, state, d=_day(d), w=_day(w), m=_month(m), vue=_vue(vue))
+    # the plans this person follows, one touch away at the top of Coaching (owner, 8 Dec 2026: « Pourquoi je vois pas
+    # son plan ? » — the list was only behind Options › « Suivre un plan »); nothing for who follows nobody
+    followed = [{"id": u.id, "name": u.firstname or "Athlète"} for u in await co.athletes_of(db, scope.viewer.id)]
     return templates.TemplateResponse(request, "coaching.html", context={
-        "user": scope.viewer, "scope": scope, "p": p,
+        "user": scope.viewer, "scope": scope, "p": p, "followed": followed,
         "athlete_name": scope.athlete.firstname or "Athlète", "error": None, "open": tool,
         "agenda_error": tool_error if tool == "agenda" else None, "agenda_note": tool_note,
         "fixed_error": tool_error if tool == "fixed" else None,
