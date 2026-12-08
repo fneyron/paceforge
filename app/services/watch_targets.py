@@ -252,9 +252,11 @@ async def run_target(db: AsyncSession, user_id: int, provider: str, now: datetim
         want, rows, today = (await wanted(db, user, spec, now)) if on else ({}, {}, (now or datetime.now(
             timezone.utc)).date())
         return await _apply(db, conn, spec, records, want, rows, today)
+    except BaseException:
+        await db.rollback()
+        raise
     finally:
         try:
-            await db.rollback()
             await release(db, conn_id)
         except Exception:
             logger.exception("Watch targets: the claim of connection %d not released", conn_id)
@@ -279,21 +281,28 @@ async def _apply(db, conn, spec, records: list[WatchWorkout], want: dict, rows: 
                 await db.delete(w)
                 await db.commit()
             for sid, (row, payload, digest, source) in sorted(want.items(), key=lambda x: (x[1][0].day, x[0])):
-                w = have.get(sid)
+                found = have.get(sid)
                 now = datetime.now(timezone.utc)
-                if w is None:
+                if found is None:
                     wid = await api.create(payload)
                     w = WatchWorkout(user_id=conn.user_id, provider=conn.provider, session_id=sid, day=row.day,
                                      workout_id=wid, schedule_id=None, payload_hash=digest, source_hash=source,
                                      updated_at=now)
                     db.add(w)
                     await db.commit()  # the workout exists at Garmin: never made twice
-                elif w.payload_hash != digest:
-                    try:
-                        await api.update(w.workout_id, payload)
-                    except spec.Gone:  # deleted at Garmin meanwhile: made again
-                        w.workout_id, w.schedule_id = await api.create(payload), None
-                    w.payload_hash = digest
+                else:
+                    w = found
+                    if w.payload_hash != digest:
+                        try:
+                            await api.update(w.workout_id, payload)
+                        except spec.Gone:  # deleted at Garmin meanwhile: made again, its old date let go
+                            if w.schedule_id is not None:
+                                try:
+                                    await api.unschedule(w.schedule_id)
+                                except spec.Gone:
+                                    pass
+                            w.workout_id, w.schedule_id = await api.create(payload), None
+                        w.payload_hash = digest
                 if w.schedule_id is None:
                     w.schedule_id, w.day = await api.schedule(w.workout_id, row.day), row.day
                 elif w.day != row.day:
@@ -407,5 +416,5 @@ async def on_watch(db: AsyncSession, user_id: int, rows) -> set[int]:
     found = (await db.execute(select(WatchWorkout).where(
         WatchWorkout.user_id == user_id, WatchWorkout.session_id.in_(sorted(by_id)),
         WatchWorkout.schedule_id.is_not(None)))).scalars().all() if by_id else []
-    return {w.session_id for w in found if w.session_id in by_id and by_id[w.session_id].day == w.day
-            and w.source_hash == source_hash(by_id[w.session_id])}
+    return {w.session_id for w in found if w.session_id is not None and w.session_id in by_id
+            and by_id[w.session_id].day == w.day and w.source_hash == source_hash(by_id[w.session_id])}

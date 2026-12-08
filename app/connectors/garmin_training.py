@@ -166,8 +166,10 @@ def steps(row, *, reference: float | None, critical=None, goal=None, pace_on: bo
         said = cs_.FIXED_LINE + "." + (f" {structure['note']}" if structure.get("note") else "")
         return [_step(nxt(), "ACTIVE", said, row.minutes * 60)]
     cible = structure.get("cible") or {}
-    aim_pace = tuple(float(x) for x in cible["pace"]) if len(cible.get("pace") or ()) == 2 else None
-    aim_hr = tuple(int(x) for x in cible["hr"]) if len(cible.get("hr") or ()) == 2 else None
+    aim_pace: tuple[float, float] | None = (float(cible["pace"][0]), float(cible["pace"][1])) if len(
+        cible.get("pace") or ()) == 2 else None
+    aim_hr: tuple[int, int] | None = (int(cible["hr"][0]), int(cible["hr"][1])) if len(
+        cible.get("hr") or ()) == 2 else None
     climb = cv.climb_of(row)
     blocs = any(s.get("t") == "bloc" for s in structure.get("steps") or [])
     out: list[dict] = []
