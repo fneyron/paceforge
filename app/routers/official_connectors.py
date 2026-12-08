@@ -85,7 +85,9 @@ async def connect(provider: str, request: Request, next: str | None = None, user
     state = base.new_state()
     request.session[_pending_key(provider)] = {
         "state": base.seal(state), "verifier": base.seal(verifier) if verifier else None,
-        "next": _next(provider, next)}
+        "next": _next(provider, next),
+        # « Autoriser l’envoi des séances » (Réglages): the same link authorised again, the switch on once granted
+        "workouts": next == "workouts" and _watch_offered(provider)}
     return RedirectResponse(spec.authorize_url(state, challenge), status_code=302)
 
 
@@ -129,10 +131,52 @@ async def callback(provider: str, request: Request, code: str | None = None, sta
     except base.AlreadyLinkedError as e:
         return _back(request, provider, target, error=str(e))
     await base.replace_legacy(db, user.id, provider)
+    said = spec.CONNECTED
+    if pending.get("workouts") and _watch_offered(provider):
+        from app.services import watch_targets
+
+        if await watch_targets.set_on(db, user, True, provider):
+            said = WORKOUTS_ON
+            watch_targets.queue(user.id)
+        else:
+            said = WORKOUTS_REFUSED
     await db.commit()  # the worker reads the link from its own session
     if spec.BACKFILL:  # Garmin pushes what is new only (no history on this program)
         _queue_backfill(provider, conn.id)
-    return _back(request, provider, target, ok=spec.CONNECTED)
+    return _back(request, provider, target, ok=said)
+
+
+WORKOUTS_ON = "Envoi des séances autorisé : tes prochaines séances arrivent sur ta montre Garmin."
+WORKOUTS_REFUSED = ("Garmin Connect n’autorise toujours pas l’envoi des séances : coche-le sur la page de Garmin "
+                    "Connect.")
+WORKOUTS_SWITCHED = {True: "Tes prochaines séances arrivent sur ta montre Garmin.",
+                     False: "Tes séances ne sont plus envoyées sur ta montre Garmin."}
+
+
+def _watch_offered(provider: str) -> bool:
+    from app.services import watch_targets
+
+    return provider in watch_targets.TARGETS and watch_targets.enabled(provider)
+
+
+@router.post("/connect/{provider}/workouts")
+async def workouts_switch(provider: str, request: Request, value: str = Form(""),
+                          user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    """« Envoyer mes séances sur ma montre Garmin » (Réglages): on or off, remembered on the link; the task queued
+    (on: the next 14 days sent; off: what was sent goes). 404 while the target is off."""
+    from app import features
+    from app.services import watch_targets
+
+    _known(provider)
+    if not _watch_offered(provider) or not features.coaching_for(user):
+        raise HTTPException(status_code=404)
+    on = value == "on"
+    if await watch_targets.set_on(db, user, on, provider):
+        await db.commit()
+        watch_targets.queue(user.id, countdown=5)
+        logger.info("User %d turned the sessions to the %s watch %s", user.id, provider, "on" if on else "off")
+        return _back(request, provider, _settings_anchor(provider), ok=WORKOUTS_SWITCHED[on])
+    return _back(request, provider, _settings_anchor(provider), error=WORKOUTS_REFUSED)
 
 
 def _queue_backfill(provider: str, conn_id: int) -> None:

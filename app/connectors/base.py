@@ -379,6 +379,9 @@ async def disconnect(db: AsyncSession, conn: OfficialConnection, *, tell_provide
     """Tell the provider (best effort: an expired access token is refreshed for it, not stored, the row goes), then
     forget the link. Data already received stays."""
     spec = module(conn.provider)
+    from app.services import watch_targets  # the sessions sent to the watch: deleted while the token works
+
+    await watch_targets.let_go(db, conn, tell_provider)
     if tell_provider and conn.status == ACTIVE:
         try:
             async with http_client(timeout=10) as client:

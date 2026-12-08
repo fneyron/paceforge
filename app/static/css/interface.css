@@ -2199,6 +2199,7 @@ html[data-coach-vue="mois"] .pf-cal-page:not([data-vue]) :is(.pf-cal-week-view, 
 .pf-cal-plan-t td:last-child { color: rgb(var(--pf-gray-700)); font-variant-numeric: tabular-nums; }
 .pf-cal-total { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 6px 0 0; font-size: 0.875rem; font-weight: 650; color: rgb(var(--pf-ink)); font-variant-numeric: tabular-nums; }
 .pf-cal-slot { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 8px 0 0; font-size: 0.875rem; color: rgb(var(--pf-gray-700)); }
+.pf-cal-watch { margin: 6px 0 0; font-size: 0.8125rem; color: rgb(var(--pf-gray-600)); }  /* « Sur ta montre Garmin » (services/watch_targets) */
 .pf-cal-linkbtn { min-height: 44px; padding: 0 4px; border: 0; background: none; font: inherit; font-weight: 600; color: rgb(var(--pf-accent-strong)); text-decoration: underline; cursor: pointer; }
 .dark .pf-cal-linkbtn { color: rgb(var(--pf-accent)); }
 .pf-cal-change, .pf-cal-compare { margin: 8px 0 0; font-size: 0.90625rem; line-height: 1.4; color: rgb(var(--pf-ink)); }

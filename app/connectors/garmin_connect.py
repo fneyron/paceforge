@@ -28,7 +28,8 @@ known publicly; tests/official_connector_fixtures.py holds samples in that shape
   lastNightAvg nor its status).
 - bodyComps: weigh-ins (weight, body fat), dated.
 - deregistrations, userPermissionsChange: the link forgotten (unless Garmin still confirms it: a late notification of
-  an older grant), the permissions kept.
+  an older grant), the permissions kept (WORKOUT_IMPORT granted to an athlete whose switch is on: the plan's sessions
+  sent at once, app/services/watch_targets).
 Received and NOT stored: epochs, stress details (and their Body Battery), user metrics (VO2 max, fitness age), pulse
 ox, all-day respiration, health snapshots, skin temperature, blood pressure, Move IQ, activity files (the details
 give the laps), menstrual cycle data: either a brand score or nothing PaceForge reads (and not in the consent's list).
@@ -88,6 +89,11 @@ API_PATHS = {
 # what the athlete grants on Garmin's consent page (the specification's example list); the two PaceForge reads
 ACTIVITY_EXPORT, HEALTH_EXPORT = "ACTIVITY_EXPORT", "HEALTH_EXPORT"
 PERMISSION_LABELS = {ACTIVITY_EXPORT: "activités", HEALTH_EXPORT: "données de santé"}
+# what PaceForge may write (the Training API: the plan's sessions to the athlete's Garmin Connect calendar,
+# app/services/watch_targets), asked only of an athlete who wants it: never said « missing » to the others — every
+# link made before 8 Dec 2026 lacks it; Réglages' Garmin block says it in its own sentence where the switch would be
+WORKOUT_IMPORT = "WORKOUT_IMPORT"
+WRITE_PERMISSIONS = {WORKOUT_IMPORT: "envoi des séances"}
 
 ACTIVITY_TYPES = ("activities", "manuallyUpdatedActivities")
 DETAIL_TYPES = ("activityDetails",)
@@ -178,11 +184,17 @@ async def deregister(client: httpx.AsyncClient, conn, token: str) -> None:
 
 
 def missing_permissions(scopes: str | None) -> list[str]:
-    """What the athlete did not grant of what PaceForge reads (nothing said while the permissions are unknown)."""
+    """What the athlete did not grant of what PaceForge reads (nothing said while the permissions are unknown). The
+    write permission (WORKOUT_IMPORT) is never among them: `can_send` says it, for the athlete who wants it."""
     if scopes is None:
         return []
     granted = set(scopes.split())
     return [label for perm, label in PERMISSION_LABELS.items() if perm not in granted]
+
+
+def can_send(scopes: str | None) -> bool:
+    """The link lets PaceForge send the plan's sessions (WORKOUT_IMPORT granted)."""
+    return WORKOUT_IMPORT in set((scopes or "").split())
 
 
 def client_header_ok(value: str | None) -> bool:
@@ -654,7 +666,7 @@ async def process(db, summary_type: str, entries: list[dict]) -> list[dict]:
     conns = {c.id: c for c in (await db.execute(select(OfficialConnection).where(
         OfficialConnection.id.in_(ids), OfficialConnection.provider == PROVIDER,
         OfficialConnection.status == base.ACTIVE))).scalars()} if ids else {}
-    waiting, gone = [], set()
+    waiting, gone, resend = [], set(), set()
     now = datetime.now(timezone.utc)
     for entry in entries:
         conn, item = conns.get(entry.get("conn")), entry.get("item")
@@ -686,7 +698,10 @@ async def process(db, summary_type: str, entries: list[dict]) -> list[dict]:
         elif summary_type == "userPermissionsChange":
             perms = parse_permissions(item.get("permissions"))
             if perms is not None:
+                before = can_send(conn.scopes)
                 conn.scopes = " ".join(perms)
+                if can_send(conn.scopes) != before and conn.workouts_on_at is not None:
+                    resend.add(conn.user_id)  # granted: sent now; withdrawn: nothing more is tried
         elif summary_type == "deregistrations":
             if not await still_granted(db, conn):
                 logger.info("Garmin deregistered the official link of user %d", conn.user_id)
@@ -696,6 +711,11 @@ async def process(db, summary_type: str, entries: list[dict]) -> list[dict]:
             logger.info("Garmin deregistration of user %d ignored: the current grant is confirmed", conn.user_id)
         conn.last_push_at = now
     await db.commit()
+    if resend:  # the plan's sessions on the watch (services/watch_targets)
+        from app.services import watch_targets
+
+        for user_id in sorted(resend):
+            watch_targets.queue(user_id)
     return waiting
 
 
