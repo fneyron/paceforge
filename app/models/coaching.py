@@ -142,6 +142,10 @@ class CoachingLink(Base):
     coach_id: Mapped[int] = mapped_column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False,
                                           index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    # the athlete showed this person their heart rate and recovery (« Montrer aussi mon cardio et ma récupération à
+    # <Prénom> », owner, 8 Dec 2026): when; None (the default, every link made before) is off. Read only while the
+    # athlete's own health consent holds (services/coaching.health_shared); withdrawing it clears it
+    health_shared_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
 class CoachingInvite(Base):
