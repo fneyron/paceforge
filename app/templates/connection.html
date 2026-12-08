@@ -3,9 +3,7 @@
 {% block head %}<style>.pf-nav,.pf-tabbar{display:none!important}.pf-connection{max-width:540px;margin:0 auto}.pf-connection details{margin-top:20px}.pf-connection summary{cursor:pointer;font-weight:600}.pf-connection .pf-btn{min-height:44px}</style>{% endblock %}
 {% block content %}
 <div class="pf-connection space-y-5">
-    <div><h1 class="pf-h1">{{ name }}</h1>
-        {% if not closed %}<p class="pf-sub">{% if provider == 'coros' %}Retrouve les activités et données de santé de ton compte COROS.{% elif provider == 'garmin' %}Retrouve les mesures et activités de Garmin Connect.{% else %}Retrouve les activités partagées sur ton compte Strava.{% endif %}</p>{% endif %}
-    </div>
+    <div><h1 class="pf-h1">{{ name }}</h1></div>
     {% if closed %}
     {#- the former Garmin login, closed on 4 Dec. 2026 (the phone app opens this page): one sentence, no form -#}
     <p class="pf-section text-sm text-gray-600" role="status">{{ closed }}</p>
