@@ -269,7 +269,6 @@ def build_pacing_guide(
             "hr_cap_climb": hr_cap_climb, "hr_cap_flat": hr_cap_flat,
             "hr_release_descent": hr_release_descent, "walk_grade": walk_grade,
         },
-        "hr_decay": HR_DECAY,
         "total_km": total_km,
         "n_climb_km": sum(1 for r in rows if r["cls"] in ("climb", "stairs")),
         "n_stairs_km": sum(1 for r in rows if r["cls"] == "stairs"),

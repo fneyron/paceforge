@@ -288,7 +288,7 @@ async def test_not_the_right_activity_sets_it_aside_and_looks_again(as_user: Asy
     assert (await db_session.get(Route, route_id)).params_json["result_excluded"] == [big.id]
     # not that one either: honest « not found », both set aside
     r = await as_user.post(f"/api/simulator/routes/{route_id}/result/clear")
-    assert "Aucune activité trouvée le ven. 2 oct. 2026 autour de 30 km (2 activités écartées). La synchro est automatique : réessaie un peu plus tard." in r.text
+    assert "Aucune activité trouvée le ven. 2 oct. 2026 autour de 30 km (2 activités écartées). Réessaie un peu plus tard." in r.text
     assert "D'après" not in r.text and "db-activity" not in r.text and "Strava" not in r.text
     assert sorted((await db_session.get(Route, route_id)).params_json["result_excluded"]) == sorted([big.id, small.id])
     assert "2 activités écartées" in (await as_user.get(f"/api/simulator/routes/{route_id}/result")).text
@@ -347,7 +347,7 @@ async def test_unlinked_states_no_date_and_race_ahead(as_user: AsyncClient, db_s
     assert "Le débrief arrive après la course." in r.text and "D'après" not in r.text and "<button" not in r.text
     # no activity that day: the honest line, with the day in words and the course's distance
     r = await as_user.get(f"/api/simulator/routes/{await _saved(as_user, race_date='2026-09-20')}/result")
-    assert "Aucune activité trouvée le dim. 20 sept. 2026 autour de 30 km. La synchro est automatique : réessaie un peu plus tard." in r.text
+    assert "Aucune activité trouvée le dim. 20 sept. 2026 autour de 30 km. Réessaie un peu plus tard." in r.text
     assert "écartée" not in r.text and "Strava" not in r.text
 
 
