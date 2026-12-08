@@ -279,6 +279,10 @@ issues de garmin je mettrais à jour ensuite en prévenant garmin ». Ce que fai
   other contractor, technology vendor, analytics, machine-learning or AI provider processes, analyzes or stores Garmin
   device-sourced data » n’est plus vrai dès que le réglage est actif (Anthropic, pour les athlètes qui ont activé
   l’ajustement). Le propriétaire a dit qu’il le ferait (6 déc. 2026). Rien n’a été envoyé par le code.
+  **Fait par le propriétaire, de son côté, le 8 déc. 2026** (« N'envoie rien pour garmin j'ai fait de mon côté ») :
+  `PLAN_AI_GARMIN_DATA` est à vrai en production depuis ce jour. Rien n’a été envoyé à Garmin depuis cette session
+  à ce sujet ; les deux brouillons préparés dans sa boîte (préavis de l’art. 6.6, mise à jour sur l’IA) n’ont pas été
+  envoyés par elle.
 - **Art. 6.6** : un nouveau format d’affichage de données Garmin demande 30 jours de préavis écrit à Garmin, avec
   maquettes. Les écrans ci-dessus n’ont jamais montré de données Garmin officielles : à notre lecture, **le préavis
   est à envoyer avant l’ouverture**, avec les captures du dossier de preuves (Activités, une activité, Santé, un jour
