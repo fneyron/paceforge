@@ -26,7 +26,7 @@ SWITCH_LABEL = "Montrer aussi mon cardio et ma récupération à Florent"
 SWITCH_SAID = "Florent verra aussi ton cardio, ta récupération, ta page Santé et la raison des ajustements. Tu peux l’arrêter à tout moment."
 LEAD = ("La personne à qui tu donnes le code voit ton plan et peut l’ajuster. Tes données de santé&nbsp;: seulement si "
         "tu le décides, pour chaque personne.")
-QUIET = "Stella ne partage pas son cardio ni sa récupération."
+QUIET = "ne partage pas"  # the line the owner had removed (8 Dec 2026): never on any screen
 # distinctive values seeded for the athlete: none may reach a follower while the switch is off
 RUN_HR, LAP_HR, MAX_HR, WEIGHT = 163, 171, 197, 61.7
 HEALTH_WORDS = ("bpm", "Cardio moyen", "récupération basse", "Récupération basse", "allégée", "VFC", "FC de repos",
@@ -96,9 +96,9 @@ async def test_off_by_default_no_health_value_reaches_any_follower_page(client, 
     pages = await _follower_pages(client, athlete, coach, wed, tue)
     for html in pages:
         _no_health(html)
-    assert QUIET in pages[0], "one quiet line"
     head = pages[0].split('id="coach-main"')[0]
-    assert "coach-health-link" not in head and "<button" not in head.split(QUIET)[1], "nothing that asks"
+    assert QUIET not in pages[0], "no line saying what is not shared: the reader can do nothing with it"
+    assert "coach-health-link" not in head and "<button" not in head.split("</h1>")[1], "nothing that asks"
     assert (await client.get(f"/coaching/athletes/{athlete.id}/sante")).status_code == 404
 
 
