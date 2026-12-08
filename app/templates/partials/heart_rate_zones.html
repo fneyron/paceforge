@@ -19,7 +19,6 @@
     </ol>
     {% if z.estimated %}
     <p class="pf-viz-cap">Repère observé · {{ z.reference }} bpm · {{ z.evidence|length }} sorties concordantes.</p>
-    <p class="pf-sante-note">Repères provisoires : le capteur peut se tromper et ta FC maximale réelle peut être plus haute.</p>
     {% else %}
     <p class="pf-viz-cap">FC maximale renseignée · {{ z.reference }} bpm.{% if not follower %} <a class="pf-link" href="/settings#max-heart-rate">Modifier ›</a>{% endif %}</p>
     {% endif %}
