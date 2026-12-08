@@ -263,8 +263,68 @@ issues de garmin je mettrais à jour ensuite en prévenant garmin ». Ce que fai
   effacée au retrait du consentement ; l’évaluation (`scripts/plan_ai_eval.py`) et les tests n’utilisent que des
   athlètes synthétiques, jamais une donnée Garmin réelle (dit dans le script).
 
+### Les séances du plan sur la montre (Training API, depuis le 8 déc. 2026)
+
+Propriétaire, 8 déc. 2026 : « Les entraînements sont bien envoyé à sa montre ? », puis « Il faut que le plan soit
+envoyé à sa montre maintenant ». L’API « Training » de Garmin a été **activée pour l’application PaceForge sur le
+portail de Garmin le 8 déc. 2026** (elle y est « Approved »). Code : `app/connectors/garmin_training.py` (le format
+et les appels), `app/services/watch_targets.py` (qui, quand, quoi ; Garmin est la première « cible », une autre
+plateforme serait une entrée de plus dans `TARGETS`).
+
+- **Ce qui est envoyé à Garmin** : pour un athlète qui a activé « Envoyer mes séances sur ma montre Garmin »
+  (Réglages › Garmin Connect, éteint par défaut, daté sur le lien : `official_connections.workouts_on_at`), les
+  séances encore prévues de son plan Coaching sur les **14 prochains jours** (aujourd’hui compris ; choix pratique :
+  deux semaines, ce qu’un calendrier de montre montre utilement, la fenêtre avance chaque jour), chacune comme un
+  entraînement de course structuré (nom, description en français, étapes à durée en temps, cible de cardio en bpm
+  là où « Prévu » en imprime une) programmé sur son jour dans son calendrier Garmin Connect, `workoutProvider`
+  « PaceForge ». Jamais une séance faite ou manquée, un jour de repos, un jour « pas disponible », ni rien d’autre
+  (aucune donnée de santé, aucun nom de l’athlète, jamais `ownerId`).
+- **Quand** : une tâche Celery (`paceforge.watch_workouts`, une minute après le changement, un lien à la fois), mise
+  en file par la lecture du plan quand ses séances diffèrent de ce qui a été envoyé (pages de l’athlète, tournées,
+  « Refaire le plan », une séance modifiée, déplacée, annulée, un jour indisponible, un ajustement par l’IA appliqué
+  ou annulé), par « Arrêter le coaching », l’interrupteur, la permission accordée (`userPermissionsChange`). La
+  tournée horaire regarde chaque athlète dont l’interrupteur est allumé (le changement fait par la personne qui suit
+  le plan arrive sur la montre dans l’heure : sa page ne déclenche jamais rien et ne montre jamais l’état de la
+  montre) ; la tournée quotidienne renvoie la fenêtre de chacun par les empreintes (un nouveau jour, une nouvelle FC
+  max). Appels : `POST /workout` puis `POST /schedule` pour une séance nouvelle, `PUT /workout/{id}` quand son contenu
+  change (empreinte du contenu : aucun appel tant qu’il est le même), `PUT /schedule/{id}` quand elle change de jour,
+  `DELETE /schedule/{id}` puis `DELETE /workout/{id}` quand elle sort de la fenêtre, est annulée, manquée, rendue
+  indisponible, quand le plan est refait ou arrêté, l’interrupteur éteint. Appels séquentiels (0,5 s d’écart) ; un
+  429, un 5xx ou un délai dépassé arrête la tournée de l’athlète, reprise 10, 20, 30 min plus tard puis par la
+  tournée horaire ; un 401 rafraîchit le jeton une fois (`base.access_token`) ; un 412 relit les permissions.
+- **Le lien retiré** (« Déconnecter », compte supprimé, consentement santé retiré, désinscription chez Garmin) : les
+  séances à venir envoyées sont supprimées chez Garmin tant que le jeton marche (5 s au plus, jamais d’échec de
+  l’action de l’athlète), puis oubliées. Une séance passée ou faite reste telle quelle dans Garmin Connect.
+- **Permission** : `WORKOUT_IMPORT`, cochée sur la page de consentement de Garmin. Aucun lien fait avant le 8 déc.
+  2026 ne l’a : le bloc Garmin de Réglages le dit en une phrase et propose « Autoriser l’envoi des séances », qui
+  repasse par le consentement de Garmin (`/connect/garmin?next=workouts`) et met à jour **le même lien**
+  (`base.store_connection` : même ligne, mêmes données, permissions relues) ; accordée, l’interrupteur s’allume et
+  l’envoi part. Elle n’est jamais dite « manquante » à un athlète qui ne veut pas de l’envoi (`missing_permissions`
+  ne lit que ce que PaceForge lit ; `can_send` dit l’écriture).
+- **Le contenu d’une séance** : le nom tel que le calendrier le dit (« Footing 30 min », « Sortie longue 1h10 »,
+  « Fartlek 5 × 2 min », le nom et la durée de la séance fixe, le nom de la course), la description telle que la
+  ligne du flux de calendrier et « Prévu » (sa cible, sinon la sensation : « Facile : tu peux tenir une
+  conversation. »), les étapes échauffement / répétitions (bloc « WorkoutRepeatStep », récupérations, pas de récup
+  après la dernière) / retour au calme en temps. Cible de cardio sur les footings, sorties longues, échauffements,
+  retours au calme et efforts « soutenus » ; les efforts « vite » gardent leur plage « en fin d’effort » dans les mots
+  de l’étape (une cible ferait sonner la montre pendant les premières minutes) ; sous 3 min, la sensation. Côtes :
+  « En côte, à l’effort », jamais d’allure. Séance fixe : une étape de sa durée, ouverte, « Son contenu est le tien. ».
+  Jour de course : une étape ouverte au nom de la course. **Aucune cible d’allure** tant que `GARMIN_TRAINING_PACE`
+  est faux (défaut) : son unité (m/s, l’allure lente en valeur basse) est lue ainsi par deux intégrations publiques,
+  mais pas encore vue sur une vraie montre ; l’allure reste dans les mots.
+- **Ce qui est gardé** : `watch_workouts` (la séance, le jour, les identifiants Garmin de l’entraînement et de sa
+  programmation, les empreintes), avec le compte ; listée dans l’export (`seances_montre.json`).
+- **Confidentialité** : une phrase dans le paragraphe Garmin de « Qui reçoit quoi », seulement réglage à vrai.
+- **Réglages** : `GARMIN_TRAINING_ENABLED` (faux) ; faux, ni interrupteur, ni ligne, ni tâche, ni appel.
+  `GARMIN_TRAINING_PACE` (faux), voir ci-dessus.
+
 ### Ce qui reste hors du code (au propriétaire)
 
+- **Training API, à vérifier sur un vrai compte** (le compte de Stella, depuis le conteneur de production) : la
+  forme acceptée par `POST /workout` (V1, `steps` au premier niveau, comme les définitions lues sur le portail ; des
+  intégrations publiques utilisent une V2 à `segments`), relue par `GET /workout/{id}` (les enfants du bloc de
+  répétitions, `skipLastRestStep`, les cibles de cardio en bpm), la séance sur la montre, puis seulement alors les
+  allures (`GARMIN_TRAINING_PACE`). Les limites (longueur du nom, nombre d’étapes, débit) ne sont pas écrites.
 - **Affichage à un tiers, depuis le 8 déc. 2026** (docs/coaching.md › « Ce que voit la personne qui suit ton plan ») :
   avec l’accord explicite de l’athlète, donné pour chaque personne qui suit son plan, cette personne voit aussi la FC
   moyenne et la FC par tour des sorties Garmin, les cibles de FC, la ligne « récupération basse » lue des nuits
@@ -364,8 +424,10 @@ relié à un seul compte PaceForge (sinon refus explicite).
 | `GARMIN_CONNECT_AUTHORIZE_URL` | `https://connect.garmin.com/oauth2Confirm` | Page de consentement. |
 | `GARMIN_CONNECT_TOKEN_URL` | `https://diauth.garmin.com/di-oauth2-service/oauth/token` | Jetons (voir « vérifié / supposé »). |
 | `GARMIN_CONNECT_API_BASE_URL` | `https://apis.garmin.com` | API (identifiant, permissions, désinscription). |
-| `GARMIN_CONNECT_URLS` | vide | JSON : clés `authorize`, `token`, `user_id`, `permissions`, `registration`. |
+| `GARMIN_CONNECT_URLS` | vide | JSON : clés `authorize`, `token`, `user_id`, `permissions`, `registration`, `workout`, `schedule`. |
 | `GARMIN_CONNECT_REQUIRE_CLIENT_HEADER` | `true` | Exige l’en-tête `garmin-client-id` sur chaque push. |
+| `GARMIN_TRAINING_ENABLED` | `false` | Les séances du plan envoyées au calendrier Garmin Connect (Training API, permission `WORKOUT_IMPORT`), pour l’athlète qui l’active. |
+| `GARMIN_TRAINING_PACE` | `false` | Cibles d’allure sur la montre (m/s) : seulement une fois vues justes sur une vraie montre. |
 | `WAHOO_CLOUD_ENABLED` | `false` | Interrupteur Wahoo. |
 | `WAHOO_CLOUD_CLIENT_ID` / `WAHOO_CLOUD_CLIENT_SECRET` | vide | Fournis par Wahoo (portail développeur). |
 | `WAHOO_CLOUD_WEBHOOK_TOKEN` | vide | Le « webhook token » posé sur l’app dans le portail Wahoo (chaîne aléatoire) ; vide : tous les pushes refusés. |
