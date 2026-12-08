@@ -397,7 +397,7 @@ const bundle=fs.readFileSync(process.env.NATIVE_PREVIEW_BUNDLE||'/tmp/paceforge-
   assert.equal(await screens.locator('img').count(),3,'COROS, Strava and Apple Santé only');
   await screens.close();
   // Garmin through its official connection (its brand guidelines, « Authenticating applications »): « Garmin Connect »
-  // in full on its row, its screen, its buttons and its message; its tile, unaltered, at 88 pt above the intro
+  // in full on its row, its screen, its buttons and its message; its tile, unaltered, at 88 pt above its card
   const gc=await page();await gc.waitForFunction(()=>window.nonce);await gc.evaluate(()=>reply());
   await gc.waitForFunction(()=>collects===1);
   await gc.getByRole('button',{name:'Réglages et connexions',exact:true}).click();
@@ -420,8 +420,9 @@ const bundle=fs.readFileSync(process.env.NATIVE_PREVIEW_BUNDLE||'/tmp/paceforge-
   const tile=gc.getByRole('img',{name:'Garmin Connect',exact:true});
   const box=await tile.evaluate(el=>{const r=el.parentElement.getBoundingClientRect();return {x:r.x,y:r.y,width:r.width,height:r.height};});
   assert.ok(box&&box.width===88&&box.height===88,`the tile at 88 × 88 pt: ${JSON.stringify(box)}`);
-  const intro=await gc.getByText('Retrouve les mesures et activités de Garmin Connect.',{exact:true}).boundingBox();
-  assert.ok(intro&&intro.y>=box.y+box.height,'the tile above the intro');
+  assert.equal(await gc.getByText('Retrouve les mesures et activités de Garmin Connect.',{exact:true}).count(),0,'no intro under the title (owner, 8 Dec 2026)');
+  const card=await gc.getByRole('button',{name:'Connecter Garmin Connect',exact:true}).boundingBox();
+  assert.ok(card&&card.y>=box.y+box.height,'the tile above its card');
   // react-native-web: the Image's view (its size, its style) holds the picture as a background; the <img> is its label
   assert.deepEqual(await tile.evaluate(el=>[el.parentElement,...el.parentElement.children].map(n=>{const s=getComputedStyle(n);return [s.borderRadius,s.filter,s.opacity!=='0'||n===el];})),
     [['0px','none',true],['0px','none',true],['0px','none',true]],'nothing alters it: no radius, no filter, no tint');
