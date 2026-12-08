@@ -118,6 +118,15 @@ La personne qui suit un plan ne lit aucune donnée de santé (« Séance adapté
 - Art. 8.12 : la personne qui suit un plan voit le nom, la durée et la distance des sorties de l’athlète (jamais
   une donnée de santé) ; si ces sorties viennent de COROS, c’est une donnée COROS montrée à un autre utilisateur, à
   faire valider par COROS comme fonction collaborative ou à masquer.
+- Art. 8.12, depuis le 8 déc. 2026 (docs/coaching.md › « Ce que voit la personne qui suit ton plan ») : **avec
+  l’accord explicite de l’athlète, donné pour chaque personne** (« Montrer aussi mon cardio et ma récupération à
+  <Prénom> », éteint par défaut, révocable d’un toucher), la personne qui suit son plan voit aussi des données COROS
+  de santé et ce qui en est calculé : la FC moyenne et la FC par tour des sorties COROS, les cibles de FC, la ligne
+  « récupération basse » lue des nuits COROS, et la page « Santé de <Prénom> » (sommeil, VFC, FC de nuit, indice de
+  récupération, charge, zones de FC), en lecture, chaque écran avec « Données fournies par COROS » et « Pour la forme
+  et la performance uniquement : ce n’est pas un avis médical. ». C’est plus que le nom et la durée d’une sortie : à
+  faire valider par COROS au même titre (fonction collaborative à l’initiative de l’utilisateur), ou à masquer pour
+  les données COROS (le code ne fait pas de différence de source aujourd’hui). Rien n’a été envoyé à COROS.
 - Art. 23.5 c : si le contrat prend fin, supprimer les données COROS sous 30 jours (déconnecter tous les liens
   COROS suffit : le balayage horaire efface le reste).
 - L’app iPhone (`mobile/src/DevicesScreen.tsx`) confirme encore « Les mesures déjà reçues restent dans ton compte. »
@@ -256,6 +265,16 @@ issues de garmin je mettrais à jour ensuite en prévenant garmin ». Ce que fai
 
 ### Ce qui reste hors du code (au propriétaire)
 
+- **Affichage à un tiers, depuis le 8 déc. 2026** (docs/coaching.md › « Ce que voit la personne qui suit ton plan ») :
+  avec l’accord explicite de l’athlète, donné pour chaque personne qui suit son plan, cette personne voit aussi la FC
+  moyenne et la FC par tour des sorties Garmin, les cibles de FC, la ligne « récupération basse » lue des nuits
+  Garmin, et « Santé de <Prénom> » (sommeil, VFC, FC de nuit, indice, charge, zones de FC, FC en footing). Chaque
+  affichage porte l’attribution comme sur la page de l’athlète (« Données fournies par Garmin [modèle] » sous une
+  sortie, sous le titre de chaque panneau qu’il nourrit, « Calculé à partir de données d’appareils Garmin » sous une
+  valeur dérivée) : la règle d’attribution « à tout affichage à un tiers » est tenue par le code. Reste au
+  propriétaire : vérifier que le contrat (confidentiel) permet cet affichage à un autre utilisateur choisi par
+  l’athlète, et l’inclure dans le préavis de l’art. 6.6 (un nouvel écran : « Santé de <Prénom> »). Rien n’a été
+  envoyé.
 - **Mettre à jour la déclaration faite à Garmin le 20 nov. 2026** avant de passer `PLAN_AI_GARMIN_DATA` à vrai : « No
   other contractor, technology vendor, analytics, machine-learning or AI provider processes, analyzes or stores Garmin
   device-sourced data » n’est plus vrai dès que le réglage est actif (Anthropic, pour les athlètes qui ont activé

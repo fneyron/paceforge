@@ -75,3 +75,16 @@ via la bonne app, les erreurs et l’import manuel. Avant diffusion, vérifier l
 parcours avec deux comptes Strava autorisés, l’import initial et la reconnexion
 sur l’iPhone. La livraison du code ne constitue ni une approbation de Strava,
 ni une activation de la configuration en production.
+
+## Ce qui reste hors du code (au propriétaire)
+
+- **Données Strava montrées à un autre utilisateur.** L’accord d’API de Strava restreint l’affichage des données
+  d’un utilisateur à d’autres utilisateurs. Depuis le début de Coaching, la personne qui suit le plan d’un athlète
+  voit le nom, la durée, la distance, l’allure, le D+ et les tours de ses sorties, Strava comprises. **Depuis le
+  8 déc. 2026** (docs/coaching.md › « Ce que voit la personne qui suit ton plan »), avec l’accord explicite de
+  l’athlète donné pour chaque personne (« Montrer aussi mon cardio et ma récupération à <Prénom> », éteint par
+  défaut, révocable d’un toucher), elle voit aussi la FC moyenne et la FC par tour de ses sorties Strava, les cibles
+  de FC calculées à partir d’elles, et dans « Santé de <Prénom> » la charge, les zones de FC et la FC en footing qui
+  en sont tirées, ainsi que les noms des activités des 7 derniers jours (sans lien vers l’activité). À faire
+  vérifier contre l’accord d’API en vigueur (partage entre utilisateurs à l’initiative de l’athlète), ou à masquer
+  pour les sorties venues de Strava : le code ne distingue pas la source aujourd’hui. Rien n’a été envoyé à Strava.

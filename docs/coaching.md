@@ -584,7 +584,9 @@ efforts (« pendant les efforts ») ; la récupération reste dans la phrase de 
 **Qui voit quoi.** L’athlète : l’allure et la FC. **La personne qui suit le plan ne lit jamais une FC** — une FC
 maximale est une donnée physiologique, parfois le repère de Santé — : elle voit l’allure seulement (tirée des
 sorties dont elle lit déjà le résumé), jamais la ligne qui mène à la FC maximale. **Changé le 23 novembre 2026** :
-la plage de FC lui était montrée.
+la plage de FC lui était montrée. **Changé le 8 décembre 2026**, avec l’accord de l’athlète seulement : une personne à
+qui l’athlète montre son cardio et sa récupération lit la plage de FC (jamais la ligne vers la FC maximale) ; voir
+« Ce que voit la personne qui suit ton plan ».
 
 Le flux calendrier, public, ne lit que la FC maximale confirmée.
 
@@ -677,9 +679,13 @@ matin », liée à Santé, et où est passée la séance (« La séance prévue 
 répété** : il est dans Santé. Sur le jour d’arrivée : « Séance reportée de mercredi ». Sur une semaine allégée :
 « Semaine allégée : ta récupération est restée basse plusieurs matins. »
 
-**Ce que voit le coach : jamais une donnée de santé.** Ni valeur, ni bande, ni raison. Il lit « Séance adaptée ce
-matin » sur la séance allégée, « Séance reportée de mercredi » sur celle qui a bougé, « Semaine allégée. » sur la
-semaine, et rien de l’option. Le flux calendrier dit seulement la séance telle qu’elle est devenue (« Footing
+**Ce que voit le coach : aucune donnée de santé, sauf si l’athlète le décide** (8 décembre 2026, « Ce que voit la
+personne qui suit ton plan »). Interrupteur éteint (par défaut) : ni valeur, ni bande, ni raison. Il lit « Séance
+adaptée ce matin » sur la séance allégée, « Séance reportée de mercredi » sur celle qui a bougé, « Semaine allégée. »
+sur la semaine, et rien de l’option. Allumé pour lui : la même raison que l’athlète (« Séance allégée : récupération
+basse ce matin », liée à « Santé de <Prénom> », avec la source COROS ou Garmin et « pas un avis médical »), la phrase
+de la semaine, et « Récupération basse ce matin. » sur une séance qu’elle ne change pas — jamais le bouton « Alléger
+aujourd’hui » ni l’interrupteur de l’option. Le flux calendrier dit seulement la séance telle qu’elle est devenue (« Footing
 35 min »). L’export d’un coach ne contient rien de l’athlète.
 
 ## Mon agenda (les créneaux libres)
@@ -1241,7 +1247,10 @@ mes données » (`coaching_ajustements_ia.json`).
 
 **La personne qui suit le plan** voit le plan tel qu’il est, jamais une raison (elle peut parler de récupération), ni
 le bouton : `adjustments(coach=True)` est vide, aucune route ne lui est ouverte, et une cible cardio fixée par l’IA ne
-s’affiche pas chez elle (elle ne lit jamais de fréquence cardiaque).
+s’affiche pas chez elle. **Changé le 8 décembre 2026** : si l’athlète lui montre son cardio et sa récupération,
+`adjustments(coach=True, shared=True)` lui donne les ajustements avec leur « Pourquoi », « ajustée » et la phrase de
+la semaine, et la cible cardio — **jamais « Annuler cet ajustement »** (`can_undo` faux ; la route reste celle de
+l’athlète).
 
 ### Le coût
 
@@ -1392,10 +1401,11 @@ les routes et les tables gardent « coach » pour le rôle : la personne qui sui
 
 | Ce que dit l’écran | À qui |
 |---|---|
-| « Partager mon plan », avec une ligne : « La personne à qui tu donnes le code voit ton plan et peut l’ajuster ; jamais tes données de santé. » | L’athlète |
+| « Partager mon plan », avec une ligne : « La personne à qui tu donnes le code voit ton plan et peut l’ajuster. Tes données de santé : seulement si tu le décides, pour chaque personne. » (avant le 8 décembre 2026 : « … ; jamais tes données de santé. »), puis sous chaque « <Prénom> suit ton plan » l’interrupteur « Montrer aussi mon cardio et ma récupération à <Prénom> » | L’athlète |
+| « <Prénom> ne partage pas son cardio ni sa récupération. » (interrupteur éteint), ou le lien « Santé de <Prénom> » (allumé) | Qui suit un plan |
 | « Suivre un plan » (la tuile des options), « Suivre le plan de quelqu’un » (le lien de l’écran de départ, le champ du code) ; la liste s’appelle « Plans suivis » | Qui suit un plan |
 | Un commentaire et « Modifiée par … » sont signés d’un **prénom** : « Florent », « Modifiée par Florent » ; côté coach, « Modifiée par Stella ». L’auteur d’un commentaire n’est pas enregistré : le prénom n’est écrit que si une seule personne suit le plan ; sinon « Commentaire », « Modifiée par la personne qui suit ton plan ». | Les deux |
-| « La personne qui suit ton plan ne voit jamais pourquoi. » (l’option « forme ») | L’athlète |
+| « La personne qui suit ton plan ne voit jamais pourquoi. » (l’option « forme », l’ajustement par une IA) ; dès que l’athlète montre son cardio et sa récupération à quelqu’un : « Seules les personnes à qui tu montres ton cardio et ta récupération voient pourquoi. » | L’athlète |
 | « la personne avec qui tu partages ton plan » : le rôle, dit en toutes lettres | La politique de confidentialité |
 
 - **« Déplacer »** : depuis le jour, « Déplacer », puis le jour voulu — les jours du calendrier deviennent les boutons
@@ -1412,12 +1422,74 @@ les routes et les tables gardent « coach » pour le rôle : la personne qui sui
   renvoient à la page, sur `#jour`.
 - `/coaching/athletes` (« Plans suivis ») : la liste et le champ du code. `/coaching/athletes/<id>` : **le même
   calendrier**, en lecture, au prénom de l’athlète, avec ce que la personne qui suit peut faire (ajouter, déplacer,
-  modifier, supprimer une séance ; « Commenter »). **Jamais** les données de Santé, les cibles de cardio, le cardio
-  moyen ni le cardio des tours, les jours indisponibles et les raisons de l’agenda, les boutons du ressenti (il le lit),
-  ni la lecture d’une sortie et ses corrections. Une séance allégée par la forme lui dit « Séance adaptée ce matin ».
+  modifier, supprimer une séance ; « Commenter »). Interrupteur de l’athlète éteint (par défaut) : **jamais** les
+  données de Santé, les cibles de cardio, le cardio moyen ni le cardio des tours, la lecture d’une sortie ; une séance
+  allégée par la forme lui dit « Séance adaptée ce matin ». Allumé : tout cela en lecture (« Ce que voit la personne
+  qui suit ton plan »). **Toujours jamais** : les jours indisponibles et les raisons de l’agenda, les boutons du
+  ressenti (il le lit), les corrections d’une lecture, « Alléger aujourd’hui », « Annuler cet ajustement ».
 - Le lien : l’athlète touche « Partager mon plan » → un code de 8 caractères affiché une fois, valable 7 jours et
   une seule fois, stocké par son empreinte → le coach le saisit. L’athlète retire l’accès, le coach arrête de
   suivre : immédiat dans les deux sens. « Arrêter le coaching » supprime le plan, ses séances, les liens et les codes.
+
+## Ce que voit la personne qui suit ton plan
+
+Propriétaire, 8 décembre 2026, qui suit les plans de ses athlètes, après qu’on lui a expliqué ce que la personne qui
+suit un plan ne voyait pas : « Je veux voir toute ces données en fait ». Ce sont les données de santé de l’athlète
+(RGPD art. 9) et le panneau de partage promettait « jamais tes données de santé » : rien ne s’allume donc par défaut
+ni du côté de la personne qui suit. **L’athlète décide, pour chaque personne**, d’un interrupteur dans « Partager mon
+plan », sous « <Prénom> suit ton plan » :
+
+> **Montrer aussi mon cardio et ma récupération à <Prénom>**
+> <Prénom> verra aussi ton cardio (cibles, moyenne, par tour), ta récupération, la raison des ajustements de ton plan
+> et ta page Santé (sommeil, VFC, FC de repos) ; tu peux l’arrêter à tout moment.
+
+La phrase du panneau reste vraie dans les deux états : « La personne à qui tu donnes le code voit ton plan et peut
+l’ajuster. Tes données de santé : seulement si tu le décides, pour chaque personne. »
+
+| | Éteint (par défaut, et tout lien d’avant) | Allumé pour cette personne |
+|---|---|---|
+| Semaine, mois : les cases | Le nom, la durée, le dessin ; jamais de FC | + les cibles de cardio de la carte de la semaine, « ajustée » (IA) |
+| Le jour, « Prévu » | L’allure ; jamais la plage de FC | + la plage de FC (jamais « Confirme ta FC max ») |
+| Le jour, « Fait » | Distance, temps, allure, D+, les tours sans leur FC | + « Cardio moyen », la FC des tours (le graphique de l’activité) |
+| Les raisons | « Séance adaptée ce matin », « Semaine allégée. », la raison d’une lecture qui change une séance | + « Séance allégée : récupération basse ce matin » (lien vers « Santé de <Prénom> »), « Récupération basse ce matin. », la raison d’une semaine allégée, chaque ajustement par l’IA avec « Pourquoi », la lecture d’une sortie (« Le plan l’a comptée comme une séance dure. ») |
+| Santé | Rien ; une ligne discrète sous le titre : « <Prénom> ne partage pas son cardio ni sa récupération. » (aucun bouton qui demande) | Le lien « Santé de <Prénom> » → `/coaching/athletes/<id>/sante` : la page Santé de l’athlète telle qu’elle la voit (les trois cadrans, les courbes, le sommeil, la récupération, la charge, les zones de FC, la FC en footing), en lecture |
+| Les attributions | Garmin sous une sortie Garmin (comme avant) | + COROS sous une sortie COROS et sous la ligne de récupération, « Calculé à partir de données d’appareils Garmin », « Pour la forme et la performance uniquement : ce n’est pas un avis médical. » (toujours en bas de « Santé de <Prénom> ») |
+
+**Toujours caché, quel que soit l’interrupteur** : l’agenda (heures occupées, jours pleins, « Indispo » et sa raison,
+« Autre créneau ») — le propriétaire a demandé les données de santé, pas l’agenda ; le lieu, le départ et la carte des
+sorties (aucun lien vers la page d’une activité, ni depuis Santé) ; **le poids et la composition corporelle** (la
+section « Tendances » de Santé n’est pas rendue) : sa phrase vise le cardio et la récupération qu’on venait de lui
+décrire, pas le poids — à lui de le dire s’il le veut ; l’e-mail de l’athlète ; les autres personnes qui suivent le
+plan ; Réglages, l’export, toute connexion de source.
+
+**Les droits d’écriture ne changent pas** : la personne qui suit peut, comme avant, ajouter, déplacer, modifier et
+supprimer une séance et commenter. Elle n’a ni « Annuler cet ajustement », ni « Alléger aujourd’hui », ni les
+corrections d’une lecture, ni le ressenti, ni l’interrupteur de l’option « forme » : ce sont les routes de l’athlète
+(`own_scope`).
+
+**Les règles.**
+- `coaching_links.health_shared_at` (migration `d5e6f7a8b9c1`) : la date du choix ; NULL = éteint. Lu à chaque
+  requête (`coach_scope` → `Scope.health`, `services/coaching.health_shared`) : éteint, la page suivante ne montre
+  plus rien et « Santé de <Prénom> » répond 404 ; les pages ne sont jamais mises en cache (`private, no-store`).
+- Seul l’athlète l’allume : `POST /coaching/coaches/<id>/sante` (`own_scope`, la même protection contre les envois
+  d’un autre site que tout formulaire) ; la personne qui suit n’a aucune route pour le faire (404, 405).
+- **L’accord de l’athlète sur ses données de santé est un préalable** : sans lui, pas d’interrupteur (une ligne mène
+  à Réglages) et rien n’est montré ; le retirer (`erase_health_data`) éteint tous les interrupteurs ; un accord donné
+  de nouveau (nouveau texte) ne rallume pas un choix plus ancien (`health_shared_at` doit suivre l’accord).
+- « Retirer l’accès », « Ne plus suivre », « Arrêter le coaching » et la suppression d’un des deux comptes
+  suppriment le lien, et le choix avec lui ; revenue avec un nouveau code, la personne repart éteinte.
+- L’export de l’athlète (`coaching.json › coachs`) dit, pour chaque personne, `depuis` et `voit_sante_depuis`.
+- Politique de confidentialité : une ligne « Coaching (bêta) · ton cardio et ta récupération montrés » (ce qui est
+  montré, jamais l’agenda, le lieu, le poids ni l’e-mail ; consentement explicite par personne, après l’accord sur
+  les données de santé ; « Tu l’arrêtes à tout moment en touchant le même interrupteur. ») ; les lignes « ta forme »
+  et « ajustement par une IA » et la section IA ne disent plus « jamais pourquoi » mais « pourquoi, seulement si tu
+  lui montres ton cardio et ta récupération » ; la ligne COROS ajoute l’exception. Les CGU ne décrivent pas le
+  partage d’un plan : inchangées.
+- Contrats : COROS (art. 8.12), Strava (accord d’API) et Garmin (attribution) — ce qui est montré désormais, avec
+  l’accord de l’athlète, est dans leurs « Ce qui reste hors du code (au propriétaire) »
+  (`docs/official-connectors.md`, `docs/strava-connexion.md`).
+- Tests : `tests/test_coaching_follower_health.py`, `tests/test_coaching_follower_health_ai.py` (les deux états ;
+  aucune valeur de santé semée n’apparaît dans les pages de la personne qui suit tant que l’interrupteur est éteint).
 
 ## Le calendrier synchronisé
 
@@ -1501,8 +1573,8 @@ base « Contrat » ; partagé avec le coach que l’athlète choisit (la page le
 qui tu partages ton plan ») ; gardé jusqu’à l’arrêt du coaching ou la suppression
 du compte. Une seconde ligne, « Coaching (bêta) · ta forme » : seulement si l’option est activée — la date
 d’activation, les matins où l’indice de récupération de Santé est bas (leur date, jamais l’indice ni une mesure),
-les séances allégées ces matins-là ; base « Consentement explicite, donné à part dans Coaching » ; jamais partagé
-(le coach voit qu’une séance a été adaptée, jamais pourquoi) ; gardé jusqu’à la désactivation de l’option, le
+les séances allégées ces matins-là ; base « Consentement explicite, donné à part dans Coaching » ; le coach voit
+qu’une séance a été adaptée, et pourquoi seulement si l’athlète lui montre son cardio et sa récupération ; gardé jusqu’à la désactivation de l’option, le
 retrait de l’accord sur les données de santé, l’arrêt du coaching ou la suppression du compte. Une troisième,
 « Coaching (bêta) · ton agenda » : seulement si l’athlète connecte Google Agenda ou Outlook (nommés seulement quand
 leur connecteur est configuré) ou le calendrier de son iPhone — l’accès au compte (chiffré, jamais le mot de passe),
