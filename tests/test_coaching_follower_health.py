@@ -23,8 +23,7 @@ from tests.test_coaching_goal import clock  # noqa: F401
 from tests.test_coaching_runs import INTERVALS, _club
 
 SWITCH_LABEL = "Montrer aussi mon cardio et ma récupération à Florent"
-SWITCH_SAID = ("Florent verra aussi ton cardio (cibles, moyenne, par tour), ta récupération, la raison des ajustements "
-               "de ton plan et ta page Santé (sommeil, VFC, FC de repos)&nbsp;; tu peux l’arrêter à tout moment.")
+SWITCH_SAID = "Florent verra aussi ton cardio, ta récupération, ta page Santé et la raison des ajustements. Tu peux l’arrêter à tout moment."
 LEAD = ("La personne à qui tu donnes le code voit ton plan et peut l’ajuster. Tes données de santé&nbsp;: seulement si "
         "tu le décides, pour chaque personne.")
 QUIET = "Stella ne partage pas son cardio ni sa récupération."

@@ -1440,8 +1440,8 @@ ni du côté de la personne qui suit. **L’athlète décide, pour chaque person
 plan », sous « <Prénom> suit ton plan » :
 
 > **Montrer aussi mon cardio et ma récupération à <Prénom>**
-> <Prénom> verra aussi ton cardio (cibles, moyenne, par tour), ta récupération, la raison des ajustements de ton plan
-> et ta page Santé (sommeil, VFC, FC de repos) ; tu peux l’arrêter à tout moment.
+> <Prénom> verra aussi ton cardio, ta récupération, ta page Santé et la raison des ajustements. Tu peux l’arrêter à
+> tout moment.
 
 La phrase du panneau reste vraie dans les deux états : « La personne à qui tu donnes le code voit ton plan et peut
 l’ajuster. Tes données de santé : seulement si tu le décides, pour chaque personne. »
