@@ -42,7 +42,7 @@ from app.models.health import HealthMetric, HealthSample
 from app.models.lactate import LactateTest
 from app.models.mobile import MobileDaily, MobileDevice
 from app.models.nutrition import NutritionProduct
-from app.models.official_connection import OfficialConnection
+from app.models.official_connection import OfficialConnection, WatchWorkout
 from app.models.plan_ai import PlanAdjustment
 from app.models.route import Route, RouteCheckpoint
 from app.models.user import User
@@ -60,7 +60,7 @@ ACCOUNT_FIELDS = ("id", "email", "email_verified", "firstname", "lastname", "pro
 LINK_FIELDS = ("connected_at", "last_sync_at", "last_error", "needs_reauth")
 # an official link (app.connectors): its metadata, never its tokens
 OFFICIAL_FIELDS = ("provider", "provider_user_id", "scopes", "status", "created_at", "updated_at", "last_push_at",
-                   "last_sync_at", "last_error")
+                   "last_sync_at", "last_error", "workouts_on_at")
 PHONE_FIELDS = ("platform", "created_at", "last_seen_at", "last_sync_at", "expires_at")
 API_KEY_FIELDS = ("name", "prefix", "scopes", "created_at", "last_used_at", "revoked_at")  # never token_hash
 
@@ -85,6 +85,8 @@ coaching.json           ton plan de coaching : objectif (une course ajoutée san
 coaching_seances.json   tes séances de coaching : jour, type, durée, statut, ressenti, note, commentaire de qui suit ton plan
 coaching_ajustements_ia.json  les ajustements de ton plan par une IA, si tu l’as activé : la séance avant et après,
                         la raison, ce qui l’a déclenché, la date, et si tu l’as annulé
+seances_montre.json     les séances de ton plan envoyées sur ta montre (Garmin Connect), si tu l’as activé : la
+                        séance, le jour, les identifiants de Garmin, quand elle a été envoyée et modifiée
 anciennes_fonctions/    s’il y en a, ce qu’avaient enregistré les fonctions retirées (analyses, messages,
                         bilans de la semaine, plans générés, simulations)
 """
@@ -336,6 +338,7 @@ async def export_zip(db: AsyncSession, user: User) -> AsyncIterator[bytes]:
         ("nutrition.json", _batches(db, NutritionProduct, uid)),
         ("coaching_seances.json", _batches(db, CoachingSession, uid)),
         ("coaching_ajustements_ia.json", _batches(db, PlanAdjustment, uid)),
+        ("seances_montre.json", _batches(db, WatchWorkout, uid)),
         *((f"{LEGACY_DIR}{table}.json", _legacy_batches(db, table, uid)) for table in legacy),
     )
     for name, batches in sections:

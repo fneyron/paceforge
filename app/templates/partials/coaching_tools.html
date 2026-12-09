@@ -36,6 +36,8 @@
         {#- the plan adjusted by an AI (services/plan_ai): only while the feature exists for this athlete; its switch
             lives in Réglages -#}
         {% if tools.ai %}<a class="pf-coach-opt is-one" id="coach-opt-ai" href="/settings#plan-ia">{{ icon("sliders", "w-6 h-6", "1.8") }}<span><b>Ajustement par une IA</b> <small class="pf-coach-optstate">{{ "Activé" if tools.ai.on else "Désactivé" }}</small></span>{{ icon("chev-r", "pf-chev") }}</a>{% endif %}
+        {#- the plan's sessions on the Garmin watch (services/watch_targets): its state, its switch in Réglages -#}
+        {% if tools.watch %}<a class="pf-coach-opt is-one" id="coach-opt-watch" href="/settings#official-garmin">{{ icon("watch", "w-6 h-6", "1.8") }}<span><b>Mes séances sur ma montre</b> <small class="pf-coach-optstate">{{ ("Activé" if tools.watch.on else "Désactivé") if tools.watch.allowed else "À autoriser" }}</small></span>{{ icon("chev-r", "pf-chev") }}</a>{% endif %}
         {{ opt("coach-opt-follow", "/coaching/athletes", none, "eye", "Suivre un plan", "Voir le plan de quelqu’un avec son code.") }}
         {{ opt("coach-opt-how", "/coaching?outil=methode#coach-tool-how", "coach-tool-how", "info", "Comment ça marche", "Les règles qui écrivent ton plan.") }}
     </nav>

@@ -37,6 +37,7 @@ from app.services import coaching_start as cst
 from app.services import coaching_view as cv
 from app.services import health_consent
 from app.services import race_prep as rp
+from app.services import watch_targets
 from app.services.viz import d_short, fr_int, fr_num, hm
 
 logger = logging.getLogger(__name__)
@@ -145,7 +146,7 @@ async def _state(db: AsyncSession, scope: Scope) -> co.State:
     plan = await co.get_plan(db, scope.athlete.id)
     if plan is None:
         raise HTTPException(status_code=404)
-    return await co.sync(db, plan, scope.athlete)
+    return await co.sync(db, plan, scope.athlete, watch=not scope.coach)
 
 
 async def _names(db: AsyncSession, scope: Scope) -> dict:
@@ -216,7 +217,10 @@ async def _view(db: AsyncSession, scope: Scope, state: co.State, *, d: date | No
     page = cs_.page(state, d=d, w=w, m=m, vue=vue, move=move, coach=scope.coach, health=scope.health,
                     **await _targets(db, scope, state),
                     names=await _names(db, scope), laps=await _laps(db, ids),
-                    base=scope.base, ai=ai, adjustments=adjustments)
+                    base=scope.base, ai=ai, adjustments=adjustments,
+                    # the sessions on the athlete's Garmin watch: their own page only (a follower never reads it)
+                    watch=frozenset() if scope.coach else frozenset(
+                        await watch_targets.on_watch(db, scope.athlete.id, state.rows)))
     page["garmin"] = await _garmin(db, scope, state, ids, d, w, m)
     return page
 
@@ -552,7 +556,10 @@ async def _tools(db: AsyncSession, scope: Scope, plan: CoachingPlan, code: str |
             "form": offer, "agenda": await _agenda(db, plan, c), "fixed": await _fixed_tool(db, plan, c, runs),
             # « Comment ça marche »: this plan first — its phases with their dates, how its volume evolves and its cap
             # (what the page no longer says under the bars: owner, 6 Dec 2026), then the rules
-            "method": method, "ai": ai}
+            "method": method, "ai": ai,
+            # « Mes séances sur ma montre » (services/watch_targets): its state and the way to its switch in Réglages,
+            # only while it exists for this athlete (a Garmin link, the feature on); never a follower's
+            "watch": None if scope.coach else await watch_targets.block(db, scope.athlete)}
 
 
 def _read_word(row, c: co.Clock) -> str:
@@ -700,6 +707,9 @@ async def coaching_stop(scope: Scope = Depends(own_scope), db: AsyncSession = De
     """« Arrêter le coaching » (the page confirms first): the plan, its sessions and its sharing are deleted."""
     await co.delete_plan(db, scope.athlete.id)
     await db.commit()
+    from app.services import watch_targets
+
+    watch_targets.queue(scope.athlete.id)  # the sessions sent to a watch go too
     logger.info("Coaching: plan deleted for user %d", scope.athlete.id)
     return RedirectResponse("/coaching", status_code=303)
 

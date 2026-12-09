@@ -800,11 +800,13 @@ class State:
 
 
 async def sync(db: AsyncSession, plan: CoachingPlan, user: User, now: datetime | None = None, *,
-               settle: bool = True) -> State:
+               settle: bool = True, watch: bool = True) -> State:
     """The plan brought up to date: the sessions matched with the runs, the missed ones marked, the adaptation read
     again, the sessions to come regenerated (only those a regeneration may rewrite), then a run that is not the
     planned session read and the plan updated by itself (services/coaching_runs.settle; the plan is then read once
-    more, as after any change). Idempotent: a second call writes nothing."""
+    more, as after any change). Idempotent: a second call writes nothing. `watch`: the athlete's watch is brought
+    in step when the sessions it holds changed (services/watch_targets; False for a follower's reading: a follower's
+    page never queues it)."""
     c = await clock(db, user, now)
     runs = await runs_of(db, user.id, c)
     # one reading at a time per plan (the page, the coach's, the daily round): the second waits, then sees what the
@@ -864,13 +866,17 @@ async def sync(db: AsyncSession, plan: CoachingPlan, user: User, now: datetime |
 
         done = await coaching_runs.settle(db, state, user)
         if done:  # read once more; again with the runs left to read when a fixed session was just set by itself
-            return await sync(db, plan, user, c.now, settle=done == coaching_runs.AGAIN)
+            return await sync(db, plan, user, c.now, settle=done == coaching_runs.AGAIN, watch=watch)
     # the AI adjustment (services/plan_ai), only for an athlete who turned it on: what changed since the last reading
     # queues a call, later and elsewhere (a task); nothing else here, and nothing at all while the feature is off
     if features.plan_ai_for(user) and getattr(user, "plan_ai_consent_at", None):
         from app.services import plan_ai
 
         await plan_ai.note(db, state, user, c.now)
+    if watch:  # the sessions on the athlete's watch (services/watch_targets): nothing at all while it is off
+        from app.services import watch_targets
+
+        await watch_targets.note(db, state, user)
     return state
 
 

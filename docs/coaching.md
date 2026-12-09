@@ -1514,6 +1514,20 @@ corrections d’une lecture, ni le ressenti, ni l’interrupteur de l’option �
 - Tests : `tests/test_coaching_follower_health.py`, `tests/test_coaching_follower_health_ai.py` (les deux états ;
   aucune valeur de santé semée n’apparaît dans les pages de la personne qui suit tant que l’interrupteur est éteint).
 
+## Sur la montre Garmin
+
+Propriétaire, 8 déc. 2026 : « Il faut que le plan soit envoyé à sa montre maintenant ». Pour un athlète relié par la
+connexion officielle Garmin Connect, dont le lien accorde `WORKOUT_IMPORT` et qui a allumé « Envoyer mes séances sur
+ma montre Garmin » (Réglages, éteint par défaut), les séances encore prévues des 14 prochains jours partent dans son
+calendrier Garmin Connect comme entraînements structurés, et suivent le plan (docs/official-connectors.md › « Les
+séances du plan sur la montre » : ce qui part, quand, les appels, ce qui reste éteint). Sur la page :
+- Options : une ligne « Mes séances sur ma montre » avec son état (« Activé », « Désactivé », « À autoriser »), qui
+  mène à l’interrupteur dans Réglages ;
+- le « Prévu » d’un jour : une ligne discrète « Sur ta montre Garmin » quand la séance y est telle que le plan l’a
+  maintenant. Rien d’autre (aucune bannière).
+La personne qui suit le plan ne voit jamais l’état de la montre et sa page ne déclenche aucun envoi : un changement
+qu’elle fait arrive sur la montre par la tournée horaire. `GARMIN_TRAINING_ENABLED` faux : rien de tout cela n’existe.
+
 ## Le calendrier synchronisé
 
 `GET /coaching/cal/<jeton>.ics` : un flux iCalendar, sans session.

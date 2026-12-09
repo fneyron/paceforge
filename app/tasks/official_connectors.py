@@ -180,6 +180,58 @@ async def _sync(provider: str, conn_id: int, backfill: bool) -> dict | None:
         return None if outcome is None else {"ok": bool(outcome.get("ok"))}
 
 
+# ── the plan's sessions on the athlete's watch (services/watch_targets) ─────
+
+@celery_app.task(name="paceforge.watch_workouts", ignore_result=True)
+def watch_workouts(user_id: int, attempt: int = 1) -> dict | None:
+    """One athlete's watch brought in step with the plan (queued a minute after a change, by the rounds); a run
+    Garmin stopped (429, 5xx, timeout) or another worker held is tried again later, RETRIES times, then the hourly
+    round. Nothing while the target is off."""
+    from app.services import watch_targets
+
+    if not watch_targets.any_enabled():
+        return None
+    try:
+        outcome = asyncio.run(_watch(user_id))
+    except Exception:
+        logger.exception("Watch targets: the sending failed for user %d", user_id)
+        return None
+    if any(v in ("later", "busy") for v in outcome.values()) and attempt <= watch_targets.RETRIES:
+        watch_targets.queue(user_id, countdown=watch_targets.RETRY_S * attempt, attempt=attempt + 1)
+    return outcome
+
+
+async def _watch(user_id: int) -> dict:
+    from app.database import get_task_session
+    from app.services import watch_targets
+
+    async with get_task_session() as db:
+        return await watch_targets.run(db, user_id)
+
+
+async def watch_round(db, now=None) -> int:
+    """The hourly look at every athlete whose switch is on: the task queued for those whose plan changed since what
+    was sent (a follower's change, a session moved by the agenda's round). How many were queued."""
+    from app.connectors import base
+    from app.models.official_connection import OfficialConnection
+    from app.services import watch_targets
+
+    providers = [p for p in watch_targets.TARGETS if watch_targets.enabled(p)]
+    if not providers:
+        return 0
+    ids = (await db.execute(select(OfficialConnection.user_id).where(
+        OfficialConnection.provider.in_(providers), OfficialConnection.status == base.ACTIVE,
+        OfficialConnection.workouts_on_at.is_not(None)).distinct())).scalars().all()
+    queued = 0
+    for user_id in sorted(ids):
+        try:
+            queued += await watch_targets.check(db, user_id, now)
+        except Exception:
+            logger.exception("Watch targets: the hourly look failed for user %d", user_id)
+            await db.rollback()
+    return queued
+
+
 # the pull right after connecting, per provider (routers.official_connectors)
 SYNC_TASKS = {"coros": coros_sync, "wahoo": wahoo_sync, "polar": polar_sync}
 PULLED = ("coros", "wahoo", "polar")  # the providers the hourly round pulls when due (each its SYNC_EVERY)
@@ -245,5 +297,10 @@ async def _round() -> dict:
                 elif outcome:
                     failed += 1
                 await asyncio.sleep(1)
+        try:  # the plan's sessions on the watches (services/watch_targets): queued where they changed
+            await watch_round(db)
+        except Exception:
+            logger.exception("Watch targets: the hourly look failed")
+            await db.rollback()
     logger.info("Official connectors round: %d pulled, %d refreshed, %d failed", pulled, refreshed, failed)
     return {"pulled": pulled, "refreshed": refreshed, "failed": failed}

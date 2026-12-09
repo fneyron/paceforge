@@ -193,6 +193,9 @@
                 </table>
                 {% if s.hr_missing %}<p class="pf-cal-text"><a class="pf-cal-link" href="{{ s.hr_href }}">Confirme ta FC max</a> pour voir tes zones de cardio.</p>{% endif %}
                 {% if s.planned.total or s.planned.distance %}<p class="pf-cal-total">{% if s.planned.total %}<span>Total {{ s.planned.total }}</span>{% endif %}{% if s.planned.distance %}<span>Distance prévue {{ s.planned.distance }}</span>{% endif %}</p>{% endif %}
+                {#- the session is on the athlete's Garmin watch as the plan has it now (services/watch_targets): the athlete's
+                    own page only, one muted line -#}
+                {% if s.watch %}<p class="pf-cal-watch">{{ s.watch }}</p>{% endif %}
                 {% if s.slot and s.can_slot and not p.moving %}
                 <form class="pf-cal-slot" method="post" action="{{ base }}/sessions/{{ s.id }}/slot" hx-post="{{ base }}/sessions/{{ s.id }}/slot" {{ swap|safe }}>{{ keep() }}<span>Créneau {{ s.slot }}</span> <button type="submit" id="coach-slot-{{ s.id }}" class="pf-cal-linkbtn">Autre créneau</button></form>
                 {% elif s.slot %}<p class="pf-cal-slot"><span>Créneau {{ s.slot }}</span></p>

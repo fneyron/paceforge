@@ -456,8 +456,10 @@ class Ctx:
     """What every cell and the detail read once per page."""
 
     def __init__(self, state: co.State, *, coach: bool, critical, reference, laps: dict, moving=None,
-                 names: dict | None = None, ai: bool = False, health: bool = False):
+                 names: dict | None = None, ai: bool = False, health: bool = False, watch: frozenset = frozenset()):
         self.state, self.coach, self.critical, self.reference, self.laps = state, coach, critical, reference, laps
+        # the sessions on the athlete's watch (services/watch_targets): their own page only, never a follower's
+        self.watch = frozenset() if coach else watch
         # the athlete's own page, or a follower the athlete shows their heart rate and recovery to (owner, 8 Dec
         # 2026): the heart rate, the reasons, the recovery's lines, the run's readings — never an action of theirs
         self.health = coach and health
@@ -535,6 +537,7 @@ def _session_item(r, ctx: Ctx, *, full: bool, shown: list[date]) -> dict:
 
 
 AI_WORD = "ajustée"
+WATCH_LINE = "Sur ta montre Garmin"  # a session on the athlete’s watch as the plan has it now (services/watch_targets)
 
 
 def adjusted(row) -> bool:
@@ -781,7 +784,8 @@ def _detail_session(r, ctx: Ctx, base: str) -> dict:
             "note": r.note, "coach_comment": r.coach_comment, "comment_by": info["comment_by"],
             "ressenti": r.ressenti, "rate": not coach and r.status == co.DONE, "actions": actions,
             "done_manual": info["done_manual"], "done_min": r.done_minutes, "text": info["text"],
-            "can_tick": info["can_tick"], "ai": ctx.ai and adjusted(r)}
+            "can_tick": info["can_tick"], "ai": ctx.ai and adjusted(r),
+            "watch": WATCH_LINE if r.id in ctx.watch and r.status == co.PLANNED else None}
 
 
 def detail(day: date, ctx: Ctx, base: str) -> dict:
@@ -864,7 +868,7 @@ def page(state: co.State, *, d: date | None = None, w: date | None = None, m: da
          vue: str | None = None, move: int | None = None, coach: bool = False, health: bool = False,
          hr_reference: float | None = None,
          critical=None, names: dict | None = None, laps: dict | None = None, base: str = "/coaching",
-         ai: bool = False, adjustments: list | None = None) -> dict:
+         ai: bool = False, adjustments: list | None = None, watch: frozenset = frozenset()) -> dict:
     """Everything the swapped part draws (see the module's docstring). `laps`: {activity id: laps} of the runs of
     the days shown (one query, coaching_screen.run_ids: no stream is read). `health`: a follower the athlete shows
     their heart rate and recovery to (routers/coaching.Scope.health)."""
@@ -873,7 +877,7 @@ def page(state: co.State, *, d: date | None = None, w: date | None = None, m: da
     live = [r for r in state.rows if r.status != co.CANCELLED]
     moving = next((r for r in live if r.id == move and co.movable(r, today)), None) if move else None
     ctx = Ctx(state, coach=coach, critical=critical, reference=hr_reference, laps=laps or {}, moving=moving,
-              names=names, ai=ai, health=health)
+              names=names, ai=ai, health=health, watch=watch)
     done = co.done_by_week(state.runs, state.rows)
     week_days = [monday + timedelta(days=i) for i in range(7)]
     week_cells: list[dict] = []
