@@ -369,11 +369,11 @@ async def test_three_low_mornings_in_five_days_lighten_the_next_week_once(client
     assert not [r for r in light if r.kind in (cp.QUALITY, cp.HILLS)], "its quality session became a footing"
     assert abs(sum(r.minutes for r in light) - was * cp.ADAPT_FACTOR) <= 5
     page = (await _as(client, athlete).get(f"/coaching/calendar?w={nxt}", headers=HTMX)).text
-    assert "Semaine allégée : ta récupération est restée basse plusieurs matins." in page.replace(" : ", " : ")
+    assert "Semaine allégée" not in page and "restée basse" not in page, "the week says nothing of an automatic change (owner, 9 Dec 2026)"
     db_session.add(CoachingLink(athlete_id=athlete.id, coach_id=coach.id))
     await db_session.flush()
     theirs = (await _as(client, coach).get(f"/coaching/athletes/{athlete.id}/calendar?w={nxt}", headers=HTMX)).text
-    assert '<p class="pf-cal-auto">Semaine allégée.</p>' in theirs and "récupération" not in theirs
+    assert "Semaine allégée" not in theirs and "récupération" not in theirs
     # the ressenti asks for a lighter week too: one reduction, never both (0.8, not 0.64)
     # (a run long enough to leave next week's sessions their length: none runs more than 10 % past the longest run
     # of the last 30 days)

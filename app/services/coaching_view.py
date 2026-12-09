@@ -401,18 +401,6 @@ def _other_slot(row, state: co.State) -> bool:
                         state.usual) is not None
 
 
-def week_moves(state: co.State, monday: date, coach: bool = False) -> list[str]:
-    """« Mardi est plein : séance déplacée à mercredi. » for each session of the week the agenda sent to another
-    day (still to do); a coach reads only that it moved."""
-    out = []
-    for r in state.rows:
-        if cp.monday_of(r.day) == monday and _moved(r) and r.auto_day is not None:
-            home, day = JOURS_L[r.auto_day.weekday()], JOURS_L[r.day.weekday()]
-            text = (MOVED_COACH if coach else MOVED).format(home=home, day=day)
-            out.append(rp.fr(text[:1].upper() + text[1:]) or text)
-    return out
-
-
 def _moved(r) -> bool:
     """A session still to do that the agenda sent to another day (its own day was full)."""
     return (r.status == co.PLANNED and r.auto_day is not None and r.auto_day != r.day and not r.pinned
@@ -505,25 +493,6 @@ def why_line(row) -> str | None:
     except (TypeError, ValueError):
         return None
     return rp.fr(text) or text
-
-
-def week_runs(state: co.State, monday: date) -> list[str]:
-    """The week's line for every change a run declared « une séance dure » made in it (as the agenda's « Mardi est
-    plein : séance déplacée à vendredi. »), the most recent run's last."""
-    out: list[tuple[str, str]] = []
-    for r in state.rows:
-        why = (r.structure or {}).get("why")
-        if (r.status == co.CANCELLED or cp.monday_of(r.day) != monday or not isinstance(why, dict)
-                or why.get("what") not in WHY_WEEK):
-            continue
-        try:
-            frm = _wd(why.get("from") or r.day)
-            text = WHY_WEEK[why["what"]].format(Day=_wd(r.day).capitalize(), day=_wd(r.day), decl=_wd(why["decl"]),
-                                                frm=frm, Frm=frm.capitalize())
-        except (KeyError, TypeError, ValueError):
-            continue
-        out.append((str(why["decl"]), rp.fr(text) or text))
-    return [text for _, text in sorted(out, key=lambda x: x[0])]
 
 
 def _of_session(was: dict) -> str:

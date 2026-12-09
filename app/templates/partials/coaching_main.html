@@ -61,8 +61,6 @@
 <div class="pf-cal-weekline{{ ' is-current' if h.current }}" id="{{ id }}">
     <p class="pf-cal-weeksum">{% if h.phase %}<b class="is-{{ h.phase_cls }}">{{ h.phase }}</b>{{ " · " if h.line }}{% endif %}{% if h.line %}<span aria-hidden="true">{{ h.line }}</span><span class="sr-only">{{ h.aria }}</span>{% endif %}</p>
     {% if not h.future and h.line %}<span class="pf-cal-prog" aria-hidden="true"><i style="width: {{ (h.fill * 100)|round(1) }}%"></i></span>{% endif %}
-    {% if h.auto and h.auto_day %}<p class="pf-cal-auto"><a href="{{ base }}?jour={{ h.auto_day }}{{ vq }}#jour" hx-get="{{ base }}/calendar?jour={{ h.auto_day }}{{ vq }}" {{ swap|safe }} id="{{ id }}-ai">{{ h.auto }}</a></p>
-    {% elif h.auto %}<p class="pf-cal-auto">{{ h.auto }}</p>{% endif %}
     {% if h.hard %}<p class="pf-cal-auto is-warn">{{ h.hard }}</p>{% endif %}
 </div>
 {% endmacro %}

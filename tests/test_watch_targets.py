@@ -355,34 +355,34 @@ async def test_without_the_permission_nothing_is_sent_and_reglages_says_so(db_se
     assert "doit autoriser" not in page and 'href="/connect/garmin?next=workouts"' in page, "one button, no sentence"
     assert ">Envoyer mes séances sur ma montre</a>" in page and 'id="garmin-workouts-switch"' not in page
     assert "ne partage pas" not in page, "the write permission is never said missing"
-    r = await client.post("/connect/garmin/workouts", data={"value": "on"})
-    assert r.status_code == 303
+    assert (await client.post("/connect/garmin/workouts", data={"value": "on"})).status_code in (404, 405), "no switch"
     conn = await base.connection_for(db_session, user.id, "garmin")
     await db_session.refresh(conn)
     assert conn.workouts_on_at is None and garmin.queued == []
 
 
-async def test_the_switch_is_off_until_turned_on_then_remembered_and_sends(db_session, garmin, web):
-    user, plan = await _athlete(db_session, on=False)
+async def test_no_switch_a_link_that_grants_the_sending_sends_by_itself(db_session, garmin, web):
+    """Owner, 9 Dec 2026: « Pas besoin d'interrupteur pour envoyer les séances, fais-le automatiquement »."""
+    user, plan = await _athlete(db_session, on=False)  # the permission granted, nothing started yet
     await _week(db_session, plan)
     client = web.as_(user)
     page = (await client.get("/settings")).text
-    assert 'id="garmin-workouts-switch"' in page and 'aria-checked="false"' in page
-    assert "<b>Envoyer mes séances sur ma montre</b>" in page and "14 prochains jours" not in page
-    assert await _run(db_session, user) == {"garmin": "idle"} and garmin.training() == []
-    r = await client.post("/connect/garmin/workouts", data={"value": "on"})
-    assert r.status_code == 303 and r.headers["location"] == "/settings#official-garmin"
-    assert garmin.queued == [user.id]
-    page = (await client.get("/settings")).text
-    assert 'aria-checked="true"' in page and "Tes prochaines séances arrivent sur ta montre Garmin." in page
+    assert "garmin-workouts" not in page and "sur ma montre" not in page, "granted: nothing to show, nothing to do"
     await _run(db_session, user)
     assert len(garmin.calendar()) == 3
-    await client.post("/connect/garmin/workouts", data={"value": "off"})  # off: what was sent goes
-    await _run(db_session, user)
-    assert garmin.calendar() == {} and garmin.workouts == {} and await _records(db_session, user) == []
+    conn = await base.connection_for(db_session, user.id, "garmin")
+    await db_session.refresh(conn)
+    assert conn.workouts_on_at is not None, "since when, remembered"
+    # the rounds start a link made before the feature was on
+    conn.workouts_on_at = None
+    await db_session.commit()
+    assert await wt.follow_all(db_session) == [user.id]
+    # the permission withdrawn at Garmin: nothing more is tried
+    conn.scopes = "ACTIVITY_EXPORT HEALTH_EXPORT"
+    assert wt.follow(conn) is False and conn.workouts_on_at is None
 
 
-async def test_authorising_again_updates_the_same_link_and_turns_the_switch_on(db_session, garmin, web):
+async def test_authorising_again_updates_the_same_link_and_starts_the_sending(db_session, garmin, web):
     from urllib.parse import parse_qs, urlsplit
 
     user, plan = await _athlete(db_session, scopes="ACTIVITY_EXPORT HEALTH_EXPORT", on=False)
@@ -404,7 +404,7 @@ async def test_authorising_again_updates_the_same_link_and_turns_the_switch_on(d
     assert garmin_connect.can_send(links[0].scopes) and links[0].workouts_on_at is not None
     assert garmin.queued == [user.id]
     page = (await c.get("/settings")).text
-    assert "Envoi des séances autorisé" in page and 'aria-checked="true"' in page
+    assert "Tes prochaines séances arrivent sur ta montre Garmin." in page and "garmin-workouts" not in page
 
 
 async def test_the_permission_granted_later_by_garmin_s_push_sends(db_session, garmin):
@@ -619,12 +619,12 @@ async def test_the_follower_never_queues_and_never_sees_the_watch(db_session, ga
     # the athlete's own day says it
     client._transport.app.dependency_overrides[get_current_user] = lambda: athlete
     own = (await client.get(f"/coaching?jour={first.day.isoformat()}")).text
-    assert "Sur ta montre Garmin" not in own and "Mes séances sur ma montre" in own, "the options' line, no line per session"
+    assert "Sur ta montre Garmin" not in own and "sur ma montre" not in own, "sending: nothing said, nothing to do"
     # the follower edits a session: nothing queued from their request, nothing of the watch on their page
     garmin.queued.clear()
     client._transport.app.dependency_overrides[get_current_user] = lambda: follower
     page = (await client.get(f"/coaching/athletes/{athlete.id}?jour={first.day.isoformat()}")).text
-    assert "Sur ta montre Garmin" not in page and "Mes séances sur ma montre" not in page
+    assert "Sur ta montre Garmin" not in page and "sur ma montre" not in page
     r = await client.post(f"/coaching/athletes/{athlete.id}/sessions/{first.id}/edit",
                           data={"kind": cp.FOOTING, "minutes": str(first.minutes + 10)})
     assert r.status_code in (200, 303), r.text
@@ -648,7 +648,7 @@ async def test_off_nothing_exists(db_session, garmin, client, monkeypatch):
     client._transport.app.dependency_overrides[get_current_user] = lambda: user
     page = (await client.get("/settings")).text
     assert "garmin-workouts" not in page and "montre Garmin" not in page
-    assert (await client.post("/connect/garmin/workouts", data={"value": "on"})).status_code == 404
+    assert (await client.post("/connect/garmin/workouts", data={"value": "on"})).status_code in (404, 405)
     privacy = (await client.get("/privacy")).text
     assert "séances de ton plan à ton compte Garmin Connect" not in privacy
     assert "connexion officielle" in privacy
@@ -658,7 +658,7 @@ async def test_off_nothing_exists(db_session, garmin, client, monkeypatch):
     assert privacy.count("connexion officielle") == 1, "Garmin's paragraph alone, its other states kept"
 
 
-async def test_the_options_line_says_its_state_and_leads_to_the_switch(db_session, garmin, client):
+async def test_the_options_line_shows_only_while_garmin_does_not_grant_it_and_leads_to_the_consent(db_session, garmin, client):
     user = User(email="stella@x.fr", email_verified=True, firstname="Stella", timezone="UTC")
     db_session.add(user)
     await db_session.flush()
@@ -668,7 +668,8 @@ async def test_the_options_line_says_its_state_and_leads_to_the_switch(db_sessio
     await db_session.commit()
     await _own_plan(client, db_session, user)
     page = (await client.get("/coaching")).text
-    assert 'id="coach-opt-watch" href="/settings#official-garmin"' in page and "À autoriser" in page
+    assert 'id="coach-opt-watch" href="/connect/garmin?next=workouts"' in page
+    assert "<b>Envoyer mes séances sur ma montre</b>" in page and "À autoriser" not in page
     assert "coach" not in page.split('id="coach-opt-watch"')[1].split("</a>")[0].replace("coach-opt", "").replace(
         "pf-coach", "")
 

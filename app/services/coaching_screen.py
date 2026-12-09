@@ -603,9 +603,7 @@ def cell(day: date, ctx: Ctx, selected: date, *, full: bool, shown: list[date], 
 
 
 def week_head(monday: date, ctx: Ctx, done: dict) -> dict:
-    """A week's line: « Base · 3h59 faites · 8h15 prévues » with its progress, and at most ONE sentence about an
-    automatic change (a run's reading, the agenda's or a day off's move, the week's adaptation, the fixed session's
-    race week); two hard days in a row a move made."""
+    """A week's line: « Base · 3h59 faites · 8h15 prévues » with its progress; two hard days in a row a move made."""
     state = ctx.state
     summary = cv.week_summary(state, monday, done)
     note = cv.week_note(state, monday, not ctx.sees)
@@ -614,25 +612,14 @@ def week_head(monday: date, ctx: Ctx, done: dict) -> dict:
     line = (f"{hm(planned)} prévues" if future else f"{hm(did)} faites · {hm(planned)} prévues") if planned else (
         f"{hm(did)} faites" if did else "")
     aria = summary["aria"]
-    runs_said, moves_said = cv.week_runs(state, monday), cv.week_moves(state, monday, ctx.coach)
-    offs = []
-    for d, went in ctx.away.items():
-        if cp.monday_of(d) == monday and d in ctx.off:
-            for r in went:
-                text = (f"Séance déplacée de {JOURS_L[d.weekday()]} à {JOURS_L[r.day.weekday()]}." if ctx.coach else
-                        f"{JOURS_L[d.weekday()].capitalize()} indispo : séance déplacée à {JOURS_L[r.day.weekday()]}.")
-                offs.append(rp.fr(text) or text)
-    # the sessions an AI adjustment changed say « ajustée » in their own cell and the day shows what changed and why:
-    # the week does not count them (owner, 8 Dec 2026: « Je dis pas combien de séances tu as ajusté on s'en fout »).
-    # At most one sentence: a run's reading, a day off, the agenda, the week's adaptation, the fixed session's race week
-    auto = next((x for x in (runs_said[-1] if runs_said else None, offs[-1] if offs else None,
-                             moves_said[-1] if moves_said else None, note["reason"], note["fixed"]) if x), None)
+    # no sentence about an automatic change on the week (owner, 9 Dec 2026: « Semaine allégée, c'est aussi le genre
+    # de texte dont on se fout »): what changed and why is on the session's own day; the week keeps its numbers and
+    # the one warning a person can act on (two hard days in a row a move made)
     pairs = [rp.fr(cv.HARD_PAIR.format(a=JOURS_L[x.weekday()].capitalize(), b=JOURS_L[y.weekday()]))
              for x, y in cv.hard_neighbours(ctx.live, ctx.today) if cp.monday_of(x) == monday]
     return {"monday": monday.isoformat(), "phase": note["phase"], "line": line, "aria": aria,
             "phase_cls": PHASE_CLASS.get(_phase(monday, state), "none"),
-            "fill": summary["fill"], "future": future, "auto": auto,
-            "auto_day": None, "hard": " ".join(p for p in pairs if p) or None,
+            "fill": summary["fill"], "future": future, "hard": " ".join(p for p in pairs if p) or None,
             "current": monday == cp.monday_of(ctx.today)}
 
 

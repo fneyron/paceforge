@@ -197,7 +197,7 @@ async def test_a_day_off_moves_its_session_and_back(client, people, db_session, 
     detail = _detail(r.text)
     assert '<p class="pf-cal-offline"><b>Indispo</b></p>' in detail and "tu as dit ne pas pouvoir courir" not in detail
     assert ">Finalement, je suis disponible</button>" in detail
-    assert f"{screen.JOURS_L[WED_.weekday()].capitalize()} indispo\u00a0: séance déplacée à" in r.text
+    assert "séance déplacée à" not in r.text, "the week says nothing of an automatic change (owner, 9 Dec 2026): the cell's arrow and the day say it"
     # idempotent
     state = await co.sync(db_session, plan, athlete)
     assert next(x for x in state.rows if x.id == thu.id).day == moved.day

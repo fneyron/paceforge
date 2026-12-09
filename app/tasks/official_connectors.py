@@ -219,6 +219,8 @@ async def watch_round(db, now=None) -> int:
     providers = [p for p in watch_targets.TARGETS if watch_targets.enabled(p)]
     if not providers:
         return 0
+    if await watch_targets.follow_all(db):  # no switch: a link that grants the sending sends
+        await db.commit()
     ids = (await db.execute(select(OfficialConnection.user_id).where(
         OfficialConnection.provider.in_(providers), OfficialConnection.status == base.ACTIVE,
         OfficialConnection.workouts_on_at.is_not(None)).distinct())).scalars().all()

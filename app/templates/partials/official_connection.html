@@ -30,25 +30,11 @@
     {% if oc.missing %}<p class="text-xs text-gray-600">{{ oc.name }} ne partage pas tes {{ oc.missing|join(' ni tes ') }} : change-le dans les autorisations de {{ oc.name if oc.provider == 'garmin' else 'ton compte ' ~ oc.name }}.</p>{% endif %}
     {% if oc.last_error %}<p class="text-xs text-gray-600">Dernière synchro échouée : {{ oc.last_error }}</p>{% endif %}
     {#- the plan's sessions on the watch (services/watch_targets): only while GARMIN_TRAINING_ENABLED is on, for an
-        account with Coaching. The switch is off until the athlete turns it on; a link without WORKOUT_IMPORT (every
-        link made before 8 Dec 2026) offers Garmin's consent again, as one button — the same link,
-        authorised again (routers/official_connectors: the switch is then on). Brand: « Garmin Connect »,
-        « montre Garmin ». -#}
-    {% if oc.provider == 'garmin' and watch is defined and watch %}
-    {% from "partials/_icons.html" import icon %}
-    <div id="garmin-workouts" class="space-y-2">
-        {% if watch.allowed %}
-        <form method="post" action="/connect/garmin/workouts">
-            <button type="submit" name="value" value="{{ 'off' if watch.on else 'on' }}" id="garmin-workouts-switch" class="pf-coach-switch" role="switch" aria-checked="{{ 'true' if watch.on else 'false' }}">
-                {{ icon("watch", "w-6 h-6", "1.8") }}<span><b>Envoyer mes séances sur ma montre</b></span>
-                <span class="pf-coach-switch-track" aria-hidden="true"><i></i></span>
-            </button>
-        </form>
-        {% else %}
-        {#- no sentence above it (owner, 8 Dec 2026: no text a reader cannot act on): the button says what it does -#}
-        <a href="/connect/garmin?next=workouts" id="garmin-workouts-allow" class="pf-btn pf-btn-secondary pf-btn-sm">Envoyer mes séances sur ma montre</a>
-        {% endif %}
-    </div>
+        account with Coaching. No switch (owner, 9 Dec 2026: « fais-le automatiquement »): a link that grants
+        WORKOUT_IMPORT sends, and nothing is shown; a link without it (every link made before 8 Dec 2026) offers
+        Garmin's consent again as one button — the same link, authorised again. Brand: « Garmin Connect ». -#}
+    {% if oc.provider == 'garmin' and watch is defined and watch and not watch.allowed %}
+    <div id="garmin-workouts"><a href="/connect/garmin?next=workouts" id="garmin-workouts-allow" class="pf-btn pf-btn-secondary pf-btn-sm">Envoyer mes séances sur ma montre</a></div>
     {% endif %}
     {% endif %}
     {% if oc.connected %}

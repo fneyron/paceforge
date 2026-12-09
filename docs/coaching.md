@@ -1326,7 +1326,7 @@ d’état qu’il faut expliquer est un défaut. Aucune règle du plan n’a cha
      compacte (la date, une marque colorée par séance avec sa durée) qui sert à sauter à un jour.
    - **La ligne de chaque semaine** (à gauche de sa rangée sur un écran large, au-dessus sur un téléphone, en tête de
      la vue semaine) : « Spécifique · 3h59 faites · 8h15 prévues » (la phase en petit, dans sa couleur ; « 5h30 prévues »
-     pour une semaine à venir) avec une fine barre de progression, et au plus **une phrase courte** quand le plan a changé la semaine tout seul (« Semaine allégée : plusieurs séances manquées la
+     pour une semaine à venir) avec une fine barre de progression. **Depuis le 9 décembre 2026, plus aucune phrase sur un changement automatique de la semaine** (propriétaire : « Semaine allégée, c’est aussi le genre de texte dont on se fout » — ni « Semaine allégée… », ni « Mardi est plein… », ni la lecture d’une sortie, ni un jour indisponible) : ce qui a changé et pourquoi reste sur le jour de la séance ; seul l’avertissement « deux jours durs de suite » reste. Avant : au plus **une phrase courte** quand le plan a changé la semaine tout seul (« Semaine allégée : plusieurs séances manquées la
      semaine dernière. », « Mardi est plein : séance déplacée à vendredi. », « Dimanche indispo : séance déplacée à
      vendredi. »), ou deux jours durs de suite qu’un déplacement a faits.
    - **Chaque jour** dit son état en mots, la couleur ne fait que le répéter : une séance **prévue** est entourée (son
@@ -1517,14 +1517,14 @@ corrections d’une lecture, ni le ressenti, ni l’interrupteur de l’option �
 ## Sur la montre Garmin
 
 Propriétaire, 8 déc. 2026 : « Il faut que le plan soit envoyé à sa montre maintenant ». Pour un athlète relié par la
-connexion officielle Garmin Connect, dont le lien accorde `WORKOUT_IMPORT` et qui a allumé « Envoyer mes séances sur
-ma montre » (Réglages, bloc Garmin, éteint par défaut), les séances encore prévues des 14 prochains jours partent dans son
-calendrier Garmin Connect comme entraînements structurés, et suivent le plan (docs/official-connectors.md › « Les
-séances du plan sur la montre » : ce qui part, quand, les appels, ce qui reste éteint). Sur la page :
-- Options : une ligne « Mes séances sur ma montre » avec son état (« Activé », « Désactivé », « À autoriser »), qui
-  mène à l’interrupteur dans Réglages ;
-- le « Prévu » d’un jour ne dit rien de la montre (la ligne « Sur ta montre Garmin » est retirée le 8 décembre 2026,
-  propriétaire : texte inutile).
+connexion officielle Garmin Connect dont le lien accorde `WORKOUT_IMPORT`, les séances encore prévues des 14 prochains
+jours partent dans son calendrier Garmin Connect comme entraînements structurés, et suivent le plan
+(docs/official-connectors.md › « Les séances du plan sur la montre »). **Sans interrupteur** (propriétaire, 9 décembre
+2026 : « Pas besoin d’interrupteur pour envoyer les séances, fais-le automatiquement ») : le choix de l’athlète est
+celui qu’il fait sur la page d’autorisation de Garmin Connect. Sur la page :
+- rien tant que l’envoi marche (ni état, ni ligne par séance : la ligne « Sur ta montre Garmin » est retirée) ;
+- un lien sans la permission (tous ceux d’avant le 8 décembre 2026) : une ligne des Options et un bouton du bloc Garmin de
+  Réglages, « Envoyer mes séances sur ma montre », qui rouvrent l’autorisation de Garmin Connect.
 La personne qui suit le plan ne voit jamais l’état de la montre et sa page ne déclenche aucun envoi : un changement
 qu’elle fait arrive sur la montre par la tournée horaire. `GARMIN_TRAINING_ENABLED` faux : rien de tout cela n’existe.
 

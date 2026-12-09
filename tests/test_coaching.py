@@ -567,8 +567,7 @@ async def test_the_ressenti_lightens_the_next_week_and_says_why(client, people, 
     assert not [r for r in light if r.kind in (cp.QUALITY, cp.HILLS)], "its quality session became a footing"
     assert abs(sum(r.minutes for r in light) - was * 0.8) <= 5
     page = (await client.get(f"/coaching/calendar?w={nxt}", headers=HTMX)).text
-    assert "Semaine allégée : tes séances faciles t’ont paru dures." in page
-    assert page.split('data-view="mois"')[0].count("Semaine allégée") == 1, "one short line (the week's view)"
+    assert "Semaine allégée" not in page and 'class="pf-cal-auto"' not in page, "the week says nothing of an automatic change (owner, 9 Dec 2026)"
     # the ressenti changed back: the planned progression is back
     await client.post(f"/coaching/sessions/{row.id}/ressenti", data={"value": "3"}, headers=HTMX)
     await db_session.refresh(plan)

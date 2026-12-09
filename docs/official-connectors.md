@@ -315,7 +315,8 @@ plateforme serait une entrée de plus dans `TARGETS`).
 - **Ce qui est gardé** : `watch_workouts` (la séance, le jour, les identifiants Garmin de l’entraînement et de sa
   programmation, les empreintes), avec le compte ; listée dans l’export (`seances_montre.json`).
 - **Confidentialité** : une phrase dans le paragraphe Garmin de « Qui reçoit quoi », seulement réglage à vrai.
-- **Réglages** : `GARMIN_TRAINING_ENABLED` (faux) ; faux, ni interrupteur, ni ligne, ni tâche, ni appel.
+- **Réglages** : `GARMIN_TRAINING_ENABLED` (faux) ; faux, ni bouton, ni ligne, ni tâche, ni appel.
+- **Plus d’interrupteur depuis le 9 décembre 2026** (propriétaire : « fais-le automatiquement ») : un lien qui accorde `WORKOUT_IMPORT` envoie (`watch_targets.follow`, au retour de l’autorisation, à la notification `userPermissionsChange`, à chaque passage de la tâche et des tournées) ; la permission retirée chez Garmin arrête l’envoi. Ce qui est écrit plus haut sur « l’interrupteur » se lit ainsi ; `official_connections.workouts_on_at` garde la date de début. La route `POST /connect/garmin/workouts` n’existe plus.
   `GARMIN_TRAINING_PACE` (faux), voir ci-dessus.
 
 ### Ce qui reste hors du code (au propriétaire)

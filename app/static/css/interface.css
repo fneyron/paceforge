@@ -2273,7 +2273,6 @@ html[data-coach-vue="mois"] .pf-cal-page:not([data-vue]) :is(.pf-cal-week-view, 
 .pf-cal-session .pf-adjust-after, .pf-cal-session .pf-adjust-before { white-space: nowrap; }
 .pf-cal-fitness { margin: 16px 0 0; }
 .pf-cal-session .pf-adjust { margin-top: 12px; }
-.pf-cal-auto a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
 
 /* ── Garmin Connect tile (partials/official_connection.html, sante.html, mobile.html) ──────────────────────────────
    Garmin's own image, unaltered (« Please do not alter these images »): shown at its guidelines' minimum, 88 px high,

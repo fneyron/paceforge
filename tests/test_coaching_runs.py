@@ -268,9 +268,8 @@ async def test_the_owner_s_club_run_is_read_hard_on_the_page_and_said(client, pe
     assert f'action="/coaching/runs/{run_id}/corriger"' in card
     assert '>Corriger : c’était une sortie tranquille</button>' in card and '>Ce n’est pas cette séance</button>' in card
     assert "coach" not in re.sub(r"<[^>]+>", " ", card.split(">", 1)[1]).lower(), "never « coach » in the words"
-    # the week says it, and Wednesday's day too
-    assert (f'<p class="pf-cal-auto">Mercredi devient une récup{NBSP}: c’est le lendemain de la '
-            'séance dure de mardi.</p>') in page
+    # Wednesday's own day says it; the week says nothing of an automatic change (owner, 9 Dec 2026)
+    assert 'class="pf-cal-auto"' not in page
     wed_page = (await client.get("/coaching/calendar?d=2026-11-18", headers=HTMX)).text
     assert f'<p class="pf-cal-change">Récup{NBSP}: lendemain de la séance dure de mardi.</p>' in wed_page
 
@@ -351,7 +350,7 @@ async def test_a_hard_session_the_day_after_is_moved_and_put_back(client, people
     # the content moved, each session kept on its day (its calendar event follows its day)
     assert (wed.kind, wed.minutes, thu.kind, thu.minutes) == (cp.RECUP, 50, cp.QUALITY, 45)
     assert "La séance de mercredi passe à jeudi." in _card(page)
-    assert f"Mercredi est le lendemain de la séance dure de mardi{NBSP}: sa séance passe à jeudi." in page
+    assert "sa séance passe à jeudi" not in page, "the week says nothing of it; Thursday's day does"
     thu_page = (await client.get("/coaching/calendar?d=2026-11-19", headers=HTMX)).text
     assert "Séance reportée de mercredi, lendemain de la séance dure de mardi." in thu_page
     assert "Séance déplacée de jeudi." in (await client.get("/coaching/calendar?d=2026-11-18", headers=HTMX)).text

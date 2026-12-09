@@ -236,6 +236,7 @@ async def run_target(db: AsyncSession, user_id: int, provider: str, now: datetim
     if user is None:
         return "gone"
     records = await _records(db, user_id, provider)
+    follow(conn)  # no switch: sending as soon as the permission is granted
     on = conn.workouts_on_at is not None
     if not spec.granted(conn.scopes):
         if not on:  # off, and nothing can be deleted without the permission: forgotten
@@ -325,6 +326,7 @@ async def _apply(db, conn, spec, records: list[WatchWorkout], want: dict, rows: 
             scopes = await api.permissions()
             if scopes is not None:
                 conn.scopes = scopes
+                follow(conn)
             await db.commit()
             logger.info("Watch targets: %s refused the sending of user %d (permission)", conn.provider, conn.user_id)
             return "refused"
@@ -381,8 +383,9 @@ async def let_go(db: AsyncSession, conn: OfficialConnection, tell_provider: bool
 # ── what the pages show ─────────────────────────────────────────────────────
 
 async def block(db: AsyncSession, user, provider: str = "garmin") -> dict | None:
-    """Réglages' switch in the link's block, and Coaching › Options' line: None while the target is off, without an
-    active link or without Coaching; else {"allowed": the permission granted, "on": the switch}."""
+    """Réglages' button in the link's block and Coaching › Options' line, shown only while the provider does not
+    grant the sending (the one thing the athlete can do): None while the target is off, without an active link or
+    without Coaching; else {"allowed": the permission granted, "on": sending}."""
     from app import features
 
     if not enabled(provider) or not features.coaching_for(user):
@@ -394,15 +397,34 @@ async def block(db: AsyncSession, user, provider: str = "garmin") -> dict | None
             "provider": provider}
 
 
-async def set_on(db: AsyncSession, user, on: bool, provider: str = "garmin") -> bool:
-    """The switch: on (remembered with its date) or off (what was sent goes at the next run); the task queued. False
-    when it cannot be set (no link, no permission to turn it on)."""
-    conn = await base.connection_for(db, user.id, provider)
-    if conn is None or conn.status != base.ACTIVE or (on and not TARGETS[provider].granted(conn.scopes)):
+def follow(conn) -> bool:
+    """No switch (owner, 9 Dec 2026: « Pas besoin d'interrupteur pour envoyer les séances, fais-le automatiquement »):
+    the sessions go to the watch as soon as the provider grants the permission to send them — the athlete's choice
+    is made on the provider's consent page — and stop when it is withdrawn. `workouts_on_at` remembers since when.
+    True when the sending has just started (the caller queues the task)."""
+    spec = TARGETS.get(conn.provider)
+    if spec is None or not enabled(conn.provider):
         return False
-    if on and conn.workouts_on_at is None:
+    allowed = conn.status == base.ACTIVE and spec.granted(conn.scopes)
+    if allowed and conn.workouts_on_at is None:
         conn.workouts_on_at = datetime.now(timezone.utc)
-    elif not on:
-        conn.workouts_on_at = None
-    await db.flush()
-    return True
+        return True
+    if not allowed and conn.status == base.ACTIVE and conn.workouts_on_at is not None:
+        conn.workouts_on_at = None  # the permission withdrawn: nothing more is tried
+    return False
+
+
+async def follow_all(db: AsyncSession) -> list[int]:
+    """Every active link that grants the sending and does not send yet (made before the feature was on): started.
+    The athletes to queue."""
+    providers = [p for p in TARGETS if enabled(p)]
+    if not providers:
+        return []
+    conns = (await db.execute(select(OfficialConnection).where(
+        OfficialConnection.provider.in_(providers), OfficialConnection.status == base.ACTIVE,
+        OfficialConnection.workouts_on_at.is_(None)))).scalars().all()
+    started = sorted({c.user_id for c in conns if follow(c)})
+    if started:
+        await db.flush()
+    return started
+

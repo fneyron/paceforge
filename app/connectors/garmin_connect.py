@@ -698,10 +698,12 @@ async def process(db, summary_type: str, entries: list[dict]) -> list[dict]:
         elif summary_type == "userPermissionsChange":
             perms = parse_permissions(item.get("permissions"))
             if perms is not None:
+                from app.services import watch_targets
+
                 before = can_send(conn.scopes)
                 conn.scopes = " ".join(perms)
-                if can_send(conn.scopes) != before and conn.workouts_on_at is not None:
-                    resend.add(conn.user_id)  # granted: sent now; withdrawn: nothing more is tried
+                if watch_targets.follow(conn) or (can_send(conn.scopes) != before and conn.workouts_on_at is not None):
+                    resend.add(conn.user_id)  # granted: sent now, no switch; withdrawn: nothing more is tried
         elif summary_type == "deregistrations":
             if not await still_granted(db, conn):
                 logger.info("Garmin deregistered the official link of user %d", conn.user_id)
