@@ -1700,6 +1700,7 @@ a.pf-health-status { min-height: 44px; display: inline-flex; align-items: center
 .pf-coach-plans { display: flex; gap: 8px; margin: 0 0 12px; overflow-x: auto; scrollbar-width: none; }
 .pf-coach-plans a { flex: none; display: inline-flex; align-items: center; min-height: 40px; padding: 0 14px; border-radius: 999px; background: rgb(var(--pf-soft)); color: rgb(var(--pf-gray-700)); font-weight: 600; font-size: 0.9375rem; }
 .pf-coach-plans a[aria-current] { background: rgb(var(--pf-ink)); color: rgb(var(--pf-bg)); }
+.pf-coach-plans .pf-coach-plans-add { width: 40px; padding: 0; justify-content: center; }
 .pf-coach-plans a:focus-visible { outline: 3px solid rgb(var(--pf-accent)); outline-offset: 2px; }
 .pf-coach-optbtn:hover { background: rgb(var(--pf-line)); }
 .pf-rp-coaching { margin-top: 18px; }
@@ -1880,10 +1881,6 @@ html.pf-coach-locked, html.pf-coach-locked body { overflow: hidden; }
 .pf-coach-legend { margin-top: 10px; gap: 4px 12px; }
 .pf-coach-legend .pf-coach-pill { width: 14px; height: 8px; background: rgb(var(--c)); box-shadow: none; }
 .pf-coach-legend .pf-coach-pill.is-extra { width: 6px; height: 6px; background: rgb(var(--pf-gray-400)); }
-.pf-coach-bar { display: flex; align-items: center; gap: 12px; margin-top: 12px; padding-top: 12px; border-top: 1px solid rgb(var(--pf-line)); }
-.pf-coach-bar-track { flex: 1; height: 10px; border-radius: 999px; background: rgb(var(--pf-soft)); box-shadow: inset 0 0 0 1px rgb(var(--pf-line)); overflow: hidden; }
-.pf-coach-bar-fill { display: block; height: 100%; border-radius: 999px; background: rgb(var(--pf-accent)); }
-.pf-coach-bar b { flex: none; font-family: var(--pf-font-display); font-size: 0.9375rem; font-weight: 650; font-variant-numeric: tabular-nums; letter-spacing: -.01em; color: rgb(var(--pf-ink)); }
 /* Activités' entry */
 .pf-coach-entry { display: flex; align-items: center; gap: 12px; margin: 0 0 16px; padding: 10px 14px; min-height: 60px; border: 1px solid rgb(var(--pf-line)); border-radius: 18px; background: rgb(var(--pf-surface)); color: rgb(var(--pf-ink)); text-decoration: none; }
 .pf-coach-entry:hover b { color: rgb(var(--pf-accent)); }
@@ -1976,20 +1973,6 @@ html.pf-coach-locked, html.pf-coach-locked body { overflow: hidden; }
 .pf-coach-chips:has(.is-wide) { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 .pf-coach-chips.is-three { grid-template-columns: repeat(3, minmax(0, 1fr)); max-width: 360px; }
 /* the coach's list */
-.pf-coach-athlete-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; color: rgb(var(--pf-ink)); text-decoration: none; }
-.pf-coach-athlete-head > span { min-width: 0; }
-.pf-coach-athlete-head b { display: block; font-size: 1.25rem; }
-.pf-coach-athlete-head small { display: block; font-size: 0.875rem; color: rgb(var(--pf-gray-600)); overflow-wrap: anywhere; }
-.pf-coach-athlete-head:hover b { color: rgb(var(--pf-accent)); }
-.pf-coach-recent { margin-top: 10px; }
-.pf-coach-recent li { display: grid; grid-template-columns: 28px 6.2rem minmax(0, 1fr) auto; align-items: center; gap: 10px; min-height: 36px; font-size: 0.875rem; color: rgb(var(--pf-ink)); }
-.pf-coach-recent li + li { border-top: 1px solid rgb(var(--pf-line)); }
-.pf-coach-recent-day { color: rgb(var(--pf-gray-600)); font-variant-numeric: tabular-nums; }
-.pf-coach-recent-kind { font-weight: 600; }
-.pf-coach-recent-feel { padding: 2px 9px; border-radius: 999px; font-size: 0.75rem; font-weight: 650; background: rgb(var(--pf-soft)); color: rgb(var(--pf-gray-700)); white-space: nowrap; }
-.pf-coach-recent-feel.is-f4 { background: rgb(var(--pf-warn-soft)); color: rgb(var(--pf-warn)); }
-.pf-coach-recent-feel.is-f5 { background: rgb(var(--pf-danger-soft)); color: rgb(var(--pf-danger)); }
-.pf-coach-recent-feel.is-none, .pf-coach-recent-feel.is-missed { background: none; padding: 0; font-weight: 500; color: rgb(var(--pf-gray-500)); }
 .pf-coach-join { display: grid; gap: 10px; }
 .pf-coach-joinrow { display: flex; gap: 8px; }
 .pf-coach-joinrow .pf-input { min-width: 0; flex: 1; text-transform: uppercase; letter-spacing: .04em; }
@@ -2006,7 +1989,6 @@ html.pf-coach-locked, html.pf-coach-locked body { overflow: hidden; }
     .pf-coach-field-pair { grid-template-columns: minmax(0, 1fr); }
     .pf-coach-field-pair .pf-coach-unit .pf-input { max-width: 8rem; }
     .pf-coach-newrace { padding-left: 10px; padding-right: 10px; }
-    .pf-coach-recent li { grid-template-columns: 24px 5.6rem minmax(0, 1fr) auto; gap: 6px; }
 }
 
 @media (min-width: 900px) {
@@ -2014,7 +1996,7 @@ html.pf-coach-locked, html.pf-coach-locked body { overflow: hidden; }
     #coach-main { max-width: none; }
     .pf-coach-dialog { inset: 0; margin: auto; max-width: 520px; max-height: min(760px, calc(100dvh - 80px)); border-radius: 26px; }
     .pf-coach-card { padding: 20px; }
-    .pf-coach-athlete, .pf-coach-join { grid-column: 1 / -1; max-width: 620px; }
+    .pf-coach-join { grid-column: 1 / -1; max-width: 620px; }
 }
 @media (forced-colors: active) {
     .pf-coach-pill { forced-color-adjust: none; background: Canvas; box-shadow: inset 0 0 0 1.5px CanvasText; }
@@ -2023,7 +2005,6 @@ html.pf-coach-locked, html.pf-coach-locked body { overflow: hidden; }
     .pf-coach-bar-s.is-done { background: CanvasText; color: Canvas; }
     .pf-coach-bar-s.is-missed { box-shadow: none; border: 1.5px dashed CanvasText; }
     .pf-coach-opt, .pf-coach-formopt { border: 1px solid CanvasText; }
-    .pf-coach-bar-fill { background: Highlight; }
     .pf-coach-switch-track { border: 1px solid CanvasText; }
     .pf-effort .pf-effort-b:is(.pf-effort-b, .is-l2, .is-l3, .is-l4) { fill: CanvasText; }
 }

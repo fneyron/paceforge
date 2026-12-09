@@ -612,6 +612,7 @@ async def _page(request: Request, db: AsyncSession, scope: Scope, d: str | None,
     followed = [{"id": u.id, "name": u.firstname or "Athlète"} for u in await co.athletes_of(db, scope.viewer.id)]
     return templates.TemplateResponse(request, "coaching.html", context={
         "user": scope.viewer, "scope": scope, "p": p, "followed": followed,
+        "own_plan": not scope.coach or await co.get_plan(db, scope.viewer.id) is not None,
         "athlete_name": scope.athlete.firstname or "Athlète", "error": None, "open": tool,
         "agenda_error": tool_error if tool == "agenda" else None, "agenda_note": tool_note,
         "fixed_error": tool_error if tool == "fixed" else None,
@@ -630,8 +631,10 @@ async def coaching_page(request: Request, d: str | None = None, w: str | None = 
     `w` a week, `m=YYYY-MM` a month, `vue=semaine|mois` the view (else the screen's own, or the one the athlete
     chose on this device)."""
     plan = await co.get_plan(db, scope.athlete.id)
-    if plan is None and refaire != "1" and await co.athletes_of(db, scope.viewer.id):
-        return RedirectResponse("/coaching/athletes", status_code=303)  # a coach without a plan of their own
+    if plan is None and refaire != "1":  # no plan of their own: straight to the first plan they follow
+        first = await _first_followed(db, scope.viewer.id)
+        if first is not None:
+            return RedirectResponse(f"/coaching/athletes/{first}", status_code=303)
     if plan is None or refaire == "1":
         return await _onboarding(request, db, scope.viewer, plan=plan, course=_int(course))
     # back from a Google Agenda or Outlook sign-in: its outcome in one line (two codes, never a message)
@@ -1102,17 +1105,21 @@ async def coaching_feed_regenerate(request: Request, scope: Scope = Depends(own_
 
 # ── the coach's pages ───────────────────────────────────────────────────────
 
+async def _first_followed(db: AsyncSession, viewer_id: int) -> int | None:
+    """The first athlete this person follows whose plan exists, or None."""
+    for athlete in await co.athletes_of(db, viewer_id):
+        if await co.get_plan(db, athlete.id) is not None:
+            return athlete.id
+    return None
+
+
 async def _athletes(request: Request, db: AsyncSession, user: User, error: str | None = None,
                     status_code: int = 200) -> Response:
-    cards = []
-    for athlete in await co.athletes_of(db, user.id):
-        plan = await co.get_plan(db, athlete.id)
-        if plan is None:
-            continue
-        cards.append(cv.athlete_card(await co.sync(db, plan, athlete), athlete))
-    await db.commit()
+    """« Suivre un plan »: the field for a code. The plans followed are the row at the top of Coaching, not a list."""
+    has_plan = await co.get_plan(db, user.id) is not None
     return templates.TemplateResponse(request, "coaching_athletes.html", status_code=status_code, context={
-        "user": user, "athletes": cards, "error": error, "has_plan": await co.get_plan(db, user.id) is not None})
+        "user": user, "error": error, "has_plan": has_plan,
+        "back": has_plan or await _first_followed(db, user.id) is not None})
 
 
 @router.get("/coaching/athletes", response_class=HTMLResponse)
@@ -1142,7 +1149,7 @@ async def coaching_leave(scope: Scope = Depends(coach_scope), db: AsyncSession =
     """The coach stops following an athlete: at once."""
     await co.unlink(db, scope.athlete.id, scope.viewer.id)
     await db.commit()
-    return RedirectResponse("/coaching/athletes", status_code=303)
+    return RedirectResponse("/coaching", status_code=303)  # their own plan, the next plan followed, or the start
 
 
 @router.get("/coaching/athletes/{athlete_id}", response_class=HTMLResponse)

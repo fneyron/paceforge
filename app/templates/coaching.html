@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {#- Coaching: the athlete's plan as a calendar, or the same calendar read by the person who follows it
-    (scope.coach), titled with the athlete's first name. « ‹ Activités » is the way back of an installed app older
+    (scope.coach). One way between the plans, the row under the title: « Mon plan », each plan followed, « + » (owner,
+    8 Dec 2026: no list of followed plans to go through, no way back to it). « ‹ Activités » is the way back of an installed app older
     than the native Coaching tab only. The part swapped in place on every tap is partials/coaching_main.html: the plan
     at a glance, the week or the month, the day chosen. « Options » opens the options (the athlete's only): with
     JavaScript a bottom sheet (coaching-sheet.js), without it the same section at the end of the page, which the
@@ -14,17 +15,17 @@
 {#- the view the athlete chose on this device (« Semaine | Mois »), set before the calendar is drawn -#}
 <script>try { var pfVue = localStorage.getItem("pf-coach-vue"); if (pfVue === "semaine" || pfVue === "mois") document.documentElement.setAttribute("data-coach-vue", pfVue); } catch (_) {}</script>
 <div class="pf-coach">
-    {% if scope.coach %}<a href="/coaching/athletes" class="pf-back">{{ icon("chev-l", "w-4 h-4") }}Plans suivis</a>
-    {% else %}<a href="/activities" class="pf-back pf-old-shell-only">{{ icon("chev-l", "w-4 h-4") }}Activités</a>{% endif %}
+    {% if not scope.coach %}<a href="/activities" class="pf-back pf-old-shell-only">{{ icon("chev-l", "w-4 h-4") }}Activités</a>{% endif %}
     <div class="pf-head pf-coach-head">
-        <h1 class="pf-h1">{{ athlete_name if scope.coach else "Coaching" }}</h1>
+        <h1 class="pf-h1">Coaching</h1>
         {% if not scope.coach %}<a class="pf-coach-optbtn" id="coach-options-btn" href="/coaching?outil=options#coach-options" aria-controls="coach-options" aria-haspopup="dialog">{{ icon("sliders", "w-5 h-5", "1.9") }}<span>Options</span></a>{% endif %}
     </div>
-    {#- whose plan is on screen, and the others one touch away: « Mon plan » and each plan followed (only for a person
-        who follows someone) -#}
+    {#- whose plan is on screen, and the others one touch away: « Mon plan » (to make, for a person who has none),
+        each plan followed, and « + » for one more code (only for a person who follows someone) -#}
     {% if followed %}<nav class="pf-coach-plans" aria-label="Plans">
-        <a href="/coaching"{% if not scope.coach %} aria-current="page"{% endif %}>Mon plan</a>
+        <a href="{{ '/coaching' if own_plan else '/coaching?refaire=1' }}"{% if not scope.coach %} aria-current="page"{% endif %}>Mon plan</a>
         {% for a in followed %}<a href="/coaching/athletes/{{ a.id }}"{% if scope.coach and scope.athlete.id == a.id %} aria-current="page"{% endif %}>{{ a.name }}</a>{% endfor %}
+        <a class="pf-coach-plans-add" id="coach-follow-add" href="/coaching/athletes" aria-label="Suivre un autre plan">{{ icon("plus", "w-5 h-5", "2.2") }}</a>
     </nav>{% endif %}
     {#- the follower: the way to « Santé de <Prénom> » when the athlete shows it to them (owner, 8 Dec 2026); else
         nothing at all — no line saying it is not shared, no button that asks (the athlete's choice, on their side) -#}

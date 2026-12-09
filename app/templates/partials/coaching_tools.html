@@ -30,7 +30,6 @@
     {% macro opt(id, href, tool, ic, title, said) %}<a class="pf-coach-opt" id="{{ id }}" href="{{ href }}"{% if tool %} data-tool="{{ tool }}"{% endif %}>{{ icon(ic, "w-6 h-6", "1.8") }}<span><b>{{ title }}</b><small>{{ said }}</small></span>{{ icon("chev-r", "pf-chev") }}</a>{% endmacro %}
     <nav class="pf-coach-optlist pf-coach-home" aria-label="Les options du plan">
         {{ opt("coach-opt-days", "/coaching?refaire=1#coach-first-h", none, "days", "Mes jours de course", "Les jours où tu peux courir, ta sortie longue.") }}
-        {% if fixed %}{{ opt("coach-opt-fixed", "/coaching?outil=fixe#coach-tool-fixed", "coach-tool-fixed", "repeat", "Ma séance fixe", "Une séance qui revient chaque semaine (club, groupe).") }}{% endif %}
         {{ opt("coach-opt-agenda", "/coaching?outil=agenda#coach-tool-agenda", "coach-tool-agenda", "clock", "Éviter mes rendez-vous", "Le plan place tes séances hors de ton agenda.") }}
         {{ opt("coach-opt-feed", "/coaching?outil=calendrier#coach-tool-feed", "coach-tool-feed", "calendar-out", "Envoyer mes séances dans mon calendrier", "Apple, Google ou Outlook.") }}
         {{ opt("coach-opt-share", "/coaching?outil=partage#coach-tool-share", "coach-tool-share", "share", "Partager mon plan", "Une personne de confiance suit tes séances.") }}
@@ -41,9 +40,12 @@
         {{ opt("coach-opt-how", "/coaching?outil=methode#coach-tool-how", "coach-tool-how", "info", "Comment ça marche", "Les règles qui écrivent ton plan.") }}
     </nav>
 
-    {#- « Ma séance fixe »: the weekly session the athlete brings (or the plan keeps, from a habit), around which the plan is written. A plain
-        form: the page comes back with the plan written again from today. -#}
-    {% if fixed %}
+    {#- « Ma séance fixe »: the weekly session the plan keeps from a habit (or the athlete brought, before 8 Dec 2026),
+        around which the plan is written. Not a line of the options any more, nor a question of the start screen
+        (owner, 8 Dec 2026: « pas besoin de définir les séances fixes vu que tu les devines »): only while one is
+        set, opened from its own day (« Chaque mercredi »). A plain form: the page comes back with the plan written
+        again from today. -#}
+    {% if fixed and fixed.set %}
     <section class="pf-coach-panel{% if opened == 'fixed' %} is-asked{% endif %}" id="coach-tool-fixed" aria-labelledby="coach-tool-fixed-h">
         <h3 class="pf-coach-panel-h" id="coach-tool-fixed-h" tabindex="-1">Ma séance fixe <small>{{ fixed.said or "Une séance qui revient chaque semaine" }}</small></h3>
         <div class="pf-coach-tool-body pf-coach-fixed" data-fixed>

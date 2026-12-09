@@ -361,11 +361,11 @@ async def test_the_options_are_one_button_a_sheet_of_tiles_and_open_where_a_link
     # plan » and « Arrêter » (owner, 4 Dec 2026: six tiles with only a title « c'est mal fait »)
     lines = re.findall(r'<a class="pf-coach-opt" id="coach-opt-(\w+)" href="([^"]+)"[^>]*>.*?<b>([^<]+)</b><small>([^<]+)</small>', tail)
     assert [(k, h) for k, h, _t, _s in lines] == [
-        ("days", "/coaching?refaire=1#coach-first-h"), ("fixed", "/coaching?outil=fixe#coach-tool-fixed"),
+        ("days", "/coaching?refaire=1#coach-first-h"),
         ("agenda", "/coaching?outil=agenda#coach-tool-agenda"), ("feed", "/coaching?outil=calendrier#coach-tool-feed"),
         ("share", "/coaching?outil=partage#coach-tool-share"), ("follow", "/coaching/athletes"),
         ("how", "/coaching?outil=methode#coach-tool-how")]
-    assert [t for _k, _h, t, _s in lines] == ["Mes jours de course", "Ma séance fixe", "Éviter mes rendez-vous",
+    assert [t for _k, _h, t, _s in lines] == ["Mes jours de course", "Éviter mes rendez-vous",
                                                "Envoyer mes séances dans mon calendrier", "Partager mon plan",
                                                "Suivre un plan", "Comment ça marche"]
     assert all(said.endswith(".") and len(said.split()) <= 10 for *_x, said in lines), "one short sentence each"
@@ -436,17 +436,17 @@ async def test_the_pages_never_say_coach(client, people, db_session, clock):
     assert '<p class="pf-coach-said"><b>Commentaire</b> Bien joué</p>' in page
     assert '<p class="pf-cal-change">Modifiée par la personne qui suit ton plan</p>' in page
     pages.append(page)
-    # the follower's side: « Plans suivis », the athlete by her first name
+    # the follower's side: « Suivre un plan » (the code), the athlete by her first name in the row of plans
     _as(client, follower)
     listing = (await client.get("/coaching/athletes")).text
-    assert "Plans suivis" in listing and "Suivre le plan de quelqu’un" in listing and "Stella" in listing
+    assert '<h1 class="pf-h1">Suivre un plan</h1>' in listing and "Plans suivis" not in listing
     r = await client.post(f"/coaching/athletes/{athlete.id}/sessions/{today.id}/edit",
                           data={"kind": "footing", "minutes": "40"}, headers=HTMX)
     assert r.status_code == 200 and "Modifiée par toi" in r.text
     await _as(client, athlete).post(f"/coaching/sessions/{today.id}/edit", data={"kind": "footing", "minutes": "45"},
                                     headers=HTMX)
     theirs = (await _as(client, follower).get(f"/coaching/athletes/{athlete.id}")).text
-    assert '<p class="pf-cal-change">Modifiée par Stella</p>' in theirs and "Plans suivis" in theirs
+    assert '<p class="pf-cal-change">Modifiée par Stella</p>' in theirs and 'aria-current="page">Stella</a>' in theirs
     assert "Ton commentaire" in theirs
     pages += [listing, theirs, (await client.post("/coaching/athletes/join", data={"code": "ZZZZ-ZZZZ"})).text]
     for html in pages:

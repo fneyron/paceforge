@@ -232,8 +232,9 @@ async def test_the_option_is_set_changed_and_removed_through_its_row(client, peo
     plan = await _plan(client, db_session, athlete)  # Tuesday, Thursday, Saturday, Sunday; a plan made before
     before = [(r.day, r.kind, r.minutes, r.structure) for r in await _rows(db_session, athlete)]
     page = (await client.get("/coaching")).text
-    assert 'id="coach-tool-fixed"' in page and "Ma séance fixe" in page and "Une séance qui revient chaque semaine" in page
-    assert "club" not in page.split('id="coach-tool-fixed"')[1].split("</section>")[0]
+    # nothing to define (owner, 8 Dec 2026: « pas besoin de définir les séances fixes vu que tu les devines »): no
+    # line in the options, no panel while none is set — the address and the form's route still answer
+    assert 'id="coach-tool-fixed"' not in page and "coach-opt-fixed" not in page and "Ma séance fixe" not in page
     assert [(r.day, r.kind, r.minutes, r.structure) for r in await _rows(db_session, athlete)] == before, \
         "a plan without a fixed session: nothing moves at its next reading"
     # a Tuesday to come that the athlete edited stays as it is
@@ -256,6 +257,10 @@ async def test_the_option_is_set_changed_and_removed_through_its_row(client, peo
     assert '<section class="pf-coach-panel is-asked" id="coach-tool-fixed"' in page and 'data-open="fixed"' in page
     card = (await client.get(f"/coaching?d={club[0].day.isoformat()}")).text
     assert '<th scope="row">Séance fixe</th><td class="pf-cal-tdur">1h15</td><td>Son contenu est le tien</td>' in card
+    # one set: opened from its own day, « Modifier » (its day, its duration, « Retirer »), never from the options
+    assert (f'<a id="coach-weekly-{club[0].id}" class="pf-btn pf-btn-secondary pf-btn-sm" '
+            'href="/coaching?outil=fixe#coach-tool-fixed">Modifier</a>') in card
+    assert f'id="coach-edit-{club[0].id}"' not in card and "coach-opt-fixed" not in card
 
     # changed: a new duration and a name
     await client.post("/coaching/fixe", data={"fixed_day": "1", "fixed_minutes": "65", "fixed_name": "Piste"})
@@ -276,6 +281,7 @@ async def test_the_option_is_set_changed_and_removed_through_its_row(client, peo
     await db_session.refresh(plan)
     assert plan.fixed == {"declined": [1, 5]}, "moved off Tuesday, removed from Saturday: never set again by itself"
     assert co.fixed_of(plan) is None
+    assert 'id="coach-tool-fixed"' not in (await client.get("/coaching")).text
     assert not [r for r in await _rows(db_session, athlete) if cp.is_fixed(r.structure) and r.day >= same_today]
 
 
@@ -287,11 +293,9 @@ async def test_the_start_screen_line_previews_and_saves_the_fixed_session(client
     db_session.add_all([_run(athlete, m0 - timedelta(weeks=w) + timedelta(days=2), 70 + w, w) for w in range(1, 9)])
     await db_session.flush()
     page = (await client.get("/coaching")).text
-    assert "J’ai déjà une séance chaque semaine</span>" in page and 'name="fixed_asked"' in page
-    assert re.search(r'name="fixed_on" value="1" id="coach-fixed-on" data-fixed-toggle>', page), "closed, unticked"
-    assert not re.search(r'name="fixed_day" value="\d"[^>]*checked', page), "no weekday guessed"
-    assert 'value="2" id="coach-fixed-day-2" aria-label="mercredi" data-minutes="75" data-why="Lu sur tes ' \
-           'mercredis."' in page
+    # the start screen does not ask (owner, 8 Dec 2026): the plan reads a weekly hard session by itself; the week's
+    # preview and the plan's route still take one (a screen opened before, a plan made again with one set)
+    assert "J’ai déjà une séance" not in page and "fixed_" not in page
     query = {"intent": cp.PROGRESSER, "goal": "none", "days": ["1", "3", "5", "6"], "long_day": "6", "base": "240"}
     fixed = {"fixed_on": "1", "fixed_day": "2", "fixed_minutes": "75", "fixed_name": ""}
     r = await client.get("/coaching/apercu", params={**query, **fixed}, headers=HTMX)
@@ -309,8 +313,10 @@ async def test_the_start_screen_line_previews_and_saves_the_fixed_session(client
     plan = (await db_session.execute(select(CoachingPlan))).scalar_one()
     assert plan.fixed == {"day": 2, "minutes": 75, "name": "Séance fixe"}
     redo = (await client.get("/coaching?refaire=1")).text
-    assert re.search(r'name="fixed_on" value="1" id="coach-fixed-on" data-fixed-toggle checked>', redo)
-    assert re.search(r'name="fixed_day" value="2"[^>]*checked', redo)
+    assert ('<input type="hidden" name="fixed_asked" value="1"><input type="hidden" name="fixed_on" value="1">'
+            '<input type="hidden" name="fixed_day" value="2"><input type="hidden" name="fixed_minutes" value="75">'
+            '<input type="hidden" name="fixed_name" value="">') in redo, "one already set is carried as it is"
+    assert "J’ai déjà une séance" not in redo
     # a screen opened before it does not ask: the fixed session stays as it was
     await client.post("/coaching/plan", data=query)
     await db_session.refresh(plan)

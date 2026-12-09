@@ -266,6 +266,8 @@
                 <form method="post" action="{{ base }}/sessions/{{ s.id }}/status" hx-post="{{ base }}/sessions/{{ s.id }}/status" {{ swap|safe }}>{{ keep() }}<button type="submit" name="value" value="{{ a.value }}" id="coach-{{ 'unlink' if a.unlink else a.value }}-{{ s.id }}" class="pf-btn {{ 'pf-btn-primary' if a.main else 'pf-btn-secondary' }} pf-btn-sm">{{ a.label }}</button></form>
                 {% elif a.kind == "move" %}
                 <a id="coach-move-{{ s.id }}" class="pf-btn pf-btn-secondary pf-btn-sm" href="{{ base }}?jour={{ p.selected }}{{ wq }}{{ mq }}{{ vq }}&move={{ s.id }}#jour" hx-get="{{ base }}/calendar?jour={{ p.selected }}{{ wq }}{{ mq }}{{ vq }}&move={{ s.id }}" {{ swap|safe }}>{{ a.label }}</a>
+                {% elif a.kind == "link" %}
+                <a id="coach-weekly-{{ s.id }}" class="pf-btn pf-btn-secondary pf-btn-sm" href="{{ a.href }}">{{ a.label }}</a>
                 {% elif a.kind == "edit" %}
                 <details class="pf-cal-fold" id="coach-edit-{{ s.id }}">
                     <summary class="pf-btn pf-btn-secondary pf-btn-sm">{{ a.label }}</summary>

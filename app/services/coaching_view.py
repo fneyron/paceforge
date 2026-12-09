@@ -21,7 +21,6 @@ KIND_SHORT = {cp.FOOTING: "Footing", cp.LONG: "Longue", cp.QUALITY: "Séance", c
               cp.RACE: "Course"}
 KIND_CLASS = {cp.FOOTING: "easy", cp.RECUP: "recup", cp.LONG: "long", cp.QUALITY: "hard", cp.HILLS: "hard",
               cp.RACE: "race"}
-STATUS_WORD = {co.PLANNED: "prévue", co.DONE: "faite", co.MISSED: "pas faite"}
 LEGEND = (("easy", "Footing"), ("long", "Sortie longue"), ("hard", "Séance"), ("race", "Course"))
 BAR_SCALE_MIN = 60  # the start screen's week: the tallest bar is the longest session shown, 1 h at least
 BAR_MIN = 22  # % of a column's room: a short session still shows
@@ -960,17 +959,3 @@ def header(state: co.State, coach: bool = False) -> dict:
     return {"goal": countdown(state.goal, today, state.inputs.intent), "lead": lead, "race": race,
             "time": goal_time(state.goal, coach),
             "phase": cp.PHASES.get(phase) if phase != "apres" else None, "ended": ended_line(state)}
-
-
-def athlete_card(state: co.State, user) -> dict:
-    """The coach's list: one athlete at a glance — this week's bar, the last sessions with status and ressenti."""
-    today = state.clock.today
-    done = co.done_by_week(state.runs, state.rows)
-    recent = [r for r in state.rows if r.status in (co.DONE, co.MISSED) and r.day <= today][-5:]
-    return {"id": user.id, "name": user.firstname or "Athlète", **header(state, coach=True),
-            "summary": week_summary(state, cp.monday_of(today), done),
-            "recent": [{"day": viz.d_short(r.day), "kind": KIND_SHORT.get(r.kind, r.kind),
-                        "cls": KIND_CLASS.get(r.kind, "easy"), "status": r.status,
-                        "word": STATUS_WORD.get(r.status, ""),
-                        "ressenti": cp.RESSENTI[r.ressenti - 1] if r.ressenti else None,
-                        "level": r.ressenti} for r in reversed(recent)]}

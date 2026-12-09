@@ -128,7 +128,10 @@ semaine-là). Sous le bouton, la première séance à venir : « Première séan
   au moins 2 jours. »). Un formulaire refusé répond lui aussi 200 : l’app remplace tout document répondu 4xx par
   « Écran indisponible ».
 - Sans JavaScript, le formulaire s’envoie tel quel ; l’aperçu reste celui de l’ouverture.
-- **« Ma séance fixe »** : sous les jours, une ligne discrète, « J’ai déjà une séance chaque semaine », qui
+- **« Ma séance fixe » n’est plus demandée ici** (propriétaire, 8 décembre 2026 : « Pas besoin de définir les
+  séances fixes vu que tu les devines avec ce qui est fait et quand ton plan n’est pas respecté tu le mets à
+  jour ? ») : le plan lit tout seul une séance dure qui revient (voir « La séance fixe ») ; sur « Refaire le
+  plan », celle déjà posée est portée telle quelle dans des champs cachés. Avant cette date : sous les jours, une ligne discrète, « J’ai déjà une séance chaque semaine », qui
   ouvre le jour (les puces des jours, un seul choix), la durée (proposée pour le jour choisi, avec sa raison : « Lu
   sur tes mercredis. ») et le nom (facultatif). Le jour choisi est coché parmi les jours ; la semaine dessinée la
   suit, et une ligne dit « Séance fixe est ta séance de qualité de la semaine : le plan écrit le reste autour. ».
@@ -394,6 +397,14 @@ ce qui a été lu (pour la santé, une activité en 1 ou 2 séances va avec la m
 pour la performance, aucune étude).
 
 ### La séance fixe
+
+**Depuis le 8 décembre 2026, plus rien à définir** (propriétaire : « Pas besoin de définir les séances fixes vu que
+tu les devines… ») : la question de l’écran de départ et la ligne « Ma séance fixe » des options sont retirées. Le
+plan pose la séance fixe tout seul (l’habitude, plus bas) et, en attendant, se met à jour après chaque sortie qui
+n’est pas la séance prévue. Une séance fixe posée s’ouvre **depuis son propre jour** : « Modifier » y mène à son
+jour, sa durée, son nom et « Retirer » (le panneau n’existe que tant qu’une séance fixe est posée). Les routes
+`/coaching/fixe`, `/coaching/fixe/retirer` et l’aperçu répondent comme avant ; ce qui suit décrit les règles,
+inchangées.
 
 Demande du propriétaire, 23 novembre 2026 : « Moi j’ai des séances vma club le mercredi, tu vas le voir dans mon
 historique, comment articuler le plan autour du coup ? ». Jusque-là le plan décidait seul où allaient les séances de
@@ -1388,8 +1399,8 @@ adresse, gardée pour les liens d’avant ; `?w=` une semaine, `?m=AAAA-MM` un m
 **Les options** (le bouton « Options » : une feuille avec JavaScript, la fin de la page sans) : une courte liste où
 chaque ligne a son titre **et une phrase qui dit ce qu’elle fait**, avec son icône — « Adapter à ma forme — Allège la
 séance du jour quand ta récupération est basse. » (l’interrupteur), « Mes jours de course — Les jours où tu peux
-courir, ta sortie longue. » (l’écran de départ, les séances faites restent), « Ma séance fixe — Une séance qui
-revient chaque semaine (club, groupe). », « Éviter mes rendez-vous — Le plan place tes séances hors de ton agenda. »
+courir, ta sortie longue. » (l’écran de départ, les séances faites restent), (« Ma séance fixe — Une séance qui
+revient chaque semaine (club, groupe). » : ligne retirée le 8 décembre 2026, voir « La séance fixe »), « Éviter mes rendez-vous — Le plan place tes séances hors de ton agenda. »
 (ex « Mon agenda »), « Envoyer mes séances dans mon calendrier — Apple, Google ou Outlook. » (ex « Dans mon
 calendrier »), « Partager mon plan », « Suivre un plan », « Comment ça marche » ; puis « Refaire le plan » et
 « Arrêter le coaching ».
@@ -1403,7 +1414,7 @@ les routes et les tables gardent « coach » pour le rôle : la personne qui sui
 |---|---|
 | « Partager mon plan », avec une ligne : « La personne à qui tu donnes le code voit ton plan et peut l’ajuster. Tes données de santé : seulement si tu le décides, pour chaque personne. » (avant le 8 décembre 2026 : « … ; jamais tes données de santé. »), puis sous chaque « <Prénom> suit ton plan » l’interrupteur « Montrer aussi mon cardio et ma récupération à <Prénom> » | L’athlète |
 | Le lien « Santé de <Prénom> » (interrupteur allumé) ; éteint : rien du tout (la ligne « <Prénom> ne partage pas son cardio ni sa récupération. » a été retirée le 8 décembre 2026 à la demande du propriétaire : une information dont le lecteur ne peut rien faire) | Qui suit un plan |
-| « Suivre un plan » (la tuile des options), « Suivre le plan de quelqu’un » (le lien de l’écran de départ, le champ du code) ; la liste s’appelle « Plans suivis » | Qui suit un plan |
+| « Suivre un plan » (la tuile des options), « Suivre le plan de quelqu’un » (le lien de l’écran de départ) ; l’écran du code s’appelle « Suivre un plan » (la liste « Plans suivis » est retirée le 8 décembre 2026) | Qui suit un plan |
 | Un commentaire et « Modifiée par … » sont signés d’un **prénom** : « Florent », « Modifiée par Florent » ; côté coach, « Modifiée par Stella ». L’auteur d’un commentaire n’est pas enregistré : le prénom n’est écrit que si une seule personne suit le plan ; sinon « Commentaire », « Modifiée par la personne qui suit ton plan ». | Les deux |
 | « La personne qui suit ton plan ne voit jamais pourquoi. » (l’option « forme », l’ajustement par une IA) ; dès que l’athlète montre son cardio et sa récupération à quelqu’un : « Seules les personnes à qui tu montres ton cardio et ta récupération voient pourquoi. » | L’athlète |
 | « la personne avec qui tu partages ton plan » : le rôle, dit en toutes lettres | La politique de confidentialité |
@@ -1420,7 +1431,12 @@ les routes et les tables gardent « coach » pour le rôle : la personne qui sui
   (`coaching_view.drops`). Une sortie hors plan posée sur une séance de sa semaine : « C’est ma séance de … ».
 - Chaque toucher remplace la partie du milieu sur place (htmx) ; sans JavaScript, les mêmes liens et formulaires
   renvoient à la page, sur `#jour`.
-- `/coaching/athletes` (« Plans suivis ») : la liste et le champ du code. `/coaching/athletes/<id>` : **le même
+- **Une seule navigation entre les plans** (propriétaire, 8 décembre 2026 : « On ne peut pas améliorer quand on suit
+  des gens l’interface, la simplifier ? ») : sous le titre « Coaching », la rangée « Mon plan · <Prénom> · + » —
+  « Mon plan » (ou l’écran de départ pour qui n’en a pas), chaque plan suivi, « + » pour un autre code. Plus de liste
+  « Plans suivis » à traverser, plus de retour vers elle, plus de titre au prénom (la pastille pleine dit de qui est
+  le plan). Sans plan à soi, `/coaching` mène au premier plan suivi ; « Ne plus suivre » ramène à `/coaching`.
+- `/coaching/athletes` (« Suivre un plan ») : le champ du code, rien d’autre. `/coaching/athletes/<id>` : **le même
   calendrier**, en lecture, au prénom de l’athlète, avec ce que la personne qui suit peut faire (ajouter, déplacer,
   modifier, supprimer une séance ; « Commenter »). Interrupteur de l’athlète éteint (par défaut) : **jamais** les
   données de Santé, les cibles de cardio, le cardio moyen ni le cardio des tours, la lecture d’une sortie ; une séance
