@@ -4,7 +4,6 @@ the profiles beside it, a plan without one unchanged, the screens and the routes
 import hashlib
 import itertools
 import json
-import re
 from datetime import date, timedelta
 from pathlib import Path
 from types import SimpleNamespace
