@@ -271,7 +271,7 @@ portail de Garmin le 8 déc. 2026** (elle y est « Approved »). Code : `app/con
 et les appels), `app/services/watch_targets.py` (qui, quand, quoi ; Garmin est la première « cible », une autre
 plateforme serait une entrée de plus dans `TARGETS`).
 
-- **Ce qui est envoyé à Garmin** : pour un athlète qui a activé « Envoyer mes séances sur ma montre Garmin »
+- **Ce qui est envoyé à Garmin** : pour un athlète qui a activé « Envoyer mes séances sur ma montre »
   (Réglages › Garmin Connect, éteint par défaut, daté sur le lien : `official_connections.workouts_on_at`), les
   séances encore prévues de son plan Coaching sur les **14 prochains jours** (aujourd’hui compris ; choix pratique :
   deux semaines, ce qu’un calendrier de montre montre utilement, la fenêtre avance chaque jour), chacune comme un
@@ -296,7 +296,7 @@ plateforme serait une entrée de plus dans `TARGETS`).
   séances à venir envoyées sont supprimées chez Garmin tant que le jeton marche (5 s au plus, jamais d’échec de
   l’action de l’athlète), puis oubliées. Une séance passée ou faite reste telle quelle dans Garmin Connect.
 - **Permission** : `WORKOUT_IMPORT`, cochée sur la page de consentement de Garmin. Aucun lien fait avant le 8 déc.
-  2026 ne l’a : le bloc Garmin de Réglages le dit en une phrase et propose « Autoriser l’envoi des séances », qui
+  2026 ne l’a : le bloc Garmin de Réglages propose un seul bouton, « Envoyer mes séances sur ma montre » (sans phrase au-dessus : propriétaire, 8 décembre 2026, texte inutile), qui
   repasse par le consentement de Garmin (`/connect/garmin?next=workouts`) et met à jour **le même lien**
   (`base.store_connection` : même ligne, mêmes données, permissions relues) ; accordée, l’interrupteur s’allume et
   l’envoi part. Elle n’est jamais dite « manquante » à un athlète qui ne veut pas de l’envoi (`missing_permissions`

@@ -217,10 +217,7 @@ async def _view(db: AsyncSession, scope: Scope, state: co.State, *, d: date | No
     page = cs_.page(state, d=d, w=w, m=m, vue=vue, move=move, coach=scope.coach, health=scope.health,
                     **await _targets(db, scope, state),
                     names=await _names(db, scope), laps=await _laps(db, ids),
-                    base=scope.base, ai=ai, adjustments=adjustments,
-                    # the sessions on the athlete's Garmin watch: their own page only (a follower never reads it)
-                    watch=frozenset() if scope.coach else frozenset(
-                        await watch_targets.on_watch(db, scope.athlete.id, state.rows)))
+                    base=scope.base, ai=ai, adjustments=adjustments)
     page["garmin"] = await _garmin(db, scope, state, ids, d, w, m)
     return page
 

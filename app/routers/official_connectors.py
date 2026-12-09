@@ -86,7 +86,7 @@ async def connect(provider: str, request: Request, next: str | None = None, user
     request.session[_pending_key(provider)] = {
         "state": base.seal(state), "verifier": base.seal(verifier) if verifier else None,
         "next": _next(provider, next),
-        # « Autoriser l’envoi des séances » (Réglages): the same link authorised again, the switch on once granted
+        # « Envoyer mes séances sur ma montre » without the permission (Réglages): the same link authorised again, the switch on once granted
         "workouts": next == "workouts" and _watch_offered(provider)}
     return RedirectResponse(spec.authorize_url(state, challenge), status_code=302)
 
@@ -162,7 +162,7 @@ def _watch_offered(provider: str) -> bool:
 @router.post("/connect/{provider}/workouts")
 async def workouts_switch(provider: str, request: Request, value: str = Form(""),
                           user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
-    """« Envoyer mes séances sur ma montre Garmin » (Réglages): on or off, remembered on the link; the task queued
+    """« Envoyer mes séances sur ma montre » (Réglages, Garmin's block): on or off, remembered on the link; the task queued
     (on: the next 14 days sent; off: what was sent goes). 404 while the target is off."""
     from app import features
     from app.services import watch_targets

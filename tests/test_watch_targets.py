@@ -352,8 +352,8 @@ async def test_without_the_permission_nothing_is_sent_and_reglages_says_so(db_se
     assert await _run(db_session, user) == {"garmin": "refused"} and garmin.training() == []
     client._transport.app.dependency_overrides[get_current_user] = lambda: user
     page = (await client.get("/settings")).text
-    assert "Garmin Connect doit autoriser leur envoi." in page and 'href="/connect/garmin?next=workouts"' in page
-    assert "Autoriser l’envoi des séances" in page and 'id="garmin-workouts-switch"' not in page
+    assert "doit autoriser" not in page and 'href="/connect/garmin?next=workouts"' in page, "one button, no sentence"
+    assert ">Envoyer mes séances sur ma montre</a>" in page and 'id="garmin-workouts-switch"' not in page
     assert "ne partage pas" not in page, "the write permission is never said missing"
     r = await client.post("/connect/garmin/workouts", data={"value": "on"})
     assert r.status_code == 303
@@ -368,7 +368,7 @@ async def test_the_switch_is_off_until_turned_on_then_remembered_and_sends(db_se
     client = web.as_(user)
     page = (await client.get("/settings")).text
     assert 'id="garmin-workouts-switch"' in page and 'aria-checked="false"' in page
-    assert "Envoyer mes séances sur ma montre Garmin" in page
+    assert "<b>Envoyer mes séances sur ma montre</b>" in page and "14 prochains jours" not in page
     assert await _run(db_session, user) == {"garmin": "idle"} and garmin.training() == []
     r = await client.post("/connect/garmin/workouts", data={"value": "on"})
     assert r.status_code == 303 and r.headers["location"] == "/settings#official-garmin"
@@ -619,7 +619,7 @@ async def test_the_follower_never_queues_and_never_sees_the_watch(db_session, ga
     # the athlete's own day says it
     client._transport.app.dependency_overrides[get_current_user] = lambda: athlete
     own = (await client.get(f"/coaching?jour={first.day.isoformat()}")).text
-    assert "Sur ta montre Garmin" in own and "Mes séances sur ma montre" in own
+    assert "Sur ta montre Garmin" not in own and "Mes séances sur ma montre" in own, "the options' line, no line per session"
     # the follower edits a session: nothing queued from their request, nothing of the watch on their page
     garmin.queued.clear()
     client._transport.app.dependency_overrides[get_current_user] = lambda: follower

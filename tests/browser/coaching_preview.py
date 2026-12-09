@@ -73,7 +73,7 @@ HEALTH = os.environ.get("PF_COACHING_HEALTH") == "1"
 # PF_COACHING_WATCH: the plan's sessions on Stella's Garmin watch (services/watch_targets; the feature on, a fake
 # client id: nothing is ever called — the sending is not queued) — « none »: her link made before 8 Dec 2026, without
 # WORKOUT_IMPORT; « off »: granted, the switch off; « on »: on, the sessions of the next 14 days sent (as the worker
-# leaves them: Réglages' switch on, the day's « Prévu » saying « Sur ta montre Garmin »). Unset: nothing of it.
+# leaves them: Réglages' switch on). Unset: nothing of it.
 WATCH = os.environ.get("PF_COACHING_WATCH") or None
 if WATCH not in (None, "none", "off", "on"):
     raise ValueError("PF_COACHING_WATCH is none, off or on")

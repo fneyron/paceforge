@@ -406,15 +406,3 @@ async def set_on(db: AsyncSession, user, on: bool, provider: str = "garmin") -> 
         conn.workouts_on_at = None
     await db.flush()
     return True
-
-
-async def on_watch(db: AsyncSession, user_id: int, rows) -> set[int]:
-    """The sessions on the watch as the plan has them now (sent, scheduled on their own day, nothing changed since)."""
-    if not any_enabled() or not await links(db, user_id):
-        return set()
-    by_id = {r.id: r for r in rows}
-    found = (await db.execute(select(WatchWorkout).where(
-        WatchWorkout.user_id == user_id, WatchWorkout.session_id.in_(sorted(by_id)),
-        WatchWorkout.schedule_id.is_not(None)))).scalars().all() if by_id else []
-    return {w.session_id for w in found if w.session_id is not None and w.session_id in by_id
-            and by_id[w.session_id].day == w.day and w.source_hash == source_hash(by_id[w.session_id])}

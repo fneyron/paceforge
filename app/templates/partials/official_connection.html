@@ -31,7 +31,7 @@
     {% if oc.last_error %}<p class="text-xs text-gray-600">Dernière synchro échouée : {{ oc.last_error }}</p>{% endif %}
     {#- the plan's sessions on the watch (services/watch_targets): only while GARMIN_TRAINING_ENABLED is on, for an
         account with Coaching. The switch is off until the athlete turns it on; a link without WORKOUT_IMPORT (every
-        link made before 8 Dec 2026) says so in one sentence and offers Garmin's consent again — the same link,
+        link made before 8 Dec 2026) offers Garmin's consent again, as one button — the same link,
         authorised again (routers/official_connectors: the switch is then on). Brand: « Garmin Connect »,
         « montre Garmin ». -#}
     {% if oc.provider == 'garmin' and watch is defined and watch %}
@@ -39,14 +39,14 @@
     <div id="garmin-workouts" class="space-y-2">
         {% if watch.allowed %}
         <form method="post" action="/connect/garmin/workouts">
-            <button type="submit" name="value" value="{{ 'off' if watch.on else 'on' }}" id="garmin-workouts-switch" class="pf-coach-switch" role="switch" aria-checked="{{ 'true' if watch.on else 'false' }}" aria-describedby="garmin-workouts-said">
-                {{ icon("watch", "w-6 h-6", "1.8") }}<span><b>Envoyer mes séances sur ma montre Garmin</b><small id="garmin-workouts-said">Les séances des 14 prochains jours de ton plan, dans ton calendrier Garmin Connect.</small></span>
+            <button type="submit" name="value" value="{{ 'off' if watch.on else 'on' }}" id="garmin-workouts-switch" class="pf-coach-switch" role="switch" aria-checked="{{ 'true' if watch.on else 'false' }}">
+                {{ icon("watch", "w-6 h-6", "1.8") }}<span><b>Envoyer mes séances sur ma montre</b></span>
                 <span class="pf-coach-switch-track" aria-hidden="true"><i></i></span>
             </button>
         </form>
         {% else %}
-        <p class="text-sm text-gray-600" id="garmin-workouts-said">Pour recevoir les séances de ton plan sur ta montre Garmin, Garmin Connect doit autoriser leur envoi.</p>
-        <a href="/connect/garmin?next=workouts" id="garmin-workouts-allow" class="pf-btn pf-btn-secondary pf-btn-sm">Autoriser l’envoi des séances</a>
+        {#- no sentence above it (owner, 8 Dec 2026: no text a reader cannot act on): the button says what it does -#}
+        <a href="/connect/garmin?next=workouts" id="garmin-workouts-allow" class="pf-btn pf-btn-secondary pf-btn-sm">Envoyer mes séances sur ma montre</a>
         {% endif %}
     </div>
     {% endif %}
