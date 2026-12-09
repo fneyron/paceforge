@@ -85,7 +85,9 @@ async def connect(provider: str, request: Request, next: str | None = None, user
     state = base.new_state()
     request.session[_pending_key(provider)] = {
         "state": base.seal(state), "verifier": base.seal(verifier) if verifier else None,
-        "next": _next(provider, next)}
+        "next": _next(provider, next),
+        # « Envoyer mes séances sur ma montre » without the permission (Réglages): the same link authorised again, the switch on once granted
+        "workouts": next == "workouts" and _watch_offered(provider)}
     return RedirectResponse(spec.authorize_url(state, challenge), status_code=302)
 
 
@@ -129,10 +131,29 @@ async def callback(provider: str, request: Request, code: str | None = None, sta
     except base.AlreadyLinkedError as e:
         return _back(request, provider, target, error=str(e))
     await base.replace_legacy(db, user.id, provider)
+    said = spec.CONNECTED
+    if _watch_offered(provider):  # no switch: the sessions go as soon as the provider grants their sending
+        from app.services import watch_targets
+
+        if watch_targets.follow(conn):
+            watch_targets.queue(user.id)
+        if pending.get("workouts"):  # back from « Envoyer mes séances sur ma montre »: said either way
+            said = WORKOUTS_ON if conn.workouts_on_at is not None else WORKOUTS_REFUSED
     await db.commit()  # the worker reads the link from its own session
     if spec.BACKFILL:  # Garmin pushes what is new only (no history on this program)
         _queue_backfill(provider, conn.id)
-    return _back(request, provider, target, ok=spec.CONNECTED)
+    return _back(request, provider, target, ok=said)
+
+
+WORKOUTS_ON = "Tes prochaines séances arrivent sur ta montre Garmin."
+WORKOUTS_REFUSED = ("Garmin Connect n’autorise toujours pas l’envoi des séances : coche-le sur la page de Garmin "
+                    "Connect.")
+
+
+def _watch_offered(provider: str) -> bool:
+    from app.services import watch_targets
+
+    return provider in watch_targets.TARGETS and watch_targets.enabled(provider)
 
 
 def _queue_backfill(provider: str, conn_id: int) -> None:

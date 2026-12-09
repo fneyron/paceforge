@@ -50,7 +50,7 @@
             {% for key, c in (("vfc", p.vfc), ("fc", p.fc)) if c %}
             <article id="{{ key }}" class="pf-card pf-curve" aria-labelledby="h-{{ key }}">
                 <div class="pf-measurement-head"><h3 id="h-{{ key }}" class="pf-card-h">{{ c.title }}</h3>{{ viz.help(key, c.interpretation.detail ~ ' Les points sont les mesures nocturnes, la ligne leur moyenne glissante et la zone les valeurs habituelles. La moyenne affichée au repos porte sur les mesures visibles.', 'de la VFC' if key == 'vfc' else 'de la FC de nuit') }}</div>
-                {% if c.status.tone == 'danger' %}<p class="pf-card-status is-danger"><i class="pf-dot" aria-hidden="true"></i>{{ c.status_short }}</p><p class="pf-card-meaning">Ta FC de nuit est nettement plus haute que d'habitude.</p>{% endif %}
+                {% if c.status.tone == 'danger' %}<p class="pf-card-status is-danger"><i class="pf-dot" aria-hidden="true"></i>{{ c.status_short }}</p>{% endif %}
                 {% if c.measurement and c.measurement.missing_label %}<p class="pf-measurement-meta">{{ c.measurement.missing_label }}</p>{% endif %}
                 {{ viz.viz_night_card(c, c.title, legend=c.legend, central_details=True, quiet=True, group="jours") }}
             </article>
@@ -79,8 +79,7 @@
     </header>
     <div class="pf-panel-body">
     {{ garmin_for(g, "nights") }}
-    {% if s.state == "old" %}<p class="pf-sante-note">Ta montre n'a enregistré aucune nuit ces 3 derniers mois.</p>
-    {% elif s.hero %}{% set h = s.hero %}
+    {% if s.hero %}{% set h = s.hero %}
         <div class="pf-sleep-times"><span><small>Coucher</small><b>{{ h.bed }}</b>{% if s.habits %}<small>Habituel {{ s.habits.stats[0][1] }}</small>{% endif %}</span><span><small>Lever</small><b>{{ h.wake }}</b>{% if s.habits and s.habits.stats|length > 1 %}<small>Habituel {{ s.habits.stats[1][1] }}</small>{% endif %}</span></div>
         {% if h.nap %}<p class="pf-viz-cap">{{ h.nap }}</p>{% endif %}
         {% if h.timeline %}
@@ -147,7 +146,7 @@
 
 {% if p.fitness %}{% set e = p.fitness %}
 <section id="forme" class="pf-health-panel" aria-labelledby="h-forme">
-    <header class="pf-health-panel-heading"><h2 id="h-forme" class="pf-health-panel-title">Forme<small>Sur plusieurs semaines</small></h2></header>
+    <header class="pf-health-panel-heading"><h2 id="h-forme" class="pf-health-panel-title">Forme</h2></header>
     <div class="pf-panel-body">
     {{ garmin_for(g, "sessions", true) }}
         {#- the same chart, name and headline as Activités (training_view.footing): no sentence under it (owner), how to

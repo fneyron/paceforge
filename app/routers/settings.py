@@ -92,6 +92,10 @@ async def _settings_context(request: Request, user: User, db: AsyncSession, **fl
     from app.services import plan_ai
 
     flags.setdefault("plan_ai", await plan_ai.offer(db, user))
+    # the plan's sessions on the Garmin watch (services/watch_targets): None while it is off or without a link
+    from app.services import watch_targets
+
+    flags.setdefault("watch", await watch_targets.block(db, user))
     return {"request": request, "user": user, "activity_count": total, **flags}
 
 

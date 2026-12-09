@@ -117,7 +117,8 @@ semaine-là). Sous le bouton, la première séance à venir : « Première séan
 - **Il dit vrai.** Les séances sont celles du générateur lui-même (`coaching_view.first_week` appelle
   `coaching_plan.build`, l’appel que fait `sync` pour un plan créé à l’instant), sur le même temps de course que le
   plan (`coaching.first_goal` : la lecture de la page de la course). Un jour choisi qui ne porte aucune séance cette
-  semaine-là (un volume trop court pour tous ses jours) est dit : « Samedi reste libre cette semaine-là. »
+  semaine-là se voit sur le dessin ; la phrase « Samedi reste libre cette semaine-là. » est retirée le 8 décembre 2026
+  (propriétaire : texte inutile).
 - **Il réagit.** À chaque changement (un jour, la sortie longue, le volume, l’objectif), la semaine est redessinée
   sur place (htmx, `GET /coaching/apercu`).
 - **Il n’écrit rien.** La route ne fait que lire : aucun plan, aucune séance, rien sur un plan existant. La
@@ -128,7 +129,10 @@ semaine-là). Sous le bouton, la première séance à venir : « Première séan
   au moins 2 jours. »). Un formulaire refusé répond lui aussi 200 : l’app remplace tout document répondu 4xx par
   « Écran indisponible ».
 - Sans JavaScript, le formulaire s’envoie tel quel ; l’aperçu reste celui de l’ouverture.
-- **« Ma séance fixe »** : sous les jours, une ligne discrète, « J’ai déjà une séance chaque semaine », qui
+- **« Ma séance fixe » n’est plus demandée ici** (propriétaire, 8 décembre 2026 : « Pas besoin de définir les
+  séances fixes vu que tu les devines avec ce qui est fait et quand ton plan n’est pas respecté tu le mets à
+  jour ? ») : le plan lit tout seul une séance dure qui revient (voir « La séance fixe ») ; sur « Refaire le
+  plan », celle déjà posée est portée telle quelle dans des champs cachés. Avant cette date : sous les jours, une ligne discrète, « J’ai déjà une séance chaque semaine », qui
   ouvre le jour (les puces des jours, un seul choix), la durée (proposée pour le jour choisi, avec sa raison : « Lu
   sur tes mercredis. ») et le nom (facultatif). Le jour choisi est coché parmi les jours ; la semaine dessinée la
   suit, et une ligne dit « Séance fixe est ta séance de qualité de la semaine : le plan écrit le reste autour. ».
@@ -394,6 +398,14 @@ ce qui a été lu (pour la santé, une activité en 1 ou 2 séances va avec la m
 pour la performance, aucune étude).
 
 ### La séance fixe
+
+**Depuis le 8 décembre 2026, plus rien à définir** (propriétaire : « Pas besoin de définir les séances fixes vu que
+tu les devines… ») : la question de l’écran de départ et la ligne « Ma séance fixe » des options sont retirées. Le
+plan pose la séance fixe tout seul (l’habitude, plus bas) et, en attendant, se met à jour après chaque sortie qui
+n’est pas la séance prévue. Une séance fixe posée s’ouvre **depuis son propre jour** : « Modifier » y mène à son
+jour, sa durée, son nom et « Retirer » (le panneau n’existe que tant qu’une séance fixe est posée). Les routes
+`/coaching/fixe`, `/coaching/fixe/retirer` et l’aperçu répondent comme avant ; ce qui suit décrit les règles,
+inchangées.
 
 Demande du propriétaire, 23 novembre 2026 : « Moi j’ai des séances vma club le mercredi, tu vas le voir dans mon
 historique, comment articuler le plan autour du coup ? ». Jusque-là le plan décidait seul où allaient les séances de
@@ -834,7 +846,7 @@ Souissi 2012, revue). D’où « l’heure habituelle, sinon le soir ».
 | Stabilité | Une séance garde l’heure qu’elle a tant que cette heure est libre et dans un moment choisi : pas d’aller-retour d’une lecture à l’autre. |
 | « Autre créneau » | L’athlète fait défiler les heures libres de la journée, toutes les 30 min (`CYCLE`) ; l’heure choisie est alors la sienne, gardée quoi que dise l’agenda ensuite. |
 | Un jour sans place (plein, ou jour d’absence) | La séance part sur le jour disponible le plus proche de la même semaine qui ne porte aucune séance, a un créneau et garde « jamais deux jours durs de suite » (à égalité, le plus tard). Une ligne le dit sur la semaine : « Mardi est plein : séance déplacée à mercredi. » Elle y reste tant que son créneau est libre ; à replacer, elle essaie d’abord son jour d’origine. |
-| Aucun jour possible | Le jour reste, marqué « Journée chargée », sans heure. C’est le cas courant quand chaque jour disponible porte déjà une séance. |
+| Aucun jour possible | Le jour reste, sans heure (la phrase « Journée chargée : aucun autre jour libre cette semaine. » est retirée le 8 décembre 2026, propriétaire : texte inutile). C’est le cas courant quand chaque jour disponible porte déjà une séance. |
 | Ce qui peut changer de jour | Seulement une séance générée, à venir, que personne n’a modifiée. Une séance déplacée ou modifiée par une personne, ou écrite par le coach, garde son jour et reçoit seulement une heure. La séance d’aujourd’hui ne change jamais de jour ; elle reçoit une heure encore à venir. La course n’a pas d’heure. |
 | Au-delà de 21 jours | Les heures occupées ne sont pas connues : pas d’heure. |
 
@@ -1314,7 +1326,7 @@ d’état qu’il faut expliquer est un défaut. Aucune règle du plan n’a cha
      compacte (la date, une marque colorée par séance avec sa durée) qui sert à sauter à un jour.
    - **La ligne de chaque semaine** (à gauche de sa rangée sur un écran large, au-dessus sur un téléphone, en tête de
      la vue semaine) : « Spécifique · 3h59 faites · 8h15 prévues » (la phase en petit, dans sa couleur ; « 5h30 prévues »
-     pour une semaine à venir) avec une fine barre de progression, et au plus **une phrase courte** quand le plan a changé la semaine tout seul (« Semaine allégée : plusieurs séances manquées la
+     pour une semaine à venir) avec une fine barre de progression. **Depuis le 9 décembre 2026, plus aucune phrase sur un changement automatique de la semaine** (propriétaire : « Semaine allégée, c’est aussi le genre de texte dont on se fout » — ni « Semaine allégée… », ni « Mardi est plein… », ni la lecture d’une sortie, ni un jour indisponible) : ce qui a changé et pourquoi reste sur le jour de la séance ; seul l’avertissement « deux jours durs de suite » reste. Avant : au plus **une phrase courte** quand le plan a changé la semaine tout seul (« Semaine allégée : plusieurs séances manquées la
      semaine dernière. », « Mardi est plein : séance déplacée à vendredi. », « Dimanche indispo : séance déplacée à
      vendredi. »), ou deux jours durs de suite qu’un déplacement a faits.
    - **Chaque jour** dit son état en mots, la couleur ne fait que le répéter : une séance **prévue** est entourée (son
@@ -1343,8 +1355,9 @@ d’état qu’il faut expliquer est un défaut. Aucune règle du plan n’a cha
      comparaison en **une phrase** (« 19 min de moins que prévu. », « Durée prévue tenue. ») et ce que le plan a
      changé tout seul à cause d’elle (« Le plan l’a comptée comme une séance dure. », « Mercredi devient une récup. »,
      « Ton fartlek passe à vendredi. »). Le titre dit « Fait · 1h03 (prévu 1h35) » : « Fait autrement » n’existe plus.
-   - **« Ressenti »** : l’échelle 1 à 5 avec **ses cinq mots en vue** (Très facile, Facile, Bien, Dur, Très dur) et
-     « Ton ressenti ajuste les semaines suivantes. ». Il vit sur la séance faite.
+   - **« Ressenti »** : l’échelle 1 à 5 avec **ses cinq mots en vue** (Très facile, Facile, Bien, Dur, Très dur)
+     (« Ton ressenti ajuste les semaines suivantes. » retiré le 8 décembre 2026, propriétaire : texte inutile). Il vit
+     sur la séance faite.
    - **Les actions, en mots**, seulement celles qui s’appliquent, la principale en bouton plein : « C’est fait »,
      « Pas faite », « Déplacer » (« Reporter » pour une séance manquée), « Modifier », « Ce n’est pas cette séance »
      (une sortie liée), « Ajouter une note », « Corriger : c’était une séance dure » (la lecture d’une sortie), « Pas
@@ -1354,7 +1367,10 @@ d’état qu’il faut expliquer est un défaut. Aucune règle du plan n’a cha
      `coaching.set_off`) et le plan déplace la séance de ce jour **par le chemin d’un jour plein de l’agenda**
      (`coaching_slots.place` : un autre jour libre de la même semaine, jamais deux jours durs de suite, seulement une
      séance générée que personne n’a touchée ; sans agenda, `coaching_agenda.avoid` ; avec, la date rejoint ses jours
-     « absent »). La case dit où la séance est allée. Le jour même, « Déplacer » à la main.
+     « absent »). La case dit où la séance est allée ; le jour dit « Indispo », seul. Le jour même, « Déplacer » à la main.
+     Retirés le 8 décembre 2026 (propriétaire : texte inutile) : « · tu as dit ne pas pouvoir courir ce jour. », « Le
+     plan déplace la séance de ce jour. » à côté du bouton, et sur la séance arrivée « : tu n’es pas disponible ce
+     jour-là. » (reste « Déplacée de mardi 3. »).
 
 **Avec l’ajustement par une IA** (« L’ajustement par une IA » ; seulement tant que la fonction existe pour
 l’athlète, rien du tout sinon, jamais sur la page de la personne qui suit le plan) : une séance changée par l’IA dit
@@ -1388,9 +1404,10 @@ adresse, gardée pour les liens d’avant ; `?w=` une semaine, `?m=AAAA-MM` un m
 **Les options** (le bouton « Options » : une feuille avec JavaScript, la fin de la page sans) : une courte liste où
 chaque ligne a son titre **et une phrase qui dit ce qu’elle fait**, avec son icône — « Adapter à ma forme — Allège la
 séance du jour quand ta récupération est basse. » (l’interrupteur), « Mes jours de course — Les jours où tu peux
-courir, ta sortie longue. » (l’écran de départ, les séances faites restent), « Ma séance fixe — Une séance qui
-revient chaque semaine (club, groupe). », « Éviter mes rendez-vous — Le plan place tes séances hors de ton agenda. »
-(ex « Mon agenda »), « Envoyer mes séances dans mon calendrier — Apple, Google ou Outlook. » (ex « Dans mon
+courir, ta sortie longue. » (l’écran de départ, les séances faites restent), (« Ma séance fixe — Une séance qui
+revient chaque semaine (club, groupe). » : ligne retirée le 8 décembre 2026, voir « La séance fixe »), « Éviter mes rendez-vous — Le plan place tes séances hors de ton agenda. »
+(ex « Mon agenda » ; son panneau ne répète plus cette phrase sous son titre : retirée le 8 décembre 2026,
+propriétaire : texte inutile), « Envoyer mes séances dans mon calendrier — Apple, Google ou Outlook. » (ex « Dans mon
 calendrier »), « Partager mon plan », « Suivre un plan », « Comment ça marche » ; puis « Refaire le plan » et
 « Arrêter le coaching ».
 
@@ -1403,7 +1420,7 @@ les routes et les tables gardent « coach » pour le rôle : la personne qui sui
 |---|---|
 | « Partager mon plan », avec une ligne : « La personne à qui tu donnes le code voit ton plan et peut l’ajuster. Tes données de santé : seulement si tu le décides, pour chaque personne. » (avant le 8 décembre 2026 : « … ; jamais tes données de santé. »), puis sous chaque « <Prénom> suit ton plan » l’interrupteur « Montrer aussi mon cardio et ma récupération à <Prénom> » | L’athlète |
 | Le lien « Santé de <Prénom> » (interrupteur allumé) ; éteint : rien du tout (la ligne « <Prénom> ne partage pas son cardio ni sa récupération. » a été retirée le 8 décembre 2026 à la demande du propriétaire : une information dont le lecteur ne peut rien faire) | Qui suit un plan |
-| « Suivre un plan » (la tuile des options), « Suivre le plan de quelqu’un » (le lien de l’écran de départ, le champ du code) ; la liste s’appelle « Plans suivis » | Qui suit un plan |
+| « Suivre un plan » (la tuile des options), « Suivre le plan de quelqu’un » (le lien de l’écran de départ) ; l’écran du code s’appelle « Suivre un plan » (la liste « Plans suivis » est retirée le 8 décembre 2026) | Qui suit un plan |
 | Un commentaire et « Modifiée par … » sont signés d’un **prénom** : « Florent », « Modifiée par Florent » ; côté coach, « Modifiée par Stella ». L’auteur d’un commentaire n’est pas enregistré : le prénom n’est écrit que si une seule personne suit le plan ; sinon « Commentaire », « Modifiée par la personne qui suit ton plan ». | Les deux |
 | « La personne qui suit ton plan ne voit jamais pourquoi. » (l’option « forme », l’ajustement par une IA) ; dès que l’athlète montre son cardio et sa récupération à quelqu’un : « Seules les personnes à qui tu montres ton cardio et ta récupération voient pourquoi. » | L’athlète |
 | « la personne avec qui tu partages ton plan » : le rôle, dit en toutes lettres | La politique de confidentialité |
@@ -1412,7 +1429,8 @@ les routes et les tables gardent « coach » pour le rôle : la personne qui sui
   d’un formulaire (le clavier et le lecteur d’écran les prennent). Une séance encore à faire va sur **n’importe quel
   jour à partir d’aujourd’hui** et y reste **épinglée** ; une séance manquée plus tôt cette semaine se « Reporte » ; un
   jour passé de cette semaine qui porte une sortie hors plan est accepté aussi. **Deux jours durs de suite ne sont
-  jamais refusés** : les jours concernés disent « 2 jours durs » pendant le choix, puis la semaine le dit. Le nouveau
+  jamais refusés** : les jours concernés disent « 2 jours durs » pendant le choix, puis la semaine le dit (la ligne qui expliquait
+  « 2 jours durs » est retirée le 8 décembre 2026, propriétaire : texte inutile). Le nouveau
   jour de la séance s’ouvre ensuite.
 - **À la main** (`static/js/coaching-calendar.js` ; ses seuils sont des gestes, pas des règles d’entraînement) : une
   souris soulève une séance après 5 px, un doigt après 250 ms sans bouger ; les jours qui la prennent sont entourés,
@@ -1420,7 +1438,12 @@ les routes et les tables gardent « coach » pour le rôle : la personne qui sui
   (`coaching_view.drops`). Une sortie hors plan posée sur une séance de sa semaine : « C’est ma séance de … ».
 - Chaque toucher remplace la partie du milieu sur place (htmx) ; sans JavaScript, les mêmes liens et formulaires
   renvoient à la page, sur `#jour`.
-- `/coaching/athletes` (« Plans suivis ») : la liste et le champ du code. `/coaching/athletes/<id>` : **le même
+- **Une seule navigation entre les plans** (propriétaire, 8 décembre 2026 : « On ne peut pas améliorer quand on suit
+  des gens l’interface, la simplifier ? ») : sous le titre « Coaching », la rangée « Mon plan · <Prénom> · + » —
+  « Mon plan » (ou l’écran de départ pour qui n’en a pas), chaque plan suivi, « + » pour un autre code. Plus de liste
+  « Plans suivis » à traverser, plus de retour vers elle, plus de titre au prénom (la pastille pleine dit de qui est
+  le plan). Sans plan à soi, `/coaching` mène au premier plan suivi ; « Ne plus suivre » ramène à `/coaching`.
+- `/coaching/athletes` (« Suivre un plan ») : le champ du code, rien d’autre. `/coaching/athletes/<id>` : **le même
   calendrier**, en lecture, au prénom de l’athlète, avec ce que la personne qui suit peut faire (ajouter, déplacer,
   modifier, supprimer une séance ; « Commenter »). Interrupteur de l’athlète éteint (par défaut) : **jamais** les
   données de Santé, les cibles de cardio, le cardio moyen ni le cardio des tours, la lecture d’une sortie ; une séance
@@ -1490,6 +1513,20 @@ corrections d’une lecture, ni le ressenti, ni l’interrupteur de l’option �
   (`docs/official-connectors.md`, `docs/strava-connexion.md`).
 - Tests : `tests/test_coaching_follower_health.py`, `tests/test_coaching_follower_health_ai.py` (les deux états ;
   aucune valeur de santé semée n’apparaît dans les pages de la personne qui suit tant que l’interrupteur est éteint).
+
+## Sur la montre Garmin
+
+Propriétaire, 8 déc. 2026 : « Il faut que le plan soit envoyé à sa montre maintenant ». Pour un athlète relié par la
+connexion officielle Garmin Connect dont le lien accorde `WORKOUT_IMPORT`, les séances encore prévues des 14 prochains
+jours partent dans son calendrier Garmin Connect comme entraînements structurés, et suivent le plan
+(docs/official-connectors.md › « Les séances du plan sur la montre »). **Sans interrupteur** (propriétaire, 9 décembre
+2026 : « Pas besoin d’interrupteur pour envoyer les séances, fais-le automatiquement ») : le choix de l’athlète est
+celui qu’il fait sur la page d’autorisation de Garmin Connect. Sur la page :
+- rien tant que l’envoi marche (ni état, ni ligne par séance : la ligne « Sur ta montre Garmin » est retirée) ;
+- un lien sans la permission (tous ceux d’avant le 8 décembre 2026) : une ligne des Options et un bouton du bloc Garmin de
+  Réglages, « Envoyer mes séances sur ma montre », qui rouvrent l’autorisation de Garmin Connect.
+La personne qui suit le plan ne voit jamais l’état de la montre et sa page ne déclenche aucun envoi : un changement
+qu’elle fait arrive sur la montre par la tournée horaire. `GARMIN_TRAINING_ENABLED` faux : rien de tout cela n’existe.
 
 ## Le calendrier synchronisé
 

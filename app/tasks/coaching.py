@@ -93,7 +93,31 @@ async def run(db) -> int:
         except Exception:
             await db.rollback()
             logger.exception("Coaching: the daily round failed for user %d", user_id)
+    await watch_daily(db)
     return done
+
+
+async def watch_daily(db) -> int:
+    """Each athlete whose sessions go to their watch (services/watch_targets): the window sent again through the
+    hashes once a day — a new day enters it, a new maximum heart rate changes a target; nothing is sent where nothing
+    changed. How many were queued."""
+    from sqlalchemy import select
+
+    from app.connectors import base
+    from app.models.official_connection import OfficialConnection
+    from app.services import watch_targets
+
+    providers = [p for p in watch_targets.TARGETS if watch_targets.enabled(p)]
+    if not providers:
+        return 0
+    if await watch_targets.follow_all(db):  # no switch: a link that grants the sending sends
+        await db.commit()
+    ids = (await db.execute(select(OfficialConnection.user_id).where(
+        OfficialConnection.provider.in_(providers), OfficialConnection.status == base.ACTIVE,
+        OfficialConnection.workouts_on_at.is_not(None)).distinct())).scalars().all()
+    for user_id in sorted(ids):
+        watch_targets.queue(user_id)
+    return len(ids)
 
 
 # ── « Mon agenda »: the athletes' calendars, read here and nowhere else ─────

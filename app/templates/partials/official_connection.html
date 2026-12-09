@@ -29,6 +29,13 @@
     {% if oc.provider == 'garmin' and not oc.last_sync_ago %}<p class="text-sm text-gray-600" data-garmin-no-history>Garmin ne transmet que ce que ta montre synchronise à partir de maintenant, pas encore ton historique. Ouvre l’app Garmin Connect pour synchroniser ta montre ; pour retrouver tes anciennes sorties, relie aussi Strava.</p>{% endif %}
     {% if oc.missing %}<p class="text-xs text-gray-600">{{ oc.name }} ne partage pas tes {{ oc.missing|join(' ni tes ') }} : change-le dans les autorisations de {{ oc.name if oc.provider == 'garmin' else 'ton compte ' ~ oc.name }}.</p>{% endif %}
     {% if oc.last_error %}<p class="text-xs text-gray-600">Dernière synchro échouée : {{ oc.last_error }}</p>{% endif %}
+    {#- the plan's sessions on the watch (services/watch_targets): only while GARMIN_TRAINING_ENABLED is on, for an
+        account with Coaching. No switch (owner, 9 Dec 2026: « fais-le automatiquement »): a link that grants
+        WORKOUT_IMPORT sends, and nothing is shown; a link without it (every link made before 8 Dec 2026) offers
+        Garmin's consent again as one button — the same link, authorised again. Brand: « Garmin Connect ». -#}
+    {% if oc.provider == 'garmin' and watch is defined and watch and not watch.allowed %}
+    <div id="garmin-workouts"><a href="/connect/garmin?next=workouts" id="garmin-workouts-allow" class="pf-btn pf-btn-secondary pf-btn-sm">Envoyer mes séances sur ma montre</a></div>
+    {% endif %}
     {% endif %}
     {% if oc.connected %}
     {% if oc.provider == 'coros' %}<p class="text-xs text-gray-500">Déconnecter supprime tes données COROS de PaceForge.</p>{% endif %}

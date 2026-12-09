@@ -7,7 +7,7 @@
 {% if mode == 'privacy' %}<a href="/privacy">PaceForge · Confidentialité</a>{% else %}<a href="/settings">PaceForge · Réglages</a>{% endif %}
 {% if mode == 'connect' %}
 <h1>Connecter {{ 'Apple Santé' if platform == 'ios' else 'Health Connect' }}</h1><p>Tes mesures seront ajoutées au compte de <strong>{{ [user.firstname, user.lastname]|select|join(' ') or 'Athlète' }}</strong>{% if user.email %} · {{ user.email }}{% endif %}.</p>
-<p>Choisis ensuite les données que PaceForge peut lire. La première synchronisation démarre juste après.</p>
+<p>Choisis ensuite les données que PaceForge peut lire.</p>
 <form method="post"><input type="hidden" name="challenge" value="{{ challenge }}"><input type="hidden" name="platform" value="{{ platform }}"><input type="hidden" name="csrf_token" value="{{ csrf }}">
 {% if consent_text %}<h2>{{ consent_title }}</h2>{% for paragraph in consent_text %}<p>{{ paragraph }}</p>{% endfor %}
 {% if error %}<p id="consent-error" class="err" role="alert">{{ error }}</p>{% endif %}

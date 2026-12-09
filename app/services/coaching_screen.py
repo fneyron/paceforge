@@ -62,7 +62,6 @@ OFF_ACTION = "Je ne suis pas disponible ce jour"
 ON_ACTION = "Finalement, je suis disponible"
 EXTRA_WORD = "Hors plan"
 OUTSIDE_WORD = "Hors phase"
-RESSENTI_WHY = "Ton ressenti ajuste les semaines suivantes."
 FIXED_LINE = "Son contenu est le tien"
 SHORT_HR = "cardio : trop court, à la sensation"
 
@@ -604,9 +603,7 @@ def cell(day: date, ctx: Ctx, selected: date, *, full: bool, shown: list[date], 
 
 
 def week_head(monday: date, ctx: Ctx, done: dict) -> dict:
-    """A week's line: « Base · 3h59 faites · 8h15 prévues » with its progress, and at most ONE sentence about an
-    automatic change (a run's reading, the agenda's or a day off's move, the week's adaptation, the fixed session's
-    race week); two hard days in a row a move made."""
+    """A week's line: « Base · 3h59 faites · 8h15 prévues » with its progress; two hard days in a row a move made."""
     state = ctx.state
     summary = cv.week_summary(state, monday, done)
     note = cv.week_note(state, monday, not ctx.sees)
@@ -615,25 +612,14 @@ def week_head(monday: date, ctx: Ctx, done: dict) -> dict:
     line = (f"{hm(planned)} prévues" if future else f"{hm(did)} faites · {hm(planned)} prévues") if planned else (
         f"{hm(did)} faites" if did else "")
     aria = summary["aria"]
-    runs_said, moves_said = cv.week_runs(state, monday), cv.week_moves(state, monday, ctx.coach)
-    offs = []
-    for d, went in ctx.away.items():
-        if cp.monday_of(d) == monday and d in ctx.off:
-            for r in went:
-                text = (f"Séance déplacée de {JOURS_L[d.weekday()]} à {JOURS_L[r.day.weekday()]}." if ctx.coach else
-                        f"{JOURS_L[d.weekday()].capitalize()} indispo : séance déplacée à {JOURS_L[r.day.weekday()]}.")
-                offs.append(rp.fr(text) or text)
-    # the sessions an AI adjustment changed say « ajustée » in their own cell and the day shows what changed and why:
-    # the week does not count them (owner, 8 Dec 2026: « Je dis pas combien de séances tu as ajusté on s'en fout »).
-    # At most one sentence: a run's reading, a day off, the agenda, the week's adaptation, the fixed session's race week
-    auto = next((x for x in (runs_said[-1] if runs_said else None, offs[-1] if offs else None,
-                             moves_said[-1] if moves_said else None, note["reason"], note["fixed"]) if x), None)
+    # no sentence about an automatic change on the week (owner, 9 Dec 2026: « Semaine allégée, c'est aussi le genre
+    # de texte dont on se fout »): what changed and why is on the session's own day; the week keeps its numbers and
+    # the one warning a person can act on (two hard days in a row a move made)
     pairs = [rp.fr(cv.HARD_PAIR.format(a=JOURS_L[x.weekday()].capitalize(), b=JOURS_L[y.weekday()]))
              for x, y in cv.hard_neighbours(ctx.live, ctx.today) if cp.monday_of(x) == monday]
     return {"monday": monday.isoformat(), "phase": note["phase"], "line": line, "aria": aria,
             "phase_cls": PHASE_CLASS.get(_phase(monday, state), "none"),
-            "fill": summary["fill"], "future": future, "auto": auto,
-            "auto_day": None, "hard": " ".join(p for p in pairs if p) or None,
+            "fill": summary["fill"], "future": future, "hard": " ".join(p for p in pairs if p) or None,
             "current": monday == cp.monday_of(ctx.today)}
 
 
@@ -750,7 +736,7 @@ def _detail_session(r, ctx: Ctx, base: str) -> dict:
     came = None
     if (not coach and r.auto_day is not None and r.auto_day != r.day and r.status == co.PLANNED
             and r.auto_day in ctx.off):
-        came = f"Déplacée de {JOURS_L[r.auto_day.weekday()]} {r.auto_day.day} : tu n’es pas disponible ce jour-là."
+        came = f"Déplacée de {JOURS_L[r.auto_day.weekday()]} {r.auto_day.day}."
     actions = []
     if not ctx.moving:
         if info["can_done"]:
@@ -759,7 +745,11 @@ def _detail_session(r, ctx: Ctx, base: str) -> dict:
             actions.append({"kind": "status", "value": "missed", "label": "Pas faite"})
         if info["can_move"]:
             actions.append({"kind": "move", "label": info["move_word"]})
-        if info["can_edit"]:
+        # the weekly session the plan keeps on this weekday: « Modifier » opens its day, its duration and « Retirer »
+        # (« Ma séance fixe »: no line in the options any more, opened from the session itself; owner, 8 Dec 2026)
+        if not coach and r.status == co.PLANNED and r.day >= today and cp.is_fixed(r.structure):
+            actions.append({"kind": "link", "href": "/coaching?outil=fixe#coach-tool-fixed", "label": "Modifier"})
+        elif info["can_edit"]:
             actions.append({"kind": "edit", "label": "Modifier"})
         if info["can_unlink"]:
             actions.append({"kind": "status", "value": "missed", "label": "Ce n’est pas cette séance", "unlink": True})
@@ -774,7 +764,7 @@ def _detail_session(r, ctx: Ctx, base: str) -> dict:
             "hr_missing": aim.get("missing"), "hr_href": aim.get("href"),
             "kind": r.kind, "minutes": r.minutes, "planned": planned, "status_line": status_line, "done": done,
             "changed": changed, "fixes": fixes, "came": came, "slot": info["slot"], "can_slot": info["can_slot"],
-            "full": info["full"], "suggest": info["suggest"], "form": info["form"], "race_href": info["race_href"],
+            "suggest": info["suggest"], "form": info["form"], "race_href": info["race_href"],
             "note": r.note, "coach_comment": r.coach_comment, "comment_by": info["comment_by"],
             "ressenti": r.ressenti, "rate": not coach and r.status == co.DONE, "actions": actions,
             "done_manual": info["done_manual"], "done_min": r.done_minutes, "text": info["text"],
@@ -900,7 +890,7 @@ def page(state: co.State, *, d: date | None = None, w: date | None = None, m: da
         "detail": detail(selected, ctx, base),
         "moving": {"id": moving.id, "what": f"{cp.title(moving.kind, moving.structure)} {hm(moving.minutes)}",
                    "hard": moving.kind in cp.HARD} if moving else None,
-        "ressenti": list(enumerate(cp.RESSENTI, start=1)), "ressenti_why": RESSENTI_WHY,
+        "ressenti": list(enumerate(cp.RESSENTI, start=1)),
         "kinds": [(k, cp.KINDS[k]) for k in cp.EDITABLE],
         "weekdays": list(JOURS),
         # the AI's adjustments of the day shown (plan_ai.adjustments: empty for a follower and while it is off)

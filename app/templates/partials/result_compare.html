@@ -83,6 +83,6 @@
     {% elif state == 'future' %}
     <p class="pf-tl-lead">Le débrief arrive après la course.</p>
     {% elif state == 'none' %}
-    <p class="pf-tl-lead">Aucune activité trouvée le {{ day }} autour de {{ race_km }} km{% if excluded %} ({{ excluded }} activité{{ 's' if excluded > 1 }} écartée{{ 's' if excluded > 1 }}){% endif %}. La synchro est automatique : réessaie un peu plus tard.</p>
+    <p class="pf-tl-lead">Aucune activité trouvée le {{ day }} autour de {{ race_km }} km{% if excluded %} ({{ excluded }} activité{{ 's' if excluded > 1 }} écartée{{ 's' if excluded > 1 }}){% endif %}. Réessaie un peu plus tard.</p>
     {% endif %}{# no state: the request refused an activity chosen on purpose, the error above says it all #}
 </div>

@@ -128,8 +128,6 @@ async def test_the_race_day_shows_in_the_feed_and_on_the_followers_page(client, 
     _as(client, coach)
     page = (await client.get(f"/coaching/athletes/{athlete.id}")).text
     assert "10 km du lac d" in page and '<span class="sr-only">Objectif </span>52 min' in page and "/simulator/routes/" not in page
-    listing = (await client.get("/coaching/athletes")).text
-    assert "10 km du lac d" in listing
 
 
 async def test_a_course_imported_later_is_offered_by_refaire_le_plan(client, people, beta, db_session, clock):

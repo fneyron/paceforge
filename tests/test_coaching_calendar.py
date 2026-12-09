@@ -134,9 +134,8 @@ def test_a_long_plan_keeps_thirty_bars_the_current_week_among_them():
     assert not any(b["cls"] == "race" for b in road["bars"]) and {b["h"] for b in road["bars"]} == {100}
 
 
-def test_the_week_says_at_most_one_automatic_change():
-    """The most recent: a run's answer before the agenda, the agenda before the week's adaptation; the others are on
-    the sessions' own tickets."""
+def test_a_moved_session_says_where_it_came_from_on_its_own_day():
+    """The week says nothing of an automatic change (owner, 9 Dec 2026): the session's own ticket does."""
     from types import SimpleNamespace as NS
 
     start = MONDAY
@@ -146,8 +145,6 @@ def test_the_week_says_at_most_one_automatic_change():
     inputs = cp.Inputs((1, 2, 4), 4, 180, start, cp.Goal(None, None, None), {}, intent=cp.PROGRESSER)
     state = NS(rows=[a, b, moved], plan=NS(start_monday=start, adaptations={MONDAY.isoformat(): {"reason": "ressenti"}}),
                weeks=[], goal=cp.Goal(None, None, None), inputs=inputs, clock=NS(today=MONDAY))
-    runs = cv.week_runs(state, MONDAY)
-    assert runs[-1].startswith("Mercredi devient un footing"), "the most recent run last"
-    assert len(cv.week_moves(state, MONDAY)) == 1
+    assert not hasattr(cv, "week_runs") and not hasattr(cv, "week_moves") and state.rows == [a, b, moved]
     assert cv.moved_line(moved) == "Séance déplacée de jeudi : journée pleine."
     assert cv.moved_line(moved, coach=True) == "Séance déplacée de jeudi."

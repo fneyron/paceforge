@@ -567,8 +567,7 @@ async def test_the_ressenti_lightens_the_next_week_and_says_why(client, people, 
     assert not [r for r in light if r.kind in (cp.QUALITY, cp.HILLS)], "its quality session became a footing"
     assert abs(sum(r.minutes for r in light) - was * 0.8) <= 5
     page = (await client.get(f"/coaching/calendar?w={nxt}", headers=HTMX)).text
-    assert "Semaine allégée : tes séances faciles t’ont paru dures." in page
-    assert page.split('data-view="mois"')[0].count("Semaine allégée") == 1, "one short line (the week's view)"
+    assert "Semaine allégée" not in page and 'class="pf-cal-auto"' not in page, "the week says nothing of an automatic change (owner, 9 Dec 2026)"
     # the ressenti changed back: the planned progression is back
     await client.post(f"/coaching/sessions/{row.id}/ressenti", data={"value": "3"}, headers=HTMX)
     await db_session.refresh(plan)
@@ -659,10 +658,12 @@ async def test_the_coach_sees_the_plan_and_edits_it_never_more(client, people, b
     await client.post(f"/coaching/sessions/{past.id}/note", data={"note": "Jambes lourdes"}, headers=HTMX)
     base = f"/coaching/athletes/{athlete.id}"
     _as(client, coach)
+    # « Suivre un plan » is the field for a code, nothing else: the plans followed are the row at the top of Coaching
     listing = (await client.get("/coaching/athletes")).text
-    assert "Stella" in listing and "Footing" in listing and ">Dur<" in listing and f'href="{base}"' in listing
+    assert 'name="code"' in listing and "Stella" not in listing and "Footing" not in listing
     page = (await client.get(f"{base}?d={past.day}")).text
-    assert "<h1" in page and "Stella" in page and "Footing du matin" in page and "Jambes lourdes" in page
+    assert f'<a href="{base}" aria-current="page">Stella</a>' in page and 'id="coach-follow-add" href="/coaching/athletes"' in page
+    assert '<h1 class="pf-h1">Coaching</h1>' in page and "Plans suivis" not in page and "Stella" in page and "Footing du matin" in page and "Jambes lourdes" in page
     assert ">4 · Dur<" in page and "/activity/" not in page, "the activity's summary, never its page"
     assert not re.search(r"VFC|Sommeil|sommeil|FC de nuit|/sante\?|Poids", page.split('id="main-content"')[1].split("pf-tabbar")[0])
     assert "Arrêter le coaching" not in page and "Ajouter à mon calendrier" not in page
@@ -736,9 +737,10 @@ async def test_revoking_leaving_or_leaving_the_list_ends_the_access_at_once(clie
     assert await sees() == [404, 404, 404]
     monkeypatch.setattr(settings, "COACHING_BETA_USERS", f"{ATHLETE},{COACH}")
     assert await sees() == [200, 200, 200]
-    # a coach without a plan of their own lands on their athletes, and can still make one
+    # a coach without a plan of their own lands on the first plan they follow, and can still make one
     r = await _as(client, coach).get("/coaching")
-    assert r.status_code == 303 and r.headers["location"] == "/coaching/athletes"
+    assert r.status_code == 303 and r.headers["location"] == f"/coaching/athletes/{athlete.id}"
+    assert '<a href="/coaching?refaire=1">Mon plan</a>' in (await client.get(r.headers["location"])).text
     assert "Créer mon plan" in (await client.get("/coaching?refaire=1")).text
     assert "Créer mon propre plan" in (await client.get("/coaching/athletes")).text
     # « Arrêter le coaching »: the plan, its sessions and its sharing go

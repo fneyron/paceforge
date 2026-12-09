@@ -125,6 +125,6 @@ async def test_flag_on_brings_everything_back(as_user: AsyncClient, db_session, 
     assert "sport-bike" in page.text and "bike-gpx-upload" in page.text and "Gran fondo visible" in page.text
     assert (await as_user.get(f"/simulator/routes/{bike.id}")).status_code == 200
     settings_page = await as_user.get("/settings")
-    assert "FTP" in settings_page.text and "Ton poids sert à ta puissance à vélo." in settings_page.text
+    assert "FTP" in settings_page.text
     # the landing page no longer markets the bike planner, flag or not
     assert (await as_user.get("/landing")).status_code == 200

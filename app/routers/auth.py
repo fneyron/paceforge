@@ -63,6 +63,14 @@ templates.env.globals["plan_ai_active"] = plan_ai_enabled
 templates.env.globals["plan_ai_health"] = lambda: bool(settings.PLAN_AI_HEALTH_DATA)
 # … and whether Garmin-sourced activities go too (PLAN_AI_GARMIN_DATA): the « IA » section and Garmin's paragraph say so
 templates.env.globals["plan_ai_garmin"] = lambda: bool(settings.PLAN_AI_GARMIN_DATA)
+# the plan's sessions sent to Garmin Connect exist (services/watch_targets): Garmin's paragraph says so, never before
+def garmin_training_active() -> bool:
+    from app.services import watch_targets
+
+    return watch_targets.enabled("garmin")
+
+
+templates.env.globals["garmin_training_active"] = garmin_training_active
 
 
 def agenda_accounts_active() -> list[str]:

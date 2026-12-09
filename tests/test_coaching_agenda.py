@@ -287,7 +287,7 @@ async def test_sessions_land_in_free_slots_and_a_full_day_sends_its_session_else
     # the time alone; a tap on it asks for another free time (its accessible name says so)
     assert f"<span>Créneau {slot}</span>" in page and f'id="coach-slot-{thu.id}" class="pf-cal-linkbtn">Autre créneau</button>' in page
     flagged = (await client.get(f"/coaching?d={tue.day}")).text
-    assert "<span>Journée chargée : aucun autre jour libre cette semaine.</span>" in flagged
+    assert "Journée chargée" not in flagged  # no sentence for a day with no room (owner, 8 Dec 2026)
     assert f'id="coach-slot-{tue.id}"' not in flagged
     # Friday becomes an available day without a session (its own was removed by the coach): Tuesday's session
     # moves there, with its reason on the week
@@ -303,7 +303,7 @@ async def test_sessions_land_in_free_slots_and_a_full_day_sends_its_session_else
         mon + timedelta(days=4), mon + timedelta(days=1), None, False)
     assert moved.slot_min == 6 * 60, "Friday: nothing in the calendar, the first moment"
     page = (await client.get("/coaching")).text
-    assert '<p class="pf-cal-auto">Mardi est plein : séance déplacée à vendredi.</p>' in page
+    assert "Mardi est plein" not in page and 'class="pf-cal-auto"' not in page, "the week says nothing of an automatic change (owner, 9 Dec 2026)"
     ticket = (await client.get(f"/coaching?d={moved.day}")).text
     assert '<p class="pf-cal-change">Séance déplacée de mardi : journée pleine.</p>' in ticket
     hard = sorted(r.day for r in state.rows if r.kind in cp.HARD)
@@ -319,7 +319,7 @@ async def test_sessions_land_in_free_slots_and_a_full_day_sends_its_session_else
     assert f"19{NNBSP}h{NNBSP}00 – " in theirs and "autre créneau" not in theirs and "coach-tool-agenda" not in theirs
     assert f'id="coach-slot-{thu.id}"' not in theirs
     week = (await client.get(f"/coaching/athletes/{athlete.id}")).text
-    assert "Séance déplacée de mardi à vendredi." in week and "est plein" not in week and "Journée chargée" not in week
+    assert "Séance déplacée de mardi à vendredi." not in week and "est plein" not in week and "Journée chargée" not in week
     friday = (await client.get(f"/coaching/athletes/{athlete.id}?d={moved.day}")).text
     assert "Séance déplacée de mardi." in friday and "journée pleine" not in friday
     assert "calendar.google.com" not in week and "Mon agenda" not in week

@@ -67,6 +67,10 @@ async def run(db, user_id: int, now=None, ai=None) -> int:
     try:
         call = await plan_ai.run_queued(db, user_id, now, ai=ai)
         await db.commit()
+        if call is not None and call.kept:  # the sessions it changed, on the athlete's watch too
+            from app.services import watch_targets
+
+            await watch_targets.check(db, user_id, now)
         return call.kept if call is not None else 0
     except Exception:
         await db.rollback()

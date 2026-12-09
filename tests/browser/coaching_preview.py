@@ -70,6 +70,16 @@ GARMIN = os.environ.get("PF_COACHING_GARMIN") == "1"
 # récupération à Florent », owner, 8 Dec 2026): his page reads them, and « Santé de Stella »; « consent »: her health
 # consent given, the switch still off (what her « Partager mon plan » offers). Unset: neither, the default.
 HEALTH = os.environ.get("PF_COACHING_HEALTH") == "1"
+# PF_COACHING_WATCH: the plan's sessions on Stella's Garmin watch (services/watch_targets; the feature on, a fake
+# client id: nothing is ever called — the sending is not queued) — « none »: her link made before 8 Dec 2026, without
+# WORKOUT_IMPORT; « off »: granted, the switch off; « on »: on, the sessions of the next 14 days sent (as the worker
+# leaves them: Réglages' switch on). Unset: nothing of it.
+WATCH = os.environ.get("PF_COACHING_WATCH") or None
+if WATCH not in (None, "none", "off", "on"):
+    raise ValueError("PF_COACHING_WATCH is none, off or on")
+if WATCH:
+    settings.GARMIN_CONNECT_ENABLED, settings.GARMIN_TRAINING_ENABLED = True, True
+    settings.GARMIN_CONNECT_CLIENT_ID, settings.GARMIN_CONNECT_CLIENT_SECRET = "preview", "preview"
 CONSENT = HEALTH or os.environ.get("PF_COACHING_HEALTH") == "consent"
 if AS not in {"athlete", "coach", "new"}:
     raise ValueError("PF_COACHING_AS is athlete, coach or new")
@@ -248,6 +258,8 @@ async def lifespan(app):
                 await co.sync(db, plan, athlete, noon)
             if AI:
                 await ai_adjustments(db, plan, athlete, monday, noon)
+            if WATCH:
+                await watch_state(db, plan, athlete, today, noon)
             # Rémi's plan, made this morning: five days, the long run on Sunday, 4 h 20 a week, his 10 km
             road_plan = await co.save_plan(
                 db, road, co.Clock(noon, timezone.utc, today), route_id=None, days=[0, 1, 3, 4, 6], long_day=6,
@@ -263,6 +275,33 @@ async def lifespan(app):
             app.state.coaching_feed = plan.feed_token
         app.state.coaching_day = today.isoformat()
         yield
+
+
+async def watch_state(db, plan, athlete, today, noon) -> None:
+    """PF_COACHING_WATCH: Stella's official Garmin link (its permissions as said above) and, « on », the sessions of
+    the next 14 days as the worker records them once sent (synthetic Garmin ids)."""
+    from app.crypto import encrypt_secret
+    from app.models.official_connection import OfficialConnection, WatchWorkout
+    from app.services import watch_targets
+
+    watch_targets.queue = lambda *a, **k: None  # nothing is ever sent from a preview
+    scopes = "ACTIVITY_EXPORT HEALTH_EXPORT" + ("" if WATCH == "none" else " WORKOUT_IMPORT")
+    conn = (await db.execute(select(OfficialConnection).where(OfficialConnection.user_id == athlete.id))).scalar()
+    if conn is None:
+        conn = OfficialConnection(user_id=athlete.id, provider="garmin", provider_user_id="preview-garmin",
+                                  access_token_encrypted=encrypt_secret("preview"))
+        db.add(conn)
+    conn.access_token_encrypted = encrypt_secret("preview")  # readable: the link shows as connected
+    conn.scopes, conn.status, conn.last_push_at = scopes, "active", noon
+    conn.workouts_on_at = noon if WATCH == "on" else None
+    await db.flush()
+    if WATCH == "on":
+        rows = await co.sessions_of(db, plan)
+        for i, row in enumerate(watch_targets.eligible(rows, plan, today)):
+            db.add(WatchWorkout(user_id=athlete.id, provider="garmin", session_id=row.id, day=row.day,
+                                workout_id=5_000 + i, schedule_id=6_000 + i, payload_hash="0" * 64,
+                                source_hash=watch_targets.source_hash(row), updated_at=noon))
+        await db.flush()
 
 
 async def ai_adjustments(db, plan, athlete, monday, noon) -> None:

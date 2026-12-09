@@ -27,8 +27,6 @@ const healthName = Platform.OS === 'ios' ? 'Apple Santé' : 'Health Connect';
 const icons: Record<Provider, ImageSourcePropType> = { coros, garmin, strava };
 const summary: Record<Provider, string> = { coros: 'Activités et données de santé', garmin: 'Activités et données de santé',
   strava: 'Activités sportives' };
-const intro: Record<Provider, string> = { coros: 'Retrouve les activités et données de santé de ton compte COROS.',
-  garmin: 'Retrouve les mesures et activités de Garmin Connect.', strava: 'Retrouve les activités partagées sur ton compte Strava.' };
 const imported: Record<Provider, string> = { coros: 'Activités, sommeil, VFC et fréquence cardiaque.',
   garmin: 'Activités, sommeil, VFC, fréquence cardiaque, respiration, stress et pas.', strava: 'Activités sportives.' };
 const isProvider = (detail: DeviceDetail): detail is Provider => providers.includes(detail as Provider);
@@ -55,7 +53,6 @@ export function DevicesScreen(p: Props) {
     <Text accessibilityRole="header" style={ui.title}>{detail === 'health' ? healthName : isProvider(detail) ? providerNames[detail] : detail === 'help' ? 'Comment ça fonctionne ?' : 'Réglages'}</Text>
     {busy && <View style={styles.progress}><ActivityIndicator color="#225649" /><Text accessibilityLiveRegion="polite" style={ui.body}>{p.status || 'Chargement…'}</Text></View>}
     {!detail && <>
-      <Text style={ui.body}>Choisis les services que tu utilises.</Text>
       <View style={styles.list}>
         <Row name={healthName} icon={Platform.OS === 'ios' ? appleHealth : null} description={Platform.OS === 'ios' ? 'Sommeil, cœur et mesures quotidiennes' : 'Poids, pas et mesures du téléphone'} state={healthState}
           action={pair && !mismatch ? 'Gérer' : 'Connecter'} disabled={busy || !p.ready}
@@ -75,7 +72,6 @@ export function DevicesScreen(p: Props) {
       <Link text="Compte, apparence et confidentialité" onPress={() => p.settings()} disabled={busy} />
     </>}
     {detail === 'health' && <>
-      <Text style={ui.body}>Retrouve tes mesures du téléphone dans PaceForge.</Text>
       <View style={ui.card}>
         <Text style={ui.cardTitle}>{healthState}</Text>
         <Text style={ui.body}>{Platform.OS === 'ios' ? 'Sommeil, VFC, fréquence cardiaque, respiration, poids, masse grasse et pas.' : 'Poids, masse grasse, pas, fréquence cardiaque et respiration.'}</Text>
@@ -91,7 +87,6 @@ export function DevicesScreen(p: Props) {
       <View style={ui.card}><Text style={ui.cardTitle}>Montres et capteurs</Text>
         <Text style={ui.body}>Synchronise tes appareils dans l’application du fabricant, puis connecte ce compte à PaceForge.</Text>
         <Text style={ui.body}>Ton brassard, ta ceinture cardiaque ou tes autres capteurs restent reliés à la montre, au compteur ou à l’application qui enregistre ta séance. Les mesures incluses dans l’activité partagée arrivent par ce compte.</Text>
-        <Text style={ui.small}>Aucun appairage séparé du capteur dans PaceForge.</Text>
       </View>
       <View style={ui.card}><Text style={ui.cardTitle}>Mesures de santé et balance</Text>
         <Text style={ui.body}>Dans l’application de ta balance ou de ton appareil, active le partage vers {healthName} si cette option est proposée. Connecte ensuite {healthName} à PaceForge.</Text>
@@ -110,7 +105,7 @@ export function DevicesScreen(p: Props) {
 }
 
 /** COROS, Garmin Connect or Strava as the Apple Santé screen: its state, what it brings, the last sync, two actions;
- *  Garmin's tile above its intro (its brand guidelines). */
+ *  Garmin's tile above its card (its brand guidelines). */
 function ProviderCard({ provider, connections, busy, connect, act }: { provider: Provider; connections: Connections | null;
   busy: boolean; connect: (provider: Provider) => void; act: (action: ConnectionAction) => void }) {
   const ui = useDeviceUI();
@@ -120,7 +115,6 @@ function ProviderCard({ provider, connections, busy, connect, act }: { provider:
   return <>
     {provider === 'garmin' && <Image source={icons.garmin} style={tileStyles.gcTile} accessibilityLabel="Garmin Connect"
       accessibilityIgnoresInvertColors resizeMode="contain" />}
-    <Text style={ui.body}>{intro[provider]}</Text>
     <View style={ui.card}>
       <Text style={ui.cardTitle}>{connectionLabel(state)}</Text>
       <Text style={ui.body}>{imported[provider]}</Text>

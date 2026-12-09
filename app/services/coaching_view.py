@@ -11,7 +11,6 @@ from app.services import coaching_agenda as ag
 from app.services import coaching_pace as pace
 from app.services import coaching_plan as cp
 from app.services import coaching_runs as runs_
-from app.services import coaching_slots as cs
 from app.services import race_prep as rp
 from app.services import viz
 from app.services.heart_rate_zones import running_zones
@@ -21,7 +20,6 @@ KIND_SHORT = {cp.FOOTING: "Footing", cp.LONG: "Longue", cp.QUALITY: "Séance", c
               cp.RACE: "Course"}
 KIND_CLASS = {cp.FOOTING: "easy", cp.RECUP: "recup", cp.LONG: "long", cp.QUALITY: "hard", cp.HILLS: "hard",
               cp.RACE: "race"}
-STATUS_WORD = {co.PLANNED: "prévue", co.DONE: "faite", co.MISSED: "pas faite"}
 LEGEND = (("easy", "Footing"), ("long", "Sortie longue"), ("hard", "Séance"), ("race", "Course"))
 BAR_SCALE_MIN = 60  # the start screen's week: the tallest bar is the longest session shown, 1 h at least
 BAR_MIN = 22  # % of a column's room: a short session still shows
@@ -403,18 +401,6 @@ def _other_slot(row, state: co.State) -> bool:
                         state.usual) is not None
 
 
-def week_moves(state: co.State, monday: date, coach: bool = False) -> list[str]:
-    """« Mardi est plein : séance déplacée à mercredi. » for each session of the week the agenda sent to another
-    day (still to do); a coach reads only that it moved."""
-    out = []
-    for r in state.rows:
-        if cp.monday_of(r.day) == monday and _moved(r) and r.auto_day is not None:
-            home, day = JOURS_L[r.auto_day.weekday()], JOURS_L[r.day.weekday()]
-            text = (MOVED_COACH if coach else MOVED).format(home=home, day=day)
-            out.append(rp.fr(text[:1].upper() + text[1:]) or text)
-    return out
-
-
 def _moved(r) -> bool:
     """A session still to do that the agenda sent to another day (its own day was full)."""
     return (r.status == co.PLANNED and r.auto_day is not None and r.auto_day != r.day and not r.pinned
@@ -507,25 +493,6 @@ def why_line(row) -> str | None:
     except (TypeError, ValueError):
         return None
     return rp.fr(text) or text
-
-
-def week_runs(state: co.State, monday: date) -> list[str]:
-    """The week's line for every change a run declared « une séance dure » made in it (as the agenda's « Mardi est
-    plein : séance déplacée à vendredi. »), the most recent run's last."""
-    out: list[tuple[str, str]] = []
-    for r in state.rows:
-        why = (r.structure or {}).get("why")
-        if (r.status == co.CANCELLED or cp.monday_of(r.day) != monday or not isinstance(why, dict)
-                or why.get("what") not in WHY_WEEK):
-            continue
-        try:
-            frm = _wd(why.get("from") or r.day)
-            text = WHY_WEEK[why["what"]].format(Day=_wd(r.day).capitalize(), day=_wd(r.day), decl=_wd(why["decl"]),
-                                                frm=frm, Frm=frm.capitalize())
-        except (KeyError, TypeError, ValueError):
-            continue
-        out.append((str(why["decl"]), rp.fr(text) or text))
-    return [text for _, text in sorted(out, key=lambda x: x[0])]
 
 
 def _of_session(was: dict) -> str:
@@ -711,10 +678,9 @@ def _session(row, state: co.State, reference, runs_by_id: dict, coach: bool, nam
         "can_unlink": not coach and run is not None and row.status == co.DONE and row.kind != cp.RACE,
         "done_manual": hm(row.done_minutes) if row.status == co.DONE and run is None and row.done_minutes else None,
         "done_min": row.done_minutes, "ressenti": row.ressenti, "note": row.note, "coach_comment": row.coach_comment,
-        # the agenda: the time the session was given (a coach reads it too); for the athlete, a day with no room
-        # and the way to another free time
+        # the agenda: the time the session was given (a coach reads it too); for the athlete, the way to another
+        # free time
         "slot": slot_label(row) if planned else None,
-        "full": planned and not coach and row.slot_flag == cs.FULL and row.slot_min is None,
         "can_slot": not coach and _other_slot(row, state),
         "form": form,
         # a session a run's answer changed: why, on its own ticket (the follower reads it too)
@@ -934,14 +900,7 @@ def first_week(days: tuple[int, ...], long_day: int, base: int, goal: cp.Goal, t
                 else viz.d_long(first.day))
         what = session_name(first) + ("" if first.kind == cp.RACE else f" {hm(first.minutes)}")
     total = sum(s.minutes for s in shown if s.kind != cp.RACE)
-    # a day chosen that holds no session that week (a volume too short for all its days, a race week) is said
-    chosen = sorted(set(days) | ({fixed.day} if fixed else set()))  # the fixed session's weekday joins them
-    idle = [JOURS_L[d] for d in chosen if shown and not any(s.day.weekday() == d for s in shown)
-            and monday + timedelta(days=d) >= today]
-    note = (" et ".join([", ".join(idle[:-1]), idle[-1]] if len(idle) > 1 else idle)
-            + (" restent libres" if len(idle) > 1 else " reste libre") + " cette semaine-là.") if idle else None
     return {"label": week_label(monday), "cols": cols, "empty": FIRST_EMPTY if not shown else None,
-            "note": note[:1].upper() + note[1:] if note else None,
             "legend": [(cls, word) for cls, word in LEGEND if cls in kinds],
             "aria": f"Semaine du {week_label(monday)}, {len(shown)} séance{'s' if len(shown) > 1 else ''}"
                     + (f", {hm_long(total)}" if total else "") + (" : " + " ; ".join(said) if said else "") + ".",
@@ -960,17 +919,3 @@ def header(state: co.State, coach: bool = False) -> dict:
     return {"goal": countdown(state.goal, today, state.inputs.intent), "lead": lead, "race": race,
             "time": goal_time(state.goal, coach),
             "phase": cp.PHASES.get(phase) if phase != "apres" else None, "ended": ended_line(state)}
-
-
-def athlete_card(state: co.State, user) -> dict:
-    """The coach's list: one athlete at a glance — this week's bar, the last sessions with status and ressenti."""
-    today = state.clock.today
-    done = co.done_by_week(state.runs, state.rows)
-    recent = [r for r in state.rows if r.status in (co.DONE, co.MISSED) and r.day <= today][-5:]
-    return {"id": user.id, "name": user.firstname or "Athlète", **header(state, coach=True),
-            "summary": week_summary(state, cp.monday_of(today), done),
-            "recent": [{"day": viz.d_short(r.day), "kind": KIND_SHORT.get(r.kind, r.kind),
-                        "cls": KIND_CLASS.get(r.kind, "easy"), "status": r.status,
-                        "word": STATUS_WORD.get(r.status, ""),
-                        "ressenti": cp.RESSENTI[r.ressenti - 1] if r.ressenti else None,
-                        "level": r.ressenti} for r in reversed(recent)]}

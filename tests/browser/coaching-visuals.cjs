@@ -366,7 +366,7 @@ async function sheet(page) {
       const r = await rate.boundingBox();
       assert.ok(r.y >= 0 && r.y < 852, 'scrolled to the rating ' + r.y);
       assert.deepEqual(await page.locator('#ressenti [data-feel] span').allInnerTexts(), ['Très facile', 'Facile', 'Bien', 'Dur', 'Très dur']);
-      assert.match(await rate.innerText(), /Ton ressenti ajuste les semaines suivantes\./);
+      assert.doesNotMatch(await rate.innerText(), /Ton ressenti ajuste/);
       assert.equal(await page.locator('#jour figure[data-viz-key="intervalles"]').count(), 1, 'the laps drawn');
       assert.match(await page.locator('#jour .pf-viz-laps .pf-viz-read-txt').innerText(), /^6 tours/, 'kilometre laps are « tours »');
       const refs = await page.locator('#jour .pf-viz-laps svg text').evaluateAll(all => all.map(t => t.getBoundingClientRect().left));
@@ -390,7 +390,7 @@ async function sheet(page) {
       const offDay = at(9);  // next Saturday? whatever the day: the toggle is on every day to come
       await page.goto(`${athlete}/coaching?jour=${offDay}`, { waitUntil: 'networkidle' });
       await swap(page, () => page.locator(`#coach-off-${offDay}`).click());
-      assert.match(await page.locator('#jour').innerText(), /Indispo · tu as dit ne pas pouvoir courir ce jour/);
+      assert.match(await page.locator('#jour .pf-cal-offline').innerText(), /^Indispo$/);
       assert.match(await page.locator(`#coach-off-${offDay}`).innerText(), /Finalement, je suis disponible/);
       await swap(page, () => page.locator(`#coach-off-${offDay}`).click());
       assert.match(await page.locator(`#coach-off-${offDay}`).innerText(), /Je ne suis pas disponible ce jour/);
@@ -435,7 +435,7 @@ async function sheet(page) {
       await page.locator('#coach-options-btn').click();
       await page.waitForTimeout(400);
       const lines = await page.locator('.pf-coach-optlist .pf-coach-opt').evaluateAll(all => all.map(a => [a.querySelector('b').textContent, a.querySelector('small').textContent]));
-      assert.deepEqual(lines.map(l => l[0]), ['Mes jours de course', 'Ma séance fixe', 'Éviter mes rendez-vous', 'Envoyer mes séances dans mon calendrier', 'Partager mon plan', 'Suivre un plan', 'Comment ça marche'].filter(t => t !== 'Ma séance fixe' || lines.some(l => l[0] === t)));
+      assert.deepEqual(lines.map(l => l[0]), ['Mes jours de course', 'Éviter mes rendez-vous', 'Envoyer mes séances dans mon calendrier', 'Partager mon plan', 'Suivre un plan', 'Comment ça marche']);
       assert.ok(lines.every(l => l[1].length > 5), 'each line says what it does');
       assert.match(await page.locator('#coach-form-switch').innerText(), /Adapter à ma forme\s+Allège la séance du jour/);
       await page.screenshot({ path: `${out}/options-393.png` });
@@ -453,8 +453,23 @@ async function sheet(page) {
         assert.doesNotMatch(main, word, 'the follower never reads ' + word);
       }
       assert.equal(await page.locator('#coach-main [data-feel]').count(), 0, 'no rating buttons');
+      // one way between the plans: « Mon plan », each plan followed, « + » — no list to go through, no way back to it
+      assert.equal(await page.locator('h1').innerText(), 'Coaching', 'follower: the same title');
+      assert.equal(await page.locator('.pf-back:visible').count(), 0, 'follower: no way back to a list');
+      const plans = page.locator('.pf-coach-plans a');
+      assert.deepEqual((await plans.allInnerTexts()).map(t => t.trim()), ['Mon plan', 'Stella', ''], 'follower: the row of plans');
+      assert.equal(await page.locator('.pf-coach-plans a[aria-current]').innerText(), 'Stella', 'follower: whose plan');
+      for (const box of await plans.evaluateAll(all => all.map(a => a.getBoundingClientRect().height))) assert.ok(box >= 40, 'follower: a row one can tap');
+      assert.doesNotMatch(await page.locator('.pf-coach').innerText(), /ne partage pas/, 'follower: nothing said about what is not shared');
       await noOverflow(page, 'follower');
       await shot(page, 'follower-393');
+      await page.locator('#coach-follow-add').click();
+      await page.waitForURL(/\/coaching\/athletes$/);
+      assert.equal(await page.locator('h1').innerText(), 'Suivre un plan', 'follower: the code');
+      assert.equal(await page.locator('.pf-coach-main article').count(), 0, 'follower: no list of plans there');
+      assert.ok((await page.locator('#coach-code').boundingBox()).height >= 44, 'follower: the code field');
+      await noOverflow(page, 'follower add');
+      await shot(page, 'follower-add-393');
       assert.deepEqual(page.errors, [], 'follower: browser errors');
       await page.close();
     }
@@ -677,34 +692,13 @@ async function sheet(page) {
       assert.deepEqual(page.errors, [], key + ': browser errors');
       await page.close();
     }
-    for (const [width, dark] of [[393, false], [393, true], [320, false]]) {
-      // « Ma séance fixe » on the start screen: one quiet line under the days, that opens its three answers; a weekday
-      // chosen fills in its duration, is ticked among the days, and the week drawn follows (nothing is written)
-      const key = `new account fixed ${width}${dark ? ' dark' : ''}`;
-      const page = await open(browser, { width, dark });
+    {
+      // « Ma séance fixe » is not asked on the start screen (owner, 8 Dec 2026: the plan reads a weekly hard session
+      // by itself, and updates when a run is not the planned session)
+      const page = await open(browser, { width: 393 });
       await page.goto(fresh + '/coaching', { waitUntil: 'networkidle' });
-      const line = page.locator('label.pf-coach-fixed-toggle');
-      assert.equal((await line.innerText()).trim(), 'J’ai déjà une séance chaque semaine', key);
-      assert.ok((await line.boundingBox()).height >= 44, key + ': a 44 px line');
-      assert.equal(await page.locator('[data-fixed-body]').isVisible(), false, key + ': closed');
-      await redrawn(page, () => page.locator('#coach-fixed-on').check());
-      assert.equal(await page.locator('[data-fixed-body]').isVisible(), true, key + ': open');
-      await redrawn(page, () => page.locator('#coach-fixed-day-2').check({ force: true }));
-      await page.waitForFunction(() => document.querySelector('#coach-preview .pf-coach-pv-col:nth-child(3) .pf-coach-bar-s'));
-      assert.equal(await page.locator('#coach-fixed-min').inputValue(), '75', key);
-      assert.equal(await page.locator('[data-fixed-why]').innerText(), 'Sans sortie ce jour-là : 1h15 par défaut.', key);
-      assert.equal(await page.locator('#coach-day-2').isChecked(), true, key + ': ticked among the days');
-      assert.ok((await previewBars(page)).some(([day, kind, duration]) => day === 2 && kind === 'hard' && /1h15/.test(duration)), key + ': the club session drawn');
-      assert.match(await page.locator('#coach-preview').getAttribute('aria-label'), /mercredi : Séance fixe 1 heure 15/, key);
-      assert.equal(await page.locator('.pf-coach-pv-lines').count(), 0, key + ': the fixed session’s rule is in « Comment ça marche »');
-      const fixedChips = await page.locator('[data-fixed-body] .pf-coach-chip').evaluateAll(all => all.map(el => Math.round(el.getBoundingClientRect().top)));
-      assert.equal(fixedChips.length, 7, key);
-      if (width >= 393) assert.equal(new Set(fixedChips).size, 1, key + ': the weekdays on one line');
-      await page.locator('#coach-fixed').scrollIntoViewIfNeeded();
-      await noOverflow(page, key);
-      await shot(page, `new-${width}-onboarding-fixed${dark ? '-dark' : ''}`);
-      assert.equal((await (await fetch(fresh + '/coaching/calendar', { headers: { 'HX-Request': 'true' } })).status), 404, key + ': nothing written');
-      assert.deepEqual(page.errors, [], key + ': browser errors');
+      assert.equal(await page.locator('label.pf-coach-fixed-toggle, [data-fixed-body], [name^="fixed_"]').count(), 0, 'new account: no fixed-session question');
+      assert.deepEqual(page.errors, [], 'new account, no fixed question: browser errors');
       await page.close();
     }
     {
