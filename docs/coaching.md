@@ -117,7 +117,8 @@ semaine-là). Sous le bouton, la première séance à venir : « Première séan
 - **Il dit vrai.** Les séances sont celles du générateur lui-même (`coaching_view.first_week` appelle
   `coaching_plan.build`, l’appel que fait `sync` pour un plan créé à l’instant), sur le même temps de course que le
   plan (`coaching.first_goal` : la lecture de la page de la course). Un jour choisi qui ne porte aucune séance cette
-  semaine-là (un volume trop court pour tous ses jours) est dit : « Samedi reste libre cette semaine-là. »
+  semaine-là se voit sur le dessin ; la phrase « Samedi reste libre cette semaine-là. » est retirée le 8 décembre 2026
+  (propriétaire : texte inutile).
 - **Il réagit.** À chaque changement (un jour, la sortie longue, le volume, l’objectif), la semaine est redessinée
   sur place (htmx, `GET /coaching/apercu`).
 - **Il n’écrit rien.** La route ne fait que lire : aucun plan, aucune séance, rien sur un plan existant. La
@@ -845,7 +846,7 @@ Souissi 2012, revue). D’où « l’heure habituelle, sinon le soir ».
 | Stabilité | Une séance garde l’heure qu’elle a tant que cette heure est libre et dans un moment choisi : pas d’aller-retour d’une lecture à l’autre. |
 | « Autre créneau » | L’athlète fait défiler les heures libres de la journée, toutes les 30 min (`CYCLE`) ; l’heure choisie est alors la sienne, gardée quoi que dise l’agenda ensuite. |
 | Un jour sans place (plein, ou jour d’absence) | La séance part sur le jour disponible le plus proche de la même semaine qui ne porte aucune séance, a un créneau et garde « jamais deux jours durs de suite » (à égalité, le plus tard). Une ligne le dit sur la semaine : « Mardi est plein : séance déplacée à mercredi. » Elle y reste tant que son créneau est libre ; à replacer, elle essaie d’abord son jour d’origine. |
-| Aucun jour possible | Le jour reste, marqué « Journée chargée », sans heure. C’est le cas courant quand chaque jour disponible porte déjà une séance. |
+| Aucun jour possible | Le jour reste, sans heure (la phrase « Journée chargée : aucun autre jour libre cette semaine. » est retirée le 8 décembre 2026, propriétaire : texte inutile). C’est le cas courant quand chaque jour disponible porte déjà une séance. |
 | Ce qui peut changer de jour | Seulement une séance générée, à venir, que personne n’a modifiée. Une séance déplacée ou modifiée par une personne, ou écrite par le coach, garde son jour et reçoit seulement une heure. La séance d’aujourd’hui ne change jamais de jour ; elle reçoit une heure encore à venir. La course n’a pas d’heure. |
 | Au-delà de 21 jours | Les heures occupées ne sont pas connues : pas d’heure. |
 
@@ -1354,8 +1355,9 @@ d’état qu’il faut expliquer est un défaut. Aucune règle du plan n’a cha
      comparaison en **une phrase** (« 19 min de moins que prévu. », « Durée prévue tenue. ») et ce que le plan a
      changé tout seul à cause d’elle (« Le plan l’a comptée comme une séance dure. », « Mercredi devient une récup. »,
      « Ton fartlek passe à vendredi. »). Le titre dit « Fait · 1h03 (prévu 1h35) » : « Fait autrement » n’existe plus.
-   - **« Ressenti »** : l’échelle 1 à 5 avec **ses cinq mots en vue** (Très facile, Facile, Bien, Dur, Très dur) et
-     « Ton ressenti ajuste les semaines suivantes. ». Il vit sur la séance faite.
+   - **« Ressenti »** : l’échelle 1 à 5 avec **ses cinq mots en vue** (Très facile, Facile, Bien, Dur, Très dur)
+     (« Ton ressenti ajuste les semaines suivantes. » retiré le 8 décembre 2026, propriétaire : texte inutile). Il vit
+     sur la séance faite.
    - **Les actions, en mots**, seulement celles qui s’appliquent, la principale en bouton plein : « C’est fait »,
      « Pas faite », « Déplacer » (« Reporter » pour une séance manquée), « Modifier », « Ce n’est pas cette séance »
      (une sortie liée), « Ajouter une note », « Corriger : c’était une séance dure » (la lecture d’une sortie), « Pas
@@ -1365,7 +1367,10 @@ d’état qu’il faut expliquer est un défaut. Aucune règle du plan n’a cha
      `coaching.set_off`) et le plan déplace la séance de ce jour **par le chemin d’un jour plein de l’agenda**
      (`coaching_slots.place` : un autre jour libre de la même semaine, jamais deux jours durs de suite, seulement une
      séance générée que personne n’a touchée ; sans agenda, `coaching_agenda.avoid` ; avec, la date rejoint ses jours
-     « absent »). La case dit où la séance est allée. Le jour même, « Déplacer » à la main.
+     « absent »). La case dit où la séance est allée ; le jour dit « Indispo », seul. Le jour même, « Déplacer » à la main.
+     Retirés le 8 décembre 2026 (propriétaire : texte inutile) : « · tu as dit ne pas pouvoir courir ce jour. », « Le
+     plan déplace la séance de ce jour. » à côté du bouton, et sur la séance arrivée « : tu n’es pas disponible ce
+     jour-là. » (reste « Déplacée de mardi 3. »).
 
 **Avec l’ajustement par une IA** (« L’ajustement par une IA » ; seulement tant que la fonction existe pour
 l’athlète, rien du tout sinon, jamais sur la page de la personne qui suit le plan) : une séance changée par l’IA dit
@@ -1401,7 +1406,8 @@ chaque ligne a son titre **et une phrase qui dit ce qu’elle fait**, avec son i
 séance du jour quand ta récupération est basse. » (l’interrupteur), « Mes jours de course — Les jours où tu peux
 courir, ta sortie longue. » (l’écran de départ, les séances faites restent), (« Ma séance fixe — Une séance qui
 revient chaque semaine (club, groupe). » : ligne retirée le 8 décembre 2026, voir « La séance fixe »), « Éviter mes rendez-vous — Le plan place tes séances hors de ton agenda. »
-(ex « Mon agenda »), « Envoyer mes séances dans mon calendrier — Apple, Google ou Outlook. » (ex « Dans mon
+(ex « Mon agenda » ; son panneau ne répète plus cette phrase sous son titre : retirée le 8 décembre 2026,
+propriétaire : texte inutile), « Envoyer mes séances dans mon calendrier — Apple, Google ou Outlook. » (ex « Dans mon
 calendrier »), « Partager mon plan », « Suivre un plan », « Comment ça marche » ; puis « Refaire le plan » et
 « Arrêter le coaching ».
 
@@ -1423,7 +1429,8 @@ les routes et les tables gardent « coach » pour le rôle : la personne qui sui
   d’un formulaire (le clavier et le lecteur d’écran les prennent). Une séance encore à faire va sur **n’importe quel
   jour à partir d’aujourd’hui** et y reste **épinglée** ; une séance manquée plus tôt cette semaine se « Reporte » ; un
   jour passé de cette semaine qui porte une sortie hors plan est accepté aussi. **Deux jours durs de suite ne sont
-  jamais refusés** : les jours concernés disent « 2 jours durs » pendant le choix, puis la semaine le dit. Le nouveau
+  jamais refusés** : les jours concernés disent « 2 jours durs » pendant le choix, puis la semaine le dit (la ligne qui expliquait
+  « 2 jours durs » est retirée le 8 décembre 2026, propriétaire : texte inutile). Le nouveau
   jour de la séance s’ouvre ensuite.
 - **À la main** (`static/js/coaching-calendar.js` ; ses seuils sont des gestes, pas des règles d’entraînement) : une
   souris soulève une séance après 5 px, un doigt après 250 ms sans bouger ; les jours qui la prennent sont entourés,

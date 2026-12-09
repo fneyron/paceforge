@@ -395,8 +395,6 @@ def model_from_points(points: list[dict], today: date | None = None) -> dict | N
     model = fit_effort_model(used)
     if not model:
         return None
-    # every race's D+ measured like the course's (from its altitude stream)?
-    model["dplus_all_stream"] = all(p.get("dplus_src") == "stream" for p in used)
     model["races"] = sorted(used, key=lambda p: -p["hours"])[:8]
     model["ignored"] = sorted(ignored, key=lambda p: -p["hours"])[:6]
     model["n_races"] = len(races)
@@ -547,7 +545,7 @@ def apply_race_calibration(course, model: dict | None, training_total_s: float |
         return None
     from app.services.race_simulator import format_time
 
-    dplus, dplus_src = course_dplus_src(course)
+    dplus = course_dplus_src(course)[0]
     ekm = effort_km(course.total_distance_km, dplus)
     before = float(training_total_s or course.predicted_total_time_s)
     target = race_level_total_s(course, model, before, heat)
@@ -571,8 +569,6 @@ def apply_race_calibration(course, model: dict | None, training_total_s: float |
         "races": model.get("races", []),
         "ignored": model.get("ignored", []),
         "n_used": model.get("n_used", model.get("n", 0)),
-        # the course and every race used have their D+ by the same algorithm
-        "dplus_same_ruler": bool(model.get("dplus_all_stream")) and dplus_src == "effort",
     }
 
 

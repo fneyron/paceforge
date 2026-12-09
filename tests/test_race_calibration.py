@@ -251,24 +251,6 @@ def test_long_efforts_help_when_the_tagged_races_are_all_excluded():
     assert {p["name"] for p in model["races"]} == {"Trail X", "Ultra Y"}
 
 
-def test_dplus_same_ruler_only_when_course_and_races_are_measured_alike():
-    d = date(2026, 6, 1)
-
-    def model(*srcs):
-        return rc.model_from_points([
-            rc.race_point(f"Ultra {i}", 50 + 30 * i, 3000 + 1500 * i, 7 + 5 * i, True, day=d, dplus_src=src)
-            for i, src in enumerate(srcs)], today=date(2026, 10, 1))
-
-    def ruler(m, course):
-        prof = _prof(race_model=m)
-        rs.predict_course(course, prof)
-        return prof.race_calibration["dplus_same_ruler"]
-
-    assert ruler(model("stream", "stream"), _course_without_effort_dplus()) is True
-    assert ruler(model("stream", "strava"), _course_without_effort_dplus()) is False
-    assert ruler(model("stream", "stream"), _course_without_effort_dplus(with_ele=False)) is False
-
-
 OWNER_RACES = [  # the owner's tagged races (name, date, km, Strava D+, moving h)
     ("UTMB Transjeju 100M - 2eme", "2026-10-02", 148.2, 5513, 16.07),
     ("IM 70.3 monde - CaP", "2026-09-13", 21.1, 14, 1.35),

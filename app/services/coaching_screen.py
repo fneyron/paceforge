@@ -62,7 +62,6 @@ OFF_ACTION = "Je ne suis pas disponible ce jour"
 ON_ACTION = "Finalement, je suis disponible"
 EXTRA_WORD = "Hors plan"
 OUTSIDE_WORD = "Hors phase"
-RESSENTI_WHY = "Ton ressenti ajuste les semaines suivantes."
 FIXED_LINE = "Son contenu est le tien"
 SHORT_HR = "cardio : trop court, à la sensation"
 
@@ -750,7 +749,7 @@ def _detail_session(r, ctx: Ctx, base: str) -> dict:
     came = None
     if (not coach and r.auto_day is not None and r.auto_day != r.day and r.status == co.PLANNED
             and r.auto_day in ctx.off):
-        came = f"Déplacée de {JOURS_L[r.auto_day.weekday()]} {r.auto_day.day} : tu n’es pas disponible ce jour-là."
+        came = f"Déplacée de {JOURS_L[r.auto_day.weekday()]} {r.auto_day.day}."
     actions = []
     if not ctx.moving:
         if info["can_done"]:
@@ -778,7 +777,7 @@ def _detail_session(r, ctx: Ctx, base: str) -> dict:
             "hr_missing": aim.get("missing"), "hr_href": aim.get("href"),
             "kind": r.kind, "minutes": r.minutes, "planned": planned, "status_line": status_line, "done": done,
             "changed": changed, "fixes": fixes, "came": came, "slot": info["slot"], "can_slot": info["can_slot"],
-            "full": info["full"], "suggest": info["suggest"], "form": info["form"], "race_href": info["race_href"],
+            "suggest": info["suggest"], "form": info["form"], "race_href": info["race_href"],
             "note": r.note, "coach_comment": r.coach_comment, "comment_by": info["comment_by"],
             "ressenti": r.ressenti, "rate": not coach and r.status == co.DONE, "actions": actions,
             "done_manual": info["done_manual"], "done_min": r.done_minutes, "text": info["text"],
@@ -904,7 +903,7 @@ def page(state: co.State, *, d: date | None = None, w: date | None = None, m: da
         "detail": detail(selected, ctx, base),
         "moving": {"id": moving.id, "what": f"{cp.title(moving.kind, moving.structure)} {hm(moving.minutes)}",
                    "hard": moving.kind in cp.HARD} if moving else None,
-        "ressenti": list(enumerate(cp.RESSENTI, start=1)), "ressenti_why": RESSENTI_WHY,
+        "ressenti": list(enumerate(cp.RESSENTI, start=1)),
         "kinds": [(k, cp.KINDS[k]) for k in cp.EDITABLE],
         "weekdays": list(JOURS),
         # the AI's adjustments of the day shown (plan_ai.adjustments: empty for a follower and while it is off)

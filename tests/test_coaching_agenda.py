@@ -287,7 +287,7 @@ async def test_sessions_land_in_free_slots_and_a_full_day_sends_its_session_else
     # the time alone; a tap on it asks for another free time (its accessible name says so)
     assert f"<span>Créneau {slot}</span>" in page and f'id="coach-slot-{thu.id}" class="pf-cal-linkbtn">Autre créneau</button>' in page
     flagged = (await client.get(f"/coaching?d={tue.day}")).text
-    assert "<span>Journée chargée : aucun autre jour libre cette semaine.</span>" in flagged
+    assert "Journée chargée" not in flagged  # no sentence for a day with no room (owner, 8 Dec 2026)
     assert f'id="coach-slot-{tue.id}"' not in flagged
     # Friday becomes an available day without a session (its own was removed by the coach): Tuesday's session
     # moves there, with its reason on the week

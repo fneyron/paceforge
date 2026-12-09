@@ -125,13 +125,11 @@ def test_the_first_week_is_the_generators_own(today, days, long_day, base):
     assert f"{len(week.sessions)} séance" in pv["aria"] and pv["legend"] and pv["empty"] is None
 
 
-def test_a_day_chosen_that_holds_no_session_is_said():
-    # 2 h on four days: no session is shorter than 30 min, a day stays free — the preview says which
+def test_a_day_chosen_that_holds_no_session_is_not_said():
+    # 2 h on four days: a day stays free — the drawing shows it, no sentence says it (owner, 8 Dec 2026)
     pv = cv.first_week((1, 3, 5, 6), 6, 120, cp.Goal(), MONDAY)
     held = {i for i, c in enumerate(pv["cols"]) if c["bars"]}
-    free = sorted({1, 3, 5, 6} - held)
-    assert len(free) == 1 and pv["note"] == f"{cv.JOURS_L[free[0]].capitalize()} reste libre cette semaine-là."
-    assert cv.first_week((1, 3, 6), 6, 120, cp.Goal(), MONDAY)["note"] is None
+    assert len({1, 3, 5, 6} - held) == 1 and "note" not in pv
 
 
 def test_a_race_this_week_previews_the_week_that_is_left():

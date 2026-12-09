@@ -52,7 +52,6 @@ const scenarios = [
           assert.match(await lastNight('#vfc'), /65/);
         } else if (scenario === 'missing') {
           assert.match(await page.locator('.pf-sante-h1').innerText(), /Dernier bilan/);
-          assert.match(await page.locator('.pf-sante-head').innerText(), /En attente de la prochaine nuit/);
           const latestDay = await page.locator('#recuperation-detail .pf-viz-data').evaluate(el => {
             const data = JSON.parse(el.textContent); return data.d.at(-1);
           });

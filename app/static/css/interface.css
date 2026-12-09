@@ -2049,7 +2049,6 @@ html.pf-coach-locked, html.pf-coach-locked body { overflow: hidden; }
 .pf-cal-switch a:focus-visible { outline: 2px solid rgb(var(--pf-accent)); outline-offset: 2px; }
 .pf-cal-title { margin: 0; font-family: var(--pf-font-display); font-size: 1.125rem; font-weight: 650; letter-spacing: -.01em; color: rgb(var(--pf-ink)); }
 .pf-cal-nav { display: flex; align-items: center; gap: 6px; }
-.pf-cal-hint { margin: 6px 0 0; font-size: 0.84375rem; color: rgb(var(--pf-gray-600)); }
 
 /* which view: the week on phones, the month from 900 px; the athlete's choice, then a link's, win */
 .pf-cal-month-view, .pf-cal-month-nav { display: none; }
@@ -2192,8 +2191,7 @@ html[data-coach-vue="mois"] .pf-cal-page:not([data-vue]) :is(.pf-cal-week-view, 
 .pf-cal-laps { margin-top: 10px; }
 .pf-cal-link { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; font-size: 0.875rem; font-weight: 600; color: rgb(var(--pf-accent-strong)); text-decoration: none; }
 .dark .pf-cal-link { color: rgb(var(--pf-accent)); }
-.pf-cal-runname, .pf-cal-text, .pf-cal-why { margin: 6px 0 0; font-size: 0.875rem; color: rgb(var(--pf-gray-700)); }
-.pf-cal-why { margin: 0 0 8px; }
+.pf-cal-runname, .pf-cal-text { margin: 6px 0 0; font-size: 0.875rem; color: rgb(var(--pf-gray-700)); }
 .pf-cal-feel { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; margin: 0; }
 .pf-cal-feel button { display: grid; justify-items: center; gap: 4px; min-height: 64px; padding: 6px 2px; border: 1px solid rgb(var(--pf-line)); border-radius: 12px; background: rgb(var(--pf-surface)); font: inherit; color: rgb(var(--pf-ink)); cursor: pointer; }
 .pf-cal-feel i { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: rgb(var(--pf-soft)); color: rgb(var(--pf-ink)); font-style: normal; font-weight: 700; font-size: 0.875rem; }
@@ -2209,7 +2207,6 @@ html[data-coach-vue="mois"] .pf-cal-page:not([data-vue]) :is(.pf-cal-week-view, 
 .pf-cal-fold[open] { flex-basis: 100%; }
 .pf-cal-fold .pf-coach-form, .pf-cal-fold .pf-coach-note { margin-top: 8px; }
 .pf-cal-offform { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-top: 14px; padding-top: 10px; border-top: 1px solid rgb(var(--pf-line)); }
-.pf-cal-offform .pf-cal-why { margin: 0; }
 .pf-cal-detail .pf-coach-said { margin: 8px 0 0; font-size: 0.875rem; }
 
 /* a wide screen: the month's week line in a gutter on the left, the cells as cards with their graphs, the day

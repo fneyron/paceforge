@@ -92,7 +92,7 @@
         back with the times found again. -#}
     {% set phone_state = "refused" if a.phone.refused else "stale" if a.phone.stale else "fresh" if a.phone.id else "none" %}
     <section class="pf-coach-panel{% if opened == 'agenda' %} is-asked{% endif %}" id="coach-tool-agenda" aria-labelledby="coach-tool-agenda-h">
-        <h3 class="pf-coach-panel-h" id="coach-tool-agenda-h" tabindex="-1">Éviter mes rendez-vous <small>Le plan place tes séances hors de ton agenda</small></h3>
+        <h3 class="pf-coach-panel-h" id="coach-tool-agenda-h" tabindex="-1">Éviter mes rendez-vous</h3>
         <div class="pf-coach-tool-body pf-coach-agenda" data-phone-calendar-state="{{ phone_state }}">
             {% if agenda_error %}<p class="pf-coach-error" role="alert">{{ agenda_error }}</p>{% endif %}
             {% if agenda_note %}<p class="pf-label" role="status">{{ agenda_note }}</p>{% endif %}
