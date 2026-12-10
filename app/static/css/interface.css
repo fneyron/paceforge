@@ -2083,10 +2083,8 @@ html[data-coach-vue="mois"] .pf-cal-page:not([data-vue]) :is(.pf-cal-week-view, 
 .pf-cal-day.is-off { background: repeating-linear-gradient(135deg, rgb(var(--pf-soft)) 0 6px, rgb(var(--pf-surface)) 6px 12px); }
 .pf-cal-date { display: flex; align-items: baseline; gap: 4px; font-size: 0.8125rem; font-variant-numeric: tabular-nums; color: rgb(var(--pf-gray-600)); }
 .pf-cal-num { font-weight: 700; color: rgb(var(--pf-ink)); }
-.pf-cal-day.is-today .pf-cal-num { display: inline-grid; place-items: center; min-width: 22px; height: 22px; padding: 0 4px; border-radius: 11px; background: rgb(var(--pf-accent)); color: rgb(var(--pf-accent-ink)); }
+.pf-cal-day.is-today .pf-cal-num { display: inline-grid; place-items: center; min-width: 1.5em; height: 1.5em; padding: 0 .3em; border-radius: 999px; line-height: 1; background: rgb(var(--pf-accent)); color: rgb(var(--pf-accent-ink)); }  /* sized with the text: a larger text size never clips the number */
 .pf-cal-day.is-outside .pf-cal-num, .pf-cal-day.is-quiet .pf-cal-num { color: rgb(var(--pf-gray-500)); font-weight: 500; }
-.pf-cal-todayword { font-size: 0.6875rem; font-weight: 700; color: rgb(var(--pf-accent-strong)); }
-.dark .pf-cal-todayword { color: rgb(var(--pf-accent)); }
 .pf-cal-items { display: grid; gap: 4px; min-width: 0; width: 100%; }
 .pf-cal-off { font-size: 0.75rem; font-weight: 700; color: rgb(var(--pf-gray-700)); }
 .pf-cal-went { font-size: 0.75rem; font-weight: 600; color: rgb(var(--pf-gray-600)); }
@@ -2139,7 +2137,7 @@ html[data-coach-vue="mois"] .pf-cal-page:not([data-vue]) :is(.pf-cal-week-view, 
 .pf-cal-row .pf-cal-weekline { margin: 6px 0 0; }
 .pf-cal-month .pf-cal-day { flex-direction: column; align-items: stretch; gap: 3px; min-height: 52px; padding: 4px; border: 1px solid rgb(var(--pf-line)); }
 .pf-cal-month .pf-cal-date { justify-content: center; }
-.pf-cal-month .pf-cal-wd, .pf-cal-month .pf-cal-todayword { display: none; }
+.pf-cal-month .pf-cal-wd { display: none; }
 @media (max-width: 899.98px) {
     .pf-cal-month .pf-cal-item { min-height: 8px; padding: 0; border-radius: 4px; }
     .pf-cal-month .pf-cal-item > * { display: none; }

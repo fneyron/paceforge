@@ -132,6 +132,9 @@ def pace_of(speed: float | None) -> str | None:
 
 # ── the mini-graphs: a session's structure planned, a run's laps done ──────
 
+GRAPH_LAPS = 4  # choix pratique: under four laps a run draws no shape (one plain block)
+
+
 def planned_graph(structure: dict | None) -> dict | None:
     """The session's structure (viz.intensity_profile: warm-up, efforts, recoveries, cool-down), on the cells'
     scale: {blocks: [{x, y, w, h, level}]} in a GRAPH_W × GRAPH_H box."""
@@ -146,15 +149,17 @@ def planned_graph(structure: dict | None) -> dict | None:
 
 def laps_graph(laps) -> dict | None:
     """A run as its laps drew it (activity_laps: one bar per lap, its width its time, its height its pace above a
-    floor taken from the run itself; the efforts marked) on the cells' scale; None under two laps with a pace —
-    the cell then draws a plain block."""
+    floor taken from the run itself; the efforts marked) on the cells' scale; None under GRAPH_LAPS laps with a
+    pace — the cell then draws a plain block (owner, 10 Dec 2026, a 9-min run of three laps drawn as one white
+    slab: « Ça ne s'affiche pas très bien » — the heights are relative to the run itself, so two or three laps
+    only exaggerate their difference and draw no shape)."""
     rows = []
     for lap in laps if isinstance(laps, list) else []:
         lap = lap if isinstance(lap, dict) else {}
         t, d = activity_laps._n(lap.get("moving_time")), activity_laps._n(lap.get("distance"))
         rows.append((t, d / t if t and d else 0.0))
     drawn = [(t, v) for t, v in rows if t and v]
-    if len(drawn) < 2:
+    if len(drawn) < GRAPH_LAPS:
         return None
     vmax, vmin = max(v for _, v in drawn), min(v for _, v in drawn)
     floor = min(vmin * activity_laps.FLOOR_SLOW, vmax * activity_laps.FLOOR_FAST)

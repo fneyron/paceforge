@@ -82,6 +82,10 @@ def test_the_laps_draw_the_run_and_a_run_without_laps_is_a_plain_block():
     graph = screen.laps_graph(INTERVALS)
     assert len(graph["blocks"]) == len(INTERVALS) and sum(b["effort"] for b in graph["blocks"]) == 8
     assert screen.laps_graph(None) is None and screen.laps_graph([{"moving_time": 600, "distance": 2000}]) is None
+    # under four laps a run draws no shape (owner, 10 Dec 2026: a 9-min run of three laps was one white slab)
+    three = [{"moving_time": 120, "distance": 250}, {"moving_time": 300, "distance": 1000},
+             {"moving_time": 120, "distance": 260}]
+    assert screen.laps_graph(three) is None and screen.laps_graph(three + three[:1]) is not None
     assert screen.block_graph()["plain"]
 
 
