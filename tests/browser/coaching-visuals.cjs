@@ -303,7 +303,12 @@ async function sheet(page) {
       assert.equal(await page.locator('.pf-cal-week-view a.pf-cal-day').count(), 7);
       const rows = await page.locator('.pf-cal-week-view a.pf-cal-day').evaluateAll(all => all.map(a => a.getBoundingClientRect().width));
       assert.ok(rows.every(w => w > width - 60), key + ': seven full-width rows');
-      assert.match(await sighted(page.locator(`#coach-w-${tuesday}`)), /pas faite/);
+      // a session not done: no word, the cell struck through (owner, 10 Dec 2026); a screen reader still hears it
+      const missed = page.locator(`#coach-w-${tuesday} .pf-cal-item.is-missed`);
+      assert.doesNotMatch(await sighted(page.locator(`#coach-w-${tuesday}`)), /pas faite/, key + ': no word for a missed session');
+      assert.match(await missed.locator('.pf-cal-word').evaluate(el => getComputedStyle(el).textDecorationLine), /line-through/, key + ': struck through');
+      assert.equal(await missed.locator('.pf-cal-graph').count() ? await missed.locator('.pf-cal-graph').isVisible() : false, false, key + ': no graph');
+      assert.match(await page.locator(`#coach-w-${tuesday}`).getAttribute('aria-label'), /pas faite/, key + ': said to a screen reader');
       assert.match(await sighted(page.locator(`#coach-w-${monday}`)), /\d+′/);
       // no key under the calendar (owner, 8 Dec 2026)
       assert.equal(await page.locator('.pf-cal-key').count(), 0);

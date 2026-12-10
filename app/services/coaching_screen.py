@@ -503,7 +503,7 @@ def _run_dur(run) -> int:
 
 def _session_item(r, ctx: Ctx, *, full: bool, shown: list[date]) -> dict:
     """A session in its cell: its kind in a word, its duration, its mini-graph; once done, what was run (and the
-    planned time beside it when they differ); missed: « pas faite »."""
+    planned time beside it when they differ); missed: no word, the cell struck through."""
     run = ctx.runs.get(r.activity_id) if r.activity_id else None
     name = session_name(r)
     key = (r.structure or {}).get("key")
@@ -524,7 +524,10 @@ def _session_item(r, ctx: Ctx, *, full: bool, shown: list[date]) -> dict:
         item["dur"] = "" if r.kind == cp.RACE else short(r.minutes)
         item["graph"] = None if r.kind == cp.RACE else planned_graph(r.structure)
         if status == co.MISSED:
-            item["note"] = "pas faite"
+            # no word in the cell (owner, 10 Dec 2026: « Plutôt que d'écrire pas faite, en gris ou barré non ?
+            # Trouve un moyen visuel »): the cell is greyed, dashed, its name struck through (.is-missed); a screen
+            # reader hears « pas faite » in the day's label
+            item["note"] = None
         elif ctx.ai and adjusted(r):
             item["note"] = AI_WORD
     if r.kind == cp.RACE:
