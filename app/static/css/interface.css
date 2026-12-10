@@ -2113,7 +2113,9 @@ html[data-coach-vue="mois"] .pf-cal-page:not([data-vue]) :is(.pf-cal-week-view, 
 .pf-cal-graph rect.is-l4, .pf-cal-graph rect.is-l3 { fill: color-mix(in srgb, rgb(var(--c)) 55%, transparent); }
 .pf-cal-graph.is-done rect { fill: rgb(var(--pf-coach-on) / .55); stroke: none; }
 .pf-cal-graph.is-done rect.is-effort { fill: rgb(var(--pf-coach-on)); }
-.pf-cal-item.is-missed .pf-cal-graph rect { fill: none; stroke: rgb(var(--pf-gray-400)); stroke-dasharray: 2 2; }
+/* a session not done: no word — greyed, dashed, its name struck through, no graph (owner, 10 Dec 2026) */
+.pf-cal-item.is-missed .pf-cal-graph { display: none; }
+.pf-cal-item.is-missed .pf-cal-word, .pf-cal-item.is-missed .pf-cal-dur { text-decoration: line-through; text-decoration-thickness: 1.5px; font-weight: 600; }
 .pf-cal-targets { display: none; }
 
 /* the week: seven full-width rows on a phone */
