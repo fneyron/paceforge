@@ -33668,5 +33668,174 @@
       ]
     ],
     "date": null
+  },
+  "barilochebyutmb_2026": {
+    "event": "BARILOCHE by UTMB",
+    "races": [
+      [
+        "130k",
+        "TRONADOR 130K",
+        "FINISHED"
+      ],
+      [
+        "85k",
+        "FREY 85K",
+        "FINISHED"
+      ],
+      [
+        "55k",
+        "BELLA VISTA 55K",
+        "FINISHED"
+      ],
+      [
+        "33k",
+        "NAHUEL HUAPI 33K",
+        "FINISHED"
+      ],
+      [
+        "22k",
+        "CERRO LINDO 22K",
+        "FINISHED"
+      ],
+      [
+        "12k",
+        "OTTO 12K",
+        "FINISHED"
+      ]
+    ],
+    "date": null
+  },
+  "chiangmai_2026": {
+    "event": "HOKA Chiang Mai Thailand by UTMB®",
+    "races": [
+      [
+        "CHD160",
+        "CHIANG DAO 160",
+        "FINISHED"
+      ],
+      [
+        "ELP100",
+        "ELEPHANT 100",
+        "FINISHED"
+      ],
+      [
+        "HMN50D",
+        "HMONG 50-DAY",
+        "FINISHED"
+      ],
+      [
+        "STP20N",
+        "SUTHEP 20-NIGHT",
+        "FINISHED"
+      ],
+      [
+        "HMN50N",
+        "HMONG 50-NIGHT",
+        "FINISHED"
+      ],
+      [
+        "STP20D",
+        "SUTHEP 20-DAY",
+        "FINISHED"
+      ],
+      [
+        "CHD20",
+        "CHEDI 20",
+        "FINISHED"
+      ],
+      [
+        "PGD50D",
+        "PAGODA 50-DAY",
+        "FINISHED"
+      ],
+      [
+        "PGD50N",
+        "PAGODA 50-NIGHT",
+        "FINISHED"
+      ],
+      [
+        "INT20",
+        "INTHANON 20",
+        "FINISHED"
+      ]
+    ],
+    "date": null
+  },
+  "clujecotrail_2026": {
+    "event": "Cluj EcoTrail Ultramarathon",
+    "races": [
+      [
+        "50T",
+        "Ultra 50k Teams",
+        "FINISHED"
+      ],
+      [
+        "50k",
+        "Ultra 50k",
+        "FINISHED"
+      ],
+      [
+        "25k",
+        "Half 25k",
+        "FINISHED"
+      ],
+      [
+        "15k",
+        "Cross 15k",
+        "FINISHED"
+      ],
+      [
+        "7k",
+        "Mini EcoTrail 7k",
+        "FINISHED"
+      ]
+    ],
+    "date": null
+  },
+  "ecoparc_2026": {
+    "event": "TRAIL NOCTURNE DE L'ECOPARC CATALAN",
+    "races": [
+      [
+        "9km",
+        "9km",
+        "FINISHED"
+      ],
+      [
+        "16km",
+        "16km",
+        "FINISHED"
+      ],
+      [
+        "25km",
+        "25km",
+        "FINISHED"
+      ],
+      [
+        "43km",
+        "43km",
+        "FINISHED"
+      ],
+      [
+        "16kmr2",
+        "16km - Relais 2",
+        "FINISHED"
+      ],
+      [
+        "25kmr2",
+        "25km - Relais 2",
+        "FINISHED"
+      ],
+      [
+        "43kmr2",
+        "43km - Relais 2",
+        "FINISHED"
+      ],
+      [
+        "43kmr3",
+        "43km - Relais 3",
+        "FINISHED"
+      ]
+    ],
+    "date": null
   }
 }
