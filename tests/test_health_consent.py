@@ -225,10 +225,12 @@ async def test_settings_show_the_consent_and_its_withdrawal(client, db_session, 
 async def test_settings_link_the_legal_pages_and_say_where_the_export_is_in_the_app(client, test_user, no_commit):
     async with _as(client, test_user) as c:
         page = (await c.get("/settings")).text
-    legal = page[page.index('id="donnees"'):]
+    # one quiet line at the bottom of the page, after the session's card
+    legal = page[page.index('<nav class="pf-set-legal" aria-label="Informations légales">'):]
+    legal = legal[:legal.index("</nav>")]
+    assert page.index("Supprimer mon compte") < page.index('class="pf-set-legal"')
     for href, label in (("/privacy", "Confidentialité"), ("/cgu", "CGU"), ("/mentions-legales", "Mentions légales")):
-        row = legal[legal.index(f'<a class="pf-srow" href="{href}">'):]
-        assert f'<span class="pf-srow-label">{label}</span>' in row[:row.index("</a>")], href
+        assert f'<a href="{href}">{label}</a>' in legal, href
     # the app's web view has no downloads: its export row says where, without a link
     native = page[page.index('<div class="pf-srow pf-native-only">'):]
     native = native[:native.index("</div>")]

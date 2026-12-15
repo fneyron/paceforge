@@ -201,9 +201,10 @@ async def test_the_switch_is_off_by_default_says_what_is_sent_and_withdraws_in_o
     assert r.status_code == 303 and r.headers["location"] == "/settings#plan-ia"
     assert athlete.plan_ai_consent_at is not None
     page = (await client.get("/settings")).text
-    # on: the switch on (tapping it turns it off), the detail's link, no consent text repeated
+    # on: the switch on (tapping it turns it off), alone — the detail stays in the privacy policy (/privacy#ia)
     assert '<input type="hidden" name="value" value="off">' in page and 'role="switch" aria-checked="true"' in page
-    assert 'href="/privacy#ia">Ce qui est envoyé, en détail ›' in page and "Anthropic" not in page.split('id="plan-ia"')[1].split("</section>")[0]
+    block = page.split('id="plan-ia"')[1].split("</section>")[0]
+    assert "Anthropic" not in block and "/privacy#ia" not in block
     # a call's answer kept for the cost, and a queue waiting: both go with the consent
     db_session.add(PlanAiCall(user_id=athlete.id, trigger="activite", status="ok", proposal={"changes": []},
                               input_tokens=10))

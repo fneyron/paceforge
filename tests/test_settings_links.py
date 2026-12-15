@@ -439,3 +439,49 @@ async def test_each_connection_is_one_closed_row_and_opens_with_its_message(as_u
     opened = page[page.index('<details id="coros"'):]
     assert 'class="pf-note !text-ok" role="status">' in opened[:opened.index("</details>")]
     assert '<details id="strava" class="pf-srow-d scroll-mt-20">' in page  # the others stay closed
+
+
+async def test_the_health_source_shows_with_two_sources_and_a_form_without_it_keeps_it(as_user: AsyncClient,
+                                                                                      db_session, test_user: User):
+    """« Source santé » only when there is something to choose: two sources or more among COROS, Garmin and Apple
+    Santé (linked now, or that wrote a value lately). Without the field, the profile's form leaves the saved choice
+    as it is."""
+    from datetime import date as day
+
+    from app.models.health import HealthMetric
+    from app.models.mobile import MobileDevice
+
+    test_user.health_source = "COROS"
+    db_session.add(HealthMetric(user_id=test_user.id, date=day.today(), metric="sleep", value=420, source="COROS"))
+    await db_session.flush()
+    page = (await as_user.get("/settings")).text
+    assert 'id="health_source"' not in page  # one source: nothing to choose
+    assert (await as_user.post("/settings", data={"weight_kg": "70"})).status_code == 200
+    assert test_user.health_source == "COROS", "a form without the field changes nothing"
+    # Apple Santé: a phone linked — the row says it, and two sources make the choice
+    assert 'id="apple-sante" class="pf-srow" href="/mobile/devices"' in page and "Non connecté" in page.split(
+        'id="apple-sante"')[1].split("</a>")[0]
+    db_session.add(MobileDevice(user_id=test_user.id, platform="ios", token_hash="t" * 64,
+                                expires_at=datetime.now(timezone.utc)))
+    await db_session.flush()
+    page = (await as_user.get("/settings")).text
+    assert '<span class="pf-dot"></span>Connecté' in page.split('id="apple-sante"')[1].split("</a>")[0]
+    select = page.split('<select id="health_source"')[1].split("</select>")[0]
+    assert '<option value="auto">Automatique</option>' in select and '<option value="COROS" selected>COROS</option>' in select
+    assert "Apple Santé" in select and 'value="Garmin"' not in select  # only the sources there are
+    assert '<label for="health_source" class="pf-srow-label">Source santé</label>' in page
+    assert (await as_user.post("/settings", data={"weight_kg": "70", "health_source": "auto"})).status_code == 200
+    assert test_user.health_source is None
+
+
+async def test_strava_not_linked_is_one_tap(as_user: AsyncClient, db_session, test_user: User):
+    """Nothing to read before connecting Strava: « Connecter » on the closed row itself, no detail to open."""
+    test_user.strava_access_token = None
+    test_user.strava_refresh_token = None
+    await db_session.flush()
+    page = (await as_user.get("/settings")).text
+    row = page.split('id="strava"')[1].split("</div>")[0]
+    assert 'href="/auth/strava?next=settings"' in row and 'aria-label="Connecter Strava">Connecter</a>' in row
+    assert '<details id="strava"' not in page
+    # the profile's « Enregistrer »: rendered visible (no JavaScript), hidden by the page's script until a change
+    assert 'data-profile-save>Enregistrer</button>' in page and "save.hidden = true" in page
