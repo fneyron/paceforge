@@ -353,6 +353,11 @@ async def _delete(api, w: WatchWorkout) -> None:
         pass
 
 
+def _today() -> date:
+    """Today (UTC) as `let_go` reads it: its own name, so that a test sets the day instead of ageing with the calendar."""
+    return datetime.now(timezone.utc).date()
+
+
 async def let_go(db: AsyncSession, conn: OfficialConnection, tell_provider: bool) -> None:
     """The link removed (« Déconnecter », the account deleted, the health consent withdrawn, Garmin's
     deregistration): what was sent and is still to come deleted at the provider while the token works (best effort,
@@ -362,7 +367,7 @@ async def let_go(db: AsyncSession, conn: OfficialConnection, tell_provider: bool
     records = await _records(db, conn.user_id, conn.provider)
     if records and tell_provider and conn.status == base.ACTIVE and enabled(conn.provider) \
             and TARGETS[conn.provider].granted(conn.scopes):
-        today = datetime.now(timezone.utc).date() - timedelta(days=1)  # a day's margin: any athlete's clock
+        today = _today() - timedelta(days=1)  # a day's margin: any athlete's clock
         coming = [w for w in records if w.day >= today]
 
         async def clean() -> None:

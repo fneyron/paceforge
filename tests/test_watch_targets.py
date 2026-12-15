@@ -121,6 +121,9 @@ def garmin(monkeypatch) -> FakeGarmin:
     monkeypatch.setattr(settings, "GARMIN_TRAINING_ENABLED", True)
     monkeypatch.setattr(base, "_transport", httpx.MockTransport(fake.handler))
     monkeypatch.setattr(gt, "SPACING_S", 0)
+    # the day a removed link's coming sessions are counted from: the fixtures' own (else these tests age with the
+    # calendar — seen on 15 Dec 2026, a week after the fixtures' week: nothing was « still to come »)
+    monkeypatch.setattr(wt, "_today", lambda: NOW.date())
     fake.queued = []
 
     def queue(user_id, countdown=wt.DELAY_S, attempt=1):
