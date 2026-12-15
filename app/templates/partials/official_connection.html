@@ -1,47 +1,41 @@
-{# An official connection (app.connectors): shown only while its connector is active (Réglages › Connexions) #}
+{# An official connection (app.connectors): shown only while its connector is active (Réglages › Connexions), one row #}
 {#- Garmin's brand guidelines (« Authenticating applications »): the connection shows the app's full name, never
     abbreviated (« Garmin Connect™ »), with the Garmin Connect tile: Garmin's own image, unaltered (its dynamic URL's
     file, kept in static/img), 88 px high, the guidelines' minimum (docs/official-connectors.md › « Contrat Garmin »).
-    oc.name is « Garmin Connect » (app.connectors.NAMES): the button, the confirmation, the notes name the app in full -#}
+    oc.name is « Garmin Connect » (app.connectors.NAMES): the button, the confirmation, the notes name the app in full.
+    The row opens on its own when a connect or disconnect came back (oc.ok / oc.error). -#}
+{% from "partials/_settings_ui.html" import ic, chev, state %}
 {% set app_name = 'Garmin Connect™' if oc.provider == 'garmin' else oc.name %}
-<div id="official-{{ oc.provider }}" class="pf-section space-y-4 scroll-mt-20">
-    <div class="flex items-center justify-between gap-3">
-        <h2 class="pf-h2">{{ app_name }} <span class="text-sm font-normal text-gray-500">·&nbsp;connexion officielle</span></h2>
-        {% if oc.connected and oc.needs_reauth %}
-        <span class="pf-pill pf-pill-bad"><span class="pf-dot"></span>À reconnecter</span>
-        {% elif oc.connected %}
-        <span class="pf-pill pf-pill-ok"><span class="pf-dot"></span>Connecté</span>
-        {% else %}
-        <span class="pf-pill pf-pill-soft"><span class="pf-dot"></span>Non connecté</span>
-        {% endif %}
-    </div>
+<details id="official-{{ oc.provider }}" class="pf-srow-d scroll-mt-20"{% if oc.ok or oc.error %} open{% endif %}>
+    <summary class="pf-srow">{{ ic('bike' if oc.provider == 'wahoo' else 'watch') }}<span class="pf-srow-label">{{ app_name }} <small>connexion officielle</small></span>{{ state(oc, oc.error) }}{{ chev() }}</summary>
+    <div class="pf-srow-body">
     {% if oc.provider == 'garmin' %}<img src="/static/img/garmin-connect-tile.png?v=1" width="88" height="88" alt="Garmin Connect" class="pf-gc-tile">{% endif %}
-    {% if oc.ok %}<div class="pf-note !text-ok" role="status">{{ oc.ok }}</div>{% endif %}
-    {% if oc.error %}<div class="pf-note !text-danger" role="alert">{{ oc.error }}</div>{% endif %}
+    {% if oc.ok %}<p class="pf-note !text-ok" role="status">{{ oc.ok }}</p>{% endif %}
+    {% if oc.error %}<p class="pf-note !text-danger" role="alert">{{ oc.error }}</p>{% endif %}
     {% if not oc.connected or oc.needs_reauth %}
-    <p class="text-sm text-gray-500">{% if oc.provider == 'garmin' %}Tes activités et tes mesures arrivent automatiquement de Garmin Connect, dès que ta montre se synchronise. Tu autorises PaceForge sur la page de Garmin, sans donner ton mot de passe.{% elif oc.provider == 'wahoo' %}Tes activités arrivent automatiquement de Wahoo dès qu’une séance est enregistrée sur ton compte. Tu autorises PaceForge sur la page de Wahoo, en lecture seule, sans donner ton mot de passe.{% elif oc.provider == 'polar' %}Tes activités arrivent automatiquement de Polar Flow après chaque synchronisation de ta montre. Tu autorises PaceForge sur la page de Polar, en lecture seule, sans donner ton mot de passe.{% else %}Tes activités arrivent automatiquement de COROS quelques minutes après chaque synchronisation de ta montre. Tu autorises PaceForge sur la page de COROS.{% endif %}</p>
     {% if oc.provider == 'coros' %}{% set coros_official = true %}{% include "partials/coros_notice.html" %}{% endif %}
-    {% if oc.legacy %}<p class="text-xs text-gray-500">Elle remplace la connexion {{ oc.name }} actuelle. Les données déjà reçues restent.</p>{% endif %}
-    {% if oc.needs_reauth and oc.last_error %}<p class="text-xs text-gray-600">{{ oc.last_error }}</p>{% endif %}
-    <a href="/connect/{{ oc.provider }}" class="pf-btn pf-btn-primary pf-btn-sm">{{ ('Reconnecter ' if oc.needs_reauth else 'Connecter ') ~ oc.name }}</a>
+    {% if oc.legacy %}<p class="pf-srow-msg">Elle remplace la connexion {{ oc.name }} actuelle. Les données déjà reçues restent.</p>{% endif %}
+    {% if oc.needs_reauth and oc.last_error %}<p class="pf-srow-msg">{{ oc.last_error }}</p>{% endif %}
+    <div class="pf-srow-actions"><a href="/connect/{{ oc.provider }}" class="pf-btn pf-btn-primary pf-btn-sm">{{ ('Reconnecter ' if oc.needs_reauth else 'Connecter ') ~ oc.name }}</a></div>
     {% else %}
-    <p class="text-xs text-gray-500">{% if oc.last_sync_ago %}Dernières données reçues {{ oc.last_sync_ago }}.{% else %}Les données apparaîtront après la prochaine synchronisation de ta {{ 'montre ou de ton compteur' if oc.provider == 'wahoo' else 'montre' }}.{% endif %}</p>
-    {% if oc.provider == 'garmin' and not oc.last_sync_ago %}<p class="text-sm text-gray-600" data-garmin-no-history>Garmin ne transmet que ce que ta montre synchronise à partir de maintenant, pas encore ton historique. Ouvre l’app Garmin Connect pour synchroniser ta montre ; pour retrouver tes anciennes sorties, relie aussi Strava.</p>{% endif %}
-    {% if oc.missing %}<p class="text-xs text-gray-600">{{ oc.name }} ne partage pas tes {{ oc.missing|join(' ni tes ') }} : change-le dans les autorisations de {{ oc.name if oc.provider == 'garmin' else 'ton compte ' ~ oc.name }}.</p>{% endif %}
-    {% if oc.last_error %}<p class="text-xs text-gray-600">Dernière synchro échouée : {{ oc.last_error }}</p>{% endif %}
+    <p class="pf-srow-kv"><span>Dernières données reçues</span><b>{{ oc.last_sync_ago or 'aucune' }}</b></p>
+    {% if oc.provider == 'garmin' and not oc.last_sync_ago %}<p class="pf-srow-msg" data-garmin-no-history>Garmin ne transmet que ce que ta montre synchronise à partir de maintenant, pas encore ton historique. Ouvre l’app Garmin Connect pour synchroniser ta montre ; pour retrouver tes anciennes sorties, relie aussi Strava.</p>{% endif %}
+    {% if oc.missing %}<p class="pf-srow-msg">{{ oc.name }} ne partage pas tes {{ oc.missing|join(' ni tes ') }} : change-le dans les autorisations de {{ oc.name if oc.provider == 'garmin' else 'ton compte ' ~ oc.name }}.</p>{% endif %}
+    {% if oc.last_error %}<p class="pf-srow-msg">Dernière synchro échouée : {{ oc.last_error }}</p>{% endif %}
     {#- the plan's sessions on the watch (services/watch_targets): only while GARMIN_TRAINING_ENABLED is on, for an
         account with Coaching. No switch (owner, 9 Dec 2026: « fais-le automatiquement »): a link that grants
         WORKOUT_IMPORT sends, and nothing is shown; a link without it (every link made before 8 Dec 2026) offers
         Garmin's consent again as one button — the same link, authorised again. Brand: « Garmin Connect ». -#}
     {% if oc.provider == 'garmin' and watch is defined and watch and not watch.allowed %}
-    <div id="garmin-workouts"><a href="/connect/garmin?next=workouts" id="garmin-workouts-allow" class="pf-btn pf-btn-secondary pf-btn-sm">Envoyer mes séances sur ma montre</a></div>
+    <div id="garmin-workouts" class="pf-srow-actions"><a href="/connect/garmin?next=workouts" id="garmin-workouts-allow" class="pf-btn pf-btn-secondary pf-btn-sm">Envoyer mes séances sur ma montre</a></div>
     {% endif %}
     {% endif %}
     {% if oc.connected %}
-    {% if oc.provider == 'coros' %}<p class="text-xs text-gray-500">Déconnecter supprime tes données COROS de PaceForge.</p>{% endif %}
-    <form method="post" action="/connect/{{ oc.provider }}/disconnect"
+    {% if oc.provider == 'coros' %}<p class="pf-srow-msg">Déconnecter supprime tes données COROS de PaceForge.</p>{% endif %}
+    <form method="post" action="/connect/{{ oc.provider }}/disconnect" class="pf-srow-actions"
           onsubmit="event.preventDefault(); var f = this; var msg = '{% if oc.provider == 'coros' %}Déconnecter COROS ? Tes données COROS seront supprimées de PaceForge.{% else %}Déconnecter {{ oc.name }} ? Les données déjà reçues restent.{% endif %}'; if (window.pfConfirm) { pfConfirm(msg, function () { f.submit(); }, 'Déconnecter'); } else if (confirm(msg)) { f.submit(); }">
-        <button type="submit" class="pf-btn pf-btn-secondary pf-btn-sm hover:!text-danger">Déconnecter</button>
+        <button type="submit" class="pf-btn pf-btn-secondary pf-btn-sm pf-btn-off">Déconnecter</button>
     </form>
     {% endif %}
-</div>
+    </div>
+</details>

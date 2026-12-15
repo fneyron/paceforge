@@ -410,7 +410,7 @@ async def plan_ai_switch(
     user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    """« Ajustement automatique du plan par une IA »: the athlete's explicit consent, off by default (GDPR art. 9.2.a).
+    """« Ajustement par une IA »: the athlete's explicit consent, off by default (GDPR art. 9.2.a).
     On: recorded with its date; off: withdrawn at once, in one tap. 404 while the feature is off or not offered."""
     from app import features
     from app.services import coaching as co
