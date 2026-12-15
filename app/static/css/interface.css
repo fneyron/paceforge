@@ -916,7 +916,8 @@ a.pf-ring:active { background: rgb(var(--pf-soft)); }
 .pf-srow-err { padding: 0 0 10px 38px; font-size: 0.875rem; color: rgb(var(--pf-danger)); background-image: none !important; }
 .pf-srow-note { padding: 0 0 12px 38px; font-size: 0.8125rem; line-height: 1.45; color: rgb(var(--pf-gray-600)); }
 .pf-srow-note b { color: rgb(var(--pf-ink)); }
-.pf-srow-more { display: inline-block; padding: 12px 0 0; }   /* a 44 px target with the line above it */
+.pf-srow-more { display: inline-block; padding: 12px 0; line-height: 1.25rem; }   /* a 44 px target */
+.pf-srow-note:has(> .pf-srow-more) { padding-bottom: 2px; }
 .pf-set-save { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin-top: 12px; }
 .pf-set-save .pf-btn { min-height: 44px; }
 .pf-set-save .pf-note { padding: 10px 14px; }
