@@ -911,12 +911,12 @@ a.pf-ring:active { background: rgb(var(--pf-soft)); }
 .pf-srow-field { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; }
 .pf-srow-unit { min-width: 1.75rem; font-size: 0.875rem; color: rgb(var(--pf-gray-600)); }
 .pf-srow .pf-input { min-height: 40px; border-color: rgb(var(--pf-line)); }
-.pf-srow-fieldrow .pf-srow-label { flex-basis: 4.75rem; }
+.pf-srow-fieldrow .pf-srow-label { flex-basis: 3.5rem; }   /* at 320 px « Source santé » takes two lines rather than its select a line of its own */
 .pf-srow-connect { flex: none; margin-left: auto; min-height: 40px; padding: 0 16px; font-size: 0.875rem; }   /* one tap: nothing to read first */
 .pf-srow-brand { display: flex; align-items: center; gap: 14px; }
 .pf-srow-brand p { font-size: 0.8125rem; line-height: 1.4; color: rgb(var(--pf-gray-600)); }
 .pf-srow .pf-set-num { width: 4.75rem; padding: 0 .625rem; text-align: right; }   /* « 186 » whole, the text at 200 % too */
-.pf-srow .pf-set-select { width: 8rem; min-width: 0; padding: 0 22px 0 10px; text-overflow: ellipsis; }   /* « Automatique » whole, on the label's line at 320 px */
+.pf-srow .pf-set-select { width: auto; max-width: 100%; min-width: 0; padding: 0 20px 0 8px; background-position: right 4px center; }   /* « Automatique » whole, on the label's line at 320 px */
 .pf-set-confirm { width: 11rem; }
 .pf-srow-err { padding: 0 0 10px 38px; font-size: 0.875rem; color: rgb(var(--pf-danger)); background-image: none !important; }
 .pf-srow-note { padding: 0 0 12px 38px; font-size: 0.8125rem; line-height: 1.45; color: rgb(var(--pf-gray-600)); }
