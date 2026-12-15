@@ -868,20 +868,21 @@ a.pf-ring:active { background: rgb(var(--pf-soft)); }
 .pf-settings { max-width: 40rem; }
 .pf-settings .pf-head { padding-bottom: 8px; }
 .pf-set-group { margin-top: 22px; }
+.pf-set-group:not(:has(> .pf-set-gh)):not(:first-of-type) { margin-top: calc(28px + 0.8125rem * 1.3); }   /* a card without a title: the same gap as between titled cards */
 .pf-set-gh { margin: 0 0 6px 4px; font-size: 0.8125rem; font-weight: 600; line-height: 1.3; letter-spacing: .01em; color: rgb(var(--pf-gray-600)); }
 .pf-set-card { background: rgb(var(--pf-soft)); border-radius: 18px; padding: 0 14px; }
 .pf-native .pf-set-card.pf-native-only { flex-direction: column; }
 .pf-set-card > * + * { background-image: linear-gradient(rgb(var(--pf-line)), rgb(var(--pf-line))); background-repeat: no-repeat; background-size: calc(100% - 38px) 1px; background-position: right top; }
 .pf-set-card > .pf-srow-note { background-image: none; }   /* the switch's own words, under it, one block with it */
-.pf-srow { display: flex; flex-wrap: wrap; align-items: center; column-gap: 10px; row-gap: 6px; width: 100%; min-height: 52px; padding: 8px 0; color: rgb(var(--pf-ink)); text-decoration: none; font-size: 0.9375rem; line-height: 1.3; text-align: left; -webkit-tap-highlight-color: transparent; }
+.pf-srow { display: flex; flex-wrap: wrap; align-items: center; column-gap: 10px; row-gap: 6px; width: 100%; min-height: 56px; padding: 8px 0; color: rgb(var(--pf-ink)); text-decoration: none; font-size: 0.9375rem; line-height: 1.3; text-align: left; -webkit-tap-highlight-color: transparent; }
 .pf-srow-btn { border: 0; background: none; cursor: pointer; font: inherit; font-size: 0.9375rem; }
 .pf-srow-ic { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 8px; background: rgb(var(--pf-accent-soft)); color: rgb(var(--pf-accent-strong)); }
 .dark .pf-srow-ic { color: rgb(var(--pf-accent)); }
 .pf-srow-ic.is-danger { background: rgb(var(--pf-danger-soft)); color: rgb(var(--pf-danger)); }
-.pf-srow-label { flex: 1 1 5.5rem; min-width: 0; font-weight: 500; overflow-wrap: anywhere; }
+.pf-srow-label { flex: 1 1 4.5rem; min-width: 0; font-weight: 500; overflow-wrap: anywhere; }
 .pf-srow-label small, .pf-srow-label b + small { display: block; margin-top: 1px; font-size: 0.8125rem; font-weight: 400; color: rgb(var(--pf-gray-600)); }
 .pf-srow-label b { font-weight: 650; }
-.pf-srow-val, .pf-srow-state { margin-left: auto; display: inline-flex; align-items: center; gap: 7px; font-size: 0.875rem; color: rgb(var(--pf-gray-600)); text-align: right; }
+.pf-srow-val, .pf-srow-state { margin-left: auto; display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; font-size: 0.875rem; color: rgb(var(--pf-gray-600)); text-align: right; }
 .pf-srow-state .pf-dot { width: 8px; height: 8px; transform: none; }
 .pf-srow-state.is-ok .pf-dot { background: rgb(var(--pf-state-ok)); }
 .pf-srow-state.is-warn .pf-dot { background: rgb(var(--pf-state-warn)); }
@@ -909,15 +910,20 @@ a.pf-ring:active { background: rgb(var(--pf-soft)); }
 .pf-srow-body .pf-coros-notice { display: grid; gap: 6px; }
 .pf-srow-field { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; }
 .pf-srow-unit { min-width: 1.75rem; font-size: 0.875rem; color: rgb(var(--pf-gray-600)); }
-.pf-srow .pf-input { min-height: 44px; border-color: rgb(var(--pf-line)); }
+.pf-srow .pf-input { min-height: 40px; border-color: rgb(var(--pf-line)); }
+.pf-srow-fieldrow .pf-srow-label { flex-basis: 4.75rem; }
+.pf-srow-connect { flex: none; margin-left: auto; min-height: 40px; padding: 0 16px; font-size: 0.875rem; }   /* one tap: nothing to read first */
+.pf-srow-brand { display: flex; align-items: center; gap: 14px; }
+.pf-srow-brand p { font-size: 0.8125rem; line-height: 1.4; color: rgb(var(--pf-gray-600)); }
 .pf-srow .pf-set-num { width: 4.75rem; padding: 0 .625rem; text-align: right; }   /* « 186 » whole, the text at 200 % too */
-.pf-srow .pf-set-select { width: auto; max-width: 100%; padding: 0 26px 0 10px; font-size: 0.875rem; }
+.pf-srow .pf-set-select { width: 8rem; min-width: 0; padding: 0 22px 0 10px; text-overflow: ellipsis; }   /* « Automatique » whole, on the label's line at 320 px */
 .pf-set-confirm { width: 11rem; }
 .pf-srow-err { padding: 0 0 10px 38px; font-size: 0.875rem; color: rgb(var(--pf-danger)); background-image: none !important; }
 .pf-srow-note { padding: 0 0 12px 38px; font-size: 0.8125rem; line-height: 1.45; color: rgb(var(--pf-gray-600)); }
 .pf-srow-note b { color: rgb(var(--pf-ink)); }
 .pf-srow-more { display: inline-block; padding: 12px 0; line-height: 1.25rem; }   /* a 44 px target */
 .pf-srow-note:has(> .pf-srow-more) { padding-bottom: 2px; }
+.pf-set-save[hidden] { display: none; }
 .pf-set-save { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin-top: 12px; }
 .pf-set-save .pf-btn { min-height: 44px; }
 .pf-set-save .pf-note { padding: 10px 14px; }
@@ -926,6 +932,10 @@ a.pf-ring:active { background: rgb(var(--pf-soft)); }
 .pf-srow-account { min-height: 64px; }
 .pf-srow-account .pf-srow-label small { overflow-wrap: anywhere; }
 .pf-set-danger > summary .pf-srow-label { color: rgb(var(--pf-danger)); }
+/* the legal pages: one quiet centred line at the bottom, each link a 44 px target */
+.pf-set-legal { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; column-gap: 6px; margin-top: 14px; font-size: 0.8125rem; color: rgb(var(--pf-gray-500)); }
+.pf-set-legal a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 4px; color: rgb(var(--pf-gray-600)); }
+.pf-set-legal a:hover { color: rgb(var(--pf-ink)); text-decoration: underline; }
 /* the switch: a track and its knob; its state is the button's aria-checked (role="switch") */
 .pf-switch { flex: none; position: relative; margin-left: auto; width: 51px; height: 31px; border-radius: 999px; background: rgb(var(--pf-gray-300)); transition: background-color .15s; }
 .pf-switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 27px; height: 27px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgb(0 0 0 / .25); transition: transform .15s; }
@@ -942,6 +952,7 @@ a.pf-ring:active { background: rgb(var(--pf-soft)); }
     [aria-checked="true"] > .pf-switch { background: Highlight; border-color: Highlight; }
     [aria-checked="true"] > .pf-switch::after { background: HighlightText; }
     .pf-srow-ic { forced-color-adjust: auto; background: none; }
+    .pf-set-danger > summary .pf-srow-label { forced-color-adjust: none; color: rgb(var(--pf-danger)); }   /* still red */
 }
 /* a linked watch: its last sync (a polite live region: a manual sync's result is said) and « Synchroniser
    maintenant », 44 px; the spinner replaces the icon while it runs (htmx-request on the button itself) */
@@ -1489,7 +1500,7 @@ body:has(.pf-sante4) { background: rgb(var(--pf-bg)); }
 @media (max-width: 899px), (pointer: coarse) {
   .pf-btn-sm, .pf-ibtn, .pf-avatar, .pf-seg > :is(a, button), .pf-carte,
   .pf-date-pill, .pf-back, .pf-objok, .pf-objlink, .pf-link, .pf-sum-link,
-  .pf-health-quality-link, .pf-save-err button, .pf-set-danger > summary {
+  .pf-health-quality-link, .pf-save-err button {
     min-height: 44px; min-width: 44px;
   }
   .pf-link, .pf-sum-link, .pf-back { display: inline-flex; align-items: center; }

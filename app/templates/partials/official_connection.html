@@ -6,10 +6,15 @@
     The row opens on its own when a connect or disconnect came back (oc.ok / oc.error). -#}
 {% from "partials/_settings_ui.html" import ic, chev, state %}
 {% set app_name = 'Garmin Connect™' if oc.provider == 'garmin' else oc.name %}
+{% if oc.provider in ('wahoo', 'polar') and not oc.connected and not oc.legacy and not oc.ok and not oc.error %}
+{#- Wahoo, Polar: no notice to read first, one thing to do — « Connecter » on the row itself, one tap -#}
+<div id="official-{{ oc.provider }}" class="pf-srow scroll-mt-20">{{ ic('bike' if oc.provider == 'wahoo' else 'watch') }}<span class="pf-srow-label">{{ app_name }}</span><a href="/connect/{{ oc.provider }}" class="pf-btn pf-btn-primary pf-srow-connect" aria-label="Connecter {{ oc.name }}">Connecter</a></div>
+{% else %}
 <details id="official-{{ oc.provider }}" class="pf-srow-d scroll-mt-20"{% if oc.ok or oc.error %} open{% endif %}>
-    <summary class="pf-srow">{{ ic('bike' if oc.provider == 'wahoo' else 'watch') }}<span class="pf-srow-label">{{ app_name }} <small>connexion officielle</small></span>{{ state(oc, oc.error) }}{{ chev() }}</summary>
+    <summary class="pf-srow">{{ ic('bike' if oc.provider == 'wahoo' else 'watch') }}<span class="pf-srow-label">{{ app_name }}</span>{{ state(oc, oc.error) }}{{ chev() }}</summary>
     <div class="pf-srow-body">
-    {% if oc.provider == 'garmin' %}<img src="/static/img/garmin-connect-tile.png?v=1" width="88" height="88" alt="Garmin Connect" class="pf-gc-tile">{% endif %}
+    {% if oc.provider == 'garmin' %}<div class="pf-srow-brand"><img src="/static/img/garmin-connect-tile.png?v=1" width="88" height="88" alt="Garmin Connect" class="pf-gc-tile"><p>{{ app_name }}<br>connexion officielle</p></div>
+    {% else %}<p class="pf-srow-msg">{{ app_name }} · connexion officielle</p>{% endif %}
     {% if oc.ok %}<p class="pf-note !text-ok" role="status">{{ oc.ok }}</p>{% endif %}
     {% if oc.error %}<p class="pf-note !text-danger" role="alert">{{ oc.error }}</p>{% endif %}
     {% if not oc.connected or oc.needs_reauth %}
@@ -39,3 +44,4 @@
     {% endif %}
     </div>
 </details>
+{% endif %}
