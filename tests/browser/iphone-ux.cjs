@@ -130,7 +130,7 @@ const out = process.env.PF_UX_SCREENSHOTS || '/tmp/paceforge-ux';
     await phone.close();
     await page.goto(base + '/settings', { waitUntil: 'networkidle' });
     assert.equal(await page.locator('#strava').isVisible(), false);
-    assert.equal(await page.getByRole('link', { name: 'Gérer mes connexions ›' }).isVisible(), true);
+    assert.equal(await page.getByRole('link', { name: 'Gérer mes connexions' }).isVisible(), true);  // the app's one row, its chevron drawn
     assert.deepEqual(errors, []);
     await page.close();
     console.log('iPhone UX: save ordering/failure/retry, old fold migration, restored chart dates/history/scroll, explicit help links, exports, 320/393px at 100/200% text and the objective editor on a coarse pointer passed.');
