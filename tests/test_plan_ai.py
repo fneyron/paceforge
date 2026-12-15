@@ -193,12 +193,17 @@ async def test_the_switch_is_off_by_default_says_what_is_sent_and_withdraws_in_o
     assert plan_ai.SWITCH_TEXT_BASE.count(". ") == 1 and plan_ai.SWITCH_TEXT.count(". ") == 1, "two sentences"
     assert 'href="/privacy#ia">Ce qui est envoyé, en détail ›' in page
     assert "récupération" not in page, "the health data gate is off by default: the sentence never says it"
-    assert "Activer l’ajustement par une IA" in page and "coach" not in plan_ai.SWITCH_TEXT.lower()
+    # one switch, off: tapping it turns it on (the consent's words beside it, word for word)
+    assert '<input type="hidden" name="value" value="on">' in page and 'role="switch" aria-checked="false"' in page
+    assert '<span id="plan-ia-text">' + plan_ai.SWITCH_TEXT_BASE + "</span>" in page.replace("&#39;", "'")
+    assert "coach" not in plan_ai.SWITCH_TEXT.lower()
     r = await client.post("/settings/plan-ai", data={"value": "on"})
     assert r.status_code == 303 and r.headers["location"] == "/settings#plan-ia"
     assert athlete.plan_ai_consent_at is not None
     page = (await client.get("/settings")).text
-    assert "Activé le" in page and "Désactiver l’ajustement par une IA" in page
+    # on: the switch on (tapping it turns it off), the detail's link, no consent text repeated
+    assert '<input type="hidden" name="value" value="off">' in page and 'role="switch" aria-checked="true"' in page
+    assert 'href="/privacy#ia">Ce qui est envoyé, en détail ›' in page and "Anthropic" not in page.split('id="plan-ia"')[1].split("</section>")[0]
     # a call's answer kept for the cost, and a queue waiting: both go with the consent
     db_session.add(PlanAiCall(user_id=athlete.id, trigger="activite", status="ok", proposal={"changes": []},
                               input_tokens=10))
@@ -240,7 +245,7 @@ async def test_an_athlete_linked_to_garmin_turns_it_on_and_gets_adjustments_and_
     assert offer is not None and not offer["on"] and "blocked" not in offer
     page = (await _as(client, athlete).get("/settings")).text
     block = page[page.index('id="plan-ia"'):page.index("</div>", page.index('id="plan-ia"'))]
-    assert "Activer l’ajustement par une IA" in block and "Garmin" not in block
+    assert 'role="switch" aria-checked="false"' in block and "Garmin" not in block
     options = (await client.get("/coaching")).text
     line = options[options.index('id="coach-opt-ai"'):options.index("</a>", options.index('id="coach-opt-ai"'))]
     assert "Désactivé" in line and "Garmin" not in line

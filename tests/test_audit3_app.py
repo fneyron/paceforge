@@ -205,11 +205,12 @@ async def test_a_signed_in_404_keeps_the_app_layout_in_french(client, db_session
 async def test_settings_source_label_weight_and_status_dot(as_user):
     page = (await as_user.get("/settings")).text
     assert '<option value="auto" selected>Automatique</option>' in page and "Automatique · COROS" not in page
-    assert "Automatique : COROS, puis Garmin, puis Apple Santé." in page
+    # Réglages as a settings list (owner, Dec 2026): « Source santé », its select alone, no helper line under it
+    assert '<label for="health_source" class="pf-srow-label">Source santé</label>' in page
+    assert "Automatique : COROS, puis Garmin, puis Apple Santé." not in page
     assert 'placeholder="72"' not in page
     desk = CSS.split("/* @desk-pages */", 1)[1]
-    assert ".pf-settings .pf-section.pf-set-appearance { row-gap: 0; }" in desk
-    assert ".pf-settings .pf-set-appearance > button { justify-self: start; }" in desk
+    assert ".pf-settings { max-width: 40rem; }" in desk  # one centred column on a desktop, never two panes
     assert ".pf-pill-soft .pf-dot { background: rgb(var(--pf-gray-400)); }" in CSS
 
 

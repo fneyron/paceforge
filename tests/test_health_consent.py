@@ -202,7 +202,7 @@ ERASE_CONFIRM = ("var msg = 'Effacer définitivement tes données de santé ? T
 async def test_settings_show_the_consent_and_its_withdrawal(client, db_session, test_user, newcomer, no_commit):
     async with _as(client, test_user) as c:
         page = (await c.get("/settings")).text
-        assert "consentement donné le 25 octobre 2026" in page
+        assert "<span>Consentement donné le</span><b>25 octobre 2026</b>" in page and ">Autorisées<" in page
         fold = page[page.index('<details class="pf-consent-withdraw"'):page.index("</details>",
                                                                                    page.index("pf-consent-withdraw"))]
         assert 'action="/settings/health-consent/withdraw"' in fold and "Retirer mon consentement" in fold
@@ -212,7 +212,8 @@ async def test_settings_show_the_consent_and_its_withdrawal(client, db_session, 
         assert fold.index('href="/settings/export"') < fold.index('type="submit"')  # the export first
     async with _as(client, newcomer) as c:
         page = (await c.get("/settings")).text
-        assert "pas de consentement" in page and "/settings/health-consent/withdraw" not in page  # nothing held
+        assert ">Non autorisées<" in page and "/settings/health-consent/withdraw" not in page  # nothing held
+        assert 'href="/sante/consentement?next=/settings%23donnees">Donner mon accord</a>' in page
         db_session.add(MobileDaily(user_id=newcomer.id, platform="ios", date=datetime.now(timezone.utc).date(),
                                    metric="steps", value=8000, sources=["iPhone"]))
         await db_session.flush()
@@ -224,10 +225,14 @@ async def test_settings_show_the_consent_and_its_withdrawal(client, db_session, 
 async def test_settings_link_the_legal_pages_and_say_where_the_export_is_in_the_app(client, test_user, no_commit):
     async with _as(client, test_user) as c:
         page = (await c.get("/settings")).text
-    legal = page[page.index('class="pf-set-legal"'):]
-    for href in ("/privacy", "/cgu", "/mentions-legales"):
-        assert f'href="{href}"' in legal[:400], href
-    assert '<p class="pf-native-only text-sm text-gray-500">Export&nbsp;: depuis paceforge.fr dans un navigateur.</p>' in page
+    legal = page[page.index('id="donnees"'):]
+    for href, label in (("/privacy", "Confidentialité"), ("/cgu", "CGU"), ("/mentions-legales", "Mentions légales")):
+        row = legal[legal.index(f'<a class="pf-srow" href="{href}">'):]
+        assert f'<span class="pf-srow-label">{label}</span>' in row[:row.index("</a>")], href
+    # the app's web view has no downloads: its export row says where, without a link
+    native = page[page.index('<div class="pf-srow pf-native-only">'):]
+    native = native[:native.index("</div>")]
+    assert "Télécharger mes données" in native and "sur paceforge.fr" in native and "href" not in native
 
 
 async def test_refusing_erases_the_health_data_of_an_account_that_never_consented(client, db_session, newcomer,

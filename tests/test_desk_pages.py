@@ -76,8 +76,8 @@ async def test_activity_rows_ultra_values_and_recent_view(as_user: AsyncClient, 
 async def test_settings_sections_and_identity(as_user: AsyncClient):
     page = (await as_user.get("/settings")).text
     assert "max-w-3xl" not in page  # the column width lives in the CSS (none on a desktop)
-    assert 'class="pf-section pf-set-id"' in page and 'class="pf-section pf-set-danger"' in page
-    assert 'id="coros" class="pf-section' in page
+    assert 'class="pf-set-card pf-set-id"' in page and 'class="pf-srow-d pf-set-danger"' in page
+    assert '<details id="coros" class="pf-srow-d' in page  # one row per connection, its detail inside
     assert 'id="garmin"' not in page  # the former Garmin link is closed: no block for an athlete it never served
     assert 'pf-set-num' in page  # the weight field: a number, not a 300 px field
 

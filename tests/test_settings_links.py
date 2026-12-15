@@ -364,7 +364,7 @@ async def test_the_weight_has_no_helper_and_no_caffeine_line(as_user: AsyncClien
     test_user.weight_kg = weight
     await db_session.flush()
     page = (await as_user.get("/settings")).text
-    profile = page.split('<h2 class="pf-h2">Profil</h2>')[1].split("</form>")[0]
+    profile = page.split('<h2 class="pf-set-gh" id="set-profil">Profil</h2>')[1].split("</form>")[0]
     assert 'name="weight_kg"' in profile and "Sert à ta" not in profile and "nutrition" not in page.lower()
     assert "caféine" not in page and "400 mg" not in page and "Plafond de caféine" not in page
 
@@ -415,3 +415,27 @@ async def test_invalid_max_hr_does_not_change_the_profile(as_user, test_user, va
     response = await as_user.post('/settings', data={'weight_kg': '73', 'max_heart_rate': value})
     assert response.status_code == 422 and 'FC maximale non enregistrée' in response.text
     assert test_user.max_heart_rate == 180 and test_user.weight_kg == 72
+
+
+# ── the list's rows (owner, Dec 2026: « la page settings est pourrie ») ──────────────────────────────────────
+
+async def test_each_connection_is_one_closed_row_and_opens_with_its_message(as_user: AsyncClient, db_session,
+                                                                            test_user: User):
+    """Réglages as a settings list: each connection one row (its state on the closed row), its detail inside. COROS's
+    notice (its contract, art. 9.1) is the detail: « Connecter COROS » only under it, never on the closed row. Back
+    from a disconnect, the row opens with its message; a page opened on an anchor opens the row holding it."""
+    page = (await as_user.get("/settings")).text
+    coros = page[page.index('<details id="coros"'):]
+    coros = coros[:coros.index("</details>")]
+    summary = coros[:coros.index("</summary>")]
+    assert ">COROS<" in summary and "Non connecté" in summary and "Connecter COROS" not in summary
+    assert coros.index("Ce que PaceForge lit chez COROS :") < coros.index("Connecter COROS")
+    assert '<details id="coros" class="pf-srow-d scroll-mt-20">' in page  # closed without a message
+    assert "location.hash" in page and "closest('details')" in page and "hashchange" in page
+    r = await as_user.post("/settings/coros/disconnect")
+    assert r.status_code == 303 and r.headers["location"].startswith("/settings")
+    page = (await as_user.get("/settings")).text
+    assert '<details id="coros" class="pf-srow-d scroll-mt-20" open>' in page
+    opened = page[page.index('<details id="coros"'):]
+    assert 'class="pf-note !text-ok" role="status">' in opened[:opened.index("</details>")]
+    assert '<details id="strava" class="pf-srow-d scroll-mt-20">' in page  # the others stay closed
