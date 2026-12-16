@@ -74,7 +74,7 @@ TRIGGERS = {ACTIVITY: "après ta sortie", MISSED: "après une séance manquée",
             RECOVERY: "après ta récupération du matin", AVAILABILITY: "après un changement de tes jours"}
 
 # the words of Réglages and of the adjustments (docs/coaching.md › « L’ajustement par une IA »)
-SWITCH_TITLE = "Ajustement automatique du plan par une IA"
+SWITCH_TITLE = "Ajustement par une IA"  # Réglages › Plan: the switch's label (owner, Dec 2026)
 def health_data(user: User | None) -> bool:
     """Health data may go in the dossier: PLAN_AI_HEALTH_DATA (off until the provider's DPA covers special
     categories) and the athlete's consent to health data."""

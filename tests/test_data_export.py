@@ -225,5 +225,5 @@ async def test_without_the_legacy_tables_the_export_has_none_of_their_files(as_u
 async def test_reglages_links_the_export_beside_the_deletion(as_user: AsyncClient):  # noqa: F811
     page = (await as_user.get("/settings")).text
     link = page.index('href="/settings/export"')
-    assert "Télécharger mes données" in page[link:link + 200]
+    assert "Télécharger mes données" in page[link:page.index("</a>", link)]
     assert link < page.index("Supprimer mon compte")

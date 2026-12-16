@@ -1,9 +1,8 @@
-{#- Réglages › Accès API (routers.settings, routers.api_v1): the key made just before, once, with « Copier » (a
+{#- Réglages › Données › Accès API (routers.settings, routers.api_v1): the inside of its row (settings.html): the key made just before, once, with « Copier » (a
     selectable field where the clipboard is refused, the phone app's web view included); the live keys, each with
     « Révoquer » behind the app's confirmation; « Créer une clé », folded. The key itself is never in the page again. -#}
-<div class="pf-section space-y-3" id="api">
-    <h2 class="pf-h2">Accès API</h2>
-    <p class="text-sm text-gray-500">Une clé permet à un script ou à une application de lire tes données PaceForge en JSON&nbsp;: plans de course, temps de passage, activités{% if health_consent_on %} et, si tu le choisis, santé{% endif %}. Lecture seule. <a class="pf-link" href="/developpeurs">Documentation de l’API</a></p>
+<div class="pf-srow-body pf-api">
+    <p class="pf-srow-msg">Lecture seule, en JSON&nbsp;: plans de course, temps de passage, activités{% if health_consent_on %} et, si tu le choisis, santé{% endif %}. <a class="pf-link" href="/developpeurs">Documentation de l’API</a></p>
     {% if api_ok %}<p class="pf-note !text-ok" role="status">{{ api_ok }}</p>{% endif %}
     {% if api_error %}<p class="text-sm text-danger" role="alert">{{ api_error }}</p>{% endif %}
     {% if api_new %}
@@ -53,9 +52,8 @@
         </form>
     </details>
     {% else %}
-    <p class="text-sm text-gray-500">{{ api_max }} clés au plus&nbsp;: révoque-en une pour en créer une autre.</p>
+    <p class="pf-srow-msg">{{ api_max }} clés au plus&nbsp;: révoque-en une pour en créer une autre.</p>
     {% endif %}
-    <p class="text-xs text-gray-500">Une clé donne accès en lecture à tout ce qu’elle couvre&nbsp;: garde-la secrète et révoque-la si elle a circulé.</p>
 </div>
 {% if api_new %}
 <script>

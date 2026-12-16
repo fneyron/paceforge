@@ -1064,7 +1064,7 @@ l’offre à un pilote, comme `OFFICIAL_CONNECTORS_PILOT_USERS`. Il faut aussi C
 
 ### Le consentement
 
-Dans Réglages › Données et confidentialité, « Ajustement automatique du plan par une IA », **éteint par défaut**,
+Dans Réglages › Plan, « Ajustement par une IA », **éteint par défaut**,
 avec la phrase de l’état où est la porte des données de santé (ci-dessous). Porte fermée (par défaut) : « Si tu
 l’actives, ton plan, tes séances faites (durée, distance, dénivelé, allure, fréquence cardiaque pendant la course,
 tours) et ton ressenti sont envoyés à Anthropic, qui peut les traiter hors de l’Union européenne, notamment aux

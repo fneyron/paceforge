@@ -2,168 +2,189 @@
 
 {% block title %}Réglages — PaceForge{% endblock title %}
 
+{#- Réglages: a settings list, as phones do it (owner, Dec 2026: « la page settings est pourrie », then « mieux, tu
+    peux encore simplifier »). The account card, then groups of rows — Connexions first (what people come for),
+    Profil, Plan, Données —, the session's card, the legal links in one quiet line. A row: an icon, the label, the value
+    or control on the right, a chevron when it opens something. A row's detail opens in place (<details>, no script
+    needed); a row that came back with a message is open from the server, and the script at the end opens the one
+    holding the page's #anchor. The same page in the app's web view: pf-native-only / pf-browser-only decide. -#}
 {% block content %}
-{% set input_cls = "pf-input placeholder:text-gray-400" %}
+{% from "partials/_settings_ui.html" import ic, chev %}
 <div class="pf-settings">
     <div class="pf-head">
         <h1 class="pf-h1">Réglages</h1>
     </div>
 
-    {% if saved is defined and saved %}
-    <div class="pf-note !text-ok mb-4">Réglages enregistrés.</div>
+    <!-- the account: the card says it, no title -->
+    <section class="pf-set-group" aria-label="Compte">
+        <div class="pf-set-card pf-set-id">
+            <div class="pf-srow pf-srow-account">
+                {% if user.profile_picture_url %}
+                <img src="{{ user.profile_picture_url }}" alt="" width="44" height="44" class="pf-set-avatar">
+                {% else %}
+                <span class="pf-set-avatar" aria-hidden="true">{{ (user.firstname or 'A')[0] | upper }}</span>
+                {% endif %}
+                <span class="pf-srow-label"><b>{{ user.firstname or '' }}</b>{% if user.email %}<small>{{ user.email }}</small>{% endif %}</span>
+            </div>
+        </div>
+    </section>
+
+    <!-- Connexions: one row per service in a browser; the app lists them on its own screen -->
+    <section class="pf-set-group" id="connections" aria-labelledby="set-connexions">
+        <h2 class="pf-set-gh" id="set-connexions">Connexions</h2>
+        <div class="pf-set-card pf-native-only">
+            <a class="pf-srow" href="paceforge://devices">{{ ic('link') }}<span class="pf-srow-label">Gérer mes connexions</span>{{ chev() }}</a>
+        </div>
+        <div class="pf-set-card pf-browser-only pf-settings-connections">
+            {% include "partials/strava_settings.html" %}
+            {% include "partials/coros_settings.html" %}
+            {#- the former Garmin link, closed on 4 Dec. 2026: one line where its row was, for an athlete it served -#}
+            {% if garmin_closed %}<div id="garmin" class="pf-srow scroll-mt-20">{{ ic('watch') }}<span class="pf-srow-label">Garmin <small>{{ garmin_closed }}</small></span></div>{% endif %}
+            {% for oc in official or [] %}{% include "partials/official_connection.html" %}{% endfor %}
+            {#- Apple Santé: the phones linked to the account (/mobile/devices lists and unpairs them) -#}
+            <a id="apple-sante" class="pf-srow" href="/mobile/devices">{{ ic('phone') }}<span class="pf-srow-label">Apple Santé</span>{% if phones_linked %}<span class="pf-srow-state is-ok"><span class="pf-dot"></span>Connecté</span>{% else %}<span class="pf-srow-state is-none"><span class="pf-dot"></span>Non connecté</span>{% endif %}{{ chev() }}</a>
+        </div>
+    </section>
+
+    <!-- Profil: « Enregistrer » shows once a field changes (always, without JavaScript) -->
+    <section class="pf-set-group" aria-labelledby="set-profil">
+        <h2 class="pf-set-gh" id="set-profil">Profil</h2>
+        <form method="post" action="/settings" class="pf-set-form" id="pf-profile-form">
+            <div class="pf-set-card">
+                <div class="pf-srow pf-srow-fieldrow">{{ ic('scale') }}<label for="weight_kg" class="pf-srow-label">Poids</label>
+                    <span class="pf-srow-field"><input type="number" id="weight_kg" name="weight_kg" inputmode="decimal" value="{{ user.weight_kg or '' }}" step="0.1" min="30" max="200" class="pf-input pf-set-num tabular-nums"><span class="pf-srow-unit">kg</span></span>
+                </div>
+                {% if weight_bad %}<p role="alert" class="pf-srow-err">Poids non enregistré : entre 30 et 200 kg.</p>{% endif %}
+                <div id="max-heart-rate" class="pf-srow pf-srow-fieldrow">{{ ic('heart') }}<label for="max_heart_rate" class="pf-srow-label">FC maximale</label>
+                    <span class="pf-srow-field"><input type="number" id="max_heart_rate" name="max_heart_rate" inputmode="numeric" value="{{ user.max_heart_rate or '' }}" placeholder="auto" step="1" min="100" max="230" class="pf-input pf-set-num tabular-nums"><span class="pf-srow-unit">bpm</span></span>
+                </div>
+                {% if max_hr_bad %}<p role="alert" class="pf-srow-err">FC maximale non enregistrée : saisis un nombre entier entre 100 et 230 bpm.</p>{% endif %}
+                {#- only with two sources or more to choose from; absent, the form leaves the saved choice as it is -#}
+                {% if (health_sources|length) >= 2 or health_source_bad %}
+                <div id="health-source" class="pf-srow pf-srow-fieldrow">{{ ic('pulse') }}<label for="health_source" class="pf-srow-label">Source santé</label>
+                    <span class="pf-srow-field">
+                        <select id="health_source" name="health_source" class="pf-input pf-set-select">
+                            {% for value, label in (('auto', 'Automatique'), ('COROS', 'COROS'), ('Garmin', 'Garmin'), ('Apple Santé', 'Apple Santé')) %}
+                            {% if value == 'auto' or value in health_sources or (user.health_source or 'auto') == value %}
+                            <option value="{{ value }}"{% if (user.health_source or 'auto') == value %} selected{% endif %}>{{ label }}</option>
+                            {% endif %}
+                            {% endfor %}
+                        </select>
+                    </span>
+                </div>
+                {% if health_source_bad %}<p role="alert" class="pf-srow-err">Choisis une des sources proposées.</p>{% endif %}
+                {% endif %}
+                {% if cycling_enabled() %}
+                <div class="pf-srow pf-srow-fieldrow">{{ ic('zap') }}<label for="ftp_watts" class="pf-srow-label">FTP</label>
+                    <span class="pf-srow-field"><input type="number" id="ftp_watts" name="ftp_watts" value="{{ user.ftp_watts|int if user.ftp_watts else '' }}" placeholder="auto" step="1" min="50" max="600" class="pf-input pf-set-num tabular-nums"><span class="pf-srow-unit">W</span></span>
+                </div>
+                {% if ftp_bad %}<p role="alert" class="pf-srow-err">FTP non enregistrée : entre 50 et 600 W.</p>{% endif %}
+                {% if ftp_est and ftp_est.method != 'saisie' %}<p class="pf-srow-note">Estimation actuelle : <b>{{ ftp_est.estimated_ftp|int }} W</b> · {{ ftp_est.method }}, fiabilité {{ ftp_est.confidence|lower }}{% if ftp_est.rides_used %}, {{ ftp_est.rides_used }} sortie{{ 's' if ftp_est.rides_used > 1 }} avec capteur{% endif %}{% if ftp_est.activity_name %} · d'après « {{ ftp_est.activity_name }} »{% endif %}{% if ftp_est.is_stale %} · <span class="text-warn">il y a {{ ftp_est.age_months }} mois, probablement dépassée</span>{% endif %}</p>
+                {% elif not ftp_est %}<p class="pf-srow-note">Aucune sortie avec capteur de puissance : saisis ta FTP pour planifier à la puissance.</p>{% endif %}
+                {% endif %}
+                {#- the app has no header: its dark mode here (the browser's is the header's moon) -#}
+                <button type="button" data-theme-toggle class="pf-srow pf-srow-btn pf-native-only" role="switch" aria-checked="false" onclick="toggleDarkMode()">{{ ic('moon') }}<span class="pf-srow-label">Mode sombre</span><span class="pf-switch" aria-hidden="true"></span></button>
+            </div>
+            {% set profile_said = (saved is defined and saved) or weight_bad or max_hr_bad or health_source_bad or ftp_bad %}
+            <div class="pf-set-save"{% if profile_said %} data-keep{% endif %}>
+                <button type="submit" class="pf-btn pf-btn-primary pf-btn-sm" data-profile-save>Enregistrer</button>
+                {% if saved is defined and saved %}<p class="pf-note !text-ok" role="status">Réglages enregistrés.</p>{% endif %}
+            </div>
+        </form>
+    </section>
+
+    {% if plan_ai %}
+    {#- the plan adjusted by an AI (services/plan_ai): the athlete's explicit consent, off by default; one tap either
+        way. Off, the consent's words stay at the switch (what is sent, to whom, outside the EU), with the detail's
+        link; on, the switch alone (the detail stays in the privacy policy). Shown only while the feature is on and
+        offered to this account. -#}
+    <section class="pf-set-group" id="plan-ia" aria-labelledby="set-plan">
+        <h2 class="pf-set-gh" id="set-plan">Plan</h2>
+        {% if plan_ai_ok is defined and plan_ai_ok %}<p class="pf-note pf-set-flash" role="status">{{ plan_ai_ok }}</p>{% endif %}
+        <div class="pf-set-card">
+            <form method="post" action="/settings/plan-ai" class="pf-srow-form">
+                <input type="hidden" name="value" value="{{ 'off' if plan_ai.on else 'on' }}">
+                <button type="submit" class="pf-srow pf-srow-btn" role="switch" aria-checked="{{ 'true' if plan_ai.on else 'false' }}"{% if not plan_ai.on %} aria-describedby="plan-ia-text"{% endif %}>{{ ic('sparkles') }}<span class="pf-srow-label">{{ plan_ai.title }}</span><span class="pf-switch" aria-hidden="true"></span></button>
+            </form>
+            {% if not plan_ai.on %}<p class="pf-srow-note"><span id="plan-ia-text">{{ plan_ai.text }}</span> <a class="pf-link pf-srow-more" href="/privacy#ia">Ce qui est envoyé, en détail ›</a></p>{% endif %}
+        </div>
+    </section>
     {% endif %}
 
-    <!-- Compte -->
-    <div class="pf-section pf-set-id">
-        <div class="flex items-center gap-3">
-            {% if user.profile_picture_url %}
-            <img src="{{ user.profile_picture_url }}" alt="" class="w-11 h-11 rounded-full">
-            {% else %}
-            <div class="w-11 h-11 rounded-full bg-soft flex items-center justify-center text-sm font-medium">{{ (user.firstname or 'A')[0] | upper }}</div>
-            {% endif %}
-            <div class="min-w-0 flex-1">
-                <p class="text-base font-semibold truncate">{{ user.firstname or '' }} {{ user.lastname or '' }}</p>
-                {% if user.email %}<p class="text-xs text-gray-400 truncate">{{ user.email }}</p>{% endif %}
+    <!-- Données -->
+    {% set health_open = health_ok is defined and health_ok %}
+    {% set api_open = api_ok is defined and api_ok or api_error is defined and api_error or api_new is defined and api_new %}
+    <section class="pf-set-group" id="donnees" aria-labelledby="set-donnees">
+        <h2 class="pf-set-gh" id="set-donnees">Données</h2>
+        <div class="pf-set-card">
+            {# a browser saves the ZIP; the phone app's web view has no downloads: it says where #}
+            <div class="pf-srow-slot">
+                <a class="pf-srow pf-browser-only" href="/settings/export" download>{{ ic('download') }}<span class="pf-srow-label">Télécharger mes données</span></a>
+                <div class="pf-srow pf-native-only">{{ ic('download') }}<span class="pf-srow-label">Télécharger mes données</span><span class="pf-srow-val">sur paceforge.fr</span></div>
             </div>
-            <form method="post" action="/auth/logout" class="pf-logout-form"><button type="submit" class="pf-btn pf-btn-secondary pf-btn-sm shrink-0">
-                <i data-lucide="log-out" class="w-3.5 h-3.5" aria-hidden="true"></i> Se déconnecter
-            </button></form>
-        </div>
-    </div>
-
-    <div class="pf-section pf-set-appearance">
-        <h2 class="pf-h2">Apparence</h2>
-        <button type="button" data-theme-toggle class="pf-btn pf-btn-secondary pf-btn-sm" aria-pressed="false" onclick="toggleDarkMode()">Mode sombre</button>
-    </div>
-
-    <!-- Profil -->
-    <form method="post" action="/settings" class="pf-section space-y-4">
-        <h2 class="pf-h2">Profil</h2>
-        <div class="max-w-xs">
-            <label for="weight_kg" class="pf-field-label">Poids</label>
-            {% if weight_bad %}<p role="alert" class="text-sm text-danger">Poids non enregistré : entre 30 et 200 kg.</p>{% endif %}
-            <div class="flex items-center gap-2">
-                <input type="number" id="weight_kg" name="weight_kg" inputmode="decimal" value="{{ user.weight_kg or '' }}" step="0.1" min="30" max="200" class="{{ input_cls }} pf-set-num tabular-nums">
-                <span class="text-sm text-gray-400 shrink-0">kg</span>
-            </div>
-        </div>
-        <div id="max-heart-rate" class="max-w-md">
-            <label for="max_heart_rate" class="pf-field-label">FC maximale en course à pied</label>
-            {% if max_hr_bad %}<p role="alert" class="text-sm text-danger">FC maximale non enregistrée : saisis un nombre entier entre 100 et 230 bpm.</p>{% endif %}
-            <div class="flex items-center gap-2">
-                <input type="number" id="max_heart_rate" name="max_heart_rate" inputmode="numeric" value="{{ user.max_heart_rate or '' }}" step="1" min="100" max="230" aria-describedby="max-hr-help" class="{{ input_cls }} pf-set-num tabular-nums">
-                <span class="text-sm text-gray-400 shrink-0">bpm</span>
-            </div>
-            <p id="max-hr-help" class="text-xs text-gray-500 mt-2">Issue d’un test ou d’une mesure confirmée. Vide : repère tiré de tes sorties.</p>
-        </div>
-        <div id="health-source" class="max-w-md">
-            <label for="health_source" class="pf-field-label">Source prioritaire pour la santé</label>
-            {% if health_source_bad %}<p role="alert" class="text-sm text-danger">Choisis une des sources proposées.</p>{% endif %}
-            {#- a short option (the phone's select cuts a long one); the order of « Automatique » is said under it -#}
-            <select id="health_source" name="health_source" aria-describedby="health-source-help" class="{{ input_cls }}">
-                {% for value, label in (('auto', 'Automatique'), ('COROS', 'COROS'), ('Garmin', 'Garmin'), ('Apple Santé', 'Apple Santé')) %}
-                <option value="{{ value }}"{% if (user.health_source or 'auto') == value %} selected{% endif %}>{{ label }}</option>
-                {% endfor %}
-            </select>
-            <p id="health-source-help" class="text-xs text-gray-500 mt-2">Automatique : COROS, puis Garmin, puis Apple Santé.</p>
-        </div>
-        {% if cycling_enabled() %}
-        <div class="max-w-xs">
-            <label for="ftp_watts" class="pf-field-label">FTP</label>
-            <div class="flex items-center gap-2">
-                <input type="number" id="ftp_watts" name="ftp_watts" value="{{ user.ftp_watts|int if user.ftp_watts else '' }}" placeholder="auto" step="1" min="50" max="600" class="{{ input_cls }} pf-set-num tabular-nums">
-                <span class="text-sm text-gray-400 shrink-0">W</span>
-            </div>
-            <p class="text-[11px] text-gray-400 mt-1">Vide = estimée d'après tes sorties Strava avec capteur de puissance.</p>
-            {% if ftp_est and ftp_est.method != 'saisie' %}<p class="text-[11px] text-gray-500 mt-1">Estimation actuelle : <b class="text-gray-800">{{ ftp_est.estimated_ftp|int }} W</b> · {{ ftp_est.method }}, fiabilité {{ ftp_est.confidence|lower }}{% if ftp_est.rides_used %}, {{ ftp_est.rides_used }} sortie{{ 's' if ftp_est.rides_used > 1 }} avec capteur{% endif %}{% if ftp_est.activity_name %} · d'après « {{ ftp_est.activity_name }} »{% endif %}{% if ftp_est.is_stale %} · <span class="text-amber-600">il y a {{ ftp_est.age_months }} mois, probablement dépassée</span>{% endif %}</p>
-            {% elif not ftp_est %}<p class="text-[11px] text-amber-600 mt-1">Aucune sortie avec capteur de puissance : saisis ta FTP pour planifier à la puissance.</p>{% endif %}{% if ftp_bad %}<p class="text-[11px] text-red-600 mt-1">FTP non enregistrée : entre 50 et 600 W.</p>{% endif %}
-        </div>
-        {% endif %}
-        <div>
-            <button type="submit" class="pf-btn pf-btn-primary pf-btn-sm">Enregistrer</button>
-        </div>
-    </form>
-
-    <div class="pf-section pf-native-only"><a class="pf-link" href="paceforge://devices">Gérer mes connexions ›</a></div>
-    <div class="pf-browser-only pf-settings-connections">
-    <div class="pf-section space-y-2" id="connections">
-        <h2 class="pf-h2">Connexions</h2>
-    </div>
-
-    {% include "partials/strava_settings.html" %}
-
-    {% include "partials/coros_settings.html" %}
-
-    {#- the former Garmin link, closed on 4 Dec. 2026: one sentence where its block was, for an athlete it served -#}
-    {% if garmin_closed %}<div id="garmin" class="pf-section scroll-mt-20"><p class="text-sm text-gray-500">{{ garmin_closed }}</p></div>{% endif %}
-
-    {% for oc in official or [] %}{% include "partials/official_connection.html" %}{% endfor %}
-    </div>
-
-    <div class="pf-section space-y-3" id="donnees">
-        <h2 class="pf-h2">Données et confidentialité</h2>
-        {% if health_ok is defined and health_ok %}<p class="pf-note !text-ok" role="status">{{ health_ok }}</p>{% endif %}
-        {% if health_consent_on %}
-        <div class="pf-consent-set">
-            <p class="text-sm">Données de santé&nbsp;: consentement donné le {{ health_consent_on }}.</p>
-            {% set erase_summary, erase_button = "Retirer mon consentement", "Retirer et effacer" %}
-            {% include "partials/health_erase.html" %}
-        </div>
-        {% else %}
-        <div class="pf-consent-set">
-            <p class="text-sm">Données de santé&nbsp;: pas de consentement. <a class="pf-link" href="/sante/consentement?next=/settings%23donnees">Donner mon accord</a></p>
-            {% if health_held %}{% set erase_summary, erase_button = "Refuser et effacer", "Effacer mes données de santé" %}
-            {% include "partials/health_erase.html" %}{% endif %}
-        </div>
-        {% endif %}
-        {% if plan_ai %}
-        {#- the plan adjusted by an AI (services/plan_ai): the athlete's explicit consent, off by default; one tap
-            either way. Shown only while the feature is on and offered to this account. -#}
-        <div class="pf-consent-set" id="plan-ia">
-            <p class="text-sm font-semibold">{{ plan_ai.title }}</p>
-            {% if plan_ai_ok is defined and plan_ai_ok %}<p class="pf-note" role="status">{{ plan_ai_ok }}</p>{% endif %}
-            <p class="text-sm text-gray-500" id="plan-ia-text">{{ plan_ai.text }}</p>
-            <p class="text-sm"><a class="pf-link" href="/privacy#ia">Ce qui est envoyé, en détail ›</a></p>
-            {% if plan_ai.on %}
-            <p class="text-sm">{{ plan_ai.since }}</p>
-            <form method="post" action="/settings/plan-ai">
-                <input type="hidden" name="value" value="off">
-                <button type="submit" class="pf-btn pf-btn-secondary" aria-describedby="plan-ia-text">Désactiver l’ajustement par une IA</button>
-            </form>
-            {% else %}
-            <p class="text-sm">{{ plan_ai.off_text }}</p>
-            <form method="post" action="/settings/plan-ai">
-                <input type="hidden" name="value" value="on">
-                <button type="submit" class="pf-btn pf-btn-primary" aria-describedby="plan-ia-text">Activer l’ajustement par une IA</button>
-            </form>
-            {% endif %}
-        </div>
-        {% endif %}
-        <p><a class="pf-link" href="/mobile/devices">Téléphones associés et imports de santé ›</a></p>
-        <p class="pf-set-legal"><a class="pf-link" href="/privacy">Confidentialité</a><a class="pf-link" href="/cgu">CGU</a><a class="pf-link" href="/mentions-legales">Mentions légales</a></p>
-        {# a browser saves the ZIP; the phone app's web view has no downloads: it says where #}
-        <p class="pf-browser-only"><a class="pf-link" href="/settings/export" download>Télécharger mes données ›</a></p>
-        <p class="pf-native-only text-sm text-gray-500">Export&nbsp;: depuis paceforge.fr dans un navigateur.</p>
-    </div>
-
-    {% if request.app.state.api_visible() %}{% include "partials/api_settings.html" %}{% endif %}
-
-    <!-- Danger: collapsed, out of the way -->
-    <details class="pf-section pf-set-danger">
-        <summary class="cursor-pointer select-none text-sm font-medium text-gray-500 hover:text-danger">Supprimer mon compte</summary>
-        <div class="mt-3 space-y-3">
-            {% if delete_error is defined and delete_error %}
-            <div class="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">{{ delete_error }}</div>
-            {% endif %}
-            <p class="text-xs text-gray-500">Définitif : parcours, points de passage et activités synchronisées seront effacés.</p>
-            <form method="post" action="/settings/delete-account" id="pf-delete-account-form"
-                  onsubmit="event.preventDefault(); var f = this; var msg = 'Supprimer ton compte ? Cette action est irréversible.'; if (window.pfConfirm) { pfConfirm(msg, function () { f.submit(); }, 'Supprimer le compte'); } else if (confirm(msg)) { f.submit(); }">
-                <div class="flex flex-wrap items-center gap-2">
-                    <input type="text" name="confirmation" aria-label="Confirmation de suppression : tape SUPPRIMER" placeholder="Tape SUPPRIMER" autocomplete="off" class="pf-input !w-44">
-                    <button type="submit" class="pf-btn pf-btn-sm bg-danger text-white">Supprimer définitivement</button>
+            <details class="pf-srow-d" id="sante-donnees"{% if health_open %} open{% endif %}>
+                <summary class="pf-srow">{{ ic('pulse') }}<span class="pf-srow-label">Données de santé</span><span class="pf-srow-val">{{ 'Autorisées' if health_consent_on else 'Non autorisées' }}</span>{{ chev() }}</summary>
+                <div class="pf-srow-body">
+                    {% if health_open %}<p class="pf-note !text-ok" role="status">{{ health_ok }}</p>{% endif %}
+                    {% if health_consent_on %}
+                    <p class="pf-srow-kv"><span>Consentement donné le</span><b>{{ health_consent_on }}</b></p>
+                    {% set erase_summary, erase_button = "Retirer mon consentement", "Retirer et effacer" %}
+                    {% include "partials/health_erase.html" %}
+                    {% else %}
+                    <div class="pf-srow-actions"><a class="pf-btn pf-btn-primary pf-btn-sm" href="/sante/consentement?next=/settings%23donnees">Donner mon accord</a></div>
+                    {% if health_held %}{% set erase_summary, erase_button = "Refuser et effacer", "Effacer mes données de santé" %}
+                    {% include "partials/health_erase.html" %}{% endif %}
+                    {% endif %}
                 </div>
-            </form>
+            </details>
+            {% if request.app.state.api_visible() %}
+            <details class="pf-srow-d scroll-mt-20" id="api"{% if api_open %} open{% endif %}>
+                <summary class="pf-srow">{{ ic('key') }}<span class="pf-srow-label">Accès API</span>{% if api_tokens %}<span class="pf-srow-val">{{ api_tokens|length }} clé{{ 's' if api_tokens|length > 1 }}</span>{% endif %}{{ chev() }}</summary>
+                {% include "partials/api_settings.html" %}
+            </details>
+            {% endif %}
         </div>
-    </details>
+    </section>
+
+    <!-- Se déconnecter, supprimer le compte -->
+    <section class="pf-set-group" aria-label="Session et compte">
+        <div class="pf-set-card">
+            <form method="post" action="/auth/logout" class="pf-logout-form"><button type="submit" class="pf-srow pf-srow-btn">{{ ic('logout') }}<span class="pf-srow-label">Se déconnecter</span></button></form>
+            <details class="pf-srow-d pf-set-danger"{% if delete_error is defined and delete_error %} open{% endif %}>
+                <summary class="pf-srow">{{ ic('trash') }}<span class="pf-srow-label">Supprimer mon compte</span>{{ chev() }}</summary>
+                <div class="pf-srow-body">
+                    {% if delete_error is defined and delete_error %}<p class="pf-note !text-danger" role="alert">{{ delete_error }}</p>{% endif %}
+                    <p class="pf-srow-msg">Définitif : parcours, points de passage et activités synchronisées seront effacés.</p>
+                    <form method="post" action="/settings/delete-account" id="pf-delete-account-form" class="pf-srow-actions"
+                          onsubmit="event.preventDefault(); var f = this; var msg = 'Supprimer ton compte ? Cette action est irréversible.'; if (window.pfConfirm) { pfConfirm(msg, function () { f.submit(); }, 'Supprimer le compte'); } else if (confirm(msg)) { f.submit(); }">
+                        <input type="text" name="confirmation" aria-label="Confirmation de suppression : tape SUPPRIMER" placeholder="Tape SUPPRIMER" autocomplete="off" class="pf-input pf-set-confirm">
+                        <button type="submit" class="pf-btn pf-btn-sm bg-danger text-white">Supprimer définitivement</button>
+                    </form>
+                </div>
+            </details>
+        </div>
+    </section>
+
+    <nav class="pf-set-legal" aria-label="Informations légales"><a href="/privacy">Confidentialité</a><span aria-hidden="true">·</span><a href="/cgu">CGU</a><span aria-hidden="true">·</span><a href="/mentions-legales">Mentions légales</a></nav>
 </div>
+<script>
+/* a page opened on an anchor (#coros, #official-garmin, #effacer-sante…): the row holding it opens */
+(function () {
+    function openTarget() {
+        var id = location.hash.slice(1), el;
+        try { el = id && document.getElementById(decodeURIComponent(id)); } catch (e) { el = null; }
+        for (var d = el && el.closest('details'); d; d = d.parentElement && d.parentElement.closest('details')) d.open = true;
+    }
+    openTarget();
+    window.addEventListener('hashchange', openTarget);
+    /* Profil: « Enregistrer » once a field changes (rendered visible: without JavaScript it stays) */
+    var form = document.getElementById('pf-profile-form'), save = form && form.querySelector('.pf-set-save');
+    if (save && !save.hasAttribute('data-keep')) {
+        save.hidden = true;
+        var show = function () { save.hidden = false; };
+        form.addEventListener('input', show);
+        form.addEventListener('change', show);
+    }
+})();
+</script>
 {% endblock content %}

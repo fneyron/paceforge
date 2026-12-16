@@ -1,39 +1,29 @@
-{# COROS: one-click OAuth link; recovery, load, HRV, sleep… then arrive on their own #}
-<div id="coros" class="pf-section space-y-4 scroll-mt-20">
-    <div class="flex items-center justify-between gap-3">
-        <h2 class="pf-h2">COROS</h2>
-        {% if coros.connected and coros.needs_reauth %}
-        <span class="pf-pill pf-pill-bad"><span class="pf-dot"></span>À reconnecter</span>
-        {% elif coros.connected %}
-        <span class="pf-pill pf-pill-ok"><span class="pf-dot"></span>Connecté</span>
-        {% else %}
-        <span class="pf-pill pf-pill-soft"><span class="pf-dot"></span>Non connecté</span>
-        {% endif %}
-    </div>
-    {% if coros_ok is defined and coros_ok %}
-    <div class="pf-note !text-ok">{{ coros_ok }}</div>
-    {% endif %}
-    {% if coros_error is defined and coros_error %}
-    <div class="pf-note !text-danger">{{ coros_error }}</div>
-    {% endif %}
+{#- Réglages › Connexions › COROS: one row, its detail inside. Not connected, the detail is the notice (the COROS
+    contract, art. 9.1: partials/coros_notice.html, word for word) and « Connecter COROS » under it: the closed row
+    has no connect button, so the button is never reached without the notice above it. Open when a connect or
+    disconnect came back. -#}
+{% from "partials/_settings_ui.html" import ic, chev, state %}
+{% set c_ok = coros_ok is defined and coros_ok %}{% set c_err = coros_error is defined and coros_error %}
+<details id="coros" class="pf-srow-d scroll-mt-20"{% if c_ok or c_err %} open{% endif %}>
+    <summary class="pf-srow">{{ ic('watch') }}<span class="pf-srow-label">COROS</span>{{ state(coros, c_err) }}{{ chev() }}</summary>
+    <div class="pf-srow-body">
+    {% if c_ok %}<p class="pf-note !text-ok" role="status">{{ coros_ok }}</p>{% endif %}
+    {% if c_err %}<p class="pf-note !text-danger" role="alert">{{ coros_error }}</p>{% endif %}
     {% if not coros.connected %}
     {% include "partials/coros_notice.html" %}
     {% include "partials/coros_connect.html" %}
     {% else %}
     {% if coros.needs_reauth %}
-    <div class="space-y-2.5">
-        <p class="text-xs text-gray-600">{{ coros.last_error or "La connexion à COROS a expiré : reconnecte-toi." }} Sans reconnexion sous 60 jours, tes données COROS sont supprimées.</p>
-        <a href="/coros/connect" class="pf-btn pf-btn-primary pf-btn-sm">Reconnecter</a>
-    </div>
+    <p class="pf-srow-msg">{{ coros.last_error or "La connexion à COROS a expiré : reconnecte-toi." }} Sans reconnexion sous 60 jours, tes données COROS sont supprimées.</p>
+    <div class="pf-srow-actions"><a href="/coros/connect" class="pf-btn pf-btn-primary pf-btn-sm">Reconnecter</a></div>
     {% else %}
     {% set w = coros %}{% set key = "coros" %}{% include "partials/watch_sync.html" %}
     {% endif %}
-    <div class="flex flex-wrap items-center justify-between gap-2">
-        <p class="text-xs text-gray-500">Déconnecter supprime tes données COROS de PaceForge.</p>
-        <form method="post" action="/settings/coros/disconnect"
-              onsubmit="event.preventDefault(); var f = this; var msg = 'Déconnecter COROS ? Tes données COROS seront supprimées de PaceForge.'; if (window.pfConfirm) { pfConfirm(msg, function () { f.submit(); }, 'Déconnecter'); } else if (confirm(msg)) { f.submit(); }">
-            <button type="submit" class="pf-btn pf-btn-secondary pf-btn-sm hover:!text-danger">Déconnecter</button>
-        </form>
-    </div>
+    <p class="pf-srow-msg">Déconnecter supprime tes données COROS de PaceForge.</p>
+    <form method="post" action="/settings/coros/disconnect" class="pf-srow-actions"
+          onsubmit="event.preventDefault(); var f = this; var msg = 'Déconnecter COROS ? Tes données COROS seront supprimées de PaceForge.'; if (window.pfConfirm) { pfConfirm(msg, function () { f.submit(); }, 'Déconnecter'); } else if (confirm(msg)) { f.submit(); }">
+        <button type="submit" class="pf-btn pf-btn-secondary pf-btn-sm pf-btn-off">Déconnecter</button>
+    </form>
     {% endif %}
-</div>
+    </div>
+</details>

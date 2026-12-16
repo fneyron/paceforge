@@ -108,9 +108,10 @@
     }
     function updateDarkModeUI(isDark) {
         document.querySelectorAll('[data-theme-toggle]').forEach(function(button) {
+            // Réglages › Apparence: a switch row, « Mode sombre » on or off (its label stays)
+            if (button.getAttribute('role') === 'switch') { button.setAttribute('aria-checked', String(isDark)); return; }
             button.setAttribute('aria-pressed', String(isDark));
             button.setAttribute('aria-label', isDark ? 'Activer le mode clair' : 'Activer le mode sombre');
-            if (button.closest('.pf-set-appearance')) button.textContent = isDark ? 'Mode clair' : 'Mode sombre';
         });
         const sun = document.getElementById('dark-icon-sun');
         const moon = document.getElementById('dark-icon-moon');

@@ -96,7 +96,44 @@ async def _settings_context(request: Request, user: User, db: AsyncSession, **fl
     from app.services import watch_targets
 
     flags.setdefault("watch", await watch_targets.block(db, user))
+    # Réglages › Connexions › Apple Santé: the phones linked (the same rows /mobile/devices lists)
+    flags.setdefault("phones_linked", await _phones_linked(db, user.id))
+    # Profil › « Source santé »: only with two sources or more to choose from
+    flags.setdefault("health_sources", await _health_sources(db, user.id, flags))
     return {"request": request, "user": user, "activity_count": total, **flags}
+
+
+async def _phones_linked(db: AsyncSession, user_id: int) -> int:
+    from app.models.mobile import MobileDevice
+
+    return await db.scalar(select(func.count()).select_from(MobileDevice).where(
+        MobileDevice.user_id == user_id, MobileDevice.token_hash.is_not(None))) or 0
+
+
+SOURCES_DAYS = 60  # a source that wrote a health value within this many days still competes for a day
+
+
+async def _health_sources(db: AsyncSession, user_id: int, flags: dict) -> list[str]:
+    """The health sources « Source santé » chooses between (health_sources.WATCH_PRIORITY): those linked now (COROS,
+    the official Garmin link, a phone) and those that wrote a value in the last SOURCES_DAYS days (a closed link's
+    data still competes). One DISTINCT over the account's recent rows (ix_health_metrics_user_metric_date)."""
+    from datetime import timedelta
+
+    from app.models.health import HealthMetric
+    from app.services.health_sources import WATCH_PRIORITY, family
+
+    found = set()
+    if (flags.get("coros") or {}).get("connected"):
+        found.add("COROS")
+    if any(o.get("provider") == "garmin" and o.get("connected") for o in flags.get("official") or []):
+        found.add("Garmin")
+    if flags.get("phones_linked"):
+        found.add("Apple Santé")
+    since = datetime.now(timezone.utc).date() - timedelta(days=SOURCES_DAYS)
+    rows = await db.scalars(select(HealthMetric.source).where(HealthMetric.user_id == user_id,
+                                                              HealthMetric.date >= since).distinct())
+    found.update(family(src) for src in rows if src)
+    return [src for src in WATCH_PRIORITY if src in found]
 
 
 def _when(moment: datetime | None, zone, with_time: bool = False) -> str | None:
@@ -410,7 +447,7 @@ async def plan_ai_switch(
     user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    """« Ajustement automatique du plan par une IA »: the athlete's explicit consent, off by default (GDPR art. 9.2.a).
+    """« Ajustement par une IA »: the athlete's explicit consent, off by default (GDPR art. 9.2.a).
     On: recorded with its date; off: withdrawn at once, in one tap. 404 while the feature is off or not offered."""
     from app import features
     from app.services import coaching as co

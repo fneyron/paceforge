@@ -100,7 +100,7 @@ La personne qui suit un plan ne lit aucune donnée de santé (« Séance adapté
 - Art. 12 : les sous-traitants qui reçoivent des données COROS (OVH, hébergement et sauvegardes) liés par écrit à des
   obligations au moins aussi protectrices ; 12.3 : les nommer si COROS le demande.
 - Art. 12, depuis le 4 déc. 2026 : **Anthropic** (Anthropic Ireland, Limited, le contractant des clients de l’EEE)
-  devient un tel destinataire pour les athlètes qui activent « Ajustement automatique du plan par une IA »
+  devient un tel destinataire pour les athlètes qui activent « Ajustement par une IA »
   (docs/coaching.md › « L’ajustement par une IA ») : leurs séances COROS (durée, distance, D+, allure, fréquence
   cardiaque, tours) entrent dans le dossier envoyé. Avant d’allumer `PLAN_AI_ENABLED` avec un athlète COROS, il faut
   au propriétaire : le compte API d’Anthropic sous ses conditions commerciales (elles interdisent l’entraînement sur
