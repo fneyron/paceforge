@@ -46,6 +46,14 @@
                     <td data-label="Base légale">Contrat&nbsp;; pour les données de santé, ton consentement explicite</td>
                     <td data-label="Durée">Tant que COROS est connecté. Déconnecter COROS les supprime aussitôt&nbsp;; un accès retiré chez COROS, 60&nbsp;jours après la dernière réception. Une sortie que Strava a aussi envoyée reste, sans ce que COROS y avait ajouté.</td>
                 </tr>
+                {% for provider, name in (('oura', 'Oura'), ('whoop', 'WHOOP')) if provider in official_active %}
+                <tr>
+                    <th scope="row">Données {{ name }} (sommeil, VFC, {% if provider == 'oura' %}fréquence cardiaque de nuit, {% endif %}respiration, poids)</th>
+                    <td data-label="Données">Ce que {{ name }} transmet, lu chez {{ name }} avec ton autorisation (jamais ton mot de passe {{ name }})&nbsp;; elles servent à Santé, rien d’autre&nbsp;: ni vente, ni partage{% if coaching_active is defined and coaching_active() %} (sauf, si tu le décides, ton cardio et ta récupération montrés à une personne qui suit ton plan&nbsp;: voir Coaching){% endif %}, jamais envoyées à une IA</td>
+                    <td data-label="Base légale">Ton consentement explicite (art.&nbsp;9.2.a RGPD)</td>
+                    <td data-label="Durée">Tant que {{ name }} est connecté. Déconnecter {{ name }} ou retirer ton consentement les supprime aussitôt&nbsp;; un accès retiré chez {{ name }}, 30&nbsp;jours après la dernière réception.</td>
+                </tr>
+                {% endfor %}
                 <tr>
                     <th scope="row">Profil sportif (Réglages)</th>
                     <td data-label="Données">Poids et FC maximale que tu saisis, FTP, source de santé préférée, tous facultatifs</td>

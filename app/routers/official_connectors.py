@@ -1,15 +1,17 @@
-"""The official COROS, Garmin, Wahoo and Polar connections (app.connectors): OAuth start and callback, disconnect, and
+"""The official COROS, Garmin, Wahoo, Polar, Oura and WHOOP connections (app.connectors): OAuth start and callback, disconnect, and
 the providers' pushes. Every route answers 404 while its connector is not active (enabled, with its credentials).
 
 URLs registered with the providers (docs/official-connectors.md):
-https://paceforge.fr/connect/{coros,garmin,wahoo,polar}/callback for OAuth, https://paceforge.fr/webhook/coros,
-https://paceforge.fr/webhook/garmin[/{summary type}], https://paceforge.fr/webhook/wahoo and
-https://paceforge.fr/webhook/polar for the pushes. They never collide with the former links' (/coros/callback,
+https://paceforge.fr/connect/{coros,garmin,wahoo,polar,oura,whoop}/callback for OAuth, https://paceforge.fr/webhook/coros,
+https://paceforge.fr/webhook/garmin[/{summary type}], https://paceforge.fr/webhook/wahoo,
+https://paceforge.fr/webhook/polar, https://paceforge.fr/webhook/oura and https://paceforge.fr/webhook/whoop for the
+pushes. They never collide with the former links' (/coros/callback,
 /connections/…, /garmin/…) nor Strava's webhook.
 
 The pushes are answered fast: checked (COROS: its client id and secret in the headers; Garmin: its garmin-client-id
 header, a summary type it sends, user ids PaceForge knows; Wahoo: the webhook token in the body; Polar: the HMAC
-signature of the body), matched to their links, health items dropped for the athletes who have not consented, then
+signature of the body; Oura and WHOOP: the HMAC signature of their timestamp and the body, a stale timestamp refused),
+matched to their links, health items dropped for the athletes who have not consented, then
 queued for the worker (app.tasks.official_connectors). Unknown users are
 ignored without saying so (every accepted push gets the same answer). A broker that does not take the work answers
 503: the provider sends it again (Garmin pushes each summary only once otherwise).
@@ -23,7 +25,7 @@ from fastapi.responses import JSONResponse, RedirectResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.exceptions import HTTPException
 
-from app.connectors import NAMES, PROVIDERS, base, ready, visible_to
+from app.connectors import ERASED_WITH_LINK, NAMES, PROVIDERS, base, ready, visible_to
 from app.dependencies import get_current_user, get_db
 from app.models.user import User
 from app.services import health_consent
@@ -71,9 +73,9 @@ def _next(provider: str, next_: str | None) -> str:
 
 @router.get("/connect/{provider}")
 async def connect(provider: str, request: Request, next: str | None = None, user: User = Depends(get_current_user)):
-    """Send the athlete to the provider's consent page (state, and PKCE for Garmin). The consent to health data
-    first for COROS and Garmin: they bring nights, HRV, heart rate (Wahoo and Polar bring activities only, as
-    Strava: not asked)."""
+    """Send the athlete to the provider's consent page (state, and PKCE for Garmin and Oura). The consent to health
+    data first for COROS, Garmin, Oura and WHOOP: they bring nights, HRV, heart rate (Wahoo and Polar bring activities
+    only, as Strava: not asked)."""
     _known(provider)
     if not visible_to(provider, user.id):
         raise HTTPException(status_code=404)
@@ -178,6 +180,11 @@ async def disconnect(provider: str, request: Request, next: str = Form(""), user
 
         await coros_data.erase(db, user.id)
         ok = "COROS déconnecté. Tes données COROS sont supprimées de PaceForge."
+    elif provider in ERASED_WITH_LINK:  # Oura's agreement §5(f), WHOOP's terms §4 (services.wearable_data)
+        from app.services import wearable_data
+
+        await wearable_data.erase(db, user.id, provider)
+        ok = f"{NAMES[provider]} déconnecté. Tes données {NAMES[provider]} sont supprimées de PaceForge."
     await db.commit()
     target = (f"/connections/{provider}" if next == "devices" and provider in base.LEGACY
               else _settings_anchor(provider))
@@ -336,5 +343,89 @@ async def polar_webhook(request: Request, db: AsyncSession = Depends(get_db)):
         return JSONResponse({"status": "ok"})
     entry = {"conn": links[event["user_id"]].id, "user": event["user_id"], "item": {"entity_id": event["entity_id"]}}
     if not _queue(polar_push, [entry]):
+        return JSONResponse({"detail": "Try again later"}, status_code=503)
+    return JSONResponse({"status": "ok"})
+
+
+async def _health_links(db: AsyncSession, provider: str, uid: str) -> dict:
+    """The link of this provider account, only when its athlete consents to health data (else: nothing queued)."""
+    links = await base.connections_of(db, provider, [uid])
+    if uid in links and not await health_consent.allowed(db, links[uid].user_id):
+        return {}
+    return links
+
+
+@router.get("/webhook/oura")
+async def oura_webhook_check(request: Request, verification_token: str | None = None, challenge: str | None = None):
+    """Oura's check when a subscription is created: the verification token PaceForge gave, its challenge echoed."""
+    from app.connectors import oura
+
+    _known("oura")
+    if not oura.verification_ok(verification_token) or not challenge or len(challenge) > 512:
+        logger.warning("Oura webhook check refused: verification token missing or wrong")
+        return JSONResponse({"detail": "Unauthorized"}, status_code=401)
+    return JSONResponse({"challenge": challenge})
+
+
+@router.post("/webhook/oura")
+async def oura_webhook(request: Request, db: AsyncSession = Depends(get_db)):
+    """Oura's events: only with a valid x-oura-signature over its fresh x-oura-timestamp and the body (constant
+    time), a sleep event of a known athlete who consents to health data queued (the worker reads the night from
+    Oura). Other data types, and unknown athletes, get the same answer and nothing more."""
+    from app.connectors import oura
+    from app.tasks.official_connectors import oura_push
+
+    _known("oura")
+    raw = await request.body()
+    if not oura.signature_ok(raw, request.headers.get(oura.SIGNATURE_HEADER),
+                             request.headers.get(oura.TIMESTAMP_HEADER)):
+        logger.warning("Oura push refused: signature missing, wrong or stale")
+        return JSONResponse({"detail": "Unauthorized"}, status_code=401)
+    try:
+        event = oura.parse_push(_json(raw))
+    except oura.PayloadError:
+        logger.warning("Oura push refused: not an event")
+        return JSONResponse({"detail": "Bad request"}, status_code=400)
+    if event["data_type"] not in oura.WEBHOOK_DATA:
+        return JSONResponse({"status": "ok"})
+    links = await _health_links(db, "oura", event["user_id"])
+    if event["user_id"] not in links:
+        logger.info("Oura push: an event of an unknown or not consenting user ignored")
+        return JSONResponse({"status": "ok"})
+    entry = {"conn": links[event["user_id"]].id, "user": event["user_id"],
+             "item": {"event_type": event["event_type"], "object_id": event["object_id"]}}
+    if not _queue(oura_push, [entry]):
+        return JSONResponse({"detail": "Try again later"}, status_code=503)
+    return JSONResponse({"status": "ok"})
+
+
+@router.post("/webhook/whoop")
+async def whoop_webhook(request: Request, db: AsyncSession = Depends(get_db)):
+    """WHOOP's events: only with a valid X-WHOOP-Signature over its fresh timestamp and the raw body (constant time),
+    a sleep or recovery event of a known athlete who consents to health data queued (the worker reads it from WHOOP).
+    Workouts, and unknown athletes, get the same answer and nothing more."""
+    from app.connectors import whoop
+    from app.tasks.official_connectors import whoop_push
+
+    _known("whoop")
+    raw = await request.body()
+    if not whoop.signature_ok(raw, request.headers.get(whoop.SIGNATURE_HEADER),
+                              request.headers.get(whoop.TIMESTAMP_HEADER)):
+        logger.warning("WHOOP push refused: signature missing, wrong or stale")
+        return JSONResponse({"detail": "Unauthorized"}, status_code=401)
+    try:
+        event = whoop.parse_push(_json(raw))
+    except whoop.PayloadError:
+        logger.warning("WHOOP push refused: not an event")
+        return JSONResponse({"detail": "Bad request"}, status_code=400)
+    if event["type"] not in whoop.EVENTS:
+        return JSONResponse({"status": "ok"})
+    links = await _health_links(db, "whoop", event["user_id"])
+    if event["user_id"] not in links:
+        logger.info("WHOOP push: an event of an unknown or not consenting user ignored")
+        return JSONResponse({"status": "ok"})
+    entry = {"conn": links[event["user_id"]].id, "user": event["user_id"],
+             "item": {"type": event["type"], "id": event["id"], "trace_id": event["trace_id"]}}
+    if not _queue(whoop_push, [entry]):
         return JSONResponse({"detail": "Try again later"}, status_code=503)
     return JSONResponse({"status": "ok"})
