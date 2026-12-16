@@ -1,6 +1,6 @@
 import React, { useContext } from 'react';
 import { ActivityIndicator, Alert, Image, ImageSourcePropType, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { ConnectionAction, connectionLabel, Connections, Provider, providerNames, providers } from './connections';
+import { ConnectionAction, connectionLabel, Connections, erasedOnDisconnect, Provider, providerNames, providers } from './connections';
 import { Pair } from './types';
 import { reportText, SyncReport } from './sync';
 import { Button, darkStyles, DeviceTheme, useDeviceUI } from './device-ui';
@@ -23,19 +23,24 @@ const healthName = Platform.OS === 'ios' ? 'Apple Santé' : 'Health Connect';
 // The apps' own icons (owner, 2026-10-17): Apple's Health icon, the App Store icons of COROS and Strava, and for
 // Garmin its Garmin Connect tile (a byte-identical copy of app/static/img/garmin-connect-tile.png: Garmin's brand
 // guidelines, « Please do not alter these images »). The list's 36 pt icon is that image scaled; the 88 pt tile, the
-// guidelines' minimum, is on Garmin's screen, where the connection is made (ProviderCard).
-const icons: Record<Provider, ImageSourcePropType> = { coros, garmin, strava };
+// guidelines' minimum, is on Garmin's screen, where the connection is made (ProviderCard). Oura and WHOOP: their name
+// in text only, never their logo (Oura's agreement §4(f), WHOOP's terms §5): a neutral sleep glyph in the list.
+const icons: Record<Provider, ImageSourcePropType | null> = { coros, garmin, oura: null, whoop: null, strava };
 const summary: Record<Provider, string> = { coros: 'Activités et données de santé', garmin: 'Activités et données de santé',
-  strava: 'Activités sportives' };
+  oura: 'Sommeil et récupération', whoop: 'Sommeil et récupération', strava: 'Activités sportives' };
+// what each one brings (docs/official-connectors.md › « Oura et WHOOP »: nights only, never their scores)
 const imported: Record<Provider, string> = { coros: 'Activités, sommeil, VFC et fréquence cardiaque.',
-  garmin: 'Activités, sommeil, VFC, fréquence cardiaque, respiration, stress et pas.', strava: 'Activités sportives.' };
+  garmin: 'Activités, sommeil, VFC, fréquence cardiaque, respiration, stress et pas.',
+  oura: 'Sommeil et phases, siestes, VFC et fréquence cardiaque de nuit, respiration et poids du profil. Aucune activité.',
+  whoop: 'Sommeil et phases, siestes, VFC, respiration et poids du profil. Aucune activité.',
+  strava: 'Activités sportives.' };
 const isProvider = (detail: DeviceDetail): detail is Provider => providers.includes(detail as Provider);
 const when = (iso: string) => new Date(iso).toLocaleString('fr-FR');
 
 /** Every connection's screen has the same two actions (owner, 2026-10-17); a disconnection is confirmed.
- *  COROS alone loses its data when it is disconnected (its contract, owner 2026-12-01): the question says so. */
+ *  COROS, Oura and WHOOP lose their data when they are disconnected (their terms): the question says so. */
 function confirmDisconnect(name: string, go: () => void) {
-  const after = name === providerNames.coros ? 'Tes données COROS seront supprimées de PaceForge.'
+  const after = erasedOnDisconnect.some(key => providerNames[key] === name) ? `Tes données ${name} seront supprimées de PaceForge.`
     : 'Les mesures déjà reçues restent dans ton compte.';
   Alert.alert(`Déconnecter ${name} ?`, after, [
     { text: 'Annuler', style: 'cancel' }, { text: 'Déconnecter', style: 'destructive', onPress: go }]);
@@ -49,7 +54,7 @@ export function DevicesScreen(p: Props) {
   const healthState = mismatch ? 'Compte à confirmer' : !pair ? 'Non connecté' : consent ? 'Accord à donner' :
     p.report && !p.report.complete ? 'À actualiser' : 'Connecté';
   return <ScrollView contentContainerStyle={ui.content}>
-    {detail && <Link text="‹ Toutes les connexions" onPress={() => p.select(null)} disabled={busy} />}
+    {detail && <Link text="‹ Réglages" onPress={() => p.select(null)} disabled={busy} />}
     <Text accessibilityRole="header" style={ui.title}>{detail === 'health' ? healthName : isProvider(detail) ? providerNames[detail] : detail === 'help' ? 'Comment ça fonctionne ?' : 'Réglages'}</Text>
     {busy && <View style={styles.progress}><ActivityIndicator color="#225649" /><Text accessibilityLiveRegion="polite" style={ui.body}>{p.status || 'Chargement…'}</Text></View>}
     {!detail && <>
@@ -60,7 +65,7 @@ export function DevicesScreen(p: Props) {
         {providers.filter(key => !p.connections?.closed.includes(key)).map(key => {
           const state = p.connections?.providers[key];
           const unlinked = state === 'disconnected' || state === 'reconnect';
-          return <Row key={key} name={providerNames[key]} icon={icons[key]} tile={key === 'garmin'} description={summary[key]}
+          return <Row key={key} name={providerNames[key]} icon={icons[key]} glyph="☾" tile={key === 'garmin'} description={summary[key]}
             state={connectionLabel(state)} action={state === 'reconnect' ? 'Reconnecter' : state && state !== 'disconnected' ? 'Gérer' : 'Connecter'}
             disabled={busy} last={key === 'strava'} onPress={() => { p.select(key); if (unlinked) p.connect(key); }} />;
         })}
@@ -104,7 +109,7 @@ export function DevicesScreen(p: Props) {
   </ScrollView>;
 }
 
-/** COROS, Garmin Connect or Strava as the Apple Santé screen: its state, what it brings, the last sync, two actions;
+/** COROS, Garmin Connect, Oura, WHOOP or Strava as the Apple Santé screen: its state, what it brings, the last sync, two actions;
  *  Garmin's tile above its card (its brand guidelines). */
 function ProviderCard({ provider, connections, busy, connect, act }: { provider: Provider; connections: Connections | null;
   busy: boolean; connect: (provider: Provider) => void; act: (action: ConnectionAction) => void }) {
@@ -113,7 +118,7 @@ function ProviderCard({ provider, connections, busy, connect, act }: { provider:
   const linked = !!state && state !== 'disconnected';
   if (connections?.closed.includes(provider)) return info?.notice ? <Text style={ui.body}>{info.notice}</Text> : null;
   return <>
-    {provider === 'garmin' && <Image source={icons.garmin} style={tileStyles.gcTile} accessibilityLabel="Garmin Connect"
+    {provider === 'garmin' && <Image source={garmin} style={tileStyles.gcTile} accessibilityLabel="Garmin Connect"
       accessibilityIgnoresInvertColors resizeMode="contain" />}
     <View style={ui.card}>
       <Text style={ui.cardTitle}>{connectionLabel(state)}</Text>
@@ -129,12 +134,12 @@ function ProviderCard({ provider, connections, busy, connect, act }: { provider:
   </>;
 }
 
-function Row(p: { name: string; icon: ImageSourcePropType | null; tile?: boolean; description: string; state: string; action: string; onPress: () => void; disabled: boolean; last?: boolean }) {
+function Row(p: { name: string; icon: ImageSourcePropType | null; glyph?: string; tile?: boolean; description: string; state: string; action: string; onPress: () => void; disabled: boolean; last?: boolean }) {
   const ui = useDeviceUI(), styles = useDeviceStyles();
   return <Pressable accessibilityRole="button" accessibilityLabel={`${p.name}. ${p.description}. ${p.state}. ${p.action}`} accessibilityState={{ disabled: p.disabled }}
     disabled={p.disabled} onPress={p.onPress} style={[styles.row, !p.last && styles.divider, p.disabled && ui.disabled]}>
     {p.icon ? <Image source={p.icon} style={p.tile ? styles.tile : styles.logo} accessibilityIgnoresInvertColors />
-      : <View style={styles.icon}><Text style={styles.iconText}>♥</Text></View>}
+      : <View style={styles.icon}><Text style={styles.iconText}>{p.glyph ?? '♥'}</Text></View>}
     <View style={{ flex: 1 }}><Text style={styles.name}>{p.name}</Text><Text style={styles.description}>{p.description}</Text><Text style={styles.state}>{p.state}</Text></View>
     <Text style={styles.action}>{p.action} ›</Text>
   </Pressable>;

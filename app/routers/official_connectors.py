@@ -61,11 +61,15 @@ def _back(request: Request, provider: str, target: str | None, *, error: str | N
     return RedirectResponse(url, status_code=303)
 
 
+# the connections the phone app offers in its sign-in sheet (mobile/src/connections.ts)
+APP_SHEET = ("coros", "garmin", "oura", "whoop")
+
+
 def _next(provider: str, next_: str | None) -> str:
-    if provider not in base.LEGACY:  # Wahoo and Polar: Réglages only (no app sheet, no connection page)
-        return _settings_anchor(provider)
-    if next_ == "app":  # started from the app's screen of that connection, in its sign-in sheet
+    if next_ == "app" and provider in APP_SHEET:  # started from the app's screen of that connection, in its sheet
         return app_return(provider)
+    if provider not in base.LEGACY:  # Wahoo and Polar: Réglages only; Oura and WHOOP: Réglages or the app's sheet
+        return _settings_anchor(provider)
     if next_ == "devices":
         return f"/connections/{provider}"
     return _settings_anchor(provider)

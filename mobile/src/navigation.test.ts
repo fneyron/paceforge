@@ -80,6 +80,8 @@ test('the shell announces the native Coaching tab to this site only', () => {
   assert.ok(site.classes.has('pf-native-coaching') && site.classes.has('pf-native-refresh'));
   assert.equal(site.window.paceforgeNativeAgenda, 1);
   assert.ok(site.classes.has('pf-native-agenda'));
+  assert.equal(site.window.paceforgeNativeSettings, 1);
+  assert.ok(site.classes.has('pf-native-settings'), 'Réglages is the site\'s page: its connection rows show');
   const other = page('https://example.org');
   assert.equal(other.window.paceforgeNativeCoaching, undefined);
   assert.equal(other.window.paceforgeNativeAgenda, undefined);

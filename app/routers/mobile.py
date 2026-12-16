@@ -173,9 +173,12 @@ async def session(request: Request, nonce: str, user: User = Depends(get_current
 
 # the names the app is sent (its results, the sign-in sheet's pages): Garmin's app in full, « Garmin Connect »
 # (app.connectors.NAMES); plain text, an older app prints it as it comes
-PROVIDERS = {"coros": "COROS", "garmin": "Garmin Connect", "strava": "Strava"}
-HEALTH_PROVIDERS = ("coros", "garmin")  # their connection asks for the consent to health data
-Provider = Literal["coros", "garmin", "strava"]
+PROVIDERS = {"coros": "COROS", "garmin": "Garmin Connect", "strava": "Strava", "oura": "Oura", "whoop": "WHOOP"}
+HEALTH_PROVIDERS = ("coros", "garmin", "oura", "whoop")  # their connection asks for the consent to health data
+# Oura and WHOOP: their official link only, offered in the app while it is active for the account (16 Dec. 2026);
+# an older app ignores their keys
+OFFICIAL_ONLY = ("garmin", "oura", "whoop")
+Provider = Literal["coros", "garmin", "strava", "oura", "whoop"]
 TICKET_TTL_S = 120  # the app opens its sign-in sheet at once: a ticket older than this was never used for it
 TICKET_SALT = "mobile-oauth"
 
@@ -196,6 +199,10 @@ def _utc(moment: datetime | None) -> str | None:
 DISCONNECT_ERASES = "Déconnecter supprime tes données COROS de PaceForge."
 
 
+def _erases(provider: str) -> str:
+    return f"Déconnecter supprime tes données {PROVIDERS[provider]} de PaceForge."
+
+
 def _detail(provider: str, w: dict) -> dict:
     """What the app's screen of a connection prints under its state: the last sync, and a short label when it
     needs a look (the reconnect button says the rest)."""
@@ -209,9 +216,10 @@ def _detail(provider: str, w: dict) -> dict:
             notice = said["label"]
         elif w.get("interrupted"):
             notice = "Synchronisation interrompue"
-    if provider == "coros" and w.get("connected") and notice is None:
-        # the app's own confirmation still says the data stays (mobile/src/DevicesScreen.tsx): the card says it first
-        notice = DISCONNECT_ERASES
+    if provider in ("coros", "oura", "whoop") and w.get("connected") and notice is None:
+        # their data goes with the link (COROS's contract, Oura's §5(f), WHOOP's §4): the card says it first, an older
+        # app's own confirmation saying the data stays (mobile/src/DevicesScreen.tsx)
+        notice = DISCONNECT_ERASES if provider == "coros" else _erases(provider)
     return {"last_sync": _utc(w.get("last_sync_at")) if w.get("connected") else None, "notice": notice}
 
 
@@ -227,16 +235,18 @@ async def _connections(db: AsyncSession, user: User, nonce: str, **extra) -> dic
     for key in HEALTH_PROVIDERS:  # an official link (app.connectors) is that brand's link
         if ready(key) and await official.connection_for(db, user.id, key):
             states[key] = await official.status(db, user.id, key)
+        elif ready(key) and key not in states:
+            states[key] = {"connected": False}
+    # Oura and WHOOP while they are off: not a word (no key; the app then shows neither)
     # which connections sign in through the official flow, in the sign-in sheet (« link »): said only while one is
     # active, an extra key older apps ignore
     sheet = {key: True for key in HEALTH_PROVIDERS if visible_to(key, user.id)}
     details = {key: _detail(key, w) for key, w in states.items()}
     # Garmin while its official connection is not offered nor held: « closed », the app shows no row and no button
     # for it (older apps, which ignore the key, open /connections/garmin: a sentence, no form); for an athlete it
-    # served, the one sentence (details.garmin.notice)
-    closed = {}
-    if not states["garmin"]["connected"] and not sheet.get("garmin"):
-        closed["garmin"] = True
+    # served, the one sentence (details.garmin.notice). Oura and WHOOP likewise, without a sentence.
+    closed = {key: True for key in OFFICIAL_ONLY if key in states and not states[key]["connected"] and not sheet.get(key)}
+    if closed.get("garmin"):
         details["garmin"]["notice"] = await garmin.closed_notice(db, user.id)
     return {"type": "connections", "nonce": nonce, "user_id": user.id, "name": user.firstname or "Athlète",
             "providers": {key: _state(w) for key, w in states.items()}, "details": details,
@@ -265,15 +275,15 @@ async def connection_action(nonce: str, provider: Provider, action: Literal["syn
         raise HTTPException(400)
     name, extra = PROVIDERS[provider], {}
     if action == "link":
-        if provider == "garmin" and not _official_sheet("garmin", user):  # Garmin signs in on its own page, in the app
+        if provider in OFFICIAL_ONLY and not _official_sheet(provider, user):  # their official flow, while it is active
             raise HTTPException(400)
         extra["link"] = f"{settings.BASE_URL.rstrip('/')}/mobile/oauth/{provider}#{_ticket(user, provider)}"
     elif action == "sync":
         extra["result"] = await _sync(db, user, provider)
     else:
         await _disconnect(db, user, provider)
-        extra["result"] = (f"{name} déconnecté. Tes données COROS sont supprimées de PaceForge." if provider == "coros"
-                           else f"{name} déconnecté. Les données déjà reçues restent.")
+        extra["result"] = (f"{name} déconnecté. Tes données {name} sont supprimées de PaceForge."
+                           if provider in ("coros", "oura", "whoop") else f"{name} déconnecté. Les données déjà reçues restent.")
     return JSONResponse(await _connections(db, user, nonce, **extra), headers=HEADERS)
 
 
@@ -301,7 +311,7 @@ async def _sync(db: AsyncSession, user: User, provider: str) -> str:
     from app.services import coros as coros_service
     if ready(provider) and (link := await official.connection_for(db, user.id, provider)):
         return await _official_sync(link)
-    # Garmin: its official link only (the former one is closed, 4 Dec. 2026)
+    # Garmin, Oura, WHOOP: their official link only (Garmin's former one is closed, 4 Dec. 2026)
     conn = await coros_service.connection_for(db, user.id) if provider == "coros" else None
     if conn is None:
         return f"{name} n’est pas connecté."
@@ -315,18 +325,18 @@ async def _sync(db: AsyncSession, user: User, provider: str) -> str:
 
 
 async def _official_sync(link) -> str:
-    """An official link's « Synchroniser »: COROS's pull queued; Garmin sends what is new by itself."""
+    """An official link's « Synchroniser »: COROS's, Oura's or WHOOP's pull queued; Garmin sends what is new by itself."""
     from app.connectors import base as official
 
     if link.status != official.ACTIVE:
         return f"Reconnecte {PROVIDERS[link.provider]} pour reprendre les imports."
     if link.provider == "garmin":
         return "Garmin Connect envoie tes données dès que ta montre se synchronise."
-    from app.tasks.official_connectors import coros_sync
+    from app.tasks.official_connectors import SYNC_TASKS
     try:
-        await asyncio.to_thread(coros_sync.apply_async, args=[link.id, False], retry=False)
+        await asyncio.to_thread(SYNC_TASKS[link.provider].apply_async, args=[link.id, False], retry=False)
     except Exception:
-        logger.warning("COROS official pull not queued for user %d", link.user_id, exc_info=True)
+        logger.warning("%s official pull not queued for user %d", PROVIDERS[link.provider], link.user_id, exc_info=True)
         return "La synchronisation n’a pas pu démarrer. Réessaie dans un instant."
     return "Synchronisation lancée."
 
@@ -340,7 +350,8 @@ def _official_sheet(provider: str, user: User) -> bool:
 
 async def _disconnect(db: AsyncSession, user: User, provider: str) -> None:
     """As Réglages' « Déconnecter » (/settings/{provider}/disconnect): the data already received stays, except
-    COROS's, erased (services.coros_data). A watch's official link (app.connectors) goes too."""
+    COROS's (services.coros_data), Oura's and WHOOP's (services.wearable_data), erased. A watch's official link
+    (app.connectors) goes too."""
     if provider == "strava":
         from app.services.strava import disconnect
         if user.has_strava_linked:
@@ -355,6 +366,9 @@ async def _disconnect(db: AsyncSession, user: User, provider: str) -> None:
             await coros_service.disconnect(db, conn)
         from app.services import coros_data
         await coros_data.erase(db, user.id)
+    elif provider in ("oura", "whoop"):  # Oura's agreement §5(f), WHOOP's terms §4
+        from app.services import wearable_data
+        await wearable_data.erase(db, user.id, provider)
 
 
 def _serializer():
@@ -387,13 +401,14 @@ async def _redeem(db: AsyncSession, ticket: str, provider: str) -> User | None:
     return user
 
 
-SheetProvider = Literal["coros", "strava", "garmin"]  # Garmin only through its official flow, while it is active
+# Garmin, Oura and WHOOP only through their official flow, while it is active
+SheetProvider = Literal["coros", "strava", "garmin", "oura", "whoop"]
 
 
 def _sheet_open(provider: str) -> None:
     from app.connectors import ready
 
-    if provider == "garmin" and not ready("garmin"):
+    if provider in OFFICIAL_ONLY and not ready(provider):
         raise HTTPException(404)
 
 
@@ -415,7 +430,7 @@ async def oauth_start(request: Request, provider: SheetProvider, ticket: str = F
 
     _sheet_open(provider)
     user = await _redeem(db, ticket, provider)
-    if user is None or (provider == "garmin" and not _official_sheet("garmin", user)):
+    if user is None or (provider in OFFICIAL_ONLY and not _official_sheet(provider, user)):
         return RedirectResponse(with_result(app_return(provider), "expired"), status_code=303)
     request.session.clear()
     sign_in(request, user)
@@ -431,7 +446,7 @@ async def oauth_confirm(request: Request, provider: SheetProvider, user: User = 
     # COROS and Garmin bring health data: without the consent, this page asks for it (its box, then the connect).
     # Garmin only through its official flow (the former login is closed, 4 Dec. 2026).
     _sheet_open(provider)
-    if provider == "garmin" and not _official_sheet("garmin", user):
+    if provider in OFFICIAL_ONLY and not _official_sheet(provider, user):
         raise HTTPException(404)
     ask = provider in HEALTH_PROVIDERS and not health_consent.given(user)
     # COROS and Garmin through their official flow while it is active for this account (app.connectors)

@@ -1,7 +1,12 @@
 import { trusted } from './api';
 
-export const providers = ['coros', 'garmin', 'strava'] as const;
+export const providers = ['coros', 'garmin', 'oura', 'whoop', 'strava'] as const;
 export type Provider = typeof providers[number];
+/** Oura and WHOOP (16 Dec. 2026): their official link only, sent by a server that offers them. An older server sends
+ * neither: they are then « closed » (no row, no button). */
+const optional: readonly Provider[] = ['oura', 'whoop'];
+/** The connections whose data PaceForge erases when they are disconnected: COROS's contract, Oura's §5(f), WHOOP's §4. */
+export const erasedOnDisconnect: readonly Provider[] = ['coros', 'oura', 'whoop'];
 export type ConnectionState = 'connected' | 'disconnected' | 'reconnect' | 'syncing' | 'attention';
 /** What a connection's screen prints under its state: the last sync, a short label when it needs a look. */
 export type ConnectionDetail = { lastSync: string | null; notice: string | null };
@@ -13,7 +18,8 @@ export type Connections = { user_id: number; name: string; providers: Record<Pro
 export type ConnectionAction = { provider: Provider; kind: 'sync' | 'disconnect' | 'link' };
 /** Each connection's name on screen. Garmin's is its app's full name (its brand guidelines, « Authenticating
  * applications »: « Garmin Connect », never abbreviated): its buttons, its confirmation, its sign-in message. */
-export const providerNames: Record<Provider, string> = { coros: 'COROS', garmin: 'Garmin Connect', strava: 'Strava' };
+export const providerNames: Record<Provider, string> = { coros: 'COROS', garmin: 'Garmin Connect', oura: 'Oura',
+  whoop: 'WHOOP', strava: 'Strava' };
 const states: ConnectionState[] = ['connected', 'disconnected', 'reconnect', 'syncing', 'attention'];
 const empty: ConnectionDetail = { lastSync: null, notice: null };
 
@@ -36,13 +42,16 @@ export function readConnections(value: unknown, url: string, nonce: string): Con
   const data = value as Record<string, unknown>;
   if (data.type !== 'connections' || data.nonce !== nonce || !Number.isSafeInteger(data.user_id) ||
       typeof data.name !== 'string' || !data.providers || typeof data.providers !== 'object') return null;
-  const status = data.providers as Record<Provider, ConnectionState>;
-  if (!providers.every(key => states.includes(status[key]))) return null;
+  const sent = data.providers as Record<string, unknown>;
+  const missing = optional.filter(key => sent[key] === undefined);
+  if (!providers.every(key => missing.includes(key) || states.includes(sent[key] as ConnectionState))) return null;
+  const status = Object.fromEntries(providers.map(key =>
+    [key, missing.includes(key) ? 'disconnected' : sent[key]])) as Record<Provider, ConnectionState>;
   // An older server sends no details: the screens then print the state alone.
   const details = (data.details && typeof data.details === 'object' ? data.details : {}) as Record<string, unknown>;
   return { user_id: data.user_id as number, name: data.name, providers: status,
     details: Object.fromEntries(providers.map(key => [key, detail(details[key])])) as Record<Provider, ConnectionDetail>,
-    official: flagged(data.official), closed: flagged(data.closed) };
+    official: flagged(data.official), closed: [...new Set([...flagged(data.closed), ...missing])] };
 }
 
 /** An action's answer: its short result, and for « link » the sign-in sheet's page (PaceForge's, for that provider). */
