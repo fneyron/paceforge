@@ -95,6 +95,26 @@ async def sweep(db: AsyncSession, providers, now: datetime | None = None) -> dic
     return {"erased": erased, "released": released}
 
 
+# ── the profile's weight ────────────────────────────────────────────────────
+
+async def profile_weight(db: AsyncSession, user_id: int, source: str, kg: float | None, via: str) -> dict:
+    """The weight of the athlete's Oura or WHOOP profile (what they entered there): written when it differs from the
+    last one of that source, dated the day it is read, WITHOUT a measurement time (neither API gives one: never
+    ranked above a dated weigh-in, athlete_weight and sante_daily read only details.measured_at as one)."""
+    from app.services.health import Daily, store_daily
+
+    if kg is None or not 25 <= kg <= 300:
+        return {}
+    last = (await db.execute(select(HealthMetric.value).where(
+        HealthMetric.user_id == user_id, HealthMetric.source == source, HealthMetric.metric == "weight")
+        .order_by(HealthMetric.date.desc()).limit(1))).scalar()
+    if last is not None and abs(float(last) - kg) < 0.05:
+        return {"unchanged": 1}
+    now = datetime.now(timezone.utc)
+    return await store_daily(db, user_id, [Daily("weight", now.date(), round(kg, 2),
+                                                 {"profile": True, "read_at": now.isoformat(), "via": via})], source)
+
+
 # ── attribution (WHOOP) ─────────────────────────────────────────────────────
 
 def whoop_line() -> dict:
