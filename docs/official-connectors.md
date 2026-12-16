@@ -470,7 +470,7 @@ charte : https://developer.whoop.com/docs/developing/design-guidelines et son PD
 
 1. **Oura** : créer l’application sur https://cloud.ouraring.com/oauth/applications (compte Oura) — nom « PaceForge »,
    éditeur « Hello Stay », site `https://paceforge.fr`, confidentialité `https://paceforge.fr/privacy`, conditions
-   `https://paceforge.fr/terms`, redirection `https://paceforge.fr/connect/oura/callback`, scopes `daily` et
+   `https://paceforge.fr/cgu`, redirection `https://paceforge.fr/connect/oura/callback`, scopes `daily` et
    `personal`, case « I agree to the Oura API Agreement ». Poser `OURA_CLIENT_ID`, `OURA_CLIENT_SECRET`,
    `OURA_WEBHOOK_VERIFICATION_TOKEN` (chaîne aléatoire) dans Coolify, puis `OURA_ENABLED=true` avec le pilote ;
    lancer une fois `python -m app.connectors.oura create-webhooks` (le site doit déjà servir `/webhook/oura`).
