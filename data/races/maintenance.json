@@ -8111,6 +8111,516 @@
       "checked_at": "2026-12-14T21:12:56.202637+00:00",
       "attempted_at": "2026-12-14T21:12:56.202637+00:00",
       "status": "ok"
+    },
+    "utmb/lakes_2026/10KM": {
+      "checked_at": "2026-12-16T14:34:47.275850+00:00",
+      "attempted_at": "2026-12-16T14:34:47.275850+00:00",
+      "status": "excluded"
+    },
+    "utmb/lakes_2026/1STHALF": {
+      "checked_at": "2026-12-16T14:36:50.063670+00:00",
+      "attempted_at": "2026-12-16T14:36:50.063670+00:00",
+      "status": "ok"
+    },
+    "utmb/lakes_2026/1STQTR": {
+      "checked_at": "2026-12-16T14:36:50.669945+00:00",
+      "attempted_at": "2026-12-16T14:36:50.669945+00:00",
+      "status": "excluded"
+    },
+    "utmb/lakes_2026/2NDHALF": {
+      "checked_at": "2026-12-16T14:37:26.297434+00:00",
+      "attempted_at": "2026-12-16T14:37:26.297434+00:00",
+      "status": "ok"
+    },
+    "utmb/lakes_2026/MARA": {
+      "checked_at": "2026-12-16T14:38:10.044945+00:00",
+      "attempted_at": "2026-12-16T14:38:10.044945+00:00",
+      "status": "ok"
+    },
+    "utmb/millefonts_2026/CEX": {
+      "checked_at": "2026-12-16T14:38:10.681372+00:00",
+      "attempted_at": "2026-12-16T14:38:10.681372+00:00",
+      "status": "excluded"
+    },
+    "utmb/millefonts_2026/GTM": {
+      "checked_at": "2026-12-16T14:39:22.301392+00:00",
+      "attempted_at": "2026-12-16T14:39:22.301392+00:00",
+      "status": "ok"
+    },
+    "utmb/millefonts_2026/PTM": {
+      "checked_at": "2026-12-16T14:39:22.906337+00:00",
+      "attempted_at": "2026-12-16T14:39:22.906337+00:00",
+      "status": "excluded"
+    },
+    "utmb/millefonts_2026/TLM": {
+      "checked_at": "2026-12-16T14:39:23.509047+00:00",
+      "attempted_at": "2026-12-16T14:39:23.509047+00:00",
+      "status": "excluded"
+    },
+    "utmb/millefonts_2026/kv": {
+      "checked_at": "2026-12-16T14:39:24.114092+00:00",
+      "attempted_at": "2026-12-16T14:39:24.114092+00:00",
+      "status": "excluded"
+    },
+    "utmb/transjutrail_2026/tran10": {
+      "checked_at": "2026-12-16T14:39:24.745205+00:00",
+      "attempted_at": "2026-12-16T14:39:24.745205+00:00",
+      "status": "excluded"
+    },
+    "utmb/transjutrail_2026/tran110": {
+      "checked_at": "2026-12-16T14:41:27.914790+00:00",
+      "attempted_at": "2026-12-16T14:41:27.914790+00:00",
+      "status": "ok"
+    },
+    "utmb/transjutrail_2026/tran15": {
+      "checked_at": "2026-12-16T14:41:28.521363+00:00",
+      "attempted_at": "2026-12-16T14:41:28.521363+00:00",
+      "status": "excluded"
+    },
+    "utmb/transjutrail_2026/tran25": {
+      "checked_at": "2026-12-16T14:41:29.126496+00:00",
+      "attempted_at": "2026-12-16T14:41:29.126496+00:00",
+      "status": "excluded"
+    },
+    "utmb/transjutrail_2026/tran5": {
+      "checked_at": "2026-12-16T14:41:29.729397+00:00",
+      "attempted_at": "2026-12-16T14:41:29.729397+00:00",
+      "status": "excluded"
+    },
+    "utmb/transjutrail_2026/trans42": {
+      "checked_at": "2026-12-16T14:43:33.907372+00:00",
+      "attempted_at": "2026-12-16T14:43:33.907372+00:00",
+      "status": "ok"
+    },
+    "utmb/transjutrail_2026/trans65": {
+      "checked_at": "2026-12-16T14:45:36.720681+00:00",
+      "attempted_at": "2026-12-16T14:45:36.720681+00:00",
+      "status": "ok"
+    },
+    "utmb/transjutrail_2026/trans82": {
+      "checked_at": "2026-12-16T14:47:39.627242+00:00",
+      "attempted_at": "2026-12-16T14:47:39.627242+00:00",
+      "status": "ok"
+    },
+    "utmb/lachausseedesgeants_2026/10km": {
+      "checked_at": "2026-12-16T14:47:40.274424+00:00",
+      "attempted_at": "2026-12-16T14:47:40.274424+00:00",
+      "status": "excluded"
+    },
+    "utmb/lachausseedesgeants_2026/20km": {
+      "checked_at": "2026-12-16T14:47:40.880529+00:00",
+      "attempted_at": "2026-12-16T14:47:40.880529+00:00",
+      "status": "excluded"
+    },
+    "utmb/lachausseedesgeants_2026/51km": {
+      "checked_at": "2026-12-16T14:49:43.662672+00:00",
+      "attempted_at": "2026-12-16T14:49:43.662672+00:00",
+      "status": "ok"
+    },
+    "utmb/montanaspe_2026/16k": {
+      "checked_at": "2026-12-16T14:49:44.303264+00:00",
+      "attempted_at": "2026-12-16T14:49:44.303264+00:00",
+      "status": "excluded"
+    },
+    "utmb/montanaspe_2026/35k": {
+      "checked_at": "2026-12-16T14:49:44.906062+00:00",
+      "attempted_at": "2026-12-16T14:49:44.906062+00:00",
+      "status": "excluded"
+    },
+    "utmb/montanaspe_2026/60k": {
+      "checked_at": "2026-12-16T14:51:47.286949+00:00",
+      "attempted_at": "2026-12-16T14:51:47.286949+00:00",
+      "status": "ok"
+    },
+    "utmb/montanaspe_2026/Verte": {
+      "checked_at": "2026-12-16T14:51:47.891578+00:00",
+      "attempted_at": "2026-12-16T14:51:47.891578+00:00",
+      "status": "excluded"
+    },
+    "utmb/montanaspe_2026/le100k": {
+      "checked_at": "2026-12-16T14:52:54.607356+00:00",
+      "attempted_at": "2026-12-16T14:52:54.607356+00:00",
+      "status": "ok"
+    },
+    "utmb/mountainultratrail_2026/100k": {
+      "checked_at": "2026-12-16T14:54:00.569513+00:00",
+      "attempted_at": "2026-12-16T14:54:00.569513+00:00",
+      "status": "ok"
+    },
+    "utmb/mountainultratrail_2026/60k": {
+      "checked_at": "2026-12-16T14:56:02.915705+00:00",
+      "attempted_at": "2026-12-16T14:56:02.915705+00:00",
+      "status": "ok"
+    },
+    "utmb/mountainultratrail_2026/chall": {
+      "checked_at": "2026-12-16T14:56:03.517499+00:00",
+      "attempted_at": "2026-12-16T14:56:03.517499+00:00",
+      "status": "excluded"
+    },
+    "utmb/mountainultratrail_2026/kids": {
+      "checked_at": "2026-12-16T14:56:04.121575+00:00",
+      "attempted_at": "2026-12-16T14:56:04.121575+00:00",
+      "status": "excluded"
+    },
+    "utmb/mountainultratrail_2026/lite": {
+      "checked_at": "2026-12-16T14:56:04.723522+00:00",
+      "attempted_at": "2026-12-16T14:56:04.723522+00:00",
+      "status": "excluded"
+    },
+    "utmb/mountainultratrail_2026/marat": {
+      "checked_at": "2026-12-16T14:58:07.333617+00:00",
+      "attempted_at": "2026-12-16T14:58:07.333617+00:00",
+      "status": "ok"
+    },
+    "utmb/mountainultratrail_2026/miler": {
+      "checked_at": "2026-12-16T14:58:42.508368+00:00",
+      "attempted_at": "2026-12-16T14:58:42.508368+00:00",
+      "status": "ok"
+    },
+    "utmb/valleedaure_2026/balcon": {
+      "checked_at": "2026-12-16T14:58:43.142093+00:00",
+      "attempted_at": "2026-12-16T14:58:43.142093+00:00",
+      "status": "excluded"
+    },
+    "utmb/valleedaure_2026/isards": {
+      "checked_at": "2026-12-16T14:58:43.748858+00:00",
+      "attempted_at": "2026-12-16T14:58:43.748858+00:00",
+      "status": "excluded"
+    },
+    "utmb/valleedaure_2026/montagn": {
+      "checked_at": "2026-12-16T15:00:46.469710+00:00",
+      "attempted_at": "2026-12-16T15:00:46.469710+00:00",
+      "status": "ok"
+    },
+    "utmb/valleedaure_2026/pompier": {
+      "checked_at": "2026-12-16T15:00:47.074590+00:00",
+      "attempted_at": "2026-12-16T15:00:47.074590+00:00",
+      "status": "excluded"
+    },
+    "utmb/london2brighton_2026/100KM": {
+      "checked_at": "2026-12-16T15:02:50.503979+00:00",
+      "attempted_at": "2026-12-16T15:02:50.503979+00:00",
+      "status": "ok"
+    },
+    "utmb/london2brighton_2026/1STHALF": {
+      "checked_at": "2026-12-16T15:03:53.466315+00:00",
+      "attempted_at": "2026-12-16T15:03:53.466315+00:00",
+      "status": "ok"
+    },
+    "utmb/london2brighton_2026/1STQTR": {
+      "checked_at": "2026-12-16T15:03:54.070915+00:00",
+      "attempted_at": "2026-12-16T15:03:54.070915+00:00",
+      "status": "excluded"
+    },
+    "utmb/london2brighton_2026/25KM": {
+      "checked_at": "2026-12-16T15:03:54.673149+00:00",
+      "attempted_at": "2026-12-16T15:03:54.673149+00:00",
+      "status": "excluded"
+    },
+    "utmb/london2brighton_2026/2NDQTR": {
+      "checked_at": "2026-12-16T15:03:55.275563+00:00",
+      "attempted_at": "2026-12-16T15:03:55.275563+00:00",
+      "status": "excluded"
+    },
+    "utmb/london2brighton_2026/75KM": {
+      "checked_at": "2026-12-16T15:04:09.870035+00:00",
+      "attempted_at": "2026-12-16T15:04:09.870035+00:00",
+      "status": "ok"
+    },
+    "utmb/london2brighton_2026/MARA": {
+      "checked_at": "2026-12-16T15:05:12.533316+00:00",
+      "attempted_at": "2026-12-16T15:05:12.533316+00:00",
+      "status": "ok"
+    },
+    "utmb/otsotravessa_2026/12k": {
+      "checked_at": "2026-12-16T15:05:13.173352+00:00",
+      "attempted_at": "2026-12-16T15:05:13.173352+00:00",
+      "status": "excluded"
+    },
+    "utmb/otsotravessa_2026/21k": {
+      "checked_at": "2026-12-16T15:05:13.780727+00:00",
+      "attempted_at": "2026-12-16T15:05:13.780727+00:00",
+      "status": "excluded"
+    },
+    "utmb/otsotravessa_2026/42k": {
+      "checked_at": "2026-12-16T15:07:17.155263+00:00",
+      "attempted_at": "2026-12-16T15:07:17.155263+00:00",
+      "status": "ok"
+    },
+    "utmb/otsotravessa_2026/7k": {
+      "checked_at": "2026-12-16T15:07:17.764219+00:00",
+      "attempted_at": "2026-12-16T15:07:17.764219+00:00",
+      "status": "excluded"
+    },
+    "utmb/otsotravessa_2026/84k": {
+      "checked_at": "2026-12-16T15:08:54.390874+00:00",
+      "attempted_at": "2026-12-16T15:08:54.390874+00:00",
+      "status": "ok"
+    },
+    "utmb/otsotravessa_2026/kmv": {
+      "checked_at": "2026-12-16T15:08:55.000515+00:00",
+      "attempted_at": "2026-12-16T15:08:55.000515+00:00",
+      "status": "excluded"
+    },
+    "utmb/transylvania100k_2026/100k": {
+      "checked_at": "2026-12-16T15:10:43.986900+00:00",
+      "attempted_at": "2026-12-16T15:10:43.986900+00:00",
+      "status": "ok"
+    },
+    "utmb/transylvania100k_2026/20k": {
+      "checked_at": "2026-12-16T15:10:44.603330+00:00",
+      "attempted_at": "2026-12-16T15:10:44.603330+00:00",
+      "status": "excluded"
+    },
+    "utmb/transylvania100k_2026/30k": {
+      "checked_at": "2026-12-16T15:10:45.213896+00:00",
+      "attempted_at": "2026-12-16T15:10:45.213896+00:00",
+      "status": "excluded"
+    },
+    "utmb/transylvania100k_2026/50k": {
+      "checked_at": "2026-12-16T15:12:50.307589+00:00",
+      "attempted_at": "2026-12-16T15:12:50.307589+00:00",
+      "status": "ok"
+    },
+    "utmb/transylvania100k_2026/80k": {
+      "checked_at": "2026-12-16T15:13:58.592646+00:00",
+      "attempted_at": "2026-12-16T15:13:58.592646+00:00",
+      "status": "ok"
+    },
+    "utmb/mozart100_2026/119km": {
+      "checked_at": "2026-12-16T15:16:04.036320+00:00",
+      "attempted_at": "2026-12-16T15:16:04.036320+00:00",
+      "status": "ok"
+    },
+    "utmb/mozart100_2026/12km": {
+      "checked_at": "2026-12-16T15:16:04.667840+00:00",
+      "attempted_at": "2026-12-16T15:16:04.667840+00:00",
+      "status": "excluded"
+    },
+    "utmb/mozart100_2026/28km": {
+      "checked_at": "2026-12-16T15:16:05.280249+00:00",
+      "attempted_at": "2026-12-16T15:16:05.280249+00:00",
+      "status": "excluded"
+    },
+    "utmb/mozart100_2026/44km": {
+      "checked_at": "2026-12-16T15:18:10.359678+00:00",
+      "attempted_at": "2026-12-16T15:18:10.359678+00:00",
+      "status": "ok"
+    },
+    "utmb/mozart100_2026/72km": {
+      "checked_at": "2026-12-16T15:20:15.433670+00:00",
+      "attempted_at": "2026-12-16T15:20:15.433670+00:00",
+      "status": "ok"
+    },
+    "utmb/alsace_2026/RDP": {
+      "checked_at": "2026-12-16T15:20:16.072600+00:00",
+      "attempted_at": "2026-12-16T15:20:16.072600+00:00",
+      "status": "excluded"
+    },
+    "utmb/alsace_2026/TDC": {
+      "checked_at": "2026-12-16T15:22:22.546485+00:00",
+      "attempted_at": "2026-12-16T15:22:22.546485+00:00",
+      "status": "ok"
+    },
+    "utmb/alsace_2026/TDE": {
+      "checked_at": "2026-12-16T15:22:23.161101+00:00",
+      "attempted_at": "2026-12-16T15:22:23.161101+00:00",
+      "status": "excluded"
+    },
+    "utmb/alsace_2026/TDP": {
+      "checked_at": "2026-12-16T15:22:23.771429+00:00",
+      "attempted_at": "2026-12-16T15:22:23.771429+00:00",
+      "status": "excluded"
+    },
+    "utmb/alsace_2026/UTDC": {
+      "checked_at": "2026-12-16T15:24:29.892193+00:00",
+      "attempted_at": "2026-12-16T15:24:29.892193+00:00",
+      "status": "ok"
+    },
+    "utmb/alsace_2026/UTDP": {
+      "checked_at": "2026-12-16T15:26:36.862810+00:00",
+      "attempted_at": "2026-12-16T15:26:36.862810+00:00",
+      "status": "ok"
+    },
+    "utmb/barousse_2026/Gouhour": {
+      "checked_at": "2026-12-16T15:26:37.510953+00:00",
+      "attempted_at": "2026-12-16T15:26:37.510953+00:00",
+      "status": "excluded"
+    },
+    "utmb/barousse_2026/cani": {
+      "checked_at": "2026-12-16T15:26:38.122301+00:00",
+      "attempted_at": "2026-12-16T15:26:38.122301+00:00",
+      "status": "excluded"
+    },
+    "utmb/barousse_2026/hardu": {
+      "checked_at": "2026-12-16T15:26:38.826796+00:00",
+      "attempted_at": "2026-12-16T15:26:38.826796+00:00",
+      "status": "excluded"
+    },
+    "utmb/barousse_2026/kv": {
+      "checked_at": "2026-12-16T15:26:39.438932+00:00",
+      "attempted_at": "2026-12-16T15:26:39.438932+00:00",
+      "status": "excluded"
+    },
+    "utmb/barousse_2026/lacqu": {
+      "checked_at": "2026-12-16T15:26:40.055032+00:00",
+      "attempted_at": "2026-12-16T15:26:40.055032+00:00",
+      "status": "excluded"
+    },
+    "utmb/barousse_2026/resist": {
+      "checked_at": "2026-12-16T15:28:43.138672+00:00",
+      "attempted_at": "2026-12-16T15:28:43.138672+00:00",
+      "status": "ok"
+    },
+    "utmb/barousse_2026/robust": {
+      "checked_at": "2026-12-16T15:28:43.753047+00:00",
+      "attempted_at": "2026-12-16T15:28:43.753047+00:00",
+      "status": "excluded"
+    },
+    "utmb/barousse_2026/tourr": {
+      "checked_at": "2026-12-16T15:28:44.369532+00:00",
+      "attempted_at": "2026-12-16T15:28:44.369532+00:00",
+      "status": "excluded"
+    },
+    "utmb/jcchallenge_2026/100KM": {
+      "checked_at": "2026-12-16T15:30:49.876065+00:00",
+      "attempted_at": "2026-12-16T15:30:49.876065+00:00",
+      "status": "ok"
+    },
+    "utmb/jcchallenge_2026/10KM": {
+      "checked_at": "2026-12-16T15:30:50.492031+00:00",
+      "attempted_at": "2026-12-16T15:30:50.492031+00:00",
+      "status": "excluded"
+    },
+    "utmb/jcchallenge_2026/1STHALF": {
+      "checked_at": "2026-12-16T15:32:54.724561+00:00",
+      "attempted_at": "2026-12-16T15:32:54.724561+00:00",
+      "status": "ok"
+    },
+    "utmb/jcchallenge_2026/1STQTR": {
+      "checked_at": "2026-12-16T15:32:55.340969+00:00",
+      "attempted_at": "2026-12-16T15:32:55.340969+00:00",
+      "status": "excluded"
+    },
+    "utmb/jcchallenge_2026/2NDHALF": {
+      "checked_at": "2026-12-16T15:34:08.549999+00:00",
+      "attempted_at": "2026-12-16T15:34:08.549999+00:00",
+      "status": "ok"
+    },
+    "utmb/jcchallenge_2026/2NDQTR": {
+      "checked_at": "2026-12-16T15:34:09.164869+00:00",
+      "attempted_at": "2026-12-16T15:34:09.164869+00:00",
+      "status": "excluded"
+    },
+    "utmb/jcchallenge_2026/75KM": {
+      "checked_at": "2026-12-16T15:34:52.110191+00:00",
+      "attempted_at": "2026-12-16T15:34:52.110191+00:00",
+      "status": "ok"
+    },
+    "utmb/jcchallenge_2026/MARA": {
+      "checked_at": "2026-12-16T15:36:26.114339+00:00",
+      "attempted_at": "2026-12-16T15:36:26.114339+00:00",
+      "status": "ok"
+    },
+    "utmb/rothrock_2026/25k": {
+      "checked_at": "2026-12-16T15:36:26.726347+00:00",
+      "attempted_at": "2026-12-16T15:36:26.726347+00:00",
+      "status": "excluded"
+    },
+    "utmb/rothrock_2026/50k": {
+      "checked_at": "2026-12-16T15:38:31.104054+00:00",
+      "attempted_at": "2026-12-16T15:38:31.104054+00:00",
+      "status": "ok"
+    },
+    "utmb/thp_2026/THP10": {
+      "checked_at": "2026-12-16T15:38:31.739433+00:00",
+      "attempted_at": "2026-12-16T15:38:31.739433+00:00",
+      "status": "excluded"
+    },
+    "utmb/thp_2026/THP120": {
+      "checked_at": "2026-12-16T15:40:37.227319+00:00",
+      "attempted_at": "2026-12-16T15:40:37.227319+00:00",
+      "status": "ok"
+    },
+    "utmb/thp_2026/THP160": {
+      "checked_at": "2026-12-16T15:42:08.002369+00:00",
+      "attempted_at": "2026-12-16T15:42:08.002369+00:00",
+      "status": "ok"
+    },
+    "utmb/thp_2026/THP20": {
+      "checked_at": "2026-12-16T15:42:08.622224+00:00",
+      "attempted_at": "2026-12-16T15:42:08.622224+00:00",
+      "status": "excluded"
+    },
+    "utmb/thp_2026/THP30": {
+      "checked_at": "2026-12-16T15:42:09.237984+00:00",
+      "attempted_at": "2026-12-16T15:42:09.237984+00:00",
+      "status": "excluded"
+    },
+    "utmb/thp_2026/THP40": {
+      "checked_at": "2026-12-16T15:42:09.855935+00:00",
+      "attempted_at": "2026-12-16T15:42:09.855935+00:00",
+      "status": "excluded"
+    },
+    "utmb/thp_2026/THP50": {
+      "checked_at": "2026-12-16T15:44:14.191140+00:00",
+      "attempted_at": "2026-12-16T15:44:14.191140+00:00",
+      "status": "ok"
+    },
+    "utmb/thp_2026/THP65": {
+      "checked_at": "2026-12-16T15:46:18.636412+00:00",
+      "attempted_at": "2026-12-16T15:46:18.636412+00:00",
+      "status": "ok"
+    },
+    "utmb/thp_2026/THP80": {
+      "checked_at": "2026-12-16T15:48:23.560946+00:00",
+      "attempted_at": "2026-12-16T15:48:23.560946+00:00",
+      "status": "ok"
+    },
+    "utmb/thp_2026/thphori": {
+      "checked_at": "2026-12-16T15:48:24.176253+00:00",
+      "attempted_at": "2026-12-16T15:48:24.176253+00:00",
+      "status": "excluded"
+    },
+    "utmb/tnfkorea_2026/100k": {
+      "checked_at": "2026-12-16T15:50:29.001693+00:00",
+      "attempted_at": "2026-12-16T15:50:29.001693+00:00",
+      "status": "ok"
+    },
+    "utmb/tnfkorea_2026/10k": {
+      "checked_at": "2026-12-16T15:50:29.617422+00:00",
+      "attempted_at": "2026-12-16T15:50:29.617422+00:00",
+      "status": "excluded"
+    },
+    "utmb/tnfkorea_2026/22k": {
+      "checked_at": "2026-12-16T15:50:30.231046+00:00",
+      "attempted_at": "2026-12-16T15:50:30.231046+00:00",
+      "status": "excluded"
+    },
+    "utmb/tnfkorea_2026/50k": {
+      "checked_at": "2026-12-16T15:52:34.611261+00:00",
+      "attempted_at": "2026-12-16T15:52:34.611261+00:00",
+      "status": "ok"
+    },
+    "utmb/ultratrailgeants_2026/MTO": {
+      "misses": 1,
+      "attempted_at": "2026-12-16T15:52:43.270979+00:00",
+      "status": "failed"
+    },
+    "utmb/ultratrailgeants_2026/SG": {
+      "checked_at": "2026-12-16T15:54:47.505446+00:00",
+      "attempted_at": "2026-12-16T15:54:47.505446+00:00",
+      "status": "ok"
+    },
+    "utmb/ultratrailgeants_2026/TC": {
+      "checked_at": "2026-12-16T15:54:48.116774+00:00",
+      "attempted_at": "2026-12-16T15:54:48.116774+00:00",
+      "status": "excluded"
+    },
+    "utmb/ultratrailgeants_2026/TP": {
+      "misses": 1,
+      "attempted_at": "2026-12-16T15:54:56.827288+00:00",
+      "status": "failed"
     }
   }
 }
