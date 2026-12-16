@@ -402,6 +402,15 @@ Code : `app/connectors/oura.py`, `app/connectors/whoop.py`, `app/services/wearab
 attribution WHOOP, poids du profil), routes dans `app/routers/official_connectors.py`, tâches dans
 `app/tasks/official_connectors.py`, tests `tests/test_official_connectors_oura_whoop.py`.
 
+### Dans l’app iPhone (16 déc. 2026)
+
+Réglages de l’app : une ligne Oura et une ligne WHOOP (nom en texte, glyphe neutre, jamais leur logo), présentes
+seulement quand le serveur les envoie (`/mobile/connections` ne les nomme pas tant que le connecteur est éteint, et les
+dit `closed` hors du pilote). « Connecter » ouvre la feuille de connexion du système (ticket à usage unique,
+`/mobile/oauth/{oura,whoop}`, consentement santé d’abord, puis `/connect/{provider}?next=app`, retour sur
+`paceforge://devices`). « Synchroniser » met leur relecture en file ; « Déconnecter » efface leurs données, comme sur
+le site. Le lien « Connecter » de Réglages (site) ouvre l’écran de l’app. Une app plus ancienne ignore ces clés.
+
 ### Ce qui est lu, et comment c’est écrit
 
 Les deux sont des sources de santé (`HEALTH_PROVIDERS`) : le consentement aux données de santé est demandé avant la

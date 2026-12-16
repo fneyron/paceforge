@@ -614,7 +614,8 @@ function Companion() {
    * the Garmin password, is closed (4 Dec. 2026), and nothing opens while the server does not offer the official one. */
   function connectProvider(provider: Provider) {
     if (lock.current) return;
-    if (provider === 'garmin' && !connections?.official.includes('garmin')) return;
+    // Garmin, Oura and WHOOP: only while the server offers their official connection to this account
+    if (['garmin', 'oura', 'whoop'].includes(provider) && !connections?.official.includes(provider)) return;
     refreshConnections({ provider, kind: 'link' });
   }
   /** The sheet shares no cookie with the app's WebView: a one-time ticket signs it in (server), and it lives only
@@ -878,6 +879,9 @@ function Companion() {
               openProvider(path === '/coros/connect' ? 'coros' : 'strava');
               return false;
             }
+            // Réglages' « Connecter Oura » or « Connecter WHOOP »: the app's screen, its sheet signs in.
+            const official = /^\/connect\/(oura|whoop)$/.exec(path);
+            if (official) { openProvider(official[1] as Provider); return false; }
             return true;
           }
           const saveOffline = /^paceforge:\/\/offline\/save\/(\d+)$/.exec(request.url);

@@ -49,11 +49,32 @@ test('the official and closed connections are read from the server, none from an
   const url = ORIGIN + '/mobile/connections', nonce = 'a'.repeat(64);
   const payload = { type: 'connections', nonce, user_id: 2, name: 'Florent',
     providers: { coros: 'connected', garmin: 'disconnected', strava: 'connected' } };
-  assert.deepEqual(readConnections(payload, url, nonce)?.closed, []);
+  assert.deepEqual(readConnections(payload, url, nonce)?.closed, ['oura', 'whoop']);  // not sent: closed
   assert.deepEqual(readConnections(payload, url, nonce)?.official, []);
   const closed = readConnections({ ...payload, closed: { garmin: true, other: true }, official: { coros: true, garmin: 'yes' },
     details: { garmin: { last_sync: null, notice: 'L’ancienne connexion Garmin est fermée.' } } }, url, nonce)!;
-  assert.deepEqual(closed.closed, ['garmin']);
+  assert.deepEqual(closed.closed, ['garmin', 'oura', 'whoop']);
   assert.deepEqual(closed.official, ['coros']);
   assert.equal(closed.details.garmin.notice, 'L’ancienne connexion Garmin est fermée.');
+});
+
+test('Oura and WHOOP: shown only when the server sends them, closed when it does not or closes them', () => {
+  const url = ORIGIN + '/mobile/connections', nonce = 'a'.repeat(64);
+  const base = { type: 'connections', nonce, user_id: 2, name: 'Florent',
+    providers: { coros: 'connected', garmin: 'disconnected', strava: 'connected' } };
+  const older = readConnections(base, url, nonce)!;  // an older server, or both off
+  assert.deepEqual([...older.closed].sort(), ['oura', 'whoop']);
+  assert.equal(older.providers.oura, 'disconnected');
+  const on = readConnections({ ...base, providers: { ...base.providers, oura: 'connected', whoop: 'disconnected' },
+    official: { oura: true, whoop: true }, details: { oura: { last_sync: null, notice: 'Déconnecter supprime tes données Oura de PaceForge.' } } }, url, nonce)!;
+  assert.deepEqual(on.closed, []);
+  assert.equal(on.providers.oura, 'connected');
+  assert.deepEqual(on.official, ['oura', 'whoop']);
+  assert.equal(on.details.oura.notice, 'Déconnecter supprime tes données Oura de PaceForge.');
+  assert.equal(readConnections({ ...base, providers: { ...base.providers, oura: 'yes' } }, url, nonce), null);
+  assert.deepEqual(readConnections({ ...base, providers: { ...base.providers, whoop: 'disconnected' }, closed: { whoop: true } }, url, nonce)!.closed.sort(), ['oura', 'whoop']);
+  assert.equal(providerNames.whoop, 'WHOOP');
+  assert.equal(signInResult('paceforge://devices?connection=oura&result=ok', 'oura'), 'Oura connecté. Tes données arrivent.');
+  const link = ORIGIN + '/mobile/oauth/whoop#ticket';
+  assert.equal(readActionReply({ link }, { provider: 'whoop', kind: 'link' }).link, link);
 });
