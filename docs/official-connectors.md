@@ -1,4 +1,4 @@
-# Connecteurs officiels COROS, Garmin, Wahoo et Polar
+# Connecteurs officiels COROS, Garmin, Wahoo, Polar, Oura et WHOOP
 
 Statut au 20 novembre 2026 : **code prêt, désactivé**. Les demandes d’accès sont envoyées : COROS Partner API
 (courriel à api@coros.com, 15 nov. ; formulaire « COROS API Application » envoyé le 1er déc. au nom de Hello Stay, le propriétaire ayant accepté le « COROS API Agreement » ; COROS relit sa file une fois par mois et n’écrit qu’aux dossiers retenus. Contrat : **fait le 2 déc.**, pour les deux chemins COROS, la suppression des données COROS à la déconnexion (et un balayage horaire), « Données fournies par COROS » là où elles paraissent, la mention « pour la forme et la performance uniquement », l’avis avant l’accès et la page d’aide `/aide/coros` ; **reste au propriétaire** le programme de sécurité écrit, la notification d’un incident sous 24 h à privacy@ et security@coros.com, et le reste listé dans « Contrat COROS du 1er déc. 2026 ») ; Garmin Connect Developer Program, accès Business « Starter » (formulaire
@@ -16,7 +16,7 @@ appel sortant, aucune ligne dans la politique de confidentialité.
 
 Un connecteur est **actif** seulement si son drapeau est à `true` **et** son client id et son secret sont posés
 (`settings.coros_partner_ready`, `settings.garmin_connect_ready`, `settings.wahoo_cloud_ready`,
-`settings.polar_accesslink_ready`). Le jeton du webhook Wahoo et la clé du webhook Polar n’activent rien : sans eux,
+`settings.polar_accesslink_ready`, `settings.oura_ready`, `settings.whoop_ready`). Le jeton du webhook Wahoo et la clé du webhook Polar n’activent rien : sans eux,
 les pushes sont refusés (401) et seule la lecture périodique apporte les séances.
 
 ## Contrat COROS du 1er déc. 2026
@@ -388,6 +388,123 @@ plateforme serait une entrée de plus dans `TARGETS`).
 - **Tiers** : montrer les sorties à la personne qui suit le plan est attribué ; confirmer avec Garmin que cette
   fonction est permise par le contrat.
 
+## Oura et WHOOP (16 déc. 2026)
+
+Décision du propriétaire, 16 déc. 2026 : « avoir toutes les données au même endroit, notamment de santé … rallier
+les différents constructeurs » ; il porte une bague Oura et achète une WHOOP ; Oura n’écrit pas la VFC dans Apple
+Santé, seul un lien direct l’apporte. « Passe direct à l’implémentation et aux demandes nécessaires. »
+
+**État : code prêt, désactivé** (`OURA_ENABLED`, `WHOOP_ENABLED` à `false`). Aucune application n’est encore créée
+chez Oura ni chez WHOOP : c’est au propriétaire (valeurs ci-dessous). La liste pilote
+(`OFFICIAL_CONNECTORS_PILOT_USERS`) s’applique.
+
+Code : `app/connectors/oura.py`, `app/connectors/whoop.py`, `app/services/wearable_data.py` (suppression, balayage,
+attribution WHOOP, poids du profil), routes dans `app/routers/official_connectors.py`, tâches dans
+`app/tasks/official_connectors.py`, tests `tests/test_official_connectors_oura_whoop.py`.
+
+### Ce qui est lu, et comment c’est écrit
+
+Les deux sont des sources de santé (`HEALTH_PROVIDERS`) : le consentement aux données de santé est demandé avant la
+connexion, comme pour Garmin ; le retirer, ou supprimer le compte, déconnecte et efface. Aucune activité n’est lue.
+Une nuit par jour et par source, comme aujourd’hui : aucune fusion entre appareils (« Source santé » choisit ;
+défaut COROS, Garmin, Oura, WHOOP, puis Apple Santé).
+
+| | Oura (source « Oura ») | WHOOP (source « WHOOP ») |
+|---|---|---|
+| Nuit | `long_sleep` (la plus longue si deux), nommée par son jour de réveil : fenêtre locale, minutes endormi (`total_sleep_duration`), phases (`deep/light/rem_sleep_duration`, `awake_time`), `time_in_bed` comme durée au lit | Le sommeil `nap: false` : fenêtre locale (`start`/`end` + `timezone_offset`), minutes endormi = léger + profond (« slow wave ») + paradoxal, phases ; seulement s’il est `SCORED` |
+| Hypnogramme | `sleep_phase_5_min` → intervalles (HealthSample) | aucun (WHOOP n’en donne pas) |
+| VFC | **PaceForge** : exp(moyenne ln) des échantillons `hrv` (RMSSD supposé) dans les phases endormies, 12 au moins (`HRV_METHOD`, `statistic: rmssd`) ; jamais `average_hrv` d’Oura | **WHOOP** : `hrv_rmssd_milli` de la récupération liée au sommeil (`WHOOP_HRV_METHOD`, `statistic: rmssd`) — une valeur, sa propre série et ses propres repères, jamais mêlée à celles calculées par PaceForge |
+| FC de nuit | Moyenne des échantillons `heart_rate` dans les phases endormies (« points »), min et max | **Non écrite** : WHOOP n’en donne pas pour le sommeil (la FC de repos de sa récupération est une autre mesure) |
+| Respiration | `average_breath` (méthode `oura_sleep_average`) | `respiratory_rate` (méthode `whoop_sleep`) |
+| Siestes | `sleep`, `late_nap`, par jour de fin | `nap: true`, par jour de fin |
+| Poids | Poids du profil (`personal_info.weight`), écrit quand il change, **sans heure de mesure** (l’API n’en donne pas : jamais classé devant une pesée datée) ; la taille n’est pas lue | `weight_kilogram` de `/v2/user/measurement/body`, idem |
+| Jamais lus | readiness, score de sommeil, contributeurs, température, SpO2, entraînements | recovery score, strain, performance/efficacité de sommeil, SpO2, température, cycles, entraînements |
+
+Arrivée : webhook (Oura ≈ 30 s après la synchro de l’app ; WHOOP dès le calcul), puis relecture des jours touchés ;
+relecture de rattrapage toutes les 12 h (tour horaire) ; 30 nuits lues juste après la connexion.
+
+### Limites connues
+
+- Oura : 10 utilisateurs tant que l’application n’est pas approuvée par Oura (« API Applications are limited to 10
+  users before requiring approval from Oura »). Limites de requêtes non chiffrées (429 + `Retry-After`). Historique
+  disponible non documenté.
+- WHOOP : palier Sandbox de 10 membres ; Build 100, Growth 1 000, Scale 5 000, Production illimité ; un palier à la
+  fois, en ayant connecté au moins la moitié du palier en cours (5 pour demander Build). 100 requêtes/min et
+  10 000/jour par défaut. Historique non documenté.
+- Les intervalles du sommeil Oura sont posés en partant de `bedtime_start` (supposé) ; les échantillons `hrv` sont
+  supposés être des RMSSD en ms (la spécification dit « heart rate variability samples » ; le livre blanc d’Oura
+  définit sa VFC comme RMSSD).
+
+### Conditions qui nous lient
+
+**Oura — « Oura API and MCP Agreement », en vigueur au 8 juin 2026**
+(https://cloud.ouraring.com/legal/api-agreement ; charte API : https://static.ouraring.com/pdfs/Oura_BrandGuidelines_v1.pdf)
+
+| Clause | Ce qu’elle demande | Ce que fait le code |
+|---|---|---|
+| §4(d) | Ne pas utiliser l’API Oura pour fournir des données en entrée à un modèle ou une plateforme d’IA (« prompt, or otherwise provide input ») | Aucune donnée Oura vers l’ajustement du plan par une IA, quels que soient `PLAN_AI_HEALTH_DATA` et `PLAN_AI_GARMIN_DATA` (`plan_ai.garmin_of` : Santé lisant Oura ⇒ aucune valeur de santé envoyée) ; la politique le dit |
+| §4(a)(iii)(iv), §6(g) | Aucun entraînement, embeddings, jeux d’évaluation | Rien de tel |
+| §3(m), §4(c) | Pas de conservation au-delà du strict nécessaire ; minimisation | Scopes `daily personal` seulement ; données effacées avec le lien ; liens « à reconnecter » sans réception depuis 30 j lâchés et effacés (`wearable_data.sweep`) |
+| §5(a), §5(c) | Consentement éclairé, dire comment le retirer ; politique de confidentialité claire | Consentement santé avant la connexion (son texte dit comment le retirer) ; paragraphe Oura et ligne de conservation dans `/privacy` tant que le connecteur est actif |
+| §5(f) | Opt-out : arrêt immédiat ; suppression sous 72 h ; suppression à la résiliation | « Déconnecter », retrait du consentement, suppression du compte : effacement immédiat (et balayage horaire des restes) |
+| §5(j) | Personne d’autre ne voit les données sans consentement exprès | Seul partage : « Montrer aussi mon cardio et ma récupération à <Prénom> », interrupteur de l’athlète, éteint par défaut |
+| §4(f), §7(c), §6(e) | Pas de suggestion d’aval d’Oura, pas d’annonce publique sans accord ; marque selon la charte, jamais dans le nom ou l’icône | Nom « Oura » en texte, aucun logo ; la charte API ne demande aucune mention d’attribution |
+| §9(b) | Incident notifié à Oura sous 24 h | Au propriétaire (procédure) |
+
+**WHOOP — « WHOOP API Terms of Use », en vigueur au 6 oct. 2026** (https://developer.whoop.com/api-terms-of-use ;
+charte : https://developer.whoop.com/docs/developing/design-guidelines et son PDF)
+
+| Clause | Ce qu’elle demande | Ce que fait le code |
+|---|---|---|
+| §4 « Prohibitions on WHOOP Data » | Pas de LLM/IA créé, testé, entraîné ou amélioré avec les données | Lecture stricte : aucune donnée WHOOP vers l’IA du plan, quels que soient les interrupteurs |
+| §4 | Ne pas exposer les données à d’autres utilisateurs sans opt-in explicite | Même interrupteur de partage que ci-dessus |
+| §4 | Pas de copies permanentes ni de bases | Effacement avec le lien et au retrait du consentement ; **à arbitrer** : nous gardons les nuits tant que le lien existe (voir « Décision ouverte ») |
+| §4 | Ne pas travestir la source | Source « WHOOP » sur chaque ligne ; « Données fournies par WHOOP » sur Santé |
+| Charte, « Attribution » | « Ensure that any data from WHOOP communicates it as such » (« Data by », « Imported from », « Powered by ») ; ne pas renommer leurs métriques propriétaires | Ligne « Données fournies par WHOOP » sous le titre de Santé tant que ses nuits y sont lues ; aucun score WHOOP lu ni affiché |
+| §5 « WHOOP Brand », « Publicity » | Pas de marque sans accord écrit ; pas de partenariat suggéré ; pas d’annonce | Texte seul, aucun logo |
+| §3 « API Prohibitions » | Pas de dispositif médical, pas de conseil médical | Santé reste un suivi sportif, sans diagnostic |
+| §2 « Application Security » | Chiffrement en transit et au repos ; incident sous 48 h à security-notifications@whoop.com | Jetons chiffrés (Fernet), HTTPS ; incident : au propriétaire |
+| §2 « End User Authorization… » | Autorisation expresse ; accès aux données ; contact support | OAuth + consentement santé ; export des données ; contact de PaceForge |
+
+### Ce qui reste à faire pour la production (au propriétaire)
+
+1. **Oura** : créer l’application sur https://cloud.ouraring.com/oauth/applications (compte Oura) — nom « PaceForge »,
+   éditeur « Hello Stay », site `https://paceforge.fr`, confidentialité `https://paceforge.fr/privacy`, conditions
+   `https://paceforge.fr/terms`, redirection `https://paceforge.fr/connect/oura/callback`, scopes `daily` et
+   `personal`, case « I agree to the Oura API Agreement ». Poser `OURA_CLIENT_ID`, `OURA_CLIENT_SECRET`,
+   `OURA_WEBHOOK_VERIFICATION_TOKEN` (chaîne aléatoire) dans Coolify, puis `OURA_ENABLED=true` avec le pilote ;
+   lancer une fois `python -m app.connectors.oura create-webhooks` (le site doit déjà servir `/webhook/oura`).
+   Au-delà de 10 personnes : demander l’approbation à Oura (procédure non publiée ; api-support@ouraring.com).
+2. **WHOOP** : https://developer-dashboard.whoop.com (compte WHOOP membre, créer une équipe) — nom « PaceForge »,
+   e-mail de contact, confidentialité `https://paceforge.fr/privacy`, redirection
+   `https://paceforge.fr/connect/whoop/callback`, scopes `offline`, `read:sleep`, `read:recovery`,
+   `read:body_measurement`, `read:profile`, webhook `https://paceforge.fr/webhook/whoop` (modèle v2). Poser
+   `WHOOP_CLIENT_ID`, `WHOOP_CLIENT_SECRET`, puis `WHOOP_ENABLED=true`. Au-delà de 10 : « Open Request › Request higher
+   limits » après 5 membres connectés, avec des captures ; jamais relancer un employé WHOOP hors du tableau de bord.
+3. Premier essai sur les comptes du propriétaire : vérifier les points « supposés » (ci-dessous) sur une vraie nuit.
+
+### Vérifié, supposé
+
+| Élément | Statut | Source |
+|---|---|---|
+| Oura : URLs OAuth, PKCE S256 recommandé, refresh à usage unique, révocation `oauth/revoke?access_token=` | Vérifié (méthode HTTP de la révocation supposée GET) | https://cloud.ouraring.com/docs/authentication |
+| Oura : champs de `/v2/usercollection/sleep`, types `long_sleep`/`sleep`/`late_nap`/`rest`/`deleted`, `personal_info.id`, pagination `next_token`, `User-Agent` obligatoire, plafond de 10 | Vérifié | Spécification OpenAPI 1.43 (https://cloud.ouraring.com/v2/static/json/openapi-1.43.json) |
+| Oura : webhooks (abonnements par client, vérification GET, en-têtes `x-oura-signature`/`x-oura-timestamp`, HMAC-SHA256 hex majuscules du timestamp + corps, 10 relances, renouvellement) | Vérifié ; corps signé (brut ou JSON compact, les deux acceptés), unité du timestamp, durée de vie d’un abonnement : supposés | Même spécification |
+| Oura : échantillons `hrv` = RMSSD ms ; phases 5 min depuis `bedtime_start` ; poids en kg ; `user_id` du webhook = `personal_info.id` | Supposé | — |
+| WHOOP : URLs OAuth, `offline` pour le refresh, rotation des deux jetons, `DELETE /v2/user/access` | Vérifié | https://developer.whoop.com/docs/developing/oauth, spécification OpenAPI |
+| WHOOP : champs Sleep / Recovery / Body, pagination `nextToken`, `limit ≤ 25` | Vérifié | https://api.prod.whoop.com/developer/doc/openapi.json |
+| WHOOP : webhooks v2, signature base64 HMAC-SHA256 (timestamp ms + corps brut), 5 relances en ~1 h, doublons possibles | Vérifié | https://developer.whoop.com/docs/developing/webhooks |
+| WHOOP : unité de `respiratory_rate` (respirations/min) ; un `state` de 32 caractères accepté (la doc dit « eight characters long » pour un état généré soi-même) | Supposé | — |
+| Formulaires d’enregistrement (champs exacts) | Partiellement vérifié (WHOOP : nom, contacts, confidentialité, redirections, webhooks, scopes) ; Oura : d’après un guide tiers (openwearables.io) | — |
+
+### Décision ouverte (au propriétaire)
+
+- WHOOP §4 interdit les « permanent copies of WHOOP Data ». Nous gardons les nuits WHOOP tant que le lien existe
+  (comme pour les autres montres) et les effaçons à la déconnexion. Si cette lecture ne convient pas, il faut une
+  durée de conservation courte (par ex. 90 jours glissants), qui priverait Santé de repères longs pour WHOOP.
+- FC de nuit WHOOP : non écrite. La FC de repos de la récupération pourrait devenir une série à part (jamais mêlée à
+  la moyenne de nuit des autres) : au propriétaire de dire s’il la veut.
+
 ## Architecture
 
 | Élément | Rôle |
@@ -442,6 +559,15 @@ relié à un seul compte PaceForge (sinon refus explicite).
 | `POLAR_ACCESSLINK_TOKEN_URL` | `https://polarremote.com/v2/oauth2/token` | Jetons (Basic client id:secret). |
 | `POLAR_ACCESSLINK_API_BASE_URL` | `https://www.polaraccesslink.com` | API v3. |
 | `POLAR_ACCESSLINK_URLS` | vide | JSON : clés `authorize`, `token`, `users`, `exercises`, `webhooks`. |
+| `OURA_ENABLED` | `false` | Interrupteur Oura. |
+| `OURA_CLIENT_ID` / `OURA_CLIENT_SECRET` | vide | Fournis par Oura ; le secret signe aussi ses pushes. |
+| `OURA_WEBHOOK_VERIFICATION_TOKEN` | vide | Chaîne aléatoire donnée à Oura avec ses abonnements (`python -m app.connectors.oura create-webhooks`) ; vide : vérification refusée, pas de renouvellement. |
+| `OURA_AUTHORIZE_URL` / `OURA_TOKEN_URL` / `OURA_API_BASE_URL` | `https://cloud.ouraring.com/oauth/authorize`, `https://api.ouraring.com/oauth/token`, `https://api.ouraring.com` | Hôtes Oura. |
+| `OURA_URLS` | vide | JSON : clés `authorize`, `token`, `personal_info`, `sleep`, `subscriptions`, `revoke`. |
+| `WHOOP_ENABLED` | `false` | Interrupteur WHOOP. |
+| `WHOOP_CLIENT_ID` / `WHOOP_CLIENT_SECRET` | vide | Fournis par WHOOP ; le secret signe aussi ses pushes. |
+| `WHOOP_AUTHORIZE_URL` / `WHOOP_TOKEN_URL` / `WHOOP_API_BASE_URL` | `https://api.prod.whoop.com/oauth/oauth2/auth`, `…/oauth/oauth2/token`, `https://api.prod.whoop.com/developer` | Hôtes WHOOP. |
+| `WHOOP_URLS` | vide | JSON : clés `authorize`, `token`, `profile`, `sleep`, `recovery`, `body`, `access`. |
 | `OFFICIAL_CONNECTORS_PILOT_USERS` | vide | Ids ou e-mails de comptes PaceForge (séparés par des virgules ; un e-mail est lu en base au démarrage du site) : eux seuls voient et lancent les connexions officielles. Vide : tout le monde. |
 
 Toutes sont dans `docker-compose.prod.yml` et `.env.example`.
@@ -459,6 +585,10 @@ Toutes sont dans `docker-compose.prod.yml` et `.env.example`.
 | Wahoo | Webhook (`workout_summary`), avec son jeton | `https://paceforge.fr/webhook/wahoo` |
 | Polar | Redirection OAuth | `https://paceforge.fr/connect/polar/callback` |
 | Polar | Webhook du client (`EXERCISE`), créé par la commande ci-dessous | `https://paceforge.fr/webhook/polar` |
+| Oura (à déclarer) | Redirection OAuth | `https://paceforge.fr/connect/oura/callback` |
+| Oura (à déclarer) | Webhook (abonnements `sleep` × create/update/delete, créés par `python -m app.connectors.oura create-webhooks`) | `https://paceforge.fr/webhook/oura` |
+| WHOOP (à déclarer) | Redirection OAuth | `https://paceforge.fr/connect/whoop/callback` |
+| WHOOP (à déclarer) | Webhook (modèle v2) | `https://paceforge.fr/webhook/whoop` |
 
 Types Garmin à activer dans le portail (« API Configuration », livraison **Push**) :
 `https://paceforge.fr/webhook/garmin/activities`, `…/activityDetails`, `…/manuallyUpdatedActivities`,
