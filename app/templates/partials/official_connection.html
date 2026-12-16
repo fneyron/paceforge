@@ -9,11 +9,8 @@
 {% set icon = {'wahoo': 'bike', 'oura': 'moon', 'whoop': 'pulse'}.get(oc.provider, 'watch') %}
 {#- the providers whose data goes with the link (connectors.ERASED_WITH_LINK: services/coros_data, wearable_data) -#}
 {% set erased = oc.provider in ('coros', 'oura', 'whoop') %}
-{% if oc.provider in ('wahoo', 'polar', 'oura', 'whoop') and not oc.connected and not oc.legacy and not oc.ok and not oc.error %}
-{#- Wahoo, Polar, Oura, WHOOP: no notice to read first, one thing to do — « Connecter » on the row itself, one tap
-    (Oura and WHOOP: the consent to health data comes first when it is not given, as for Garmin) -#}
-<div id="official-{{ oc.provider }}" class="pf-srow scroll-mt-20">{{ ic(icon) }}<span class="pf-srow-label">{{ app_name }}</span><a href="/connect/{{ oc.provider }}" class="pf-btn pf-btn-primary pf-srow-connect" aria-label="Connecter {{ oc.name }}">Connecter</a></div>
-{% else %}
+{#- every row alike, connected or not (owner, 16 Dec. 2026: « pareil partout »): its state and › on the row,
+    « Connecter » inside -#}
 <details id="official-{{ oc.provider }}" class="pf-srow-d scroll-mt-20"{% if oc.ok or oc.error %} open{% endif %}>
     <summary class="pf-srow">{{ ic(icon) }}<span class="pf-srow-label">{{ app_name }}</span>{{ state(oc, oc.error) }}{{ chev() }}</summary>
     <div class="pf-srow-body">
@@ -48,4 +45,3 @@
     {% endif %}
     </div>
 </details>
-{% endif %}

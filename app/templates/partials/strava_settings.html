@@ -2,10 +2,7 @@
     only typed in the setup wizard, when connecting needs them. Open when a connect or disconnect came back. -#}
 {% from "partials/_settings_ui.html" import ic, chev, state %}
 {% set s_ok = strava_ok is defined and strava_ok %}{% set s_err = strava_error is defined and strava_error %}
-{% if not strava.connected and not strava.bad_keys and not s_ok and not s_err %}
-{#- nothing to read first and one thing to do: « Connecter » on the row itself, one tap -#}
-<div id="strava" class="pf-srow scroll-mt-20">{{ ic('activity') }}<span class="pf-srow-label">Strava</span><a href="/auth/strava?next=settings" class="pf-btn pf-btn-primary pf-srow-connect" aria-label="Connecter Strava">Connecter</a></div>
-{% else %}
+{#- every row alike, connected or not (owner, 16 Dec. 2026: « pareil partout »): « Connecter » inside -#}
 <details id="strava" class="pf-srow-d scroll-mt-20"{% if s_ok or s_err %} open{% endif %}>
     <summary class="pf-srow">{{ ic('activity') }}<span class="pf-srow-label">Strava</span>{{ state(strava, s_err) }}{{ chev() }}</summary>
     <div class="pf-srow-body">
@@ -37,4 +34,3 @@
     {% endif %}
     </div>
 </details>
-{% endif %}

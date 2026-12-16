@@ -474,14 +474,14 @@ async def test_the_health_source_shows_with_two_sources_and_a_form_without_it_ke
     assert test_user.health_source is None
 
 
-async def test_strava_not_linked_is_one_tap(as_user: AsyncClient, db_session, test_user: User):
-    """Nothing to read before connecting Strava: « Connecter » on the closed row itself, no detail to open."""
+async def test_strava_not_linked_is_a_row_like_the_others(as_user: AsyncClient, db_session, test_user: User):
+    """Every row alike, connected or not (owner, 16 Dec. 2026): « Non connecté › », « Connecter Strava » inside."""
     test_user.strava_access_token = None
     test_user.strava_refresh_token = None
     await db_session.flush()
     page = (await as_user.get("/settings")).text
-    row = page.split('id="strava"')[1].split("</div>")[0]
-    assert 'href="/auth/strava?next=settings"' in row and 'aria-label="Connecter Strava">Connecter</a>' in row
-    assert '<details id="strava"' not in page
+    block = page.split('<details id="strava"')[1].split("</details>")[0]
+    assert "Non connecté" in block.split("</summary>")[0]
+    assert 'href="/auth/strava?next=settings" class="pf-btn pf-btn-primary pf-btn-sm">Connecter Strava</a>' in block
     # the profile's « Enregistrer »: rendered visible (no JavaScript), hidden by the page's script until a change
     assert 'data-profile-save>Enregistrer</button>' in page and "save.hidden = true" in page
