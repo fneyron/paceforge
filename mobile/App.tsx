@@ -57,7 +57,8 @@ function Companion() {
   const [detail, setDetail] = useState<DeviceDetail>(null);
   const [pagePath, setPagePath] = useState('');
   const detailRef = useRef<DeviceDetail>(null);
-  const listWanted = useRef(false);  // « Détails › » of a notice: the connections' list, where its cause is said
+  const listWanted = useRef(false);
+  const connectAfterCheck = useRef<Provider | null>(null);  // a web connect link, its state not read yet  // « Détails › » of a notice: the connections' list, where its cause is said
   detailRef.current = detail;
   const [connections, setConnections] = useState<Connections | null>(null);
   const [needsReconnect, setNeedsReconnect] = useState(false);
@@ -560,6 +561,12 @@ function Companion() {
           // Apple Santé to confirm (a refused token, another account): the list says it first, with its way out
           !needsReconnect && !(pair && reply.snapshot.user_id !== pair.user_id)) openSettings();
         listWanted.current = false;
+        const wanted = connectAfterCheck.current;
+        connectAfterCheck.current = null;
+        if (wanted && !reply.task.action && !replaced) {
+          const state = reply.snapshot.providers[wanted];
+          if (state === 'disconnected' || state === 'reconnect') connectProvider(wanted, reply.snapshot);
+        }
         return;
       }
       if (reply.kind === 'pair') {
@@ -623,7 +630,9 @@ function Companion() {
    * sign-in sheet at once when it is not linked (as its row in the app's former list did). */
   function connectFromWeb(provider: Provider) {
     openProvider(provider);
-    const state = connections?.providers[provider];
+    // a page reached by a web link before Réglages' own check: its state is read first, then the sheet opens
+    if (!connections) { connectAfterCheck.current = provider; refreshConnections(); return; }
+    const state = connections.providers[provider];
     if (state === 'disconnected' || state === 'reconnect') connectProvider(provider);
   }
   /** A screen of Réglages (a connection, Apple Santé), opened from the site's /settings or a connect link. */
@@ -636,10 +645,10 @@ function Companion() {
   function selectDetail(next: DeviceDetail) { if (next === null) openTab('devices'); else setDetail(next); }
   /** A sign-in sheet over the app. Garmin only through its official connection: its former login, which asked for
    * the Garmin password, is closed (4 Dec. 2026), and nothing opens while the server does not offer the official one. */
-  function connectProvider(provider: Provider) {
+  function connectProvider(provider: Provider, known: Connections | null = connections) {
     if (lock.current) return;
     // Garmin, Oura and WHOOP: only while the server offers their official connection to this account
-    if (['garmin', 'oura', 'whoop'].includes(provider) && !connections?.official.includes(provider)) return;
+    if (['garmin', 'oura', 'whoop'].includes(provider) && !known?.official.includes(provider)) return;
     refreshConnections({ provider, kind: 'link' });
   }
   /** The sheet shares no cookie with the app's WebView: a one-time ticket signs it in (server), and it lives only
