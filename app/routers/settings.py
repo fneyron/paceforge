@@ -115,7 +115,7 @@ SOURCES_DAYS = 60  # a source that wrote a health value within this many days st
 
 async def _health_sources(db: AsyncSession, user_id: int, flags: dict) -> list[str]:
     """The health sources « Source santé » chooses between (health_sources.WATCH_PRIORITY): those linked now (COROS,
-    the official Garmin link, a phone) and those that wrote a value in the last SOURCES_DAYS days (a closed link's
+    the official Garmin, Oura and WHOOP links, a phone) and those that wrote a value in the last SOURCES_DAYS days (a closed link's
     data still competes). One DISTINCT over the account's recent rows (ix_health_metrics_user_metric_date)."""
     from datetime import timedelta
 
@@ -125,8 +125,9 @@ async def _health_sources(db: AsyncSession, user_id: int, flags: dict) -> list[s
     found = set()
     if (flags.get("coros") or {}).get("connected"):
         found.add("COROS")
-    if any(o.get("provider") == "garmin" and o.get("connected") for o in flags.get("official") or []):
-        found.add("Garmin")
+    linked = {o.get("provider") for o in flags.get("official") or [] if o.get("connected")}
+    found.update(name for provider, name in (("garmin", "Garmin"), ("oura", "Oura"), ("whoop", "WHOOP"))
+                 if provider in linked)
     if flags.get("phones_linked"):
         found.add("Apple Santé")
     since = datetime.now(timezone.utc).date() - timedelta(days=SOURCES_DAYS)
@@ -245,7 +246,9 @@ async def save_settings(
     health_source: str | None = Form(default=None),
     max_heart_rate: str = Form(default=""),
 ):
-    if health_source is not None and health_source not in ("auto", "COROS", "Garmin", "Apple Santé"):
+    from app.services.health_sources import WATCH_PRIORITY
+
+    if health_source is not None and health_source != "auto" and health_source not in WATCH_PRIORITY:
         ctx = await _settings_context(request, user, db, health_source_bad=True)
         return templates.TemplateResponse(request, "settings.html", context=ctx, status_code=422)
     weight = _to_float(weight_kg)

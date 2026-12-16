@@ -64,7 +64,7 @@
                 <div id="health-source" class="pf-srow pf-srow-fieldrow">{{ ic('pulse') }}<label for="health_source" class="pf-srow-label">Source santé</label>
                     <span class="pf-srow-field">
                         <select id="health_source" name="health_source" class="pf-input pf-set-select">
-                            {% for value, label in (('auto', 'Automatique'), ('COROS', 'COROS'), ('Garmin', 'Garmin'), ('Apple Santé', 'Apple Santé')) %}
+                            {% for value, label in (('auto', 'Automatique'), ('COROS', 'COROS'), ('Garmin', 'Garmin'), ('Oura', 'Oura'), ('WHOOP', 'WHOOP'), ('Apple Santé', 'Apple Santé')) %}
                             {% if value == 'auto' or value in health_sources or (user.health_source or 'auto') == value %}
                             <option value="{{ value }}"{% if (user.health_source or 'auto') == value %} selected{% endif %}>{{ label }}</option>
                             {% endif %}

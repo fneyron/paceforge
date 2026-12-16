@@ -225,6 +225,9 @@ def usable(row, sleep_rows):
 
 
 def supported_hrv(source, details):
-    from app.services.health import HRV_METHOD
-    return (details or {}).get("method") == HRV_METHOD or (
-        bool(source and source.startswith(PREFIX)) and (details or {}).get("method") == SDNN_METHOD)
+    """A nightly HRV PaceForge reads: its own (HRV_METHOD: COROS, Garmin, Oura), Apple Santé's SDNN, or WHOOP's RMSSD
+    of the recovery (WHOOP_HRV_METHOD: one value per night, WHOOP's own, its series and baseline WHOOP's alone)."""
+    from app.services.health import HRV_METHOD, WHOOP_HRV_METHOD
+    method = (details or {}).get("method")
+    return method == HRV_METHOD or (bool(source and source.startswith(PREFIX)) and method == SDNN_METHOD) or (
+        source == "WHOOP" and method == WHOOP_HRV_METHOD)

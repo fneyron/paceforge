@@ -12,8 +12,9 @@
   per brand, nothing received is lost (same source label, same activity ids).
   Wahoo and Polar had no former link: nothing to replace.
 - Disconnecting tells the provider (COROS deauthorize, Garmin's user registration deleted, which Garmin's program
-  requires for a « Déconnecter » or a deleted account, Wahoo's permissions deleted, the Polar user deleted) best
-  effort, then forgets the tokens. Data received stays.
+  requires for a « Déconnecter » or a deleted account, Wahoo's permissions deleted, the Polar user deleted, Oura's and
+  WHOOP's tokens revoked) best effort, then forgets the tokens. Data received stays, except COROS's, Oura's and
+  WHOOP's: their terms make it go with the link (routers.official_connectors erases it).
 - Activities: one row per outing (activity_sources): found by the provider's id, else the twin another service
   brought gets that id, else a new row. A FIT file (fit) refines a session where the provider offers one.
 """
@@ -95,6 +96,12 @@ def module(provider: str) -> ModuleType:
     if provider == "polar":
         from app.connectors import polar_accesslink
         return polar_accesslink
+    if provider == "oura":
+        from app.connectors import oura
+        return oura
+    if provider == "whoop":
+        from app.connectors import whoop
+        return whoop
     raise KeyError(provider)
 
 
