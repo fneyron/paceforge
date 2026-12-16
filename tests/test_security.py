@@ -126,7 +126,7 @@ async def test_signed_in_pages_are_never_stored(client: AsyncClient, db_session,
             r = await c.get(path)
             assert r.status_code == 200 and r.headers["cache-control"] == "private, no-store", path
         r = await c.get("/mobile/privacy")  # the phone's pages keep their own headers
-        assert r.headers["cache-control"] == "no-store" and r.headers["referrer-policy"] == "no-referrer"
+        assert r.headers["cache-control"] == "no-store" and r.headers["referrer-policy"] == "same-origin"
         r = await c.get(f"/static/css/theme.css?v={BUILD_ID}")
         assert r.headers["cache-control"] == "private, max-age=31536000, immutable"
 

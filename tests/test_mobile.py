@@ -106,7 +106,7 @@ async def test_session_bridge_is_private_retryable_and_scoped_to_logged_in_accou
     response = await client.get(url)
     assert response.status_code == 200
     assert response.headers['cache-control'] == 'no-store'
-    assert response.headers['referrer-policy'] == 'no-referrer'
+    assert response.headers['referrer-policy'] == 'same-origin'
     assert bridge_payload(response.text) == {'type': 'session', 'nonce': 'b' * 64, 'user_id': test_user.id}
     assert '/static/js/mobile-bridge.js' in response.text
     assert 'paceforge://devices' in response.text
@@ -123,7 +123,7 @@ async def test_connections_bridge_requires_session_and_nonce_and_never_returns_t
     assert (await client.get('/mobile/connections?nonce=bad')).status_code == 400
     response = await client.get(url)
     assert response.status_code == 200 and response.headers['cache-control'] == 'no-store'
-    assert response.headers['referrer-policy'] == 'no-referrer'
+    assert response.headers['referrer-policy'] == 'same-origin'
     assert response.headers['x-frame-options'] == 'DENY'
     payload = response.json() if json_transport else bridge_payload(response.text)
     assert payload['nonce'] == 'a' * 64 and payload['user_id'] == test_user.id
@@ -537,3 +537,11 @@ def test_mobile_migration_roundtrip():
             assert {'mobile_daily', 'mobile_devices'} <= set(inspect(conn).get_table_names())
             mod.downgrade()
             assert inspect(conn).get_table_names() == ['users']
+
+
+async def test_sign_in_sheet_page_lets_its_own_form_post_carry_its_origin(client):
+    """Under « no-referrer » a browser posts the page's own form with « Origin: null » (the Fetch standard), which
+    CrossSiteRequestMiddleware refuses: the ticket post of the sign-in sheet answered {"detail":"Forbidden"}."""
+    response = await client.get('/mobile/oauth/coros')
+    assert '<form id="oauth" method="post">' in response.text
+    assert response.headers['referrer-policy'] == 'same-origin'
