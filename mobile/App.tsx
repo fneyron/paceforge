@@ -55,6 +55,10 @@ function Companion() {
   const [last, setLast] = useState('');
   const [report, setReport] = useState<SyncReport | null>(null);
   const [detail, setDetail] = useState<DeviceDetail>(null);
+  const [pagePath, setPagePath] = useState('');
+  const detailRef = useRef<DeviceDetail>(null);
+  const listWanted = useRef(false);  // « Détails › » of a notice: the connections' list, where its cause is said
+  detailRef.current = detail;
   const [connections, setConnections] = useState<Connections | null>(null);
   const [needsReconnect, setNeedsReconnect] = useState(false);
   // Web logout or another account in the web session: no background sync until confirmed.
@@ -532,13 +536,15 @@ function Companion() {
       }
       if (!inlineSync.current) setShowWeb(false);
       if (reply.kind === 'connections') {
+        const afterRefreshShown = !!afterRefresh.current;
         setConnections(reply.snapshot); setShowWeb(false); setStatus(reply.result || afterRefresh.current);
         afterRefresh.current = '';
         // The server has just answered: a notice that an earlier page refresh did not reach it (« Connexion
         // interrompue ») is stale and would contradict this answer. A provider's error stays (« Détails › »).
         if (refreshUnreached.current) { refreshUnreached.current = false; setRefreshIssue(''); }
         if (pair) confirmAccount(reply.snapshot.user_id === pair.user_id);
-        if (reply.task.pageUrl && offline.library.userId !== reply.snapshot.user_id) {
+        const replaced = !!reply.task.pageUrl && offline.library.userId !== reply.snapshot.user_id;
+        if (replaced) {
           // A session may have changed while Settings covered the document.
           // Clear the old account's copies and replace its still-mounted page.
           offline.forget(); tabLocations.current = {}; webLocation.current = ORIGIN + '/sante';
@@ -547,6 +553,13 @@ function Companion() {
         restoreSync(); finish();
         if (reply.link && reply.task.action) void signIn(reply.task.action.provider, reply.link);
         else if (reply.task.action?.kind === 'link') setError('La connexion ne peut pas s’ouvrir. Réessaie dans un instant.');
+        // Réglages is one page (owner, 2026-12-16: « tout sur la même page »): once the account is confirmed, the
+        // site's /settings, which lists every connection with the account; a connection's or Apple Santé's own
+        // screen opens from it (openDetail). A screen already open, a message to read, or Apple Santé to confirm stays.
+        else if (!reply.task.action && detailRef.current === null && !reply.result && !afterRefreshShown && !listWanted.current && !replaced &&
+          // Apple Santé to confirm (a refused token, another account): the list says it first, with its way out
+          !needsReconnect && !(pair && reply.snapshot.user_id !== pair.user_id)) openSettings();
+        listWanted.current = false;
         return;
       }
       if (reply.kind === 'pair') {
@@ -605,11 +618,22 @@ function Companion() {
     guard();
   }
   /** A connection's screen, in the app (owner, 2026-10-17: « tout dans l'application »). */
-  function openProvider(provider: Provider) {
+  function openProvider(provider: Provider) { openDetail(provider); }
+  /** A web page's connect link (Réglages' rows, a page's « Connecter Strava »): that connection's screen, and its
+   * sign-in sheet at once when it is not linked (as its row in the app's former list did). */
+  function connectFromWeb(provider: Provider) {
+    openProvider(provider);
+    const state = connections?.providers[provider];
+    if (state === 'disconnected' || state === 'reconnect') connectProvider(provider);
+  }
+  /** A screen of Réglages (a connection, Apple Santé), opened from the site's /settings or a connect link. */
+  function openDetail(next: Exclude<DeviceDetail, null>) {
     if (lock.current) return;
     cancelSoftNavigation();
-    setShowWeb(false); setTab('devices'); setDetail(provider); setError(''); setStatus('');
+    setShowWeb(false); setTab('devices'); setDetail(next); setError(''); setStatus('');
   }
+  /** Back from a screen of Réglages: the one page of Réglages. */
+  function selectDetail(next: DeviceDetail) { if (next === null) openTab('devices'); else setDetail(next); }
   /** A sign-in sheet over the app. Garmin only through its official connection: its former login, which asked for
    * the Garmin password, is closed (4 Dec. 2026), and nothing opens while the server does not offer the official one. */
   function connectProvider(provider: Provider) {
@@ -756,7 +780,14 @@ function Companion() {
     if (lock.current) return;
     afterSave(() => { setTab('devices'); setShowWeb(false); setDetail('health'); setError(''); setStatus(''); });
   }
-  function openSettings(path = '/settings') { cancelSoftNavigation(); setTab('devices'); loadFullScreen(ORIGIN + path); setShowWeb(true); }
+  /** A page of Réglages, loaded afresh each time (a connection's state may have changed on its screen): the same
+   * source twice would load nothing. */
+  function openSettings(path = '/settings') {
+    cancelSoftNavigation(); setTab('devices');
+    const target = new URL(ORIGIN + path);
+    target.searchParams.set('app_nav', `${Date.now()}-${++navigationId.current}`);
+    loadFullScreen(target.href); setShowWeb(true);
+  }
   /** The consent to health data is given on Santé (its card, above the rings): the Santé tab, at /sante. */
   function openConsent() {
     const kept = tabLocations.current.health;
@@ -769,7 +800,7 @@ function Companion() {
       // The phone receipt is local: reading it needs neither a connection check
       // nor another bridge navigation, especially after a network failure.
       setTab('devices'); setShowWeb(false); setDetail('health'); setStatus(''); setError('');
-    } else openTab('devices');
+    } else { listWanted.current = true; openTab('devices'); }
   }
   function pageFailed(message: string) {
     pageLoadFailed.current = true; setPageLoading(false);
@@ -778,6 +809,7 @@ function Companion() {
     else setLoadError(message);
   }
   const webVisible = (tab !== 'devices' || showWeb) && offline.view === null;
+  const onSettings = pagePath === '/settings';  // Réglages' own page: no way « back » to it
   const concealBridge = bridgeDocument && pending.current?.kind !== 'pair';
   const concealLoading = pageLoading && pending.current === null;
   const checkingConnectionsInline = pending.current?.kind === 'connections' && !!pending.current.pageUrl;
@@ -806,7 +838,7 @@ function Companion() {
     <View style={styles.content}>
     {offline.view !== null && <OfflinePlansScreen plans={offline.library.plans} selected={offline.view} select={offline.setView}
       notice={offline.notice} remove={offline.remove} close={() => { offline.setView(null); setTab('courses'); loadScreen(tabLocations.current.courses || ORIGIN + '/simulator'); }} />}
-    {tab === 'devices' && !showWeb && offline.view === null && <DevicesScreen detail={detail} select={setDetail} pair={pair} last={last} report={report}
+    {tab === 'devices' && !showWeb && offline.view === null && <DevicesScreen detail={detail} select={selectDetail} pair={pair} last={last} report={report}
       busy={busy} ready={ready} status={status} error={error || (detail === 'health' ? '' : visibleIssue)} connections={connections} needsReconnect={needsReconnect}
       connectHealth={connectHealth} sync={() => sync(false, false, false, true)} disconnect={disconnect}
       connect={connectProvider} act={refreshConnections} settings={openSettings} openConsent={openConsent} />}
@@ -820,7 +852,7 @@ function Companion() {
       <Button text="Réessayer" onPress={() => { setLoadError(''); recoveringProcess.current = true; web.current?.reload(); }} />
     </View> : webVisible && (concealBridge || concealLoading) ? <View style={styles.returning} accessibilityLabel="Chargement de PaceForge"><ActivityIndicator color="#0b5f6e" /></View> : null}
     <View style={[styles.web, (!webVisible || concealBridge || concealLoading || !!loadError) && styles.hidden]} pointerEvents={webVisible && !concealBridge && !concealLoading && !loadError ? 'auto' : 'none'} accessibilityElementsHidden={!webVisible || concealBridge || concealLoading || !!loadError} importantForAccessibility={webVisible && !concealBridge && !concealLoading && !loadError ? 'auto' : 'no-hide-descendants'}>
-      {showWeb && <Button text="Retour aux connexions" disabled={busy && !pending.current} onPress={() => { if (pending.current) { web.current?.stopLoading(); restoreSync(); finish(); setShowWeb(false); setTab('devices'); setDetail(null); setStatus(''); } else openTab('devices'); }} secondary />}
+      {showWeb && !onSettings && <Button text="Retour aux réglages" disabled={busy && !pending.current} onPress={() => { if (pending.current) { web.current?.stopLoading(); restoreSync(); finish(); setShowWeb(false); setTab('devices'); setDetail(null); setStatus(''); } else openTab('devices'); }} secondary />}
       {webStarted && <WebView ref={web} source={{ uri: url }} style={styles.web} sharedCookiesEnabled thirdPartyCookiesEnabled={false}
         pullToRefreshEnabled={Platform.OS === 'ios' && webVisible && !concealBridge && (refreshable(documentUrl.current) || reloadable(documentUrl.current)) && !busy && !pageRefreshing}
         bounces decelerationRate="normal" automaticallyAdjustContentInsets={false} contentInsetAdjustmentBehavior="never"
@@ -835,6 +867,7 @@ function Companion() {
         onLoadEnd={event => {
           if (suppressReadingNavigation.current && refreshable(event.nativeEvent.url)) return;
           setPageLoading(false);
+          try { setPagePath(new URL(event.nativeEvent.url).pathname); } catch { setPagePath(''); }
           if (frameLoading.current) { frameUrl.current = event.nativeEvent.url; frameLoading.current = false; }
           if (pageLoadFailed.current) return;
           if (!isBridgeUrl(event.nativeEvent.url)) offline.loaded(event.nativeEvent.url);
@@ -845,6 +878,9 @@ function Companion() {
             return;
           }
           documentReady.current = true;
+          // the document now shown, whatever it is (Réglages' /settings included): a tab's soft change or a « same
+          // screen » check must never read a page this one replaced
+          if (trusted(event.nativeEvent.url)) documentUrl.current = event.nativeEvent.url;
           if (refreshable(event.nativeEvent.url)) {
             documentUrl.current = event.nativeEvent.url; setBridgeDocument(false); recoveringBridge.current = false;
             documentReady.current = true;
@@ -873,15 +909,16 @@ function Companion() {
             if (agenda) { void signInAgenda(agenda.provider, agenda.url); return false; }
             const path = new URL(request.url).pathname;
             if (path === '/auth/logout') leaveSession();
-            if (path === '/settings' && ['#connections', '#coros', '#garmin', '#strava'].includes(new URL(request.url).hash)) { openTab('devices'); return false; }
+            // Réglages' Apple Santé row: its screen in the app (pairing, sync, disconnect)
+            if (path === '/mobile/devices') { openDetail('health'); if (!pair || needsReconnect) connectHealth(); return false; }
             if (['/auth/strava', '/coros/connect', '/setup'].includes(path)) {
               // A connect link of a web page: the app's screen of that connection (its sheet signs in).
-              openProvider(path === '/coros/connect' ? 'coros' : 'strava');
+              connectFromWeb(path === '/coros/connect' ? 'coros' : 'strava');
               return false;
             }
-            // Réglages' « Connecter Oura » or « Connecter WHOOP »: the app's screen, its sheet signs in.
-            const official = /^\/connect\/(oura|whoop)$/.exec(path);
-            if (official) { openProvider(official[1] as Provider); return false; }
+            // Réglages' « Connecter » of an official connection: the app's screen, its sheet signs in.
+            const official = /^\/connect\/(coros|garmin|oura|whoop)$/.exec(path);
+            if (official) { connectFromWeb(official[1] as Provider); return false; }
             return true;
           }
           const saveOffline = /^paceforge:\/\/offline\/save\/(\d+)$/.exec(request.url);

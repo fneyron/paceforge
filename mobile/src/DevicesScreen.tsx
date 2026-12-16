@@ -54,7 +54,7 @@ export function DevicesScreen(p: Props) {
   const healthState = mismatch ? 'Compte à confirmer' : !pair ? 'Non connecté' : consent ? 'Accord à donner' :
     p.report && !p.report.complete ? 'À actualiser' : 'Connecté';
   return <ScrollView contentContainerStyle={ui.content}>
-    {detail && <Link text="‹ Toutes les connexions" onPress={() => p.select(null)} disabled={busy} />}
+    {detail && <Link text="‹ Réglages" onPress={() => p.select(null)} disabled={busy} />}
     <Text accessibilityRole="header" style={ui.title}>{detail === 'health' ? healthName : isProvider(detail) ? providerNames[detail] : detail === 'help' ? 'Comment ça fonctionne ?' : 'Réglages'}</Text>
     {busy && <View style={styles.progress}><ActivityIndicator color="#225649" /><Text accessibilityLiveRegion="polite" style={ui.body}>{p.status || 'Chargement…'}</Text></View>}
     {!detail && <>

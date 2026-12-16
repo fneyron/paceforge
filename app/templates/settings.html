@@ -29,10 +29,11 @@
         </div>
     </section>
 
-    <!-- Connexions: one row per service in a browser; the app lists them on its own screen -->
+    <!-- Connexions: one row per service in a browser and in the app since Réglages is this one page (.pf-native-settings,
+         16 Dec. 2026); an older app lists them on its own screen -->
     <section class="pf-set-group" id="connections" aria-labelledby="set-connexions">
         <h2 class="pf-set-gh" id="set-connexions">Connexions</h2>
-        <div class="pf-set-card pf-native-only">
+        <div class="pf-set-card pf-native-only pf-native-devices-link">
             <a class="pf-srow" href="paceforge://devices">{{ ic('link') }}<span class="pf-srow-label">Gérer mes connexions</span>{{ chev() }}</a>
         </div>
         <div class="pf-set-card pf-browser-only pf-settings-connections">

@@ -121,6 +121,10 @@ export const appShellScript = `
     // the pages show those buttons only then (an older shell keeps the address to paste).
     window.paceforgeNativeAgenda = 1;
     document.documentElement.classList.add('pf-native-agenda');
+    // Its Réglages is the site's /settings, one page (owner, 2026-12-16): the connection rows show there, their links
+    // open the app's screens (an older shell lists them on its own screen and keeps « Gérer mes connexions »).
+    window.paceforgeNativeSettings = 1;
+    document.documentElement.classList.add('pf-native-settings');
     if (!window.paceforgeAppearanceObserver) {
       const reportAppearance = () => window.ReactNativeWebView?.postMessage(JSON.stringify({ type: 'appearance', dark: document.documentElement.classList.contains('dark') }));
       window.paceforgeAppearanceObserver = new MutationObserver(reportAppearance);

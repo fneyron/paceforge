@@ -24,6 +24,10 @@ html:not(.pf-native-calendar) .pf-phone-calendar, html:not(.pf-native-calendar) 
 .pf-native-calendar .pf-coach-icloud-note { display: none !important; }
 /* Older companions still navigate to provider anchors instead of native settings. */
 .pf-native .pf-settings-connections:has(:target) { display: block !important; }
+/* .pf-native-settings: the app whose Réglages is this page (owner, 2026-12-16: « tout sur la même page »): the rows
+   themselves, their links opening the app's screens and sign-in sheet; no « Gérer mes connexions » back to a list. */
+.pf-native-settings .pf-settings-connections { display: block !important; }
+.pf-native-settings .pf-native-devices-link { display: none !important; }
 .pf-native { --pf-font-display: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; --pf-font-text: var(--pf-font-display); }
 body { font-family: var(--pf-font-text); background: rgb(var(--pf-bg)); color: rgb(var(--pf-ink)); }
 [x-cloak] { display: none !important; }

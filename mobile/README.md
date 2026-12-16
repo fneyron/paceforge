@@ -13,9 +13,15 @@ iPhone, Custom Tabs sur Android), qui se referme d’elle-même sur
 connexion officielle, dans la même feuille, quand le serveur l’offre (`official`) :
 l’ancienne connexion, qui demandait le mot de passe Garmin, est fermée depuis le
 4 décembre 2026 ; tant que le serveur la dit fermée (`closed`), l’écran n’a ni ligne
-ni bouton Garmin, seulement la phrase du serveur pour un ancien athlète Garmin. Le profil, l’apparence et les données personnelles restent disponibles
-dans « Compte, apparence et confidentialité ». Les connexions web ne sont pas
-dupliquées dans cette page lorsqu’elle est ouverte dans l’application.
+ni bouton Garmin, seulement la phrase du serveur pour un ancien athlète Garmin. Depuis le 16 décembre 2026 (propriétaire : « tout sur la même page »), Réglages est
+une seule page, le `/settings` du site : connexions (Oura et WHOOP compris), profil,
+apparence et compte. L’app vérifie d’abord le compte (`/mobile/connections`), puis
+charge la page ; ses lignes ouvrent les écrans de l’app (`/connect/…`, `/auth/strava`,
+`/coros/connect`, et `/mobile/devices` pour Apple Santé), qui lancent la feuille de
+connexion quand le service n’est pas relié. La liste native ne reste que pour dire un
+problème (« Détails › », Apple Santé à confirmer). La classe `pf-native-settings`
+montre les lignes dans l’app ; une app plus ancienne garde sa liste et « Gérer mes
+connexions ».
 
 Santé `/sante` est l’écran principal. L’ancien lien `/accueil` y redirige,
 y compris pour les anciennes versions installées. Les sources restent dans les
