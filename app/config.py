@@ -107,6 +107,29 @@ class Settings(BaseSettings):
     POLAR_ACCESSLINK_TOKEN_URL: str = "https://polarremote.com/v2/oauth2/token"
     POLAR_ACCESSLINK_API_BASE_URL: str = "https://www.polaraccesslink.com"
     POLAR_ACCESSLINK_URLS: str = ""
+    # Oura API v2 (cloud.ouraring.com/v2/docs): read-only, the ring's nights (sleep, stages, night HR, HRV,
+    # respiration) and the weight and height of its profile; health data: the consent to health data first
+    OURA_ENABLED: bool = False
+    OURA_CLIENT_ID: str = ""
+    OURA_CLIENT_SECRET: str = ""
+    # the verification_token PaceForge gives Oura when its webhook subscriptions are created (python -m
+    # app.connectors.oura create-webhooks): Oura's check of the callback echoes it; each push is signed with the
+    # client secret (x-oura-signature)
+    OURA_WEBHOOK_VERIFICATION_TOKEN: str = ""
+    OURA_AUTHORIZE_URL: str = "https://cloud.ouraring.com/oauth/authorize"
+    OURA_TOKEN_URL: str = "https://api.ouraring.com/oauth/token"
+    OURA_API_BASE_URL: str = "https://api.ouraring.com"
+    OURA_URLS: str = ""
+    # WHOOP API v2 (developer.whoop.com): read-only, the strap's sleeps (stages, respiration), recoveries (HRV
+    # RMSSD) and body measurement; health data: the consent to health data first. Pushes are signed with the client
+    # secret (X-WHOOP-Signature)
+    WHOOP_ENABLED: bool = False
+    WHOOP_CLIENT_ID: str = ""
+    WHOOP_CLIENT_SECRET: str = ""
+    WHOOP_AUTHORIZE_URL: str = "https://api.prod.whoop.com/oauth/oauth2/auth"
+    WHOOP_TOKEN_URL: str = "https://api.prod.whoop.com/oauth/oauth2/token"
+    WHOOP_API_BASE_URL: str = "https://api.prod.whoop.com/developer"
+    WHOOP_URLS: str = ""
     # while set (PaceForge account ids, comma-separated), only those accounts see and can start the official
     # connections: a first try in production on the owner's own account. Empty: every account.
     OFFICIAL_CONNECTORS_PILOT_USERS: str = ""
@@ -191,6 +214,14 @@ class Settings(BaseSettings):
     def polar_accesslink_ready(self) -> bool:
         return bool(self.POLAR_ACCESSLINK_ENABLED and self.POLAR_ACCESSLINK_CLIENT_ID.strip()
                     and self.POLAR_ACCESSLINK_CLIENT_SECRET.strip())
+
+    @property
+    def oura_ready(self) -> bool:
+        return bool(self.OURA_ENABLED and self.OURA_CLIENT_ID.strip() and self.OURA_CLIENT_SECRET.strip())
+
+    @property
+    def whoop_ready(self) -> bool:
+        return bool(self.WHOOP_ENABLED and self.WHOOP_CLIENT_ID.strip() and self.WHOOP_CLIENT_SECRET.strip())
 
     @property
     def google_calendar_ready(self) -> bool:

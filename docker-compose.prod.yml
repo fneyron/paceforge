@@ -64,6 +64,21 @@ x-env: &env
   POLAR_ACCESSLINK_TOKEN_URL: ${POLAR_ACCESSLINK_TOKEN_URL:-https://polarremote.com/v2/oauth2/token}
   POLAR_ACCESSLINK_API_BASE_URL: ${POLAR_ACCESSLINK_API_BASE_URL:-https://www.polaraccesslink.com}
   POLAR_ACCESSLINK_URLS: ${POLAR_ACCESSLINK_URLS:-}
+  OURA_ENABLED: ${OURA_ENABLED:-false}
+  OURA_CLIENT_ID: ${OURA_CLIENT_ID:-}
+  OURA_CLIENT_SECRET: ${OURA_CLIENT_SECRET:-}
+  OURA_WEBHOOK_VERIFICATION_TOKEN: ${OURA_WEBHOOK_VERIFICATION_TOKEN:-}
+  OURA_AUTHORIZE_URL: ${OURA_AUTHORIZE_URL:-https://cloud.ouraring.com/oauth/authorize}
+  OURA_TOKEN_URL: ${OURA_TOKEN_URL:-https://api.ouraring.com/oauth/token}
+  OURA_API_BASE_URL: ${OURA_API_BASE_URL:-https://api.ouraring.com}
+  OURA_URLS: ${OURA_URLS:-}
+  WHOOP_ENABLED: ${WHOOP_ENABLED:-false}
+  WHOOP_CLIENT_ID: ${WHOOP_CLIENT_ID:-}
+  WHOOP_CLIENT_SECRET: ${WHOOP_CLIENT_SECRET:-}
+  WHOOP_AUTHORIZE_URL: ${WHOOP_AUTHORIZE_URL:-https://api.prod.whoop.com/oauth/oauth2/auth}
+  WHOOP_TOKEN_URL: ${WHOOP_TOKEN_URL:-https://api.prod.whoop.com/oauth/oauth2/token}
+  WHOOP_API_BASE_URL: ${WHOOP_API_BASE_URL:-https://api.prod.whoop.com/developer}
+  WHOOP_URLS: ${WHOOP_URLS:-}
   OFFICIAL_CONNECTORS_PILOT_USERS: ${OFFICIAL_CONNECTORS_PILOT_USERS:-}
   # Coaching (beta, docs/coaching.md): every account by default (the variable unset or left empty); emails, only
   # those accounts; « off », the feature does not exist. No « * » default here: Coolify stores a default once.
