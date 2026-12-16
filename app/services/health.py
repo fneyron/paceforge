@@ -86,6 +86,9 @@ DAILY_LABELS = {"sleep": "Sommeil", "nap": "Siestes", "hrv": "VFC", "hr_night": 
                 "vo2max": "VO2 max", "rhr": "FC au repos"}
 WATCH_SOURCES = ("COROS", "Garmin")
 HRV_METHOD = "ln_mean_main"
+# WHOOP gives one HRV per night, its recovery's « hrv_rmssd_milli » (RMSSD, ms), no readings: written as WHOOP's own
+# value under this method (connectors/whoop.py), never mixed with PaceForge's own (another series, its own baseline)
+WHOOP_HRV_METHOD = "whoop_recovery_rmssd"
 
 
 @dataclass
@@ -446,12 +449,12 @@ async def nights_upgraded(db: AsyncSession, user_id: int, source: str, today: da
     return bool(new)
 
 
-# HRV is not one number across devices: Apple Health stores SDNN, COROS and
-# Garmin their overnight RMSSD — for the same night, often twice as high. The
+# HRV is not one number across devices: Apple Health stores SDNN, COROS,
+# Garmin, Oura and WHOOP their overnight RMSSD — for the same night, often twice as high. The
 # fitness signal (compute_form, kept for its readers) compares only days on the
 # scale of the latest one (hrv_same_scale): never a COROS week against an
 # Apple baseline.
-RMSSD_SOURCES = ("COROS", "Garmin")
+RMSSD_SOURCES = ("COROS", "Garmin", "Oura", "WHOOP")
 
 
 def hrv_same_scale(values: dict[date, float], sources: dict[date, str | None]) -> dict[date, float]:

@@ -79,7 +79,7 @@ async def health_page(db: AsyncSession, user_id: int, today: date | None = None,
     night_state = await _night_state(db, user_id, today, sources & set(WATCH_SOURCES))
     until, today = today, cycle_day(nights, today, clock)
     daily, trends = await daily_and_trends(db, user_id, until, now=now, zone=zone)
-    coros_used, garmin_used = await garmin_data.uses_sources(db, user_id)  # one statement
+    coros_used, garmin_used, whoop_used = await garmin_data.uses_sources(db, user_id)  # one statement
     out: dict[str, Any] = {
         "has_data": bool(sources) or bool(sessions) or bool(daily),
         "has_watch_data": bool(sources),
@@ -92,6 +92,8 @@ async def health_page(db: AsyncSession, user_id: int, today: date | None = None,
         "coros": coros_used,
         # the Garmin contract: what of the page came through its official connector (services/garmin_data)
         "garmin": garmin_used,
+        # WHOOP's guidelines (« Attribution »: services/wearable_data): its nights say they are WHOOP's
+        "whoop": whoop_used,
     }
     if not out["has_data"]:
         return out

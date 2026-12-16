@@ -46,6 +46,11 @@ def series_source(source: str | None, details: dict | None, metric: str) -> str 
             return "Garmin (sommeil)"
         if details.get("scope") == WINDOW:
             return "Garmin (nuit sans phases)"
+    if source == "Oura":  # its readings selected as Garmin's (connectors/oura.py)
+        if details.get("scope") == ASLEEP:
+            return "Oura (sommeil)"
+        if details.get("scope") == WINDOW:
+            return "Oura (nuit sans phases)"
     return source
 
 
@@ -59,6 +64,16 @@ def measurement_note(source: str | None, details: dict | None, metric: str) -> s
         if details.get("scope") == WINDOW:
             return "éveils possibles : phases indisponibles"
         return "éveils possibles : ancien calcul"
+    if source == "Oura":
+        if details.get("scope") == ASLEEP:
+            return "éveils détectés et périodes sans phase exclus"
+        if details.get("scope") == WINDOW:
+            return "éveils possibles : phases indisponibles"
+        return "moyenne Oura : exclusion des éveils non vérifiable"
+    if source == "WHOOP":
+        if metric == "hrv":
+            return "RMSSD calculée par WHOOP pour sa récupération"
+        return "moyenne WHOOP : exclusion des éveils non vérifiable"
     if source == "COROS":
         if metric == "hrv":
             return "éveils intermédiaires possibles"

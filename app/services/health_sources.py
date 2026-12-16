@@ -9,10 +9,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.models.health import HealthMetric
 from app.models.user import User
 
-WATCH_PRIORITY = ("COROS", "Garmin", "Apple Santé")
+# the direct links first (the watches, then the ring and the strap), the phone's copies last (owner, 16 Dec 2026:
+# « rallier les différents constructeurs »; one source per day, no merging across devices)
+WATCH_PRIORITY = ("COROS", "Garmin", "Oura", "WHOOP", "Apple Santé")
 SOURCE_NOTE = (
     "Une seule mesure par jour : ta source prioritaire, puis les autres si la donnée manque. "
-    "En automatique, COROS précède Garmin, puis Apple Santé. Les données originales sont conservées séparément."
+    "En automatique : COROS, Garmin, Oura, WHOOP, puis Apple Santé. Les données originales sont conservées séparément."
 )
 
 
