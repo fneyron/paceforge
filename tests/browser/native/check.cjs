@@ -409,6 +409,16 @@ const bundle=fs.readFileSync(process.env.NATIVE_PREVIEW_BUNDLE||'/tmp/paceforge-
   assert.equal(await screens.getByRole('button',{name:/Connecter Garmin/}).count(),0,'no button while it is closed');
   assert.equal(await screens.evaluate(()=>authSessions.length),1,'nothing opens for a closed connection');
   await screens.close();
+  // /settings reached by a web link before Réglages' own check: a row's « Connecter » reads the state, then opens the sheet
+  const early=await page();await early.waitForFunction(()=>window.nonce);await early.evaluate(()=>reply());
+  await early.waitForFunction(()=>collects===1);
+  await early.evaluate(()=>navigate('https://paceforge.fr/settings'));
+  await early.evaluate(()=>followLink('https://paceforge.fr/auth/strava'));
+  await early.getByRole('heading',{name:'Strava',exact:true}).waitFor();
+  await early.waitForFunction(()=>window.connectionNonce&&scripts.at(-1).includes('connections-unavailable')&&!scripts.at(-1).includes('action='));
+  await early.evaluate(p=>reply({type:'connections',name:'Athlete',providers:p}),linked);
+  await early.waitForFunction(()=>scripts.at(-1).includes('provider=strava&action=link'));
+  await early.close();
   // Garmin through its official connection (its brand guidelines, « Authenticating applications »): « Garmin Connect »
   // in full on its screen, its buttons and its message; its tile, unaltered, at 88 pt above its card
   const gc=await page();await gc.waitForFunction(()=>window.nonce);await gc.evaluate(()=>reply());

@@ -768,12 +768,14 @@ async def test_the_export_lists_the_links_never_their_tokens(db_session, test_us
     assert "at-1" not in json.dumps(links, default=str) and "rt-1" not in json.dumps(links, default=str)
 
 
-async def test_reglages_rows_one_tap_connect_then_connected_then_to_reconnect(as_user, db_session, test_user, oura_on,
+async def test_reglages_rows_alike_connect_then_connected_then_to_reconnect(as_user, db_session, test_user, oura_on,
                                                                              whoop_on):
     page = (await as_user.get("/settings")).text
     for provider, name in (("oura", "Oura"), ("whoop", "WHOOP")):
-        row = page.split(f'id="official-{provider}"')[1].split("</div>")[0]
-        assert f'href="/connect/{provider}"' in row and f'aria-label="Connecter {name}"' in row and "<details" not in row
+        # every row alike (owner, 16 Dec. 2026): « Non connecté › », « Connecter » inside
+        block = page.split(f'<details id="official-{provider}"')[1].split("</details>")[0]
+        assert "Non connecté" in block.split("</summary>")[0] and f'href="/connect/{provider}"' in block
+        assert f"Connecter {name}</a>" in block
     assert "coach" not in page.split('id="official-oura"')[1].split('id="official-whoop"')[0].lower()
     conn = await _link(db_session, test_user)
     page = (await as_user.get("/settings")).text
