@@ -1,10 +1,17 @@
 const {chromium}=require('playwright');
 const assert=require('node:assert/strict'),fs=require('node:fs');
 const bundle=fs.readFileSync(process.env.NATIVE_PREVIEW_BUNDLE||'/tmp/paceforge-native-preview.js','utf8');
+// On a failure, what the last page showed (a check that fails only on CI is read from its log)
+let lastPage=null;const pageErrors=[];
+async function explain(){
+ if(pageErrors.length)console.error('Page errors:',pageErrors);
+ if(!lastPage||lastPage.isClosed())return;
+ try{console.error('Last page:',await lastPage.evaluate(()=>({actual:window.actual,source:window.source,navigations:(window.navigations||[]).slice(-4),scripts:(window.scripts||[]).slice(-3).map(s=>s.slice(0,160)),text:document.body.innerText.slice(0,1200)})));}catch(e){console.error('Last page unreadable:',e.message);}
+}
 (async()=>{
  const browser=await chromium.launch({headless:true});
  try{
-  async function page(unpaired=false){const p=await browser.newPage({viewport:{width:393,height:852}});await p.route('http://native.test/**',r=>r.fulfill({contentType:'text/html',body:'<html><body style="margin:0"><div id="app" style="height:100dvh;display:flex"></div><script src="/bundle.js"></script></body></html>'}));await p.route('**/bundle.js',r=>r.fulfill({contentType:'text/javascript',body:bundle}));await p.goto('http://native.test/'+(unpaired?'?unpaired=1':''));await p.waitForFunction(()=>window.actual);return p;}
+  async function page(unpaired=false){const p=await browser.newPage({viewport:{width:393,height:852}});lastPage=p;p.on('pageerror',e=>pageErrors.push(String(e)));await p.route('http://native.test/**',r=>r.fulfill({contentType:'text/html',body:'<html><body style="margin:0"><div id="app" style="height:100dvh;display:flex"></div><script src="/bundle.js"></script></body></html>'}));await p.route('**/bundle.js',r=>r.fulfill({contentType:'text/javascript',body:bundle}));await p.goto('http://native.test/'+(unpaired?'?unpaired=1':''));await p.waitForFunction(()=>window.actual);return p;}
   const p=await page();await p.waitForFunction(()=>window.nonce);
   assert.equal(await p.evaluate(()=>collects),0,'health read before identity verified');
   assert.equal(await p.locator('[data-testid="mock-webview"]').count(),1);
@@ -587,5 +594,5 @@ const bundle=fs.readFileSync(process.env.NATIVE_PREVIEW_BUNDLE||'/tmp/paceforge-
   assert.equal(await unavailable.evaluate(()=>pull()),true,'offline retry must reload the document, not refresh an unavailable page');
   await unavailable.close();
   console.log('Actual App: cold start, pull-only UI, error details, account safety, inline Settings/reentry/cancellation/login/account change, offline, process recovery, late bridge recovery, delayed dashboard loading, connection screens, the consent refusal and the Coaching tab (order, full load, pull, saved screen, calendar link, the iPhone calendar: intervals only, refusal, settings) passed (native APIs mocked).');
- }finally{await browser.close();}
+ }catch(e){await explain();throw e;}finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1});
