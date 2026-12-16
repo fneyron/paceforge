@@ -343,17 +343,18 @@ class Reader:
     """Calls with the link's token, refreshed once on a 401 (then: reconnect)."""
 
     def __init__(self, db, conn, client: httpx.AsyncClient):
-        self.db, self.conn, self.client, self.token = db, conn, client, None
+        self.db, self.conn, self.client = db, conn, client
+        self.token: str | None = None
 
     async def get(self, url: str, params: dict | None = None):
-        if self.token is None:
-            self.token = await base.access_token(self.db, self.conn, self.client)
+        token = self.token or await base.access_token(self.db, self.conn, self.client)
+        self.token = token
         try:
-            return await _get(self.client, url, self.token, params)
+            return await _get(self.client, url, token, params)
         except Unauthorized:
-            self.token = await base.access_token(self.db, self.conn, self.client, rejected=self.token)
+            token = self.token = await base.access_token(self.db, self.conn, self.client, rejected=token)
             try:
-                return await _get(self.client, url, self.token, params)
+                return await _get(self.client, url, token, params)
             except Unauthorized:
                 raise await base.mark_reauth(self.db, self.conn, EXPIRED) from None
 
