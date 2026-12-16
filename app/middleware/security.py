@@ -56,7 +56,7 @@ PERMISSIONS_POLICY = "camera=(), microphone=(), geolocation=(), payment=(), usb=
 
 
 def security_headers() -> tuple[tuple[str, str], ...]:
-    """Added to every response unless the route set its own (the phone's pages say no-referrer)."""
+    """Added to every response unless the route set its own (the phone's pages say same-origin)."""
     headers = (
         ("Content-Security-Policy", CONTENT_SECURITY_POLICY),
         ("X-Content-Type-Options", "nosniff"),

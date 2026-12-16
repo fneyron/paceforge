@@ -42,7 +42,10 @@ router = APIRouter(tags=["mobile"])
 templates = Jinja2Templates(directory="app/templates")
 # the plan adjusted by an AI exists (features.plan_ai_enabled): the COROS notice and /privacy say so, never before
 templates.env.globals["plan_ai_active"] = plan_ai_enabled
-HEADERS = {"Cache-Control": "no-store", "Referrer-Policy": "no-referrer", "X-Frame-Options": "DENY"}
+# « same-origin », never « no-referrer »: under no-referrer a browser sends « Origin: null » with the page's own form posts
+# (the Fetch standard), which CrossSiteRequestMiddleware refuses: the sign-in sheet's ticket post answered 403. No
+# address of these pages ever leaves the site either way.
+HEADERS = {"Cache-Control": "no-store", "Referrer-Policy": "same-origin", "X-Frame-Options": "DENY"}
 Platform = Literal["ios", "android"]
 LIMITS = {"weight": (25, 300), "body_fat": (1, 75), "steps": (0, 200000), "hr_day": (25, 230), "resp_day": (4, 60)}
 UNITS = {"weight": "kg", "body_fat": "%", "steps": "count", "hr_day": "bpm", "resp_day": "rpm"}
