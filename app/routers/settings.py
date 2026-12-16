@@ -57,7 +57,7 @@ async def connection_page(provider: str, request: Request, user: User | None = D
         "ok": request.session.pop(f"{provider}_ok", None) or request.session.pop(f"official_{provider}_ok", None),
         "error": request.session.pop(f"{provider}_error", None) or request.session.pop(f"official_{provider}_error", None),
         "connection_next": "devices",
-    }, headers={"Cache-Control": "no-store", "Referrer-Policy": "no-referrer"})
+    }, headers={"Cache-Control": "no-store", "Referrer-Policy": "same-origin"})
 
 
 async def _settings_context(request: Request, user: User, db: AsyncSession, **flags) -> dict:
