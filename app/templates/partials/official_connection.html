@@ -6,12 +6,16 @@
     The row opens on its own when a connect or disconnect came back (oc.ok / oc.error). -#}
 {% from "partials/_settings_ui.html" import ic, chev, state %}
 {% set app_name = 'Garmin Connect™' if oc.provider == 'garmin' else oc.name %}
-{% if oc.provider in ('wahoo', 'polar') and not oc.connected and not oc.legacy and not oc.ok and not oc.error %}
-{#- Wahoo, Polar: no notice to read first, one thing to do — « Connecter » on the row itself, one tap -#}
-<div id="official-{{ oc.provider }}" class="pf-srow scroll-mt-20">{{ ic('bike' if oc.provider == 'wahoo' else 'watch') }}<span class="pf-srow-label">{{ app_name }}</span><a href="/connect/{{ oc.provider }}" class="pf-btn pf-btn-primary pf-srow-connect" aria-label="Connecter {{ oc.name }}">Connecter</a></div>
+{% set icon = {'wahoo': 'bike', 'oura': 'moon', 'whoop': 'pulse'}.get(oc.provider, 'watch') %}
+{#- the providers whose data goes with the link (connectors.ERASED_WITH_LINK: services/coros_data, wearable_data) -#}
+{% set erased = oc.provider in ('coros', 'oura', 'whoop') %}
+{% if oc.provider in ('wahoo', 'polar', 'oura', 'whoop') and not oc.connected and not oc.legacy and not oc.ok and not oc.error %}
+{#- Wahoo, Polar, Oura, WHOOP: no notice to read first, one thing to do — « Connecter » on the row itself, one tap
+    (Oura and WHOOP: the consent to health data comes first when it is not given, as for Garmin) -#}
+<div id="official-{{ oc.provider }}" class="pf-srow scroll-mt-20">{{ ic(icon) }}<span class="pf-srow-label">{{ app_name }}</span><a href="/connect/{{ oc.provider }}" class="pf-btn pf-btn-primary pf-srow-connect" aria-label="Connecter {{ oc.name }}">Connecter</a></div>
 {% else %}
 <details id="official-{{ oc.provider }}" class="pf-srow-d scroll-mt-20"{% if oc.ok or oc.error %} open{% endif %}>
-    <summary class="pf-srow">{{ ic('bike' if oc.provider == 'wahoo' else 'watch') }}<span class="pf-srow-label">{{ app_name }}</span>{{ state(oc, oc.error) }}{{ chev() }}</summary>
+    <summary class="pf-srow">{{ ic(icon) }}<span class="pf-srow-label">{{ app_name }}</span>{{ state(oc, oc.error) }}{{ chev() }}</summary>
     <div class="pf-srow-body">
     {% if oc.provider == 'garmin' %}<div class="pf-srow-brand"><img src="/static/img/garmin-connect-tile.png?v=1" width="88" height="88" alt="Garmin Connect" class="pf-gc-tile"><p>{{ app_name }}<br>connexion officielle</p></div>
     {% else %}<p class="pf-srow-msg">{{ app_name }} · connexion officielle</p>{% endif %}
@@ -36,9 +40,9 @@
     {% endif %}
     {% endif %}
     {% if oc.connected %}
-    {% if oc.provider == 'coros' %}<p class="pf-srow-msg">Déconnecter supprime tes données COROS de PaceForge.</p>{% endif %}
+    {% if erased %}<p class="pf-srow-msg">Déconnecter supprime tes données {{ oc.name }} de PaceForge.</p>{% endif %}
     <form method="post" action="/connect/{{ oc.provider }}/disconnect" class="pf-srow-actions"
-          onsubmit="event.preventDefault(); var f = this; var msg = '{% if oc.provider == 'coros' %}Déconnecter COROS ? Tes données COROS seront supprimées de PaceForge.{% else %}Déconnecter {{ oc.name }} ? Les données déjà reçues restent.{% endif %}'; if (window.pfConfirm) { pfConfirm(msg, function () { f.submit(); }, 'Déconnecter'); } else if (confirm(msg)) { f.submit(); }">
+          onsubmit="event.preventDefault(); var f = this; var msg = '{% if erased %}Déconnecter {{ oc.name }} ? Tes données {{ oc.name }} seront supprimées de PaceForge.{% else %}Déconnecter {{ oc.name }} ? Les données déjà reçues restent.{% endif %}'; if (window.pfConfirm) { pfConfirm(msg, function () { f.submit(); }, 'Déconnecter'); } else if (confirm(msg)) { f.submit(); }">
         <button type="submit" class="pf-btn pf-btn-secondary pf-btn-sm pf-btn-off">Déconnecter</button>
     </form>
     {% endif %}

@@ -7,7 +7,8 @@ from datetime import datetime, timedelta, timezone
 from sqlalchemy import or_, select
 
 from app.celery_app import celery_app
-from app.connectors import ready
+from app.config import settings
+from app.connectors import ERASED_WITH_LINK, ready
 
 logger = logging.getLogger(__name__)
 
@@ -115,6 +116,23 @@ def wahoo_push(entries: list[dict]) -> None:
     asyncio.run(_push("wahoo", entries))
 
 
+@celery_app.task(name="paceforge.official_oura_push", ignore_result=True)
+def oura_push(entries: list[dict]) -> None:
+    """One Oura webhook event: a sleep's id for its link ({"conn": id, "user": Oura id, "item": {event_type,
+    object_id}})."""
+    if not ready("oura"):
+        return
+    asyncio.run(_push("oura", entries))
+
+
+@celery_app.task(name="paceforge.official_whoop_push", ignore_result=True)
+def whoop_push(entries: list[dict]) -> None:
+    """One WHOOP webhook event: a sleep's id for its link ({"conn": id, "user": WHOOP id, "item": {type, id}})."""
+    if not ready("whoop"):
+        return
+    asyncio.run(_push("whoop", entries))
+
+
 @celery_app.task(name="paceforge.official_polar_push", ignore_result=True)
 def polar_push(entries: list[dict]) -> None:
     """One Polar webhook event: an exercise id for its link ({"conn": id, "user": Polar id, "item": {entity_id}})."""
@@ -180,6 +198,22 @@ async def _sync(provider: str, conn_id: int, backfill: bool) -> dict | None:
         return None if outcome is None else {"ok": bool(outcome.get("ok"))}
 
 
+@celery_app.task(name="paceforge.official_oura_sync", ignore_result=True)
+def oura_sync(conn_id: int, backfill: bool = False) -> dict | None:
+    """One Oura link's pull: its 30 last nights right after connecting (backfill), else its last 3."""
+    if not ready("oura"):
+        return None
+    return asyncio.run(_sync("oura", conn_id, backfill))
+
+
+@celery_app.task(name="paceforge.official_whoop_sync", ignore_result=True)
+def whoop_sync(conn_id: int, backfill: bool = False) -> dict | None:
+    """One WHOOP link's pull: its 30 last nights right after connecting (backfill), else its last 3."""
+    if not ready("whoop"):
+        return None
+    return asyncio.run(_sync("whoop", conn_id, backfill))
+
+
 # ── the plan's sessions on the athlete's watch (services/watch_targets) ─────
 
 @celery_app.task(name="paceforge.watch_workouts", ignore_result=True)
@@ -235,19 +269,22 @@ async def watch_round(db, now=None) -> int:
 
 
 # the pull right after connecting, per provider (routers.official_connectors)
-SYNC_TASKS = {"coros": coros_sync, "wahoo": wahoo_sync, "polar": polar_sync}
-PULLED = ("coros", "wahoo", "polar")  # the providers the hourly round pulls when due (each its SYNC_EVERY)
+SYNC_TASKS = {"coros": coros_sync, "wahoo": wahoo_sync, "polar": polar_sync, "oura": oura_sync, "whoop": whoop_sync}
+# the providers the hourly round pulls when due (each its SYNC_EVERY)
+PULLED = ("coros", "wahoo", "polar", "oura", "whoop")
 # the providers whose tokens the round refreshes ahead: COROS and Garmin (a Garmin push-only link must keep a working
-# refresh token); Wahoo's last two hours (refreshed when used), Polar's years without any refresh token
+# refresh token); Wahoo's last two hours, Oura's and WHOOP's are refreshed when used (pulled twice a day),
+# Polar's last years without any refresh token
 REFRESHED = ("coros", "garmin")
 
 
 @celery_app.task(name="paceforge.official_round")
 def official_round() -> dict:
-    """Hourly (beat, only while a connector is active): the COROS links not pulled for 2 hours and the Wahoo and
-    Polar ones not pulled for 12 hours (their webhooks bring what is new; the pull catches a missed push), and
+    """Hourly (beat, only while a connector is active): the COROS links not pulled for 2 hours and the Wahoo, Polar,
+    Oura and WHOOP ones not pulled for 12 hours (their webhooks bring what is new; the pull catches a missed push), and
     every COROS and Garmin link whose tokens lapse within a week refreshed (Garmin's push-only links included:
-    deregistering one later needs a working refresh token)."""
+    deregistering one later needs a working refresh token); Oura's and WHOOP's data left without a link erased, Oura's
+    webhook subscriptions renewed before they lapse."""
     try:
         return asyncio.run(_round())
     except Exception:
@@ -299,6 +336,22 @@ async def _round() -> dict:
                 elif outcome:
                     failed += 1
                 await asyncio.sleep(1)
+        erasing = [p for p in ERASED_WITH_LINK if ready(p)]
+        if erasing:  # Oura's and WHOOP's rows with no link left, or a link left « à reconnecter » (wearable_data)
+            from app.services import wearable_data
+
+            try:
+                await wearable_data.sweep(db, erasing)
+            except Exception:
+                logger.exception("Official connectors: the Oura/WHOOP sweep failed")
+                await db.rollback()
+        if ready("oura") and settings.OURA_WEBHOOK_VERIFICATION_TOKEN.strip():  # Oura's subscriptions lapse
+            from app.connectors import oura
+
+            try:
+                await oura.renew_webhooks()
+            except Exception:
+                logger.warning("Oura webhook subscriptions not renewed", exc_info=True)
         try:  # the plan's sessions on the watches (services/watch_targets): queued where they changed
             await watch_round(db)
         except Exception:

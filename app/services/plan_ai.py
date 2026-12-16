@@ -26,6 +26,8 @@ Garmin's activities go as any other source's for an athlete who turned the optio
 train, test or evaluate a model (Garmin's agreement art. 15.11: the provider does not train on them, nothing is kept
 but the proposal, erased with the consent). The person who follows
 the plan sees the plan as it is, never a reason nor the undo.
+Oura's and WHOOP's nights never go, whatever PLAN_AI_HEALTH_DATA and PLAN_AI_GARMIN_DATA say (Oura's agreement §4(d);
+WHOOP's terms §4, read strictly): while they are among what Santé's index reads, no health value is sent (`garmin_of`).
 """
 from __future__ import annotations
 
@@ -394,9 +396,12 @@ async def garmin_of(db: AsyncSession, user_id: int, state: co.State, *, health: 
     """The athlete's Garmin data, in one query on the activities (ids and starts) and, when health data may be sent
     at all (`health`), up to two on the health rows. `allowed` (garmin_allowed): Garmin's data goes as any other
     source's — nothing is left out (health rows still only through PLAN_AI_HEALTH_DATA, whatever their source)."""
-    if allowed:
-        return Garmin()
     today = state.clock.today
+    # Oura's and WHOOP's nights never reach an AI, whatever the switches (Oura's agreement §4(d): no Oura API data as
+    # input to any AI model; WHOOP's terms §4, read strictly): Santé's index reading them keeps every health value out
+    wearable = health and await _wearable_health(db, user_id, today - timedelta(days=GARMIN_HEALTH_DAYS))
+    if allowed:
+        return Garmin(health=wearable)
     rows = (await db.execute(select(Activity.id, Activity.start_date).where(*_garmin_where(user_id)))).all()
     ids = frozenset(r[0] for r in rows)
     days = frozenset(s.day for s in state.runs if s.id in ids)
@@ -415,7 +420,17 @@ async def garmin_of(db: AsyncSession, user_id: int, state: co.State, *, health: 
                 HealthSample.user_id == user_id, HealthSample.source == GARMIN,
                 HealthSample.start_at >= datetime.combine(first, time()))))).scalar())
     return Garmin(ids=ids, days=days, pace=within(GARMIN_ACTIVITY_DAYS), hr=within(GARMIN_HR_DAYS),
-                  health=touched_health)
+                  health=touched_health or wearable)
+
+
+WEARABLE_SOURCES = ("Oura", "WHOOP")  # services/wearable_data.SOURCES' values
+
+
+async def _wearable_health(db: AsyncSession, user_id: int, first: date) -> bool:
+    """Whether Oura's or WHOOP's rows are among what Santé's index reads (since `first`)."""
+    return bool((await db.execute(select(exists().where(
+        HealthMetric.user_id == user_id, HealthMetric.source.in_(WEARABLE_SOURCES),
+        HealthMetric.date >= first)))).scalar())
 
 
 def from_garmin(row: CoachingSession, garmin: Garmin) -> bool:
