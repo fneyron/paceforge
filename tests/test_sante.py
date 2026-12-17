@@ -486,7 +486,7 @@ async def test_the_latest_lactate_thresholds_on_sante(as_user: AsyncClient, db_s
                                protocol="Tapis 1 %, paliers de 4 min", notes="", stages=stages(RUN)))
     await db_session.flush()
     main = _main((await as_user.get("/sante")).text)
-    assert "S1 4:50 · S2 4:10 min/km · 149 et 165 bpm" in main and "Mes tests de seuil ›" in main
+    assert "S1 4:58 · S2 4:13 min/km · 147 et 164 bpm" in main and "Mes tests de seuil ›" in main
     row = await db_session.scalar(select(LactateTest))
     detail = (await as_user.get(f"/sante/lactate/{row.id}")).text
     assert "Premier seuil" in detail and "Log-Poly-ModDmax" in detail and 'class="pf-lactate-mark"' in detail

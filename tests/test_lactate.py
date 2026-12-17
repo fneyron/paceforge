@@ -66,16 +66,16 @@ RUN = [(0, 1.0, 70), (10, 1.1, 130), (11, 1.0, 138), (12, 1.2, 146), (13, 1.6, 1
 
 
 def test_thresholds_log_log_and_log_poly_moddmax():
-    # checked against numpy.polyfit on the same stages: log-log 12.407 km/h, Log-Poly-ModDmax 14.374 km/h
+    # checked against numpy.polyfit on the same stages: log-log 12.093 km/h, Log-Poly-ModDmax 14.250 km/h
     out = lactate.thresholds(SimpleNamespace(stages=stages(RUN), mode='speed'))
-    assert abs(out['lt1']['intensity'] - 12.407) < 0.01 and abs(out['lt2']['intensity'] - 14.374) < 0.01
-    assert out['lt1']['label'] == '12,4' and out['lt2']['hr'] == 165 and out['unit'] == 'km/h'
+    assert abs(out['lt1']['intensity'] - 12.093) < 0.01 and abs(out['lt2']['intensity'] - 14.250) < 0.01
+    assert out['lt1']['label'] == '12,1' and out['lt2']['hr'] == 164 and out['unit'] == 'km/h'
     pace = lactate.thresholds(SimpleNamespace(stages=stages(RUN), mode='pace'))
-    assert pace['lt1']['label'] == '4:50' and pace['lt2']['label'] == '4:10' and pace['unit'] == 'min/km'
+    assert pace['lt1']['label'] == '4:58' and pace['lt2']['label'] == '4:13' and pace['unit'] == 'min/km'
     bike = [(v * 30 + 70, l, None) for v, l, _ in RUN[1:]]  # the same curve in watts: the same place on it
     watts = lactate.thresholds(SimpleNamespace(stages=stages(bike), mode='power'))
     assert watts['lt2']['label'].isdigit() and watts['lt2']['hr'] is None
-    assert abs((watts['lt2']['intensity'] - 70) / 30 - 14.374) < 0.02
+    assert abs((watts['lt2']['intensity'] - 70) / 30 - 14.250) < 0.02
     test = SimpleNamespace(stages=stages(RUN), mode='speed', tested_on=date(2026, 12, 1), id=1)
     assert [m['name'] for m in lactate.chart(test, None, out)['marks']] == ['S1', 'S2']
 

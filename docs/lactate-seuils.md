@@ -11,12 +11,12 @@ Code : `app/services/lactate.py` (`thresholds`). (H) marque un choix de PaceForg
 
 | Seuil | Méthode | Pourquoi celle-ci |
 | --- | --- | --- |
-| S1, premier seuil | **Log-log** (Beaver 1985) : deux droites ajustées sur log(lactate) en fonction de log(intensité), la coupure de plus faible somme des carrés résiduels ; le seuil est leur intersection. | Le premier seuil délimite les domaines modéré et lourd ; c’est l’un des rares repères que la revue de Jamnick 2020 juge soutenu par des données. Le log-log est la méthode d’origine de ce seuil et le point de départ de la méthode retenue pour S2. |
+| S1, premier seuil | **Log-log** (Beaver 1985) : deux droites ajustées sur log(lactate) en fonction de log(intensité), qui partagent le palier de coupure, trois paliers au moins chacune (une droite par deux points n’a pas de résidu et gagnerait toujours ; comme le paquet lactater) ; la coupure de plus faible somme des carrés résiduels ; le seuil est leur intersection, aucun si elle tombe hors des paliers. | Le premier seuil délimite les domaines modéré et lourd ; c’est l’un des rares repères que la revue de Jamnick 2020 juge soutenu par des données. Le log-log est la méthode d’origine de ce seuil et le point de départ de la méthode retenue pour S2. |
 | S2, second seuil | **Log-Poly-ModDmax** (Jamnick 2018) : polynôme de degré 3 ajusté aux paliers ; corde du polynôme au S1 jusqu’au dernier palier ; le seuil est le point du polynôme le plus éloigné sous la corde (le ModDmax de Bishop 1998, départ au S1 log-log). | Comparée à l’état stable maximal de lactate (MLSS) mesuré par des efforts de 30 min, parmi 56 combinaisons méthode × durée de palier, c’est la plus proche : 265 ± 42 W contre 264 ± 39 W, écart moyen 1,1 W, ICC 0,96, avec des paliers de 4 min (17 cyclistes entraînés). |
 
 Le point le plus éloigné de la corde en distance l’est aussi en hauteur : l’intensité trouvée ne dépend pas des
 unités (km/h ou W). L’allure affichée en course est convertie depuis la vitesse. La FC au seuil est interpolée
-linéairement entre les paliers qui en ont une. Vérifié contre `numpy.polyfit` sur un test type (test_lactate).
+linéairement entre les paliers qui en ont une. Vérifié contre `numpy.polyfit` sur un test type (test_lactate : 12,09 et 14,25 km/h).
 
 **Pas de seuil fixe à 2 ou 4 mmol/L** : la concentration au MLSS varie d’un athlète à l’autre, et Jamnick 2018 montre
 que la concentration fixe qui s’en approche dépend de la durée des paliers (2,5 mmol/L avec 4 min, 3,0 avec 7 à 10 min).

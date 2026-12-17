@@ -160,22 +160,23 @@ def _line(x, y):
 
 
 def _log_log(x, y):
-    """LT1, Beaver 1985: two straight lines in log(lactate) against log(intensity), the split with the lowest
-    residual sum of squares; the threshold is where the two lines meet."""
+    """LT1, Beaver 1985: two straight lines in log(lactate) against log(intensity) that share the stage between
+    them, the split with the lowest residual sum of squares; the threshold is where the two lines cross, None when
+    they cross outside the stages. Three stages at least on each line: a line through two has no residual and
+    would win every search (as lactater does it, Mattioni Maturana)."""
     lx, ly = [math.log(v) for v in x], [math.log(v) for v in y]
     best = None
-    for k in range(2, len(x) - 1):  # at least two points on each side
-        parts = ((0, k), (k, len(x)))
+    for k in range(2, len(x) - 2):  # the shared stage k: stages 0..k and k..n-1, three at least each
+        parts = ((0, k + 1), (k, len(x)))
         fits = [_line(lx[a:b], ly[a:b]) for a, b in parts]
         rss = sum((s * lx[i] + c - ly[i]) ** 2 for (s, c), (a, b) in zip(fits, parts) for i in range(a, b))
         if best is None or rss < best[0]:
-            best = (rss, fits, k)
+            best = (rss, fits)
     (s1, c1), (s2, c2) = best[1]
     if s2 <= s1:  # no upward break: lactate does not rise faster past a point
         return None
     meet = math.exp((c1 - c2) / (s2 - s1))
-    # where the lines meet outside the stages, the split itself (the last stage of the first line) is kept
-    return meet if x[0] <= meet <= x[-1] else x[best[2] - 1]
+    return meet if x[0] <= meet <= x[-1] else None
 
 
 def _interp(x, values, at):
