@@ -81,8 +81,8 @@ def visible_to(provider: str, user_id: int | None) -> bool:
 
 
 def named_publicly(provider: str) -> bool:
-    """Whether the public pages (/, /methode) may name this connector: listed in PUBLIC_PAGES_NAME (the provider's
-    written agreement received) and open to everyone (active, no pilot)."""
+    """Whether the public pages (/, /methode) may name this connector: listed in PUBLIC_PAGES_NAME (the owner's
+    choice: a factual line, no logo) and open to everyone (active, no pilot)."""
     listed = {x.strip().lower() for x in (settings.PUBLIC_PAGES_NAME or "").split(",")}
     return provider in listed and visible_to(provider, None)
 

@@ -358,8 +358,8 @@ def test_manifest_makes_no_ai_claim():
 @pytest.mark.asyncio
 @pytest.mark.parametrize("path", ["/", "/methode"])
 async def test_oura_and_whoop_named_only_with_their_written_agreement(client: AsyncClient, path, monkeypatch):
-    """Oura's agreement §4(f) and WHOOP's terms §5 « Publicity »: no statement naming them without their written
-    agreement. Active connectors stay unnamed on the public pages until PUBLIC_PAGES_NAME lists them."""
+    """Active connectors stay unnamed on the public pages until PUBLIC_PAGES_NAME lists them, and while a pilot
+    limits them (docs/official-connectors.md › « Sur les pages publiques »)."""
     from app.config import settings
 
     for p in ("OURA", "WHOOP"):

@@ -413,13 +413,14 @@ le site. Le lien « Connecter » de Réglages (site) ouvre l’écran de l’app
 
 ### Sur les pages publiques (17 déc. 2026)
 
-L’accueil et /methode ne nomment ni Oura ni WHOOP tant que `PUBLIC_PAGES_NAME` ne les liste pas (« oura,whoop »).
-Raison : Oura §4(f) (« no press releases or other announcements making any reference to Oura without Oura’s prior
-written consent ») et WHOOP §5 « Publicity » (« no statement, press release, or other announcement that references
-WHOOP or the APIs without the prior written approval of WHOOP »). À poser seulement après leur accord écrit, et
-le connecteur doit être ouvert à tous (pas de pilote) ; Oura reste limité à 10 comptes avant son approbation.
-Textes prévus : « ta bague Oura », « ton bracelet WHOOP » dans les phrases sur les sources, et sur /methode
-« Une bague Oura ou un bracelet WHOOP envoie tes nuits seulement : sommeil, VFC, respiration ».
+L’accueil et /methode nomment Oura et WHOOP quand `PUBLIC_PAGES_NAME` les liste (« oura,whoop », posé en prod le
+17 déc. 2026, décision du propriétaire). Toujours en texte seul, sans logo, sans « partenaire » ni « officiel ».
+Lecture des conditions : Oura §4(f) interdit ce qui « suggest[s] approval or endorsement by Oura » et les
+« press releases or other announcements » ; WHOOP §5 permet expressément d’« indicate to relevant third parties that
+Company utilizes WHOOP APIs to access applicable data from WHOOP products », et réserve à leur accord les annonces,
+les communiqués et la marque. Une phrase factuelle sur une page produit reste dans ce cadre ; aucun communiqué ni
+post d’annonce sans leur accord. Le connecteur doit être ouvert à tous (pas de pilote). Limite : 10 comptes chacun
+tant que leurs applis ne sont pas approuvées.
 
 ### Ce qui est lu, et comment c’est écrit
 

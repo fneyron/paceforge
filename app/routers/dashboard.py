@@ -34,7 +34,7 @@ templates.env.globals["cycling_enabled"] = cycling_enabled
 # the plan adjusted by an AI exists (features.plan_ai_enabled): the COROS notice and /privacy say so, never before
 templates.env.globals["plan_ai_active"] = plan_ai_enabled
 templates.env.globals["garmin_offered"] = garmin_offered  # Garmin only through its official connection
-# Oura and WHOOP on the public pages only with their written agreement (connectors.named_publicly)
+# Oura and WHOOP on the public pages only when listed in PUBLIC_PAGES_NAME (connectors.named_publicly)
 templates.env.globals["named_publicly"] = named_publicly
 templates.env.filters["fr_num"] = fr_num
 templates.env.filters["fr_int"] = fr_int
