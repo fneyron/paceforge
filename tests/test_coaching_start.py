@@ -316,7 +316,7 @@ async def test_a_session_is_drawn_by_its_structure_and_detailed_block_by_block(c
     cell = re.search(rf'<a href="[^"]*" id="coach-w-{easy.day}".*?</a>', page, re.S).group(0)
     assert cell.count("<rect ") == 1 and 'class="pf-cal-graph"' in cell, "a steady session: one block"
     detail = page.split('id="jour"')[1]
-    assert detail.count('<th scope="row">') == 1 and "Facile\u00a0: tu peux tenir une conversation." in detail
+    assert detail.count('<p class="pf-cal-one">') == 1 and "Facile\u00a0: tu peux tenir une conversation." in detail
     page = _main((await client.get(f"/coaching?jour={hard.day}")).text)
     cell = re.search(rf'<a href="[^"]*" id="coach-w-{hard.day}".*?</a>', page, re.S).group(0)
     assert cell.count("<rect ") > 3, "its structure drawn"

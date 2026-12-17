@@ -26,12 +26,12 @@ async def test_on_the_follower_reads_why_never_the_undo(client, db_session, athl
     assert r.status_code == 303
     page = (await _as(client, follower).get(url)).text
     detail = _detail(page)
-    assert REASON_START in detail and "Pourquoi" in detail and "ajustée" in page
+    # an adjustment is not said on the calendar (owner, 17 Dec 2026: « on s'en fiche de cette information »)
+    assert REASON_START not in detail and "pf-adjust" not in detail and "ajustée" not in page
     assert "120\u2060–\u2060140\u202fbpm" in detail, "the heart-rate target in « Prévu »"
     assert plan_ai.UNDO not in page and "coaching/ajustements" not in page, "the undo stays the athlete's"
     month = (await client.get(f"/coaching/athletes/{athlete.id}?vue=mois")).text.split('id="coach-main"')[1]
-    # the week counts no adjusted session for anyone (owner, 8 Dec 2026): the cell says « ajustée », the day says why
-    assert "ajustée automatiquement." not in month and "ajustée" in month
+    assert "ajustée" not in month
     # the athlete's route, asked by the follower: their own (absent) adjustment, nothing undone
     r = await client.post(f"/coaching/ajustements/{adj.id}/annuler", data={"jour": row.day.isoformat()},
                           headers=HTMX)

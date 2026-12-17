@@ -167,10 +167,8 @@
         {% if not dt.rate_id %}<span id="ressenti" class="pf-cal-anchor"></span>{% endif %}
         <h2 class="pf-cal-dtitle" id="coach-day-h">{{ dt.title }}</h2>
         {% if note %}<p class="pf-cal-change" role="status">{{ note }}</p>{% endif %}
-        {% set adjust = namespace(done=false) %}
-        {#- the AI's adjustments of this day (services/plan_ai): after « Prévu », before the actions; an undo swaps the
-            whole part back (adjust_target), its « Prévu » then the session restored -#}
-        {% set adjust_keep %}{{ keep() }}<input type="hidden" name="calendrier" value="1">{% endset %}
+        {#- an AI adjustment is not said on the day (owner, 17 Dec 2026: « Met pas que c'est ajusté en fait on s'en fiche
+            de cette information »): « Prévu » shows the session as it is now -#}
         {% if dt.off %}<p class="pf-cal-offline"><b>Indispo</b></p>
         {% elif dt.away %}<p class="pf-cal-offline"><b>Indispo</b> · ton agenda est plein ce jour.</p>{% endif %}
         {% for g in dt.went %}<p class="pf-cal-wentline">{{ g.title }} {{ g.dur }} déplacée au <a href="{{ base }}?jour={{ g.iso }}{{ vq }}#jour" hx-get="{{ base }}/calendar?jour={{ g.iso }}{{ vq }}" {{ swap|safe }} id="coach-went-{{ g.iso }}">{{ g.to }}</a>.</p>{% endfor %}
@@ -181,17 +179,26 @@
             <h3 class="pf-cal-stitle" id="coach-s-{{ s.id }}">{{ s.title }}{% if s.status_line %} <span class="pf-cal-status">{{ s.status_line }}</span>{% endif %}</h3>
             {% if s.came %}<p class="pf-cal-came">{{ s.came }}</p>{% endif %}
 
-            {#- « Prévu »: the session as a small table, one line per block with its targets -#}
+            {#- « Prévu »: the session as a small table, one line per block with its targets. Owner, 17 Dec 2026 (« Trop
+                d’infos inutile »): its heading only beside « Fait » (alone, the day says it is planned); a session of one
+                block in two lines — its duration and distance, then its targets — not its title again nor a « Total »
+                equal to its one line -#}
+            {% set one = s.planned.lines|length == 1 %}
             <div class="pf-cal-block">
-                <h4 class="pf-cal-bh">Prévu</h4>
+                <h4 class="pf-cal-bh{{ '' if s.done else ' sr-only' }}">Prévu</h4>
+                {% if one %}{% set l = s.planned.lines[0] %}
+                <p class="pf-cal-one">{% if l.what != s.title %}<span>{{ l.what }}</span>{% endif %}{% if l.dur or s.planned.total %}<span>{{ l.dur or s.planned.total }}</span>{% endif %}{% if s.planned.distance %}<span>{{ s.planned.distance }}</span>{% endif %}</p>
+                {% if l.targets %}<p class="pf-cal-one-t">{{ l.targets|join(" · ") }}</p>{% endif %}
+                {% else %}
                 <table class="pf-cal-plan-t">
                     <caption class="sr-only">Prévu : {{ s.title }}, {{ s.planned.total }}</caption>
                     <tbody>
                     {% for l in s.planned.lines %}<tr{% if l.effort %} class="is-effort"{% endif %}><th scope="row">{{ l.what }}</th><td class="pf-cal-tdur">{{ l.dur }}</td><td>{{ l.targets|join(" · ") }}</td></tr>{% endfor %}
                     </tbody>
                 </table>
+                {% endif %}
                 {% if s.hr_missing %}<p class="pf-cal-text"><a class="pf-cal-link" href="{{ s.hr_href }}">Confirme ta FC max</a> pour voir tes zones de cardio.</p>{% endif %}
-                {% if s.planned.total or s.planned.distance %}<p class="pf-cal-total">{% if s.planned.total %}<span>Total {{ s.planned.total }}</span>{% endif %}{% if s.planned.distance %}<span>Distance prévue {{ s.planned.distance }}</span>{% endif %}</p>{% endif %}
+                {% if not one and (s.planned.total or s.planned.distance) %}<p class="pf-cal-total">{% if s.planned.total %}<span>Total {{ s.planned.total }}</span>{% endif %}{% if s.planned.distance %}<span>Distance prévue {{ s.planned.distance }}</span>{% endif %}</p>{% endif %}
                 {#- the session is on the athlete's Garmin watch as the plan has it now (services/watch_targets): the athlete's
                     own page only, one muted line -#}
                 {% if s.slot and s.can_slot and not p.moving %}
@@ -218,9 +225,6 @@
                 {% endif %}
                 {% if s.race_href %}<a class="pf-cal-link" href="{{ s.race_href }}">Voir le plan de course{{ icon("chev-r", "pf-chev") }}</a>{% endif %}
             </div>
-            {% if s.ai and p.adjustments and not adjust.done %}{% set adjust.done = true %}
-            {% with adjustments=p.adjustments, adjust_day=dt.iso, adjust_target="#coach-main" %}{% include "partials/coaching_adjustments.html" %}{% endwith %}
-            {% endif %}
 
             {#- « Fait »: the real run, the comparison, what the plan changed by itself -#}
             {% if s.done %}
@@ -328,11 +332,6 @@
             {% endif %}
         </article>
         {% endfor %}
-
-        {#- an adjustment of this day whose session is elsewhere now (moved, or cancelled) -#}
-        {% if p.adjustments and not adjust.done %}{% set adjust.done = true %}
-        {% with adjustments=p.adjustments, adjust_day=dt.iso, adjust_target="#coach-main" %}{% include "partials/coaching_adjustments.html" %}{% endwith %}
-        {% endif %}
 
         {% if dt.rest %}
         <p class="pf-cal-text">{{ "Rien de prévu ce jour." if not dt.off else "Pas de séance ce jour." }}{% if dt.coming and not p.moving %} Prochaine séance : <a id="coach-next-session" href="{{ base }}?jour={{ dt.coming.iso }}{{ vq }}#jour" hx-get="{{ base }}/calendar?jour={{ dt.coming.iso }}{{ vq }}" {{ swap|safe }}>{{ dt.coming.what }}, {{ dt.coming.when }}</a>.{% endif %}</p>
