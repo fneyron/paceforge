@@ -40,19 +40,19 @@ async def _adjusted(client, db, athlete, today, *, pace=None, hr=None):
     return plan, row, adj
 
 
-async def test_an_adjusted_day_says_it_and_its_undo_redraws_the_day(client, db_session, athlete, ai_on, same_today):
+async def test_an_adjusted_day_does_not_say_it_and_its_undo_redraws_the_day(client, db_session, athlete, ai_on,
+                                                                           same_today):
+    """Owner, 17 Dec 2026 (« Met pas que c'est ajusté en fait on s'en fiche de cette information »): neither the cell
+    nor the day says a session was adjusted; « Prévu » shows it as it is now."""
     plan, row, adj = await _adjusted(client, db_session, athlete, same_today)
     was = adj.before["minutes"]
     page = (await _as(client, athlete).get(f"/coaching?jour={row.day}")).text
     cell = re.search(rf'<a href="[^"]*" id="coach-w-{row.day}".*?</a>', page, re.S).group(0)
-    assert '<span class="pf-cal-state">ajustée</span>' in cell and ", ajustée automatiquement" in cell
-    assert "changée par l’IA" not in page, "the cell says « ajustée » itself: the key does not say it again"
-    # the week does not count the adjusted sessions (owner, 8 Dec 2026: « on s'en fout »): the cell and the day say it
-    assert "coach-weekline-ai" not in page and "ajustée automatiquement." not in page and "ajustées automatiquement" not in page
+    assert "ajustée" not in cell and "changée par l’IA" not in page
+    assert "coach-weekline-ai" not in page and "ajustée" not in page.split('id="coach-main"')[1]
     detail = _detail(page)
-    assert detail.index(">Prévu</h4>") < detail.index(f'id="pf-adjust-{row.day}"') < detail.index("pf-cal-actions")
-    assert REASON_START in detail and "Annuler cet ajustement" in detail and 'hx-target="#coach-main"' in detail
-    assert 'name="calendrier" value="1"' in detail and f'name="back" value="{row.day}"' in detail
+    assert REASON_START not in detail and plan_ai.UNDO not in detail and "pf-adjust" not in detail
+    assert '<p class="pf-cal-one"><span>30 min</span>' in detail
     # undone from the day: the whole part comes back, « Prévu » with the session as it was
     r = await client.post(f"/coaching/ajustements/{adj.id}/annuler",
                           data={"jour": row.day.isoformat(), "calendrier": "1", "back": row.day.isoformat()},

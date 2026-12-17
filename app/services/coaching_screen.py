@@ -528,8 +528,8 @@ def _session_item(r, ctx: Ctx, *, full: bool, shown: list[date]) -> dict:
             # Trouve un moyen visuel »): the cell is greyed, dashed, its name struck through (.is-missed); a screen
             # reader hears « pas faite » in the day's label
             item["note"] = None
-        elif ctx.ai and adjusted(r):
-            item["note"] = AI_WORD
+        # an AI adjustment is never said in the cell (owner, 17 Dec 2026: « Met pas que c'est ajusté en fait on s'en
+        # fiche de cette information »): the session shows what it is now, nothing more
     if r.kind == cp.RACE:
         t = cv.goal_time(ctx.state.goal, ctx.coach)
         item["dur"] = t["label"] if t and status != co.DONE else item["dur"]
@@ -540,9 +540,6 @@ def _session_item(r, ctx: Ctx, *, full: bool, shown: list[date]) -> dict:
         hand = cv.drops(r, shown, ctx.live, ctx.today, ctx.free)
         item["hand"] = hand if hand["to"] else None
     return item
-
-
-AI_WORD = "ajustée"
 
 
 def adjusted(row) -> bool:
@@ -566,7 +563,7 @@ def _said(r, ctx: Ctx) -> str:
     if r.kind == cp.RACE:
         return name
     word = "pas faite" if r.status == co.MISSED else "prévue"
-    return f"{name} {word}, {hm_long(r.minutes)}" + (", ajustée automatiquement" if ctx.ai and adjusted(r) else "")
+    return f"{name} {word}, {hm_long(r.minutes)}"
 
 
 def cell(day: date, ctx: Ctx, selected: date, *, full: bool, shown: list[date], month: date | None = None) -> dict:
