@@ -89,9 +89,10 @@
         <h2 class="pf-coach-goal" id="coach-road-h"><b class="pf-coach-lead">{{ head.lead }}</b>{% if head.race %} · <span class="pf-coach-race">{{ head.race }}</span>{% endif %}{% if head.time %} · {% if head.time.href %}<a class="pf-coach-goal-time" href="{{ head.time.href }}"><span class="sr-only">{{ head.time.word }} </span>{{ head.time.label }}</a>{% else %}<span class="pf-coach-goal-time"><span class="sr-only">{{ head.time.word }} </span>{{ head.time.label }}</span>{% endif %}{% endif %}</h2>
         {% if p.strip %}{% set s = p.strip %}
         <nav class="pf-cal-strip" id="coach-road" aria-label="{{ s.aria }}">
-            {% for b in s.bars %}<a class="pf-cal-bar is-{{ b.cls }}{{ ' is-current' if b.current }}" style="--h: {{ b.h }}" href="{{ base }}?w={{ b.monday }}{{ vq }}" hx-get="{{ base }}/calendar?w={{ b.monday }}{{ vq }}" {{ swap|safe }} id="coach-bar-{{ b.monday }}" aria-label="{{ b.aria }}"{% if b.current %} aria-current="date"{% endif %}><i></i></a>{% endfor %}
+            {% for b in s.bars %}<a class="pf-cal-bar is-{{ b.cls }}{{ ' is-current' if b.current }}{{ ' is-selected' if b.selected }}" style="--h: {{ b.h }}" href="{{ base }}?w={{ b.monday }}{{ vq }}" hx-get="{{ base }}/calendar?w={{ b.monday }}{{ vq }}" {{ swap|safe }} id="coach-bar-{{ b.monday }}" aria-label="{{ b.aria }}"{% if b.current %} aria-current="date"{% elif b.selected %} aria-current="true"{% endif %}><i></i></a>{% endfor %}
         </nav>
-        {#- the current week is outlined and named once under its bar, kept inside the strip's width whatever its
+        {#- the week open in the calendar is outlined (owner, 17 Dec 2026: a tap on a bar showed nothing); the current
+            week is named once under its bar, kept inside the strip's width whatever its
             place; no figure over the bars (owner, 8 Dec 2026: the labels were cut and sat on the neighbouring bars —
             the week's own line says its volume) -#}
         {% set ns = namespace(i=none) %}{% for b in s.bars %}{% if b.current %}{% set ns.i = loop.index0 %}{% endif %}{% endfor %}

@@ -103,6 +103,14 @@ async def test_the_page_is_the_plan_at_a_glance_and_a_calendar(client, people, d
     # the current week named once under its bar; no figure floating over the bars (owner, 8 Dec 2026)
     assert re.search(r'<p class="pf-cal-nowline" aria-hidden="true"><span style="--pos: [\d.]+">cette semaine</span></p>', plan)
     assert "pf-cal-barlabel" not in plan and "pf-cal-figures" not in plan
+    # the week open is outlined: the current one by default, the tapped one after a tap (owner, 17 Dec 2026)
+    bars = re.findall(r'<a class="pf-cal-bar ([^"]*)"[^>]*id="coach-bar-([\d-]+)"', plan)
+    assert [m for cls, m in bars if "is-selected" in cls] == [m for cls, m in bars if "is-current" in cls]
+    other = next(m for cls, m in bars if "is-current" not in cls)
+    tapped = (await client.get(f"/coaching/calendar?w={other}", headers=HTMX)).text
+    picked = re.findall(r'<a class="pf-cal-bar ([^"]*)"[^>]*id="coach-bar-([\d-]+)"', tapped)
+    assert [m for cls, m in picked if "is-selected" in cls] == [other]
+    assert f'id="coach-bar-{other}" aria-label="' in tapped and 'aria-current="true"' in tapped
     assert plan.index('id="coach-road"') < plan.index('class="pf-cal-nowline"') < plan.index('class="pf-cal-legend"')
     assert '<li class="is-base"><i aria-hidden="true"></i>Progression</li>' in plan
     assert "pf-cal-sentence" not in page and "par semaine" not in plan and "nov." not in plan.split("pf-cal-legend")[1]
