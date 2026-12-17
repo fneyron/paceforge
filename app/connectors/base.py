@@ -368,12 +368,16 @@ async def access_token(db: AsyncSession, conn: OfficialConnection, client: httpx
         return str(tokens["access_token"])
 
 
-async def refresh_due(db: AsyncSession, conn: OfficialConnection, within: timedelta) -> bool:
-    """Refresh the pair now when the access token, or the refresh token, lapses within `within` (a link nobody
-    reads, as Garmin's push-only ones, keeps a working refresh token: deregistering it later needs one)."""
+async def refresh_due(db: AsyncSession, conn: OfficialConnection, within: timedelta,
+                      access_within: timedelta = timedelta(minutes=75)) -> bool:
+    """Refresh the pair now when the refresh token lapses within `within`, or the access token within
+    `access_within` (a little over the hourly round): a link nobody reads, as Garmin's push-only ones, keeps a
+    working refresh token, deregistering it later needs one. Not the access token against `within`: Garmin's lasts
+    a day, so a 7-day window refreshed it at every round, 24 times a day (production logs, 17 Dec 2026)."""
     now = datetime.now(timezone.utc)
-    soon = [t for t in (as_utc(conn.expires_at), as_utc(conn.refresh_expires_at)) if t is not None]
-    if conn.status != ACTIVE or not soon or min(soon) - now > within or not tokens_readable(conn):
+    access, refresh = as_utc(conn.expires_at), as_utc(conn.refresh_expires_at)
+    due = (refresh is not None and refresh - now <= within) or (access is not None and access - now <= access_within)
+    if conn.status != ACTIVE or not due or not tokens_readable(conn):
         return False
     async with http_client() as client:
         await access_token(db, conn, client, rejected=stored(conn.access_token_encrypted))

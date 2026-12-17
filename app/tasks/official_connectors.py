@@ -14,7 +14,7 @@ logger = logging.getLogger(__name__)
 
 NIGHT_RETRY_S = 30 * 60  # a night value waiting for its night is tried again every 30 min…
 NIGHT_TRIES = 8  # … for 4 hours (Garmin sends the sleep summary when the watch syncs after waking)
-REFRESH_WITHIN = timedelta(days=7)  # tokens refreshed by the hourly round when they (or the refresh token) lapse sooner
+REFRESH_WITHIN = timedelta(days=7)  # the hourly round refreshes a pair whose refresh token lapses sooner (base.refresh_due)
 
 
 @celery_app.task(name="paceforge.official_garmin_push", ignore_result=True)

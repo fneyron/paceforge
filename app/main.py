@@ -338,7 +338,8 @@ def create_app() -> FastAPI:
     # Health check: fast for the container's and the proxy's probes (and the deploy's smoke test, which reads the
     # build). ?deep=1 (an external monitor) also asks the database and Redis: 503 with the failing flag when one does
     # not answer within 2 s; public, so held to 30 a minute per address (QUOTAS["health"]): 429 past them.
-    @app.get("/health")
+    # HEAD too: UptimeRobot and others probe with HEAD by default, and a 405 there reads as the site being down
+    @app.api_route("/health", methods=["GET", "HEAD"])
     async def health_check(request: Request, deep: bool = False):
         body = {"status": "ok", "app": settings.APP_NAME, "build": BUILD_ID}
         status = 200
