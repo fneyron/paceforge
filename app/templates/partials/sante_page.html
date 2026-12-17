@@ -159,6 +159,20 @@
     </div>
 </section>
 {% endif %}
+{#- lactate threshold tests: the athlete's own page only (never a follower's), its latest test's two thresholds -#}
+{% if lactate_card is defined and lactate_card and not follower %}{% set lt = lactate_card.levels %}
+<section id="seuils" class="pf-health-panel" aria-labelledby="h-seuils">
+    <header class="pf-health-panel-heading"><h2 id="h-seuils" class="pf-health-panel-title">Seuils lactate</h2></header>
+    <div class="pf-panel-body">
+        {% if lt and lt.lt1 %}
+        <p class="pf-state-text">S1 {{ lt.lt1.label }} · S2 {{ lt.lt2.label }} {{ lt.unit }}{% if lt.lt1.hr and lt.lt2.hr %} · {{ lt.lt1.hr }} et {{ lt.lt2.hr }} bpm{% endif %}</p>
+        <p class="pf-viz-cap">Test du {{ lactate_card.test.tested_on.strftime('%d/%m/%Y') }} · {{ 'vélo' if lactate_card.test.mode == 'power' else 'course' }}</p>
+        {% elif lactate_card.test %}<p class="pf-viz-cap">Test du {{ lactate_card.test.tested_on.strftime('%d/%m/%Y') }} : seuils non calculés. {{ lt.missing }}</p>
+        {% else %}<p class="pf-viz-cap">Avec un lecteur de lactate, un test par paliers donne tes deux seuils.</p>{% endif %}
+        <p class="pf-state-links"><a href="/sante/lactate">{{ 'Mes tests de seuil' if lactate_card.test else 'Faire un test de seuil' }} ›</a></p>
+    </div>
+</section>
+{% endif %}
 </div>
 {% if p.trends %}{% include "partials/sante_trends.html" %}{% endif %}
 {% if from_coros %}{{ coros_src.fitness_only("pf-fitness-foot") }}{% endif %}

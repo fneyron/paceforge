@@ -629,5 +629,5 @@ La suppression des imports mobiles supprime aussi ces nuits. Révoquer un
 accès conserve les données. Réglages permet de préférer Apple Santé ; en
 automatique, les connexions directes précèdent leurs copies Apple.
 
-Lactate : mis de côté à la demande du propriétaire. Aucun accès dans Santé ou
-l’aide ; routes privées et anciens relevés conservés, aucune permission ajoutée.
+Lactate : repris le 17 décembre 2026 (`../docs/lactate-seuils.md`) ; le panneau « Seuils lactate » de Santé
+s’affiche dans l’app comme sur le site. Aucune permission ajoutée.

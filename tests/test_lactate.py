@@ -25,14 +25,14 @@ def data(**overrides):
     return FormData([(k,item) for k,v in f.items() for item in (v if isinstance(v,list) else [v])])
 
 
-def test_units_observed_order_and_no_automatic_thresholds():
+def test_units_observed_order_and_no_fixed_concentration_zones():
     values=lactate.parse(data(lactate=['2,1','1,8','4,2']))
     assert [p['intensity'] for p in values['stages']]==[10,12,15]
     assert [p['lactate'] for p in values['stages']]==[2.1,1.8,4.2]
     test=SimpleNamespace(id=1,**values)
     chart=lactate.chart(test)
     assert chart['unit']=='km/h' and chart['input_unit']=='min/km' and len(chart['curves'][0]['points'])==3
-    assert not {'lt1','lt2','fatigue','recovery','threshold'} & set(chart)
+    assert not {'fatigue','recovery','zones'} & set(chart) and chart['marks']==[]
     assert lactate.parse(data(mode='power',intensity=['0','200','250']))['stages'][1]['intensity']==200
     assert lactate.form_values(test)['stages'][0]['intensity']=='6:00'
 
@@ -56,6 +56,40 @@ def test_comparison_requires_compatible_context_and_known_durations():
     b.device='Other'; assert not lactate.compatible(a,b)
     b.device=a.device; b.protocol='3 min'; assert not lactate.compatible(a,b)
     b.protocol=a.protocol; b.stages=[dict(p,minutes=None) for p in b.stages]; assert not lactate.compatible(a,b)
+
+
+def stages(rows, minutes=4):
+    return [dict(intensity=v, lactate=l, hr=h, minutes=minutes) for v, l, h in rows]
+
+
+RUN = [(0, 1.0, 70), (10, 1.1, 130), (11, 1.0, 138), (12, 1.2, 146), (13, 1.6, 154), (14, 2.3, 162), (15, 3.4, 170), (16, 5.6, 178)]
+
+
+def test_thresholds_log_log_and_log_poly_moddmax():
+    # checked against numpy.polyfit on the same stages: log-log 12.407 km/h, Log-Poly-ModDmax 14.374 km/h
+    out = lactate.thresholds(SimpleNamespace(stages=stages(RUN), mode='speed'))
+    assert abs(out['lt1']['intensity'] - 12.407) < 0.01 and abs(out['lt2']['intensity'] - 14.374) < 0.01
+    assert out['lt1']['label'] == '12,4' and out['lt2']['hr'] == 165 and out['unit'] == 'km/h'
+    pace = lactate.thresholds(SimpleNamespace(stages=stages(RUN), mode='pace'))
+    assert pace['lt1']['label'] == '4:50' and pace['lt2']['label'] == '4:10' and pace['unit'] == 'min/km'
+    bike = [(v * 30 + 70, l, None) for v, l, _ in RUN[1:]]  # the same curve in watts: the same place on it
+    watts = lactate.thresholds(SimpleNamespace(stages=stages(bike), mode='power'))
+    assert watts['lt2']['label'].isdigit() and watts['lt2']['hr'] is None
+    assert abs((watts['lt2']['intensity'] - 70) / 30 - 14.374) < 0.02
+    test = SimpleNamespace(stages=stages(RUN), mode='speed', tested_on=date(2026, 12, 1), id=1)
+    assert [m['name'] for m in lactate.chart(test, None, out)['marks']] == ['S1', 'S2']
+
+
+@pytest.mark.parametrize('rows,minutes,why', [
+    (RUN[:5], 4, 'au moins 5'),  # four effort stages
+    (RUN, 2, '3 minutes'),  # stages too short for the validated protocols
+    (RUN, None, '3 minutes'),  # durations unknown
+    ([RUN[0]] + RUN[3:] + [RUN[1]], 4, 'plus en plus intenses'),
+    ([(v, 1.0 + v / 100, 140) for v, _, _ in RUN], 4, 'ne monte pas assez'),  # a flat curve
+])
+def test_no_threshold_outside_the_validated_test(rows, minutes, why):
+    out = lactate.thresholds(SimpleNamespace(stages=stages(rows, minutes), mode='speed'))
+    assert 'lt1' not in out and why in out['missing']
 
 
 async def test_crud_keeps_owner_csrf_and_escaped_context(client,db_session,test_user):
@@ -108,3 +142,4 @@ def test_migration_roundtrip(tmp_path):
         assert 'lactate_tests' not in inspect(conn).get_table_names()
         assert conn.execute(text('SELECT id FROM users')).scalar()==7
     engine.dispose()
+

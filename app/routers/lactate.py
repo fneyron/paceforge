@@ -27,8 +27,9 @@ async def render(request, user, db, *, selected=None, edit=None, values=None, er
     current = selected or (tests[0] if tests else None)
     candidates = [t for t in tests if current and lactate.compatible(current, t)]
     previous = next((t for t in candidates if t.id == compare), None)
+    levels = lactate.thresholds(current) if current else None
     return templates.TemplateResponse(request, 'lactate.html', context=dict(user=user, tests=tests, current=current,
-        chart=lactate.chart(current, previous) if current else None, previous=previous, candidates=candidates,
+        chart=lactate.chart(current, previous, levels) if current else None, levels=levels, previous=previous, candidates=candidates,
         values=values or lactate.form_values(edit), edit=edit, error=error, csrf=csrf(request),
         effort_label=lactate.effort_label, number_label=lactate.number_label,
         **(health_consent.texts() if not health_consent.given(user) else {})), status_code=400 if error else 200,
