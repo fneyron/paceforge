@@ -153,6 +153,10 @@ class ToolError(CorosError):
     pass
 
 
+class RpcError(ToolError):
+    """A JSON-RPC error for one request (an unknown tool, refused arguments): COROS changed its tools."""
+
+
 class McpUnauthorized(CorosError):
     pass
 
@@ -476,8 +480,10 @@ def parse_rpc_response(content_type: str, body: str, request_id) -> dict:
     for msg in messages:
         if isinstance(msg, dict) and msg.get("id") == request_id and ("result" in msg or "error" in msg):
             if "error" in msg:
+                # a JSON-RPC error answers that one request (a tool COROS renamed or removed: -32602, « Unknown
+                # tool », 17 Dec 2026): a ToolError, so a sync loses that piece only, as with a tool's own error
                 err = msg["error"] or {}
-                raise CorosError(f"COROS : erreur {err.get('code')} ({str(err.get('message'))[:80]}).")
+                raise RpcError(f"COROS : erreur {err.get('code')} ({str(err.get('message'))[:80]}).")
             return msg["result"] or {}
     raise CorosError("COROS n'a pas répondu à la requête.")
 
@@ -1051,16 +1057,18 @@ def _field(block: str, label: str) -> float | None:
     return _num(m.group(1)) if m else None
 
 
-def parse_avg_hr(text: str) -> dict[date, dict]:
-    """queryAvgHeartRate: '2026-10-04: 53 bpm (Min: 36, Max: 98)' lines."""
+def parse_daily_hr(text: str) -> dict[date, dict]:
+    """queryDailyHealthData, per day: the day's heart rate {avg, min, max} from its own line
+    « Heart Rate: Avg 61 bpm | Min 34 bpm | Max 122 bpm » (never the night's « Sleep HR »). COROS removed
+    queryAvgHeartRate on 17 Dec 2026; this line is where the same values are now."""
     out = {}
-    for m in re.finditer(r"^\s*(\d{4})-(\d{2})-(\d{2}):\s*(\d+)\s*bpm(?:\s*\(Min:\s*(\d+),\s*Max:\s*(\d+)\))?",
-                         text or "", re.M):
-        d = _date(*m.groups()[:3])
-        if d:
-            out[d] = {"avg": float(m.group(4)),
-                      "min": int(m.group(5)) if m.group(5) else None,
-                      "max": int(m.group(6)) if m.group(6) else None}
+    for day, block in _day_blocks(text, r"^\s*---\s*(\d{4})(\d{2})(\d{2})\s*---\s*$"):
+        m = re.search(r"^\s*Heart Rate:\s*Avg\s*(\d+)\s*bpm(?:\s*\|\s*Min\s*(\d+)\s*bpm)?(?:\s*\|\s*Max\s*(\d+)\s*bpm)?",
+                      block, re.M)
+        if m:
+            out[day] = {"avg": float(m.group(1)),
+                        "min": int(m.group(2)) if m.group(2) else None,
+                        "max": int(m.group(3)) if m.group(3) else None}
     return out
 
 
@@ -1478,7 +1486,8 @@ class _Fetcher:
         except (ToolError, httpx.HTTPError) as e:
             self.failed += 1
             self.down = 0  # an answer, not an outage
-            logger.info("COROS %s %s failed: %r", tool, args, e)
+            # a refused tool name or arguments is ours to fix: seen in the logs, where an hourly retry is not
+            (logger.warning if isinstance(e, RpcError) else logger.info)("COROS %s %s failed: %r", tool, args, e)
             return None
         self.down = 0
         return out
@@ -1595,8 +1604,8 @@ async def _fetch(mcp: McpSession, days: int, today: date, activity_days: int = 0
                 retried_latest = True
                 await read_hrv(start, end)
     data["hrv_points"] = [points[k] for k in sorted(points)]
-    data["hr_day"] = _parsed(parse_avg_hr, await call.recent("queryAvgHeartRate", days))
     text = await call.recent("queryDailyHealthData", days)
+    data["hr_day"] = _parsed(parse_daily_hr, text)
     data["daily"] = _parsed(parse_daily_sleep, text)
     data["activity"] = _parsed(parse_daily_activity, text)
     # the nights whose stages were looked for: the days that answer covers (a day ahead, as the nights)

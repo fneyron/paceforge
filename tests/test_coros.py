@@ -128,6 +128,7 @@ Note: sleep entries are dated by their wake-up day.
 --- 20260929 ---
 Steps: 18,055 | Calories: 786 kcal | Exercise: 39 min
 Stress: Avg 23
+Heart Rate: Avg 53 bpm | Min 36 bpm | Max 98 bpm
 Sleep Summary:
   Total: 9h 0min | Deep: 1h 0min | Light: 5h 41min | REM: 2h 5min | Awake: 14 min
   Sleep HR: Avg 35 bpm | Min 30 bpm | Max 53 bpm
@@ -140,12 +141,34 @@ Sleep Summary:
   Sleep HR: Avg 35 bpm | Min 30 bpm | Max 52 bpm
 """
 
-AVG_HR = """Average Heart Rate — Last 10 days
-========================
+# queryDailyHealthData's day heart rate, as COROS writes it since 17 Dec 2026 (queryAvgHeartRate removed that day);
+# « Sleep HR » is the night's, never the day's
+AVG_HR = """Daily Health Data — 20261002 to 20261004 | Resting HR (current): 47 bpm | HRV Baseline: 34 ms
+Note: sleep entries are dated by their wake-up day.
 
-2026-10-04: 53 bpm (Min: 36, Max: 98)
-2026-10-03: 119 bpm (Min: 54, Max: 142)
-2026-10-02: 90 bpm (Min: 39, Max: 141)
+--- 20261004 ---
+Steps: 506 | Calories: 129 kcal | Exercise: 0 min
+Average Stress: 19
+Heart Rate: Avg 53 bpm | Min 36 bpm | Max 98 bpm
+Test RHR: 45 bpm
+Sleep Summary:
+  Total: 6h 38min | Deep: 48 min | Light: 3h 58min | REM: 1h 39min | Awake: 13 min
+  Sleep HR: Avg 41 bpm | Min 34 bpm | Max 65 bpm
+
+--- 20261003 ---
+Steps: 22,108 | Calories: 1,426 kcal | Exercise: 1h 9min
+Heart Rate: Avg 119 bpm | Min 54 bpm | Max 142 bpm
+
+--- 20261002 ---
+Steps: 11,591 | Calories: 909 kcal | Exercise: 37 min
+Heart Rate: Avg 90 bpm | Min 39 bpm | Max 141 bpm
+
+--- 20261001 ---
+Steps: 0 | Calories: 0 kcal | Exercise: 0 min
+Heart Rate: No data
+Sleep Summary:
+  Total: 8h 9min | Deep: 17 min | Light: 4h 52min | REM: 2h 41min | Awake: 19 min
+  Sleep HR: Avg 40 bpm | Min 34 bpm | Max 66 bpm
 """
 
 DAILY_60 = """Daily Health Data — Last 60 days | Resting HR: 35 bpm | HRV Baseline: 42 ms
@@ -221,10 +244,12 @@ def test_parse_sleep_overview_and_daily_summary():
     assert coros.parse_daily_sleep(DAILY_60)[date(2026, 9, 25)]["total"] == 89  # the lone nap's summary
 
 
-def test_parse_avg_hr_and_daily_activity():
-    hr = coros.parse_avg_hr(AVG_HR)
-    assert hr[date(2026, 10, 4)] == {"avg": 53, "min": 36, "max": 98} and len(hr) == 3
-    assert coros.parse_avg_hr("2026-10-04: 53 bpm") == {date(2026, 10, 4): {"avg": 53, "min": None, "max": None}}
+def test_parse_daily_hr_and_daily_activity():
+    hr = coros.parse_daily_hr(AVG_HR)
+    assert hr[date(2026, 10, 4)] == {"avg": 53, "min": 36, "max": 98} and len(hr) == 3  # « No data »: no day
+    assert coros.parse_daily_hr("--- 20261004 ---\nHeart Rate: Avg 53 bpm") == {
+        date(2026, 10, 4): {"avg": 53, "min": None, "max": None}}
+    assert coros.parse_daily_hr("--- 20261004 ---\n  Sleep HR: Avg 40 bpm | Min 34 bpm | Max 66 bpm") == {}
     act = coros.parse_daily_activity(DAILY_60)
     assert act[date(2026, 8, 2)] == {"steps": 19835, "kcal": 1474, "exercise": 106}  # no stress score
     assert act[date(2026, 8, 10)] == {"steps": 0, "kcal": 0, "exercise": 0}
@@ -232,7 +257,7 @@ def test_parse_avg_hr_and_daily_activity():
 
 def test_build_daily_keeps_plausible_values_only():
     today = date(2026, 10, 5)
-    data = {"hr_day": coros.parse_avg_hr(AVG_HR), "activity": coros.parse_daily_activity(DAILY_60)}
+    data = {"hr_day": coros.parse_daily_hr(AVG_HR), "activity": coros.parse_daily_activity(DAILY_60)}
     rows = {(r.metric, r.day): r for r in coros.build_daily(data, today)}
     assert rows[("hr_day", date(2026, 10, 3))].details == {"min": 54, "max": 142}
     assert rows[("steps", date(2026, 8, 2))].details == {"kcal": 1474, "exercise": 106}
@@ -247,7 +272,7 @@ def test_parsers_survive_garbled_text():
     junk = "Erreur interne\n2026-13-45: 39 bpm\n2026-09-30:\n  HRV Avg: n/a\n--- 2026 ---\nVO2max: —"
     assert coros.parse_hrv_points(junk) == [] and coros.parse_hrv_points("") == []
     assert coros.parse_sleep_overview(junk) == {} and coros.parse_daily_sleep(junk) == {}
-    assert coros.parse_avg_hr(junk) == {} and coros.parse_daily_activity(junk) == {}
+    assert coros.parse_daily_hr(junk) == {} and coros.parse_daily_activity(junk) == {}
     assert coros.parse_naps(junk) == {}
     bad_window = SLEEP_OVERVIEW.replace("2026-09-30 09:54", "2026-09-29 09:54")  # ends before it starts
     assert set(coros.parse_sleep_overview(bad_window)) == {D29}
@@ -370,9 +395,7 @@ class FakeCoros:
 
     def __init__(self, shift_days: int = 0):
         self.texts = {name: _shift(t, shift_days) for name, t in (
-            ("querySleepOverview", SLEEP_OVERVIEW), ("queryDailyHealthData", DAILY), ("queryAvgHeartRate", AVG_HR))}
-        # the heart-rate text was captured on 10-05, the others on 09-30
-        self.texts["queryAvgHeartRate"] = _shift(self.texts["queryAvgHeartRate"], -5)
+            ("querySleepOverview", SLEEP_OVERVIEW), ("queryDailyHealthData", DAILY))}
         # the raw HRV readings of the two nights, on the shifted dates (UTC+9, as captured in Korea)
         ov = coros.parse_sleep_overview(self.texts["querySleepOverview"])
         self.texts["querySleepHrv"] = hrv_text({d: (n["start"], n["end"]) for d, n in ov.items()}, tz=36)
@@ -462,6 +485,11 @@ class FakeCoros:
         if limit and args.get("days", 0) > limit:
             return self._reply(msg["id"], {"content": [{"type": "text", "text": f"days must be <= {limit}"}],
                                            "isError": True})
+        if name not in self.texts and name not in ("querySportRecords", "getActivityDetail", "queryActivityLapData"):
+            # what COROS answers a tool it does not have (queryAvgHeartRate, removed 17 Dec 2026)
+            body = {"jsonrpc": "2.0", "id": msg["id"],
+                    "error": {"code": -32602, "message": "Unknown tool: invalid_tool_name"}}
+            return httpx.Response(200, json=body)
         text = (self.records(args) if name == "querySportRecords" else DETAIL if name == "getActivityDetail"
                 else self.laps if name == "queryActivityLapData" else self.texts[name])
         return self._reply(msg["id"], {"content": [{"type": "text", "text": text}], "isError": False})
@@ -688,7 +716,7 @@ async def test_first_sync_backfills_then_last_week(db_session: AsyncSession, tes
     assert len(hrv_calls) == 9 and all(a["days"] <= 7 for a in hrv_calls)  # 60 days, 7 per call
     assert [a for n, a in fake.tool_calls if n == "queryDailyHealthData"] == [{"days": 60}, {"days": 7}]
     assert len([1 for n, _ in fake.tool_calls if n == "querySleepOverview"]) == 2
-    assert [a for n, a in fake.tool_calls if n == "queryAvgHeartRate"] == [{"days": 60}]
+    assert "queryAvgHeartRate" not in {n for n, _ in fake.tool_calls}  # removed by COROS on 17 Dec 2026
     # no brand value is asked for
     assert not {n for n, _ in fake.tool_calls} & {"queryRestingHeartRate", "queryTrainingLoadAssessment",
                                                  "queryRecoveryStatus", "queryFitnessAssessmentOverview",
@@ -733,11 +761,11 @@ async def test_first_sync_backfills_then_last_week(db_session: AsyncSession, tes
     conn.last_sync_at -= timedelta(days=1)  # the next day: the history owed is read whole again
     outcome = await coros.run_sync(db_session, conn)
     assert outcome["ok"] and outcome["result"]["inserted"] == 0 and outcome["result"]["updated"] == 0
-    assert [a for nm, a in fake.tool_calls if nm == "queryAvgHeartRate"] == [{"days": 60}]
+    assert [a for nm, a in fake.tool_calls if nm == "queryDailyHealthData"] == [{"days": 60}]
     assert conn.last_error is None
     fake.tool_calls.clear()
     assert (await coros.run_sync(db_session, conn))["ok"]
-    assert [a for nm, a in fake.tool_calls if nm == "queryAvgHeartRate"] == [{"days": 7}]
+    assert [a for nm, a in fake.tool_calls if nm == "queryDailyHealthData"] == [{"days": 7}]
     assert len([1 for nm, _ in fake.tool_calls if nm == "querySleepHrv"]) == 1
 
     # COROS revises a night: the row is rewritten, not doubled
@@ -894,7 +922,7 @@ async def test_coros_going_down_mid_sync_keeps_the_nights(db_session: AsyncSessi
     sync stops calling and keeps what arrived instead of throwing it all away. The history it
     cut short is owed: said so, and asked for in full on the next sync."""
     fake.tool_status = {"queryDailyHealthData": 503}  # a 5xx counts toward the outage like a timeout
-    fake.timeouts = set(fake.texts) - {"querySleepOverview", "querySleepHrv", "queryDailyHealthData"}
+    fake.timeouts = {"querySportRecords"}
     conn = await _link(db_session, test_user)
     outcome = await coros.run_sync(db_session, conn)
     assert outcome["ok"], outcome
@@ -911,26 +939,26 @@ async def test_coros_going_down_mid_sync_keeps_the_nights(db_session: AsyncSessi
     conn.last_sync_at -= timedelta(days=1)  # the next day: the history owed is read whole again
     assert (await coros.run_sync(db_session, conn))["ok"]
     again = fake.tool_calls[before:]
-    assert {"days": 60} in [a for n, a in again if n == "queryAvgHeartRate"]  # the whole history
+    assert {"days": 60} in [a for n, a in again if n == "queryDailyHealthData"]  # the whole history
     assert conn.last_error is None
     assert (await coros.run_sync(db_session, conn))["ok"]
-    assert [a for n, a in fake.tool_calls if n == "queryAvgHeartRate"][-1] == {"days": 7}  # then a week
+    assert [a for n, a in fake.tool_calls if n == "queryDailyHealthData"][-1] == {"days": 7}  # then a week
 
 
 async def test_a_timeout_or_a_5xx_loses_that_call_not_the_night(db_session: AsyncSession, test_user: User,
                                                                  fake, no_commit):
-    fake.tool_status = {"queryAvgHeartRate": 502}
+    fake.tool_status = {"queryDailyHealthData": 502}
     conn = await _link(db_session, test_user)
     outcome = await coros.run_sync(db_session, conn)
     assert outcome["ok"], outcome
-    assert [a for n, a in fake.tool_calls if n == "queryAvgHeartRate"] == [{"days": 60}, {"days": 7}]
+    assert [a for n, a in fake.tool_calls if n == "queryDailyHealthData"] == [{"days": 60}, {"days": 7}]
     names = [n for n, _ in fake.tool_calls]
     assert "queryDailyHealthData" in names and names[-1] == "querySportRecords"  # the sync went on to the end
     today = datetime.now(timezone.utc).date()
     rows = (await db_session.execute(select(HealthMetric).where(HealthMetric.user_id == test_user.id))).scalars().all()
     by = {(m.metric, m.date): m.value for m in rows}
-    assert by[("sleep", today)] == 588 and by[("hr_night", today)] == 35 and ("hrv", today) in by
-    assert not any(m == "hr_day" for m, _ in by)
+    assert ("sleep", today) in by and ("hrv", today) in by  # the nights' own tools answered
+    assert not any(m in ("hr_day", "steps") for m, _ in by)  # what the lost call carries, alone lost
 
     # COROS down: the sync stops after 3 lost calls in a row, and says so
     fake.timeouts = set(fake.texts)
@@ -967,7 +995,7 @@ async def test_failed_sleep_overview_retries_recent_window_and_recovers_oct13_hr
     assert [name for name, _ in calls][:4] == (["querySleepOverview", "querySleepOverview", "querySleepHrv",
                                                "querySleepOverview"] if days == 60 else
                                               ["querySleepOverview", "querySleepHrv", "querySleepOverview",
-                                               "queryAvgHeartRate"])
+                                               "queryDailyHealthData"])
     assert not stopped  # the sleep tool alone being down cannot hide an available HRV series
     latest = next(r for r in coros.build_daily(data, today) if r.metric == "hrv" and r.day == today)
     assert latest.details["n"] == 60 and latest.details["method"] == coros.HRV_METHOD
@@ -1230,11 +1258,11 @@ async def test_link_made_before_the_daily_values_backfills_them(db_session: Asyn
                                 start_at=datetime.now() - timedelta(days=3), end_at=datetime.now() - timedelta(days=3)))
     await db_session.flush()
     assert (await coros.run_sync(db_session, conn))["ok"]
-    assert [a for n, a in fake.tool_calls if n == "queryAvgHeartRate"] == [{"days": 60}]
+    assert [a for n, a in fake.tool_calls if n == "queryDailyHealthData"] == [{"days": 60}]
     fake.tool_calls.clear()
     conn.last_sync_at = datetime.now(timezone.utc) - timedelta(hours=7)
     assert (await coros.run_sync(db_session, conn))["ok"]
-    assert [a for n, a in fake.tool_calls if n == "queryAvgHeartRate"] == [{"days": 7}]
+    assert [a for n, a in fake.tool_calls if n == "queryDailyHealthData"] == [{"days": 7}]
 
 
 # ── migration ───────────────────────────────────────────────────────────────
@@ -1480,11 +1508,11 @@ async def test_nights_written_before_the_stages_are_read_again_once(db_session: 
     assert await nights_upgraded(db_session, test_user.id, "COROS")  # the main window is there…
     assert not await nights_upgraded(db_session, test_user.id, "COROS", key=STAGES_READ)  # …not the stages
     assert (await coros.run_sync(db_session, conn))["ok"]
-    assert [a for n, a in fake.tool_calls if n == "queryAvgHeartRate"] == [{"days": 60}]
+    assert [a for n, a in fake.tool_calls if n == "queryDailyHealthData"] == [{"days": 60}]
     assert await nights_upgraded(db_session, test_user.id, "COROS", key=STAGES_READ)
     fake.tool_calls.clear()
     assert (await coros.run_sync(db_session, conn))["ok"]
-    assert [a for n, a in fake.tool_calls if n == "queryAvgHeartRate"] == [{"days": 7}]  # once only
+    assert [a for n, a in fake.tool_calls if n == "queryDailyHealthData"] == [{"days": 7}]  # once only
 
 
 async def test_reglages_sync_says_what_went_wrong(as_user: AsyncClient, db_session: AsyncSession, test_user: User,
@@ -1641,7 +1669,7 @@ async def test_a_history_cut_short_is_read_whole_once_a_day_and_stays_owed(db_se
     assert len(_asked(fake, "querySleepHrv")) == 9 and conn.last_error == coros.PARTIAL
     fake.tool_calls.clear()
     assert (await coros.run_sync(db_session, conn))["ok"]  # 2 hours later, the same day: the last week only
-    assert len(_asked(fake, "querySleepHrv")) == 1 and _asked(fake, "queryAvgHeartRate") == [{"days": 7}]
+    assert len(_asked(fake, "querySleepHrv")) == 1 and _asked(fake, "queryDailyHealthData") == [{"days": 7}]
     assert conn.last_error == coros.PARTIAL  # still owed, still said
     fake.tool_calls.clear()
     conn.last_sync_at -= timedelta(days=1)  # the next day: the 60 days again, still cut short
@@ -1807,5 +1835,24 @@ async def test_a_link_still_holding_the_former_partial_wording_stays_owed(db_ses
     assert status["last_error"] == coros.PARTIAL and status["partial"] and status["retryable_partial"]
     assert coros.PARTIAL.endswith("le reste de ton historique arrive avec la synchro complète de demain.")
     assert (await coros.run_sync(db_session, conn))["ok"]  # the same day: the last week only, still owed
-    assert [a for n, a in fake.tool_calls if n == "queryAvgHeartRate"] == [{"days": 7}]
+    assert [a for n, a in fake.tool_calls if n == "queryDailyHealthData"] == [{"days": 7}]
     assert conn.last_error == coros.PARTIAL
+
+
+async def test_a_tool_coros_removed_loses_that_piece_not_the_sync(db_session: AsyncSession, test_user: User,
+                                                                  fake, no_commit, caplog):
+    """17 Dec 2026: COROS removed queryAvgHeartRate and answered its calls with a JSON-RPC error (-32602,
+    « Unknown tool »); that error aborted every sync for fifteen hours. A tool COROS no longer has now loses
+    only its own piece, and says so in the logs as a warning (an hourly retry never fixes it)."""
+    del fake.texts["querySleepHrv"]  # any tool may go: this one, as queryAvgHeartRate did
+    conn = await _link(db_session, test_user)
+    with caplog.at_level("WARNING", logger="app.services.coros"):
+        outcome = await coros.run_sync(db_session, conn)
+    assert outcome["ok"], outcome
+    today = datetime.now(timezone.utc).date()
+    rows = (await db_session.execute(select(HealthMetric).where(HealthMetric.user_id == test_user.id))).scalars().all()
+    by = {(m.metric, m.date) for m in rows}
+    assert ("sleep", today) in by and ("steps", today) in by and ("hrv", today) not in by
+    assert any("querySleepHrv" in r.getMessage() and "-32602" in r.getMessage() for r in caplog.records)
+    with pytest.raises(coros.ToolError):
+        coros.parse_rpc_response("application/json", '{"jsonrpc":"2.0","id":3,"error":{"code":-32602}}', 3)

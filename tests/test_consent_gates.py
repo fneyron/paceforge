@@ -95,7 +95,7 @@ async def test_an_older_consent_text_counts_as_none(db_session, newcomer):
 
 # ── COROS: the sessions only ───────────────────────────────────────────────
 
-HEALTH_TOOLS = {"querySleepOverview", "querySleepHrv", "queryAvgHeartRate", "queryDailyHealthData"}
+HEALTH_TOOLS = {"querySleepOverview", "querySleepHrv", "queryDailyHealthData"}
 
 
 async def test_coros_without_the_consent_brings_the_sessions_only(db_session, newcomer, fake, no_commit):  # noqa: F811
