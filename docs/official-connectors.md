@@ -411,6 +411,16 @@ dit `closed` hors du pilote). « Connecter » ouvre la feuille de connexion du s
 `paceforge://devices`). « Synchroniser » met leur relecture en file ; « Déconnecter » efface leurs données, comme sur
 le site. Le lien « Connecter » de Réglages (site) ouvre l’écran de l’app. Une app plus ancienne ignore ces clés.
 
+### Sur les pages publiques (17 déc. 2026)
+
+L’accueil et /methode ne nomment ni Oura ni WHOOP tant que `PUBLIC_PAGES_NAME` ne les liste pas (« oura,whoop »).
+Raison : Oura §4(f) (« no press releases or other announcements making any reference to Oura without Oura’s prior
+written consent ») et WHOOP §5 « Publicity » (« no statement, press release, or other announcement that references
+WHOOP or the APIs without the prior written approval of WHOOP »). À poser seulement après leur accord écrit, et
+le connecteur doit être ouvert à tous (pas de pilote) ; Oura reste limité à 10 comptes avant son approbation.
+Textes prévus : « ta bague Oura », « ton bracelet WHOOP » dans les phrases sur les sources, et sur /methode
+« Une bague Oura ou un bracelet WHOOP envoie tes nuits seulement : sommeil, VFC, respiration ».
+
 ### Ce qui est lu, et comment c’est écrit
 
 Les deux sont des sources de santé (`HEALTH_PROVIDERS`) : le consentement aux données de santé est demandé avant la

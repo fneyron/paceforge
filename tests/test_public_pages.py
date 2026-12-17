@@ -353,3 +353,27 @@ def test_manifest_makes_no_ai_claim():
 
     static = Path(model_stats.__file__).resolve().parent.parent / "static"
     assert "IA" not in json.loads((static / "manifest.json").read_text(encoding="utf-8"))["description"]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("path", ["/", "/methode"])
+async def test_oura_and_whoop_named_only_with_their_written_agreement(client: AsyncClient, path, monkeypatch):
+    """Oura's agreement §4(f) and WHOOP's terms §5 « Publicity »: no statement naming them without their written
+    agreement. Active connectors stay unnamed on the public pages until PUBLIC_PAGES_NAME lists them."""
+    from app.config import settings
+
+    for p in ("OURA", "WHOOP"):
+        monkeypatch.setattr(settings, f"{p}_ENABLED", True)
+        monkeypatch.setattr(settings, f"{p}_CLIENT_ID", "id")
+        monkeypatch.setattr(settings, f"{p}_CLIENT_SECRET", "secret")
+    monkeypatch.setattr(settings, "OFFICIAL_CONNECTORS_PILOT_USERS", "")
+    text = _visible_and_meta((await client.get(path)).text)
+    assert "Oura" not in text and "WHOOP" not in text
+
+    monkeypatch.setattr(settings, "PUBLIC_PAGES_NAME", "oura, whoop")
+    text = _visible_and_meta((await client.get(path)).text)
+    assert "ta bague Oura" in text and "ton bracelet WHOOP" in text
+
+    monkeypatch.setattr(settings, "OFFICIAL_CONNECTORS_PILOT_USERS", "1")  # a pilot: not open to everyone yet
+    text = _visible_and_meta((await client.get(path)).text)
+    assert "Oura" not in text and "WHOOP" not in text
