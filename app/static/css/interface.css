@@ -2105,7 +2105,10 @@ html.pf-coach-locked, html.pf-coach-locked body { overflow: hidden; }
 .pf-cal-bar.is-specifique { --p: var(--pf-coach-hard); }
 .pf-cal-bar.is-affutage { --p: var(--pf-coach-long); }
 .pf-cal-bar.is-race { --p: var(--pf-coach-race); }
-.pf-cal-bar.is-current i { box-shadow: 0 0 0 2px rgb(var(--pf-bg)), 0 0 0 4px rgb(var(--pf-ink)); }
+/* the week open in the calendar outlined (a tap on a bar says which week it opened, owner 17 Dec 2026); the
+   current week, when another is open, keeps a thin grey ring and its « cette semaine » under the strip */
+.pf-cal-bar.is-current i { box-shadow: 0 0 0 2px rgb(var(--pf-bg)), 0 0 0 3px rgb(var(--pf-gray-400)); }
+.pf-cal-bar.is-selected i { box-shadow: 0 0 0 2px rgb(var(--pf-bg)), 0 0 0 4px rgb(var(--pf-ink)); }
 .pf-cal-bar:focus-visible { outline: 2px solid rgb(var(--pf-accent)); outline-offset: 2px; }
 .pf-cal-legend { display: flex; flex-wrap: wrap; gap: 2px 14px; margin: 4px 0 0; padding: 0; list-style: none; font-size: 0.8125rem; font-weight: 600; color: rgb(var(--pf-ink)); }
 .pf-cal-legend li { display: inline-flex; align-items: center; gap: 5px; }

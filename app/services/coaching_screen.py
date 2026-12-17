@@ -372,11 +372,12 @@ def volume_line(state: co.State) -> str | None:
     return rp.fr(text) or text
 
 
-def strip(state: co.State, shown: set[date]) -> dict | None:
+def strip(state: co.State, shown: set[date], selected: date | None = None) -> dict | None:
     """Every week of the plan a bar as tall as its planned time (against the plan's biggest week), coloured by its
     phase; the current week marked « cette semaine »; the tallest and the current one labelled with their hours;
     the race's week; under it the legend of the phases present, each with its span; `shown`: the Mondays the
-    calendar shows (their bars marked). Each bar is the address of its week."""
+    calendar shows (their bars marked); `selected`: the Monday of the week the calendar opened (its bar outlined, so a
+    tap on a bar shows which week is open — owner, 17 Dec 2026). Each bar is the address of its week."""
     first, last = cv.bounds(state)
     last = max([last] + [w.monday for w in state.weeks])
     m0 = cp.monday_of(state.clock.today)
@@ -405,6 +406,7 @@ def strip(state: co.State, shown: set[date]) -> dict | None:
         said = [cv.week_label(m), f"{hm_long(minutes)} prévues" if minutes else "rien de prévu"] + ([word] if word else [])
         bars.append({"monday": m.isoformat(), "cls": cls, "h": 100 if m == race_week else
                      (round(12 + 88 * minutes / peak) if minutes else 4), "current": m == m0, "shown": m in shown,
+                     "selected": m == selected,
                      "label": label, "aria": ("Cette semaine, " if m == m0 else "") + ", ".join(said)})
         if not word and minutes:
             word = OUTSIDE_WORD  # a week of the plan's rows with no phase (before a restart): said too
@@ -891,7 +893,7 @@ def page(state: co.State, *, d: date | None = None, w: date | None = None, m: da
     shown_mondays = {cp.monday_of(x) for x in mdays} | {monday}
     return {
         "today": today.isoformat(), "selected": selected.isoformat(), "vue": vue if vue in VUES else None,
-        "head": cv.header(state, coach), "strip": strip(state, shown_mondays), "week": week, "month": mon_view,
+        "head": cv.header(state, coach), "strip": strip(state, shown_mondays, monday), "week": week, "month": mon_view,
         "detail": detail(selected, ctx, base),
         "moving": {"id": moving.id, "what": f"{cp.title(moving.kind, moving.structure)} {hm(moving.minutes)}",
                    "hard": moving.kind in cp.HARD} if moving else None,
