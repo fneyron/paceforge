@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.templating import Jinja2Templates
 
 from app.config import GOOGLE_SITE_VERIFICATION
+from app.connectors import named_publicly
 from app.dependencies import get_current_user, get_db, get_optional_user
 from app.features import coaching_for_everyone, cycling_enabled, plan_ai_enabled
 from app.models.activity import Activity
@@ -33,6 +34,8 @@ templates.env.globals["cycling_enabled"] = cycling_enabled
 # the plan adjusted by an AI exists (features.plan_ai_enabled): the COROS notice and /privacy say so, never before
 templates.env.globals["plan_ai_active"] = plan_ai_enabled
 templates.env.globals["garmin_offered"] = garmin_offered  # Garmin only through its official connection
+# Oura and WHOOP on the public pages only when listed in PUBLIC_PAGES_NAME (connectors.named_publicly)
+templates.env.globals["named_publicly"] = named_publicly
 templates.env.filters["fr_num"] = fr_num
 templates.env.filters["fr_int"] = fr_int
 

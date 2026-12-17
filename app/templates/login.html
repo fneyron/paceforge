@@ -8,6 +8,7 @@
 {% set has_dataset = stats is defined and stats and stats.has_dataset %}
 {% set has_validation = stats is defined and stats and stats.has_validation %}
 {% set garmin = garmin_offered is defined and garmin_offered() %}
+{% set oura = named_publicly is defined and named_publicly('oura') %}{% set whoop = named_publicly is defined and named_publicly('whoop') %}
 {% set plan = plan_for_all is defined and plan_for_all %}
 
 {% block meta_title %}Plans de course trail et récupération · PaceForge{% endblock meta_title %}
@@ -94,7 +95,7 @@
                 <div class="pf-lsrc-head">
                 <p class="pf-lsrc-i" aria-hidden="true">2</p>
                 <h3 id="donnees-toi" class="pf-lsrc-h3">Tes propres mesures</h3>
-                <p class="pf-lsrc-p">Ce que ta montre COROS{% if garmin %} ou Garmin{% endif %}, Strava ou ton téléphone envoient, avec ton accord.</p>
+                <p class="pf-lsrc-p">Ce que ta montre COROS{% if garmin %} ou Garmin{% endif %}{% if oura %}, ta bague Oura{% endif %}{% if whoop %}, ton bracelet WHOOP{% endif %}, Strava ou ton téléphone envoient, avec ton accord.</p>
                 </div>
                 <div class="pf-lsrc-body">
                 {% if ath.usual_nights %}
@@ -143,7 +144,7 @@
 
         <section class="pf-lsteps" aria-label="En 3 étapes">
             <div><p class="pf-lstep-i">01</p><h2 class="pf-h2">Crée ton compte</h2><p>Inscris-toi avec ton email. Tu peux utiliser PaceForge sans Strava et sans montre connectée.</p></div>
-            <div><p class="pf-lstep-i">02</p><h2 class="pf-h2">Suis ta forme</h2><p>Relie ta montre COROS{% if garmin %} ou Garmin{% endif %}&nbsp;: chaque matin tes anneaux, tes courbes sur 30 jours et tes tendances sur 3 mois. Strava importe aussi tes sorties.</p></div>
+            <div><p class="pf-lstep-i">02</p><h2 class="pf-h2">Suis ta forme</h2><p>Relie ta montre COROS{% if garmin %} ou Garmin{% endif %}{% if oura or whoop %}, {% if oura %}ta bague Oura{% endif %}{% if oura and whoop %} ou {% endif %}{% if whoop %}ton bracelet WHOOP{% endif %}{% endif %}&nbsp;: chaque matin tes anneaux, tes courbes sur 30 jours et tes tendances sur 3 mois. Strava importe aussi tes sorties.</p></div>
             <div><p class="pf-lstep-i">03</p><h2 class="pf-h2">Prépare ta course</h2><p>Importe le GPX&nbsp;: tes temps de passage calés sur tes courses et tes longues sorties. Sur ta montre, imprimé ou sur ton téléphone.</p></div>
         </section>
 

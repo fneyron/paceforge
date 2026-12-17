@@ -133,6 +133,10 @@ class Settings(BaseSettings):
     # while set (PaceForge account ids, comma-separated), only those accounts see and can start the official
     # connections: a first try in production on the owner's own account. Empty: every account.
     OFFICIAL_CONNECTORS_PILOT_USERS: str = ""
+    # the connectors the public pages (/, /methode) name, comma-separated (« oura,whoop »), in plain text: a factual
+    # line, no logo, no partnership suggested (Oura's agreement §4(f); WHOOP's terms §5 allow saying the app uses its
+    # API); only while the connector is open to everyone. Owner's decision, 17 Dec 2026
+    PUBLIC_PAGES_NAME: str = ""
 
     # Coaching (beta, docs/coaching.md), open to every account by default: « * » every signed-in account; emails
     # (comma-separated, case-insensitive) only those accounts; empty or « off » the feature does not exist (every

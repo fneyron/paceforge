@@ -80,6 +80,7 @@ x-env: &env
   WHOOP_API_BASE_URL: ${WHOOP_API_BASE_URL:-https://api.prod.whoop.com/developer}
   WHOOP_URLS: ${WHOOP_URLS:-}
   OFFICIAL_CONNECTORS_PILOT_USERS: ${OFFICIAL_CONNECTORS_PILOT_USERS:-}
+  PUBLIC_PAGES_NAME: ${PUBLIC_PAGES_NAME:-}
   # Coaching (beta, docs/coaching.md): every account by default (the variable unset or left empty); emails, only
   # those accounts; « off », the feature does not exist. No « * » default here: Coolify stores a default once.
   COACHING_BETA_USERS: ${COACHING_BETA_USERS:-}
