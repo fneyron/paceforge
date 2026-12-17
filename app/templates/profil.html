@@ -23,7 +23,7 @@
     {% if rest %}
     <section class="pf-health-panel pf-profil-rest" aria-labelledby="h-a-mesurer">
         <h2 id="h-a-mesurer" class="pf-card-h">Pas encore mesuré</h2>
-        <ul>{% for q in rest %}<li><strong>{{ q.name }}</strong>{% if q.value %} · {{ q.value }}{% if q.key == 'lactate' %} <a class="pf-link" href="/sante/lactate">Voir ›</a>{% endif %}{% else %} · {{ q.missing }}{% if q.key == 'lactate' %} <a class="pf-link" href="/sante/lactate">Ajouter ›</a>{% endif %}{% endif %}</li>{% endfor %}</ul>
+        <ul>{% for q in rest %}<li><strong>{{ q.name }}</strong> {{ viz.help('profil-' ~ q.key, q.reference, 'de ' ~ q.name|lower) }}{% if q.value %} · {{ q.value }}{% if q.key == 'lactate' %} <a class="pf-link" href="/sante/lactate">Voir ›</a>{% endif %}{% else %} · {{ q.missing }}{% if q.key == 'lactate' %} <a class="pf-link" href="/sante/lactate">Ajouter ›</a>{% endif %}{% endif %}</li>{% endfor %}</ul>
     </section>
     {% endif %}
     <details class="pf-fold"><summary>Comment c’est lu</summary>

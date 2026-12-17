@@ -111,3 +111,19 @@ async def test_the_page_places_the_athlete_s_long_runs(client, db_session, test_
     assert r.status_code == 200
     assert "Endurance sur la durée" in r.text and "sur 3 sorties" in r.text
     assert "Voir ›" in r.text
+
+
+async def test_regularity_reads_coaching_s_history_and_unmeasured_items_keep_their_reference(
+        client, db_session, test_user, same_today):
+    for k in range(10):  # treadmill runs only: Coaching counts them, so does the profile
+        day = same_today - timedelta(days=7 * (k + 1))
+        db_session.add(Activity(
+            user_id=test_user.id, sport_type="VirtualRun", name="Tapis", strava_activity_id=700 + k,
+            start_date=datetime.combine(day, datetime.min.time(), tzinfo=timezone.utc) + timedelta(hours=8),
+            distance=8000.0, moving_time=2700, elapsed_time=2700, raw_data={}))
+    await db_session.flush()
+    login(client, test_user)
+    html = (await client.get("/sante/profil")).text
+    assert "semaines courues sur 12" in html
+    rest = html[html.index("Pas encore mesuré"):]
+    assert "pf-help-button" in rest

@@ -187,8 +187,12 @@ async def for_athlete(db, user_id: int) -> Profile:
     sessions = await st.load_sessions(db, user_id, today)
     longs = long_runs(sessions, today)
     await st.load_hr_segments(db, user_id, longs, today - timedelta(days=WINDOW_DAYS))
-    runs = [s for s in sessions if s.sport in st.RUNS]
-    level = cp.read_level(runs, today, 0) if runs else None
+    # the level as Coaching reads it: every run of the family (treadmill included), and the sessions ticked « Fait »
+    from app.services import coaching as co
+
+    plan = await co.get_plan(db, user_id)
+    history = co.history([s for s in sessions if co.is_run(s)], await co.sessions_of(db, plan) if plan else [])
+    level = cp.read_level(history, today, 0) if history else None
     critical = await pace.for_athlete(db, user_id, today)
     tests, last = (await db.execute(select(func.count(LactateTest.id), func.max(LactateTest.tested_on))
                                     .where(LactateTest.user_id == user_id, LactateTest.mode != "power"))).one()
