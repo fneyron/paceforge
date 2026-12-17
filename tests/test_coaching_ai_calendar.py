@@ -59,7 +59,7 @@ async def test_an_adjusted_day_says_it_and_its_undo_redraws_the_day(client, db_s
                           headers=HTMX)
     assert r.status_code == 200 and 'id="coach-main"' in r.text and plan_ai.UNDONE in r.text
     detail = _detail(r.text)
-    assert f'<td class="pf-cal-tdur">{was} min</td>' in detail or f"Total {was} min" in detail
+    assert f'<p class="pf-cal-one"><span>{was} min</span>' in detail or f"Total {was} min" in detail
     assert "ajustée" not in r.text and "pf-adjust" not in detail
     # without JavaScript: back to the day
     assert plan is not None

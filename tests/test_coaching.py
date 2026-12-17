@@ -926,7 +926,7 @@ async def test_the_page_prints_each_number_once_and_explains_in_one_fold(client,
     page = (await _as(client, athlete).get(f"/coaching?d={nxt.day}")).text
     main = page[page.index('id="coach-main"'):page.index('<section id="coach-options"')]
     detail = main.split('id="jour"')[1]
-    assert "<h4 class=\"pf-cal-bh\">Prévu</h4>" in detail and "Échauffement" in detail and "Retour au calme" in detail
+    assert ">Prévu</h4>" in detail and "Échauffement" in detail and "Retour au calme" in detail
     assert re.search(r"<th scope=\"row\">\d+ × \d+\u00a0min</th>", detail), "the repetitions, labelled"
     assert "Total " in detail
     summary = cv.week_summary(await co.sync(db_session, plan, athlete), cp.monday_of(nxt.day), {})

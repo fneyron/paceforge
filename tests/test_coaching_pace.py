@@ -253,9 +253,12 @@ async def test_the_ticket_shows_the_target_large_and_no_feel_beside_numbers(clie
     easy = next(r for r in await _rows(db_session, athlete) if r.day > same_today and r.kind == cp.FOOTING)
     page = (await _as(client, athlete).get(f"/coaching?d={easy.day}")).text
     ticket = _ticket(page, easy.id)
-    # « Prévu »: one line, every number labelled — the pace said as a ceiling, the heart rate with its unit
-    assert ('<th scope="row">Footing</th><td class="pf-cal-tdur">' in ticket
-            and "pas plus vite que 5:30\u202f/km · 112\u2060–\u2060148\u202fbpm</td>" in ticket)
+    # « Prévu »: one block in two lines (owner, 17 Dec 2026: « Trop d’infos inutile »): its duration and distance —
+    # not its title again, no « Total » —, then every number labelled: the pace as a ceiling, the heart rate with its unit
+    assert ('<p class="pf-cal-one"><span>' in ticket and '<th scope="row">' not in ticket and "Total " not in ticket
+            and '<p class="pf-cal-one-t">pas plus vite que 5:30\u202f/km · 112\u2060–\u2060148\u202fbpm</p>' in ticket)
+    assert '<h4 class="pf-cal-bh sr-only">Prévu</h4>' in ticket, "« Prévu » said beside « Fait » only"
+    assert "Distance prévue" not in ticket and re.search(r'<span>≈\u202f[\d,]+\u202fkm</span>', ticket)
     assert page.split('id="jour"')[1].count("112\u2060–\u2060148") == 1, "once in the day's detail"
     assert "conversation" not in ticket, "numbers: no talk test beside them"
     assert "D’où viennent" not in page and "data-tool-open" not in page, "the explanation lives in the tool"
@@ -311,7 +314,7 @@ async def test_without_data_one_quiet_line_leads_to_the_maximum(client, people, 
     assert '<a class="pf-cal-link" href="/settings#max-heart-rate">Confirme ta FC max</a>' in ticket
     assert "/km" not in ticket and "bpm" not in ticket and "D’où viennent" not in ticket
     # no number at all: the talk test stays, so nobody is left without guidance
-    assert re.search(r"<td>Facile\s: tu peux tenir une conversation\.</td>", ticket)
+    assert re.search(r'<p class="pf-cal-one-t">Facile\s: tu peux tenir une conversation\.</p>', ticket)
 
 
 async def test_the_feed_carries_the_target(client, people, beta, db_session, same_today):

@@ -1,8 +1,8 @@
 {#- Coaching › the plan adjusted by an AI (services/plan_ai, docs/coaching.md › « L’ajustement par une IA »): the
     adjustments applied, for a day (`adjust_day`: its ISO date) or for the plan (none). Each says, as short as it can
     (owner, 6 Dec 2026: « alléger »): when, in one line (« Ajustée automatiquement le 4 déc. »: it sits under the
-    session's « Prévu », whose title it does not repeat), what changed before → after (each labelled), « Pourquoi : »
-    in one sentence, and « Annuler cet ajustement ». `adjustments`:
+    session's « Prévu », whose title it does not repeat), what changed before → after (each labelled), why
+    in one sentence folded under « Pourquoi ? », and « Annuler cet ajustement ». `adjustments`:
     plan_ai.adjustments(…) — always empty for the person who follows the plan (never a reason, never the undo) and
     while the feature is off: then nothing at all is rendered. `adjust_note` / `adjust_error`: the last undo's line.
     Self-contained: include it in a day view or at the top of the plan; its styles are the « pf-adjust » block of
@@ -29,7 +29,13 @@
                 </div>
                 {% endfor %}
             </dl>
-            <p class="pf-adjust-reason"><span class="pf-adjust-why">Pourquoi&nbsp;: </span>{{ a.reason }}</p>
+            {#- owner, 17 Dec 2026 (« Trop d’infos inutile »): the reason folded under « Pourquoi ? » (it often says the
+                change again), the undo a quiet link beside it -#}
+            <div class="pf-adjust-foot">
+            <details class="pf-adjust-more">
+                <summary class="pf-adjust-why">Pourquoi&nbsp;?</summary>
+                <p class="pf-adjust-reason">{{ a.reason }}</p>
+            </details>
             {% if a.can_undo %}
             <form method="post" action="{{ a.undo_url }}" class="pf-adjust-form"
                   hx-post="{{ a.undo_url }}" hx-target="{{ adjust_target if adjust_target is defined and adjust_target else '#' ~ adjust_id }}" hx-swap="outerHTML">
@@ -39,6 +45,7 @@
                 <button type="submit" class="pf-adjust-undo">{{ a.undo }}</button>
             </form>
             {% endif %}
+            </div>
         </li>
         {% endfor %}
     </ul>

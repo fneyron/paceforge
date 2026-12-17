@@ -180,17 +180,26 @@
             <h3 class="pf-cal-stitle" id="coach-s-{{ s.id }}">{{ s.title }}{% if s.status_line %} <span class="pf-cal-status">{{ s.status_line }}</span>{% endif %}</h3>
             {% if s.came %}<p class="pf-cal-came">{{ s.came }}</p>{% endif %}
 
-            {#- « Prévu »: the session as a small table, one line per block with its targets -#}
+            {#- « Prévu »: the session as a small table, one line per block with its targets. Owner, 17 Dec 2026 (« Trop
+                d’infos inutile »): its heading only beside « Fait » (alone, the day says it is planned); a session of one
+                block in two lines — its duration and distance, then its targets — not its title again nor a « Total »
+                equal to its one line -#}
+            {% set one = s.planned.lines|length == 1 %}
             <div class="pf-cal-block">
-                <h4 class="pf-cal-bh">Prévu</h4>
+                <h4 class="pf-cal-bh{{ '' if s.done else ' sr-only' }}">Prévu</h4>
+                {% if one %}{% set l = s.planned.lines[0] %}
+                <p class="pf-cal-one">{% if l.what != s.title %}<span>{{ l.what }}</span>{% endif %}{% if l.dur or s.planned.total %}<span>{{ l.dur or s.planned.total }}</span>{% endif %}{% if s.planned.distance %}<span>{{ s.planned.distance }}</span>{% endif %}</p>
+                {% if l.targets %}<p class="pf-cal-one-t">{{ l.targets|join(" · ") }}</p>{% endif %}
+                {% else %}
                 <table class="pf-cal-plan-t">
                     <caption class="sr-only">Prévu : {{ s.title }}, {{ s.planned.total }}</caption>
                     <tbody>
                     {% for l in s.planned.lines %}<tr{% if l.effort %} class="is-effort"{% endif %}><th scope="row">{{ l.what }}</th><td class="pf-cal-tdur">{{ l.dur }}</td><td>{{ l.targets|join(" · ") }}</td></tr>{% endfor %}
                     </tbody>
                 </table>
+                {% endif %}
                 {% if s.hr_missing %}<p class="pf-cal-text"><a class="pf-cal-link" href="{{ s.hr_href }}">Confirme ta FC max</a> pour voir tes zones de cardio.</p>{% endif %}
-                {% if s.planned.total or s.planned.distance %}<p class="pf-cal-total">{% if s.planned.total %}<span>Total {{ s.planned.total }}</span>{% endif %}{% if s.planned.distance %}<span>Distance prévue {{ s.planned.distance }}</span>{% endif %}</p>{% endif %}
+                {% if not one and (s.planned.total or s.planned.distance) %}<p class="pf-cal-total">{% if s.planned.total %}<span>Total {{ s.planned.total }}</span>{% endif %}{% if s.planned.distance %}<span>Distance prévue {{ s.planned.distance }}</span>{% endif %}</p>{% endif %}
                 {#- the session is on the athlete's Garmin watch as the plan has it now (services/watch_targets): the athlete's
                     own page only, one muted line -#}
                 {% if s.slot and s.can_slot and not p.moving %}
