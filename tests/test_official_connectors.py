@@ -896,3 +896,25 @@ def test_dates_of_a_garmin_day_are_the_athletes():
     assert rows == []  # not worn: no steps, no day HR, Garmin's « not enough data » stress
     assert garmin_connect.body_rows(fx.garmin_body(weightInGrams=500_000, bodyFatInPercent=None)) == []
     assert date.fromisoformat("2026-11-14") == garmin_connect.parse_sleep(fx.garmin_sleep())["day"]
+
+
+async def test_the_round_refreshes_a_day_long_access_token_once_a_day_not_every_hour(db_session, test_user,
+                                                                                    monkeypatch, no_commit):
+    """Garmin's access token lasts a day: compared with the 7-day window meant for the refresh token, it was
+    refreshed at every hourly round (24 rotations a day, production logs of 17 Dec 2026). Now only when it lapses
+    before the next round, or when the refresh token lapses within the window."""
+    calls = []
+
+    async def fake_access_token(db, conn, client, rejected=None):
+        calls.append(conn.id)
+    monkeypatch.setattr(base, "access_token", fake_access_token)
+    week = timedelta(days=7)
+    conn = await _link(db_session, test_user, expires_in=timedelta(hours=20))
+    assert not await base.refresh_due(db_session, conn, week) and calls == []
+    conn.expires_at = datetime.now(timezone.utc) + timedelta(minutes=50)  # lapses before the next round
+    assert await base.refresh_due(db_session, conn, week) and calls == [conn.id]
+    conn.expires_at = datetime.now(timezone.utc) + timedelta(hours=20)
+    conn.refresh_expires_at = datetime.now(timezone.utc) + timedelta(days=3)  # the refresh token: within the week
+    assert await base.refresh_due(db_session, conn, week) and len(calls) == 2
+    conn.refresh_expires_at = datetime.now(timezone.utc) + timedelta(days=60)
+    assert not await base.refresh_due(db_session, conn, week) and len(calls) == 2

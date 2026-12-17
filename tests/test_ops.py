@@ -47,6 +47,12 @@ async def test_health_stays_shallow_by_default(client):
     assert body["status"] == "ok" and "db" not in body and "redis" not in body
 
 
+async def test_health_answers_head_for_uptime_monitors(client):
+    """UptimeRobot probes with HEAD by default: a 405 there would page for a site that is up."""
+    response = await client.head("/health")
+    assert response.status_code == 200 and response.content == b""
+
+
 async def test_deep_health_reports_the_database_and_redis(client, engine, monkeypatch):
     from app import database
 
