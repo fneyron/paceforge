@@ -8621,6 +8621,526 @@
       "misses": 1,
       "attempted_at": "2026-12-16T15:54:56.827288+00:00",
       "status": "failed"
+    },
+    "utmb/ultratrailgeants_2026/UT": {
+      "checked_at": "2026-12-18T09:50:08.828992+00:00",
+      "attempted_at": "2026-12-18T09:50:08.828992+00:00",
+      "status": "excluded"
+    },
+    "utmb/ultratrailgeants_2026/UTG": {
+      "checked_at": "2026-12-18T09:51:04.741922+00:00",
+      "attempted_at": "2026-12-18T09:51:04.741922+00:00",
+      "status": "ok"
+    },
+    "utmb/uta_2026/UTA100": {
+      "checked_at": "2026-12-18T09:53:23.884113+00:00",
+      "attempted_at": "2026-12-18T09:53:23.884113+00:00",
+      "status": "ok"
+    },
+    "utmb/uta_2026/UTA11": {
+      "checked_at": "2026-12-18T09:53:24.542790+00:00",
+      "attempted_at": "2026-12-18T09:53:24.542790+00:00",
+      "status": "excluded"
+    },
+    "utmb/uta_2026/UTA22": {
+      "checked_at": "2026-12-18T09:53:25.202980+00:00",
+      "attempted_at": "2026-12-18T09:53:25.202980+00:00",
+      "status": "excluded"
+    },
+    "utmb/uta_2026/UTA50": {
+      "checked_at": "2026-12-18T09:55:44.092470+00:00",
+      "attempted_at": "2026-12-18T09:55:44.092470+00:00",
+      "status": "ok"
+    },
+    "utmb/uta_2026/UTAM": {
+      "checked_at": "2026-12-18T09:58:00.053821+00:00",
+      "attempted_at": "2026-12-18T09:58:00.053821+00:00",
+      "status": "ok"
+    },
+    "utmb/uts_2026/100k": {
+      "checked_at": "2026-12-18T10:00:14.698735+00:00",
+      "attempted_at": "2026-12-18T10:00:14.698735+00:00",
+      "status": "ok"
+    },
+    "utmb/uts_2026/100m": {
+      "checked_at": "2026-12-18T10:01:31.970475+00:00",
+      "attempted_at": "2026-12-18T10:01:31.970475+00:00",
+      "status": "ok"
+    },
+    "utmb/uts_2026/25k": {
+      "checked_at": "2026-12-18T10:01:32.629581+00:00",
+      "attempted_at": "2026-12-18T10:01:32.629581+00:00",
+      "status": "excluded"
+    },
+    "utmb/uts_2026/50k": {
+      "checked_at": "2026-12-18T10:03:47.769586+00:00",
+      "attempted_at": "2026-12-18T10:03:47.769586+00:00",
+      "status": "ok"
+    },
+    "utmb/uts_2026/80k": {
+      "checked_at": "2026-12-18T10:06:01.892413+00:00",
+      "attempted_at": "2026-12-18T10:06:01.892413+00:00",
+      "status": "ok"
+    },
+    "utmb/valfoncine_2026/10k": {
+      "checked_at": "2026-12-18T10:06:02.579756+00:00",
+      "attempted_at": "2026-12-18T10:06:02.579756+00:00",
+      "status": "excluded"
+    },
+    "utmb/valfoncine_2026/1k": {
+      "checked_at": "2026-12-18T10:06:03.241859+00:00",
+      "attempted_at": "2026-12-18T10:06:03.241859+00:00",
+      "status": "excluded"
+    },
+    "utmb/valfoncine_2026/26k": {
+      "checked_at": "2026-12-18T10:06:03.900212+00:00",
+      "attempted_at": "2026-12-18T10:06:03.900212+00:00",
+      "status": "excluded"
+    },
+    "utmb/valfoncine_2026/2k": {
+      "checked_at": "2026-12-18T10:06:04.558259+00:00",
+      "attempted_at": "2026-12-18T10:06:04.558259+00:00",
+      "status": "excluded"
+    },
+    "utmb/euskal_2026/endur": {
+      "checked_at": "2026-12-18T10:07:24.301666+00:00",
+      "attempted_at": "2026-12-18T10:07:24.301666+00:00",
+      "status": "ok"
+    },
+    "utmb/euskal_2026/euskal": {
+      "checked_at": "2026-12-18T10:09:24.100101+00:00",
+      "attempted_at": "2026-12-18T10:09:24.100101+00:00",
+      "status": "ok"
+    },
+    "utmb/euskal_2026/gourman": {
+      "checked_at": "2026-12-18T10:11:38.640637+00:00",
+      "attempted_at": "2026-12-18T10:11:38.640637+00:00",
+      "status": "ok"
+    },
+    "utmb/euskal_2026/iluna": {
+      "checked_at": "2026-12-18T10:11:39.302105+00:00",
+      "attempted_at": "2026-12-18T10:11:39.302105+00:00",
+      "status": "excluded"
+    },
+    "utmb/euskal_2026/neska": {
+      "checked_at": "2026-12-18T10:11:39.960523+00:00",
+      "attempted_at": "2026-12-18T10:11:39.960523+00:00",
+      "status": "excluded"
+    },
+    "utmb/euskal_2026/ultra": {
+      "checked_at": "2026-12-18T10:13:55.578997+00:00",
+      "attempted_at": "2026-12-18T10:13:55.578997+00:00",
+      "status": "ok"
+    },
+    "utmb/otomi_2026/12K": {
+      "checked_at": "2026-12-18T10:13:56.281526+00:00",
+      "attempted_at": "2026-12-18T10:13:56.281526+00:00",
+      "status": "excluded"
+    },
+    "utmb/otomi_2026/19K": {
+      "checked_at": "2026-12-18T10:13:56.943488+00:00",
+      "attempted_at": "2026-12-18T10:13:56.943488+00:00",
+      "status": "excluded"
+    },
+    "utmb/otomi_2026/29K": {
+      "checked_at": "2026-12-18T10:13:57.604826+00:00",
+      "attempted_at": "2026-12-18T10:13:57.604826+00:00",
+      "status": "excluded"
+    },
+    "utmb/otomi_2026/53K": {
+      "checked_at": "2026-12-18T10:15:37.806667+00:00",
+      "attempted_at": "2026-12-18T10:15:37.806667+00:00",
+      "status": "ok"
+    },
+    "utmb/traildesforts_2026/11km": {
+      "checked_at": "2026-12-18T10:15:38.498822+00:00",
+      "attempted_at": "2026-12-18T10:15:38.498822+00:00",
+      "status": "excluded"
+    },
+    "utmb/traildesforts_2026/22km": {
+      "checked_at": "2026-12-18T10:15:39.159908+00:00",
+      "attempted_at": "2026-12-18T10:15:39.159908+00:00",
+      "status": "excluded"
+    },
+    "utmb/traildesforts_2026/42km": {
+      "checked_at": "2026-12-18T10:17:54.264686+00:00",
+      "attempted_at": "2026-12-18T10:17:54.264686+00:00",
+      "status": "ok"
+    },
+    "utmb/traildesforts_2026/5kmCLM": {
+      "checked_at": "2026-12-18T10:17:54.925968+00:00",
+      "attempted_at": "2026-12-18T10:17:54.925968+00:00",
+      "status": "excluded"
+    },
+    "utmb/traildesforts_2026/62km": {
+      "checked_at": "2026-12-18T10:20:09.910245+00:00",
+      "attempted_at": "2026-12-18T10:20:09.910245+00:00",
+      "status": "ok"
+    },
+    "utmb/subcarpati_2026/cros": {
+      "checked_at": "2026-12-18T10:20:10.613340+00:00",
+      "attempted_at": "2026-12-18T10:20:10.613340+00:00",
+      "status": "excluded"
+    },
+    "utmb/subcarpati_2026/funrun": {
+      "checked_at": "2026-12-18T10:20:11.282794+00:00",
+      "attempted_at": "2026-12-18T10:20:11.282794+00:00",
+      "status": "excluded"
+    },
+    "utmb/subcarpati_2026/maraton": {
+      "checked_at": "2026-12-18T10:21:07.719874+00:00",
+      "attempted_at": "2026-12-18T10:21:07.719874+00:00",
+      "status": "ok"
+    },
+    "utmb/subcarpati_2026/semimar": {
+      "checked_at": "2026-12-18T10:21:08.380554+00:00",
+      "attempted_at": "2026-12-18T10:21:08.380554+00:00",
+      "status": "excluded"
+    },
+    "utmb/subcarpati_2026/ultrama": {
+      "checked_at": "2026-12-18T10:21:41.319401+00:00",
+      "attempted_at": "2026-12-18T10:21:41.319401+00:00",
+      "status": "ok"
+    },
+    "utmb/transvulcania_2026/desafio": {
+      "checked_at": "2026-12-18T10:21:42.012598+00:00",
+      "attempted_at": "2026-12-18T10:21:42.012598+00:00",
+      "status": "excluded"
+    },
+    "utmb/transvulcania_2026/joelett": {
+      "checked_at": "2026-12-18T10:21:42.681174+00:00",
+      "attempted_at": "2026-12-18T10:21:42.681174+00:00",
+      "status": "excluded"
+    },
+    "utmb/transvulcania_2026/marat": {
+      "checked_at": "2026-12-18T10:23:57.292683+00:00",
+      "attempted_at": "2026-12-18T10:23:57.292683+00:00",
+      "status": "ok"
+    },
+    "utmb/transvulcania_2026/media": {
+      "checked_at": "2026-12-18T10:23:57.956336+00:00",
+      "attempted_at": "2026-12-18T10:23:57.956336+00:00",
+      "status": "excluded"
+    },
+    "utmb/transvulcania_2026/miniki": {
+      "checked_at": "2026-12-18T10:23:58.676238+00:00",
+      "attempted_at": "2026-12-18T10:23:58.676238+00:00",
+      "status": "excluded"
+    },
+    "utmb/transvulcania_2026/sub10": {
+      "checked_at": "2026-12-18T10:23:59.336030+00:00",
+      "attempted_at": "2026-12-18T10:23:59.336030+00:00",
+      "status": "excluded"
+    },
+    "utmb/transvulcania_2026/sub12": {
+      "checked_at": "2026-12-18T10:24:00.058028+00:00",
+      "attempted_at": "2026-12-18T10:24:00.058028+00:00",
+      "status": "excluded"
+    },
+    "utmb/transvulcania_2026/sub14": {
+      "checked_at": "2026-12-18T10:24:00.717789+00:00",
+      "attempted_at": "2026-12-18T10:24:00.717789+00:00",
+      "status": "excluded"
+    },
+    "utmb/transvulcania_2026/sub16": {
+      "checked_at": "2026-12-18T10:24:01.381426+00:00",
+      "attempted_at": "2026-12-18T10:24:01.381426+00:00",
+      "status": "excluded"
+    },
+    "utmb/transvulcania_2026/sub18": {
+      "checked_at": "2026-12-18T10:24:02.041041+00:00",
+      "attempted_at": "2026-12-18T10:24:02.041041+00:00",
+      "status": "excluded"
+    },
+    "utmb/transvulcania_2026/sub8": {
+      "checked_at": "2026-12-18T10:24:02.700019+00:00",
+      "attempted_at": "2026-12-18T10:24:02.700019+00:00",
+      "status": "excluded"
+    },
+    "utmb/transvulcania_2026/ultra": {
+      "checked_at": "2026-12-18T10:26:18.663478+00:00",
+      "attempted_at": "2026-12-18T10:26:18.663478+00:00",
+      "status": "ok"
+    },
+    "utmb/transvulcania_2026/verti": {
+      "checked_at": "2026-12-18T10:26:19.327165+00:00",
+      "attempted_at": "2026-12-18T10:26:19.327165+00:00",
+      "status": "excluded"
+    },
+    "utmb/amazeanjungletrail_2026/100K": {
+      "checked_at": "2026-12-18T10:27:28.353036+00:00",
+      "attempted_at": "2026-12-18T10:27:28.353036+00:00",
+      "status": "ok"
+    },
+    "utmb/amazeanjungletrail_2026/100M": {
+      "checked_at": "2026-12-18T10:28:12.133131+00:00",
+      "attempted_at": "2026-12-18T10:28:12.133131+00:00",
+      "status": "ok"
+    },
+    "utmb/amazeanjungletrail_2026/50K": {
+      "checked_at": "2026-12-18T10:30:26.972605+00:00",
+      "attempted_at": "2026-12-18T10:30:26.972605+00:00",
+      "status": "ok"
+    },
+    "utmb/amazeanjungletrail_2026/F20K": {
+      "checked_at": "2026-12-18T10:30:27.840878+00:00",
+      "attempted_at": "2026-12-18T10:30:27.840878+00:00",
+      "status": "excluded"
+    },
+    "utmb/amazeanjungletrail_2026/M20K": {
+      "checked_at": "2026-12-18T10:30:28.499078+00:00",
+      "attempted_at": "2026-12-18T10:30:28.499078+00:00",
+      "status": "excluded"
+    },
+    "utmb/isleofwight_2026/100KM": {
+      "checked_at": "2026-12-18T10:32:41.566680+00:00",
+      "attempted_at": "2026-12-18T10:32:41.566680+00:00",
+      "status": "ok"
+    },
+    "utmb/isleofwight_2026/10MILE": {
+      "checked_at": "2026-12-18T10:32:42.227861+00:00",
+      "attempted_at": "2026-12-18T10:32:42.227861+00:00",
+      "status": "excluded"
+    },
+    "utmb/isleofwight_2026/1STHALF": {
+      "checked_at": "2026-12-18T10:34:37.107898+00:00",
+      "attempted_at": "2026-12-18T10:34:37.107898+00:00",
+      "status": "ok"
+    },
+    "utmb/isleofwight_2026/1STQTR": {
+      "checked_at": "2026-12-18T10:34:37.768402+00:00",
+      "attempted_at": "2026-12-18T10:34:37.768402+00:00",
+      "status": "excluded"
+    },
+    "utmb/isleofwight_2026/2NDHALF": {
+      "checked_at": "2026-12-18T10:34:56.034828+00:00",
+      "attempted_at": "2026-12-18T10:34:56.034828+00:00",
+      "status": "ok"
+    },
+    "utmb/isleofwight_2026/4THQTR": {
+      "checked_at": "2026-12-18T10:34:56.697441+00:00",
+      "attempted_at": "2026-12-18T10:34:56.697441+00:00",
+      "status": "excluded"
+    },
+    "utmb/isleofwight_2026/50LOOP": {
+      "checked_at": "2026-12-18T10:35:52.125715+00:00",
+      "attempted_at": "2026-12-18T10:35:52.125715+00:00",
+      "status": "ok"
+    },
+    "utmb/isleofwight_2026/75KM": {
+      "misses": 1,
+      "attempted_at": "2026-12-18T10:35:53.453800+00:00",
+      "status": "failed"
+    },
+    "utmb/ohmeudeus_2026/100K": {
+      "checked_at": "2026-12-18T10:38:08.438191+00:00",
+      "attempted_at": "2026-12-18T10:38:08.438191+00:00",
+      "status": "ok"
+    },
+    "utmb/ohmeudeus_2026/100M": {
+      "checked_at": "2026-12-18T10:39:51.869320+00:00",
+      "attempted_at": "2026-12-18T10:39:51.869320+00:00",
+      "status": "ok"
+    },
+    "utmb/ohmeudeus_2026/20K": {
+      "checked_at": "2026-12-18T10:39:52.534815+00:00",
+      "attempted_at": "2026-12-18T10:39:52.534815+00:00",
+      "status": "excluded"
+    },
+    "utmb/ohmeudeus_2026/50K": {
+      "checked_at": "2026-12-18T10:42:07.564847+00:00",
+      "attempted_at": "2026-12-18T10:42:07.564847+00:00",
+      "status": "ok"
+    },
+    "utmb/ohmeudeus_2026/Viriato": {
+      "misses": 1,
+      "attempted_at": "2026-12-18T10:42:08.876185+00:00",
+      "status": "failed"
+    },
+    "utmb/tarnvalleytrail_2026/integra": {
+      "checked_at": "2026-12-18T10:44:24.226927+00:00",
+      "attempted_at": "2026-12-18T10:44:24.226927+00:00",
+      "status": "ok"
+    },
+    "utmb/tarnvalleytrail_2026/lamale": {
+      "checked_at": "2026-12-18T10:46:39.010257+00:00",
+      "attempted_at": "2026-12-18T10:46:39.010257+00:00",
+      "status": "ok"
+    },
+    "utmb/tarnvalleytrail_2026/lamont": {
+      "checked_at": "2026-12-18T10:46:39.671278+00:00",
+      "attempted_at": "2026-12-18T10:46:39.671278+00:00",
+      "status": "excluded"
+    },
+    "utmb/tarnvalleytrail_2026/maratho": {
+      "checked_at": "2026-12-18T10:48:54.754368+00:00",
+      "attempted_at": "2026-12-18T10:48:54.754368+00:00",
+      "status": "ok"
+    },
+    "utmb/tarnvalleytrail_2026/voieun": {
+      "checked_at": "2026-12-18T10:48:58.520691+00:00",
+      "attempted_at": "2026-12-18T10:48:58.520691+00:00",
+      "status": "excluded"
+    },
+    "utmb/tarnvalleytrail_2026/voieunR": {
+      "checked_at": "2026-12-18T10:48:59.187343+00:00",
+      "attempted_at": "2026-12-18T10:48:59.187343+00:00",
+      "status": "excluded"
+    },
+    "utmb/trailnap_2026/aiglons": {
+      "checked_at": "2026-12-18T10:48:59.889719+00:00",
+      "attempted_at": "2026-12-18T10:48:59.889719+00:00",
+      "status": "excluded"
+    },
+    "utmb/trailnap_2026/impe": {
+      "checked_at": "2026-12-18T10:51:13.887935+00:00",
+      "attempted_at": "2026-12-18T10:51:13.887935+00:00",
+      "status": "ok"
+    },
+    "utmb/trailnap_2026/napo": {
+      "checked_at": "2026-12-18T10:51:14.549953+00:00",
+      "attempted_at": "2026-12-18T10:51:14.549953+00:00",
+      "status": "excluded"
+    },
+    "utmb/trencacims_2026/marxa": {
+      "checked_at": "2026-12-18T10:51:15.235543+00:00",
+      "attempted_at": "2026-12-18T10:51:15.235543+00:00",
+      "status": "excluded"
+    },
+    "utmb/trencacims_2026/mitja": {
+      "checked_at": "2026-12-18T10:51:15.900298+00:00",
+      "attempted_at": "2026-12-18T10:51:15.900298+00:00",
+      "status": "excluded"
+    },
+    "utmb/trencacims_2026/sky": {
+      "checked_at": "2026-12-18T10:51:16.560815+00:00",
+      "attempted_at": "2026-12-18T10:51:16.560815+00:00",
+      "status": "excluded"
+    },
+    "utmb/trencacims_2026/trail": {
+      "checked_at": "2026-12-18T10:53:15.614106+00:00",
+      "attempted_at": "2026-12-18T10:53:15.614106+00:00",
+      "status": "ok"
+    },
+    "utmb/innsbrucktrail_2026/k110": {
+      "checked_at": "2026-12-18T10:55:31.356840+00:00",
+      "attempted_at": "2026-12-18T10:55:31.356840+00:00",
+      "status": "ok"
+    },
+    "utmb/innsbrucktrail_2026/k15": {
+      "checked_at": "2026-12-18T10:55:32.020199+00:00",
+      "attempted_at": "2026-12-18T10:55:32.020199+00:00",
+      "status": "excluded"
+    },
+    "utmb/innsbrucktrail_2026/k25": {
+      "checked_at": "2026-12-18T10:55:32.679369+00:00",
+      "attempted_at": "2026-12-18T10:55:32.679369+00:00",
+      "status": "excluded"
+    },
+    "utmb/innsbrucktrail_2026/k35": {
+      "checked_at": "2026-12-18T10:55:33.339783+00:00",
+      "attempted_at": "2026-12-18T10:55:33.339783+00:00",
+      "status": "excluded"
+    },
+    "utmb/innsbrucktrail_2026/k42": {
+      "checked_at": "2026-12-18T10:57:49.470550+00:00",
+      "attempted_at": "2026-12-18T10:57:49.470550+00:00",
+      "status": "ok"
+    },
+    "utmb/innsbrucktrail_2026/k65": {
+      "checked_at": "2026-12-18T11:00:05.766248+00:00",
+      "attempted_at": "2026-12-18T11:00:05.766248+00:00",
+      "status": "ok"
+    },
+    "utmb/innsbrucktrail_2026/k7bt": {
+      "checked_at": "2026-12-18T11:00:06.430279+00:00",
+      "attempted_at": "2026-12-18T11:00:06.430279+00:00",
+      "status": "excluded"
+    },
+    "utmb/innsbrucktrail_2026/k7nt": {
+      "checked_at": "2026-12-18T11:00:07.092932+00:00",
+      "attempted_at": "2026-12-18T11:00:07.092932+00:00",
+      "status": "excluded"
+    },
+    "utmb/innsbrucktrail_2026/k85": {
+      "checked_at": "2026-12-18T11:02:22.541797+00:00",
+      "attempted_at": "2026-12-18T11:02:22.541797+00:00",
+      "status": "ok"
+    },
+    "utmb/innsbrucktrail_2026/trailh": {
+      "checked_at": "2026-12-18T11:02:23.207967+00:00",
+      "attempted_at": "2026-12-18T11:02:23.207967+00:00",
+      "status": "excluded"
+    },
+    "utmb/innsbrucktrail_2026/vtc": {
+      "checked_at": "2026-12-18T11:02:23.869232+00:00",
+      "attempted_at": "2026-12-18T11:02:23.869232+00:00",
+      "status": "excluded"
+    },
+    "utmb/innsbrucktrail_2026/ytr": {
+      "checked_at": "2026-12-18T11:02:24.529257+00:00",
+      "attempted_at": "2026-12-18T11:02:24.529257+00:00",
+      "status": "excluded"
+    },
+    "utmb/canyons_2026/100k": {
+      "checked_at": "2026-12-18T11:04:39.713255+00:00",
+      "attempted_at": "2026-12-18T11:04:39.713255+00:00",
+      "status": "ok"
+    },
+    "utmb/canyons_2026/100m": {
+      "checked_at": "2026-12-18T11:06:22.918178+00:00",
+      "attempted_at": "2026-12-18T11:06:22.918178+00:00",
+      "status": "ok"
+    },
+    "utmb/canyons_2026/25k": {
+      "checked_at": "2026-12-18T11:06:23.596999+00:00",
+      "attempted_at": "2026-12-18T11:06:23.596999+00:00",
+      "status": "excluded"
+    },
+    "utmb/canyons_2026/50k": {
+      "checked_at": "2026-12-18T11:08:38.143271+00:00",
+      "attempted_at": "2026-12-18T11:08:38.143271+00:00",
+      "status": "ok"
+    },
+    "utmb/grandraidventoux_2026/grv100k": {
+      "checked_at": "2026-12-18T11:10:54.488266+00:00",
+      "attempted_at": "2026-12-18T11:10:54.488266+00:00",
+      "status": "ok"
+    },
+    "utmb/grandraidventoux_2026/grv100m": {
+      "checked_at": "2026-12-18T11:13:09.745848+00:00",
+      "attempted_at": "2026-12-18T11:13:09.745848+00:00",
+      "status": "ok"
+    },
+    "utmb/grandraidventoux_2026/grv20k": {
+      "checked_at": "2026-12-18T11:13:10.406259+00:00",
+      "attempted_at": "2026-12-18T11:13:10.406259+00:00",
+      "status": "excluded"
+    },
+    "utmb/grandraidventoux_2026/grv50k": {
+      "checked_at": "2026-12-18T11:15:26.721942+00:00",
+      "attempted_at": "2026-12-18T11:15:26.721942+00:00",
+      "status": "ok"
+    },
+    "utmb/lcdmt_2026/106K": {
+      "checked_at": "2026-12-18T11:16:40.823430+00:00",
+      "attempted_at": "2026-12-18T11:16:40.823430+00:00",
+      "status": "ok"
+    },
+    "utmb/lcdmt_2026/23K": {
+      "checked_at": "2026-12-18T11:16:41.488522+00:00",
+      "attempted_at": "2026-12-18T11:16:41.488522+00:00",
+      "status": "excluded"
+    },
+    "utmb/lcdmt_2026/36K": {
+      "checked_at": "2026-12-18T11:16:42.150418+00:00",
+      "attempted_at": "2026-12-18T11:16:42.150418+00:00",
+      "status": "excluded"
+    },
+    "utmb/lcdmt_2026/50K": {
+      "checked_at": "2026-12-18T11:18:56.565136+00:00",
+      "attempted_at": "2026-12-18T11:18:56.565136+00:00",
+      "status": "ok"
     }
   }
 }
