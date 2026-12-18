@@ -109,7 +109,28 @@ async def health_page(db: AsyncSession, user_id: int, today: date | None = None,
     out.pop("race_marks", None)
     out["trends"] = [t for t in (trends.get("weight"), trends.get("body_fat")) if t]
     out["explanations"] = sante_explain.build(out)
+    out["verdict"] = verdict(out)
     return out
+
+
+def verdict(page: dict) -> dict | None:
+    """The one sentence under the rings (owner, 2026-12-18: « Améliore globalement la page santé »): the state's word,
+    then what it read. The state's own reason when it has one; else the nightly signals found in their usual values.
+    Descriptive only: it never clears a session (sante_score: an interpretation, not recovery clearance)."""
+    state = page.get("state")
+    if not state:
+        return None
+    if state.get("text"):
+        return {"tone": state["tone"], "word": state["word"], "text": state["text"]}
+    usual = [c["title"] for c in (page.get("vfc"), page.get("fc")) if c and c["status"]["key"] == "in"]
+    resp = page.get("respiration")
+    if resp and resp.get("chart") and not resp.get("stale"):
+        usual.append("respiration")
+    if not usual:
+        return {"tone": state["tone"], "word": state["word"], "text": None}
+    names = usual[0] if len(usual) == 1 else ", ".join(usual[:-1]) + " et " + usual[-1]
+    return {"tone": state["tone"], "word": state["word"],
+            "text": f"{names} dans tes valeurs habituelles."}
 
 
 async def _read(db: AsyncSession, user_id: int, today: date, user, zone):
@@ -681,6 +702,8 @@ def _night_card(nights, metric: str, today: date, day: dict) -> dict | None:
                        mean_counts=[m.get("n", 0) for m in averages], notes=notes, label_nights=True, compact=True,
                        show_source=False, method_labels=methods)
     c["status"] = card_status(nights, metric, day)
+    # « habituel 62–68 »: the band the last night is read against, as drawn (the « Cette nuit » row)
+    c["usual"] = (f"{viz.num(bands[-1][0])}–{viz.num(bands[-1][1], unit=unit)}" if bands[-1] else None)
     current = nights.get(today)
     value = current.value(metric) if current else None
     # Keep today's value distinct from the most recent observation. The chart

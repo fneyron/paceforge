@@ -47,7 +47,8 @@ async def test_no_default_readout_repeats_a_number_of_another_page(client: Async
 
     # No VFC in the seed. New accumulated load and fitness stay distinct from recovery.
     # the seed's nights are all within the 30 of the short range: no « 3 mois » (2026-10-17)
-    assert set(sante) == {"recuperation", "sommeil-14", "fc", "charge-accumulee", "forme-footing"}
+    # (the 14 days of the index left the page: owner, 2026-12-18)
+    assert set(sante) == {"sommeil-14", "fc", "charge-accumulee", "forme-footing"}
     assert "trend-hr" not in sante  # the duplicate FC de nuit trend left the page
     assert "entrainement" not in sante
     assert sante["charge-accumulee"][1:] == ("en moyenne", "")
@@ -63,7 +64,6 @@ async def test_no_default_readout_repeats_a_number_of_another_page(client: Async
     assert re.search(r'id="help-forme">Chaque point est un footing sur du plat, sa FC ramenée à \d+:\d\d/km ', forme)
     # the ring prints today's score, the Sommeil row last night's total: the Récupération card rests on its title, no
     # number (the audit, 2026-10-09: its mean decided nothing and looked like the dial's), the sleep's on its means…
-    assert sante["recuperation"] == ("100\u00a0%", "en moyenne", "")
     assert sante["sommeil-14"] == ("7h20", "en moyenne", "")
     # …the nightly HR card prints last night's value (its row a word, no other block prints it)…
     assert sante["fc"][0] == "45\u00a0bpm" and "Garmin" not in sante["fc"][2]

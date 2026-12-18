@@ -27,16 +27,16 @@ def test_night_selection_dates_across_month_and_year():
     assert viz.selection_date(date(2027, 1, 1), night=True) == "31 déc. → 1 janv."
 
 
-def test_page_shows_charge_and_recent_activities_without_disclosure():
+def test_page_shows_charge_and_no_list_of_activities():
+    """The 7 days' list left Santé (owner, 2026-12-18: « trop d'infos inutile »): Activités lists them; Entraînement
+    keeps its load chart and a link there."""
     sessions = [_session(D, 40, sid=2, name="Sortie récente"),
                 _session(D - timedelta(days=7), 40, sid=1, name="Sortie ancienne")]
     p = sante._compute(_nights(_rich(), sessions), sessions, D, D, None, {}, True, 190, {})
     html = _env().get_template("partials/sante_page.html").render(page=p)
-    assert [a["id"] for a in p["recent_activities"]] == [2]
-    assert '<section id="charge-detail"' in html and 'href="/activity/2"' in html
-    assert '<section id="activites-recentes" class="pf-health-panel"' in html
-    training = html.split('<section id="entrainement"')[1].split('</section>\n\n<section id="activites-recentes"')[0]
-    assert 'pf-recent-activities' not in training and 'id="zones-fc"' not in training
+    assert '<section id="charge-detail"' in html and 'href="/activities"' in html
+    assert 'id="activites-recentes"' not in html and 'pf-recent-activities' not in html
+    assert html.index('<section id="entrainement"') < html.index('<section id="courbes"') < html.index('id="zones-fc"')
     assert "Sortie ancienne" not in html
     assert '<span class="pf-help-tip"><span role="tooltip" id="help-charge">' in html
     assert "<small>30 jours</small>" not in html and "Repère de forme" not in html

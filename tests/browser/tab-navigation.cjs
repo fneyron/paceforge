@@ -48,8 +48,8 @@ async function sameDocument(page) {
     await page.locator('.pf-ring-sommeil').click();
     await page.waitForTimeout(150);
     assert.equal(anchorGets, 0, 'A sleep ring anchor requested the whole health page');
-    assert.ok(await page.locator('#sommeil-detail').isVisible());
-    assert.equal(await page.locator('#sommeil-detail').evaluate(el => {
+    assert.ok(await page.locator('#sommeil').isVisible());
+    assert.equal(await page.locator('#sommeil').evaluate(el => {
       for (let node = el; node; node = node.parentElement) if (node.tagName === 'DETAILS' && !node.open) return false;
       return true;
     }), true, 'Sleep ring did not reveal its target');

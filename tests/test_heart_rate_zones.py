@@ -114,7 +114,7 @@ async def test_repeated_peaks_cannot_replace_the_athletes_confirmed_maximum(
     html = (await as_user.get("/sante")).text
     assert "FC maximale renseignée · 180 bpm" in html
     assert "195 bpm" not in html and "210 bpm" not in html
-    assert html.index('id="entrainement"') < html.index('id="activites-recentes"') < html.index('id="zones-fc"')
+    assert html.index('id="entrainement"') < html.index('id="zones-fc"')  # (the 7 days' list left Santé: owner, 2026-12-18)
 
 
 async def test_dashboard_uses_detailed_activities_automatically_without_writing_a_confirmed_maximum(

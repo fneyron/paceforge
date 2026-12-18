@@ -2366,6 +2366,84 @@ html[data-coach-vue="mois"] .pf-cal-page:not([data-vue]) :is(.pf-cal-week-view, 
 .pf-cal-fitness { margin: 16px 0 0; }
 .pf-cal-session .pf-adjust { margin-top: 12px; }
 
+/* ── Santé, owner 2026-12-18 (« Améliore globalement la page santé »): a verdict under the rings, « Cette nuit »
+   (the night, then each nightly signal on its last 7 nights against its usual band), the week's figures, then
+   Tendances as compact lines that open on their full card ─────────────────────────────────────────────────── */
+.pf-verdict { margin: 12px 0 0; padding: 10px 12px; border-radius: 12px; font-size: .9375rem; line-height: 1.4;
+  background: rgb(var(--pf-accent-soft)); color: rgb(var(--pf-ink)); }
+.pf-verdict b { font-weight: 600; color: rgb(var(--pf-accent-strong)); }
+.pf-verdict.is-warn { background: rgb(var(--pf-state-warn) / .12); }
+.pf-verdict.is-warn b { color: rgb(var(--pf-state-warn-text)); }
+.pf-verdict.is-danger { background: rgb(var(--pf-state-alert) / .10); }
+.pf-verdict.is-danger b { color: rgb(var(--pf-state-alert)); }
+.pf-tonight-times { margin: 0; font-size: .875rem; font-variant-numeric: tabular-nums; }
+.pf-tonight-times b { font-weight: 600; }
+.pf-night-head { margin-top: 16px; }
+.pf-tonight-times small { display: block; font-size: .75rem; color: rgb(var(--pf-gray-600)); }
+.pf-phases-compact { margin-top: 10px; }
+.pf-phases-compact .pf-phases-bar { height: 8px; }
+.pf-phases-compact .pf-phases-legend { display: flex; grid-template-columns: none; list-style: none; padding: 0; font-size: .75rem; flex-wrap: wrap; gap: 2px 10px; margin-top: 6px; }
+.pf-phases-compact .pf-phases-legend li { display: inline-flex; align-items: center; gap: 4px; }
+.pf-phases-compact .pf-phases-legend i { width: 8px; height: 8px; border-radius: 2px; display: inline-block; }
+.pf-night-rows { list-style: none; padding: 0; margin: 4px 0 0; }
+.pf-night-row { display: grid; grid-template-columns: minmax(0, 1fr) 104px 10px; grid-template-rows: auto auto auto; column-gap: 10px;
+  align-items: center; padding: 10px 0; border-top: 1px solid rgb(var(--pf-gray-200)); }
+.pf-night-name { grid-column: 1; font-size: .8125rem; color: rgb(var(--pf-gray-600)); }
+.pf-night-name small { font-size: .6875rem; }
+.pf-night-value { grid-column: 1; font-size: 1.1875rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.pf-night-value small { margin-left: 6px; font-size: .6875rem; font-weight: 400; color: rgb(var(--pf-gray-600)); }
+.pf-night-usual { grid-column: 1; font-size: .6875rem; color: rgb(var(--pf-gray-600)); }
+.pf-night-row .pf-spark { grid-column: 2; grid-row: 1 / 4; width: 104px; height: 32px; }
+.pf-night-row .pf-dot { grid-column: 3; grid-row: 1 / 4; background: rgb(var(--pf-gray-200)); }
+.pf-night-row.is-ok .pf-dot { background: rgb(var(--pf-state-ok)); }
+.pf-night-row.is-warn .pf-dot { background: rgb(var(--pf-state-warn)); }
+.pf-night-row.is-danger .pf-dot { background: rgb(var(--pf-state-alert)); }
+.pf-spark { display: block; overflow: hidden; }
+.pf-load-detail .pf-card-average { display: none !important; }
+.pf-spark-band { fill: rgb(var(--pf-accent-soft)); }
+.pf-spark-line { fill: none; stroke: rgb(var(--pf-accent)); stroke-width: 1.75; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.pf-spark-end { stroke: rgb(var(--pf-accent)); stroke-width: 6; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.pf-spark-bar { fill: rgb(var(--pf-sleep)); opacity: .8; }
+.pf-spark-ref { stroke: rgb(var(--pf-gray-600)); stroke-width: 1; stroke-dasharray: 3 3; vector-effect: non-scaling-stroke; }
+.pf-trend-rows { gap: 0; }
+.pf-trend-row { border-top: 1px solid rgb(var(--pf-gray-200)); }
+.pf-trend-row:first-of-type { border-top: 0; }
+.pf-trend-row > summary { list-style: none; cursor: pointer; display: grid; grid-template-columns: minmax(0, 1fr) 140px 14px; gap: 10px;
+  align-items: center; min-height: 44px; padding: 10px 0; }
+.pf-trend-row > summary::-webkit-details-marker { display: none; }
+.pf-trend-row > summary::after { content: "›"; color: rgb(var(--pf-gray-600)); justify-self: end; }
+.pf-trend-row[open] > summary::after { transform: rotate(90deg); }
+.pf-trend-row .pf-spark { width: 140px; height: 34px; }
+.pf-trend-name { display: flex; flex-direction: column; font-size: .8125rem; color: rgb(var(--pf-gray-600)); }
+.pf-trend-name b { font-size: 1.0625rem; color: rgb(var(--pf-ink)); font-variant-numeric: tabular-nums; }
+.pf-trend-name small { font-size: .6875rem; }
+.pf-trend-row > .pf-card { margin-bottom: 12px; }
+.pf-hr-zone-bar { display: flex; gap: 2px; height: 22px; margin-top: 10px; border-radius: 6px; overflow: hidden; }
+.pf-hr-zone-bar span { display: flex; align-items: center; justify-content: center; min-width: 0; background: rgb(var(--pf-gray-500)); }
+.pf-hr-zone-bar b { font-size: .6875rem; font-weight: 600; color: rgb(var(--pf-accent-ink)); }
+.pf-hr-zone-bar .is-z2 { background: rgb(var(--pf-tone-easy)); }
+.pf-hr-zone-bar .is-z3 { background: rgb(var(--pf-tone-long)); }
+.pf-hr-zone-bar .is-z4 { background: rgb(var(--pf-tone-hard-solid)); }
+.pf-hr-zone-bar .is-z5 { background: rgb(var(--pf-tone-alert)); }
+.pf-hr-zones-wait { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0; }
+.pf-lactate-mini { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.pf-lactate-levels { display: flex; gap: 18px; margin: 0; }
+.pf-lactate-levels div { display: flex; flex-direction: column; }
+.pf-lactate-levels dt { font-size: .75rem; font-weight: 600; color: rgb(var(--pf-gray-600)); }
+.pf-lactate-levels dd { margin: 0; font-size: 1.375rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.pf-lactate-levels small { display: block; font-size: .75rem; font-weight: 400; color: rgb(var(--pf-gray-600)); }
+.pf-lactate-spark { flex: none; overflow: hidden; }
+.pf-lactate-dot { fill: rgb(var(--pf-accent)); }
+.pf-lactate-spark .pf-lactate-mark, .pf-lactate-spark .pf-spark-line { vector-effect: non-scaling-stroke; }
+.pf-large-text .pf-night-row { grid-template-columns: minmax(0, 1fr) 10px; }
+.pf-large-text .pf-night-row .pf-spark { grid-column: 1; grid-row: auto; width: 100%; margin-top: 6px; }
+.pf-large-text .pf-night-row .pf-dot { grid-column: 2; grid-row: 1; }
+.pf-large-text .pf-trend-row > summary { grid-template-columns: minmax(0, 1fr) 14px; }
+.pf-large-text .pf-trend-row .pf-spark { grid-row: 2; width: 100%; }
+.pf-large-text .pf-lactate-mini, .pf-large-text .pf-lactate-levels { flex-wrap: wrap; }
+.pf-large-text .pf-hr-zone-bar b { display: none; }
+.pf-panel-body .pf-state-links a { white-space: normal; }  /* a link inside a card wraps at 200 % text */
+
 /* ── Garmin Connect tile (partials/official_connection.html, sante.html, mobile.html) ──────────────────────────────
    Garmin's own image, unaltered (« Please do not alter these images »): shown at its guidelines' minimum, 88 px high,
    scaled uniformly, with clear space around it. Nothing here changes how it looks: no radius (its corners are its

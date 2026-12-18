@@ -87,7 +87,10 @@ async def _health_context(db: AsyncSession, user: User, r: str | None = None) ->
     # the latest lactate test's two thresholds (its own page, /sante/lactate): the athlete's page only
     last = await db.scalar(select(LactateTest).where(LactateTest.user_id == user.id)
                            .order_by(LactateTest.tested_on.desc(), LactateTest.id.desc()).limit(1))
-    lactate_card = dict(test=last, levels=lactate.thresholds(last) if last else None)
+    levels = lactate.thresholds(last) if last else None
+    # its curve, small, with its two marks (owner, 2026-12-18: « plus de graphiques visuels moins de texte »)
+    lactate_card = dict(test=last, levels=levels,
+                        chart=lactate.chart(last, levels=levels) if last and levels and "lt1" in levels else None)
     return {"user": user, "coros": status, "page": page, "auto_sync": auto_sync, "lactate_card": lactate_card,
             "consent_card": health_consent.texts() if consent_card else None,
             "sync_v": await data_version(db, user.id) if auto_sync else None, "sync_n": 0}

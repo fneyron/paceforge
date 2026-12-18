@@ -82,14 +82,16 @@ const out = process.env.PF_UX_SCREENSHOTS || '/tmp/paceforge-ux';
       const key = 'pf-view:' + document.querySelector('#main-content').dataset.account + ':/sante';
       const saved = JSON.parse(sessionStorage.getItem(key));
       if (saved.charts[selected.key] !== selected.date) throw new Error('The dated chart selection was not remembered');
-      for (const id of ['sommeil', 'sommeil-detail', 'recuperation', 'entrainement', 'forme', 'mesures-nocturnes', 'tendances']) saved.folds[id] = false;
+      for (const id of ['sommeil', 'sommeil-detail', 'recuperation', 'entrainement', 'forme', 'mesures-nocturnes', 'tendances', 'courbes']) saved.folds[id] = false;
       saved.folds['comprendre-indicateurs'] = true;
       sessionStorage.setItem(key, JSON.stringify(saved));
     }, selected);
     await page.goto(base + '/sante?app_nav=return', { waitUntil: 'networkidle' });
     assert.equal(await page.locator('#comprendre-indicateurs').evaluate(el => el.open), false, 'method information must not reopen from an obsolete saved state');
     assert.equal(await page.locator('#vfc .pf-viz-range').getAttribute('aria-valuetext'), selected.aria, 'tab return restores the dated selection');
-    for (const selector of ['#sommeil-detail [data-range-panel]:not([hidden]) figure', '#recuperation-detail figure', '#vfc figure', '#fc figure', '#charge-detail figure', '#tendances figure']) {
+    // the page as approved on 18 Dec 2026: the night's rows, the load and each Tendances line show without a tap;
+    // the 30-night charts open under their line
+    for (const selector of ['#recuperation .pf-night-row', '#charge-detail figure', '#sommeil-tendance summary', '#vfc-tendance summary', '#tendance-weight-row summary']) {
       assert.ok(await page.locator(selector).first().isVisible(), `old fold state hid ${selector}`);
     }
     assert.ok(Math.abs(await page.evaluate(() => scrollY) - 720) < 20, 'tab return restores scroll');
