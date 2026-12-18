@@ -459,8 +459,8 @@ async def test_owner_page_html(as_user: AsyncClient, db_session: AsyncSession, t
     assert 'href="/sante/aide"' in main
     assert "Comprendre la récupération" not in main
     assert "pf-viz-gap" not in main and "is-out" not in main
-    assert main.count('class="pf-phases-bar" aria-hidden="true"') == 1
-    assert main.count('class="pf-phases-legend"') == 1 and "profond 1h10" in main
+    assert main.count('class="pf-donut" aria-hidden="true"') == 1
+    assert main.count('class="pf-phases-legend"') == 1 and "<span>Profond</span><b>1h10</b>" in main
     assert "/sante/ressenti" not in main
     assert main.count("<summary>Comment je calcule</summary>") == 0
     assert "Les chiffres de chaque nuit" not in main

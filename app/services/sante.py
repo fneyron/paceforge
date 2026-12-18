@@ -222,6 +222,8 @@ def _compute(nights, sessions, today: date, until: date, r, samples, has_watch: 
                    + [(today, day["state"], day["score"])])
         out["recup"] = sc.history_card(history, today)
         out["sleep"] = sl.sleep_section(nights, today, r, samples, raced)
+        if out["sleep"].get("hero"):
+            out["sleep"]["hero"]["donut"] = sante_charts.donut(out["sleep"]["hero"].get("phases"))
         if out["sleep"].get("hero") and today != until:
             out["sleep"]["hero"]["label"] = viz.night_label(out["sleep"]["hero"]["day"]).capitalize()
         out["vfc"] = _night_card(nights, "hrv", today, day)
@@ -248,6 +250,7 @@ def _compute(nights, sessions, today: date, until: date, r, samples, has_watch: 
     out["hr_zones"] = running_zones(max_heart_rate, done, until)
     # the larger charts (owner, 2026-12-18: radars, clouds of points, bars): sante_charts
     out["volume"] = sante_charts.weeks(done, until, out["hr_zones"].get("reference"))
+    out["calendar"] = sante_charts.calendar(done, until)
     out["hr_reference"] = {k: out["hr_zones"][k] for k in ("reference", "source", "estimated", "evidence")}
     out["load"] = sante_load.card(sessions, until, load)
     out["fitness"] = training_view.footing(done, until, peak)
@@ -711,6 +714,9 @@ def _night_card(nights, metric: str, today: date, day: dict) -> dict | None:
     # « habituel 62–68 »: the band the last night is read against, as drawn (the « Cette nuit » row)
     c["usual"] = (f"{viz.num(bands[-1][0])}–{viz.num(bands[-1][1], unit=unit)}" if bands[-1] else None)
     c["usual_band"] = bands[-1]
+    # the bullet gauge of « Cette nuit » (sante_charts.gauge): last night's value, the 7-night mean, the band
+    latest = max(i for i, v in enumerate(values) if v is not None)
+    c["gauge"] = sante_charts.gauge(values[latest], averages[-1].get("value"), bands[-1])
     current = nights.get(today)
     value = current.value(metric) if current else None
     # Keep today's value distinct from the most recent observation. The chart

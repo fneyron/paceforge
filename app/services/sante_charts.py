@@ -80,14 +80,14 @@ def radar(page: dict) -> dict | None:
 
 
 LEVEL = {"force": 1.0, "moyenne": 2 / 3, "faiblesse": 1 / 3}
-SHORT = {"speed_reserve": "Vitesse", "durability": "Endurance", "habit": "Régularité", "lactate": "Lactate"}
+SHORT = {"vitesse": "Vitesse", "durabilite": "Endurance", "regularite": "Régularité", "lactate": "Lactate"}
 
 
 def profile_radar(profile) -> dict | None:
     """Forces et faiblesses on three levels (faiblesse, moyenne, force), the published reference's « moyenne » ring
-    dashed; None under three qualities or without any measured."""
+    dashed; None under three measured qualities."""
     qualities = list(profile.qualities) if profile else []
-    if len(qualities) < 3 or not any(q.verdict for q in qualities):
+    if sum(1 for q in qualities if q.verdict) < 3:  # one or two points draw a line, not a shape
         return None
     axes = [{"label": SHORT.get(q.key, q.name), "v": LEVEL.get(q.verdict) if q.verdict else None,
              "value": q.value or None, "tone": q.verdict or "none"} for q in qualities]
@@ -173,3 +173,79 @@ def weeks(sessions, until: date, max_hr: float | None) -> dict | None:
                    for i in range(WEEKS) if i in (0, 4, 8, WEEKS - 1)],
             "easy": easy_share,
             "aria": f"Volume des {WEEKS} dernières semaines, de {viz.hm(min(total))} à {viz.hm(max(total))} par semaine."}
+
+
+DONUT_R = 42  # the phases ring: its radius and stroke in its own 120-unit box
+DONUT_W = 14
+
+
+def donut(phases: dict | None) -> dict | None:
+    """The night's phases as a ring (owner, 2026-12-18: « encore plus visuel »): each phase an arc as long as its
+    minutes, in its calm colour (never a good/bad one), drawn clockwise from the top in the night's order of the
+    legend (Éveil, Léger, Profond, Paradoxal: shares, not their sequence)."""
+    parts = [p for p in (phases or {}).get("parts") or [] if p.get("min")]
+    total = sum(p["min"] for p in parts)
+    if not total:
+        return None
+    c = round(2 * math.pi * DONUT_R, 2)
+    gap = 1.5 if len(parts) > 1 else 0.0
+    arcs, at = [], 0.0
+    for p in parts:
+        length = c * p["min"] / total
+        arcs.append({"key": p["key"], "name": p["name"], "hm": p["hm"], "pct": round(100 * p["min"] / total),
+                     "dash": f"{max(length - gap, 0.5):.2f} {c:.2f}", "offset": f"{-at:.2f}"})
+        at += length
+    return {"r": DONUT_R, "w": DONUT_W, "c": c, "arcs": arcs}
+
+
+def gauge(value: float | None, mean: float | None, band: tuple | None, digits: int = 0) -> dict | None:
+    """A bullet gauge for one nightly signal: its usual band shaded, the 7-night mean a tick, last night a dot, on a
+    track centred on the band and wide enough for both (3 band widths at least, H). None without a band or a
+    value."""
+    if value is None or not band:
+        return None
+    lo, hi = band
+    centre, half = (lo + hi) / 2, max((hi - lo) / 2, 1e-6)
+    reach = max(3 * half, *(abs(v - centre) * 1.25 for v in (value, mean) if v is not None))
+    a, b = centre - reach, centre + reach
+    X = lambda v: round(100 * (v - a) / (b - a), 1)  # noqa: E731  (% of the track)
+    return {"band": {"x": X(lo), "w": round(X(hi) - X(lo), 1)}, "dot": X(value),
+            "mean": X(mean) if mean is not None else None,
+            "side": "in" if lo <= value <= hi else ("below" if value < lo else "above")}
+
+
+CAL_WEEKS = 12
+CAL_STEPS = (0, 30, 60, 90)  # (H) minutes per day: the four shades past « rest »
+
+
+def calendar(sessions, until: date) -> dict | None:
+    """12 weeks, one square per day (Monday on top), shaded by its moving minutes: a training calendar at a glance.
+    None without a session in it."""
+    monday = until - timedelta(days=until.weekday())
+    first = monday - timedelta(weeks=CAL_WEEKS - 1)
+    minutes: dict[date, float] = {}
+    for s in sessions:
+        if first <= s.day <= until:
+            minutes[s.day] = minutes.get(s.day, 0.0) + s.minutes
+    if not minutes:
+        return None
+    size, gap, left, top = 20, 4, 16, 14
+    cells, months = [], []
+    for w in range(CAL_WEEKS):
+        start = first + timedelta(weeks=w)
+        if w == 0 or start.month != (start - timedelta(weeks=1)).month:
+            months.append({"x": left + w * (size + gap), "label": viz.MOIS[start.month - 1]})
+        for d in range(7):
+            day = start + timedelta(days=d)
+            if day > until:
+                continue
+            m = minutes.get(day, 0.0)
+            level = sum(m > t for t in CAL_STEPS)
+            cells.append({"x": left + w * (size + gap), "y": top + d * (size + gap), "level": level,
+                          "today": day == until,
+                          "title": f"{viz.d_short(day)} : {viz.hm(m) if m else 'repos'}"})
+    days = sum(1 for m in minutes.values() if m)
+    return {"W": left + CAL_WEEKS * (size + gap), "H": top + 7 * (size + gap), "size": size, "cells": cells,
+            "months": months, "rows": [{"y": top + d * (size + gap) + size - 6, "label": "LMMJVSD"[d]}
+                                       for d in (0, 2, 4, 6)],
+            "aria": f"Calendrier des {CAL_WEEKS} dernières semaines : {days} jours d’entraînement."}

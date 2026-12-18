@@ -2447,7 +2447,7 @@ html[data-coach-vue="mois"] .pf-cal-page:not([data-vue]) :is(.pf-cal-week-view, 
 
 /* ── Santé › the larger charts (partials/sante_charts.html; owner, 2026-12-18: radars, clouds, bars) ── */
 .pf-radar { margin: 6px auto 0; max-width: 300px; }
-.pf-radar-svg { display: block; width: 100%; height: auto; overflow: visible; }
+.pf-radar-svg { display: block; width: min(100%, 250px); height: auto; margin-inline: auto; overflow: visible; }
 .pf-radar-grid { fill: none; stroke: rgb(var(--pf-gray-200)); stroke-width: 1; }
 .pf-radar-ref { fill: none; stroke: rgb(var(--pf-gray-600)); stroke-width: 1.5; stroke-dasharray: 4 3; }
 .pf-radar-ref.is-alert { stroke: rgb(var(--pf-state-warn)); stroke-dasharray: 2 3; }
@@ -2477,6 +2477,48 @@ html[data-coach-vue="mois"] .pf-cal-page:not([data-vue]) :is(.pf-cal-week-view, 
 .pf-chart-card { margin: 4px 0 12px; }
 .pf-weeks { margin: 6px 0 14px; }
 .pf-radar-recup { margin-bottom: 4px; }
+.pf-tonight-night { display: flex; align-items: center; gap: 16px; }
+.pf-donut { flex: none; width: 128px; height: 128px; }
+.pf-donut-track { fill: none; stroke: rgb(var(--pf-gray-100)); }
+.pf-donut-arc { fill: none; }
+.pf-ph-stroke.is-awake { stroke: rgb(var(--pf-st-awake)); }
+.pf-ph-stroke.is-light { stroke: rgb(var(--pf-st-light)); }
+.pf-ph-stroke.is-deep { stroke: rgb(var(--pf-st-deep)); }
+.pf-ph-stroke.is-rem { stroke: rgb(var(--pf-st-rem)); }
+.pf-donut-top { font-size: 17px; font-weight: 700; fill: rgb(var(--pf-ink)); font-variant-numeric: tabular-nums; }
+.pf-donut-bottom { font-size: 12px; fill: rgb(var(--pf-gray-600)); font-variant-numeric: tabular-nums; }
+.pf-tonight-night .pf-phases-legend { display: grid; grid-template-columns: 10px 1fr auto; gap: 6px 8px; margin: 0; padding: 0; list-style: none; flex: 1; font-size: .8125rem; align-items: center; }
+.pf-tonight-night .pf-phases-legend li { display: contents; }
+.pf-tonight-night .pf-phases-legend i { width: 10px; height: 10px; border-radius: 3px; }
+.pf-tonight-night .pf-phases-legend b { font-variant-numeric: tabular-nums; text-align: right; }
+.pf-tonight-night .pf-phases-legend { min-width: 0; }
+.pf-large-text .pf-tonight-night { flex-direction: column; align-items: stretch; }
+.pf-large-text .pf-tonight-night .pf-donut { align-self: center; }
+.pf-gauge { grid-column: 2; grid-row: 1 / 4; position: relative; display: block; width: 104px; height: 22px; }
+.pf-gauge::before { content: ""; position: absolute; left: 0; right: 0; top: 10px; height: 2px; border-radius: 1px; background: rgb(var(--pf-gray-200)); }
+.pf-gauge-band { position: absolute; top: 5px; height: 12px; border-radius: 4px; background: rgb(var(--pf-accent-soft)); box-shadow: inset 0 0 0 1px rgb(var(--pf-accent) / .35); }
+.pf-gauge-mean { position: absolute; top: 3px; width: 2px; height: 16px; margin-left: -1px; background: rgb(var(--pf-ink)); border-radius: 1px; }
+.pf-gauge-dot { position: absolute; top: 5px; width: 12px; height: 12px; margin-left: -6px; border-radius: 50%; background: rgb(var(--pf-accent)); box-shadow: 0 0 0 2px rgb(var(--pf-surface)); }
+.pf-gauge.is-below .pf-gauge-dot, .pf-gauge.is-above .pf-gauge-dot { background: rgb(var(--pf-ink)); }
+.pf-large-text .pf-night-row .pf-gauge { grid-column: 1; grid-row: auto; width: 100%; margin-top: 6px; }
+.pf-cal-heat { margin: 6px 0 14px; }
+.pf-cal-heat-svg { display: block; width: 100%; height: auto; }
+.pf-cal-heat-svg text { font-size: 9px; fill: rgb(var(--pf-gray-600)); }
+.pf-heat, .pf-heat-key { fill: rgb(var(--pf-gray-100)); background: rgb(var(--pf-gray-100)); }
+.pf-heat.is-1, .pf-heat-key.is-1 { fill: rgb(var(--pf-accent) / .3); background: rgb(var(--pf-accent) / .3); }
+.pf-heat.is-2, .pf-heat-key.is-2 { fill: rgb(var(--pf-accent) / .55); background: rgb(var(--pf-accent) / .55); }
+.pf-heat.is-3, .pf-heat-key.is-3 { fill: rgb(var(--pf-accent) / .8); background: rgb(var(--pf-accent) / .8); }
+.pf-heat.is-4, .pf-heat-key.is-4 { fill: rgb(var(--pf-accent-strong)); background: rgb(var(--pf-accent-strong)); }
+.pf-heat.is-today { stroke: rgb(var(--pf-ink)); stroke-width: 2; }
+.pf-heat-legend { align-items: center; gap: 4px; }
+.pf-heat-key { display: inline-block; width: 11px; height: 11px; border-radius: 3px; }
+/* Zones de FC: the five ranges side by side under their bar, the bar says the zone */
+.pf-hr-zones .pf-hr-zone-list { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 2px; margin: 4px 0 10px; }
+.pf-hr-zones .pf-hr-zone { grid-template-columns: 1fr; gap: 0; padding: 4px 0 0; border: 0; border-top: 3px solid rgb(var(--zone-color)); border-radius: 0; background: none; text-align: center; }
+.pf-hr-zones .pf-hr-zone-number, .pf-hr-zones .pf-hr-zone-value small { display: none; }
+.pf-hr-zones .pf-hr-zone-label { font-size: .6875rem; color: rgb(var(--pf-gray-600)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pf-hr-zones .pf-hr-zone-value { font-size: .75rem; font-weight: 600; font-variant-numeric: tabular-nums; order: -1; }
+.pf-large-text .pf-hr-zones .pf-hr-zone-list { grid-template-columns: 1fr; }
 
 /* ── Garmin Connect tile (partials/official_connection.html, sante.html, mobile.html) ──────────────────────────────
    Garmin's own image, unaltered (« Please do not alter these images »): shown at its guidelines' minimum, 88 px high,

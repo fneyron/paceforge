@@ -43,11 +43,15 @@
     <div class="pf-panel-body">
     {{ garmin_for(g, "nights") }}
     {% if s and s.hero %}{% set h = s.hero %}
-        <p class="pf-tonight-times"><b>{{ h.bed }} → {{ h.wake }}</b>{% if s.habits %}<small>{{ s.habits.regular }}</small>{% endif %}</p>
+        {#- the night as a ring of its phases, the times in its middle (owner, 2026-12-18: « encore plus visuel ») -#}
+        <div class="pf-tonight-night">
+            {% if h.donut %}{{ ch.donut(h.donut, h.bed, '→ ' ~ h.wake) }}{% endif %}
+            {% if h.phases %}<ul class="pf-phases-legend" aria-label="{{ h.phases.aria }}">{% for a in h.donut.arcs if h.donut %}<li><i class="pf-ph is-{{ a.key }}" aria-hidden="true"></i><span>{{ a.name }}</span><b>{{ a.hm }}</b></li>{% endfor %}</ul>
+            {% else %}<p class="pf-tonight-times"><b>{{ h.bed }} → {{ h.wake }}</b></p>{% endif %}
+        </div>
+        {% if s.habits %}<p class="pf-viz-cap">{{ s.habits.regular }}</p>{% endif %}
         {% if h.nap %}<p class="pf-viz-cap">{{ h.nap }}</p>{% endif %}
         {% if h.timeline %}{{ viz.viz_timeline(h.timeline, h.aria) }}{% endif %}
-        {% if h.phases %}<div class="pf-phases pf-phases-compact"><div class="pf-phases-bar" aria-hidden="true">{% for ph in h.phases.parts %}<span class="pf-phase-segment pf-ph is-{{ ph.key }}" style="flex-grow: {{ ph.min }}"></span>{% endfor %}</div>
-        <ul class="pf-phases-legend" aria-label="{{ h.phases.aria }}">{% for ph in h.phases.parts %}<li><i class="pf-ph is-{{ ph.key }}" aria-hidden="true"></i>{{ ph.name|lower }} {{ ph.hm }}</li>{% endfor %}</ul></div>{% endif %}
         {% if h.out_naps %}<p class="pf-viz-cap">{{ h.out_naps|join(' · ') }}</p>{% endif %}
         {% if h.later %}<p class="pf-viz-cap">{{ h.later }}</p>{% endif %}
     {% elif s and s.state == "old" %}<p class="pf-viz-cap">Pas de nuit récente.</p>{% endif %}
@@ -63,7 +67,7 @@
             <span class="pf-night-name">{{ c.title }}{% if key == 'vfc' %} <small>rMSSD</small>{% endif %}</span>
             <span class="pf-night-value">{{ c.measurement.value }}{% if c.measurement.missing_label %}<small>{{ c.measurement.date_label }}</small>{% endif %}</span>
             <span class="pf-night-usual">{% if c.trend.value %}7 j : {{ c.trend.value }} · {% endif %}{% if c.status.key == 'in' or not c.status.text %}{{ ('habituel ' ~ c.usual) if c.usual else c.reference.label }}{% else %}{{ c.status.text }}{% endif %}</span>
-            {{ viz.viz_spark(c, last=7) }}
+            {% if c.gauge %}{{ ch.gauge(c.gauge) }}{% else %}{{ viz.viz_spark(c, last=7) }}{% endif %}
             <i class="pf-dot" aria-hidden="true"></i>
         </li>
         {% endfor %}
@@ -94,6 +98,8 @@
     {{ garmin_for(g, "sessions", true) }}
         {% if p.volume %}<div class="pf-measurement-head"><h3 class="pf-card-h">Volume · 12 semaines</h3>{{ viz.help('volume', 'Temps en mouvement par semaine, du lundi au dimanche ; la dernière barre est la semaine en cours. La part intense compte les minutes à 80 % de ta FC maximale ou plus (zones 4 et 5), tour par tour quand ils sont lus. Les sportifs d’endurance passent l’essentiel de leur temps en intensité facile (Seiler 2010).', 'du volume') }}</div>
         {{ ch.weeks(p.volume) }}{% endif %}
+        {% if p.calendar %}<div class="pf-measurement-head"><h3 class="pf-card-h">Calendrier · 12 semaines</h3>{{ viz.help('calendrier', 'Un carré par jour, du lundi (en haut) au dimanche ; plus il est foncé, plus le temps en mouvement du jour est long. Le carré cerclé est aujourd’hui.', 'du calendrier') }}</div>
+        {{ ch.calendar(p.calendar) }}{% endif %}
         {% if p.load %}{% set c = p.load %}
         <section id="charge-detail" class="pf-load-detail">
             {#- no sentence under the chart (owner): what it counts and a usual line still building are said in its (i) -#}
@@ -153,7 +159,7 @@
         </section>
     {% endif %}
     {% if p.respiration and p.respiration.chart %}{% set c = p.respiration %}
-        <details class="pf-trend-row" id="respiration-tendance">
+        <details class="pf-trend-row" id="respiration-tendance" open>
             <summary><span class="pf-trend-name">{{ c.title }}<b>{{ c.chart.read[0] }}</b><small>{{ 'Donnée ancienne' if c.stale else 'moyenne' }}</small></span>{{ viz.viz_spark(c.chart) }}</summary>
             <article id="respiration" class="pf-card pf-curve" aria-labelledby="h-respiration">
                 <div class="pf-measurement-head"><h3 id="h-respiration" class="pf-card-h">{{ c.title }}</h3>{{ viz.help('respiration', 'Nombre de respirations par minute pendant le sommeil. Compare les variations à tes valeurs habituelles, en tenant compte de ton ressenti.', 'de la respiration') }}</div>
@@ -162,7 +168,7 @@
         </details>
     {% endif %}
     {% if e %}
-        <details class="pf-trend-row" id="forme-tendance">
+        <details class="pf-trend-row" id="forme-tendance" open>
             <summary><span class="pf-trend-name">FC en footing<b>{{ e.trend.value if e.trend else '—' }}</b><small>{{ e.trend.status if e.trend and e.trend.status else 'sorties faciles comparables' }}</small></span>{{ viz.viz_spark(e) }}</summary>
             <section id="forme" class="pf-card pf-curve" aria-labelledby="h-forme">
                 {{ garmin_for(g, "sessions", true) }}
@@ -174,7 +180,7 @@
         </details>
     {% endif %}
     {% for c in p.trends %}
-        <details class="pf-trend-row" id="tendance-{{ c.key }}-row">
+        <details class="pf-trend-row" id="tendance-{{ c.key }}-row" open>
             <summary><span class="pf-trend-name">{{ c.title }}<b>{{ c.value }}</b><small>{{ c.delta or ('Donnée ancienne' if c.stale else c.latest) }}</small></span>{% if c.chart %}{{ viz.viz_spark(c.chart) }}{% endif %}</summary>
             {% set about = {'weight': 'du poids', 'body_fat': 'de la masse grasse'}.get(c.key, ': ' ~ c.title) %}
             <article id="tendance-{{ c.key }}" class="pf-card" aria-labelledby="trend-{{ c.key }}-title">

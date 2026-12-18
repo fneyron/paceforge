@@ -32,9 +32,9 @@ def test_the_recovery_radar_reads_the_rings_numbers_and_never_a_new_score():
 
 
 def test_the_profile_radar_places_each_measured_quality_on_three_levels():
-    q = [ap.Quality("speed_reserve", "Vitesse au-dessus du seuil", ap.FORCE, "190 m"),
-         ap.Quality("durability", "Endurance", ap.FAIBLESSE, "1,12"),
-         ap.Quality("habit", "Régularité", ap.MOYENNE, "4 séances"),
+    q = [ap.Quality("vitesse", "Vitesse au-dessus du seuil", ap.FORCE, "190 m"),
+         ap.Quality("durabilite", "Endurance", ap.FAIBLESSE, "1,12"),
+         ap.Quality("regularite", "Régularité", ap.MOYENNE, "4 séances"),
          ap.Quality("lactate", "Seuils lactate", None, missing="un test")]
     r = ch.profile_radar(ap.Profile(None, q))
     assert [(a["label"], a["v01"]) for a in r["axes"]] == [
@@ -62,3 +62,31 @@ def test_twelve_weeks_split_easy_and_intense_at_80_percent_of_the_max():
     assert w["bars"][-2]["title"].endswith(": 1h30, dont 1h10 intense")
     assert w["easy"] == round(100 * (1 - 70 / 150)) and w["split"]
     assert ch.weeks(sessions, D, None)["split"] is False and ch.weeks([], D, 190) is None
+
+
+def test_the_phase_ring_shares_its_circle_by_minutes_and_skips_empty_phases():
+    parts = [{"key": "light", "name": "Léger", "min": 240, "hm": "4h00"},
+             {"key": "deep", "name": "Profond", "min": 120, "hm": "2h00"},
+             {"key": "rem", "name": "Paradoxal", "min": 120, "hm": "2h00"},
+             {"key": "awake", "name": "Éveil", "min": 0, "hm": "0 min"}]
+    d = ch.donut({"parts": parts})
+    assert [(a["key"], a["pct"]) for a in d["arcs"]] == [("light", 50), ("deep", 25), ("rem", 25)]
+    assert d["arcs"][1]["offset"] == f"{-d['c'] / 2:.2f}"
+    assert ch.donut({"parts": []}) is None and ch.donut(None) is None
+
+
+def test_the_gauge_places_band_mean_and_dot_and_says_which_side():
+    g = ch.gauge(70, 64, (62, 66))
+    assert g["side"] == "above" and g["band"]["x"] < g["mean"] < g["band"]["x"] + g["band"]["w"] < g["dot"] <= 100
+    assert ch.gauge(64, None, (62, 66))["side"] == "in" and ch.gauge(64, None, (62, 66))["mean"] is None
+    assert ch.gauge(None, 64, (62, 66)) is None and ch.gauge(64, 64, None) is None
+
+
+def test_the_calendar_shades_each_day_by_its_minutes_over_twelve_weeks():
+    c = ch.calendar([_run(D, 45, sid=1), _run(D - timedelta(days=1), 100, sid=2),
+                     _run(D - timedelta(weeks=20), 60, sid=3)], D)
+    by_day = {cell["title"].split(" : ")[0]: cell for cell in c["cells"]}
+    assert len(c["cells"]) == 11 * 7 + D.weekday() + 1
+    assert [cell["level"] for cell in c["cells"][-2:]] == [4, 2] and c["cells"][-1]["today"]
+    assert "2 jours" in c["aria"] and len(by_day) == len(c["cells"])
+    assert ch.calendar([_run(D - timedelta(weeks=20), 60)], D) is None

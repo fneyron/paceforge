@@ -119,13 +119,14 @@ async def test_the_stages_bar_and_its_legend_on_the_owners_page(as_user: AsyncCl
     await seed_owner_v4(db_session, test_user)
     main = _main(await _page(as_user, monkeypatch, D8))
     hero = main.split('<section id="sommeil"')[1].split("</section>")[0]  # « Cette nuit »
-    # the compact bar and one line of words under it (owner, 2026-12-18: « trop d'infos inutile »)
-    assert 'class="pf-phases-bar" aria-hidden="true"' in hero
+    # the night as a ring of its phases, each arc as long as its minutes (owner, 2026-12-18: « encore plus visuel »)
+    assert 'class="pf-donut" aria-hidden="true"' in hero
     assert 'class="pf-phases-legend" aria-label="Phases estimées par ta montre :' in hero
-    assert re.findall(r'class="pf-phase-segment pf-ph is-(\w+)" style="flex-grow: (\d+)"', hero) == [
-        ("awake", "12"), ("light", "326"), ("deep", "71"), ("rem", "119")]
-    for words in ("éveil 10 min", "léger 5h30", "profond 1h10", "paradoxal 2h00"):
-        assert words in hero  # a short phase stays readable outside its narrow segment
+    arcs = re.findall(r'class="pf-donut-arc pf-ph-stroke is-(\w+)" stroke-width="\d+" stroke-dasharray="([\d.]+) ', hero)
+    assert [k for k, _ in arcs] == ["awake", "light", "deep", "rem"]
+    assert float(arcs[1][1]) > float(arcs[3][1]) > float(arcs[2][1]) > float(arcs[0][1])
+    for name, hm in (("Éveil", "10 min"), ("Léger", "5h30"), ("Profond", "1h10"), ("Paradoxal", "2h00")):
+        assert f"<span>{name}</span><b>{hm}</b>" in hero  # a short phase stays readable outside its narrow arc
     # Interpretation is available in the shared help, without repeating it below the chart.
     help_page = (await as_user.get("/sante/aide")).text
     fold = help_page.split("<summary>Calcul détaillé</summary>")[1].split("</details>")[0]
