@@ -717,7 +717,10 @@ def test_the_migration_round_trips_on_the_single_head():
     spec.loader.exec_module(mig)
     cfg = Config(str(ROOT / "alembic.ini"))
     cfg.set_main_option("script_location", str(ROOT / "alembic"))
-    assert ScriptDirectory.from_config(cfg).get_heads() == [mig.revision] and mig.down_revision == "d5e6f7a8b9c1"
+    # a single head; the watch workouts' revision is still in the chain (later tables only stack on it)
+    script = ScriptDirectory.from_config(cfg)
+    assert len(script.get_heads()) == 1 and mig.down_revision == "d5e6f7a8b9c1"
+    assert mig.revision in {r.revision for r in script.walk_revisions()}
     eng = sa.create_engine("sqlite://")
     with eng.begin() as c:
         c.execute(sa.text("CREATE TABLE users (id INTEGER PRIMARY KEY)"))

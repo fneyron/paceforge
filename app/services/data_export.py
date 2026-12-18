@@ -4,7 +4,7 @@ portability).
 What it holds: the account (never its password hash, email or reset tokens, Strava tokens or keys, the Apple
 Health key; with the consent to health data's date and version), every activity with its laps, splits, streams and
 the provider's payload, the health measurements and samples, the phone's daily values, the former feel's answers, the
-race plans with their checkpoints (waypoints, cut-offs, pinned times), the lactate tests, the nutrition products,
+race plans with their checkpoints (waypoints, cut-offs, pinned times), the lactate and muscle tests, the nutrition products,
 which services and phones are linked, with their dates (never a token, a pairing code or a phone's key), the
 Coaching plan with its sessions, ressenti and notes, who it is shared with and whom the account follows (first names
 and dates: never the calendar feed's token nor a coach's code), the API
@@ -40,6 +40,7 @@ from app.models.coros import CorosConnection
 from app.models.garmin import GarminConnection
 from app.models.health import HealthMetric, HealthSample
 from app.models.lactate import LactateTest
+from app.models.muscles import MuscleTest
 from app.models.mobile import MobileDaily, MobileDevice
 from app.models.nutrition import NutritionProduct
 from app.models.official_connection import OfficialConnection, WatchWorkout
@@ -77,6 +78,7 @@ ressenti.json           tes réponses à l’ancien « Ressenti du jour », fonc
 telephone_jours.json    les valeurs du jour envoyées par ton téléphone (pas, poids…)
 parcours.json           tes parcours et plans de course, avec leurs points de passage
 lactate.json            tes tests de lactate
+tests_musculaires.json  tes tests musculaires (mollets, ischios, saut, gainage)
 nutrition.json          tes produits de nutrition
 coaching.json           ton plan de coaching : objectif (une course ajoutée sans fichier : nom, date, distance, temps
                         visé), jours, volume, ce que le ressenti a changé, les personnes qui
@@ -335,6 +337,7 @@ async def export_zip(db: AsyncSession, user: User) -> AsyncIterator[bytes]:
         ("telephone_jours.json", _batches(db, MobileDaily, uid)),
         ("parcours.json", _routes(db, uid)),
         ("lactate.json", _batches(db, LactateTest, uid)),
+        ("tests_musculaires.json", _batches(db, MuscleTest, uid)),
         ("nutrition.json", _batches(db, NutritionProduct, uid)),
         ("coaching_seances.json", _batches(db, CoachingSession, uid)),
         ("coaching_ajustements_ia.json", _batches(db, PlanAdjustment, uid)),
