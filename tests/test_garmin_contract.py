@@ -129,7 +129,9 @@ async def test_sante_says_it_under_its_heading_and_each_panel_and_not_for_the_fo
     await _nights(db_session, test_user, NOW.date(), days=30)
     await db_session.execute(update(HealthMetric).where(HealthMetric.user_id == test_user.id).values(source="Garmin"))
     page = (await as_user.get("/sante")).text
-    assert LINE not in page and DERIVED not in page  # the former link's nights: as before
+    # the former link's nights: no Garmin contract line, only the foot naming every brand (owner, 2026-12-18)
+    assert 'data-source="garmin"' not in page and DERIVED not in page
+    assert f'pf-source-foot" data-source="all">{LINE}</p>' in page
     await _to_garmin(db_session, test_user)
     page = (await as_user.get("/sante")).text
     assert page.index(f'pf-source-head" data-source="garmin">{LINE}') < page.index("pf-dials")

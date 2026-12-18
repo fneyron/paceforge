@@ -196,7 +196,11 @@
 </section>
 {% endif %}
 </div>
-{#- the COROS contract (art. 14.5, 7.5): one quiet line at the foot (owner, 2026-12-18: not under the rings) -#}
-{% if from_coros %}{{ coros_src.fitness_only("pf-fitness-foot") }}{{ coros_src.line(cls="pf-source-foot") }}{% endif %}
+{#- one small line at the foot naming every brand the measures came from (owner, 2026-12-18: « garde en petit alors et
+    met tout le monde pour que ce soit clair »): COROS's art. 14.5 among them; the fitness-only line its art. 7.5 -#}
+{% if from_coros %}{{ coros_src.fitness_only("pf-fitness-foot") }}{% endif %}
+{% set brands = p.providers if p.providers is defined and p.providers else (["COROS"] if from_coros else []) %}
+{% if from_coros and "COROS" not in brands %}{% set brands = ["COROS"] + brands %}{% endif %}
+{% if brands %}<p class="pf-source text-xs text-gray-500 pf-source-foot" data-source="{{ 'coros' if from_coros else 'all' }}">Données fournies par {% if brands|length == 1 %}{{ brands[0] }}{% else %}{{ brands[:-1]|join(', ') }} et {{ brands[-1] }}{% endif %}</p>{% endif %}
 {#- « Comprendre mes indicateurs » left the page (owner, 2026-12-18): each chart's (i), and the method one link away -#}
 <p class="pf-state-links pf-method-link"><a href="/sante/aide">Méthode et références ›</a></p>

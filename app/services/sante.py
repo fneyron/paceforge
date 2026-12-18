@@ -95,6 +95,9 @@ async def health_page(db: AsyncSession, user_id: int, today: date | None = None,
         "garmin": garmin_used,
         # WHOOP's guidelines (« Attribution »: services/wearable_data): its nights say they are WHOOP's
         "whoop": whoop_used,
+        # every brand the page's measures came from, in one small line at its foot (owner, 2026-12-18: « garde en
+        # petit alors et met tout le monde pour que ce soit clair »; COROS's art. 14.5 among them)
+        "providers": providers(sources),
     }
     if not out["has_data"]:
         return out
@@ -112,6 +115,22 @@ async def health_page(db: AsyncSession, user_id: int, today: date | None = None,
     out["explanations"] = sante_explain.build(out)
     out["verdict"] = verdict(out)
     out["radar"] = sante_charts.radar(out)
+    return out
+
+
+BRANDS = {"coros": "COROS", "garmin": "Garmin", "oura": "Oura", "whoop": "WHOOP", "polar": "Polar", "wahoo": "Wahoo",
+          "apple santé": "Apple Santé", "withings": "Withings", "fitbit": "Fitbit", "suunto": "Suunto"}
+
+
+def providers(sources) -> list[str]:
+    """The brands behind a set of stored sources (« Garmin (Forerunner 965) », « Apple Santé:<device> » → Garmin,
+    Apple Santé), each once, in a stable order; a source of PaceForge's own making (no brand) left out."""
+    out: list[str] = []
+    for s in sorted(x for x in sources if x):
+        name = s.split(":")[0].split(" (")[0].strip()
+        brand = BRANDS.get(name.lower())
+        if brand and brand not in out:
+            out.append(brand)
     return out
 
 
