@@ -173,6 +173,8 @@
     </div>
 </section>
 {% endif %}
+{#- only once a quality is placed: no panel of « pas encore mesuré » alone (Santé shows no empty panel) -#}
+{% if profile is defined and profile and profile.measured and not follower %}{% include "partials/profil_matrix.html" %}{% endif %}
 </div>
 {% if p.trends %}{% include "partials/sante_trends.html" %}{% endif %}
 {% if from_coros %}{{ coros_src.fitness_only("pf-fitness-foot") }}{% endif %}

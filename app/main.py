@@ -279,7 +279,7 @@ def create_app() -> FastAPI:
     register_exception_handlers(app)
 
     # Routers
-    from app.routers import activity, api_v1, auth, coros, dashboard, garmin, mobile, sante, lactate, simulator, webhook
+    from app.routers import activity, api_v1, auth, coros, dashboard, garmin, mobile, sante, lactate, profil, simulator, webhook
     from app.routers import settings as settings_router
     from app.routers import official_connectors
 
@@ -293,6 +293,7 @@ def create_app() -> FastAPI:
     app.include_router(garmin.router)
     app.include_router(mobile.router)
     app.include_router(lactate.router)
+    app.include_router(profil.router)     # Santé › Forces et faiblesses (docs/forces-faiblesses.md)
     app.include_router(sante.router)      # Santé: recovery, load, trends from the watch
     app.include_router(webhook.router)
     app.include_router(api_v1.router)     # the personal API: read-only, a key per use (Réglages › Accès API)

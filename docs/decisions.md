@@ -232,3 +232,9 @@ l’ordre chronologique. Les citations sont celles du propriétaire.
 | **VFC : la statistique réelle de chaque marque** — Oura : la VFC de PaceForge (moyenne géométrique des RMSSD de la nuit, phases endormies) ; WHOOP : le RMSSD de sa récupération, une série à part (`whoop_recovery_rmssd`), ses propres repères. **FC de nuit WHOOP non écrite** (WHOOP n’en donne pas). | Rien d’inventé ; RMSSD et SDNN jamais mélangés, un repère appartient à une source. | `health.WHOOP_HRV_METHOD`, `apple_nights.supported_hrv` |
 | **« Données fournies par WHOOP » sur Santé**, texte seul ; rien pour Oura (sa charte n’en demande pas) ; aucun logo. | Charte WHOOP, « Attribution » ; WHOOP §5 et Oura §6(e) sur les marques. | `services/wearable_data.py`, `partials/sante_page.html` |
 
+
+## 17 décembre 2026
+
+| Décision | Raison | Source |
+|---|---|---|
+| **Santé › Forces et faiblesses** (course à pied) : vitesse au-dessus du seuil (D′), endurance sur la durée (dérive FC/allure des sorties longues), régularité ; vitesse critique comme repère non noté ; seuils au lactate montrés, jamais notés. Chaque qualité face à un repère publié, « pas encore mesuré » sinon. | « mettre une matrice pour analyser les forces et faiblesses dans son sport ? Base toi toujours sur la science » | Propriétaire, 17 déc. 2026 — docs/forces-faiblesses.md |
