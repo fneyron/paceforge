@@ -129,7 +129,7 @@ def test_missing_current_night_keeps_the_last_dated_measurement_and_real_gap(met
     assert card["latest"] is None and day["score"]["value"] is None
     data = json.loads(card["data"])
     assert card["sel"] == len(data["d"]) and data["d"][-2] == previous.isoformat()
-    assert data["r"][-2][0] == f"52\u00a0{unit}" and card["read"][1] == "en moyenne"
+    assert data["r"][-2][0] == f"52\u00a0{unit}" and card["read"][:2] == [f"52\u00a0{unit}", viz.d_short(previous)]
     assert "COROS" in data["r"][-2][3] and "COROS" in data["a"][-2]
     assert data["y"][0][-1] is None and data["r"][-1][:2] == ["—", "Pas de mesure"]
     assert all(dot["i"] != len(data["d"]) - 1 for dot in card["dots"])

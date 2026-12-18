@@ -1,7 +1,6 @@
 """Santé's larger charts (owner, 2026-12-18: « des radars, nuages, courbes de points, barres »): sante_charts."""
 from datetime import date, datetime, timedelta, timezone
 
-from app.services import athlete_profile as ap
 from app.services import sante_charts as ch
 from app.services.sante_training import Session
 
@@ -29,19 +28,6 @@ def test_the_recovery_radar_reads_the_rings_numbers_and_never_a_new_score():
     assert no_week["axes"][3]["dot"] is None and no_week["axes"][3]["value"] is None
     # fewer than three signals: no radar
     assert ch.radar({"score": {"parts": []}, "dials": _page()["dials"]}) is None
-
-
-def test_the_profile_radar_places_each_measured_quality_on_three_levels():
-    q = [ap.Quality("vitesse", "Vitesse au-dessus du seuil", ap.FORCE, "190 m"),
-         ap.Quality("durabilite", "Endurance", ap.FAIBLESSE, "1,12"),
-         ap.Quality("regularite", "Régularité", ap.MOYENNE, "4 séances"),
-         ap.Quality("lactate", "Seuils lactate", None, missing="un test")]
-    r = ch.profile_radar(ap.Profile(None, q))
-    assert [(a["label"], a["v01"]) for a in r["axes"]] == [
-        ("Vitesse", 1.0), ("Endurance", 1 / 3), ("Régularité", 2 / 3), ("Lactate", None)]
-    assert r["axes"][3]["dot"] is None  # not measured: no point, never a guess
-    assert ch.profile_radar(ap.Profile(None, q[:2])) is None
-    assert ch.profile_radar(ap.Profile(None, [ap.Quality(k, k, None) for k in "abc"])) is None
 
 
 def _run(day, minutes, hr=None, segs=None, sid=1):

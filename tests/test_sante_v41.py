@@ -205,10 +205,10 @@ async def test_every_mark_on_sante_has_words(as_user: AsyncClient, db_session: A
     assert dials[2] == "1h40 Entraînement 7 derniers jours"
     # The night's rows say each signal in words (owner, 2026-12-18: the 14 days of the index left the page);
     # explanations and provenance have one entry point.
-    card = main.split('<div id="recuperation"')[1].split('</ul>')[0]
+    card = main.split('<div id="recuperation"')[1].split('<section id="entrainement"')[0]
     assert 'data-viz-key="recuperation"' not in main
-    assert re.findall(r'<span class="pf-night-name">([^<]+)', card) == ["VFC ", "FC de nuit"]
-    assert all("habituel " in u for u in re.findall(r'<span class="pf-night-usual">([^<]+)', card))
+    assert re.findall(r'<h3 id="h-(\w+)" class="pf-card-h">', card) == ["vfc", "fc"]
+    assert all("habituel " in u for u in re.findall(r'<p class="pf-signal-usual">([^<]+)', card))
     assert 'id="qualite-bilan"' not in main
     assert main.count('id="comprendre-indicateurs"') == 1
     explanation = main.split('<details id="comprendre-indicateurs"')[1].split('</details>')[0]
@@ -221,7 +221,7 @@ async def test_every_mark_on_sante_has_words(as_user: AsyncClient, db_session: A
         # The date and raw measurement stay visible. Source/method remain in the shared detail and VoiceOver.
         assert re.search(r'<b data-r>\d+\u00a0(ms|bpm)</b>', primary), key
         readout = primary.split('class="pf-viz-read pf-viz-read2"')[1].split('<div class="pf-viz-plot">')[0]
-        assert "en moyenne" in readout and "Garmin" not in readout and "Moy. 7 j" not in readout
+        assert "cette nuit" in readout and "Garmin" not in readout and "Moy. 7 j" not in readout
         assert f'data-viz-detail-for="{key}"' in explanation and "Garmin" in explanation
         legend = primary.split('<p class="pf-viz-legend" aria-hidden="true">')[1].split("</p>")[0]
         assert ('<i class="pf-lg is-dot"></i>nuit' in legend and "moyenne glissante" in legend

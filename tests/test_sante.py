@@ -360,7 +360,9 @@ async def test_owner_cards(db_session: AsyncSession, test_user: User):
     assert (vfc["title"], vfc["n"]) == ("VFC", 14)
     assert (fc["title"], fc["n"]) == ("FC de nuit", 14)
     for card in (vfc, fc):
-        assert card["read"][1:3] == ["en moyenne", ""]
+        # at rest the card reads its last night, the value its gauge places (owner, 2026-12-18: each value once)
+        m = card["measurement"]
+        assert card["read"][1:3] == ["cette nuit" if m["is_current"] else m["date_label"], ""]
         assert json.loads(card["data"])["selectionDates"][-1] == "7 → 8 oct."
     assert json.loads(vfc["data"])["r"][-1][0] == "100\u00a0ms"
     assert json.loads(fc["data"])["r"][-1][0] == "35\u00a0bpm"
@@ -436,10 +438,11 @@ async def test_owner_page_html(as_user: AsyncClient, db_session: AsyncSession, t
     # no index day yet: its ring leads to the FC de nuit card; the night's rows still read each signal
     assert 'id="recuperation"' in main and 'href="#vfc"' in main
     assert main.index('class="pf-dials"') < main.index('id="sommeil"') < main.index('id="recuperation"') \
-        < main.index('id="entrainement"') < main.index('id="courbes"') < main.index('id="sommeil-detail"') \
-        < main.index('id="fc"')
-    assert main.count('<li class="pf-night-row') == 2  # VFC and FC de nuit
-    assert main.count('<details class="pf-trend-row"') == 3  # Sommeil, VFC and FC de nuit
+        < main.index('id="fc"') < main.index('id="entrainement"') < main.index('id="courbes"') \
+        < main.index('id="sommeil-detail"')
+    # VFC and FC de nuit once each, in Récupération (owner, 2026-12-18: « supprime les doublons »)
+    assert main.count('class="pf-measurement-head pf-signal-head"') == 2 and main.count('id="vfc"') == 1
+    assert "pf-trend-row" not in main and "pf-night-row" not in main
     assert main.count('data-viz-group="jours"') == 3  # Sommeil sur 24 h, VFC and FC de nuit, folded under their lines
     assert 'data-viz-key="charge-accumulee"' in main
     assert 'id="forme"' not in main  # no empty panel before qualifying runs exist

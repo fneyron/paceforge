@@ -89,9 +89,9 @@ const out = process.env.PF_UX_SCREENSHOTS || '/tmp/paceforge-ux';
     await page.goto(base + '/sante?app_nav=return', { waitUntil: 'networkidle' });
     assert.equal(await page.locator('#comprendre-indicateurs').evaluate(el => el.open), false, 'method information must not reopen from an obsolete saved state');
     assert.equal(await page.locator('#vfc .pf-viz-range').getAttribute('aria-valuetext'), selected.aria, 'tab return restores the dated selection');
-    // the page as approved on 18 Dec 2026: the night's rows, the load and each Tendances line show without a tap;
-    // the 30-night charts open under their line
-    for (const selector of ['#recuperation .pf-night-row', '#charge-detail figure', '#sommeil-tendance summary', '#vfc-tendance summary', '#tendance-weight-row summary']) {
+    // the page as approved on 18 Dec 2026: each nightly signal's block, the load and each Tendances card show
+    // without a tap
+    for (const selector of ['#recuperation .pf-signal', '#charge-detail figure', '#sommeil-detail figure', '#vfc figure', '#tendance-weight figure']) {
       assert.ok(await page.locator(selector).first().isVisible(), `old fold state hid ${selector}`);
     }
     assert.ok(Math.abs(await page.evaluate(() => scrollY) - 720) < 20, 'tab return restores scroll');

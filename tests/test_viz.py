@@ -661,7 +661,7 @@ def test_every_ring_and_card_anchor_lands_under_the_top_bar():
     for anchor in ("recuperation", "sommeil"):
         assert f'id="{anchor}"' in page, anchor
     assert 'id="charge"' not in page and 'id="detail"' not in page  # no Charge card, no « Détail du score » (v4.4)
-    assert '(("vfc", p.vfc), ("fc", p.fc))' in page and "{{ c.title }}" in page
+    assert '[("vfc", p.vfc), ("fc", p.fc)]' in page and "{{ c.title }}" in page
     assert 'id="{{ key }}"' in page
 
 

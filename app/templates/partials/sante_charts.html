@@ -11,7 +11,6 @@
     {% for a in r.axes %}
     {% if a.dot %}<circle cx="{{ a.dot[0] }}" cy="{{ a.dot[1] }}" r="5" class="pf-radar-dot is-{{ a.tone }}"><title>{{ a.label }} : {{ a.value }}</title></circle>{% endif %}
     <text x="{{ a.x }}" y="{{ a.y }}" text-anchor="{{ a.anchor }}" class="pf-radar-label{% if not a.dot %} is-none{% endif %}">{{ a.label }}</text>
-    {% if a.dot and a.value and a.value|length <= 6 %}<text x="{{ a.x }}" y="{{ a.y + 15 }}" text-anchor="{{ a.anchor }}" class="pf-radar-value">{{ a.value }}</text>{% endif %}
     {% endfor %}
 </svg>
 {% if legend %}<p class="pf-viz-legend" aria-hidden="true">{% for c, w in legend %}<span><i class="pf-lg {{ c }}"></i>{{ w }}</span>{% endfor %}</p>{% endif %}

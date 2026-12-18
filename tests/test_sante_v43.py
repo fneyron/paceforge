@@ -291,7 +291,8 @@ async def test_a_garmin_only_user(as_user: AsyncClient, db_session: AsyncSession
     assert page["vfc"]["read"][3].endswith("(provisoire)") and page["fc"]["read"][3].endswith("(provisoire)")
     assert page["vfc"]["reference"]["provisional"] and page["vfc"]["band_prov"]
     main = _coherent((await as_user.get("/sante")).text)
-    assert "Signaux habituels." in main and 'class="pf-night-rows"' in main
+    # a calm day: the ring says it, no sentence repeats it (owner, 2026-12-18: « supprime les doublons »)
+    assert "Signaux habituels." not in main and 'class="pf-verdict' not in main and 'id="vfc"' in main
     assert (await as_user.get("/activities")).status_code == 200
 
 

@@ -6,5 +6,6 @@ router = APIRouter(prefix='/sante/profil', tags=['profil'])
 
 @router.get('')
 async def index():
-    """Forces et faiblesses is a panel of Santé (owner, 18 Dec. 2026): its first address leads there."""
-    return RedirectResponse('/sante#forces-faiblesses', status_code=302)
+    """Forces et faiblesses left Santé (owner, 18 Dec. 2026: « Force est pas terrible retire »): its old address
+    leads to the page."""
+    return RedirectResponse('/sante', status_code=302)

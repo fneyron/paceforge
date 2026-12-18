@@ -2520,6 +2520,14 @@ html[data-coach-vue="mois"] .pf-cal-page:not([data-vue]) :is(.pf-cal-week-view, 
 .pf-hr-zones .pf-hr-zone-value { font-size: .75rem; font-weight: 600; font-variant-numeric: tabular-nums; order: -1; }
 .pf-large-text .pf-hr-zones .pf-hr-zone-list { grid-template-columns: 1fr; }
 
+/* Santé › Récupération: one block per nightly signal, its gauge beside its name (owner, 2026-12-18: « supprime les doublons ») */
+.pf-signal { margin-top: 14px; }
+.pf-signal-head { display: flex; align-items: center; gap: 10px; }
+.pf-signal-head .pf-card-h { margin-right: auto; }
+.pf-signal-head .pf-gauge { grid-column: auto; grid-row: auto; flex: none; }
+.pf-signal-usual { margin: 2px 0 4px; font-size: .8125rem; line-height: 1.125rem; color: rgb(var(--pf-gray-600)); font-variant-numeric: tabular-nums; }
+.pf-large-text .pf-signal-head { flex-wrap: wrap; }
+
 /* ── Garmin Connect tile (partials/official_connection.html, sante.html, mobile.html) ──────────────────────────────
    Garmin's own image, unaltered (« Please do not alter these images »): shown at its guidelines' minimum, 88 px high,
    scaled uniformly, with clear space around it. Nothing here changes how it looks: no radius (its corners are its

@@ -3,8 +3,6 @@ points, barres »): geometry only, drawn by partials/sante_charts.html on the --
 
 - `radar`: today's signals, each in % of the athlete's own usual value (the same numbers as the rings and the
   nightly index: sante_score's per-signal scores, the Sommeil and Entraînement dials), never a new score;
-- `profile_radar`: Forces et faiblesses (athlete_profile), each quality's verdict on three levels against its
-  published reference; a quality not measured has no point;
 - `sleep_hrv`: one point per night, asleep time against the night's RMSSD (30 nights). A description, not a
   causal claim: sleep and HRV move together on average (Sammito 2024; BASES 2023), with large day-to-day scatter;
 - `weeks`: the 12 last weeks' moving time, split easy / intense at 80 % of the maximal HR (Z4 and Z5, the same
@@ -77,21 +75,6 @@ def radar(page: dict) -> dict | None:
     return _radar(axes, [k / RADAR_MAX for k in (0.5, 1.0, 1.5)],
                   [{"level": 1.0, "cls": "is-usual", "label": "ton habituel"},
                    {"level": 0.7, "cls": "is-alert", "label": "seuil 70"}], RADAR_MAX)
-
-
-LEVEL = {"force": 1.0, "moyenne": 2 / 3, "faiblesse": 1 / 3}
-SHORT = {"vitesse": "Vitesse", "durabilite": "Endurance", "regularite": "Régularité", "lactate": "Lactate"}
-
-
-def profile_radar(profile) -> dict | None:
-    """Forces et faiblesses on three levels (faiblesse, moyenne, force), the published reference's « moyenne » ring
-    dashed; None under three measured qualities."""
-    qualities = list(profile.qualities) if profile else []
-    if sum(1 for q in qualities if q.verdict) < 3:  # one or two points draw a line, not a shape
-        return None
-    axes = [{"label": SHORT.get(q.key, q.name), "v": LEVEL.get(q.verdict) if q.verdict else None,
-             "value": q.value or None, "tone": q.verdict or "none"} for q in qualities]
-    return _radar(axes, [1 / 3, 2 / 3, 1.0], [{"level": 2 / 3, "cls": "is-usual", "label": "repère publié"}], 1.0)
 
 
 def sleep_hrv(nights, today: date, usual: tuple | None) -> dict | None:

@@ -755,7 +755,14 @@ def _night_card(nights, metric: str, today: date, day: dict) -> dict | None:
     c["interpretation"] = sante_explain.nightly(
         metric, c, day["trends"].get(metric), same_series=sources[last] == source,
         latest_below=bool(bands[-1] and value is not None and value < bands[-1][0]))
-    return viz.card_average(c, values, unit=unit)
+    c = viz.card_average(c, values, unit=unit)
+    # at rest the chart reads last night, the number its gauge places (owner, 2026-12-18: each value once; the 7-night
+    # mean is the gauge's tick and its line, the 30-night mean no reading of its own)
+    m = c["measurement"]
+    when = "cette nuit" if m["is_current"] else m["date_label"]
+    value = m["value"].replace(viz.NNBSP, viz.NBSP)
+    return viz.rest(c, [value, when, "", c["read"][3] if len(c["read"]) > 3 else ""],
+                    f"{c['summary']}. Dernière mesure, {when} : {value}.")
 
 
 # ── reading ─────────────────────────────────────────────────────────────────

@@ -85,10 +85,11 @@ def test_lactate_is_shown_never_rated():
     assert q.verdict is None and q.value == "Dernier test le 01/12/2026"
 
 
-async def test_without_any_data_santé_shows_no_matrix(client, db_session, test_user):
+async def test_santé_no_longer_shows_the_matrix(client, db_session, test_user):
+    # owner, 2026-12-18: « Force est pas terrible retire »
     login(client, test_user)
     r = await client.get("/sante")
-    assert r.status_code == 200 and 'id="forces-faiblesses"' not in r.text
+    assert r.status_code == 200 and 'id="forces-faiblesses"' not in r.text and "Forces et faiblesses" not in r.text
 
 
 async def test_the_page_places_the_athlete_s_long_runs(client, db_session, test_user, same_today):
@@ -104,11 +105,9 @@ async def test_the_page_places_the_athlete_s_long_runs(client, db_session, test_
     db_session.add(LactateTest(user_id=test_user.id, tested_on=same_today, mode="pace", device="x",
                                protocol="y", notes="", stages=[]))
     await db_session.flush()
-    login(client, test_user)
-    r = await client.get("/sante")
-    assert r.status_code == 200
-    assert "Endurance sur la durée" in r.text and "sur 3 sorties" in r.text
-    assert "Dernier test le" in r.text
+    text = " ".join(f"{q.name} {q.value}" for q in (await ap.for_athlete(db_session, test_user.id)).qualities)
+    assert "Endurance sur la durée" in text and "sur 3 sorties" in text
+    assert "Dernier test le" in text
 
 
 async def test_regularity_reads_coaching_s_history_and_unmeasured_items_keep_their_reference(
@@ -120,14 +119,12 @@ async def test_regularity_reads_coaching_s_history_and_unmeasured_items_keep_the
             start_date=datetime.combine(day, datetime.min.time(), tzinfo=timezone.utc) + timedelta(hours=8),
             distance=8000.0, moving_time=2700, elapsed_time=2700, raw_data={}))
     await db_session.flush()
-    login(client, test_user)
-    html = (await client.get("/sante")).text
-    assert "semaines courues sur 12" in html
-    rest = html[html.index("Pas encore mesuré"):]
-    assert "pf-help-button" in rest
+    qualities = (await ap.for_athlete(db_session, test_user.id)).qualities
+    assert any("semaines courues sur 12" in q.value for q in qualities)
+    assert all(q.reference for q in qualities if q.verdict is None)
 
 
 async def test_the_first_address_leads_to_the_santé_panel(client, test_user):
     login(client, test_user)
     r = await client.get("/sante/profil", follow_redirects=False)
-    assert r.status_code == 302 and r.headers["location"] == "/sante#forces-faiblesses"
+    assert r.status_code == 302 and r.headers["location"] == "/sante"
