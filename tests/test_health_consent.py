@@ -20,6 +20,7 @@ from app.models import (
     LactateTest,
     MobileDaily,
     MobileDevice,
+    MuscleTest,
     NutritionProduct,
     OfficialConnection,
     Route,
@@ -32,7 +33,7 @@ from tests.test_account_deletion import _athlete, fake_coros, fake_official, str
 from tests.test_lactate import fields
 from tests.test_mobile import login
 
-HEALTH = (HealthMetric, HealthSample, MobileDaily, MobileDevice, LactateTest, CorosConnection, GarminConnection,
+HEALTH = (HealthMetric, HealthSample, MobileDaily, MobileDevice, LactateTest, MuscleTest, CorosConnection, GarminConnection,
           OfficialConnection)
 KEPT = (Activity, Route, RouteCheckpoint, NutritionProduct)
 

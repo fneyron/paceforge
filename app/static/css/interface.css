@@ -2543,6 +2543,27 @@ html[data-coach-vue="mois"] .pf-cal-page:not([data-vue]) :is(.pf-cal-week-view, 
 .pf-profil-rest { margin-top: 4px; }
 .pf-profil-rest li { font-size: 0.875rem; line-height: 1.5; margin-top: 6px; }
 
+/* Santé › Tests musculaires: left and right of each test around a middle axis (butterfly), McGill's ratios as small gauges */
+.pf-muscle-plot { margin: 16px 0 8px; }
+.pf-muscle-plot svg { display: block; width: 100%; max-height: 420px; }
+.pf-muscle-plot text { fill: rgb(var(--pf-gray-600)); font-size: 11px; }
+.pf-muscle-plot .pf-muscle-name { fill: rgb(var(--pf-ink)); font-weight: 650; font-size: 12px; }
+.pf-muscle-plot .pf-muscle-unit { font-size: 10px; font-weight: 400; fill: rgb(var(--pf-gray-600)); }
+.pf-muscle-bar { fill: rgb(var(--pf-accent) / .35); }
+.pf-muscle-bar.is-weak { fill: rgb(var(--pf-accent)); }
+.pf-muscle-track { fill: rgb(var(--pf-line)); }
+.pf-muscle-axis { stroke: rgb(var(--pf-gray-400)); stroke-width: 1; }
+.pf-muscle-prev { stroke: rgb(var(--pf-ink)); stroke-width: 1.5; }
+.pf-muscle-ratios { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 8px; margin: 16px 0 8px; }
+.pf-muscle-ratio { padding: 10px; border: 1px solid rgb(var(--pf-line)); border-radius: 12px; }
+.pf-muscle-ratio .pf-viz-cap { margin: 0; line-height: 1.3; min-height: 2.6em; }
+.pf-muscle-ratio-value { font-size: 1.25rem; font-weight: 700; margin: 4px 0; }
+.pf-muscle-ratio-value small { display: block; font-size: 0.75rem; font-weight: 500; color: rgb(var(--pf-gray-600)); }
+.pf-muscle-ratio.is-off { border-color: rgb(var(--pf-accent)); }
+.pf-muscle-work { margin: 16px 0; padding: 14px; border: 1px solid rgb(var(--pf-line)); border-radius: 14px; }
+.pf-muscle-work ul { margin: 8px 0 0; padding-left: 18px; }
+.pf-muscle-work li { margin-block: 4px; font-size: 0.9375rem; }
+@media (forced-colors: active) { .pf-muscle-bar { fill: CanvasText; } .pf-muscle-bar.is-weak { fill: Highlight; } .pf-muscle-prev, .pf-muscle-axis { stroke: CanvasText; } }
 /* ── Coaching › the plan adjusted by an AI: partials/coaching_adjustments.html (services/plan_ai) ─────────────
    One self-contained block: a card listing each adjustment — when (one line), before → after, why, the undo.
    The tones are the shared ones (theme.css): the « after » value in the accent, the undo a quiet outlined button. */

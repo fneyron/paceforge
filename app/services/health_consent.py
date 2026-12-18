@@ -134,32 +134,34 @@ def given_on(user: User) -> str:
 
 async def holds_health_data(db: AsyncSession, user_id: int) -> bool:
     """A health source linked (COROS, Garmin, their official links, a paired phone) or health data stored (measurements, phone days,
-    lactate tests): the Santé page then asks for the consent the athlete has not given yet."""
+    lactate or muscle tests): the Santé page then asks for the consent the athlete has not given yet."""
     from app.models.coros import CorosConnection
     from app.models.garmin import GarminConnection
     from app.models.health import HealthMetric, HealthSample
     from app.models.lactate import LactateTest
     from app.models.mobile import MobileDaily, MobileDevice
+    from app.models.muscles import MuscleTest
     from app.models.official_connection import OfficialConnection
 
     held = or_(*(exists().where(model.user_id == user_id) for model in (
         CorosConnection, GarminConnection, OfficialConnection, MobileDevice, HealthMetric, HealthSample, MobileDaily,
-        LactateTest)))
+        LactateTest, MuscleTest)))
     return bool(await db.scalar(select(held)))
 
 
 async def erase_health_data(db: AsyncSession, user_id: int) -> None:
     """The health data of the account, its phones' access and its API keys' health scope: measurements (watches,
-    phones, the former feel's answers), raw samples, phone days, lactate tests, and what Coaching kept of the form
+    phones, the former feel's answers), raw samples, phone days, lactate and muscle tests, and what Coaching kept of the form
     (its option, the low mornings), and the heart rate and recovery shown to the people following the plan (each
 switch cleared). Activities, plans, the profile and the keys themselves (their reading of plans
     and activities) stay."""
     from app.models.health import HealthMetric, HealthSample
     from app.models.lactate import LactateTest
     from app.models.mobile import MobileDaily, MobileDevice
+    from app.models.muscles import MuscleTest
     from app.services import api_tokens
 
-    for model in (HealthMetric, HealthSample, MobileDaily, LactateTest, MobileDevice):
+    for model in (HealthMetric, HealthSample, MobileDaily, LactateTest, MuscleTest, MobileDevice):
         await db.execute(delete(model).where(model.user_id == user_id))
     await api_tokens.drop_health_scope(db, user_id)
     # Coaching's « Adapter mes séances à ma forme »: the option and what it kept (the low mornings' dates) go too
