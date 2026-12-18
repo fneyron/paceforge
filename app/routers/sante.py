@@ -25,7 +25,7 @@ from app.features import plan_ai_enabled
 from app.dependencies import get_current_user, get_db
 from app.models.lactate import LactateTest
 from app.models.user import User
-from app.services import athlete_profile, coros, health_consent, lactate
+from app.services import athlete_profile, coros, health_consent, lactate, sante_charts
 from app.services.sante import health_page
 from app.services.watch_sync_status import sync_notice
 from app.routers.garmin import garmin_offered
@@ -97,7 +97,7 @@ async def _health_context(db: AsyncSession, user: User, r: str | None = None) ->
         logger.exception("Santé › Forces et faiblesses failed for user %d", user.id)
         profile = None
     return {"user": user, "coros": status, "page": page, "auto_sync": auto_sync, "lactate_card": lactate_card,
-            "profile": profile, "profile_rules": athlete_profile,
+            "profile": profile, "profile_rules": athlete_profile, "profile_radar": sante_charts.profile_radar,
             "consent_card": health_consent.texts() if consent_card else None,
             "sync_v": await data_version(db, user.id) if auto_sync else None, "sync_n": 0}
 

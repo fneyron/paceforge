@@ -5,6 +5,9 @@
     <header class="pf-health-panel-heading"><h2 id="h-forces-faiblesses" class="pf-health-panel-title">Forces et faiblesses</h2>{{ viz.help('profil', 'Course à pied, tes ' ~ (ap.WINDOW_DAYS // 7) ~ ' dernières semaines. Chaque qualité est comparée à un repère publié, le même pour tous ; sans assez de données, rien n’est estimé. V̇O2max et économie de course ne se mesurent qu’en laboratoire.', 'des forces et faiblesses') }}</header>
     <div class="pf-panel-body">
     {% if p.critical %}<p class="pf-profil-anchor">Ton repère : vitesse critique <strong>{{ ap.pace_label(p.critical.cs) }}</strong></p>{% endif %}
+    {#- the radar first (owner, 2026-12-18: « des radars »): each quality on three levels, the reference dashed -#}
+    {% set pr = profile_radar(p) if profile_radar is defined else none %}
+    {% if pr %}{% import "partials/sante_charts.html" as ch %}{{ ch.radar(pr, "pf-radar-profil", [("is-radar-profil", "toi"), ("is-usual", "repère publié")]) }}{% endif %}
     {% set columns = [(ap.FORCE, 'Forces'), (ap.MOYENNE, 'Dans la moyenne'), (ap.FAIBLESSE, 'À travailler')] %}
     <div class="pf-profil-matrix">
     {% for verdict, title in columns %}

@@ -1,0 +1,48 @@
+{#- Santé's larger charts (services/sante_charts.py; owner, 2026-12-18: « des radars, nuages, courbes de points,
+    barres »). Each is one SVG with its words for a screen reader (role="img" + aria-label) and a <title> per mark -#}
+
+{% macro radar(r, cls="", legend=None) %}
+<figure class="pf-radar {{ cls }}">
+<svg viewBox="0 0 {{ r.W }} {{ r.W }}" class="pf-radar-svg" role="img" aria-label="{{ r.aria }}">
+    {% for g in r.grid %}<polygon points="{{ g }}" class="pf-radar-grid"/>{% endfor %}
+    {% for a in r.axes %}<line x1="{{ r.W / 2 }}" y1="{{ r.W / 2 }}" x2="{{ a.spoke[0] }}" y2="{{ a.spoke[1] }}" class="pf-radar-grid"/>{% endfor %}
+    {% for ref in r.refs %}<polygon points="{{ ref.points }}" class="pf-radar-ref {{ ref.cls }}"/>{% endfor %}
+    <polygon points="{{ r.shape }}" class="pf-radar-shape"/>
+    {% for a in r.axes %}
+    {% if a.dot %}<circle cx="{{ a.dot[0] }}" cy="{{ a.dot[1] }}" r="5" class="pf-radar-dot is-{{ a.tone }}"><title>{{ a.label }} : {{ a.value }}</title></circle>{% endif %}
+    <text x="{{ a.x }}" y="{{ a.y }}" text-anchor="{{ a.anchor }}" class="pf-radar-label{% if not a.dot %} is-none{% endif %}">{{ a.label }}</text>
+    {% if a.dot and a.value and a.value|length <= 6 %}<text x="{{ a.x }}" y="{{ a.y + 15 }}" text-anchor="{{ a.anchor }}" class="pf-radar-value">{{ a.value }}</text>{% endif %}
+    {% endfor %}
+</svg>
+{% if legend %}<p class="pf-viz-legend" aria-hidden="true">{% for c, w in legend %}<span><i class="pf-lg {{ c }}"></i>{{ w }}</span>{% endfor %}</p>{% endif %}
+</figure>
+{% endmacro %}
+
+{% macro scatter(c) %}
+<figure class="pf-scatter">
+<svg viewBox="0 0 {{ c.W }} {{ c.H }}" class="pf-scatter-svg" role="img" aria-label="{{ c.aria }}">
+    {% if c.band %}<rect x="{{ c.L }}" y="{{ c.band.y }}" width="{{ c.W - c.L - 4 }}" height="{{ c.band.h }}" class="pf-scatter-band"/>{% endif %}
+    {% for t in c.yt %}<line x1="{{ c.L }}" x2="{{ c.W - 4 }}" y1="{{ t.y }}" y2="{{ t.y }}" class="pf-viz-grid"/><text x="{{ c.L - 6 }}" y="{{ t.y + 4 }}" text-anchor="end">{{ t.label }}</text>{% endfor %}
+    {% for t in c.xt %}<text x="{{ t.x }}" y="{{ c.H - 4 }}" text-anchor="middle">{{ t.label }}</text>{% endfor %}
+    <text x="{{ c.L }}" y="8">ms</text>
+    {% for d in c.dots if not d.last %}<circle cx="{{ d.x }}" cy="{{ d.y }}" r="4.5" class="pf-scatter-dot"><title>{{ d.title }}</title></circle>{% endfor %}
+    {% for d in c.dots if d.last %}<circle cx="{{ d.x }}" cy="{{ d.y }}" r="6.5" class="pf-scatter-dot is-last"><title>{{ d.title }}</title></circle>{% endfor %}
+</svg>
+<p class="pf-viz-legend" aria-hidden="true"><span><i class="pf-lg is-dot"></i>une nuit</span><span><i class="pf-lg is-last"></i>la dernière</span>{% if c.band %}<span><i class="pf-lg is-band"></i>VFC habituelle</span>{% endif %}</p>
+</figure>
+{% endmacro %}
+
+{% macro weeks(c) %}
+<figure class="pf-weeks">
+<svg viewBox="0 0 {{ c.W }} {{ c.H }}" class="pf-weeks-svg" role="img" aria-label="{{ c.aria }}">
+    <line x1="0" x2="{{ c.W - 34 }}" y1="{{ c.base }}" y2="{{ c.base }}" class="pf-viz-grid"/>
+    {% for b in c.bars %}<g class="pf-week{% if b.now %} is-now{% endif %}"><title>{{ b.title }}</title>
+        {% if b.h %}<rect x="{{ b.x }}" y="{{ b.y }}" width="{{ b.w }}" height="{{ b.h }}" rx="3" class="pf-week-easy"/>{% endif %}
+        {% if b.hh %}<rect x="{{ b.x }}" y="{{ b.hy }}" width="{{ b.w }}" height="{{ b.hh }}" class="pf-week-hard"/>{% endif %}
+    </g>{% endfor %}
+    {% if c.mean %}<line x1="0" x2="{{ c.W - 34 }}" y1="{{ c.mean.y }}" y2="{{ c.mean.y }}" class="pf-viz-ref"/><text x="{{ c.W }}" y="{{ c.mean.y + 4 }}" text-anchor="end" class="pf-viz-strong">{{ c.mean.label }}</text>{% endif %}
+    {% for t in c.xt %}<text x="{{ t.x }}" y="{{ c.H - 4 }}" text-anchor="middle">{{ t.label }}</text>{% endfor %}
+</svg>
+<p class="pf-viz-legend" aria-hidden="true">{% if c.split %}<span><i class="pf-lg is-easy"></i>facile{% if c.easy is not none %} · {{ c.easy }} %{% endif %}</span><span><i class="pf-lg is-hard"></i>intense (≥ 80 % FC max)</span>{% else %}<span><i class="pf-lg is-easy"></i>temps en mouvement</span>{% endif %}{% if c.mean %}<span><i class="pf-lg is-ref"></i>ta moyenne</span>{% endif %}</p>
+</figure>
+{% endmacro %}

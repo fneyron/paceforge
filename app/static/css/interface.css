@@ -2413,6 +2413,7 @@ html[data-coach-vue="mois"] .pf-cal-page:not([data-vue]) :is(.pf-cal-week-view, 
 .pf-trend-row > summary::-webkit-details-marker { display: none; }
 .pf-trend-row > summary::after { content: "›"; color: rgb(var(--pf-gray-600)); justify-self: end; }
 .pf-trend-row[open] > summary::after { transform: rotate(90deg); }
+.pf-trend-row[open] > summary .pf-spark, .pf-trend-row[open] > summary .pf-trend-name :is(b, small) { display: none; }
 .pf-trend-row .pf-spark { width: 140px; height: 34px; }
 .pf-trend-name { display: flex; flex-direction: column; font-size: .8125rem; color: rgb(var(--pf-gray-600)); }
 .pf-trend-name b { font-size: 1.0625rem; color: rgb(var(--pf-ink)); font-variant-numeric: tabular-nums; }
@@ -2443,6 +2444,39 @@ html[data-coach-vue="mois"] .pf-cal-page:not([data-vue]) :is(.pf-cal-week-view, 
 .pf-large-text .pf-lactate-mini, .pf-large-text .pf-lactate-levels { flex-wrap: wrap; }
 .pf-large-text .pf-hr-zone-bar b { display: none; }
 .pf-panel-body .pf-state-links a { white-space: normal; }  /* a link inside a card wraps at 200 % text */
+
+/* ── Santé › the larger charts (partials/sante_charts.html; owner, 2026-12-18: radars, clouds, bars) ── */
+.pf-radar { margin: 6px auto 0; max-width: 300px; }
+.pf-radar-svg { display: block; width: 100%; height: auto; overflow: visible; }
+.pf-radar-grid { fill: none; stroke: rgb(var(--pf-gray-200)); stroke-width: 1; }
+.pf-radar-ref { fill: none; stroke: rgb(var(--pf-gray-600)); stroke-width: 1.5; stroke-dasharray: 4 3; }
+.pf-radar-ref.is-alert { stroke: rgb(var(--pf-state-warn)); stroke-dasharray: 2 3; }
+.pf-radar-shape { fill: rgb(var(--pf-accent) / .22); stroke: rgb(var(--pf-accent)); stroke-width: 2.5; stroke-linejoin: round; }
+.pf-radar-profil .pf-radar-shape { fill: rgb(var(--pf-sleep) / .2); stroke: rgb(var(--pf-sleep)); }
+.pf-radar-dot { fill: rgb(var(--pf-accent)); }
+.pf-radar-profil .pf-radar-dot { fill: rgb(var(--pf-sleep)); }
+.pf-radar-dot.is-warn, .pf-radar-dot.is-faiblesse { fill: rgb(var(--pf-state-warn)); }
+.pf-radar-label { font-size: 13px; font-weight: 600; fill: rgb(var(--pf-ink)); }
+.pf-radar-label.is-none { fill: rgb(var(--pf-gray-600)); font-weight: 400; }
+.pf-radar-value { font-size: 11px; fill: rgb(var(--pf-gray-600)); font-variant-numeric: tabular-nums; }
+.pf-lg.is-radar { background: rgb(var(--pf-accent) / .45); }
+.pf-lg.is-radar-profil { background: rgb(var(--pf-sleep) / .45); }
+.pf-lg.is-usual { background: none; border-top: 1.5px dashed rgb(var(--pf-gray-600)); height: 0; border-radius: 0; }
+.pf-lg.is-alert { background: none; border-top: 1.5px dotted rgb(var(--pf-state-warn)); height: 0; border-radius: 0; }
+.pf-scatter-svg, .pf-weeks-svg { display: block; width: 100%; height: auto; }
+.pf-scatter-svg text, .pf-weeks-svg text { font-size: 10px; fill: rgb(var(--pf-gray-600)); }
+.pf-scatter-band { fill: rgb(var(--pf-accent-soft)); }
+.pf-scatter-dot { fill: rgb(var(--pf-accent) / .6); }
+.pf-scatter-dot.is-last { fill: rgb(var(--pf-ink)); }
+.pf-lg.is-last { background: rgb(var(--pf-ink)); border-radius: 50%; }
+.pf-week-easy { fill: rgb(var(--pf-accent)); }
+.pf-week-hard { fill: rgb(var(--pf-state-warn)); }
+.pf-week.is-now rect { opacity: .7; }
+.pf-lg.is-easy { background: rgb(var(--pf-accent)); }
+.pf-lg.is-hard { background: rgb(var(--pf-state-warn)); }
+.pf-chart-card { margin: 4px 0 12px; }
+.pf-weeks { margin: 6px 0 14px; }
+.pf-radar-recup { margin-bottom: 4px; }
 
 /* ── Garmin Connect tile (partials/official_connection.html, sante.html, mobile.html) ──────────────────────────────
    Garmin's own image, unaltered (« Please do not alter these images »): shown at its guidelines' minimum, 88 px high,

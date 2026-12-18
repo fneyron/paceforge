@@ -1,4 +1,5 @@
 {% import "partials/_viz.html" as viz %}
+{% import "partials/sante_charts.html" as ch %}
 {% import "partials/coros_source.html" as coros_src %}
 {% import "partials/data_source.html" as data_src %}
 {% set p = page %}{% set s = p.sleep %}{% set from_coros = p.coros and p.coros.any %}
@@ -55,6 +56,7 @@
     {#- the Garmin contract: the rows' 7-day means and their reading are derived values -#}
     <div class="pf-measurement-head pf-night-head"><h3 class="pf-card-h">Récupération</h3>{{ viz.help('recuperation', 'VFC, FC de nuit et respiration comparées à tes valeurs habituelles : 60 nuits, sans la dernière semaine. La courbe montre les 7 dernières nuits, la zone tes valeurs habituelles. L’indice sur 100 de l’anneau suit le signal le plus défavorable ; 40 et 70 délimitent les zones de lecture. Il ne garantit pas l’absence de fatigue.', 'de la récupération') }}</div>
     {{ garmin_for(g, "nights", true) }}
+    {% if p.radar %}{{ ch.radar(p.radar, "pf-radar-recup", [("is-radar", "ce matin"), ("is-usual", "ton habituel (100 %)"), ("is-alert", "seuil 70")]) }}{% endif %}
     <ul class="pf-night-rows" aria-label="Mesures nocturnes">
         {% for key, c in rows %}
         <li class="pf-night-row is-{{ c.status.tone or 'none' }}">
@@ -90,6 +92,8 @@
     </header>
     <div class="pf-panel-body">
     {{ garmin_for(g, "sessions", true) }}
+        {% if p.volume %}<div class="pf-measurement-head"><h3 class="pf-card-h">Volume · 12 semaines</h3>{{ viz.help('volume', 'Temps en mouvement par semaine, du lundi au dimanche ; la dernière barre est la semaine en cours. La part intense compte les minutes à 80 % de ta FC maximale ou plus (zones 4 et 5), tour par tour quand ils sont lus. Les sportifs d’endurance passent l’essentiel de leur temps en intensité facile (Seiler 2010).', 'du volume') }}</div>
+        {{ ch.weeks(p.volume) }}{% endif %}
         {% if p.load %}{% set c = p.load %}
         <section id="charge-detail" class="pf-load-detail">
             {#- no sentence under the chart (owner): what it counts and a usual line still building are said in its (i) -#}
@@ -116,7 +120,7 @@
     <div class="pf-panel-body pf-curves pf-trend-rows">
     {{ garmin_for(g, "nights") }}
     {% if has_sleep_detail %}{% set b = s.bars[s.r] %}
-        <details class="pf-trend-row" id="sommeil-tendance">
+        <details class="pf-trend-row" id="sommeil-tendance" open>
             <summary><span class="pf-trend-name">Sommeil<b>{{ b.read[0] if b.read else '—' }}</b><small>moyenne · {{ (s.ranges|selectattr('0', 'equalto', s.r)|first)[1] }}</small></span>{{ viz.viz_spark_bars(b) }}</summary>
             <section id="sommeil-detail" class="pf-card pf-curve" aria-labelledby="h-sommeil-detail" data-viz-scope>
                 <div class="pf-card-top">
@@ -132,7 +136,7 @@
         </details>
     {% endif %}
     {% for key, c in (("vfc", p.vfc), ("fc", p.fc)) if c %}
-        <details class="pf-trend-row" id="{{ key }}-tendance">
+        <details class="pf-trend-row" id="{{ key }}-tendance" open>
             <summary><span class="pf-trend-name">{{ c.title }}<b>{{ c.read[0] }}</b><small>moyenne · {{ c.n }} nuits</small></span>{{ viz.viz_spark(c) }}</summary>
             <article id="{{ key }}" class="pf-card pf-curve" aria-labelledby="h-{{ key }}">
                 <div class="pf-measurement-head"><h3 id="h-{{ key }}" class="pf-card-h">{{ c.title }}</h3>{{ viz.help(key, c.interpretation.detail ~ ' Les points sont les mesures nocturnes, la ligne leur moyenne glissante et la zone les valeurs habituelles. La moyenne affichée au repos porte sur les mesures visibles.', 'de la VFC' if key == 'vfc' else 'de la FC de nuit') }}</div>
@@ -142,6 +146,12 @@
             </article>
         </details>
     {% endfor %}
+    {% if p.sleep_hrv %}
+        <section id="sommeil-vfc" class="pf-card pf-curve pf-chart-card" aria-labelledby="h-sommeil-vfc">
+            <div class="pf-measurement-head"><h3 id="h-sommeil-vfc" class="pf-card-h">Sommeil et VFC</h3>{{ viz.help('sommeil-vfc', 'Un point par nuit des 30 dernières : ta durée de sommeil (24 h, siestes comprises) et ta VFC de la nuit. La bande est ta VFC habituelle. Les deux évoluent souvent ensemble, mais une nuit isolée varie beaucoup : regarde le nuage, pas un point.', 'du nuage sommeil et VFC') }}</div>
+            {{ ch.scatter(p.sleep_hrv) }}
+        </section>
+    {% endif %}
     {% if p.respiration and p.respiration.chart %}{% set c = p.respiration %}
         <details class="pf-trend-row" id="respiration-tendance">
             <summary><span class="pf-trend-name">{{ c.title }}<b>{{ c.chart.read[0] }}</b><small>{{ 'Donnée ancienne' if c.stale else 'moyenne' }}</small></span>{{ viz.viz_spark(c.chart) }}</summary>
