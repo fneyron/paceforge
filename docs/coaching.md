@@ -1312,9 +1312,9 @@ d’état qu’il faut expliquer est un défaut. Aucune règle du plan n’a cha
    9 nov. au 29 nov., Spécifique du …, la course le 26 janv. »), plus sous les barres (propriétaire, 6 déc. 2026 :
    « Il faut alléger la partie coaching il y a trop d'informations »).
 3. **Le calendrier, en semaine ou en mois.** Les deux vues sont dans la page ; la feuille de style en montre une : le
-   **mois à partir de 900 px**, la **semaine en dessous** (un mois en cases de 50 px ne porte pas un graphique lisible
-   sur un téléphone). « Semaine | Mois », en vue sur toutes les largeurs, change de vue sur place et **retient le choix
-   sur l’appareil** (`localStorage`, lu avant le dessin de la page ; sans lui, la vue de l’écran ; sans JavaScript, les
+   **mois, sur toutes les largeurs** (propriétaire, 18 déc. 2026 : « Met la vue mois par défaut » ; jusque-là la
+   semaine sur un téléphone). « Semaine | Mois », en vue sur toutes les largeurs, change de vue sur place et **retient le choix
+   sur l’appareil** (`localStorage`, clé `pf-coach-vue-2` : les choix d’avant le 18 déc. sont oubliés une fois, lu avant le dessin de la page ; sans lui, la vue de l’écran ; sans JavaScript, les
    deux sont des liens `?vue=semaine|mois`). Sur la même rangée, à droite, ‹ › (et « Aujourd’hui ») de la vue montrée ;
    le titre dessous, sur une ligne : « 30 nov. – 6 déc. » (« Semaine du » au lecteur d’écran seul), « Décembre 2026 ».
    - **La semaine** : sur un téléphone, sept rangées pleine largeur — la date, la séance en un mot et sa durée, son

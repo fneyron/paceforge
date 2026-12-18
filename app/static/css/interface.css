@@ -2097,7 +2097,7 @@ html.pf-coach-locked, html.pf-coach-locked body { overflow: hidden; }
 
 /* ── Coaching › the calendar (owner, 2–4 Dec 2026) ────────────────────────
    docs/coaching.md › « Les écrans ». The plan at a glance (a bar per week, its legend right under it, one sentence),
-   then the week or the month — both are in the page; the month from 900 px, the week below, unless the athlete chose
+   then the week or the month — both are in the page; the month on every screen, unless the athlete chose
    (html[data-coach-vue], the device's choice) or a link did (.pf-cal-page[data-vue]) — and the day chosen: beside
    the month on a wide screen, under the calendar otherwise. A session planned is outlined, done is filled in its
    kind's colour, missed is dashed and says « pas faite »; an unavailable day is hatched and says « Indispo ». Every
@@ -2139,12 +2139,9 @@ html.pf-coach-locked, html.pf-coach-locked body { overflow: hidden; }
 .pf-cal-title { margin: 0; font-family: var(--pf-font-display); font-size: 1.125rem; font-weight: 650; letter-spacing: -.01em; color: rgb(var(--pf-ink)); }
 .pf-cal-nav { display: flex; align-items: center; gap: 6px; }
 
-/* which view: the week on phones, the month from 900 px; the athlete's choice, then a link's, win */
-.pf-cal-month-view, .pf-cal-month-nav { display: none; }
-@media (min-width: 900px) {
-    .pf-cal-week-view, .pf-cal-week-nav { display: none; }
-    .pf-cal-month-view, .pf-cal-month-nav { display: block; }
-}
+/* which view: the month on every screen (owner, 18 Dec 2026: « Met la vue mois par défaut »); the athlete's choice,
+   then a link's, win */
+.pf-cal-week-view, .pf-cal-week-nav { display: none; }
 html[data-coach-vue="semaine"] .pf-cal-page:not([data-vue]) :is(.pf-cal-week-view, .pf-cal-week-nav), .pf-cal-page[data-vue="semaine"] :is(.pf-cal-week-view, .pf-cal-week-nav) { display: block; }
 html[data-coach-vue="semaine"] .pf-cal-page:not([data-vue]) :is(.pf-cal-month-view, .pf-cal-month-nav), .pf-cal-page[data-vue="semaine"] :is(.pf-cal-month-view, .pf-cal-month-nav) { display: none; }
 html[data-coach-vue="mois"] .pf-cal-page:not([data-vue]) :is(.pf-cal-month-view, .pf-cal-month-nav), .pf-cal-page[data-vue="mois"] :is(.pf-cal-month-view, .pf-cal-month-nav) { display: block; }
