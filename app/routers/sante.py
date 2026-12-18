@@ -23,8 +23,9 @@ from starlette.templating import Jinja2Templates
 
 from app.features import plan_ai_enabled
 from app.dependencies import get_current_user, get_db
+from app.models.lactate import LactateTest
 from app.models.user import User
-from app.services import coros, health_consent
+from app.services import coros, health_consent, lactate
 from app.services.sante import health_page
 from app.services.watch_sync_status import sync_notice
 from app.routers.garmin import garmin_offered
@@ -83,7 +84,11 @@ async def _health_context(db: AsyncSession, user: User, r: str | None = None) ->
     auto_sync = _sync_stale(user.id, ((coros, status),), STALE_NIGHT if night_missing else STALE_AFTER)
     # the consent to health data not given yet (an account from before it was asked): asked above the rings
     consent_card = not health_consent.given(user) and await health_consent.holds_health_data(db, user.id)
-    return {"user": user, "coros": status, "page": page, "auto_sync": auto_sync,
+    # the latest lactate test's two thresholds (its own page, /sante/lactate): the athlete's page only
+    last = await db.scalar(select(LactateTest).where(LactateTest.user_id == user.id)
+                           .order_by(LactateTest.tested_on.desc(), LactateTest.id.desc()).limit(1))
+    lactate_card = dict(test=last, levels=lactate.thresholds(last) if last else None)
+    return {"user": user, "coros": status, "page": page, "auto_sync": auto_sync, "lactate_card": lactate_card,
             "consent_card": health_consent.texts() if consent_card else None,
             "sync_v": await data_version(db, user.id) if auto_sync else None, "sync_n": 0}
 

@@ -1,10 +1,10 @@
 {% extends "base.html" %}
-{% block title %}Tests lactate — PaceForge{% endblock %}
+{% block title %}Tests de seuil lactate — PaceForge{% endblock %}
 {% block content %}
 <div class="pf-health pf-sante4 pf-lactate">
     <a class="pf-back" href="/sante#forme">‹ Santé</a>
-    <div class="pf-lactate-head"><h1 class="pf-sante-h1">Tests lactate</h1>{% if current and not edit %}<a href="#nouveau-test" class="pf-btn pf-btn-primary pf-btn-sm" data-open-test>Nouveau test</a>{% endif %}</div>
-    <p class="pf-sante-note">Tes mesures sanguines, palier par palier.</p>
+    <div class="pf-lactate-head"><h1 class="pf-sante-h1">Tests de seuil lactate</h1>{% if current and not edit %}<a href="#nouveau-test" class="pf-btn pf-btn-primary pf-btn-sm" data-open-test>Nouveau test</a>{% endif %}</div>
+    <p class="pf-sante-note">Tes mesures sanguines, palier par palier, et tes deux seuils.</p>
     {% if current and not edit %}
     <section class="pf-health-panel pf-lactate-result" aria-labelledby="test-title">
         <div class="pf-lactate-head"><h2 id="test-title" class="pf-h2">{{ current.tested_on.strftime('%d/%m/%Y') }} · {{ 'Vélo' if current.mode == 'power' else 'Course' }}</h2><a class="pf-link" href="/sante/lactate/{{ current.id }}/modifier">Modifier</a></div>
@@ -16,12 +16,21 @@
                 {% for t in chart.yt %}<line x1="34" x2="304" y1="{{ t.y }}" y2="{{ t.y }}" class="pf-viz-grid"/><text x="28" y="{{ t.y + 4 }}" text-anchor="end">{{ t.label }}</text>{% endfor %}
                 {% for t in chart.xt %}<text x="{{ t.x }}" y="177" text-anchor="middle">{{ t.label }}</text>{% endfor %}
                 <text x="304" y="199" text-anchor="end">{{ chart.unit }}</text>
+                {% for m in chart.marks %}<line x1="{{ m.x }}" x2="{{ m.x }}" y1="20" y2="158" class="pf-lactate-mark"/><text x="{{ m.x }}" y="17" text-anchor="middle" class="pf-lactate-mark-label">{{ m.name }}</text>{% endfor %}
                 {% for curve in chart.curves %}
                 <path d="{{ curve.path }}" class="pf-viz-line{% if curve.previous %} is-soft pf-lactate-previous{% endif %}"/>
                 {% for point in curve.points %}<circle cx="{{ point.x }}" cy="{{ point.y }}" r="4" class="pf-viz-dot{% if curve.previous %} is-hot{% endif %}"><title>{{ curve.date }} · palier {{ loop.index }} · {{ point.label }} {{ chart.unit }} · {{ number_label(point.lactate) }} mmol/L</title></circle>{% endfor %}
                 {% endfor %}
             </svg>
         </figure>
+        {% if levels and levels.lt1 %}
+        <div class="pf-lactate-levels">
+            {% for key, name, help in (('lt1', 'Premier seuil · S1', 'Au-dessous : effort modéré, tenu longtemps.'), ('lt2', 'Second seuil · S2', 'Proche de l’état stable maximal de lactate : au-dessus, le lactate ne se stabilise plus.')) %}{% set t = levels[key] %}
+            <div class="pf-lactate-level"><h3 class="pf-card-h">{{ name }}</h3><p class="pf-lactate-level-value">{{ t.label }} <small>{{ levels.unit }}</small></p><p class="pf-viz-cap">{% if t.hr %}{{ t.hr }} bpm · {% endif %}{{ t.lactate }} mmol/L</p><p class="pf-viz-cap">{{ help }}</p></div>
+            {% endfor %}
+        </div>
+        <p class="pf-viz-cap">Calculés sur tes paliers : méthode log-log pour S1, Log-Poly-ModDmax pour S2. Ces seuils valent pour ce protocole ; des paliers plus longs donnent des seuils plus bas.</p>
+        {% elif levels %}<p class="pf-viz-cap">Seuils non calculés. {{ levels.missing }}</p>{% endif %}
         {% if previous %}<p class="pf-viz-cap">Trait plein : {{ current.tested_on.strftime('%d/%m/%Y') }} · pointillés : {{ previous.tested_on.strftime('%d/%m/%Y') }}</p>{% endif %}
         {% if candidates %}
         <form action="/sante/lactate/{{ current.id }}" method="get" class="pf-lactate-compare">
@@ -69,7 +78,12 @@
         </div>
     </details>
     {% if tests %}<details class="pf-health-panel"><summary>Historique</summary><div class="pf-panel-body"><ul class="pf-lactate-history">{% for test in tests %}<li><a href="/sante/lactate/{{ test.id }}">{{ test.tested_on.strftime('%d/%m/%Y') }} · {{ 'Vélo' if test.mode == 'power' else 'Course' }}<span>{{ test.protocol }}</span></a></li>{% endfor %}</ul></div></details>{% endif %}
-    <details class="pf-fold"><summary>Lire mes tests</summary><p>Compare des paliers, durées et conditions proches, avec le même lecteur et le même moment de prélèvement. Une baisse de lactate ne suffit pas à prouver une meilleure forme.</p><p>PaceForge conserve les observations sans déduire automatiquement un seuil à 2 ou 4 mmol/L. Le lactate ne modifie pas ton score de récupération.</p><p>La saisie fonctionne avec ton lecteur. Aucune liaison Bluetooth ni import automatique du Lactate Pro n’est configuré. Les affichages LO et HI restent des valeurs hors plage, pas des nombres à inventer.</p></details>
+    <details class="pf-fold"><summary>Faire un test de seuil</summary>
+        <p>Mêmes conditions à chaque test : même moment de la journée, mêmes repas la veille et le jour même, pas de séance dure la veille. Le glycogène et l’alimentation modifient le lactate mesuré.</p>
+        <p>Après 10 minutes d’échauffement facile, enchaîne des paliers de 4 minutes, du plus facile au plus dur. En course, sur tapis à 1 % de pente, ajoute 1 km/h à chaque palier ; à vélo, des hausses de puissance égales. Choisis le départ pour faire 6 à 9 paliers.</p>
+        <p>Prélève à la fin de chaque palier, toujours au même endroit (doigt ou lobe de l’oreille), comme l’indique la notice du lecteur. Note la FC de la dernière minute. Arrête quand le lactate dépasse nettement 4 mmol/L ou à l’épuisement.</p>
+        <p>Saisis chaque palier avec sa durée : les seuils sont calculés à partir de 5 paliers d’effort de 3 minutes ou plus.</p></details>
+    <details class="pf-fold"><summary>Lire mes tests</summary><p>S1, le premier seuil, est la première hausse nette du lactate. S2, le second, estime l’intensité la plus haute où le lactate reste stable. Une étude a comparé 56 méthodes de calcul à cet état stable mesuré chez 17 cyclistes entraînés : Log-Poly-ModDmax, sur des paliers de 4 minutes, en était la plus proche, avec un écart moyen de 1 W.</p><p>Les méthodes ne sont pas interchangeables : compare des tests faits avec le même protocole, le même lecteur et le même moment de prélèvement. Un seuil à 2 ou 4 mmol/L fixe pour tous n’est pas utilisé. Le lactate ne modifie pas ton score de récupération.</p><p>La saisie fonctionne avec ton lecteur. Aucune liaison Bluetooth ni import automatique du Lactate Pro n’est configuré. Les affichages LO et HI restent des valeurs hors plage, pas des nombres à inventer.</p></details>
     {% if edit %}<details class="pf-fold"><summary>Supprimer ce test</summary><p>Cette suppression est définitive.</p><form action="/sante/lactate/{{ edit.id }}/supprimer" method="post"><input type="hidden" name="csrf_token" value="{{ csrf }}"><button class="pf-btn pf-btn-secondary">Supprimer définitivement</button></form></details>{% endif %}
 </div>
 {% endblock %}
