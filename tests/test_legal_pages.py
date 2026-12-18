@@ -87,7 +87,7 @@ async def test_the_policy_says_what_is_true_now(client: AsyncClient):
     for expected in ("Profil sportif (Réglages)", "Poids et FC maximale que tu saisis", "Monde (États-Unis)",
                      f"expire {TOKEN_LIFETIME.days} jours après son dernier envoi", "darkMode", "pf.map3d", "pf.sport",
                      "pf-view", "depuis un navigateur (pas dans l’app du téléphone)", "accès en lecture seule",
-                     "Refuser et effacer", "Mise à jour le 4 décembre 2026"):
+                     "Refuser et effacer", "Mise à jour le 18 décembre 2026"):
         assert expected in text, expected
     # the feel left (2026-10-31): no longer collected, its answers given before still said where they are
     plain = text.replace("\xa0", " ")
@@ -95,7 +95,8 @@ async def test_the_policy_says_what_is_true_now(client: AsyncClient):
     assert ("Les réponses au « Ressenti du jour » notées jusqu’au 31 octobre 2026, fonction retirée depuis, restent "
             "enregistrées jusqu’au retrait de ton consentement ou la suppression de ton compte") in plain
     assert "elles figurent dans « Télécharger mes données »" in plain
-    assert health_consent.HEALTH_CONSENT_VERSION.startswith("2026-10-31")  # collecting less: no new consent
+    # collecting less (the feel) needed no new consent; collecting more (the muscle tests, 2026-12-18) does
+    assert health_consent.HEALTH_CONSENT_VERSION.startswith("2026-12-18") and "tests musculaires" in health_consent.DATA
 
 
 async def test_the_browser_storage_named_by_the_policy_is_all_there_is():

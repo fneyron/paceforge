@@ -127,3 +127,19 @@ def test_migration_roundtrip(tmp_path):
         migration.downgrade()
         assert 'muscle_tests' not in inspect(conn).get_table_names()
     engine.dispose()
+
+
+async def test_an_older_consent_is_asked_again_before_muscle_tests_are_saved(client, db_session, test_user):
+    """The consent's list now names the muscle tests: an account that accepted the former text is asked again."""
+    from app.services import health_consent
+    test_user.health_consent_version = '2026-10-31'
+    await db_session.flush()
+    assert not health_consent.given(test_user) and 'tests musculaires' in health_consent.DATA
+    login(client, test_user)
+    page = await client.get('/sante/muscles')
+    assert 'name="health_consent"' in page.text
+    csrf = re.search(r'name="csrf_token" value="([^"]+)"', page.text)[1]
+    refused = await client.post('/sante/muscles', data=fields(csrf_token=csrf))
+    assert refused.status_code == 400 and await db_session.scalar(select(MuscleTest)) is None
+    saved = await client.post('/sante/muscles', data=fields(csrf_token=csrf, health_consent='1'))
+    assert saved.status_code == 303 and health_consent.given(test_user)
