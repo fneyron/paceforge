@@ -53,7 +53,8 @@ Priorités implémentées dans cet ordre :
    accessible directement dans Santé › Forme, avec les mêmes conditions de
    sélection que dans Activités. Pas de score de forme inventé si les données
    comparables manquent, ni de « forme » déduite de la seule charge chronique.
-4. **Tests lactate — mis de côté le 12 octobre 2026, à la demande du propriétaire.**
+4. **Tests lactate — mis de côté le 12 octobre 2026, à la demande du propriétaire ; repris le 17 décembre 2026
+   avec deux seuils calculés et l’accès depuis Santé : voir [lactate-seuils.md](lactate-seuils.md).**
    Les accès et mentions sont retirés de Santé, de l’aide et des références
    affichées. Le code, les routes privées et les relevés existants sont conservés
    pour une reprise ultérieure ; aucun développement ni import du lecteur n’est

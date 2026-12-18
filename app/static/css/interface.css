@@ -1479,6 +1479,13 @@ body:has(.pf-sante4) { background: rgb(var(--pf-bg)); }
 .pf-lactate-plot svg { display: block; width: 100%; max-height: 360px; }
 .pf-lactate-plot text { fill: rgb(var(--pf-gray-600)); font-size: 11px; }
 .pf-lactate-previous { stroke-dasharray: 5 4; }
+.pf-lactate-mark { stroke: rgb(var(--pf-accent)); stroke-width: 1; stroke-dasharray: 3 3; }
+.pf-lactate-plot .pf-lactate-mark-label { fill: rgb(var(--pf-accent)); font-weight: 650; }
+.pf-lactate-levels { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 16px; margin: 12px 0; }
+.pf-lactate-level { padding: 14px; border: 1px solid rgb(var(--pf-line)); border-radius: 14px; }
+.pf-lactate-level-value { font-size: 1.5rem; font-weight: 700; margin: 4px 0; }
+.pf-lactate-level-value small { font-size: 0.8125rem; font-weight: 500; color: rgb(var(--pf-gray-600)); }
+@media (forced-colors: active) { .pf-lactate-mark { stroke: CanvasText; } .pf-lactate-plot .pf-lactate-mark-label { fill: CanvasText; } }
 .pf-lactate-form { display: grid; gap: 20px; }
 .pf-lactate-fields, .pf-lactate-stage { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 16px; }
 .pf-lactate label { display: grid; gap: 6px; font-size: 0.8125rem; min-width: 0; }

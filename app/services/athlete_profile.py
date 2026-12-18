@@ -169,7 +169,7 @@ def habit(level: cp.Level | None) -> Quality:
 
 
 def lactate(tests: int, last: date | None) -> Quality:
-    """The blood lactate thresholds: a test's, never a verdict (no fitted LT1/LT2: services/lactate.py)."""
+    """The blood lactate thresholds: a test's, never a verdict (S1 and S2 are on Santé's « Seuils lactate » panel)."""
     reference = "Mesurés au lactate capillaire, palier par palier."
     if not tests or last is None:
         return Quality("lactate", "Seuils au lactate", None, reference=reference,

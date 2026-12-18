@@ -16,11 +16,12 @@ from pathlib import Path
 
 import pytest
 from httpx import AsyncClient
-from sqlalchemy import delete
+from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.activity import Activity
 from app.models.health import HealthMetric
+from app.models.lactate import LactateTest
 from app.models.route import Route
 from app.models.user import User
 from app.services import nights as nt
@@ -440,7 +441,8 @@ async def test_owner_page_html(as_user: AsyncClient, db_session: AsyncSession, t
     assert 'id="forme"' not in main  # no empty panel before qualifying runs exist
     assert 'class="pf-fitness-progress"' not in main and "0/6 sorties comparables" not in main
     assert '<progress value="0" max="6" aria-label="Sorties faciles comparables">' not in main
-    assert 'href="/sante/lactate"' not in main
+    # lactate threshold tests, back on 17 Dec 2026 (owner: « On peut rajouter les test de seuil avec lactate ? »)
+    assert 'id="seuils"' in main and 'Faire un test de seuil ›' in main
     assert 'class="pf-night-trend"' not in main
     assert main.count('class="pf-measurement-head"') == 3  # VFC, FC de nuit and training load
     assert main.index('id="entrainement"') < main.index('id="zones-fc"') < main.index('id="comprendre-indicateurs"')
@@ -473,6 +475,21 @@ async def test_owner_page_html(as_user: AsyncClient, db_session: AsyncSession, t
     assert '<div id="mesures-nocturnes" class="pf-health-nights" role="group"' in main
     assert '<details id="mesures-nocturnes"' not in main
     assert "Effort récent" not in seen and "Synchronisation réussie" not in seen
+
+
+async def test_the_latest_lactate_thresholds_on_sante(as_user: AsyncClient, db_session: AsyncSession,
+                                                      test_user: User, on_owner_day):
+    from tests.test_lactate import RUN, stages
+    await _link(db_session, test_user)
+    await seed_owner_v4(db_session, test_user)
+    db_session.add(LactateTest(user_id=test_user.id, tested_on=date(2026, 10, 1), mode="pace", device="Lactate Pro 2",
+                               protocol="Tapis 1 %, paliers de 4 min", notes="", stages=stages(RUN)))
+    await db_session.flush()
+    main = _main((await as_user.get("/sante")).text)
+    assert "S1 4:58 · S2 4:13 min/km · 147 et 164 bpm" in main and "Mes tests de seuil ›" in main
+    row = await db_session.scalar(select(LactateTest))
+    detail = (await as_user.get(f"/sante/lactate/{row.id}")).text
+    assert "Premier seuil" in detail and "Log-Poly-ModDmax" in detail and 'class="pf-lactate-mark"' in detail
 
 
 async def test_nothing_that_was_removed_comes_back(as_user: AsyncClient, db_session: AsyncSession, test_user: User,
