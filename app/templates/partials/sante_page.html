@@ -82,7 +82,7 @@
     30 nights, the cloud of sleep and VFC -#}
 {% if rows or p.respiration %}
 <section id="recuperation" class="pf-health-panel" aria-labelledby="h-recuperation">
-    <header class="pf-health-panel-heading"><h2 id="h-recuperation" class="pf-health-panel-title">Récupération</h2><span class="pf-head-end">{{ viz.help('recuperation', 'VFC, FC de nuit et respiration comparées à tes valeurs habituelles : 60 nuits, sans la dernière semaine. La courbe montre les 7 dernières nuits, la zone tes valeurs habituelles. L’indice sur 100 de l’anneau suit le signal le plus défavorable ; 40 et 70 délimitent les zones de lecture. Il ne garantit pas l’absence de fatigue.', 'de la récupération') }}</span></header>
+    <header class="pf-health-panel-heading"><h2 id="h-recuperation" class="pf-health-panel-title">Récupération</h2><span class="pf-head-end">{{ viz.help('recuperation', 'VFC, FC de nuit et respiration comparées à tes valeurs habituelles : 60 nuits, sans la dernière semaine. Chaque courbe montre les 30 dernières nuits, sa zone tes valeurs habituelles ; la jauge, ta moyenne sur 7 jours. L’indice sur 100 de l’anneau suit le signal le plus défavorable ; 40 et 70 délimitent les zones de lecture. Il ne garantit pas l’absence de fatigue.', 'de la récupération') }}</span></header>
     <div class="pf-panel-body">
     {#- the Garmin contract: the 7-day means and their reading are derived values -#}
     {{ garmin_for(g, "nights", true) }}
