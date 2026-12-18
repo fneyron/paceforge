@@ -959,3 +959,17 @@ async def test_dedupe_matches_activites_when_strava_writes_json_null(db_session:
     await db_session.flush()
     ss = await st.load_sessions(db_session, test_user.id, date(2026, 10, 6))
     assert [s.minutes for s in ss] == [50]  # the copy with splits, as Activités keeps it
+
+
+def test_the_verdict_never_calls_breathing_usual_on_a_flagged_day():
+    """The sentence under the rings (owner, 2026-12-18): the state's word, then the signals read in their usual values;
+    breathing is said usual only on a day without any reason (its fast-breathing flag is one)."""
+    ok = {"key": "in"}
+    page = {"vfc": {"title": "VFC", "status": ok}, "fc": {"title": "FC de nuit", "status": ok},
+            "respiration": {"chart": {"n": 7}, "stale": False}}
+    calm = sante.verdict({**page, "state": {"tone": "ok", "word": "Signaux habituels", "text": None, "reasons": []}})
+    assert calm["text"] == "VFC, FC de nuit et respiration dans tes valeurs habituelles."
+    flagged = sante.verdict({**page, "state": {"tone": "warn", "word": "Signaux à surveiller", "text": None,
+                                               "reasons": [{"key": "resp", "tone": "warn"}]}})
+    assert "respiration" not in flagged["text"] and flagged["text"] == "VFC et FC de nuit dans tes valeurs habituelles."
+    assert sante.verdict({"state": None}) is None

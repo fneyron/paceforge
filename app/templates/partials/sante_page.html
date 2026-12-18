@@ -66,7 +66,8 @@
         </li>
         {% endfor %}
         {% if p.respiration %}{% set c = p.respiration %}
-        <li class="pf-night-row is-{{ 'none' if c.stale else 'ok' }}">
+        {% set resp_up = p.state and p.state.reasons and p.state.reasons|selectattr('key', 'equalto', 'resp')|list %}
+        <li class="pf-night-row is-{{ 'none' if c.stale else 'warn' if resp_up else 'ok' }}">
             <span class="pf-night-name">Respiration</span>
             <span class="pf-night-value">{{ c.value }}</span>
             <span class="pf-night-usual">{{ ('habituel ' ~ c.chart.ref.label) if c.chart and c.chart.ref else c.latest }}</span>

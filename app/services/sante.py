@@ -124,7 +124,8 @@ def verdict(page: dict) -> dict | None:
         return {"tone": state["tone"], "word": state["word"], "text": state["text"]}
     usual = [c["title"] for c in (page.get("vfc"), page.get("fc")) if c and c["status"]["key"] == "in"]
     resp = page.get("respiration")
-    if resp and resp.get("chart") and not resp.get("stale"):
+    # breathing is said usual only on a day without any reason (its fast-breathing flag is one of them)
+    if resp and resp.get("chart") and not resp.get("stale") and not state.get("reasons"):
         usual.append("respiration")
     if not usual:
         return {"tone": state["tone"], "word": state["word"], "text": None}
