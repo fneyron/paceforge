@@ -191,7 +191,7 @@
         <p class="pf-viz-cap">{{ lt.unit }} · test du {{ lactate_card.test.tested_on.strftime('%d/%m/%Y') }}</p>
         {% elif lactate_card.test %}<p class="pf-viz-cap">Test du {{ lactate_card.test.tested_on.strftime('%d/%m/%Y') }} : seuils non calculés. {{ lt.missing }}</p>
         {% endif %}
-        <p class="pf-state-links"><a href="/sante/lactate">{{ 'Mes tests de seuil' if lactate_card.test else 'Faire un test de seuil' }} ›</a></p>
+        <p class="pf-state-links"><a href="/sante/lactate">{{ 'Mes tests de seuil' if lactate_card.test else 'Faire un test de seuil' }} ›</a> <a href="/sante/muscles">Tests musculaires ›</a></p>
     </div>
 </section>
 {% endif %}

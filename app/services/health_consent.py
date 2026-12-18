@@ -22,14 +22,15 @@ _BIKE = bool(settings.CYCLING_ENABLED)
 # 2026-10-31: the list as collected (naps, sleep phases, kcal and exercise minutes; no VO2 max), the weigh-ins' other
 # uses, what a withdrawal keeps
 # kept when the feel left the list later that day: collecting less needs no new consent
-HEALTH_CONSENT_VERSION = "2026-10-31" + ("-v" if _BIKE else "")
+# 2026-12-18: the muscle tests join the list (Santé › Tests musculaires): collecting more, a new consent
+HEALTH_CONSENT_VERSION = "2026-12-18" + ("-v" if _BIKE else "")
 
 NBSP = "\u00a0"
 TITLE = "Tes données de santé"
 # what is collected: what the syncs write (health.store_daily: COROS, Garmin; apple_nights), the phone's days
-# (mobile.Daily), the lactate tests
+# (mobile.Daily), the lactate and muscle tests
 DATA = ("sommeil et ses phases, siestes, VFC, fréquence cardiaque de nuit et du jour, respiration, pas, calories, "
-        "minutes d’exercice, stress et altitude (Garmin), poids, masse grasse et tests de lactate")
+        "minutes d’exercice, stress et altitude (Garmin), poids, masse grasse, tests de lactate et tests musculaires")
 # what a withdrawal keeps (settings.withdraw_health_consent erases the health data, and COROS's activities with its
 # link: the COROS contract, services/coros_data); keeping less after a withdrawal needs no new consent
 KEPT = (f"Strava, tes activités avec leur fréquence cardiaque (sauf celles de COROS), tes plans, le poids et la "
@@ -53,7 +54,7 @@ PHONE_REFUSED = {"detail": "Accepte le suivi de tes données de santé dans Pace
 # these query values: the page never redirects to a place its link chose.
 _NEXT_QUERY: dict[str, dict[str, tuple[str, ...]]] = {
     "/coros/connect": {"region": ("monde", "europe", "chine"), "next": ("devices", "app")},
-    "/sante": {}, "/settings": {}, "/sante/lactate": {}, "/connections/coros": {}, "/connections/garmin": {},
+    "/sante": {}, "/settings": {}, "/sante/lactate": {}, "/sante/muscles": {}, "/connections/coros": {}, "/connections/garmin": {},
     # the official connectors (app.connectors), while one is active
     "/connect/coros": {"next": ("devices", "app")}, "/connect/garmin": {"next": ("devices", "app")},
     "/connect/oura": {}, "/connect/whoop": {},
@@ -134,32 +135,34 @@ def given_on(user: User) -> str:
 
 async def holds_health_data(db: AsyncSession, user_id: int) -> bool:
     """A health source linked (COROS, Garmin, their official links, a paired phone) or health data stored (measurements, phone days,
-    lactate tests): the Santé page then asks for the consent the athlete has not given yet."""
+    lactate or muscle tests): the Santé page then asks for the consent the athlete has not given yet."""
     from app.models.coros import CorosConnection
     from app.models.garmin import GarminConnection
     from app.models.health import HealthMetric, HealthSample
     from app.models.lactate import LactateTest
     from app.models.mobile import MobileDaily, MobileDevice
+    from app.models.muscles import MuscleTest
     from app.models.official_connection import OfficialConnection
 
     held = or_(*(exists().where(model.user_id == user_id) for model in (
         CorosConnection, GarminConnection, OfficialConnection, MobileDevice, HealthMetric, HealthSample, MobileDaily,
-        LactateTest)))
+        LactateTest, MuscleTest)))
     return bool(await db.scalar(select(held)))
 
 
 async def erase_health_data(db: AsyncSession, user_id: int) -> None:
     """The health data of the account, its phones' access and its API keys' health scope: measurements (watches,
-    phones, the former feel's answers), raw samples, phone days, lactate tests, and what Coaching kept of the form
+    phones, the former feel's answers), raw samples, phone days, lactate and muscle tests, and what Coaching kept of the form
     (its option, the low mornings), and the heart rate and recovery shown to the people following the plan (each
 switch cleared). Activities, plans, the profile and the keys themselves (their reading of plans
     and activities) stay."""
     from app.models.health import HealthMetric, HealthSample
     from app.models.lactate import LactateTest
     from app.models.mobile import MobileDaily, MobileDevice
+    from app.models.muscles import MuscleTest
     from app.services import api_tokens
 
-    for model in (HealthMetric, HealthSample, MobileDaily, LactateTest, MobileDevice):
+    for model in (HealthMetric, HealthSample, MobileDaily, LactateTest, MuscleTest, MobileDevice):
         await db.execute(delete(model).where(model.user_id == user_id))
     await api_tokens.drop_health_scope(db, user_id)
     # Coaching's « Adapter mes séances à ma forme »: the option and what it kept (the low mornings' dates) go too

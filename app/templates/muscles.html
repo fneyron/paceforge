@@ -1,0 +1,95 @@
+{% extends "base.html" %}
+{% block title %}Tests musculaires — PaceForge{% endblock %}
+{% block content %}
+<div class="pf-health pf-sante4 pf-lactate pf-muscles">
+    <a class="pf-back" href="/sante#seuils">‹ Santé</a>
+    <div class="pf-lactate-head"><h1 class="pf-sante-h1">Tests musculaires</h1>{% if current and not edit %}<a href="#nouveau-test" class="pf-btn pf-btn-primary pf-btn-sm" data-open-test>Nouveaux tests</a>{% endif %}</div>
+    <p class="pf-sante-note">Une jambe à la fois : les écarts entre tes deux côtés, et les repères publiés.</p>
+    {% if current and not edit %}
+    <section class="pf-health-panel pf-lactate-result" aria-labelledby="test-title">
+        <div class="pf-lactate-head"><h2 id="test-title" class="pf-h2">{{ current.tested_on.strftime('%d/%m/%Y') }}</h2><a class="pf-link" href="/sante/muscles/{{ current.id }}/modifier">Modifier</a></div>
+        {% set legs = rows|selectattr('sides')|list %}
+        {% if legs %}
+        <figure class="pf-muscle-plot">
+            <figcaption class="sr-only">Pour chaque test, la jambe ou le côté gauche à gauche, le droit à droite. Toutes les valeurs figurent dans le tableau ci-dessous.</figcaption>
+            <svg class="pf-muscle-svg" viewBox="0 0 332 {{ 22 + legs|length * 46 }}" role="img" aria-label="Gauche et droite de chaque test, repère publié en pointillés{% if previous %}, séance précédente en trait fin{% endif %}.">
+                <text x="36" y="12" text-anchor="middle">Gauche</text><text x="296" y="12" text-anchor="middle">Droite</text>
+                {% for r in legs %}{% set y = 20 + loop.index0 * 46 %}{% set c = r.chart %}
+                <text x="166" y="{{ y + 11 }}" text-anchor="middle" class="pf-muscle-name">{{ r.name }} <tspan class="pf-muscle-unit">{{ r.unit }}</tspan>{% if r.uneven %} · écart {{ number_label(r.gap) }} %{% endif %}</text>
+                <rect x="{{ 166 - c.left }}" y="{{ y + 17 }}" width="{{ c.left }}" height="16" rx="3" class="pf-muscle-bar{% if r.uneven and r.weak == 'gauche' %} is-weak{% endif %}"/>
+                <rect x="166" y="{{ y + 17 }}" width="{{ c.right }}" height="16" rx="3" class="pf-muscle-bar{% if r.uneven and r.weak == 'droite' %} is-weak{% endif %}"/>
+                <text x="{{ 162 - c.left_text }}" y="{{ y + 29 }}" text-anchor="end">{{ number_label(r.left) }}</text>
+                <text x="{{ 170 + c.right_text }}" y="{{ y + 29 }}">{{ number_label(r.right) }}</text>
+                {% if c.mid %}<line x1="{{ 166 - c.mid }}" x2="{{ 166 - c.mid }}" y1="{{ y + 14 }}" y2="{{ y + 36 }}" class="pf-lactate-mark"/><line x1="{{ 166 + c.mid }}" x2="{{ 166 + c.mid }}" y1="{{ y + 14 }}" y2="{{ y + 36 }}" class="pf-lactate-mark"/>{% endif %}
+                {% if c.prev_left is not none %}<line x1="{{ 166 - c.prev_left }}" x2="{{ 166 - c.prev_left }}" y1="{{ y + 15 }}" y2="{{ y + 35 }}" class="pf-muscle-prev"/><line x1="{{ 166 + c.prev_right }}" x2="{{ 166 + c.prev_right }}" y1="{{ y + 15 }}" y2="{{ y + 35 }}" class="pf-muscle-prev"/>{% endif %}
+                <line x1="166" x2="166" y1="{{ y + 14 }}" y2="{{ y + 36 }}" class="pf-muscle-axis"/>
+                {% endfor %}
+            </svg>
+        </figure>
+        <p class="pf-viz-cap">Barre foncée : le côté plus faible de plus de 10 % (5 % pour la planche).{% if legs|selectattr('chart.mid')|list %} Pointillés : le repère publié.{% endif %}{% if previous %} Trait fin : le {{ previous.tested_on.strftime('%d/%m/%Y') }}.{% endif %}</p>
+        {% endif %}
+        {% if ratios %}
+        <div class="pf-muscle-ratios">
+            {% for q in ratios %}
+            <div class="pf-muscle-ratio{% if not q.ok %} is-off{% endif %}">
+                <p class="pf-viz-cap">{{ q.label }}</p>
+                <p class="pf-muscle-ratio-value">{{ q.text }} <small>cible &lt; {{ q.target_text }}</small></p>
+                <svg viewBox="0 0 120 14" width="100%" height="14" aria-hidden="true"><rect x="0" y="4" width="120" height="6" rx="3" class="pf-muscle-track"/><rect x="0" y="4" width="{{ [q.value / (q.target * 2) * 120, 120]|min|round(1) }}" height="6" rx="3" class="pf-muscle-bar{% if not q.ok %} is-weak{% endif %}"/><line x1="60" x2="60" y1="0" y2="14" class="pf-lactate-mark"/></svg>
+            </div>
+            {% endfor %}
+        </div>
+        <p class="pf-viz-cap">Ratios de McGill (1999) : le trait marque la cible.</p>
+        {% endif %}
+        {% if to_work %}<div class="pf-muscle-work"><h3 class="pf-card-h">À travailler</h3><ul>{% for item in to_work %}<li>{{ item }}</li>{% endfor %}</ul></div>
+        {% else %}<p class="pf-viz-cap">Aucun écart au-delà des seuils publiés sur ces tests.</p>{% endif %}
+        <div class="pf-ntable-wrap" tabindex="0" role="region" aria-label="Résultats des tests">
+            <table class="pf-ntable"><caption class="sr-only">Tests du {{ current.tested_on.strftime('%d/%m/%Y') }}</caption><thead><tr><th scope="col">Test</th><th scope="col">Gauche</th><th scope="col">Droite</th><th scope="col">Écart</th></tr></thead>
+            <tbody>{% for r in rows %}<tr><th scope="row">{{ r.name }}</th>{% if r.sides %}<td>{{ number_label(r.left) }} {{ r.unit }}</td><td>{{ number_label(r.right) }} {{ r.unit }}</td><td>{{ number_label(r.gap) }} %</td>{% else %}<td colspan="2">{{ number_label(r.value) }} {{ r.unit }}</td><td>—</td>{% endif %}</tr>{% endfor %}</tbody></table>
+        </div>
+        <details class="pf-fold"><summary>Repères utilisés</summary>{% for r in rows %}<p><strong>{{ r.name }}</strong> · {{ r.ref }}</p>{% endfor %}<p>{{ current.notes or 'Aucun contexte ajouté.' }}</p></details>
+    </section>
+    {% endif %}
+    <details id="nouveau-test" class="pf-health-panel"{% if not current or edit or error %} open{% endif %}>
+        <summary><span>{{ 'Modifier les tests' if edit else 'Saisir des tests' }}</span></summary>
+        <div class="pf-panel-body">
+            {% set consent_error = consent_text and error and error == consent_missing %}
+            {% if error and not consent_error %}<p class="pf-lactate-error" role="alert">{{ error }}</p>{% endif %}
+            <form action="/sante/muscles" method="post" class="pf-lactate-form">
+                <input type="hidden" name="csrf_token" value="{{ csrf }}">{% if edit %}<input type="hidden" name="test_id" value="{{ edit.id }}">{% endif %}
+                <label>Date<input class="pf-input" type="date" name="tested_on" required value="{{ values.tested_on }}"></label>
+                <p class="pf-viz-cap">Remplis seulement les tests faits. Laisse vide ce que tu n’as pas mesuré.</p>
+                {% for t in catalog %}
+                <fieldset class="pf-lactate-stage"><legend>{{ t.how }} · {{ t.unit }}</legend>
+                    {% if t.sides %}
+                    <label>Gauche<input class="pf-input" name="{{ t.key }}_left" inputmode="decimal" maxlength="6" value="{{ values[t.key ~ '_left'] or '' }}"></label>
+                    <label>Droite<input class="pf-input" name="{{ t.key }}_right" inputmode="decimal" maxlength="6" value="{{ values[t.key ~ '_right'] or '' }}"></label>
+                    {% else %}<label>Tenue<input class="pf-input" name="{{ t.key }}" inputmode="decimal" maxlength="6" value="{{ values[t.key] or '' }}"></label>{% endif %}
+                </fieldset>
+                {% endfor %}
+                <label>Contexte · facultatif<textarea class="pf-input" name="notes" rows="3" maxlength="1000" placeholder="Moment de la journée, fatigue, chaussures, douleur…">{{ values.notes }}</textarea></label>
+                {% if consent_text %}<div class="pf-lactate-consent">{% for paragraph in consent_text %}<p>{{ paragraph }}</p>{% endfor %}
+                {% if consent_error %}<p id="muscle-consent-error" class="pf-lactate-error" role="alert">{{ error }}</p>{% endif %}
+                <label class="pf-consent-check"><input type="checkbox" name="health_consent" value="1" required{% if consent_error %} aria-invalid="true" aria-describedby="muscle-consent-error"{% endif %}><span>{{ consent_label }}</span></label></div>{% endif %}
+                <div class="pf-lactate-actions"><button class="pf-btn pf-btn-primary">Enregistrer</button>{% if edit %}<a class="pf-link" href="/sante/muscles/{{ edit.id }}">Annuler</a>{% endif %}</div>
+            </form>
+        </div>
+    </details>
+    {% if tests %}<details class="pf-health-panel"><summary>Historique</summary><div class="pf-panel-body"><ul class="pf-lactate-history">{% for test in tests %}<li><a href="/sante/muscles/{{ test.id }}">{{ test.tested_on.strftime('%d/%m/%Y') }}<span>{{ test.results|length }} test{{ 's' if test.results|length > 1 }}</span></a></li>{% endfor %}</ul></div></details>{% endif %}
+    <details class="pf-fold"><summary>Faire les tests</summary>
+        <p>Reposé, pas de séance dure la veille, après 5 à 10 minutes d’échauffement facile. Toujours dans le même ordre, avec 2 minutes au moins entre deux tests et entre les deux côtés.</p>
+        <p><strong>Mollets.</strong> Pieds nus, sur une jambe, genou tendu, le bout des doigts contre un mur. Monte le plus haut possible et redescends au rythme d’un métronome à 60 battements par minute (une montée toutes les 2 secondes). Compte jusqu’à ce que tu ne tiennes plus le rythme ou la hauteur. Les normes ont été établies sur une planche inclinée de 10° ; au sol, garde le même support d’un test à l’autre.</p>
+        <p><strong>Ischio-jambiers.</strong> Sur le dos, un talon sur une marche ou une chaise d’environ 60 cm, genou légèrement plié (20°), bras croisés sur la poitrine, l’autre jambe tenue à la verticale. Monte les fesses jusqu’à hanche tendue, touche le sol sans t’y reposer, recommence. Arrête quand la forme se dégrade.</p>
+        <p><strong>Saut sur une jambe.</strong> Pars sur une jambe, saute le plus loin possible et réceptionne-toi sur la même jambe, stable 2 secondes. Mesure du bout du pied de départ au talon d’arrivée. Garde le meilleur de 3 essais par jambe.</p>
+        <p><strong>Planche latérale.</strong> Sur l’avant-bras et le bord des pieds, corps aligné. Tiens jusqu’à ce que la hanche descende. Puis l’autre côté.</p>
+        <p><strong>Extension du dos.</strong> Allongé sur le ventre, le haut du corps dans le vide au-delà d’un banc, jambes tenues, bras croisés : tiens le buste à l’horizontale.</p>
+        <p><strong>Flexion du tronc.</strong> Assis, dos appuyé contre un support incliné à 60°, genoux et hanches pliés à 90°, pieds tenus, bras croisés. Retire le support et tiens la position.</p>
+    </details>
+    <details class="pf-fold"><summary>Lire mes tests</summary>
+        <p>Pour les jambes, on compare le côté faible au côté fort. Au-delà de 10 % d’écart, la plupart des critères de reprise du sport le jugent à travailler. Pour la planche latérale, McGill retient 5 %.</p>
+        <p>Pour le tronc, McGill a mesuré des personnes sans mal de dos : leurs abdominaux tenaient moins longtemps que leur dos, et chaque planche latérale moins de trois quarts du temps du dos. Les ratios montrent si ton équilibre s’en écarte.</p>
+        <p>Ces tests repèrent des écarts et suivent tes progrès. Seuls, ils prédisent mal les blessures. Une douleur pendant un test est une raison de l’arrêter et d’en parler à un professionnel.</p>
+    </details>
+    {% if edit %}<details class="pf-fold"><summary>Supprimer ces tests</summary><p>Cette suppression est définitive.</p><form action="/sante/muscles/{{ edit.id }}/supprimer" method="post"><input type="hidden" name="csrf_token" value="{{ csrf }}"><button class="pf-btn pf-btn-secondary">Supprimer définitivement</button></form></details>{% endif %}
+</div>
+{% endblock %}
+{% block scripts %}<script defer src="/static/js/muscles.js?v={{ request.app.state.build_id }}"></script>{% endblock %}
