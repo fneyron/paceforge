@@ -28,6 +28,7 @@ const brands = /COROS|Garmin|Apple Santé|Apple Watch|Health Connect/;
           window.ReactNativeWebView = { postMessage() {} }; window.paceforgeNativeRefresh = 2;
         });
         await page.goto(base + '/sante', { waitUntil: 'networkidle' });
+        await page.evaluate(() => document.querySelectorAll('.pf-trend-row').forEach(d => { d.open = true; }));  // Tendances' lines open (2026-12-18)
         await page.evaluate(({ scale, dark }) => {
           document.documentElement.style.fontSize = 16 * scale + 'px';
           document.documentElement.classList.toggle('pf-large-text', scale >= 1.4);
@@ -82,7 +83,7 @@ const brands = /COROS|Garmin|Apple Santé|Apple Watch|Health Connect/;
           assert.doesNotMatch(ringNote.join(' '), /VFC/, key + ': an isolated low night is not said as a low trend');
         }
         if (scenario === 'respiration') {
-          assert.equal(await page.locator('#mesures-nocturnes #respiration').count(), 1);
+          assert.equal(await page.locator('#respiration-tendance #respiration').count(), 1);
           assert.equal(await page.locator('#tendances #trend-resp_night-title').count(), 0);
           // the card rests on its mean since the harmonisation (2026-10-18): last night's 18 is its last night's readout
           assert.match(await page.locator('#respiration .pf-viz-read').innerText(), /resp\.\/min[\s\S]*en moyenne/);
@@ -98,7 +99,7 @@ const brands = /COROS|Garmin|Apple Santé|Apple Watch|Health Connect/;
             key + ': the phone\u2019s 24-h breathing left the page');
           assert.doesNotMatch(await page.locator('#recuperation').innerText(), /Respiration/);
         }
-        for (const selector of ['#sommeil-detail figure:visible', '#recuperation-detail figure', '#vfc figure', '#fc figure']) {
+        for (const selector of ['#sommeil-detail figure:visible', '#recuperation .pf-night-row', '#vfc figure', '#fc figure']) {
           assert.ok(await page.locator(selector).first().isVisible(), key + ': main graphs remain open');
         }
         await page.screenshot({ path: `${output}/${key}-top.png` });

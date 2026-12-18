@@ -1,3 +1,4 @@
+{% import "partials/_viz.html" as viz %}
 {% set z = p.hr_zones %}
 {% if z %}
 <section id="zones-fc" class="pf-health-panel pf-hr-zones" aria-labelledby="h-zones-fc">
@@ -8,6 +9,8 @@
     <div class="pf-panel-body">
     {%- if p.garmin and p.garmin.sessions %}{% import "partials/data_source.html" as data_src %}{{ data_src.line(p.garmin.derived, "pf-source-panel") }}{% endif %}
     {% if z.ready %}
+    {#- the five ranges as one bar, Z1 → Z5, each as wide as its bpm (owner, 2026-12-18: more charts, fewer words) -#}
+    <div class="pf-hr-zone-bar" aria-hidden="true">{% for row in z.rows %}<span class="is-z{{ row.number }}" style="flex-grow: {{ (row.high|int) - (row.low|int) + 1 }}"><b>Z{{ row.number }}</b></span>{% endfor %}</div>
     <ol class="pf-hr-zone-list" aria-label="Cinq zones de fréquence cardiaque en course à pied">
         {% for row in z.rows %}
         <li class="pf-hr-zone" data-zone="{{ row.number }}">
@@ -43,8 +46,8 @@
         <p><a class="pf-link" href="https://www.polar.com/us-en/guide/heart-rate-zones">Le modèle à cinq zones · Polar ↗</a></p>
     </details>
     {% else %}
-    <p class="pf-sante-note">{{ z.message }}</p>
-    {% if not follower %}<a class="pf-link" href="/settings#max-heart-rate">Renseigner une FC maximale confirmée ›</a>{% endif %}
+    {#- one line and its link (owner, 2026-12-18: « moins de texte »); the reason is the (i)'s -#}
+    <p class="pf-sante-note pf-hr-zones-wait">{% if not follower %}<a class="pf-link" href="/settings#max-heart-rate">Renseigner une FC maximale confirmée ›</a>{% endif %}{{ viz.help('zones-fc', z.message, 'des zones de FC') }}</p>
     {% endif %}
     </div>
 </section>

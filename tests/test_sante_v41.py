@@ -118,17 +118,15 @@ async def test_the_stages_bar_and_its_legend_on_the_owners_page(as_user: AsyncCl
                                                                 test_user: User, monkeypatch):
     await seed_owner_v4(db_session, test_user)
     main = _main(await _page(as_user, monkeypatch, D8))
-    hero = main.split('<section id="sommeil"')[1].split("</section>")[0]  # the visible Sommeil panel
-    assert "Répartition des phases" in hero
-    assert 'class="pf-phases-bar" aria-hidden="true"' in hero
+    hero = main.split('<section id="sommeil"')[1].split("</section>")[0]  # « Cette nuit »
+    # the night as a ring of its phases, each arc as long as its minutes (owner, 2026-12-18: « encore plus visuel »)
+    assert 'class="pf-donut" aria-hidden="true"' in hero
     assert 'class="pf-phases-legend" aria-label="Phases estimées par ta montre :' in hero
-    assert re.findall(r'class="pf-phase-segment pf-ph is-(\w+)" data-phase="\w+" style="flex-grow: (\d+)"', hero) == [
-        ("awake", "12"), ("light", "326"), ("deep", "71"), ("rem", "119")]
-    assert hero.count('type="button" class="pf-phase-label"') == 4
-    assert '<span>Éveil</span> <b>10 min</b>' in hero  # a short phase stays readable outside its narrow segment
-    assert 'pf-phase-duration' not in hero
-    for label in ("Éveil : 10 min", "Léger : 5h30", "Profond : 1h10", "Paradoxal : 2h00"):
-        assert f'aria-label="{label}"' in hero
+    arcs = re.findall(r'class="pf-donut-arc pf-ph-stroke is-(\w+)" stroke-width="\d+" stroke-dasharray="([\d.]+) ', hero)
+    assert [k for k, _ in arcs] == ["awake", "light", "deep", "rem"]
+    assert float(arcs[1][1]) > float(arcs[3][1]) > float(arcs[2][1]) > float(arcs[0][1])
+    for name, hm in (("Éveil", "10 min"), ("Léger", "5h30"), ("Profond", "1h10"), ("Paradoxal", "2h00")):
+        assert f"<span>{name}</span><b>{hm}</b>" in hero  # a short phase stays readable outside its narrow arc
     # Interpretation is available in the shared help, without repeating it below the chart.
     help_page = (await as_user.get("/sante/aide")).text
     fold = help_page.split("<summary>Calcul détaillé</summary>")[1].split("</details>")[0]
@@ -159,7 +157,7 @@ async def test_recovery_lives_on_sante_only(as_user: AsyncClient, client: AsyncC
     Activités keeps its activity listing without an added recovery verdict or prescription."""
     await seed_owner_v4(db_session, test_user)
     html = await _page(as_user, monkeypatch, D8)
-    assert "Après Transjeju 100M · J+5" not in _main(html) and "/activity/" in _main(html)
+    assert "Après Transjeju 100M · J+5" not in _main(html) and 'href="/activities"' in _main(html)
     assert "pf-ring-charge" not in html and "repères en construction (2/7)" in html
     assert "Charge · 14 jours" not in html and 'data-viz-key="charge"' not in html
 
@@ -205,9 +203,12 @@ async def test_every_mark_on_sante_has_words(as_user: AsyncClient, db_session: A
     # under the 8 the word needs, so the dial says the 7 days' time, as without a usual week (it read « 100 % comme
     # d'habitude »: at 4 active weeks the word came with 40 % of ordinary weeks; the second statistics review)
     assert dials[2] == "1h40 Entraînement 7 derniers jours"
-    # Recovery and nightly graphs stay visible; explanations and provenance have one entry point.
-    card = main.split('<section id="recuperation"')[1].split('</section>')[0]
-    assert 'data-viz-key="recuperation"' in card
+    # The night's rows say each signal in words (owner, 2026-12-18: the 14 days of the index left the page);
+    # explanations and provenance have one entry point.
+    card = main.split('<div id="recuperation"')[1].split('</ul>')[0]
+    assert 'data-viz-key="recuperation"' not in main
+    assert re.findall(r'<span class="pf-night-name">([^<]+)', card) == ["VFC ", "FC de nuit"]
+    assert all("habituel " in u for u in re.findall(r'<span class="pf-night-usual">([^<]+)', card))
     assert 'id="qualite-bilan"' not in main
     assert main.count('id="comprendre-indicateurs"') == 1
     explanation = main.split('<details id="comprendre-indicateurs"')[1].split('</details>')[0]
@@ -215,7 +216,7 @@ async def test_every_mark_on_sante_has_words(as_user: AsyncClient, db_session: A
     assert 'Effort accumulé' not in card
     for key in ("vfc", "fc"):
         card = re.search(rf'<article id="{key}"[^>]*>(.*?)</article>', main, re.S).group(1)
-        assert '<details' not in card
+        assert '<details' not in card  # its own: the card itself opens under its Tendances line
         primary = card.split('<script')[0]
         # The date and raw measurement stay visible. Source/method remain in the shared detail and VoiceOver.
         assert re.search(r'<b data-r>\d+\u00a0(ms|bpm)</b>', primary), key
@@ -392,7 +393,7 @@ def test_the_a11y_fixes_in_css_and_js():
 def test_the_sommeil_hero_is_not_the_race_pages_grid():
     """UX3: the Sommeil card stays a block at 1 024 px and more (.pf-hero is the race page's grid)."""
     page = (ROOT / "app/templates/partials/sante_page.html").read_text()
-    assert '<section id="sommeil" class="pf-health-panel"' in page and "pf-hero" not in page
+    assert '<section id="sommeil" class="pf-health-panel pf-tonight"' in page and "pf-hero" not in page
     assert '<details id="sommeil"' not in page  # an old saved fold cannot hide the main graph
     css = (ROOT / "app/static/css/interface.css").read_text()
     rules = re.findall(r"\.pf-sum[^{]*\{[^}]*\}", css)

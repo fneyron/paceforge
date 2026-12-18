@@ -291,7 +291,8 @@ async def test_a_garmin_only_user(as_user: AsyncClient, db_session: AsyncSession
     assert page["vfc"]["read"][3].endswith("(provisoire)") and page["fc"]["read"][3].endswith("(provisoire)")
     assert page["vfc"]["reference"]["provisional"] and page["vfc"]["band_prov"]
     main = _coherent((await as_user.get("/sante")).text)
-    assert "Signaux nocturnes" in main and (await as_user.get("/activities")).status_code == 200
+    assert "Signaux habituels." in main and 'class="pf-night-rows"' in main
+    assert (await as_user.get("/activities")).status_code == 200
 
 
 async def test_a_strava_only_user(as_user: AsyncClient, db_session: AsyncSession, test_user: User, on_day):

@@ -265,3 +265,27 @@
 </svg>
 {% endmacro %}
 
+
+{#- Santé's compact lines (owner, 2026-12-18): a night card's own coordinates (viz.night_card, viz_dots) drawn small,
+    no axis, no readout — the full card opens under it. `last`: only the last nights (the « Cette nuit » rows: 7), the
+    view cropped to them; the band is the usual values, the end point the latest measure -#}
+{% macro viz_spark(c, last=None, cls="") %}
+{% set pts = c.dots %}{% if last and pts|length > last %}{% set pts = pts[-last:] %}{% endif %}
+{% if pts %}{% set x0 = (pts[0].x - 6)|round(1) %}{% set ys = pts|map(attribute='y')|list %}{% set pad = [((ys|max) - (ys|min)) * 0.35, 10]|max %}
+{#- the view spans the drawn points (their own spread, never less than 20 units: a flat week stays flat) -#}
+<svg class="pf-spark {{ cls }}" viewBox="{{ x0 }} {{ ((ys|min) - pad)|round(1) }} {{ (c.X1 - x0 + 6)|round(1) }} {{ ((ys|max) - (ys|min) + 2 * pad)|round(1) }}" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+{% for poly in c.band or [] %}<polygon points="{{ poly }}" class="pf-spark-band"/>{% endfor %}
+<polyline points="{% for d in pts %}{{ d.x }},{{ d.y }} {% endfor %}" class="pf-spark-line"/>
+{% set e = pts|last %}<path d="M{{ e.x }} {{ e.y }}h0" class="pf-spark-end"/>
+</svg>
+{% endif %}
+{% endmacro %}
+
+{#- the same for day bars (the sleep's): one thin bar per day, its whole height (naps and phases together) -#}
+{% macro viz_spark_bars(c, cls="") %}
+<svg class="pf-spark {{ cls }}" viewBox="0 {{ c.top }} {{ c.X1 }} {{ c.base - c.top }}" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+{% for b in c.bars if not b.miss %}{% set ys = (b.phases|map(attribute='y')|list) if b.phases else [b.y] %}{% set y = (ys|min) if ys else c.base %}{% if b.top %}{% set y = [y, b.top.y]|min %}{% endif %}
+<rect x="{{ b.x }}" y="{{ y }}" width="{{ b.w }}" height="{{ (c.base - y)|round(1) }}" class="pf-spark-bar"/>{% endfor %}
+{% if c.ref %}<line x1="0" x2="{{ c.X1 }}" y1="{{ c.ref.y }}" y2="{{ c.ref.y }}" class="pf-spark-ref"/>{% endif %}
+</svg>
+{% endmacro %}

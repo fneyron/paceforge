@@ -425,55 +425,49 @@ async def test_owner_page_html(as_user: AsyncClient, db_session: AsyncSession, t
     await seed_owner_v4(db_session, test_user)
     html = (await as_user.get("/sante")).text
     main = _main(html)
-    # Rings lead to visible charts; only secondary explanations and charge are folded.
+    # The page as approved on 18 Dec 2026 (owner: « Améliore globalement la page santé »): the rings and one
+    # sentence, « Cette nuit » (the night, then each nightly signal on its last 7 nights), Entraînement (the load),
+    # Tendances (one compact line per measure, its full card folded under it)
     assert re.findall(r'class="pf-ring pf-ring-(\w+)', main) == ["sommeil", "recup", "entrainement"]
+    assert '<section id="sommeil" class="pf-health-panel pf-tonight" aria-labelledby="h-sommeil">' in main
+    assert '<section id="entrainement" class="pf-health-panel" aria-labelledby="h-entrainement">' in main
     for ident in ("sommeil", "entrainement"):
-        assert f'<section id="{ident}" class="pf-health-panel" aria-labelledby="h-{ident}">' in main
-        assert f'<details id="{ident}"' not in main
-        assert f'href="#{ident}"' in main
-    # no index day yet: no empty Récupération card, its ring leads to the stacked FC de nuit curve (owner, 2026-10-17:
-    # the curves stacked on the same days, under the rings)
-    assert 'id="recuperation"' not in main and 'href="#vfc"' in main
-    assert main.index('class="pf-dials"') < main.index('id="courbes"') < main.index('id="sommeil-detail"') \
-        < main.index('id="fc"') < main.index('id="sommeil"')
-    assert main.count('data-viz-group="jours"') == 3  # Sommeil sur 24 h, VFC and FC de nuit follow each other
+        assert f'<details id="{ident}"' not in main and f'href="#{ident}"' in main
+    # no index day yet: its ring leads to the FC de nuit card; the night's rows still read each signal
+    assert 'id="recuperation"' in main and 'href="#vfc"' in main
+    assert main.index('class="pf-dials"') < main.index('id="sommeil"') < main.index('id="recuperation"') \
+        < main.index('id="entrainement"') < main.index('id="courbes"') < main.index('id="sommeil-detail"') \
+        < main.index('id="fc"')
+    assert main.count('<li class="pf-night-row') == 2  # VFC and FC de nuit
+    assert main.count('<details class="pf-trend-row"') == 3  # Sommeil, VFC and FC de nuit
+    assert main.count('data-viz-group="jours"') == 3  # Sommeil sur 24 h, VFC and FC de nuit, folded under their lines
     assert 'data-viz-key="charge-accumulee"' in main
     assert 'id="forme"' not in main  # no empty panel before qualifying runs exist
     assert 'class="pf-fitness-progress"' not in main and "0/6 sorties comparables" not in main
-    assert '<progress value="0" max="6" aria-label="Sorties faciles comparables">' not in main
     # lactate threshold tests, back on 17 Dec 2026 (owner: « On peut rajouter les test de seuil avec lactate ? »)
     assert 'id="seuils"' in main and 'Faire un test de seuil ›' in main
-    assert 'class="pf-night-trend"' not in main
-    assert main.count('class="pf-measurement-head"') == 3  # VFC, FC de nuit and training load
     assert main.index('id="entrainement"') < main.index('id="zones-fc"') < main.index('id="comprendre-indicateurs"')
     assert 'id="tendance-hr_night"' not in main and 'id="tendance-steps"' not in main
-    # no 14-day Récupération chart: none of his days has a state yet (owner, 2026-10-14: scientific basis)
-    assert 'data-step=' not in main and main.count('class="pf-viz-range sr-only"') == 4
+    # the 14 days of the index and the 7 days' list left the page (owner, 2026-12-18): the ring says today's,
+    # Activités lists the sessions
     assert 'data-viz-key="recuperation"' not in main and "Récupération sur 14 jours" not in main
-    assert 'data-viz-key="entrainement"' not in main and "Activités des 7 derniers jours" in main
-    assert '<section id="charge-detail" class="pf-load-detail">' in main
-    assert 'href="/activity/' in main
+    assert 'data-viz-key="entrainement"' not in main and "Activités des 7 derniers jours" not in main
+    assert '<section id="charge-detail" class="pf-load-detail">' in main and 'href="/activities"' in main
     assert "repère 8h00" not in main
-    # the card of signals left (owner, 2026-10-17): the one line says why there is no score
     assert 'id="synthese-sante"' not in main and "Mesures insuffisantes" not in main
     assert "Pas de score ce matin : repères en construction (2/7)." in main
     assert 'href="/sante/aide"' in main
     assert "Comprendre la récupération" not in main
     assert "pf-viz-gap" not in main and "is-out" not in main
-    assert main.count('class="pf-phases-bar" aria-hidden="true"') == 1
-    assert main.count('class="pf-phases-legend"') == 1
-    assert 'aria-label="Profond : 1h10"' in main
-    assert "/sante/ressenti" not in main and "Transjeju" in main and "/activity/" in main
+    assert main.count('class="pf-donut" aria-hidden="true"') == 1
+    assert main.count('class="pf-phases-legend"') == 1 and "<span>Profond</span><b>1h10</b>" in main
+    assert "/sante/ressenti" not in main
     assert main.count("<summary>Comment je calcule</summary>") == 0
     assert "Les chiffres de chaque nuit" not in main
-    # Cardiac measurements are visible, each once; training keeps its duration both
-    # in the baseline-free dial and above the now visible daily chart.
+    # what a reader sees before opening anything: each number once
     seen = re.sub(r"\s+", " ", _visible(html).replace("\u00a0", " ").replace("\u202f", " "))
     for number in ("100 %", "8h36"):
         assert len(re.findall(rf"(?<![\d,h:]){re.escape(number)}(?![\d,h:A-Za-z])", seen)) == 1, number
-    assert len(re.findall(r"(?<![\d,h:])15h35(?![\d,h:A-Za-z])", seen)) == 2
-    assert '<div id="mesures-nocturnes" class="pf-health-nights" role="group"' in main
-    assert '<details id="mesures-nocturnes"' not in main
     assert "Effort récent" not in seen and "Synchronisation réussie" not in seen
 
 
@@ -486,7 +480,11 @@ async def test_the_latest_lactate_thresholds_on_sante(as_user: AsyncClient, db_s
                                protocol="Tapis 1 %, paliers de 4 min", notes="", stages=stages(RUN)))
     await db_session.flush()
     main = _main((await as_user.get("/sante")).text)
-    assert "S1 4:58 · S2 4:13 min/km · 147 et 164 bpm" in main and "Mes tests de seuil ›" in main
+    # the two thresholds as figures beside their small curve (owner, 2026-12-18: more charts, fewer words)
+    card = main.split('<section id="seuils"')[1].split("</section>")[0]
+    assert "<dt>S1</dt><dd>4:58<small>147 bpm</small>" in card and "<dt>S2</dt><dd>4:13<small>164 bpm</small>" in card
+    assert 'class="pf-lactate-spark"' in card and card.count('class="pf-lactate-mark"') == 2
+    assert "min/km · test du 01/10/2026" in card and "Mes tests de seuil ›" in card
     row = await db_session.scalar(select(LactateTest))
     detail = (await as_user.get(f"/sante/lactate/{row.id}")).text
     assert "Premier seuil" in detail and "Log-Poly-ModDmax" in detail and 'class="pf-lactate-mark"' in detail
@@ -518,12 +516,12 @@ async def test_nothing_that_was_removed_comes_back(as_user: AsyncClient, db_sess
     # the v3 check-in's « Ce matin » title (the empty dial's « pas de score ce matin » is no title); « pas assez
     # de nuits » is the state's reason only (owner, 2026-10-14), never the old « pas jugée » line
     assert "Ce matin" not in main and "pas assez de nuits pour" not in lower
-    assert "Activités des 7 derniers jours" in main and 'href="/activity/' in main
+    assert "Activités des 7 derniers jours" not in main  # Activités lists them (owner, 2026-12-18)
     # no training prescription (« Pas d'intensité aujourd'hui », « Reprends l'intensité »): « Intensité » is only the
     # Entraînement card's row, a word on the 7 days (2026-10-09, the approved mockup)
     assert not re.search(r"[dl]'intensité", unescape(main).lower())
     # The completed activity can be named as dated context, without a healing deadline or prescription.
-    assert "Transjeju" in main and "J+5" not in main and "Grosse sortie" not in main and "/activity/" in main
+    assert "J+5" not in main and "Grosse sortie" not in main
     assert "pf-viz-win" not in main and "pf-hyp" not in main
 
 
@@ -961,3 +959,17 @@ async def test_dedupe_matches_activites_when_strava_writes_json_null(db_session:
     await db_session.flush()
     ss = await st.load_sessions(db_session, test_user.id, date(2026, 10, 6))
     assert [s.minutes for s in ss] == [50]  # the copy with splits, as Activités keeps it
+
+
+def test_the_verdict_never_calls_breathing_usual_on_a_flagged_day():
+    """The sentence under the rings (owner, 2026-12-18): the state's word, then the signals read in their usual values;
+    breathing is said usual only on a day without any reason (its fast-breathing flag is one)."""
+    ok = {"key": "in"}
+    page = {"vfc": {"title": "VFC", "status": ok}, "fc": {"title": "FC de nuit", "status": ok},
+            "respiration": {"chart": {"n": 7}, "stale": False}}
+    calm = sante.verdict({**page, "state": {"tone": "ok", "word": "Signaux habituels", "text": None, "reasons": []}})
+    assert calm["text"] == "VFC, FC de nuit et respiration dans tes valeurs habituelles."
+    flagged = sante.verdict({**page, "state": {"tone": "warn", "word": "Signaux à surveiller", "text": None,
+                                               "reasons": [{"key": "resp", "tone": "warn"}]}})
+    assert "respiration" not in flagged["text"] and flagged["text"] == "VFC et FC de nuit dans tes valeurs habituelles."
+    assert sante.verdict({"state": None}) is None

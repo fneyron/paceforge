@@ -26,6 +26,7 @@ const scenarios = [
           window.ReactNativeWebView = { postMessage() {} }; window.paceforgeNativeRefresh = 2;
         });
         await page.goto(base + '/sante', { waitUntil: 'networkidle' });
+        await page.evaluate(() => document.querySelectorAll('.pf-trend-row').forEach(d => { d.open = true; }));  // Tendances' lines open (2026-12-18)
         await page.evaluate(({ scale, dark }) => {
           document.documentElement.style.fontSize = 16 * scale + 'px';
           document.documentElement.classList.toggle('pf-large-text', scale >= 1.4);
@@ -52,10 +53,7 @@ const scenarios = [
           assert.match(await lastNight('#vfc'), /65/);
         } else if (scenario === 'missing') {
           assert.match(await page.locator('.pf-sante-h1').innerText(), /Dernier bilan/);
-          const latestDay = await page.locator('#recuperation-detail .pf-viz-data').evaluate(el => {
-            const data = JSON.parse(el.textContent); return data.d.at(-1);
-          });
-          assert.ok(latestDay < fixture.day, 'A missing night must not create an index for today');
+          // (the 14 days of the index left the page, 2026-12-18: the heading says the bilan is yesterday's)
         }
         if (scenario === 'stages') {
           const timeline = page.locator('#sommeil .pf-tl');
@@ -63,7 +61,6 @@ const scenarios = [
           assert.equal(await timeline.locator('.pf-tl-seg').count(), 10);
           assert.equal(await timeline.locator('.is-deep').count(), 2);
           assert.equal(await timeline.locator('.is-rem').count(), 2);
-          assert.match(await page.locator('#sommeil').innerText(), /Déroulé de la nuit/);
           const positions = await timeline.locator('.pf-tl-seg').evaluateAll(els => els.map(el => +el.getAttribute('x')));
           assert.deepEqual(positions, [...positions].sort((a, b) => a - b), 'Stage positions follow their timestamps');
           assert.deepEqual(await timeline.locator('.pf-tl-lane').evaluateAll(labels => labels.flatMap(el => {
@@ -73,7 +70,7 @@ const scenarios = [
           assert.equal(await page.locator('#sommeil .pf-tl').count(), 0, 'Stage totals must not fabricate a chronology');
         }
         assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1), false, key + ': horizontal overflow');
-        for (const selector of ['#sommeil-detail figure', '#recuperation-detail figure', '#vfc figure', '#fc figure']) {
+        for (const selector of ['#recuperation .pf-night-row', '#charge-detail figure', '#vfc-tendance summary', '#fc-tendance summary']) {
           assert.ok(await page.locator(selector).first().isVisible(), key + ': hidden primary plot');
         }
         await page.screenshot({ path: `${output}/${key}-top.png` });

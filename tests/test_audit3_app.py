@@ -116,7 +116,8 @@ def test_the_night_cards_legend_wears_the_series_colours():
 def test_the_recovery_axis_says_100():
     p, html = _page()
     assert [line["label"] for line in p["recup"]["lines"]] == ["100", "70", "40", "0"]
-    assert ">100</text>" in html.split('id="recuperation-detail"')[1]
+    # its 14-day card left the page (owner, 2026-12-18); the (i) of the night's rows keeps the 40 and 70
+    assert 'id="recuperation-detail"' not in html and "40 et 70 délimitent" in html
 
 
 def test_connect_apple_health_is_one_run_of_text():
