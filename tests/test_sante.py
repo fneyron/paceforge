@@ -437,9 +437,12 @@ async def test_owner_page_html(as_user: AsyncClient, db_session: AsyncSession, t
         assert f'<details id="{ident}"' not in main and f'href="#{ident}"' in main
     # no index day yet: its ring leads to the FC de nuit card; the night's rows still read each signal
     assert 'id="recuperation"' in main and 'href="#vfc"' in main
-    assert main.index('class="pf-dials"') < main.index('id="sommeil"') < main.index('id="recuperation"') \
-        < main.index('id="fc"') < main.index('id="entrainement"') < main.index('id="courbes"') \
-        < main.index('id="sommeil-detail"')
+    # one page, the cards one under the other (owner, 2026-12-18): 30 jours, Sommeil (its 30 nights inside, never a
+    # « Sommeil » card in a « Tendances » one), Récupération, Entraînement
+    assert main.index('class="pf-dials"') < main.index('id="orbite"') < main.index('id="sommeil"') \
+        < main.index('id="sommeil-detail"') < main.index('id="recuperation"') < main.index('id="fc"') \
+        < main.index('id="entrainement"')
+    assert 'id="comprendre-indicateurs"' not in main and 'href="/sante/aide"' in main
     # VFC and FC de nuit once each, in Récupération (owner, 2026-12-18: « supprime les doublons »)
     assert main.count('class="pf-measurement-head pf-signal-head"') == 2 and main.count('id="vfc"') == 1
     assert "pf-trend-row" not in main and "pf-night-row" not in main
@@ -449,7 +452,7 @@ async def test_owner_page_html(as_user: AsyncClient, db_session: AsyncSession, t
     assert 'class="pf-fitness-progress"' not in main and "0/6 sorties comparables" not in main
     # lactate threshold tests, back on 17 Dec 2026 (owner: « On peut rajouter les test de seuil avec lactate ? »)
     assert 'id="seuils"' in main and 'Faire un test de seuil ›' in main
-    assert main.index('id="entrainement"') < main.index('id="zones-fc"') < main.index('id="comprendre-indicateurs"')
+    assert main.index('id="entrainement"') < main.index('id="zones-fc"') < main.index('href="/sante/aide"')
     assert 'id="tendance-hr_night"' not in main and 'id="tendance-steps"' not in main
     # the 14 days of the index and the 7 days' list left the page (owner, 2026-12-18): the ring says today's,
     # Activités lists the sessions

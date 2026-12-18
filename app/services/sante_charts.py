@@ -232,3 +232,120 @@ def calendar(sessions, until: date) -> dict | None:
             "months": months, "rows": [{"y": top + d * (size + gap) + size - 6, "label": "LMMJVSD"[d]}
                                        for d in (0, 2, 4, 6)],
             "aria": f"Calendrier des {CAL_WEEKS} dernières semaines : {days} jours d’entraînement."}
+
+
+ORBIT_DAYS = 30
+ORBIT_SLEEP_MAX = 600  # (H) minutes at the sleep ring's outer edge: 10 h
+ORBIT_SLEEP_REF = 480  # the 8 h reference the Sommeil ring reads
+ORBIT_LOAD_MAX = 150  # (H) minutes at the training ring's outer edge
+
+
+def _polar(angle: float, r: float, c: float) -> tuple[float, float]:
+    a = math.radians(angle)
+    return round(c + r * math.sin(a), 1), round(c - r * math.cos(a), 1)
+
+
+def orbit(nights, hrv_days: dict, sessions, today: date) -> dict | None:
+    """The 30 last days in one circle (owner, 2026-12-18: « un truc révolutionnaire… qui fusionne toutes les
+    données »): one spoke per day, today at the top and the days running clockwise towards it. Inside, the night's
+    sleep (24 h, as the Sommeil ring); in the middle, the night's VFC against its usual band (the VFC card's, the one
+    the state reads: in it, under it or over it); outside, the day's moving time. Shapes only, no new score.
+    `hrv_days`: {day: (value, band)} from the VFC card. None without anything on 7 days."""
+    S = 372
+    c = S / 2
+    R0, R1, RH, L0, L1 = 26.0, 90.0, 102.0, 114.0, 148.0
+    minutes: dict[date, float] = {}
+    for s in sessions:
+        minutes[s.day] = minutes.get(s.day, 0.0) + s.minutes
+    step = 360 / ORBIT_DAYS
+    spokes, filled = [], 0
+    for i in range(ORBIT_DAYS):
+        d = today - timedelta(days=ORBIT_DAYS - 1 - i)
+        a = (i + 1) * step - 360 + 0.0  # today at 0° (the top)
+        tst = nt.night_value(nights, d, "tst24") if d in nights else None
+        hrv, band = hrv_days.get(d, (None, None))
+        m = minutes.get(d, 0.0)
+        spoke: dict = {"a": a, "today": d == today, "title": viz.d_short(d)}
+        if tst:
+            r = R0 + min(tst, ORBIT_SLEEP_MAX) / ORBIT_SLEEP_MAX * (R1 - R0)
+            spoke["sleep"] = (*_polar(a, R0, c), *_polar(a, r, c))
+            spoke["title"] += f" · sommeil {viz.hm(tst)}"
+        if hrv is not None:
+            side = "none" if not band else "in" if band[0] <= hrv <= band[1] else "below" if hrv < band[0] else "above"
+            spoke["hrv"] = {"xy": _polar(a, RH, c), "side": side}
+            spoke["title"] += f" · VFC {round(hrv)} ms"
+        if m:
+            r = L0 + 4 + min(m, ORBIT_LOAD_MAX) / ORBIT_LOAD_MAX * (L1 - L0 - 4)
+            spoke["load"] = (*_polar(a, L0, c), *_polar(a, r, c))
+            spoke["title"] += f" · entraînement {viz.hm(m)}"
+        filled += any(k in spoke for k in ("sleep", "hrv", "load"))
+        spokes.append(spoke)
+    if filled < 7:
+        return None
+    marks = []
+    for k in range(4):
+        x, y = _polar(-k * 7 * step, L1 + 18, c)
+        marks.append({"xy": (x, y), "label": "auj." if k == 0 else f"−{7 * k} j", "anchor": "middle"})
+    return {"S": S, "c": c, "spokes": spokes, "marks": marks,
+            "rings": {"sleep": (R0, R1), "hrv": RH, "load": (L0, L1)},
+            "ref8": round(R0 + ORBIT_SLEEP_REF / ORBIT_SLEEP_MAX * (R1 - R0), 1),
+            "aria": f"Les {ORBIT_DAYS} derniers jours en cercle : au centre le sommeil de chaque nuit, au milieu sa VFC "
+                    f"face à tes valeurs habituelles, autour le temps d’entraînement du jour."}
+
+
+INSIGHT_DAYS = 90  # (H) the window the insights compare nights in
+HARD_DAY = 75  # (H) minutes of moving time that make a « grosse journée »
+LONG_NIGHT, SHORT_NIGHT = 450, 390  # (H) 7h30 and 6h30 of sleep (24 h)
+MIN_PAIRS = 4  # (H) nights in each group before a difference is said
+
+
+MIN_GAP = 3  # (H) % under which two groups' means are said alike (RMSSD's night-to-night noise is larger)
+
+
+def _pct(a: list[float], b: list[float]) -> int | None:
+    if len(a) < MIN_PAIRS or len(b) < MIN_PAIRS:
+        return None
+    p = round(100 * (sum(a) / len(a) / (sum(b) / len(b)) - 1))
+    return p if abs(p) >= MIN_GAP else None
+
+
+def insights(nights, hrv_days: dict, sessions, today: date) -> list[dict]:
+    """What the athlete's own data says when its series are put side by side (owner, 2026-12-18: « on n'arrive pas
+    à avoir de vraies informations à partir des données »), each a number and a few words, only from their own nights
+    and never a cause: the night's VFC after a big training day against after a rest day (a hard day lowers the next
+    night's RMSSD on average: Plews 2013, Stanley 2013); after a long night against a short one (sleep and HRV move
+    together: Sammito 2024); the share of the 30 last nights in the usual band. A comparison is said only with
+    MIN_PAIRS nights in each group and a gap of MIN_GAP % at least (RMSSD only: an SDNN night is another measure)."""
+    minutes: dict[date, float] = {}
+    for s in sessions:
+        minutes[s.day] = minutes.get(s.day, 0.0) + s.minutes
+    hard: list[float] = []
+    rest: list[float] = []
+    long_: list[float] = []
+    short: list[float] = []
+    for k in range(INSIGHT_DAYS):
+        d = today - timedelta(days=k)
+        n = nights.get(d)
+        hrv = n.value("hrv") if n else None
+        if hrv is None or "(SDNN" in (n.source_of("hrv") or ""):
+            continue
+        before = minutes.get(d - timedelta(days=1), 0.0)  # the night ending on d follows the day before
+        (hard if before >= HARD_DAY else rest if not before else []).append(hrv)
+        tst = nt.night_value(nights, d, "tst24")
+        if tst:
+            (long_ if tst >= LONG_NIGHT else short if tst < SHORT_NIGHT else []).append(hrv)
+    out = []
+    p = _pct(hard, rest)
+    if p is not None:
+        out.append({"key": "load", "big": f"{p:+d} %".replace("-", "−"), "text": "de VFC après 1h15+ d’entraînement",
+                    "sub": "face aux jours de repos", "tone": "load", "n": (len(hard), len(rest))})
+    p = _pct(long_, short)
+    if p is not None:
+        out.append({"key": "sleep", "big": f"{p:+d} %".replace("-", "−"), "text": "de VFC après 7h30+ de sommeil",
+                    "sub": "face aux nuits sous 6h30", "tone": "sleep", "n": (len(long_), len(short))})
+    last = [(v, b) for d, (v, b) in hrv_days.items() if v is not None and b and today - d < timedelta(days=ORBIT_DAYS)]
+    if len(last) >= 7:
+        inside = sum(1 for v, b in last if b[0] <= v <= b[1])
+        out.append({"key": "usual", "big": f"{inside}/{len(last)}", "text": "nuits dans ta VFC habituelle",
+                    "sub": f"{ORBIT_DAYS} derniers jours", "tone": "hrv", "n": (inside, len(last))})
+    return out

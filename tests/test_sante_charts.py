@@ -76,3 +76,48 @@ def test_the_calendar_shades_each_day_by_its_minutes_over_twelve_weeks():
     assert [cell["level"] for cell in c["cells"][-2:]] == [4, 2] and c["cells"][-1]["today"]
     assert "2 jours" in c["aria"] and len(by_day) == len(c["cells"])
     assert ch.calendar([_run(D - timedelta(weeks=20), 60)], D) is None
+
+
+class _N:
+    def __init__(self, hrv):
+        self.hrv = hrv
+
+    def value(self, k):
+        return self.hrv if k == "hrv" else None
+
+    def source_of(self, k):
+        return "COROS"
+
+
+def _fused(monkeypatch, tst):
+    """60 nights: a 90-min run every 3rd day; the night after it 10 % lower; `tst(day)` its sleep."""
+    from app.services import nights as nt
+    monkeypatch.setattr(nt, "night_value", lambda nights, d, metric: tst(d))
+    nights, sessions = {}, []
+    for k in range(60):
+        d = D - timedelta(days=k)
+        if k % 3 == 1:
+            sessions.append(_run(d, 90, sid=k))
+        nights[d] = _N(54.0 if k % 3 == 0 else 60.0)
+    hrv_days = {d: (n.hrv, (57.0, 63.0)) for d, n in nights.items()}
+    return nights, hrv_days, sessions
+
+
+def test_the_orbit_puts_each_day_on_a_spoke_today_at_the_top(monkeypatch):
+    nights, hrv_days, sessions = _fused(monkeypatch, lambda d: 450)
+    o = ch.orbit(nights, hrv_days, sessions, D)
+    assert len(o["spokes"]) == 30 and o["spokes"][-1]["today"] and o["spokes"][-1]["a"] == 0
+    today = o["spokes"][-1]
+    assert today["hrv"]["side"] == "below" and today["sleep"][0] == o["c"]  # straight up from the centre
+    assert sum("load" in sp for sp in o["spokes"]) == 10
+    assert ch.orbit({}, {}, [], D) is None
+
+
+def test_insights_compare_the_athlete_s_own_nights_and_stay_quiet_under_a_small_gap(monkeypatch):
+    nights, hrv_days, sessions = _fused(monkeypatch, lambda d: 450 if (D - d).days % 2 else 360)
+    by = {i["key"]: i for i in ch.insights(nights, hrv_days, sessions, D)}
+    assert by["load"]["big"] == "−10 %"  # after a 90-min day, against after a rest day
+    assert "sleep" not in by  # sleep and HRV unrelated here: no number said
+    assert by["usual"]["big"] == "20/30"
+    nights, hrv_days, sessions = _fused(monkeypatch, lambda d: None)
+    assert "sleep" not in {i["key"] for i in ch.insights(nights, hrv_days, [], D)}

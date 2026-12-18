@@ -87,7 +87,7 @@ const out = process.env.PF_UX_SCREENSHOTS || '/tmp/paceforge-ux';
       sessionStorage.setItem(key, JSON.stringify(saved));
     }, selected);
     await page.goto(base + '/sante?app_nav=return', { waitUntil: 'networkidle' });
-    assert.equal(await page.locator('#comprendre-indicateurs').evaluate(el => el.open), false, 'method information must not reopen from an obsolete saved state');
+    assert.equal(await page.locator('#comprendre-indicateurs').count(), 0, 'the explanations fold left the page (2026-12-18)');
     assert.equal(await page.locator('#vfc .pf-viz-range').getAttribute('aria-valuetext'), selected.aria, 'tab return restores the dated selection');
     // the page as approved on 18 Dec 2026: each nightly signal's block, the load and each Tendances card show
     // without a tap
@@ -95,8 +95,7 @@ const out = process.env.PF_UX_SCREENSHOTS || '/tmp/paceforge-ux';
       assert.ok(await page.locator(selector).first().isVisible(), `old fold state hid ${selector}`);
     }
     assert.ok(Math.abs(await page.evaluate(() => scrollY) - 720) < 20, 'tab return restores scroll');
-    await page.goto(base + '/sante#comprendre-indicateurs', { waitUntil: 'networkidle' });
-    assert.equal(await page.locator('#comprendre-indicateurs').evaluate(el => el.open), true, 'an explicit help link still opens the requested information');
+    await page.goto(base + '/sante', { waitUntil: 'networkidle' });
     await page.evaluate(() => window.paceforgeRememberPage());
     assert.equal(await page.evaluate(() => {
       const key = 'pf-view:' + document.querySelector('#main-content').dataset.account + ':/sante';

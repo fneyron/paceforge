@@ -2528,6 +2528,43 @@ html[data-coach-vue="mois"] .pf-cal-page:not([data-vue]) :is(.pf-cal-week-view, 
 .pf-signal-usual { margin: 2px 0 4px; font-size: .8125rem; line-height: 1.125rem; color: rgb(var(--pf-gray-600)); font-variant-numeric: tabular-nums; }
 .pf-large-text .pf-signal-head { flex-wrap: wrap; }
 
+/* Santé › 30 jours: sleep, VFC and training in one circle (owner, 2026-12-18) */
+.pf-orbit { margin: 0; }
+.pf-orbit-svg { display: block; width: min(100%, 360px); height: auto; margin-inline: auto; }
+.pf-orbit-zone { fill: rgb(var(--pf-soft)); }
+.pf-orbit-zone-in { fill: rgb(var(--pf-surface)); }
+.pf-orbit-zone.is-sleep { fill: rgb(var(--pf-tone-long) / .08); }
+.pf-orbit-ref { fill: none; stroke: rgb(var(--pf-tone-long) / .55); stroke-width: 1; stroke-dasharray: 3 3; }
+.pf-orbit-hrv-track { fill: none; stroke: rgb(var(--pf-line)); stroke-width: 1; }
+.pf-orbit-sleep { stroke: rgb(var(--pf-tone-long)); stroke-width: 6; stroke-linecap: round; }
+.pf-orbit-load { stroke: rgb(var(--pf-tone-race)); stroke-width: 9; stroke-linecap: round; }
+.pf-orbit-hrv { fill: rgb(var(--pf-state-ok)); stroke: rgb(var(--pf-surface)); stroke-width: 1.5; }
+.pf-orbit-hrv.is-below, .pf-orbit-hrv.is-above { fill: rgb(var(--pf-state-warn)); }
+.pf-orbit-hrv.is-none { fill: rgb(var(--pf-gray-400)); }
+.pf-orbit-day.is-today .pf-orbit-sleep, .pf-orbit-day.is-today .pf-orbit-load { stroke-width: 10; }
+.pf-orbit-mark { font-size: 11px; fill: rgb(var(--pf-gray-600)); font-variant-numeric: tabular-nums; }
+.pf-lg.is-orbit-sleep { background: rgb(var(--pf-tone-long)); }
+.pf-lg.is-orbit-hrv { background: rgb(var(--pf-state-ok)); border-radius: 50%; }
+.pf-lg.is-orbit-low { background: rgb(var(--pf-state-warn)); border-radius: 50%; }
+.pf-lg.is-orbit-load { background: rgb(var(--pf-tone-race)); }
+.pf-insights { display: grid; grid-template-columns: 1fr; gap: 8px; margin: 14px 0 0; padding: 0; list-style: none; }
+@media (min-width: 560px) { .pf-insights { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.pf-insight { display: grid; grid-template-columns: auto 1fr; column-gap: 12px; align-items: baseline; padding: 12px 14px; border-radius: 16px; background: rgb(var(--pf-soft)); }
+.pf-insight b { grid-row: 1 / 3; font-family: var(--pf-font-display); font-size: 1.75rem; font-weight: 700; letter-spacing: -.03em; font-variant-numeric: tabular-nums; color: rgb(var(--pf-ink)); }
+.pf-insight span { font-size: .875rem; line-height: 1.25rem; color: rgb(var(--pf-ink)); }
+.pf-insight small { font-size: .75rem; color: rgb(var(--pf-gray-600)); }
+.pf-insight span, .pf-insight small { min-width: 0; overflow-wrap: anywhere; }
+.pf-large-text .pf-insight { grid-template-columns: minmax(0, 1fr); }
+.pf-large-text .pf-insight b { grid-row: auto; }
+.pf-method-link a { white-space: normal; }
+.pf-insight.is-load b { color: rgb(var(--pf-tone-race)); }
+.pf-insight.is-sleep b { color: rgb(var(--pf-tone-long)); }
+.pf-insight.is-hrv b { color: rgb(var(--pf-state-ok)); }
+/* the cards one under the other, never a card in a card (owner, 2026-12-18): a panel's parts are separated by a line */
+.pf-health-panel .pf-panel-body .pf-card, .pf-health-panel .pf-flat { background: none; border-radius: 0; padding: 14px 0 0; margin-top: 14px; border-top: 1px solid rgb(var(--pf-line)); }
+.pf-health-panel .pf-panel-body > .pf-card:first-child { border-top: 0; margin-top: 0; padding-top: 0; }
+.pf-source-foot { margin-top: 4px; }
+
 /* ── Garmin Connect tile (partials/official_connection.html, sante.html, mobile.html) ──────────────────────────────
    Garmin's own image, unaltered (« Please do not alter these images »): shown at its guidelines' minimum, 88 px high,
    scaled uniformly, with clear space around it. Nothing here changes how it looks: no radius (its corners are its
