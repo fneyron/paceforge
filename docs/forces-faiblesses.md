@@ -1,8 +1,9 @@
 # Forces et faiblesses (Santé › Forme)
 
 Demandé par le propriétaire le 17 décembre 2026 : « mettre une matrice pour analyser les forces et faiblesses dans
-son sport ? Base toi toujours sur la science ». Page `/sante/profil`, lien « Forces et faiblesses › » sous la carte
-FC en footing. Code : `app/services/athlete_profile.py`, `app/routers/profil.py`, `app/templates/profil.html`.
+son sport ? Base toi toujours sur la science ». Un panneau de la page Santé (`#forces-faiblesses`, « Force faiblesse est une matrice dans santé », 18 déc. 2026),
+jamais sur la page d’un suiveur ; `/sante/profil` y renvoie. Code : `app/services/athlete_profile.py`,
+`app/templates/partials/profil_matrix.html`.
 Course à pied seulement dans cette première version (le vélo : à faire, voir plus bas).
 
 ## Le principe

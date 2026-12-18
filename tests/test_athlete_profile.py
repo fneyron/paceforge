@@ -85,12 +85,10 @@ def test_lactate_is_shown_never_rated():
     assert q.verdict is None and q.value == "Dernier test le 01/12/2026"
 
 
-async def test_the_page_with_no_data_says_what_is_missing(client, db_session, test_user):
+async def test_without_any_data_santé_shows_no_matrix(client, db_session, test_user):
     login(client, test_user)
-    r = await client.get("/sante/profil")
-    assert r.status_code == 200
-    assert "Forces et faiblesses" in r.text and "Pas encore mesuré" in r.text
-    assert "Ajouter ›" in r.text
+    r = await client.get("/sante")
+    assert r.status_code == 200 and 'id="forces-faiblesses"' not in r.text
 
 
 async def test_the_page_places_the_athlete_s_long_runs(client, db_session, test_user, same_today):
@@ -107,10 +105,10 @@ async def test_the_page_places_the_athlete_s_long_runs(client, db_session, test_
                                protocol="y", notes="", stages=[]))
     await db_session.flush()
     login(client, test_user)
-    r = await client.get("/sante/profil")
+    r = await client.get("/sante")
     assert r.status_code == 200
     assert "Endurance sur la durée" in r.text and "sur 3 sorties" in r.text
-    assert "Voir ›" in r.text
+    assert "Dernier test le" in r.text
 
 
 async def test_regularity_reads_coaching_s_history_and_unmeasured_items_keep_their_reference(
@@ -123,7 +121,13 @@ async def test_regularity_reads_coaching_s_history_and_unmeasured_items_keep_the
             distance=8000.0, moving_time=2700, elapsed_time=2700, raw_data={}))
     await db_session.flush()
     login(client, test_user)
-    html = (await client.get("/sante/profil")).text
+    html = (await client.get("/sante")).text
     assert "semaines courues sur 12" in html
     rest = html[html.index("Pas encore mesuré"):]
     assert "pf-help-button" in rest
+
+
+async def test_the_first_address_leads_to_the_santé_panel(client, test_user):
+    login(client, test_user)
+    r = await client.get("/sante/profil", follow_redirects=False)
+    assert r.status_code == 302 and r.headers["location"] == "/sante#forces-faiblesses"

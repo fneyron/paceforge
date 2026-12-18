@@ -2368,20 +2368,19 @@ html[data-coach-vue="mois"] .pf-cal-page:not([data-vue]) :is(.pf-cal-week-view, 
 .pf-gc-connect .pf-gc-tile { margin: 4px 0; }
 @media (forced-colors: active) { .pf-gc-tile { forced-color-adjust: none; } }
 
-/* Santé › Forces et faiblesses (profil.html) */
-.pf-profil-matrix { display: grid; gap: 12px; margin-block: 20px; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
-.pf-profil-col, .pf-profil-rest { background: rgb(var(--pf-surface)); border: 1px solid rgb(var(--pf-line)); border-radius: 22px; }
-.pf-profil-col { padding: 18px; border-top: 4px solid rgb(var(--pf-line)); }
-.pf-profil-item .pf-measurement-head { display: flex; flex-wrap: nowrap; align-items: flex-start; justify-content: space-between; gap: 8px; }
-.pf-profil-item .pf-profil-name { flex: 1; min-width: 0; }
+/* Santé › Forces et faiblesses (partials/profil_matrix.html) */
+.pf-profil-anchor { font-size: 0.875rem; color: rgb(var(--pf-gray-600)); }
+.pf-profil-matrix { display: grid; gap: 10px; margin-block: 12px; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); }
+.pf-profil-col { padding: 14px; border: 1px solid rgb(var(--pf-line)); border-top: 4px solid rgb(var(--pf-line)); border-radius: 16px; }
 .pf-profil-col.is-force { border-top-color: rgb(var(--pf-ok)); }
 .pf-profil-col.is-faiblesse { border-top-color: rgb(var(--pf-warn)); }
-.pf-profil-item { margin-top: 12px; }
-.pf-profil-name { font-size: 0.9375rem; font-weight: 600; }
+.pf-profil-h { font-size: 0.8125rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: rgb(var(--pf-gray-600)); }
+.pf-profil-item { margin-top: 10px; }
+.pf-profil-head { display: flex; flex-wrap: nowrap; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.pf-profil-name { flex: 1; min-width: 0; font-size: 0.9375rem; font-weight: 600; }
 .pf-profil-value, .pf-profil-empty { font-size: 0.875rem; color: rgb(var(--pf-gray-600)); margin-top: 2px; }
-.pf-profil-rest { padding: 18px; margin-bottom: 20px; }
-.pf-profil-rest li { font-size: 0.875rem; line-height: 1.5; margin-top: 8px; }
-.pf-profil-link { margin-top: 14px; font-size: 0.9375rem; }
+.pf-profil-rest { margin-top: 4px; }
+.pf-profil-rest li { font-size: 0.875rem; line-height: 1.5; margin-top: 6px; }
 
 /* ── Coaching › the plan adjusted by an AI: partials/coaching_adjustments.html (services/plan_ai) ─────────────
    One self-contained block: a card listing each adjustment — when (one line), before → after, why, the undo.

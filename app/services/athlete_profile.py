@@ -60,6 +60,11 @@ class Profile:
     critical: pace.Critical | None
     qualities: list[Quality] = field(default_factory=list)
 
+    @property
+    def measured(self) -> bool:
+        """At least one quality placed (a verdict): else Santé shows no panel."""
+        return any(q.verdict is not None for q in self.qualities)
+
     def of(self, verdict: str | None) -> list[Quality]:
         return [q for q in self.qualities if q.verdict == verdict]
 
@@ -168,7 +173,7 @@ def lactate(tests: int, last: date | None) -> Quality:
     reference = "Mesurés au lactate capillaire, palier par palier."
     if not tests or last is None:
         return Quality("lactate", "Seuils au lactate", None, reference=reference,
-                       missing="Un test au lactate.")
+                       missing="Un test au lactate (Santé › Seuils lactate).")
     return Quality("lactate", "Seuils au lactate", None, f"Dernier test le {last.strftime('%d/%m/%Y')}", reference)
 
 
