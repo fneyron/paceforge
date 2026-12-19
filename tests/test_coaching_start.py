@@ -452,3 +452,69 @@ async def test_the_pages_never_say_coach(client, people, db_session, clock):
         assert not re.search(r"\bcoachs?\b", read, re.I), re.search(r".{40}\bcoachs?\b.{40}", read, re.I | re.S).group(0)
         assert "athlète" not in read.replace("Athlète", ""), "the follower's pages name the person, not a role"
     assert plan.id and "Coaching" in _read(pages[1]), "the feature keeps its name"
+
+
+# ── « Semaines de pic » (owner, 19 Dec 2026: « On choisi la durée sur les semaines de pic ») ──────────────────────
+
+ULTRA = cp.Goal(MONDAY + timedelta(days=161), 769, True)  # a trail of 12 h 49 in 23 weeks
+
+
+def test_the_peak_chosen_replaces_the_ceiling_and_the_climb_to_it_stays_ten_percent():
+    days = (1, 2, 3, 4, 5, 6)
+    auto = cp.Inputs(days, 5, 430, MONDAY, ULTRA, intent=cp.COURSE)
+    high = cp.Inputs(days, 5, 430, MONDAY, ULTRA, intent=cp.COURSE, peak=900)
+    a, h = cp.week_targets(auto, ULTRA.race_day), cp.week_targets(high, ULTRA.race_day)
+    assert max(w["target"] for w in a.values()) == cp.ceiling(ULTRA, 430) == 685, "Auto: 150 min + 70 % of the race"
+    assert max(w["target"] for w in h.values()) > 685, "the peak chosen lifts the ceiling"
+    assert list(h.values())[0]["target"] == 430, "week 0 is still the starting volume"
+    loading = [w["target"] for w in h.values() if not w["light"]]  # a lighter week: the next builds on the one before
+    for before, after in zip(loading, loading[1:], strict=False):
+        assert after <= cp.round5(before * (1 + cp.GROWTH)) + cp.STEP, "never more than +10 % a loading week"
+    # never under the starting volume, held to PEAK_RANGE; empty: the plan's own
+    assert co.clean_peak("300", 430) == 430 and co.clean_peak("5000", 430) == cp.PEAK_RANGE[1]
+    assert co.clean_peak("", 430) is None and co.clean_peak(None, 430) is None
+
+
+def test_the_start_screen_says_where_the_weeks_climb_to_or_that_the_peak_is_out_of_reach():
+    today = MONDAY + timedelta(days=5)
+    pv = cv.first_week((1, 2, 3, 4, 5, 6), 5, 430, ULTRA, today, intent=cp.COURSE)
+    assert pv["peaks"][0] == ("", "Auto\u00a0· 11h25") and pv["peak"] == ""
+    assert all(int(m) >= 450 for m, _ in pv["peaks"][1:]), "no peak under the starting volume"
+    assert pv["peak_line"].startswith("Tes semaines monteront de 7h10 à 11h25 (pic atteint la semaine du")
+    assert pv["peak_line"].endswith("puis baisseront avant ta course.")
+    soon = cp.Goal(MONDAY + timedelta(weeks=9), 769, True)  # nine weeks: 20 h is out of reach at +10 % a week
+    far = cv.first_week((1, 2, 3, 4, 5, 6), 5, 430, soon, today, intent=cp.COURSE, peak=1200)
+    assert far["peak"] == "1200" and far["peak_line"].startswith("Ton pic de 20h00 ne sera pas atteint avant ta course")
+    # no race: 12 weeks written, a peak beyond them is said as still to come, never as reached
+    free = cv.first_week((1, 2, 3, 4, 5, 6), 5, 120, cp.Goal(), today, intent=cp.PROGRESSER, peak=1200)
+    assert free["peak_line"] == "Tes semaines monteront de 2h00 vers 20h00, +10\u00a0% par semaine."
+    hold = cv.first_week((1, 3, 6), 6, 120, cp.Goal(), today, intent=cp.ENTRETIEN)
+    assert hold["peaks"] == [] and hold["peak_line"] is None, "« Garder la forme » holds its volume"
+
+
+async def test_the_peak_is_offered_kept_with_the_plan_and_made_again(client, people, db_session, clock):
+    athlete = people.athlete
+    clock.day = MONDAY + timedelta(days=3)
+    page = (await _as(client, athlete).get("/coaching")).text
+    assert 'name="peak"' in page and '<option value="" selected>Auto' in page and "Tes semaines monteront" in page
+    r = await client.post("/coaching/plan", data={"intent": "progresser", "goal": "none", "days": ["1", "3", "6"],
+                                                  "long_day": "6", "base": "120", "peak": "300"})
+    assert r.status_code == 303
+    plan = (await db_session.execute(select(CoachingPlan))).scalar_one()
+    assert plan.peak_minutes == 300 and co.inputs(plan, cp.Goal()).peak == 300
+    page = (await client.get("/coaching?refaire=1")).text
+    assert '<option value="300" selected>5h00</option>' in page and "Tu cours aujourd’hui" in page
+    # the preview follows the peak as it changes
+    pv = (await client.get("/coaching/apercu", params={"intent": "progresser", "goal": "none", "days": ["1", "3", "6"],
+                                                        "long_day": "6", "base": "120", "peak": "240"},
+                           headers=HTMX)).text
+    assert 'id="coach-preview-peak" hx-swap-oob="true"' in pv and '<option value="240" selected>4h00</option>' in pv
+    # a screen opened before « Semaines de pic » leaves it as it was; « Auto » clears it
+    await client.post("/coaching/plan", data={"intent": "progresser", "goal": "none", "days": ["1", "3", "6"],
+                                              "long_day": "6", "base": "120"})
+    await db_session.refresh(plan)
+    assert plan.peak_minutes == 300
+    await client.post("/coaching/plan", data={"intent": "progresser", "goal": "none", "days": ["1", "3", "6"],
+                                              "long_day": "6", "base": "120", "peak": ""})
+    await db_session.refresh(plan)
+    assert plan.peak_minutes is None

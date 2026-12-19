@@ -62,7 +62,7 @@
             {% with part = "more" %}{% include "partials/coaching_preview.html" %}{% endwith %}
             {% if computed or redo %}
             <div class="pf-coach-row">
-                <label for="coach-base">Volume par semaine</label>
+                <label for="coach-base">Tu cours aujourd’hui</label>
                 <select id="coach-base" name="base" class="pf-coach-select">{% for m, word in volumes %}<option value="{{ m }}"{% if m == chosen.base %} selected{% endif %}>{{ word }}</option>{% endfor %}</select>
             </div>
             {% else %}
@@ -73,6 +73,7 @@
                 </div>
             </fieldset>
             {% endif %}
+            {% with part = "peak" %}{% include "partials/coaching_preview.html" %}{% endwith %}
         </section>
 
         <button type="submit" id="coach-go" class="pf-btn pf-btn-primary pf-btn-block">{{ "Refaire mon plan" if redo else "Créer mon plan" }}</button>
