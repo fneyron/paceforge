@@ -1,5 +1,7 @@
 # Forces et faiblesses (Santé › Forme)
 
+> Retiré de la page Santé le 18 déc. 2026 (propriétaire : « Force est pas terrible retire »). Le calcul (`app/services/athlete_profile.py`) et ses tests restent ; plus aucune page ne l’affiche.
+
 Demandé par le propriétaire le 17 décembre 2026 : « mettre une matrice pour analyser les forces et faiblesses dans
 son sport ? Base toi toujours sur la science ». Un panneau de la page Santé (`#forces-faiblesses`, « Force faiblesse est une matrice dans santé », 18 déc. 2026),
 jamais sur la page d’un suiveur ; `/sante/profil` y renvoie. Code : `app/services/athlete_profile.py`,

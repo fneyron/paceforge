@@ -53,7 +53,7 @@ def test_phone_keyboards_match_the_fields():
 
 
 # charts and profiles are drawn to their container's width: they are not icons
-DRAWN_TO_THE_CONTAINER = ("pf-viz-svg", "pf-spark", "pf-radar-svg", "pf-scatter-svg", "pf-weeks-svg", "pf-donut", "pf-cal-heat-svg", "pf-tl", "pf-next-pf", "w-full", 'viewBox="0 0 100 100"', 'viewBox="0 0 332 205"', "pf-muscle-svg")
+DRAWN_TO_THE_CONTAINER = ("pf-viz-svg", "pf-spark", "pf-radar-svg", "pf-scatter-svg", "pf-weeks-svg", "pf-donut", "pf-cal-heat-svg", "pf-orbit-svg", "pf-tl", "pf-next-pf", "w-full", 'viewBox="0 0 100 100"', 'viewBox="0 0 332 205"', "pf-muscle-svg")
 
 
 def test_decorative_icons_are_hidden_from_readers_and_inline_icons_carry_a_size():

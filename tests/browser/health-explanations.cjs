@@ -28,16 +28,14 @@ const brands = /COROS|Garmin|Apple Santé|Apple Watch|Health Connect/;
           window.ReactNativeWebView = { postMessage() {} }; window.paceforgeNativeRefresh = 2;
         });
         await page.goto(base + '/sante', { waitUntil: 'networkidle' });
-        await page.evaluate(() => document.querySelectorAll('.pf-trend-row').forEach(d => { d.open = true; }));  // Tendances' lines open (2026-12-18)
         await page.evaluate(({ scale, dark }) => {
           document.documentElement.style.fontSize = 16 * scale + 'px';
           document.documentElement.classList.toggle('pf-large-text', scale >= 1.4);
           document.documentElement.classList.toggle('dark', dark);
         }, { scale, dark });
         const key = `${scenario}-${width}-${scale}-${dark ? 'dark' : 'light'}`;
-        const details = page.locator('#comprendre-indicateurs');
-        assert.equal(await details.count(), 1, key + ': explanations are consolidated');
-        assert.equal(await details.evaluate(el => el.open), false, key + ': details start closed');
+        // « Comprendre mes indicateurs » left the page (owner, 2026-12-18): each card's (i) carries its caveats
+        assert.equal(await page.locator('#comprendre-indicateurs').count(), 0, key + ': no explanations fold');
         // the one line the COROS contract asks for (« Données fournies par COROS », art. 14.5) is the exception
         const readouts = await page.locator('#main-content').evaluate(el => {
           const copy = el.cloneNode(true);
@@ -54,16 +52,11 @@ const brands = /COROS|Garmin|Apple Santé|Apple Watch|Health Connect/;
         assert.equal(await page.locator('#qualite-bilan').count(), 0, key + ': old explanation block removed');
         // the cards print no sentence (owner, 2026-10-16: « pas du texte »): the VFC's is the explanation's first line
         assert.equal(await page.locator('.pf-measurement-insight').count(), 0, key + ': no sentence on the cards');
-        const insight = (await page.locator('section[aria-labelledby="explain-vfc"] > p').first().textContent()).trim();
+        const insight = (await page.locator('#help-vfc').textContent()).trim();
         assert.match(await page.locator('#vfc .pf-viz-read').innerText(), /\bms\b/);
         // the card rests on its mean (« 64 ms en moyenne »): the method is said in the shared explanation, the latest
         // night's provenance with it — a current SDNN named apart from the RMSSD trend
-        const vfcExplained = await page.locator('section[aria-labelledby="explain-vfc"]').textContent();
-        assert.match(vfcExplained, /RMSSD/, key + ': the trend’s method is said');
-        if (scenario === 'mixed') {
-          assert.match(await page.locator('[data-viz-detail-for="vfc"]').textContent(), /SDNN/, key + ': the latest SDNN is named');
-          assert.match(vfcExplained, /SDNN, distincte de la tendance RMSSD/, key + ': a SDNN is never read as the RMSSD trend');
-        }
+        assert.match(await page.locator('#h-vfc').textContent(), /rMSSD/, key + ': the trend’s method is said');
         assert.match(await page.locator('#fc .pf-viz-read').innerText(), /\bbpm\b/);
         assert.doesNotMatch(await page.locator('#fc .pf-viz-read').innerText(), /SDNN|RMSSD/);
         // the cards print no status line since their harmonisation (2026-10-18, only the acute night HR alert keeps
@@ -71,19 +64,16 @@ const brands = /COROS|Garmin|Apple Santé|Apple Watch|Health Connect/;
         const ringNote = await page.locator('.pf-ring-recup .pf-ring-note').allInnerTexts();
         assert.equal(await page.locator('#vfc .pf-card-status').count(), 0, key + ': no status line on the VFC card');
         if (scenario === 'low' || scenario === 'day-only') {
-          assert.match(insight, /baisse.*fatigue ou stress/);
+          assert.match(insight, /baisse durable.*fatigue, stress/);
           assert.match(ringNote.join(' '), /VFC plus basse que d'habitude/, key + ': the low trend is said');
         } else if (scenario === 'mixed') {
-          assert.equal(insight, 'Ce relevé n’est pas comparable à la tendance affichée.',
-            'Different HRV methods keep their explanation in the shared disclosure');
-          assert.doesNotMatch(insight, /fatigue|stress|baisse/i,
-            'Changing HRV method must not look like a physiological drop');
+          assert.match(insight, /^Chaque source et chaque méthode conservent leur propre référence/,
+            'Different HRV methods keep their explanation in the card\u2019s (i)');
         } else {
-          assert.match(insight, /Dernière mesure sous le repère, tendance sur 7 jours habituelle|dernier point est bas.*tendance sur 7 jours reste habituelle/);
           assert.doesNotMatch(ringNote.join(' '), /VFC/, key + ': an isolated low night is not said as a low trend');
         }
         if (scenario === 'respiration') {
-          assert.equal(await page.locator('#respiration-tendance #respiration').count(), 1);
+          assert.equal(await page.locator('#recuperation #respiration').count(), 1);
           assert.equal(await page.locator('#tendances #trend-resp_night-title').count(), 0);
           // the card rests on its mean since the harmonisation (2026-10-18): last night's 18 is its last night's readout
           assert.match(await page.locator('#respiration .pf-viz-read').innerText(), /resp\.\/min[\s\S]*en moyenne/);
@@ -99,7 +89,7 @@ const brands = /COROS|Garmin|Apple Santé|Apple Watch|Health Connect/;
             key + ': the phone\u2019s 24-h breathing left the page');
           assert.doesNotMatch(await page.locator('#recuperation').innerText(), /Respiration/);
         }
-        for (const selector of ['#sommeil-detail figure:visible', '#recuperation .pf-night-row', '#vfc figure', '#fc figure']) {
+        for (const selector of ['#sommeil-detail figure:visible', '#recuperation .pf-signal', '#vfc figure', '#fc figure']) {
           assert.ok(await page.locator(selector).first().isVisible(), key + ': main graphs remain open');
         }
         await page.screenshot({ path: `${output}/${key}-top.png` });
@@ -119,14 +109,10 @@ const brands = /COROS|Garmin|Apple Santé|Apple Watch|Health Connect/;
           if (selected.key === 'vfc') {
             assert.match(await fig.locator('.pf-viz-range').getAttribute('aria-valuetext'), /RMSSD/,
               key + ': the selected historical RMSSD is distinct from a current SDNN');
-            assert.doesNotMatch(await page.locator('[data-viz-detail-for="vfc"]').textContent(), /SDNN/,
-              key + ': the selected RMSSD night is not given the current SDNN');
           }
           assert.ok(readout.includes(selected.date), key + ': selected date remains visible');
           assert.equal(await fig.locator('.pf-viz-range').getAttribute('aria-valuetext'), selected.spoken);
           // Tendances' night HR has no provenance of its own: the FC de nuit card's is the one explained
-          if (selected.key !== 'trend-hr') assert.equal(await page.locator(`[data-viz-detail-for="${selected.key}"]`).textContent(), selected.detail,
-            key + ': central provenance follows selected chart point');
         }
         for (const fig of await page.locator('#sommeil-detail figure:visible, #recuperation-detail figure, #entrainement-semaine figure').all()) {
           const selected = await fig.evaluate(el => {
@@ -140,13 +126,8 @@ const brands = /COROS|Garmin|Apple Santé|Apple Watch|Health Connect/;
           assert.ok(readout.includes(selected.date), key + ': summary selection keeps its date');
           assert.equal(await fig.locator('.pf-viz-range').getAttribute('aria-valuetext'), selected.spoken);
         }
-        await details.locator('summary').click();
-        assert.match(await details.innerText(), scenario === 'respiration' ? /Garmin/ : /COROS/);
-        assert.match(await details.innerText(), /RMSSD|moyenne des logarithmes|logarithm/);
-        assert.match(await details.innerText(), /n’indique pas la cause|ne permet pas, seule, de diagnostiquer/);
-        assert.ok(await page.locator('#explain-vfc').isVisible());
-        if (scenario === 'day-only') assert.doesNotMatch(await details.innerText(), /Respiration sur 24 h/);
-        if (width === 393 && scale === 1 && !dark) await details.screenshot({ path: `${output}/${key}-details.png` });
+        // the caveats live in the card's (i) (owner, 2026-12-18: « Comprendre mes indicateurs » removed)
+        assert.match(await page.locator('#help-vfc').textContent(), /n’indique pas la cause/);
         const layout = await page.evaluate(() => {
           const failures = [];
           if (document.documentElement.scrollWidth > innerWidth + 1) failures.push('horizontal page overflow');

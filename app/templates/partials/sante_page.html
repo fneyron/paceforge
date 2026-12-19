@@ -20,23 +20,30 @@
 {#- The card of signals left the page (owner, 2026-10-17): its reason sits under the Récupération ring, the race on
     the curves, an older bilan's date in the heading (« Dernier bilan ») -#}
 {#- one sentence under the rings (owner, 2026-12-18): the state's word, then what it read (sante.verdict) -#}
-{% if p.verdict %}<p class="pf-verdict is-{{ p.verdict.tone }}"><b>{{ p.verdict.word }}.</b>{% if p.verdict.text %} {{ p.verdict.text }}{% endif %}</p>{% endif %}
+{% if p.verdict and p.verdict.tone != "ok" %}<p class="pf-verdict is-{{ p.verdict.tone }}"><b>{{ p.verdict.word }}.</b>{% if p.verdict.text %} {{ p.verdict.text }}{% endif %}</p>{% endif %}
 {% if not p.state %}<p class="pf-state-line">{{ p.line }}</p>{% endif %}
-{#- the COROS contract: one line, right under the rings and above every card it feeds (art. 14.5) -#}
-{% if from_coros %}{{ coros_src.line(cls="pf-source-dials") }}{% endif %}
 {% set has_sleep_detail = s and s.state not in ("never", "old") %}
 
 {% if p.connect and not follower %}<p class="pf-state-links"><a class="pf-native-only" data-phone-connect href="paceforge://devices"><span>Connecter <span data-phone-health>Apple Santé</span> ›</span></a><span class="pf-browser-only"><a href="/settings#coros">Connecter COROS ›</a>{% if garmin_offered is defined and garmin_offered(user) %} <a href="/settings#official-garmin">Connecter Garmin Connect ›</a>{% endif %}</span></p>{% endif %}
 
 <div class="pf-health-panels">
-{#- « Cette nuit » (owner, 2026-12-18: one reading per signal): the night, then each nightly signal against its usual
-    values on the last 7 nights. The 30-night curves moved to Tendances; the 14 days of the index left the page
-    (the ring says today's, the curves say why) -#}
+{#- 30 jours (owner, 2026-12-18: « un truc révolutionnaire… qui fusionne toutes les données, surtout visuel »): sleep,
+    VFC and training in one circle, then what the athlete's own nights say when put side by side -#}
+{% if p.orbit %}
+<section id="orbite" class="pf-health-panel pf-orbit-panel" aria-labelledby="h-orbite">
+    <header class="pf-health-panel-heading"><h2 id="h-orbite" class="pf-health-panel-title">30 jours</h2><span class="pf-head-end">{{ viz.help('orbite', 'Un rayon par jour, aujourd’hui en haut, les jours tournent dans le sens des aiguilles d’une montre. Au centre, le sommeil de la nuit (le cercle pointillé : 8 h) ; au milieu, la VFC de la nuit : dans tes valeurs habituelles, en dessous ou au-dessus ; autour, le temps d’entraînement du jour. Les chiffres dessous comparent tes propres nuits entre elles, sur 90 jours : une tendance, pas une cause. Une grosse journée d’entraînement abaisse en moyenne la VFC de la nuit suivante (Plews 2013) ; sommeil et VFC évoluent souvent ensemble (Sammito 2024).', 'des 30 jours') }}</span></header>
+    <div class="pf-panel-body">
+        {{ ch.orbit(p.orbit) }}
+        {% if p.insights %}<ul class="pf-insights">{% for i in p.insights %}<li class="pf-insight is-{{ i.tone }}"><b>{{ i.big }}</b><span>{{ i.text }}</span><small>{{ i.sub }}</small></li>{% endfor %}</ul>{% endif %}
+    </div>
+</section>
+{% endif %}
+{#- Sommeil (owner, 2026-12-18: one card, never « Sommeil » inside « Sommeil »): last night, then its 30 nights -#}
 {% set rows = [("vfc", p.vfc), ("fc", p.fc)]|selectattr("1")|list %}
-{% if (s and s.state != "never") or rows or p.respiration %}
+{% if s and s.state != "never" %}
 <section id="sommeil" class="pf-health-panel pf-tonight" aria-labelledby="h-sommeil">
     <header class="pf-health-panel-heading">
-        <h2 id="h-sommeil" class="pf-health-panel-title">{{ s.hero.label if s and s.hero else 'Dernière nuit' }}</h2>
+        <h2 id="h-sommeil" class="pf-health-panel-title">Sommeil</h2>
         <span class="pf-head-end">{% if s and s.hero %}<span class="pf-panel-value">{{ s.hero.total }}</span>{% endif %}
         {{ viz.help('sommeil', 'Les horaires et phases sont estimés par ta montre : la forme de ta nuit, pas sa qualité. La durée compte tes 24 h, siestes comprises.', 'du sommeil') }}</span>
     </header>
@@ -49,40 +56,60 @@
             {% if h.phases %}<ul class="pf-phases-legend" aria-label="{{ h.phases.aria }}">{% for a in h.donut.arcs if h.donut %}<li><i class="pf-ph is-{{ a.key }}" aria-hidden="true"></i><span>{{ a.name }}</span><b>{{ a.hm }}</b></li>{% endfor %}</ul>
             {% else %}<p class="pf-tonight-times"><b>{{ h.bed }} → {{ h.wake }}</b></p>{% endif %}
         </div>
+        {% if h.label != 'Cette nuit' %}<p class="pf-viz-cap">{{ h.label }}</p>{% endif %}
         {% if s.habits %}<p class="pf-viz-cap">{{ s.habits.regular }}</p>{% endif %}
         {% if h.nap %}<p class="pf-viz-cap">{{ h.nap }}</p>{% endif %}
         {% if h.timeline %}{{ viz.viz_timeline(h.timeline, h.aria) }}{% endif %}
         {% if h.out_naps %}<p class="pf-viz-cap">{{ h.out_naps|join(' · ') }}</p>{% endif %}
         {% if h.later %}<p class="pf-viz-cap">{{ h.later }}</p>{% endif %}
     {% elif s and s.state == "old" %}<p class="pf-viz-cap">Pas de nuit récente.</p>{% endif %}
-    {% if rows or p.respiration %}
-    <div id="recuperation">
-    {#- the Garmin contract: the rows' 7-day means and their reading are derived values -#}
-    <div class="pf-measurement-head pf-night-head"><h3 class="pf-card-h">Récupération</h3>{{ viz.help('recuperation', 'VFC, FC de nuit et respiration comparées à tes valeurs habituelles : 60 nuits, sans la dernière semaine. La courbe montre les 7 dernières nuits, la zone tes valeurs habituelles. L’indice sur 100 de l’anneau suit le signal le plus défavorable ; 40 et 70 délimitent les zones de lecture. Il ne garantit pas l’absence de fatigue.', 'de la récupération') }}</div>
+    {% if has_sleep_detail %}
+    {% set b = s.bars[s.r] %}
+        <div id="sommeil-detail" class="pf-flat pf-curve" data-viz-scope>
+                {% for key, label in s.ranges if key == s.r %}{% set b = s.bars[key] %}
+                <div data-range-panel="{{ key }}"{% if key != s.r %} hidden{% endif %}>
+                    {{ viz.viz_day_bars(b, "Sommeil sur 24 heures, " ~ label, "nuit", "Nuit précédente", "Nuit suivante", quiet=True, group="jours" if key == "14" else None) }}
+                    {% if b.legend %}{{ viz.viz_legend(b.legend) }}{% endif %}
+                </div>
+                {% endfor %}
+        </div>
+    {% endif %}
+    </div>
+</section>
+{% endif %}
+
+{#- Récupération (owner, 2026-12-18: one card, its signals once each): the radar, each nightly signal's gauge and
+    30 nights, the cloud of sleep and VFC -#}
+{% if rows or p.respiration %}
+<section id="recuperation" class="pf-health-panel" aria-labelledby="h-recuperation">
+    <header class="pf-health-panel-heading"><h2 id="h-recuperation" class="pf-health-panel-title">Récupération</h2><span class="pf-head-end">{{ viz.help('recuperation', 'VFC, FC de nuit et respiration comparées à tes valeurs habituelles : 60 nuits, sans la dernière semaine. Chaque courbe montre les 30 dernières nuits, sa zone tes valeurs habituelles ; la jauge, ta moyenne sur 7 jours. L’indice sur 100 de l’anneau suit le signal le plus défavorable ; 40 et 70 délimitent les zones de lecture. Il ne garantit pas l’absence de fatigue.', 'de la récupération') }}</span></header>
+    <div class="pf-panel-body">
+    {#- the Garmin contract: the 7-day means and their reading are derived values -#}
     {{ garmin_for(g, "nights", true) }}
     {% if p.radar %}{{ ch.radar(p.radar, "pf-radar-recup", [("is-radar", "ce matin"), ("is-usual", "ton habituel (100 %)"), ("is-alert", "seuil 70")]) }}{% endif %}
-    <ul class="pf-night-rows" aria-label="Mesures nocturnes">
-        {% for key, c in rows %}
-        <li class="pf-night-row is-{{ c.status.tone or 'none' }}">
-            <span class="pf-night-name">{{ c.title }}{% if key == 'vfc' %} <small>rMSSD</small>{% endif %}</span>
-            <span class="pf-night-value">{{ c.measurement.value }}{% if c.measurement.missing_label %}<small>{{ c.measurement.date_label }}</small>{% endif %}</span>
-            <span class="pf-night-usual">{% if c.trend.value %}7 j : {{ c.trend.value }} · {% endif %}{% if c.status.key == 'in' or not c.status.text %}{{ ('habituel ' ~ c.usual) if c.usual else c.reference.label }}{% else %}{{ c.status.text }}{% endif %}</span>
-            {% if c.gauge %}{{ ch.gauge(c.gauge) }}{% else %}{{ viz.viz_spark(c, last=7) }}{% endif %}
-            <i class="pf-dot" aria-hidden="true"></i>
-        </li>
-        {% endfor %}
-        {% if p.respiration %}{% set c = p.respiration %}
-        {% set resp_up = p.state and p.state.reasons and p.state.reasons|selectattr('key', 'equalto', 'resp')|list %}
-        <li class="pf-night-row is-{{ 'none' if c.stale else 'warn' if resp_up else 'ok' }}">
-            <span class="pf-night-name">Respiration</span>
-            <span class="pf-night-value">{{ c.value }}</span>
-            <span class="pf-night-usual">{{ ('habituel ' ~ c.chart.ref.label) if c.chart and c.chart.ref else c.latest }}</span>
-            {% if c.chart %}{{ viz.viz_spark(c.chart, last=7) }}{% endif %}
-            <i class="pf-dot" aria-hidden="true"></i>
-        </li>
-        {% endif %}
-    </ul>
-    </div>
+    {#- one block per nightly signal (owner, 2026-12-18: « supprime les doublons… on a plusieurs VFC et FC de nuit »):
+        its gauge against the usual band, then its 30 nights; the chart's resting readout is last night -#}
+    {% for key, c in rows %}
+    <article id="{{ key }}" class="pf-card pf-curve pf-signal is-{{ c.status.tone or 'none' }}" aria-labelledby="h-{{ key }}">
+        <div class="pf-measurement-head pf-signal-head"><h3 id="h-{{ key }}" class="pf-card-h">{{ c.title }}{% if key == 'vfc' %} <small>rMSSD</small>{% endif %}</h3>{% if c.gauge %}{{ ch.gauge(c.gauge) }}{% endif %}{{ viz.help(key, c.interpretation.detail ~ ' Les points sont les mesures nocturnes, la ligne leur moyenne glissante et la zone les valeurs habituelles. Sur la jauge : la zone habituelle, le trait ta moyenne sur 7 jours, le point la dernière nuit.', 'de la VFC' if key == 'vfc' else 'de la FC de nuit') }}</div>
+        <p class="pf-signal-usual">{% if c.trend.value %}7 j : {{ c.trend.value }} · {% endif %}{% if c.status.key == 'in' or not c.status.text %}{{ ('habituel ' ~ c.usual) if c.usual else c.reference.label }}{% else %}{{ c.status.text }}{% endif %}</p>
+        {% if c.status.tone == 'danger' %}<p class="pf-card-status is-danger"><i class="pf-dot" aria-hidden="true"></i>{{ c.status_short }}</p>{% endif %}
+        {% if c.measurement and c.measurement.missing_label %}<p class="pf-measurement-meta">{{ c.measurement.missing_label }}</p>{% endif %}
+        {{ viz.viz_night_card(c, c.title, legend=c.legend, central_details=True, quiet=True, group="jours") }}
+    </article>
+    {% endfor %}
+    {% if p.respiration %}{% set c = p.respiration %}
+    <article id="respiration" class="pf-card pf-curve pf-signal" aria-labelledby="h-respiration">
+        <div class="pf-measurement-head pf-signal-head"><h3 id="h-respiration" class="pf-card-h">{{ c.title }}</h3>{{ viz.help('respiration', 'Nombre de respirations par minute pendant le sommeil. Compare les variations à tes valeurs habituelles, en tenant compte de ton ressenti.', 'de la respiration') }}</div>
+        {% if c.chart %}{{ viz.viz_night_card(c.chart, c.title, legend=[("is-ref", c.chart.ref.label)] if c.chart.ref else [], central_details=True, quiet=True, group="jours") }}
+        {% else %}<p class="pf-measurement-meta">{{ c.value }}{% if c.latest %} · {{ c.latest }}{% endif %}</p>{% endif %}
+    </article>
+    {% endif %}
+    {% if p.sleep_hrv %}
+        <section id="sommeil-vfc" class="pf-card pf-curve pf-chart-card" aria-labelledby="h-sommeil-vfc">
+            <div class="pf-measurement-head"><h3 id="h-sommeil-vfc" class="pf-card-h">Sommeil et VFC</h3>{{ viz.help('sommeil-vfc', 'Un point par nuit des 30 dernières : ta durée de sommeil (24 h, siestes comprises) et ta VFC de la nuit. La bande est ta VFC habituelle. Les deux évoluent souvent ensemble, mais une nuit isolée varie beaucoup : regarde le nuage, pas un point.', 'du nuage sommeil et VFC') }}</div>
+            {{ ch.scatter(p.sleep_hrv) }}
+        </section>
     {% endif %}
     </div>
 </section>
@@ -96,9 +123,9 @@
     </header>
     <div class="pf-panel-body">
     {{ garmin_for(g, "sessions", true) }}
-        {% if p.volume %}<div class="pf-measurement-head"><h3 class="pf-card-h">Volume · 12 semaines</h3>{{ viz.help('volume', 'Temps en mouvement par semaine, du lundi au dimanche ; la dernière barre est la semaine en cours. La part intense compte les minutes à 80 % de ta FC maximale ou plus (zones 4 et 5), tour par tour quand ils sont lus. Les sportifs d’endurance passent l’essentiel de leur temps en intensité facile (Seiler 2010).', 'du volume') }}</div>
+        {% if p.volume %}<div class="pf-measurement-head"><h3 class="pf-card-h">Volume</h3>{{ viz.help('volume', 'Temps en mouvement par semaine, du lundi au dimanche ; la dernière barre est la semaine en cours. La part intense compte les minutes à 80 % de ta FC maximale ou plus (zones 4 et 5), tour par tour quand ils sont lus. Les sportifs d’endurance passent l’essentiel de leur temps en intensité facile (Seiler 2010).', 'du volume') }}</div>
         {{ ch.weeks(p.volume) }}{% endif %}
-        {% if p.calendar %}<div class="pf-measurement-head"><h3 class="pf-card-h">Calendrier · 12 semaines</h3>{{ viz.help('calendrier', 'Un carré par jour, du lundi (en haut) au dimanche ; plus il est foncé, plus le temps en mouvement du jour est long. Le carré cerclé est aujourd’hui.', 'du calendrier') }}</div>
+        {% if p.calendar %}<div class="pf-measurement-head"><h3 class="pf-card-h">Calendrier</h3>{{ viz.help('calendrier', 'Un carré par jour, du lundi (en haut) au dimanche ; plus il est foncé, plus le temps en mouvement du jour est long. Le carré cerclé est aujourd’hui.', 'du calendrier') }}</div>
         {{ ch.calendar(p.calendar) }}{% endif %}
         {% if p.load %}{% set c = p.load %}
         <section id="charge-detail" class="pf-load-detail">
@@ -113,63 +140,7 @@
             {{ viz.viz_legend([("is-mean", "récente")] + ([("is-ref", "habituelle")] if c.ready else [])) }}
         </section>
         {% endif %}
-        {% if not follower %}<p class="pf-state-links"><a href="/activities">Mes activités ›</a></p>{% endif %}
-    </div>
-</section>
-
-{#- Tendances (owner, 2026-12-18): one compact line per measure over its weeks; a tap opens its full card (the same
-    charts as before: readout, scrub, usual band) -#}
-{% set e = p.fitness %}
-{% if has_sleep_detail or p.vfc or p.fc or p.respiration or e or p.trends %}
-<section id="courbes" class="pf-health-panel pf-health-curves" aria-labelledby="h-courbes">
-    <header class="pf-health-panel-heading"><h2 id="h-courbes" class="pf-health-panel-title">Tendances</h2></header>
-    <div class="pf-panel-body pf-curves pf-trend-rows">
-    {{ garmin_for(g, "nights") }}
-    {% if has_sleep_detail %}{% set b = s.bars[s.r] %}
-        <details class="pf-trend-row" id="sommeil-tendance" open>
-            <summary><span class="pf-trend-name">Sommeil<b>{{ b.read[0] if b.read else '—' }}</b><small>moyenne · {{ (s.ranges|selectattr('0', 'equalto', s.r)|first)[1] }}</small></span>{{ viz.viz_spark_bars(b) }}</summary>
-            <section id="sommeil-detail" class="pf-card pf-curve" aria-labelledby="h-sommeil-detail" data-viz-scope>
-                <div class="pf-card-top">
-                    <h3 id="h-sommeil-detail" class="pf-card-h">Sommeil</h3>{{ viz.help('sommeil-courbes', 'Durée de sommeil enregistrée, siestes comprises. Les couleurs montrent les phases estimées par la montre ; une nuit sans phases reste unie. La moyenne utilise uniquement les jours mesurés et ne constitue pas un objectif personnel.', 'du graphique de sommeil') }}
-                </div>
-                {% for key, label in s.ranges if key == s.r %}{% set b = s.bars[key] %}
-                <div data-range-panel="{{ key }}"{% if key != s.r %} hidden{% endif %}>
-                    {{ viz.viz_day_bars(b, "Sommeil sur 24 heures, " ~ label, "nuit", "Nuit précédente", "Nuit suivante", quiet=True, group="jours" if key == "14" else None) }}
-                    {% if b.legend %}{{ viz.viz_legend(b.legend) }}{% endif %}
-                </div>
-                {% endfor %}
-            </section>
-        </details>
-    {% endif %}
-    {% for key, c in (("vfc", p.vfc), ("fc", p.fc)) if c %}
-        <details class="pf-trend-row" id="{{ key }}-tendance" open>
-            <summary><span class="pf-trend-name">{{ c.title }}<b>{{ c.read[0] }}</b><small>moyenne · {{ c.n }} nuits</small></span>{{ viz.viz_spark(c) }}</summary>
-            <article id="{{ key }}" class="pf-card pf-curve" aria-labelledby="h-{{ key }}">
-                <div class="pf-measurement-head"><h3 id="h-{{ key }}" class="pf-card-h">{{ c.title }}</h3>{{ viz.help(key, c.interpretation.detail ~ ' Les points sont les mesures nocturnes, la ligne leur moyenne glissante et la zone les valeurs habituelles. La moyenne affichée au repos porte sur les mesures visibles.', 'de la VFC' if key == 'vfc' else 'de la FC de nuit') }}</div>
-                {% if c.status.tone == 'danger' %}<p class="pf-card-status is-danger"><i class="pf-dot" aria-hidden="true"></i>{{ c.status_short }}</p>{% endif %}
-                {% if c.measurement and c.measurement.missing_label %}<p class="pf-measurement-meta">{{ c.measurement.missing_label }}</p>{% endif %}
-                {{ viz.viz_night_card(c, c.title, legend=c.legend, central_details=True, quiet=True, group="jours") }}
-            </article>
-        </details>
-    {% endfor %}
-    {% if p.sleep_hrv %}
-        <section id="sommeil-vfc" class="pf-card pf-curve pf-chart-card" aria-labelledby="h-sommeil-vfc">
-            <div class="pf-measurement-head"><h3 id="h-sommeil-vfc" class="pf-card-h">Sommeil et VFC</h3>{{ viz.help('sommeil-vfc', 'Un point par nuit des 30 dernières : ta durée de sommeil (24 h, siestes comprises) et ta VFC de la nuit. La bande est ta VFC habituelle. Les deux évoluent souvent ensemble, mais une nuit isolée varie beaucoup : regarde le nuage, pas un point.', 'du nuage sommeil et VFC') }}</div>
-            {{ ch.scatter(p.sleep_hrv) }}
-        </section>
-    {% endif %}
-    {% if p.respiration and p.respiration.chart %}{% set c = p.respiration %}
-        <details class="pf-trend-row" id="respiration-tendance" open>
-            <summary><span class="pf-trend-name">{{ c.title }}<b>{{ c.chart.read[0] }}</b><small>{{ 'Donnée ancienne' if c.stale else 'moyenne' }}</small></span>{{ viz.viz_spark(c.chart) }}</summary>
-            <article id="respiration" class="pf-card pf-curve" aria-labelledby="h-respiration">
-                <div class="pf-measurement-head"><h3 id="h-respiration" class="pf-card-h">{{ c.title }}</h3>{{ viz.help('respiration', 'Nombre de respirations par minute pendant le sommeil. Compare les variations à tes valeurs habituelles, en tenant compte de ton ressenti.', 'de la respiration') }}</div>
-                {{ viz.viz_night_card(c.chart, c.title, legend=[("is-ref", c.chart.ref.label)] if c.chart.ref else [], central_details=True, quiet=True, group="jours") }}
-            </article>
-        </details>
-    {% endif %}
-    {% if e %}
-        <details class="pf-trend-row" id="forme-tendance" open>
-            <summary><span class="pf-trend-name">FC en footing<b>{{ e.trend.value if e.trend else '—' }}</b><small>{{ e.trend.status if e.trend and e.trend.status else 'sorties faciles comparables' }}</small></span>{{ viz.viz_spark(e) }}</summary>
+    {% set e = p.fitness %}{% if e %}
             <section id="forme" class="pf-card pf-curve" aria-labelledby="h-forme">
                 {{ garmin_for(g, "sessions", true) }}
                 {#- the same chart, name and headline as Activités (training_view.footing): how to read it in its (i) -#}
@@ -177,17 +148,24 @@
                 {{ viz.viz_dots(e, "FC en footing", "forme-footing", quiet=True) }}
                 {{ viz.viz_legend([("is-dot", "sortie facile")] + ([("is-hot", "journée chaude")] if e.dots|selectattr("hot")|list else []) + ([("is-trend", "ta FC habituelle (4 semaines)")] if e.trend_line else [])) }}
             </section>
-        </details>
     {% endif %}
+        {% if not follower %}<p class="pf-state-links"><a href="/activities">Mes activités ›</a></p>{% endif %}
+    </div>
+</section>
+
+{#- Corps: the weigh-ins (owner, 2026-12-18: the cards one under the other, each once; Tendances' other curves moved
+    to their own card: Sommeil, Récupération, Entraînement) -#}
+{% if p.trends %}
+<section id="courbes" class="pf-health-panel pf-health-curves" aria-labelledby="h-courbes">
+    <header class="pf-health-panel-heading"><h2 id="h-courbes" class="pf-health-panel-title">Corps</h2></header>
+    <div class="pf-panel-body pf-curves">
+    {{ garmin_for(g, "nights") }}
     {% for c in p.trends %}
-        <details class="pf-trend-row" id="tendance-{{ c.key }}-row" open>
-            <summary><span class="pf-trend-name">{{ c.title }}<b>{{ c.value }}</b><small>{{ c.delta or ('Donnée ancienne' if c.stale else c.latest) }}</small></span>{% if c.chart %}{{ viz.viz_spark(c.chart) }}{% endif %}</summary>
             {% set about = {'weight': 'du poids', 'body_fat': 'de la masse grasse'}.get(c.key, ': ' ~ c.title) %}
             <article id="tendance-{{ c.key }}" class="pf-card" aria-labelledby="trend-{{ c.key }}-title">
                 <div class="pf-measurement-head"><h3 class="pf-card-h" id="trend-{{ c.key }}-title">{{ c.title }}</h3><span class="pf-head-end">{{ viz.help('tendance-' ~ c.key, 'Les points montrent les mesures enregistrées, la ligne leur moyenne glissante. La moyenne affichée porte sur les mesures visibles, sans remplacer les jours manquants par des zéros. Sélectionne un point pour voir sa valeur datée.', about) }}</span></div>
                 {% if c.chart %}{{ viz.viz_night_card(c.chart, c.title, daytime=True, legend=c.chart.legend, central_details=True, quiet=True) }}{% else %}<p class="pf-measurement-meta">{{ c.latest or 'Valeur du profil' }}</p>{% endif %}
             </article>
-        </details>
     {% endfor %}
     </div>
 </section>
@@ -217,10 +195,12 @@
     </div>
 </section>
 {% endif %}
-{#- only once a quality is placed: no panel of « pas encore mesuré » alone (Santé shows no empty panel) -#}
-{% if profile is defined and profile and profile.measured and not follower %}{% include "partials/profil_matrix.html" %}{% endif %}
 </div>
+{#- one small line at the foot naming every brand the measures came from (owner, 2026-12-18: « garde en petit alors et
+    met tout le monde pour que ce soit clair »): COROS's art. 14.5 among them; the fitness-only line its art. 7.5 -#}
 {% if from_coros %}{{ coros_src.fitness_only("pf-fitness-foot") }}{% endif %}
-<div class="pf-folds">
-    {% include "partials/sante_explanations.html" %}
-</div>
+{% set brands = p.providers if p.providers is defined and p.providers else (["COROS"] if from_coros else []) %}
+{% if from_coros and "COROS" not in brands %}{% set brands = ["COROS"] + brands %}{% endif %}
+{% if brands %}<p class="pf-source text-xs text-gray-500 pf-source-foot" data-source="{{ 'coros' if from_coros else 'all' }}">Données fournies par {% if brands|length == 1 %}{{ brands[0] }}{% else %}{{ brands[:-1]|join(', ') }} et {{ brands[-1] }}{% endif %}</p>{% endif %}
+{#- « Comprendre mes indicateurs » left the page (owner, 2026-12-18): each chart's (i), and the method one link away -#}
+<p class="pf-state-links pf-method-link"><a href="/sante/aide">Méthode et références ›</a></p>

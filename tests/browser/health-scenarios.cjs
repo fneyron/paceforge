@@ -26,7 +26,6 @@ const scenarios = [
           window.ReactNativeWebView = { postMessage() {} }; window.paceforgeNativeRefresh = 2;
         });
         await page.goto(base + '/sante', { waitUntil: 'networkidle' });
-        await page.evaluate(() => document.querySelectorAll('.pf-trend-row').forEach(d => { d.open = true; }));  // Tendances' lines open (2026-12-18)
         await page.evaluate(({ scale, dark }) => {
           document.documentElement.style.fontSize = 16 * scale + 'px';
           document.documentElement.classList.toggle('pf-large-text', scale >= 1.4);
@@ -45,8 +44,8 @@ const scenarios = [
           assert.match(await note.innerText(), /FC de nuit plus haute que d'habitude/);
           assert.doesNotMatch(await note.innerText(), /VFC|fatigue|chaleur|alcool|maladie/i,
             'The ring names the measured change without the generic explanatory paragraph; the HRV stays habitual');
-          assert.match(await page.locator('#comprendre-indicateurs').textContent(), /fatigue|chaleur|alcool|maladie/i,
-            'The explanation remains accessible in the disclosure');
+          assert.match(await page.locator('#help-fc').textContent(), /fatigue|chaleur|alcool|maladie/i,
+            'The explanation remains accessible in the card\u2019s (i)');
           // the cards rest on their average now: the last night's values are its readout's
           const lastNight = selector => page.locator(selector + ' .pf-viz-data').evaluate(el => JSON.parse(el.textContent).r.at(-1).join(' '));
           assert.match(await lastNight('#fc'), /56/);
@@ -70,7 +69,7 @@ const scenarios = [
           assert.equal(await page.locator('#sommeil .pf-tl').count(), 0, 'Stage totals must not fabricate a chronology');
         }
         assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1), false, key + ': horizontal overflow');
-        for (const selector of ['#recuperation .pf-night-row', '#charge-detail figure', '#vfc-tendance summary', '#fc-tendance summary']) {
+        for (const selector of ['#recuperation .pf-signal', '#charge-detail figure', '#vfc figure', '#fc figure']) {
           assert.ok(await page.locator(selector).first().isVisible(), key + ': hidden primary plot');
         }
         await page.screenshot({ path: `${output}/${key}-top.png` });

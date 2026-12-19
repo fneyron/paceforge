@@ -67,12 +67,11 @@ async def test_no_default_readout_repeats_a_number_of_another_page(client: Async
     assert sante["sommeil-14"] == ("7h20", "en moyenne", "")
     # …the nightly HR card prints last night's value (its row a word, no other block prints it)…
     assert sante["fc"][0] == "45\u00a0bpm" and "Garmin" not in sante["fc"][2]
-    assert sante["fc"][1] == "en moyenne"  # real dated measurement, not the rolling average
+    assert sante["fc"][1] == "cette nuit"  # at rest: last night, the value its gauge places (owner, 2026-12-18)
     assert " · d'habitude " not in sante["fc"][2]  # source and reference share the central explanation
-    context = re.search(r'data-viz-detail-for="fc">(.*?)</p>', page, re.S).group(1)
-    assert "Garmin" in context and "moyenne 7 jours" in context
+    assert "data-viz-detail-for" not in page  # « Comprendre mes indicateurs » left the page (owner, 2026-12-18)
     fc = dict(FIG.findall(page))["fc"]
-    assert "Moyenne" in re.search(r'aria-valuetext="([^"]*)"', fc).group(1)
+    assert "Dernière mesure, cette nuit" in re.search(r'aria-valuetext="([^"]*)"', fc).group(1)
     assert before["nuits-course"][0] == "J‑14 → J‑1" and "Nuit " not in before["nuits-course"][1]  # not the race
     assert "recup" not in after  # v4.3: no recovery part on the race page after the race
     # this week's hours: Activités' week heading prints them; neither A1 (it rests on the average of the complete

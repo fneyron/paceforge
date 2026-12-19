@@ -1,7 +1,6 @@
 """Santé's larger charts (owner, 2026-12-18: « des radars, nuages, courbes de points, barres »): sante_charts."""
 from datetime import date, datetime, timedelta, timezone
 
-from app.services import athlete_profile as ap
 from app.services import sante_charts as ch
 from app.services.sante_training import Session
 
@@ -29,19 +28,6 @@ def test_the_recovery_radar_reads_the_rings_numbers_and_never_a_new_score():
     assert no_week["axes"][3]["dot"] is None and no_week["axes"][3]["value"] is None
     # fewer than three signals: no radar
     assert ch.radar({"score": {"parts": []}, "dials": _page()["dials"]}) is None
-
-
-def test_the_profile_radar_places_each_measured_quality_on_three_levels():
-    q = [ap.Quality("vitesse", "Vitesse au-dessus du seuil", ap.FORCE, "190 m"),
-         ap.Quality("durabilite", "Endurance", ap.FAIBLESSE, "1,12"),
-         ap.Quality("regularite", "Régularité", ap.MOYENNE, "4 séances"),
-         ap.Quality("lactate", "Seuils lactate", None, missing="un test")]
-    r = ch.profile_radar(ap.Profile(None, q))
-    assert [(a["label"], a["v01"]) for a in r["axes"]] == [
-        ("Vitesse", 1.0), ("Endurance", 1 / 3), ("Régularité", 2 / 3), ("Lactate", None)]
-    assert r["axes"][3]["dot"] is None  # not measured: no point, never a guess
-    assert ch.profile_radar(ap.Profile(None, q[:2])) is None
-    assert ch.profile_radar(ap.Profile(None, [ap.Quality(k, k, None) for k in "abc"])) is None
 
 
 def _run(day, minutes, hr=None, segs=None, sid=1):
@@ -90,3 +76,48 @@ def test_the_calendar_shades_each_day_by_its_minutes_over_twelve_weeks():
     assert [cell["level"] for cell in c["cells"][-2:]] == [4, 2] and c["cells"][-1]["today"]
     assert "2 jours" in c["aria"] and len(by_day) == len(c["cells"])
     assert ch.calendar([_run(D - timedelta(weeks=20), 60)], D) is None
+
+
+class _N:
+    def __init__(self, hrv):
+        self.hrv = hrv
+
+    def value(self, k):
+        return self.hrv if k == "hrv" else None
+
+    def source_of(self, k):
+        return "COROS"
+
+
+def _fused(monkeypatch, tst):
+    """60 nights: a 90-min run every 3rd day; the night after it 10 % lower; `tst(day)` its sleep."""
+    from app.services import nights as nt
+    monkeypatch.setattr(nt, "night_value", lambda nights, d, metric: tst(d))
+    nights, sessions = {}, []
+    for k in range(60):
+        d = D - timedelta(days=k)
+        if k % 3 == 1:
+            sessions.append(_run(d, 90, sid=k))
+        nights[d] = _N(54.0 if k % 3 == 0 else 60.0)
+    hrv_days = {d: (n.hrv, (57.0, 63.0)) for d, n in nights.items()}
+    return nights, hrv_days, sessions
+
+
+def test_the_orbit_puts_each_day_on_a_spoke_today_at_the_top(monkeypatch):
+    nights, hrv_days, sessions = _fused(monkeypatch, lambda d: 450)
+    o = ch.orbit(nights, hrv_days, sessions, D)
+    assert len(o["spokes"]) == 30 and o["spokes"][-1]["today"] and o["spokes"][-1]["a"] == 0
+    today = o["spokes"][-1]
+    assert today["hrv"]["side"] == "below" and today["sleep"][0] == o["c"]  # straight up from the centre
+    assert sum("load" in sp for sp in o["spokes"]) == 10
+    assert ch.orbit({}, {}, [], D) is None
+
+
+def test_insights_compare_the_athlete_s_own_nights_and_stay_quiet_under_a_small_gap(monkeypatch):
+    nights, hrv_days, sessions = _fused(monkeypatch, lambda d: 450 if (D - d).days % 2 else 360)
+    by = {i["key"]: i for i in ch.insights(nights, hrv_days, sessions, D)}
+    assert by["load"]["big"] == "−10 %"  # after a 90-min day, against after a rest day
+    assert "sleep" not in by  # sleep and HRV unrelated here: no number said
+    assert by["usual"]["big"] == "20/30"
+    nights, hrv_days, sessions = _fused(monkeypatch, lambda d: None)
+    assert "sleep" not in {i["key"] for i in ch.insights(nights, hrv_days, [], D)}

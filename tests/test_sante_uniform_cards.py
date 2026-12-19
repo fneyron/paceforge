@@ -36,7 +36,8 @@ def test_page_shows_charge_and_no_list_of_activities():
     html = _env().get_template("partials/sante_page.html").render(page=p)
     assert '<section id="charge-detail"' in html and 'href="/activities"' in html
     assert 'id="activites-recentes"' not in html and 'pf-recent-activities' not in html
-    assert html.index('<section id="entrainement"') < html.index('<section id="courbes"') < html.index('id="zones-fc"')
+    assert html.index('<section id="entrainement"') < html.index('id="zones-fc"')
+    assert '<section id="courbes"' not in html  # no weigh-in: no Corps card
     assert "Sortie ancienne" not in html
     assert '<span class="pf-help-tip"><span role="tooltip" id="help-charge">' in html
     assert "<small>30 jours</small>" not in html and "Repère de forme" not in html

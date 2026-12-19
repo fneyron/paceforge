@@ -11,7 +11,6 @@
     {% for a in r.axes %}
     {% if a.dot %}<circle cx="{{ a.dot[0] }}" cy="{{ a.dot[1] }}" r="5" class="pf-radar-dot is-{{ a.tone }}"><title>{{ a.label }} : {{ a.value }}</title></circle>{% endif %}
     <text x="{{ a.x }}" y="{{ a.y }}" text-anchor="{{ a.anchor }}" class="pf-radar-label{% if not a.dot %} is-none{% endif %}">{{ a.label }}</text>
-    {% if a.dot and a.value and a.value|length <= 6 %}<text x="{{ a.x }}" y="{{ a.y + 15 }}" text-anchor="{{ a.anchor }}" class="pf-radar-value">{{ a.value }}</text>{% endif %}
     {% endfor %}
 </svg>
 {% if legend %}<p class="pf-viz-legend" aria-hidden="true">{% for c, w in legend %}<span><i class="pf-lg {{ c }}"></i>{{ w }}</span>{% endfor %}</p>{% endif %}
@@ -72,5 +71,24 @@
     {% for cell in c.cells %}<rect x="{{ cell.x }}" y="{{ cell.y }}" width="{{ c.size }}" height="{{ c.size }}" rx="4" class="pf-heat is-{{ cell.level }}{% if cell.today %} is-today{% endif %}"><title>{{ cell.title }}</title></rect>{% endfor %}
 </svg>
 <p class="pf-viz-legend pf-heat-legend" aria-hidden="true"><span>repos</span>{% for l in range(5) %}<i class="pf-heat-key is-{{ l }}"></i>{% endfor %}<span>1h30 et plus</span></p>
+</figure>
+{% endmacro %}
+
+{% macro orbit(o) %}
+<figure class="pf-orbit">
+<svg viewBox="0 0 {{ o.S }} {{ o.S }}" class="pf-orbit-svg" role="img" aria-label="{{ o.aria }}">
+    <circle cx="{{ o.c }}" cy="{{ o.c }}" r="{{ o.rings.sleep[1] }}" class="pf-orbit-zone is-sleep"/>
+    <circle cx="{{ o.c }}" cy="{{ o.c }}" r="{{ o.rings.load[1] }}" class="pf-orbit-zone is-load"/>
+    <circle cx="{{ o.c }}" cy="{{ o.c }}" r="{{ o.rings.load[0] }}" class="pf-orbit-zone-in"/>
+    <circle cx="{{ o.c }}" cy="{{ o.c }}" r="{{ o.ref8 }}" class="pf-orbit-ref"/>
+    <circle cx="{{ o.c }}" cy="{{ o.c }}" r="{{ o.rings.hrv }}" class="pf-orbit-hrv-track"/>
+    {% for sp in o.spokes %}<g class="pf-orbit-day{% if sp.today %} is-today{% endif %}"><title>{{ sp.title }}</title>
+        {% if sp.sleep %}<line x1="{{ sp.sleep[0] }}" y1="{{ sp.sleep[1] }}" x2="{{ sp.sleep[2] }}" y2="{{ sp.sleep[3] }}" class="pf-orbit-sleep"/>{% endif %}
+        {% if sp.load %}<line x1="{{ sp.load[0] }}" y1="{{ sp.load[1] }}" x2="{{ sp.load[2] }}" y2="{{ sp.load[3] }}" class="pf-orbit-load"/>{% endif %}
+        {% if sp.hrv %}<circle cx="{{ sp.hrv.xy[0] }}" cy="{{ sp.hrv.xy[1] }}" r="{{ 5.5 if sp.today else 4 }}" class="pf-orbit-hrv is-{{ sp.hrv.side }}"/>{% endif %}
+    </g>{% endfor %}
+    {% for m in o.marks %}<text x="{{ m.xy[0] }}" y="{{ m.xy[1] + 4 }}" text-anchor="{{ m.anchor }}" class="pf-orbit-mark">{{ m.label }}</text>{% endfor %}
+</svg>
+<p class="pf-viz-legend" aria-hidden="true"><span><i class="pf-lg is-orbit-sleep"></i>sommeil</span><span><i class="pf-lg is-orbit-hrv"></i>VFC habituelle</span><span><i class="pf-lg is-orbit-low"></i>VFC hors zone</span><span><i class="pf-lg is-orbit-load"></i>entraînement</span></p>
 </figure>
 {% endmacro %}

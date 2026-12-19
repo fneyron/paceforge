@@ -98,12 +98,12 @@ async def test_the_page_keeps_weight_and_body_fat_without_steps(db_session, test
     assert trends["body_fat"]["delta"] == "0,0 % en 4 sem."
     html = _env().get_template("partials/sante_page.html").render(page=p)
     # Tendances (owner, 2026-12-18): one compact line each, its card folded under it
-    assert 'id="tendance-weight-row"' in html and 'id="tendance-body_fat-row"' in html and "Au quotidien" not in html
+    assert 'id="tendance-weight"' in html and 'id="tendance-body_fat"' in html and "Au quotidien" not in html
     assert 'id="tendance-steps"' not in html
     for gone in ("FC sur 24 h", "Stress", "Respiration sur 24 h", "pf-measurement-insight"):
         assert gone not in html, gone
-    # the explanations are a fold at the bottom, after the charts
-    assert html.index('id="courbes"') < html.index('id="comprendre-indicateurs"')
+    # « Comprendre mes indicateurs » left the page (owner, 2026-12-18): the method is one link at the foot
+    assert html.index('id="courbes"') < html.index('href="/sante/aide"') and 'id="comprendre-indicateurs"' not in html
     items = {i["key"]: i for i in p["explanations"]["items"]}
     assert items["weight"]["chart_key"] == "trend-weight" and "14 jours" in " ".join(items["weight"]["details"])
 

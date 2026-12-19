@@ -17,7 +17,6 @@ const required = ['#sommeil-detail [data-range-panel]:not([hidden]) figure',
       await page.addInitScript(() => { window.ReactNativeWebView = { postMessage() {} }; window.paceforgeNativeRefresh = 2; });
       await page.goto(base + '/sante', { waitUntil: 'networkidle' });
       // the 30-night charts open under their Tendances line (owner, 2026-12-18): open them all to look at them
-      await page.evaluate(() => document.querySelectorAll('.pf-trend-row').forEach(d => { d.open = true; }));
       await page.evaluate(({ scale, dark }) => {
         document.documentElement.style.fontSize = 16 * scale + 'px';
         document.documentElement.classList.toggle('pf-large-text', scale >= 1.4);
@@ -60,7 +59,7 @@ const required = ['#sommeil-detail [data-range-panel]:not([hidden]) figure',
         assert.ok(await page.locator(selector).count(), `${label}: missing main graph ${selector}`);
         for (const figure of await page.locator(selector).all()) assert.ok(await figure.isVisible(), `${label}: folded main graph ${selector}`);
       }
-      assert.ok(await page.locator('#recuperation .pf-night-row').first().isVisible(), `${label}: the night's rows`);
+      assert.ok(await page.locator('#recuperation .pf-signal').first().isVisible(), `${label}: the night's rows`);
       if (await page.locator('#forme').count()) assert.ok(await page.locator('#forme figure').isVisible(), `${label}: fitness graph folded`);
       assert.ok(await page.locator('.pf-phases-legend').isVisible(), `${label}: sleep phases missing from the fixture`);
       for (const selector of ['#comprendre-indicateurs']) {
