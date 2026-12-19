@@ -103,7 +103,7 @@ async def test_the_page_keeps_weight_and_body_fat_without_steps(db_session, test
     for gone in ("FC sur 24 h", "Stress", "Respiration sur 24 h", "pf-measurement-insight"):
         assert gone not in html, gone
     # « Comprendre mes indicateurs » left the page (owner, 2026-12-18): the method is one link at the foot
-    assert html.index('id="courbes"') < html.index('href="/sante/aide"') and 'id="comprendre-indicateurs"' not in html
+    assert 'href="/sante/aide"' not in html and 'id="comprendre-indicateurs"' not in html
     items = {i["key"]: i for i in p["explanations"]["items"]}
     assert items["weight"]["chart_key"] == "trend-weight" and "14 jours" in " ".join(items["weight"]["details"])
 

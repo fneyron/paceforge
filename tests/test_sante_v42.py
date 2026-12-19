@@ -557,7 +557,7 @@ async def test_the_method_folds_and_their_sources(as_user, db_session, test_user
     monkeypatch.setattr(sante, "athlete_today", today)
     await seed_owner_v4(db_session, test_user)
     html = (await as_user.get("/sante")).text
-    assert 'href="/sante/aide"' in html and "Comment je calcule" not in html
+    assert 'href="/sante/aide"' not in html and "Comment je calcule" not in html  # unlinked (owner, 2026-12-19)
     help_page = await as_user.get("/sante/aide")
     assert help_page.status_code == 200
     folds = re.findall(r'<details class="pf-fold">(.*?)</details>', help_page.text, re.S)

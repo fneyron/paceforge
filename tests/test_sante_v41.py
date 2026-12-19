@@ -120,11 +120,13 @@ async def test_the_stages_bar_and_its_legend_on_the_owners_page(as_user: AsyncCl
     main = _main(await _page(as_user, monkeypatch, D8))
     hero = main.split('<section id="sommeil"')[1].split("</section>")[0]  # « Cette nuit »
     # the night as a ring of its phases, each arc as long as its minutes (owner, 2026-12-18: « encore plus visuel »)
-    assert 'class="pf-donut" aria-hidden="true"' in hero
-    assert 'class="pf-phases-legend" aria-label="Phases estimées par ta montre :' in hero
-    arcs = re.findall(r'class="pf-donut-arc pf-ph-stroke is-(\w+)" stroke-width="\d+" stroke-dasharray="([\d.]+) ', hero)
+    # drawn by ECharts from its data (owner, 2026-12-19: « utilise une vraie bibliothèque »)
+    box = re.search(r'<div class="pf-ec pf-ec-donut pf-donut" data-ec="donut" data-ec-data=\'([^\']*)\' aria-hidden="true"', hero)
+    assert box
+    arcs = [(p["key"], p["min"]) for p in json.loads(H.unescape(box.group(1)))["parts"]]
     assert [k for k, _ in arcs] == ["awake", "light", "deep", "rem"]
-    assert float(arcs[1][1]) > float(arcs[3][1]) > float(arcs[2][1]) > float(arcs[0][1])
+    assert arcs[1][1] > arcs[3][1] > arcs[2][1] > arcs[0][1]
+    assert 'class="pf-phases-legend" aria-label="Phases estimées par ta montre :' in hero
     for name, hm in (("Éveil", "10 min"), ("Léger", "5h30"), ("Profond", "1h10"), ("Paradoxal", "2h00")):
         assert f"<span>{name}</span><b>{hm}</b>" in hero  # a short phase stays readable outside its narrow arc
     # Interpretation is available in the shared help, without repeating it below the chart.

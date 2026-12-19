@@ -1,5 +1,7 @@
 """Santé's larger charts (owner, 2026-12-18: « quand je dis graphique je pense à des radars, nuages, courbes de
-points, barres »): geometry only, drawn by partials/sante_charts.html on the --pf-* tokens.
+points, barres »; 2026-12-19: « utilise une vraie bibliothèque pour les graphiques »): the data of each chart, drawn
+in the browser by Apache ECharts (static/js/sante-charts.js) on the --pf-* tokens. The `ec` key of each is what the
+chart reads; the rest (words, aria) the page prints.
 
 - `radar`: today's signals, each in % of the athlete's own usual value (the same numbers as the rings and the
   nightly index: sante_score's per-signal scores, the Sommeil and Entraînement dials), never a new score;
@@ -46,7 +48,10 @@ def _radar(axes: list[dict], rings: list[float], refs: list[dict], top: float) -
                     "anchor": anchor, "spoke": _point(i, n, 1.0),
                     "dot": _point(i, n, v) if v is not None else None, "v01": v})
     shown = [a["v01"] if a["v01"] is not None else 0.0 for a in out]
-    return {"W": RADAR_SIZE, "axes": out, "grid": [_poly(n, [k] * n) for k in rings],
+    ec = {"ind": [{"name": a["label"]} for a in out], "top": top, "today": [None if a["v"] is None else
+                                                                          round(min(a["v"], top), 3) for a in out],
+          "values": [a["value"] for a in out], "refs": [{"level": r["level"], "label": r.get("label", "")} for r in refs]}
+    return {"ec": ec, "W": RADAR_SIZE, "axes": out, "grid": [_poly(n, [k] * n) for k in rings],
             "refs": [{**r, "points": _poly(n, [r["level"] / top] * n)} for r in refs],
             "shape": _poly(n, shown), "n": n,
             "aria": " ; ".join(f"{a['label']} : {a['value'] or 'pas de mesure'}" for a in axes)}
@@ -99,7 +104,9 @@ def sleep_hrv(nights, today: date, usual: tuple | None) -> dict | None:
     X = lambda v: round(L + (v - x0) / (x1 - x0) * (W - L - 8), 1)  # noqa: E731
     Y = lambda v: round(H - B - (v - y0) / (y1 - y0) * (H - B - 10), 1)  # noqa: E731
     step = 5 if span < 30 else 10
-    return {"W": W, "H": H, "L": L, "base": H - B,
+    ec = {"pts": [[round(t, 2), round(v, 1), f"{viz.d_short(d)} · {viz.hm(round(t * 60))} · {round(v)} ms"]
+                  for d, t, v in pts], "band": [round(usual[0], 1), round(usual[1], 1)] if usual else None}
+    return {"ec": ec, "W": W, "H": H, "L": L, "base": H - B,
             "dots": [{"x": X(t), "y": Y(v), "last": d == pts[-1][0],
                       "title": f"{viz.d_short(d)} · {viz.hm(round(t * 60))} · {round(v)} ms"} for d, t, v in pts],
             "band": {"y": Y(usual[1]), "h": round(Y(usual[0]) - Y(usual[1]), 1)} if usual else None,
@@ -150,7 +157,11 @@ def weeks(sessions, until: date, max_hr: float | None) -> dict | None:
     easy_share = None
     if max_hr and sum(total):
         easy_share = round(100 * (1 - sum(hard) / sum(total)))
-    return {"W": W, "H": H, "base": base, "bars": bars, "split": bool(max_hr),
+    ec = {"labels": ["cette sem." if i == WEEKS - 1 else f"S−{WEEKS - 1 - i}" for i in range(WEEKS)],
+          "titles": [b["title"] for b in bars], "easy": [round(t - h) for t, h in zip(total, hard)],
+          "hard": [round(h) for h in hard], "split": bool(max_hr), "mean": round(mean) if mean else None,
+          "mean_label": viz.hm(round(mean / 5) * 5) if mean else None}
+    return {"ec": ec, "W": W, "H": H, "base": base, "bars": bars, "split": bool(max_hr),
             "mean": {"y": round(base - mean * k, 1), "label": viz.hm(round(mean / 5) * 5)} if mean else None,
             "xt": [{"x": round(i * slot + slot / 2, 1), "label": "cette sem." if i == WEEKS - 1 else f"S−{WEEKS - 1 - i}"}
                    for i in range(WEEKS) if i in (0, 4, 8, WEEKS - 1)],
@@ -175,7 +186,8 @@ def donut(phases: dict | None) -> dict | None:
     arcs, at = [], 0.0
     for p in parts:
         length = c * p["min"] / total
-        arcs.append({"key": p["key"], "name": p["name"], "hm": p["hm"], "pct": round(100 * p["min"] / total),
+        arcs.append({"key": p["key"], "name": p["name"], "hm": p["hm"], "min": p["min"],
+                     "pct": round(100 * p["min"] / total),
                      "dash": f"{max(length - gap, 0.5):.2f} {c:.2f}", "offset": f"{-at:.2f}"})
         at += length
     return {"r": DONUT_R, "w": DONUT_W, "c": c, "arcs": arcs}
@@ -228,69 +240,51 @@ def calendar(sessions, until: date) -> dict | None:
                           "today": day == until,
                           "title": f"{viz.d_short(day)} : {viz.hm(m) if m else 'repos'}"})
     days = sum(1 for m in minutes.values() if m)
-    return {"W": left + CAL_WEEKS * (size + gap), "H": top + 7 * (size + gap), "size": size, "cells": cells,
+    span = [first + timedelta(days=k) for k in range((until - first).days + 1)]
+    ec = {"range": [first.isoformat(), (first + timedelta(weeks=CAL_WEEKS) - timedelta(days=1)).isoformat()],
+          "days": [[d.isoformat(), round(minutes.get(d, 0.0)), f"{viz.d_short(d)} : "
+                    f"{viz.hm(minutes[d]) if minutes.get(d) else 'repos'}"] for d in span],
+          "today": until.isoformat(), "steps": list(CAL_STEPS)}
+    return {"ec": ec, "W": left + CAL_WEEKS * (size + gap), "H": top + 7 * (size + gap), "size": size, "cells": cells,
             "months": months, "rows": [{"y": top + d * (size + gap) + size - 6, "label": "LMMJVSD"[d]}
                                        for d in (0, 2, 4, 6)],
             "aria": f"Calendrier des {CAL_WEEKS} dernières semaines : {days} jours d’entraînement."}
 
 
 ORBIT_DAYS = 30
-ORBIT_SLEEP_MAX = 600  # (H) minutes at the sleep ring's outer edge: 10 h
-ORBIT_SLEEP_REF = 480  # the 8 h reference the Sommeil ring reads
-ORBIT_LOAD_MAX = 150  # (H) minutes at the training ring's outer edge
-
-
-def _polar(angle: float, r: float, c: float) -> tuple[float, float]:
-    a = math.radians(angle)
-    return round(c + r * math.sin(a), 1), round(c - r * math.cos(a), 1)
 
 
 def orbit(nights, hrv_days: dict, sessions, today: date) -> dict | None:
-    """The 30 last days in one circle (owner, 2026-12-18: « un truc révolutionnaire… qui fusionne toutes les
-    données »): one spoke per day, today at the top and the days running clockwise towards it. Inside, the night's
-    sleep (24 h, as the Sommeil ring); in the middle, the night's VFC against its usual band (the VFC card's, the one
-    the state reads: in it, under it or over it); outside, the day's moving time. Shapes only, no new score.
-    `hrv_days`: {day: (value, band)} from the VFC card. None without anything on 7 days."""
-    S = 372
-    c = S / 2
-    R0, R1, RH, L0, L1 = 26.0, 90.0, 102.0, 114.0, 148.0
+    """The 30 last days, one column per day, three rows aligned on them (owner, 2026-12-18: « un truc qui fusionne
+    toutes les données »; 2026-12-19: « une vraie bibliothèque »): the night's sleep (24 h, as the Sommeil ring, its
+    8 h reference), the night's VFC against its usual band (the VFC card's, the one the state reads), the day's
+    moving time. One touch reads the three for a day. Values only, no new score. `hrv_days`: {day: (value, band)}
+    from the VFC card. None without anything on 7 days."""
     minutes: dict[date, float] = {}
     for s in sessions:
         minutes[s.day] = minutes.get(s.day, 0.0) + s.minutes
-    step = 360 / ORBIT_DAYS
-    spokes, filled = [], 0
-    for i in range(ORBIT_DAYS):
-        d = today - timedelta(days=ORBIT_DAYS - 1 - i)
-        a = (i + 1) * step - 360 + 0.0  # today at 0° (the top)
+    days = [today - timedelta(days=ORBIT_DAYS - 1 - i) for i in range(ORBIT_DAYS)]
+    sleep, hrv, lo, hi, side, load, filled = [], [], [], [], [], [], 0
+    for d in days:
         tst = nt.night_value(nights, d, "tst24") if d in nights else None
-        hrv, band = hrv_days.get(d, (None, None))
+        v, band = hrv_days.get(d, (None, None))
         m = minutes.get(d, 0.0)
-        spoke: dict = {"a": a, "today": d == today, "title": viz.d_short(d)}
-        if tst:
-            r = R0 + min(tst, ORBIT_SLEEP_MAX) / ORBIT_SLEEP_MAX * (R1 - R0)
-            spoke["sleep"] = (*_polar(a, R0, c), *_polar(a, r, c))
-            spoke["title"] += f" · sommeil {viz.hm(tst)}"
-        if hrv is not None:
-            side = "none" if not band else "in" if band[0] <= hrv <= band[1] else "below" if hrv < band[0] else "above"
-            spoke["hrv"] = {"xy": _polar(a, RH, c), "side": side}
-            spoke["title"] += f" · VFC {round(hrv)} ms"
-        if m:
-            r = L0 + 4 + min(m, ORBIT_LOAD_MAX) / ORBIT_LOAD_MAX * (L1 - L0 - 4)
-            spoke["load"] = (*_polar(a, L0, c), *_polar(a, r, c))
-            spoke["title"] += f" · entraînement {viz.hm(m)}"
-        filled += any(k in spoke for k in ("sleep", "hrv", "load"))
-        spokes.append(spoke)
+        sleep.append(round(tst / 60, 2) if tst else None)
+        hrv.append(round(v, 1) if v is not None else None)
+        lo.append(round(band[0], 1) if band else None)
+        hi.append(round(band[1], 1) if band else None)
+        side.append(None if v is None else "none" if not band else "in" if band[0] <= v <= band[1]
+                    else "below" if v < band[0] else "above")
+        load.append(round(m))
+        filled += bool(tst or v is not None or m)
     if filled < 7:
         return None
-    marks = []
-    for k in range(4):
-        x, y = _polar(-k * 7 * step, L1 + 18, c)
-        marks.append({"xy": (x, y), "label": "auj." if k == 0 else f"−{7 * k} j", "anchor": "middle"})
-    return {"S": S, "c": c, "spokes": spokes, "marks": marks,
-            "rings": {"sleep": (R0, R1), "hrv": RH, "load": (L0, L1)},
-            "ref8": round(R0 + ORBIT_SLEEP_REF / ORBIT_SLEEP_MAX * (R1 - R0), 1),
-            "aria": f"Les {ORBIT_DAYS} derniers jours en cercle : au centre le sommeil de chaque nuit, au milieu sa VFC "
-                    f"face à tes valeurs habituelles, autour le temps d’entraînement du jour."}
+    ec = {"labels": [viz.d_short(d) for d in days], "ticks": [f"{d.day}/{d.month}" for d in days],
+          "sleep": sleep, "hrv": hrv, "lo": lo, "hi": hi, "side": side, "load": load,
+          "sleep_hm": [viz.hm(round(h * 60)) if h else None for h in sleep],
+          "load_hm": [viz.hm(m) if m else None for m in load]}
+    return {"ec": ec, "aria": f"Les {ORBIT_DAYS} derniers jours, jour par jour : le sommeil de chaque nuit, sa VFC face "
+                              f"à tes valeurs habituelles et le temps d’entraînement du jour."}
 
 
 INSIGHT_DAYS = 90  # (H) the window the insights compare nights in

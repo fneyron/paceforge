@@ -2562,6 +2562,11 @@ html[data-coach-vue="mois"] .pf-cal-page:not([data-vue]) :is(.pf-cal-week-view, 
 .pf-health-panel .pf-panel-body > .pf-card:first-child { border-top: 0; margin-top: 0; padding-top: 0; }
 .pf-source-foot { margin-top: 4px; }
 
+/* ── Graphiques ECharts de la page Santé (static/js/sante-charts.js) ── */
+.pf-ec { width: 100%; min-width: 0; position: relative; }
+.pf-ec.pf-ec-donut { width: 132px; flex: none; }
+.pf-ec svg { display: block; }
+
 /* ── Garmin Connect tile (partials/official_connection.html, sante.html, mobile.html) ──────────────────────────────
    Garmin's own image, unaltered (« Please do not alter these images »): shown at its guidelines' minimum, 88 px high,
    scaled uniformly, with clear space around it. Nothing here changes how it looks: no radius (its corners are its

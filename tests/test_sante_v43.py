@@ -165,7 +165,7 @@ async def test_the_owner_s_sante_page_names_only_the_recent_recorded_course(as_u
     for name in ("Morning Trail Run", "Les Houches"):
         assert name not in main, name
     assert "Après Transjeju 100M · J+5" not in main
-    assert 'href="/sante/aide"' in main and "Comment je calcule" not in main
+    assert 'href="/sante/aide"' not in main and "Comment je calcule" not in main
     # Forme, the HR-zone method and Forces et faiblesses describe runs in general; none is a named past-outing reminder.
     # The activity-name assertions above still cover the whole page, including those sections.
     rest = re.sub(r'<section id="(?:forme|zones-fc|forces-faiblesses)".*?</section>', "", main, flags=re.S)

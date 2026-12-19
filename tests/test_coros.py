@@ -1390,7 +1390,7 @@ async def test_unread_daily_details_keep_phases_visible_then_accept_corrections_
     assert row.details["stages"] == original and row.details["stages_read"]
     assert (await coros.coros_status(db_session, test_user.id))["retryable_partial"]
     html = (await as_user.get("/sante")).text
-    assert 'class="pf-donut" aria-hidden="true"' in html
+    assert 'class="pf-ec pf-ec-donut pf-donut" data-ec="donut"' in html
     assert 'class="pf-phases-legend" aria-label="Phases estimées par ta montre :' in html
     fake.tool_status.clear()
     fake.texts["queryDailyHealthData"] = text.replace("Deep: 1h 16min | Light: 5h 43min",

@@ -103,13 +103,14 @@ def _fused(monkeypatch, tst):
     return nights, hrv_days, sessions
 
 
-def test_the_orbit_puts_each_day_on_a_spoke_today_at_the_top(monkeypatch):
+def test_the_month_aligns_sleep_hrv_and_training_on_the_same_30_days_today_last(monkeypatch):
     nights, hrv_days, sessions = _fused(monkeypatch, lambda d: 450)
-    o = ch.orbit(nights, hrv_days, sessions, D)
-    assert len(o["spokes"]) == 30 and o["spokes"][-1]["today"] and o["spokes"][-1]["a"] == 0
-    today = o["spokes"][-1]
-    assert today["hrv"]["side"] == "below" and today["sleep"][0] == o["c"]  # straight up from the centre
-    assert sum("load" in sp for sp in o["spokes"]) == 10
+    ec = ch.orbit(nights, hrv_days, sessions, D)["ec"]
+    for key in ("labels", "ticks", "sleep", "hrv", "lo", "hi", "side", "load", "sleep_hm", "load_hm"):
+        assert len(ec[key]) == 30, key
+    assert ec["ticks"][-1] == f"{D.day}/{D.month}" and ec["sleep"][-1] == 7.5 and ec["sleep_hm"][-1] == "7h30"
+    assert ec["side"][-1] == "below"  # the VFC card's band, the one the state reads
+    assert sum(bool(m) for m in ec["load"]) == 10 and ec["load_hm"].count(None) == 20
     assert ch.orbit({}, {}, [], D) is None
 
 
@@ -121,3 +122,15 @@ def test_insights_compare_the_athlete_s_own_nights_and_stay_quiet_under_a_small_
     assert by["usual"]["big"] == "20/30"
     nights, hrv_days, sessions = _fused(monkeypatch, lambda d: None)
     assert "sleep" not in {i["key"] for i in ch.insights(nights, hrv_days, [], D)}
+
+
+def test_the_charts_use_the_vendored_echarts_with_its_licence():
+    """A real chart library (owner, 2026-12-19: « utilise une vraie bibliothèque »), served from the site like the
+    other vendored libraries, its Apache-2.0 licence and NOTICE beside it."""
+    from pathlib import Path
+    root = Path(__file__).resolve().parents[1] / "app/static"
+    js = (root / "js/sante-charts.js").read_text()
+    assert "/static/vendor/echarts-6.1.0.min.js" in js and "cdn" not in js.lower()
+    assert (root / "vendor/echarts-6.1.0.min.js").stat().st_size > 500_000
+    licence = (root / "vendor/licenses/echarts-6.1.0.txt").read_text()
+    assert "Apache License" in licence and "Apache ECharts" in licence
