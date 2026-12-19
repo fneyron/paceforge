@@ -2,7 +2,7 @@
 
 {% block title %}{{ activity.name }} — PaceForge{% endblock %}
 
-{% block head %}<script defer src="/static/vendor/alpine-3.14.8.min.js?v={{ request.app.state.build_id }}"></script>{% endblock %}
+{% block head %}<script defer src="/static/vendor/alpine-3.14.8.min.js?v={{ request.app.state.asset_v('vendor/alpine-3.14.8.min.js') }}"></script>{% endblock %}
 {% import "partials/_viz.html" as vz %}
 
 {% block content %}
@@ -238,7 +238,7 @@
 {% endblock %}
 
 {% block scripts %}
-{% if laps_chart %}<script defer src="/static/js/pf-viz.js?v={{ request.app.state.build_id }}"></script>{% endif %}
+{% if laps_chart %}<script defer src="/static/js/pf-viz.js?v={{ request.app.state.asset_v('js/pf-viz.js') }}"></script>{% endif %}
 <script>
 // « ‹ »: opened from one of the lists on this site (Activités, Santé), go back in the history, so the list comes
 // back as it was left (its filter, its loaded weeks, its scroll), in a browser and in the app's web view alike. The

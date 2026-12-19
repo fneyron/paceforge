@@ -13,6 +13,7 @@ from starlette.middleware.sessions import SessionMiddleware
 from starlette.requests import Request
 from starlette.datastructures import MutableHeaders
 
+from app.assets import asset_version
 from app.build import BUILD_ID
 from app.config import settings
 from app.exceptions import register_exception_handlers
@@ -86,7 +87,8 @@ class VersionedStaticFiles(StaticFiles):
         if response.status_code in {200, 304}:
             # Do not freeze an old URL if its request reaches a newer deployment.
             # Private is intentional: SessionMiddleware may refresh its cookie.
-            if Request(scope).query_params.get("v") == BUILD_ID:
+            # the build id is still honoured: pages rendered by the previous image may ask for it during a deploy
+            if Request(scope).query_params.get("v") in {BUILD_ID, asset_version(path)}:
                 response.headers["Cache-Control"] = "private, max-age=31536000, immutable"
             elif path.replace("\\", "/").startswith(self.OWN_VERSIONS):
                 response.headers["Cache-Control"] = f"private, max-age={self.WEEK}"
@@ -243,6 +245,7 @@ def create_app() -> FastAPI:
         lifespan=lifespan,
     )
     app.state.build_id = BUILD_ID
+    app.state.asset_v = asset_version  # each static file's ?v= (app/assets.py)
     # Coaching (beta, every account by default): base.html's 2nd menu entry and Activités' card ask it per request
     from app import features
 

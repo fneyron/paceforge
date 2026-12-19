@@ -1,5 +1,5 @@
 // The race plan page (partials/gpx_result.html): the profile, the map, the passages, the objective, the sheets.
-// A static file (cached a year under ?v=<build id>), not an inline script: the plan page itself is never cached, and
+// A static file (cached a year under ?v=<its own hash>, app/assets.py), not an inline script: the plan page itself is never cached, and
 // a strict content security policy runs no inline code. What the page needs from the server comes from the partial:
 // #simulator-root's data-* attributes and its JSON blocks (#plan-waypoints, #plan-weather, #plan-live). The partial
 // arrives with the page, or later, swapped in by htmx: each #simulator-root is set up once (pfPlan.boot: at once when
@@ -59,13 +59,13 @@ function initPlan(root) {
 
     // ── MAP ──
     // MapLibre (800 KB), served from here like every other asset (no CDN runs code in the session), loads only when the map is asked for
-    var mapLibLoading = null, MAP_LIB = '/static/vendor/maplibre-gl/maplibre-gl', ASSET_V = ds.assetV || '0';
+    var mapLibLoading = null, MAP_LIB = '/static/vendor/maplibre-gl/maplibre-gl', MAP_JS_V = ds.mapJsV || '0', MAP_CSS_V = ds.mapCssV || '0';
     function loadMapLib(cb) {
         if (window.maplibregl) { cb(); return; }
         if (!mapLibLoading) {
             mapLibLoading = new Promise(function (resolve) {
-                var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = MAP_LIB + '.css?v=' + ASSET_V; document.head.appendChild(l);
-                var sc = document.createElement('script'); sc.src = MAP_LIB + '.js?v=' + ASSET_V; sc.onload = resolve; sc.onerror = resolve; document.head.appendChild(sc);
+                var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = MAP_LIB + '.css?v=' + MAP_CSS_V; document.head.appendChild(l);
+                var sc = document.createElement('script'); sc.src = MAP_LIB + '.js?v=' + MAP_JS_V; sc.onload = resolve; sc.onerror = resolve; document.head.appendChild(sc);
             });
         }
         mapLibLoading.then(cb);

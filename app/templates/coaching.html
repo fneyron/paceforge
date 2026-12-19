@@ -52,10 +52,10 @@
 {% endblock content %}
 
 {% block scripts %}
-<script defer src="/static/js/coaching-calendar.js?v={{ request.app.state.build_id }}"></script>
-{% if not scope.coach %}<script defer src="/static/js/coaching-sheet.js?v={{ request.app.state.build_id }}"></script>
-<script defer src="/static/js/coaching-fixed.js?v={{ request.app.state.build_id }}"></script>{% endif %}
-{% if not scope.coach and tools %}<script defer src="/static/js/coaching-agenda.js?v={{ request.app.state.build_id }}"></script>{% endif %}
+<script defer src="/static/js/coaching-calendar.js?v={{ request.app.state.asset_v('js/coaching-calendar.js') }}"></script>
+{% if not scope.coach %}<script defer src="/static/js/coaching-sheet.js?v={{ request.app.state.asset_v('js/coaching-sheet.js') }}"></script>
+<script defer src="/static/js/coaching-fixed.js?v={{ request.app.state.asset_v('js/coaching-fixed.js') }}"></script>{% endif %}
+{% if not scope.coach and tools %}<script defer src="/static/js/coaching-agenda.js?v={{ request.app.state.asset_v('js/coaching-agenda.js') }}"></script>{% endif %}
 <script>
 // Instant feedback before the server answers: the ressenti tapped is shown as chosen at once; « Copier l’adresse »
 // copies the calendar address. The server's answer then replaces the swapped part (htmx).

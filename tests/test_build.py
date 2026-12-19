@@ -1,3 +1,4 @@
+from app.assets import asset_version
 from app.build import BUILD_ID, fingerprint
 
 
@@ -21,8 +22,9 @@ async def test_health_and_asset_urls_share_the_deployed_build(client):
     assert response.status_code == 200 and response.json()["status"] == "ok"
     assert response.json()["build"] == BUILD_ID and len(BUILD_ID) == 64
     assert response.headers["cache-control"] == "no-store"
+    # each asset's URL carries its own hash (app/assets.py), not the build's: unchanged files keep their cache
     page = (await client.get("/auth/login")).text
-    assert f"/static/css/tailwind.css?v={BUILD_ID}" in page
+    assert f"/static/css/tailwind.css?v={asset_version('css/tailwind.css')}" in page and BUILD_ID not in page
 
 
 def test_build_covers_what_a_deploy_ships(tmp_path):

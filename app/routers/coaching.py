@@ -1175,14 +1175,14 @@ async def coaching_athlete_health(request: Request, scope: Scope = Depends(coach
     who does not follow the plan). Never the weight nor the body composition (Santé's « Tendances »), never a link
     to an activity (its map, its start), to Réglages or to a source; nothing to export. The providers' attributions
     and « pas un avis médical » as on the athlete's own page (services/coros_data, services/garmin_data)."""
+    from app.routers.sante import cached_health_page
     from app.routers.sante import templates as sante_templates
     from app.services import sante_explain
-    from app.services.sante import health_page
 
     if not scope.health:
         raise HTTPException(status_code=404)
     try:
-        page = await health_page(db, scope.athlete.id)
+        page = await cached_health_page(db, scope.athlete)  # a copy: the keys set below stay this view's
     except Exception:  # shown as an error, never as « nothing shared »
         logger.exception("Coaching: the follower's Santé failed for user %d", scope.athlete.id)
         page = None

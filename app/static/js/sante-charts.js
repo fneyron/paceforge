@@ -5,15 +5,16 @@
    refresh replaces the page's HTML). */
 (function () {
   "use strict";
+  // ECharts' address, with its own version (app/assets.py), comes from this script's tag (data-echarts)
   var me = document.currentScript, lib = null;
-  var version = (me && me.src.split("?")[1]) || "";
+  var src = (me && me.getAttribute("data-echarts")) || "/static/vendor/echarts-6.1.0-pf.min.js";
 
   function load() {
     if (window.echarts) return Promise.resolve(window.echarts);
     if (lib) return lib;
     lib = new Promise(function (ok, ko) {
       var s = document.createElement("script");
-      s.src = "/static/vendor/echarts-6.1.0.min.js" + (version ? "?" + version : "");
+      s.src = src;
       s.onload = function () { ok(window.echarts); };
       s.onerror = function () { lib = null; ko(new Error("echarts")); };
       document.head.appendChild(s);

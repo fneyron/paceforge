@@ -7,6 +7,7 @@ from pathlib import Path
 
 import pytest
 
+from app.assets import asset_version
 from app.build import BUILD_ID
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -126,7 +127,36 @@ async def test_the_app_pages_still_load_htmx_and_the_icons(client, test_user):
 
     client._transport.app.dependency_overrides[get_current_user] = lambda: test_user
     html = (await client.get("/simulator")).text
-    for script in (f'<script defer src="/static/vendor/htmx-2.0.4.min.js?v={BUILD_ID}"></script>',
-                   f'<script defer src="/static/vendor/lucide-0.469.0.min.js?v={BUILD_ID}"></script>'):
+    for script in (f'<script defer src="/static/vendor/htmx-2.0.4.min.js?v={asset_version("vendor/htmx-2.0.4.min.js")}"></script>',
+                   f'<script defer src="/static/vendor/lucide-0.469.0.min.js?v={asset_version("vendor/lucide-0.469.0.min.js")}"></script>'):
         assert script in html
     assert '<meta name="htmx-config" content=\'{"allowScriptTags":true}\'>' in html
+
+
+async def test_an_asset_keeps_its_url_across_deploys_while_its_bytes_do_not_change(client, tmp_path, monkeypatch):
+    """Owner, 2026-12-19 (« améliorer les performances »): the build id changed every asset's URL at every deploy,
+    several a day, so a phone fetched ECharts, htmx, the styles and the fonts again although none had changed. Each
+    URL carries its file's own hash now: served immutable, and a new one only when the file's bytes change."""
+    from app import assets
+
+    version = asset_version("vendor/htmx-2.0.4.min.js")
+    assert len(version) == 12 and version != BUILD_ID[:12]
+    assert asset_version("/static/vendor/htmx-2.0.4.min.js?v=x") == version  # spelled as a URL: the same file
+    response = await client.get(f"/static/vendor/htmx-2.0.4.min.js?v={version}")
+    assert response.headers["cache-control"] == "private, max-age=31536000, immutable"
+    assert (await client.get(f"/static/vendor/htmx-2.0.4.min.js?v={'0' * 12}")).headers["cache-control"] == "no-cache"
+    assert asset_version("../main.py") == "0" and asset_version("js/none.js") == "0"  # app/static's files only
+    # another file's bytes, another version (a dev server's --reload edit included)
+    monkeypatch.setattr(assets, "STATIC", tmp_path)
+    (tmp_path / "a.js").write_text("one")
+    first = asset_version("a.js")
+    (tmp_path / "a.js").write_text("two!")
+    assert asset_version("a.js") != first
+
+
+async def test_the_pages_name_no_asset_by_the_build_id(client):
+    """Every ?v= in the templates is the file's own (request.app.state.asset_v), the fonts' and the map's included."""
+    for path in (ROOT / "app/templates").rglob("*.html"):
+        text = path.read_text(encoding="utf-8")
+        assert "?v={{ request.app.state.build_id" not in text, path
+        assert "data-asset-v" not in text, path

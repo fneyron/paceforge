@@ -87,4 +87,4 @@
     {% if edit %}<details class="pf-fold"><summary>Supprimer ce test</summary><p>Cette suppression est définitive.</p><form action="/sante/lactate/{{ edit.id }}/supprimer" method="post"><input type="hidden" name="csrf_token" value="{{ csrf }}"><button class="pf-btn pf-btn-secondary">Supprimer définitivement</button></form></details>{% endif %}
 </div>
 {% endblock %}
-{% block scripts %}<script defer src="/static/js/lactate.js?v={{ request.app.state.build_id }}"></script>{% endblock %}
+{% block scripts %}<script defer src="/static/js/lactate.js?v={{ request.app.state.asset_v('js/lactate.js') }}"></script>{% endblock %}

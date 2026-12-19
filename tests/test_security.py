@@ -8,6 +8,7 @@ from pathlib import Path
 import pytest
 from httpx import AsyncClient
 
+from app.assets import asset_version
 from app.build import BUILD_ID
 from app.dependencies import get_current_user
 from app.models.user import User
@@ -41,9 +42,11 @@ async def test_the_map_library_is_served_from_here_with_its_credits(as_user: Asy
     page = (await as_user.get(f"/simulator/routes/{await _route(as_user)}")).text
     script = (Path(__file__).resolve().parent.parent / "app/static/js/gpx-result.js").read_text(encoding="utf-8")
     assert "unpkg.com" not in page and "unpkg.com" not in script
-    # the plan's script, a static file, gets the build id from the page
-    assert f'data-asset-v="{BUILD_ID}"' in page and f'src="/static/js/gpx-result.js?v={BUILD_ID}"' in page
-    assert "MAP_LIB = '/static/vendor/maplibre-gl/maplibre-gl', ASSET_V = ds.assetV" in script
+    # the plan's script, a static file, gets the map files' own versions from the page (app/assets.py)
+    assert f'data-map-js-v="{asset_version("vendor/maplibre-gl/maplibre-gl.js")}"' in page
+    assert f'data-map-css-v="{asset_version("vendor/maplibre-gl/maplibre-gl.css")}"' in page
+    assert f'src="/static/js/gpx-result.js?v={asset_version("js/gpx-result.js")}"' in page
+    assert "MAP_LIB = '/static/vendor/maplibre-gl/maplibre-gl', MAP_JS_V = ds.mapJsV" in script
     assert "maplibregl.AttributionControl({ compact: true" in script and "'bottom-right'" in script
     # the styles carry OpenStreetMap's, CARTO's and OpenFreeMap's credit; the relief source gets its own
     assert "attribution: DEM_CREDIT" in script and "Terrain Tiles" in script
@@ -53,7 +56,7 @@ async def test_the_map_library_is_served_from_here_with_its_credits(as_user: Asy
     assert "MapLibre GL JS" in (ROOT / "app/static/vendor/maplibre-gl/maplibre-gl.js").read_text(encoding="utf-8")[:200]
     assert (ROOT / "app/static/vendor/licenses/maplibre-gl-4.7.1.txt").exists()
     bike = (ROOT / "app/templates/simulator_route_bike.html").read_text(encoding="utf-8")
-    assert "unpkg.com" not in bike and "/static/vendor/maplibre-gl/maplibre-gl.js?v={{ request.app.state.build_id }}" in bike
+    assert "unpkg.com" not in bike and "/static/vendor/maplibre-gl/maplibre-gl.js?v={{ request.app.state.asset_v('vendor/maplibre-gl/maplibre-gl.js') }}" in bike
 
 
 # ── security headers, and signed-in pages never stored ──────────────────────
@@ -511,7 +514,8 @@ async def test_the_fonts_are_versioned_immutable_and_preloaded(client: AsyncClie
     """Base code: the woff2 files were served no-cache, unversioned and not preloaded (ux audit)."""
     page = (await client.get("/auth/login")).text
     for family in ("sora", "figtree"):
-        url = f"/static/fonts/{family}-latin-wght-normal.woff2?v={BUILD_ID}"
+        name = f"fonts/{family}-latin-wght-normal.woff2"
+        url = f"/static/{name}?v={asset_version(name)}"  # its own hash (app/assets.py)
         assert f'<link rel="preload" as="font" type="font/woff2" crossorigin href="{url}">' in page
         assert f'src: url("{url}") format("woff2")' in page  # the same URL: the preload is the one used
         r = await client.get(url)
