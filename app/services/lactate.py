@@ -187,6 +187,10 @@ def _interp(x, values, at):
     return None
 
 
+def level_label(at, mode):
+    return {'pace': effort_label(at, 'pace'), 'power': str(round(at))}.get(mode, number_label(round(at, 1)))
+
+
 def thresholds(test):
     """{'lt1': …, 'lt2': …} at the intensities of the athlete's own test, or {'missing': why not}.
 
@@ -216,7 +220,42 @@ def thresholds(test):
     out = dict(unit={'pace': 'min/km', 'speed': 'km/h', 'power': 'W'}[test.mode])
     for key, at in (('lt1', lt1), ('lt2', lt2)):
         hr = _interp(x, [r.get('hr') for r in effort], at)
-        label = {'pace': effort_label(at, 'pace'), 'power': str(round(at))}.get(test.mode, number_label(round(at, 1)))
-        out[key] = dict(intensity=at, label=label,
+        out[key] = dict(intensity=at, label=level_label(at, test.mode),
                         lactate=number_label(round(_interp(x, y, at), 1)), hr=round(hr) if hr is not None else None)
     return out
+
+
+def history(tests, limit=5):
+    """The latest test's thresholds beside those of the earlier tests it compares with (`compatible`: same sport,
+    reader, protocol and stage durations; the thresholds depend on the protocol, Jamnick 2018), newest first; and
+    how far S2 moved since the one before, in the test's own unit (s/km for a pace, said faster or slower).
+    None when the latest test has no thresholds."""
+    if not tests:
+        return None
+    latest = tests[0]
+    levels = thresholds(latest)
+    if 'lt1' not in levels:
+        return None
+    rows = [(latest, levels)]
+    for test in tests[1:]:
+        if len(rows) == limit:
+            break
+        if compatible(latest, test):
+            other = thresholds(test)
+            if 'lt1' in other:
+                rows.append((test, other))
+    change = None
+    if len(rows) > 1:
+        now, before = rows[0][1]['lt2']['intensity'], rows[1][1]['lt2']['intensity']
+        if latest.mode == 'pace':
+            seconds = round(3600 / now - 3600 / before)
+            change = f"{abs(seconds)} s/km {'plus vite' if seconds < 0 else 'plus lent'}" if seconds else 'stable'
+        else:
+            step = now - before
+            size = round(abs(step)) if latest.mode == 'power' else round(abs(step), 1)
+            unit = 'W' if latest.mode == 'power' else 'km/h'
+            change = f"{'+' if step > 0 else '−'}{number_label(size)} {unit}" if size else 'stable'
+    # pace and speed tests compare (`compatible`): every row in the latest test's unit
+    return dict(rows=[dict(test=t, **{k: level_label(lv[k]['intensity'], latest.mode) for k in ('lt1', 'lt2')})
+                      for t, lv in rows],
+                unit=levels['unit'], change=change, since=rows[1][0].tested_on if len(rows) > 1 else None)

@@ -361,11 +361,11 @@ async def test_the_options_are_one_button_a_sheet_of_tiles_and_open_where_a_link
     assert [(k, h) for k, h, _t, _s in lines] == [
         ("days", "/coaching?refaire=1#coach-first-h"),
         ("agenda", "/coaching?outil=agenda#coach-tool-agenda"), ("feed", "/coaching?outil=calendrier#coach-tool-feed"),
-        ("share", "/coaching?outil=partage#coach-tool-share"), ("follow", "/coaching/athletes"),
-        ("how", "/coaching?outil=methode#coach-tool-how")]
+        ("share", "/coaching?outil=partage#coach-tool-share"), ("tests", "/coaching/tests"),
+        ("follow", "/coaching/athletes"), ("how", "/coaching?outil=methode#coach-tool-how")]
     assert [t for _k, _h, t, _s in lines] == ["Mes jours de course", "Éviter mes rendez-vous",
                                                "Envoyer mes séances dans mon calendrier", "Partager mon plan",
-                                               "Suivre un plan", "Comment ça marche"]
+                                               "Mes tests", "Suivre un plan", "Comment ça marche"]
     assert all(said.endswith(".") and len(said.split()) <= 10 for *_x, said in lines), "one short sentence each"
     assert "Mon agenda" not in tail and "Dans mon calendrier" not in tail and 'icon("watch"' not in tail
     for word in ("Refaire le plan", "Arrêter le coaching"):

@@ -5,6 +5,13 @@ Base toi toujours sur la science »). La saisie des tests existait depuis octobr
 voir [sante-evidence-2026-10.md](sante-evidence-2026-10.md)) ; s’ajoutent le calcul de deux seuils, le protocole
 conseillé et l’accès depuis Santé (panneau « Seuils lactate », page de l’athlète seulement, jamais celle d’un suiveur).
 
+**Déplacé le 19 décembre 2026** (« Pour les test dans seuils lactate met ailleurs améliore » ; choix « Une page
+Tests, depuis Coaching ») : les tests de seuil et les tests musculaires sont sur **Coaching › Mes tests**
+(`/coaching/tests`, `routers/tests_hub.py`). Chaque carte : le dernier résultat et sa date ; pour le lactate, les
+seuils des tests comparables (`compatible` : même sport, lecteur, protocole et durées de palier, car le seuil
+dépend du protocole, Jamnick 2018) et l’écart de S2 avec le précédent (`history`). Santé ne garde que les seuils
+du dernier test, et seulement s’il en a ; son titre mène à Mes tests.
+
 Code : `app/services/lactate.py` (`thresholds`). (H) marque un choix de PaceForge qu’aucune étude ne fixe.
 
 ## Ce qui est calculé

@@ -172,10 +172,11 @@
 {% endif %}
 {% include "partials/heart_rate_zones.html" %}
 
-{#- lactate threshold tests: the athlete's own page only (never a follower's), its latest test's two thresholds -#}
-{% if lactate_card is defined and lactate_card and not follower %}{% set lt = lactate_card.levels %}
+{#- lactate thresholds: the athlete's own page only (never a follower's), only once a test gave them; the tests
+    themselves live in Coaching › Mes tests (owner, 19 Dec 2026), the heading leads there -#}
+{% if lactate_card is defined and lactate_card and lactate_card.levels and lactate_card.levels.lt1 and not follower %}{% set lt = lactate_card.levels %}
 <section id="seuils" class="pf-health-panel" aria-labelledby="h-seuils">
-    <header class="pf-health-panel-heading"><h2 id="h-seuils" class="pf-health-panel-title">Seuils lactate</h2></header>
+    <header class="pf-health-panel-heading"><h2 id="h-seuils" class="pf-health-panel-title"><a href="/coaching/tests">Seuils lactate ›</a></h2></header>
     <div class="pf-panel-body">
         {% if lt and lt.lt1 %}{% set ch = lactate_card.chart %}
         <div class="pf-lactate-mini">
@@ -189,9 +190,7 @@
             </svg>{% endif %}
         </div>
         <p class="pf-viz-cap">{{ lt.unit }} · test du {{ lactate_card.test.tested_on.strftime('%d/%m/%Y') }}</p>
-        {% elif lactate_card.test %}<p class="pf-viz-cap">Test du {{ lactate_card.test.tested_on.strftime('%d/%m/%Y') }} : seuils non calculés. {{ lt.missing }}</p>
         {% endif %}
-        <p class="pf-state-links"><a href="/sante/lactate">{{ 'Mes tests de seuil' if lactate_card.test else 'Faire un test de seuil' }} ›</a> <a href="/sante/muscles">Tests musculaires ›</a></p>
     </div>
 </section>
 {% endif %}
