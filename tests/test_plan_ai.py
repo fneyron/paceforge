@@ -849,8 +849,10 @@ async def test_with_the_health_gate_off_no_health_row_derived_value_reaches_the_
     _f, _s, d = await plan_ai.dossier(db_session, state, athlete)
     text = pac.dossier_text(d)
     assert read == [] and "recovery_mornings" not in d and "low_mornings" not in d
+    # the dossier's hex fingerprints can hold « 433 » by chance (CI, 19 Dec 2026): looked at without them
+    bare = re.sub(r'"[0-9a-f]{16,}"', '""', text)
     for leaked in ("77.7", "44.4", "66.6", "433", "lowered_by", "hrv", "warn"):
-        assert leaked not in text, leaked
+        assert leaked not in bare, leaked
     assert [x["hr_avg"] for day in d["last_28_days"] for x in day["done"]] == [143], "the run's own heart rate goes"
     assert plan_ai.seen(state)[plan_ai.RECOVERY] == plan_ai._h(False), "the low-morning trigger stays off"
     # the gate on (the provider's DPA covering health data): the recovery state goes, with the health consent only

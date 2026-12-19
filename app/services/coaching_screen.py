@@ -407,7 +407,10 @@ def strip(state: co.State, shown: set[date], selected: date | None = None) -> di
         bars.append({"monday": m.isoformat(), "cls": cls, "h": 100 if m == race_week else
                      (round(12 + 88 * minutes / peak) if minutes else 4), "current": m == m0, "shown": m in shown,
                      "selected": m == selected,
-                     "label": label, "aria": ("Cette semaine, " if m == m0 else "") + ", ".join(said)})
+                     "label": label, "aria": ("Cette semaine, " if m == m0 else "") + ", ".join(said),
+                     # the bubble over a bar on hover (owner, 19 Dec 2026: where a tap leads, before the tap)
+                     "tip": " · ".join([cv.week_label(m), *([word] if word else []),
+                                        hm(minutes) if minutes else "rien de prévu"])})
         if not word and minutes:
             word = OUTSIDE_WORD  # a week of the plan's rows with no phase (before a restart): said too
         if word:
