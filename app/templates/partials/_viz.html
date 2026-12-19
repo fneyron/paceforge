@@ -39,6 +39,9 @@
     {{ link }}
     {% endif %}
     <div class="pf-viz-plot">
+        {#- Santé's cards: drawn by ECharts from c.ec (static/js/sante-charts.js), this figure's readout and keyboard
+            still pf-viz.js's; the SVG stays for a page without JS (visually hidden once the drawing is there) -#}
+        {% if card and c.ec %}<div class="pf-ec pf-ec-viz pf-ec-{{ c.ec.kind }}" data-ec="viz" data-ec-data='{{ c.ec|tojson }}' aria-hidden="true"></div>{% endif %}
         <svg class="pf-viz-svg" viewBox="0 0 {{ c.W }} {{ c.H }}" aria-hidden="true" focusable="false">{{ caller() }}</svg>
         {% if c.n %}<input type="range" class="pf-viz-range sr-only" aria-label="{{ title }} : choisis {{ 'un' if unit_word in ('jour', 'mois', 'point', 'intervalle', 'tour') else 'une' }} {{ unit_word }}" min="0" max="{{ top }}" step="1" value="{{ c.sel }}" aria-valuetext="{{ c.aria_now }}">{% endif %}
     </div>

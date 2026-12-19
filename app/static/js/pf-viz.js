@@ -224,7 +224,11 @@
       if (!opts.silent && group && D.d) {
         document.dispatchEvent(new CustomEvent("pfviz:sel", { detail: { group: group, date: D.d[i], src: fig } }));
       }
+      told(i);
     }
+
+    // Santé's charts drawn by ECharts (sante-charts.js) follow the selection: the figure says which point it shows
+    function told(i) { fig.dispatchEvent(new CustomEvent("pfviz:selected", { detail: { i: i } })); }
 
     function resting() {   // nothing selected: the server's resting readout
       mark(cur, false);
@@ -238,6 +242,7 @@
       link(null);
       nights(-1);
       stepState();
+      told(-1);
     }
 
     function blank(date) {   // this figure has no such day: « — », no mark, no crosshair
@@ -250,6 +255,7 @@
       link(null);
       nights(-1);
       stepState();
+      told(-1);
     }
 
     function announce() {
@@ -396,6 +402,13 @@
       }, { threshold: 0 });
       io.observe(fig);
     } else fig.classList.add("pf-viz-in", "pf-viz-still");
+    // the same choices for a plot drawn by ECharts as for the SVG's pointer: a hover selects, a tap selects (the
+    // selected point again: back to the rest), leaving goes back to the rest
+    fig.__pfvizPick = function (i, tap) {
+      if (tap) { select(i === cur && cur !== dflt ? dflt : i); announce(); } else select(i);
+    };
+    fig.__pfvizRest = function () { select(dflt, { silent: true }); };
+    fig.__pfvizCur = function () { return cur === END ? -1 : cur; };
     fig.__pfvizDestroy = function () {
       cancelPoint(); clearTimeout(liveT);
       if (follow) document.removeEventListener("pfviz:sel", follow);
