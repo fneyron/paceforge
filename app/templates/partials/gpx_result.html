@@ -26,7 +26,7 @@
 {% set own = own_values if own_values is defined and own_values else [] %}
 {% set hero_own = 'objective' in own or 'pins' in own %}
 {% set reset_url = '/api/simulator/routes/%s/reset'|format(saved_route_id) if saved_route_id else '' %}
-<div id="simulator-root" class="pf-plan" data-est-s="{{ est_s }}" data-objective-set="{{ '1' if has_obj else '' }}" data-sport="{{ saved_sport_type if saved_sport_type is defined and saved_sport_type else 'trail' }}" data-route-id="{{ saved_route_id if saved_route_id else '' }}" data-asset-v="{{ request.app.state.build_id if request is defined and request else 0 }}">
+<div id="simulator-root" class="pf-plan" data-est-s="{{ est_s }}" data-objective-set="{{ '1' if has_obj else '' }}" data-sport="{{ saved_sport_type if saved_sport_type is defined and saved_sport_type else 'trail' }}" data-route-id="{{ saved_route_id if saved_route_id else '' }}" data-map-js-v="{{ request.app.state.asset_v('vendor/maplibre-gl/maplibre-gl.js') if request is defined and request else 0 }}" data-map-css-v="{{ request.app.state.asset_v('vendor/maplibre-gl/maplibre-gl.css') if request is defined and request else 0 }}">
 
     {# ── title: name, then date · start · km · D+ as plain text (edited in « Nom, date et départ ») ── #}
     <div class="pf-plan-title">
@@ -236,5 +236,5 @@
     <script type="application/json" id="plan-weather">{{ saved_weather_json | safe if saved_weather_json else 'null' }}</script>
     <script type="application/json" id="plan-live">{{ saved_live_json | safe if saved_live_json is defined and saved_live_json else 'null' }}</script>
 </div>
-<script defer src="/static/js/gpx-result.js?v={{ request.app.state.build_id if request is defined and request else 0 }}"></script>
+<script defer src="/static/js/gpx-result.js?v={{ request.app.state.asset_v('js/gpx-result.js') if request is defined and request else 0 }}"></script>
 

@@ -23,3 +23,9 @@ await build({
   bundle: true, minify: true, format: 'iife', target: 'safari16.4',
   legalComments: 'inline',
 });
+await build({
+  entryPoints: [path.join(here, 'echarts.mjs')],
+  outfile: path.join(vendor, 'echarts-6.1.0-pf.min.js'),
+  bundle: true, minify: true, format: 'iife', target: 'safari16.4',
+  legalComments: 'inline',
+});

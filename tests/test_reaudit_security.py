@@ -293,11 +293,12 @@ async def test_the_plan_page_loads_its_script_cached_and_its_data_escaped(as_use
     rid = await _create_route(as_user, cps=[{"name": "</script><script>alert(1)</script>", "distance_km": 5.0,
                                              "elevation": 100}])
     page = (await as_user.get(f"/simulator/routes/{rid}")).text
-    assert page.count(f'<script defer src="/static/js/gpx-result.js?v={BUILD_ID}"></script>') == 1
+    from app.assets import asset_version
+    assert page.count(f'<script defer src="/static/js/gpx-result.js?v={asset_version("js/gpx-result.js")}"></script>') == 1
     assert "</script><script>alert(1)" not in page  # « </ » escaped in every data block: none closes early
     root = re.search(r'<div id="simulator-root"([^>]*)>', page)[1]
     assert f'data-route-id="{rid}"' in root and 'data-objective-set="1"' in root and 'data-sport="trail"' in root
-    assert re.search(r'data-est-s="\d+"', root) and f'data-asset-v="{BUILD_ID}"' in root
+    assert re.search(r'data-est-s="\d+"', root) and f'data-map-js-v="{asset_version("vendor/maplibre-gl/maplibre-gl.js")}"' in root
     waypoints = json.loads(re.search(r'id="plan-waypoints">(.*?)</script>', page, re.S)[1])
     assert waypoints[0]["name"] == "</script><script>alert(1)</script>"
     for block in ("plan-weather", "plan-live"):

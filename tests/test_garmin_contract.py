@@ -133,6 +133,10 @@ async def test_sante_says_it_under_its_heading_and_each_panel_and_not_for_the_fo
     assert 'data-source="garmin"' not in page and DERIVED not in page
     assert f'pf-source-foot" data-source="all">{LINE}</p>' in page
     await _to_garmin(db_session, test_user)
+    # rewritten within the test's second (SQLite) or transaction (PostgreSQL's now()): the kept page
+    # (routers.sante.cached_health_page) cannot tell (a real sync always moves updated_at): computed again
+    from app.routers import sante
+    sante.forget_pages()
     page = (await as_user.get("/sante")).text
     assert page.index(f'pf-source-head" data-source="garmin">{LINE}') < page.index("pf-dials")
     sommeil = page.split('<section id="sommeil"')[1].split("</section>")[0]

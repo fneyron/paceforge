@@ -2,7 +2,7 @@
 
 {% block title %}Configuration Strava — PaceForge{% endblock title %}
 
-{% block head %}<script defer src="/static/vendor/alpine-3.14.8.min.js?v={{ request.app.state.build_id }}"></script>{% endblock %}
+{% block head %}<script defer src="/static/vendor/alpine-3.14.8.min.js?v={{ request.app.state.asset_v('vendor/alpine-3.14.8.min.js') }}"></script>{% endblock %}
 
 {% block content_public %}
 <main id="main-content" tabindex="-1" class="min-h-screen bg-white" x-data="{ step: 1 }">

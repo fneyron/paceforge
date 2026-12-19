@@ -31,9 +31,9 @@
     {% if google_site_verification %}<meta name="google-site-verification" content="{{ google_site_verification }}">{% endif %}
     {% endif %}
     {% include "partials/_fonts.html" %}
-    <link rel="stylesheet" href="/static/css/tailwind.css?v={{ request.app.state.build_id if request is defined and request else 0 }}">
-    <link rel="stylesheet" href="/static/css/theme.css?v={{ request.app.state.build_id if request is defined and request else 0 }}">
-    <link rel="stylesheet" href="/static/css/interface.css?v={{ request.app.state.build_id if request is defined and request else 0 }}">
+    <link rel="stylesheet" href="/static/css/tailwind.css?v={{ request.app.state.asset_v('css/tailwind.css') if request is defined and request else 0 }}">
+    <link rel="stylesheet" href="/static/css/theme.css?v={{ request.app.state.asset_v('css/theme.css') if request is defined and request else 0 }}">
+    <link rel="stylesheet" href="/static/css/interface.css?v={{ request.app.state.asset_v('css/interface.css') if request is defined and request else 0 }}">
     <script>
         // Native builds own the header; keep only one bar, including older app builds.
         if (window.ReactNativeWebView) document.documentElement.classList.add('pf-native');
@@ -47,8 +47,8 @@
        /setup) use neither, and app.js checks for them #}
     {% if user is defined and user %}
     <meta name="htmx-config" content='{"allowScriptTags":true}'>
-    <script defer src="/static/vendor/htmx-2.0.4.min.js?v={{ request.app.state.build_id if request is defined and request else 0 }}"></script>
-    <script defer src="/static/vendor/lucide-0.469.0.min.js?v={{ request.app.state.build_id if request is defined and request else 0 }}"></script>
+    <script defer src="/static/vendor/htmx-2.0.4.min.js?v={{ request.app.state.asset_v('vendor/htmx-2.0.4.min.js') if request is defined and request else 0 }}"></script>
+    <script defer src="/static/vendor/lucide-0.469.0.min.js?v={{ request.app.state.asset_v('vendor/lucide-0.469.0.min.js') if request is defined and request else 0 }}"></script>
     {% endif %}
     {% block head %}{% endblock %}
 </head>
@@ -137,13 +137,13 @@
         navigator.serviceWorker.register('/static/sw.js').catch(() => {});
     }
     </script>
-    <script src="/static/js/app.js?v={{ request.app.state.build_id if request is defined and request else 0 }}"></script>
-    {% if user is defined and user %}<script src="/static/js/page-state.js?v={{ request.app.state.build_id }}"></script>{% endif %}
-    {% if user is defined and user %}<script src="/static/js/refresh.js?v={{ request.app.state.build_id }}"></script>{% endif %}
+    <script src="/static/js/app.js?v={{ request.app.state.asset_v('js/app.js') if request is defined and request else 0 }}"></script>
+    {% if user is defined and user %}<script src="/static/js/page-state.js?v={{ request.app.state.asset_v('js/page-state.js') }}"></script>{% endif %}
+    {% if user is defined and user %}<script src="/static/js/refresh.js?v={{ request.app.state.asset_v('js/refresh.js') }}"></script>{% endif %}
     {% if user is defined and user and request.url.path in ['/sante', '/activities'] %}
-    <script defer src="/static/js/pf-viz.js?v={{ request.app.state.build_id }}"></script>
-    <script defer src="/static/js/sante-charts.js?v={{ request.app.state.build_id }}"></script>
-    <script defer src="/static/js/tab-navigation.js?v={{ request.app.state.build_id }}"></script>
+    <script defer src="/static/js/pf-viz.js?v={{ request.app.state.asset_v('js/pf-viz.js') }}"></script>
+    <script defer src="/static/js/sante-charts.js?v={{ request.app.state.asset_v('js/sante-charts.js') }}" data-echarts="/static/vendor/echarts-6.1.0-pf.min.js?v={{ request.app.state.asset_v('vendor/echarts-6.1.0-pf.min.js') }}"></script>
+    <script defer src="/static/js/tab-navigation.js?v={{ request.app.state.asset_v('js/tab-navigation.js') }}"></script>
     {% endif %}
     {% block scripts %}{% endblock %}
 </body>

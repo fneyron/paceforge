@@ -70,10 +70,46 @@ async def sante_page(
     return templates.TemplateResponse(request, "sante.html", context=context)
 
 
+# Santé's computed page, kept per worker (owner, 2026-12-19: « améliorer les performances »): reading 400 nights and
+# two years of sessions and computing every card took most of a load, on every opening, every tab change back to
+# Santé and every quiet refresh, although the data change only when a sync brings something. A page is reused while
+# its athlete's data (data_version), the profile fields it reads and its sleep range are the same, for 10 minutes at
+# most (the clock's own effects: the night still awaited, a new day). One page per athlete and range; a copy of its
+# top level goes out, so a caller's own keys (the follower's view drops the trends) never reach the kept one.
+PAGE_TTL_S = 600
+PAGE_CACHE_SIZE = 256
+_PROFILE = ("timezone", "max_heart_rate", "health_source", "weight_kg", "ftp_watts", "preferred_sports",
+            "race_name", "race_date", "race_distance_km")
+_pages: dict[tuple, tuple[tuple, dict]] = {}
+
+
+def forget_pages() -> None:
+    _pages.clear()
+
+
+async def cached_health_page(db: AsyncSession, user: User, r: str | None = None, version: str | None = None) -> dict:
+    """health_page(db, user.id, r=r), reused while nothing it reads has changed (above). `version`: the caller's
+    data_version, when it has read it already."""
+    version = version or await data_version(db, user.id)
+    now = datetime.now(timezone.utc)
+    stamp = (version, tuple(getattr(user, name, None) for name in _PROFILE), int(now.timestamp()) // PAGE_TTL_S)
+    slot = (user.id, r)
+    kept = _pages.get(slot)
+    if kept is not None and kept[0] == stamp:
+        return dict(kept[1])
+    page = await health_page(db, user.id, r=r, now=now)
+    _pages.pop(slot, None)
+    while len(_pages) >= PAGE_CACHE_SIZE:  # the oldest first (a dict keeps its insertion order)
+        _pages.pop(next(iter(_pages)))
+    _pages[slot] = (stamp, page)
+    return dict(page)
+
+
 async def _health_context(db: AsyncSession, user: User, r: str | None = None) -> dict:
     status = await link_state(db, user.id)
+    version = await data_version(db, user.id)
     try:
-        page = await health_page(db, user.id, r=r)
+        page = await cached_health_page(db, user, r=r, version=version)
     except Exception:  # shown as an error, never as "connect your watch"
         logger.exception("Santé page failed for user %d", user.id)
         page = None
@@ -93,7 +129,7 @@ async def _health_context(db: AsyncSession, user: User, r: str | None = None) ->
                         chart=lactate.chart(last, levels=levels) if last and levels and "lt1" in levels else None)
     return {"user": user, "coros": status, "page": page, "auto_sync": auto_sync, "lactate_card": lactate_card,
             "consent_card": health_consent.texts() if consent_card else None,
-            "sync_v": await data_version(db, user.id) if auto_sync else None, "sync_n": 0}
+            "sync_v": version if auto_sync else None, "sync_n": 0}
 
 
 def _flags(conn, service) -> tuple[bool, str | None]:

@@ -130,8 +130,10 @@ def test_the_charts_use_the_vendored_echarts_with_its_licence():
     from pathlib import Path
     root = Path(__file__).resolve().parents[1] / "app/static"
     js = (root / "js/sante-charts.js").read_text()
-    assert "/static/vendor/echarts-6.1.0.min.js" in js and "cdn" not in js.lower()
-    assert (root / "vendor/echarts-6.1.0.min.js").stat().st_size > 500_000
+    assert "/static/vendor/echarts-6.1.0-pf.min.js" in js and "cdn" not in js.lower()
+    # only the parts the charts use (scripts/web-assets/echarts.mjs): lighter than the full 1.1 MB build
+    assert 400_000 < (root / "vendor/echarts-6.1.0-pf.min.js").stat().st_size < 900_000
+    assert not (root / "vendor/echarts-6.1.0.min.js").exists()
     licence = (root / "vendor/licenses/echarts-6.1.0.txt").read_text()
     assert "Apache License" in licence and "Apache ECharts" in licence
 

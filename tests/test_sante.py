@@ -980,3 +980,57 @@ def test_the_verdict_never_calls_breathing_usual_on_a_flagged_day():
                                                "reasons": [{"key": "resp", "tone": "warn"}]}})
     assert "respiration" not in flagged["text"] and flagged["text"] == "VFC et FC de nuit dans tes valeurs habituelles."
     assert sante.verdict({"state": None}) is None
+
+
+async def test_the_computed_page_is_reused_until_the_data_change(as_user: AsyncClient, db_session: AsyncSession,
+                                                                 test_user: User, monkeypatch):
+    """Owner, 2026-12-19 (« améliorer les performances »): every opening of Santé read 400 nights and two years of
+    sessions again and computed every card, although the data change only at a sync. The page is reused while its
+    data, its profile fields and its range are the same (10 minutes at most); a new measure computes it again."""
+    from datetime import date as _date
+
+    from app.models.health import HealthMetric
+    from app.routers import sante as sante_router
+
+    computed = []
+    real = sante_router.health_page
+
+    async def counted(*a, **k):
+        computed.append(k.get("r"))
+        return await real(*a, **k)
+    monkeypatch.setattr(sante_router, "health_page", counted)
+    db_session.add(HealthMetric(user_id=test_user.id, date=_date.today(), metric="hr_night", value=52, source="COROS",
+                                details={}))
+    await db_session.commit()
+    first = (await as_user.get("/sante")).text
+    assert (await as_user.get("/sante")).text == first and computed == [None]
+    await as_user.get("/sante?r=90")  # another range: its own page
+    assert computed == [None, "90"]
+    db_session.add(HealthMetric(user_id=test_user.id, date=_date.today(), metric="hrv", value=61, source="COROS",
+                                details={}))
+    await db_session.commit()
+    await as_user.get("/sante")  # a new measure: computed again
+    assert computed == [None, "90", None]
+    test_user.max_heart_rate = 188  # a profile field the page reads
+    await db_session.commit()
+    await as_user.get("/sante")
+    assert len(computed) == 4
+    # the clock: past the 10-minute slot, computed again
+    later = sante_router.datetime.now(sante_router.timezone.utc) + sante_router.timedelta(seconds=sante_router.PAGE_TTL_S)
+
+    class _Later(sante_router.datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return later
+    monkeypatch.setattr(sante_router, "datetime", _Later)
+    await as_user.get("/sante")
+    assert len(computed) == 5
+
+
+async def test_a_caller_never_changes_the_kept_page(db_session: AsyncSession, test_user: User):
+    """The follower's view drops the trends from its page: on its copy, never on the page kept for the athlete."""
+    from app.routers.sante import cached_health_page
+
+    page = await cached_health_page(db_session, test_user)
+    page["trends"] = ["changed"]
+    assert (await cached_health_page(db_session, test_user)).get("trends") != ["changed"]

@@ -351,6 +351,10 @@ async def test_sante_says_coros_and_fitness_only_once_and_nothing_without_coros(
     assert page.count(LINE) >= 1 and page.count(FITNESS) == 1
     await db_session.execute(HealthMetric.__table__.update().where(HealthMetric.user_id == test_user.id)
                              .values(source="Garmin"))
+    # the rows' updated_at moved within the test's second (SQLite) or transaction (PostgreSQL's now()): the kept
+    # page (routers.sante.cached_health_page) cannot tell (a real sync always moves them): computed again
+    from app.routers import sante
+    sante.forget_pages()
     page = (await as_user.get("/sante")).text
     assert LINE not in page and FITNESS not in page
 

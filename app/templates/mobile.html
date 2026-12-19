@@ -42,6 +42,6 @@
 {% if message %}<p><a href="/sante">Ouvrir Santé</a></p>{% endif %}
 {% if message %}
 <script id="paceforge-bridge-message" type="application/json">{{ message|tojson }}</script>
-<script src="/static/js/mobile-bridge.js?v={{ request.app.state.build_id if request is defined and request else 0 }}" defer></script>
+<script src="/static/js/mobile-bridge.js?v={{ request.app.state.asset_v('js/mobile-bridge.js') if request is defined and request else 0 }}" defer></script>
 {% endif %}
 </main></body></html>
