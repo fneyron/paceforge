@@ -2115,12 +2115,14 @@ html.pf-coach-locked, html.pf-coach-locked body { overflow: hidden; }
 .pf-cal-bar:focus-visible i { outline: 2px solid rgb(var(--pf-accent)); outline-offset: 5px; }
 html[data-pf-pointer] .pf-cal-bar:focus-visible i { outline: none; }
 /* over a bar, its week said before the tap: « 21–27 décembre · Base · 1h00 » (kept inside the strip at its ends) */
-.pf-cal-tip { position: absolute; z-index: 5; bottom: calc(100% + 6px); left: 50%; transform: translateX(-50%); padding: 5px 9px; border-radius: 8px; background: rgb(var(--pf-ink)); color: rgb(var(--pf-bg)); font-size: 0.75rem; font-weight: 600; line-height: 1.2; white-space: nowrap; pointer-events: none; opacity: 0; visibility: hidden; transition: opacity .12s; }
+.pf-cal-tip { position: absolute; z-index: 5; bottom: calc(100% + 6px); left: 50%; transform: translateX(-50%); padding: 5px 9px; border-radius: 8px; background: rgb(var(--pf-ink)); color: rgb(var(--pf-bg)); font-size: 0.75rem; font-weight: 600; line-height: 1.2; white-space: nowrap; pointer-events: none; opacity: 0; visibility: hidden; }
 .pf-cal-tip.is-start { left: 0; transform: none; }
 .pf-cal-tip.is-end { left: auto; right: 0; transform: none; }
 @media (hover: hover) { .pf-cal-bar:hover .pf-cal-tip { opacity: 1; visibility: visible; } }
 html:not([data-pf-pointer]) .pf-cal-bar:focus-visible .pf-cal-tip { opacity: 1; visibility: visible; }
-@media (prefers-reduced-motion: reduce) { .pf-cal-tip { transition: none; } }
+@media (prefers-reduced-motion: no-preference) {
+    .pf-cal-tip { transition: opacity .12s; }
+}
 .pf-cal-legend { display: flex; flex-wrap: wrap; gap: 2px 14px; margin: 4px 0 0; padding: 0; list-style: none; font-size: 0.8125rem; font-weight: 600; color: rgb(var(--pf-ink)); }
 .pf-cal-legend li { display: inline-flex; align-items: center; gap: 5px; }
 .pf-cal-legend i { width: 12px; height: 12px; border-radius: 3px; background: rgb(var(--p, var(--pf-gray-300))); }
