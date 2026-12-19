@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}Mes tests — PaceForge{% endblock %}
+{#- Mes tests (routers/tests_hub): the lactate threshold tests and the muscle tests, each card its latest result and
+    the way to its own page; opened from Coaching's options (owner, 19 Dec 2026) -#}
+{% block content %}
+<div class="pf-health pf-sante4 pf-lactate pf-tests">
+    <a class="pf-back" href="/coaching">‹ Coaching</a>
+    <h1 class="pf-sante-h1">Mes tests</h1>
+    <p class="pf-sante-note">Refais-les dans les mêmes conditions pour suivre tes progrès.</p>
+
+    <section id="test-seuils" class="pf-health-panel pf-test-card" aria-labelledby="h-test-seuils">
+        <div class="pf-lactate-head"><h2 id="h-test-seuils" class="pf-h2">Seuils lactate</h2>{% if lac %}<span class="pf-viz-cap">{{ ago(lac.tested_on) }}</span>{% endif %}</div>
+        {% if levels and levels.lt1 %}
+        <dl class="pf-lactate-levels">
+            <div><dt>S1</dt><dd>{{ levels.lt1.label }} <small>{{ levels.unit }}{% if levels.lt1.hr %} · {{ levels.lt1.hr }} bpm{% endif %}</small></dd></div>
+            <div><dt>S2</dt><dd>{{ levels.lt2.label }} <small>{{ levels.unit }}{% if levels.lt2.hr %} · {{ levels.lt2.hr }} bpm{% endif %}</small></dd></div>
+        </dl>
+        {% if history and history.change %}<p class="pf-test-change">S2 : <strong>{{ history.change }}</strong> depuis le {{ history.since.strftime('%d/%m/%Y') }}</p>{% endif %}
+        {% if history and history.rows|length > 1 %}
+        <div class="pf-ntable-wrap" tabindex="0" role="region" aria-label="Seuils des tests comparables">
+            <table class="pf-ntable"><caption class="sr-only">Seuils des tests au même protocole, du plus récent au plus ancien</caption>
+            <thead><tr><th scope="col">Test</th><th scope="col">S1</th><th scope="col">S2</th></tr></thead>
+            <tbody>{% for r in history.rows %}<tr><th scope="row"><a href="/sante/lactate/{{ r.test.id }}">{{ r.test.tested_on.strftime('%d/%m/%Y') }}</a></th><td>{{ r.lt1 }}</td><td>{{ r.lt2 }}</td></tr>{% endfor %}</tbody></table>
+        </div>
+        <p class="pf-viz-cap">Seuls les tests au même protocole, au même lecteur et aux mêmes durées de palier sont comparés.</p>
+        {% endif %}
+        {% elif lac %}<p class="pf-viz-cap">Dernier test : seuils non calculés. {{ levels.missing }}</p>
+        {% else %}<p class="pf-viz-cap">Avec un lecteur de lactate : des paliers de 4 minutes, du facile au très dur, donnent tes deux seuils.</p>{% endif %}
+        <p class="pf-state-links">{% if lac %}<a href="/sante/lactate/{{ lac.id }}">Voir le test ›</a> {% endif %}<a href="/sante/lactate#nouveau-test">{{ 'Nouveau test' if lac else 'Faire un test' }} ›</a></p>
+    </section>
+
+    <section id="test-muscles" class="pf-health-panel pf-test-card" aria-labelledby="h-test-muscles">
+        <div class="pf-lactate-head"><h2 id="h-test-muscles" class="pf-h2">Tests musculaires</h2>{% if mus %}<span class="pf-viz-cap">{{ ago(mus.tested_on) }}</span>{% endif %}</div>
+        {% if mus %}
+        {% if to_work %}<p class="pf-viz-cap">À travailler :</p><ul class="pf-test-work">{% for line in to_work %}<li>{{ line }}</li>{% endfor %}</ul>
+        {% else %}<p class="pf-viz-cap">Rien ne ressort : tes deux côtés sont proches et au niveau des repères publiés.</p>{% endif %}
+        {% else %}<p class="pf-viz-cap">Mollets, ischios, saut et gainage, une jambe à la fois, face aux repères publiés.</p>{% endif %}
+        <p class="pf-state-links">{% if mus %}<a href="/sante/muscles/{{ mus.id }}">Voir les résultats ›</a> {% endif %}<a href="/sante/muscles#nouveau-test">{{ 'Nouveaux tests' if mus else 'Faire les tests' }} ›</a></p>
+    </section>
+</div>
+{% endblock %}

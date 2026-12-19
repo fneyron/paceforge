@@ -451,8 +451,8 @@ async def test_owner_page_html(as_user: AsyncClient, db_session: AsyncSession, t
     assert 'data-viz-key="charge-accumulee"' in main
     assert 'id="forme"' not in main  # no empty panel before qualifying runs exist
     assert 'class="pf-fitness-progress"' not in main and "0/6 sorties comparables" not in main
-    # lactate threshold tests, back on 17 Dec 2026 (owner: « On peut rajouter les test de seuil avec lactate ? »)
-    assert 'id="seuils"' in main and 'Faire un test de seuil ›' in main
+    # no lactate test yet: no Seuils lactate card; the tests live in Coaching › Mes tests (owner, 2026-12-19)
+    assert 'id="seuils"' not in main and "/sante/lactate" not in main and "/sante/muscles" not in main
     assert main.index('id="entrainement"') < main.index('id="zones-fc"')
     assert 'id="tendance-hr_night"' not in main and 'id="tendance-steps"' not in main
     # the 14 days of the index and the 7 days' list left the page (owner, 2026-12-18): the ring says today's,
@@ -491,7 +491,8 @@ async def test_the_latest_lactate_thresholds_on_sante(as_user: AsyncClient, db_s
     card = main.split('<section id="seuils"')[1].split("</section>")[0]
     assert "<dt>S1</dt><dd>4:58<small>147 bpm</small>" in card and "<dt>S2</dt><dd>4:13<small>164 bpm</small>" in card
     assert 'class="pf-lactate-spark"' in card and card.count('class="pf-lactate-mark"') == 2
-    assert "min/km · test du 01/10/2026" in card and "Mes tests de seuil ›" in card
+    assert "min/km · test du 01/10/2026" in card and 'href="/coaching/tests">Seuils lactate ›' in card
+    assert "/sante/muscles" not in card and "Mes tests de seuil" not in card
     row = await db_session.scalar(select(LactateTest))
     detail = (await as_user.get(f"/sante/lactate/{row.id}")).text
     assert "Premier seuil" in detail and "Log-Poly-ModDmax" in detail and 'class="pf-lactate-mark"' in detail

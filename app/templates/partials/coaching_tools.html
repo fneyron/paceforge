@@ -39,6 +39,7 @@
         {#- the plan's sessions on the Garmin watch (services/watch_targets): sent by themselves once Garmin grants
             it — this line only while it does not, straight to Garmin's consent (the one thing to do) -#}
         {% if tools.watch and not tools.watch.allowed %}<a class="pf-coach-opt is-one" id="coach-opt-watch" href="/connect/garmin?next=workouts">{{ icon("watch", "w-6 h-6", "1.8") }}<span><b>Envoyer mes séances sur ma montre</b></span>{{ icon("chev-r", "pf-chev") }}</a>{% endif %}
+        {{ opt("coach-opt-tests", "/coaching/tests", none, "chart", "Mes tests", "Seuils lactate et tests musculaires, tes progrès.") }}
         {{ opt("coach-opt-follow", "/coaching/athletes", none, "eye", "Suivre un plan", "Voir le plan de quelqu’un avec son code.") }}
         {{ opt("coach-opt-how", "/coaching?outil=methode#coach-tool-how", "coach-tool-how", "info", "Comment ça marche", "Les règles qui écrivent ton plan.") }}
     </nav>
