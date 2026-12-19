@@ -3,6 +3,7 @@
 « fait / prévu » and its one sentence, the start screen's first week, the follower's list. The calendar the page draws
 is coaching_screen's, built on these (docs/coaching.md › « Les écrans »).
 """
+import dataclasses
 import math
 from datetime import date, timedelta
 
@@ -864,14 +865,42 @@ def profile_lines(inp: cp.Inputs, weeks: list | None = None) -> list[str]:
     return lines
 
 
+def peak_view(inp: cp.Inputs, weeks: list) -> dict:
+    """« Semaines de pic » on the start screen: the choices (the plan's own peak first, « Auto »; then by
+    PEAK_STEP, never under the starting volume) and the line that says where the weeks climb to and when — or that
+    the peak chosen is out of reach before the race, the climb held to GROWTH a week. « Garder la forme » holds its
+    volume: nothing is offered."""
+    if cp.rule_set(inp) == cp.HOLD or not weeks:
+        return {"peaks": [], "peak": None, "peak_line": None}
+    auto = cp.ceiling_of(dataclasses.replace(inp, peak=None), inp.base)
+    first = max(cp.PEAK_RANGE[0], math.ceil(inp.base / cp.PEAK_STEP) * cp.PEAK_STEP)
+    values = sorted({*range(first, cp.PEAK_RANGE[1] + 1, cp.PEAK_STEP), *([inp.peak] if inp.peak else [])})
+    peaks = [("", f"Auto{NBSP}· {hm(auto)}")] + [(str(m), hm(m)) for m in values]
+    climb = [w for w in weeks if w.phase != "affutage" and w.minutes]  # what the sessions hold, not the target
+    top = max((w.minutes for w in climb), default=0)
+    race = inp.goal.race_day is not None
+    whole = race and any(w.phase == "affutage" for w in weeks)  # the weeks written reach the race
+    if inp.peak and whole and top < inp.peak - cp.STEP:
+        line = (f"Ton pic de {hm(inp.peak)} ne sera pas atteint avant ta course : à +10{NBSP}% par semaine, "
+                f"tu monteras jusqu’à {hm(top)}.")
+    elif top > inp.base:
+        reached = next(w for w in climb if w.minutes == top)
+        line = (f"Tes semaines monteront de {hm(inp.base)} à {hm(top)} (pic atteint la semaine du "
+                f"{week_label(reached.monday)})" + (", puis baisseront avant ta course." if race else "."))
+    else:
+        line = f"Tes semaines resteront autour de {hm(inp.base)}."
+    return {"peaks": peaks, "peak": str(inp.peak) if inp.peak else "", "peak_line": line}
+
+
 def first_week(days: tuple[int, ...], long_day: int, base: int, goal: cp.Goal, today: date,
-               intent: str | None = None, level: cp.Level | None = None, fixed: cp.Fixed | None = None) -> dict:
+               intent: str | None = None, level: cp.Level | None = None, fixed: cp.Fixed | None = None,
+               peak: int | None = None) -> dict:
     """The onboarding's preview: the first complete week of the plan these answers would make — this week on a
     Monday, the next one otherwise (the only week left before a race this week) — drawn day by day, and the first
     session to come. The sessions are the generator's own (coaching_plan.build, the call sync makes for a plan
     saved now, with the intent's rules); nothing is read or written."""
     inp = cp.Inputs(tuple(days), long_day, base, cp.monday_of(today), goal, {}, intent=intent,
-                    level=level.level if level is not None and intent is not None else None, fixed=fixed)
+                    level=level.level if level is not None and intent is not None else None, fixed=fixed, peak=peak)
     weeks = cp.build(inp, today)
     ahead = [s for w in weeks for s in w.sessions if s.day >= today]
     week = weeks[0] if weeks and (today.weekday() == 0 or len(weeks) == 1) else weeks[1] if len(weeks) > 1 else None
@@ -905,7 +934,7 @@ def first_week(days: tuple[int, ...], long_day: int, base: int, goal: cp.Goal, t
             "aria": f"Semaine du {week_label(monday)}, {len(shown)} séance{'s' if len(shown) > 1 else ''}"
                     + (f", {hm_long(total)}" if total else "") + (" : " + " ; ".join(said) if said else "") + ".",
             "first": {"when": when, "what": what} if first is not None else None,
-            "lines": profile_lines(inp, weeks)}
+            "lines": profile_lines(inp, weeks), **peak_view(inp, weeks)}
 
 
 def header(state: co.State, coach: bool = False) -> dict:

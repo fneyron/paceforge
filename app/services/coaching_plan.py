@@ -13,7 +13,7 @@ The plan is in TIME (minutes, to 5), week by week, Monday to Sunday on the athle
   Mujika 2003) → the race day, a « Course » session. Without a race: a rolling block of 12 weeks;
 - volume: the athlete's base, +10 % a loading week (H: no study makes 10 % protective, Buist 2008; the weekly
   jumps found with more injuries are larger, Nielsen 2014, Damsted 2019), every 4th week at 75 % (H), under a
-  ceiling scaled to the race (H, no study), over a floor;
+  ceiling scaled to the race (H, no study) or the peak the athlete chose (PEAK_RANGE), over a floor;
 - one session: never more than 10 % longer than the longest run of the 30 days before it (Frandsen 2025: the
   spike found with more overuse injuries is the single session's, not the week's);
 - mix: hard time (the efforts of the quality sessions) for 20 % of the week at most (Seiler 2010; in time: Muñoz
@@ -92,6 +92,8 @@ MISSED_FROM = 2  # (H) two missed sessions in a week (no study)
 RESSENTI = ("Très facile", "Facile", "Bien", "Dur", "Très dur")  # 1 … 5
 START_CHOICES = (60, 120, 180, 240, 300)  # choix pratique: the 5 coarse starting volumes offered without a history
 BASE_RANGE = (60, 900)  # choix pratique: what a typed starting volume is held to
+PEAK_RANGE = (180, 1200)  # choix pratique: the peak weeks' volume the athlete may choose instead of `ceiling` (3 h to 20 h); no study fixes a best peak — for a 100 km, weekly km and training speed went with the race time, the volume more (Knechtle 2010; Tanda & Knechtle 2015) — and the climb to it keeps GROWTH and SPIKE
+PEAK_STEP = 30  # choix pratique: the peak offered by half hours
 BASE_WEEKS = 4  # the starting volume: the median of the last 4 complete weeks of running
 RACE_TIME_STEP = 15  # choix pratique: the rules read the race time to 15 min, a minute more leaves the plan as is
 CLIMB_START = 0.6  # (H) the climb aimed at starts at 60 % of the race's D+ per hour, 100 % the week before the taper
@@ -251,6 +253,8 @@ class Inputs:
     level: str | None = None
     # the athlete's fixed session (a club's), None: the plan places every quality session itself
     fixed: Fixed | None = None
+    # the peak weeks' volume the athlete chose (« Semaines de pic », PEAK_RANGE); None: `ceiling`'s, scaled to the race
+    peak: int | None = None
 
 
 @dataclass(frozen=True)
@@ -433,10 +437,10 @@ def long_cap(goal: Goal) -> int:
 
 
 def ceiling_of(inp: Inputs, base: int) -> int:
-    """The weekly ceiling for this plan: `ceiling`, and for a plan made with the profiles that writes on two days,
+    """The weekly ceiling for this plan: `ceiling` (or the peak the athlete chose, never under the base), and for a plan made with the profiles that writes on two days,
     no more than its two sessions can hold (the long run at its cap and a session of TWO_DAYS_QUALITY — or the
     fixed session, at its own duration)."""
-    top = ceiling(inp.goal, base)
+    top = max(inp.peak, base) if inp.peak else ceiling(inp.goal, base)
     if inp.intent is not None and rule_set(inp) != HOLD and len(days_used(inp)) == 2:
         top = min(top, long_cap_of(inp) + (inp.fixed.minutes if inp.fixed is not None else TWO_DAYS_QUALITY))
     return top

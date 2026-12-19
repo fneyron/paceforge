@@ -389,7 +389,8 @@ def recent_runs(runs: list[st.Session], rows: list[CoachingSession], day: date) 
 def inputs(plan: CoachingPlan, goal: cp.Goal, recent: tuple[tuple[date, int], ...] = ()) -> cp.Inputs:
     return cp.Inputs(plan.weekdays, plan.long_day, plan.base_minutes, plan.start_monday, goal,
                      dict(plan.adaptations or {}), recent, intent=plan.intent if plan.intent in cp.INTENTS else None,
-                     level=plan.level if plan.intent in cp.INTENTS else None, fixed=fixed_of(plan))
+                     level=plan.level if plan.intent in cp.INTENTS else None, fixed=fixed_of(plan),
+                     peak=plan.peak_minutes)
 
 
 # ── the fixed session (docs/coaching.md › « La séance fixe ») ───────────────
@@ -568,6 +569,16 @@ def clean_answers(days, long_day, base) -> tuple[tuple[int, ...], int, int]:
     return days, long_day, base
 
 
+def clean_peak(value, base: int) -> int | None:
+    """« Semaines de pic »: the peak weeks' minutes as the plan keeps them — empty or unreadable: None (the plan's
+    own, scaled to the race); else held to PEAK_RANGE and never under the starting volume."""
+    try:
+        peak = int(cp.clamp(cp.round5(float(value)), *cp.PEAK_RANGE))
+    except (TypeError, ValueError):
+        return None
+    return max(peak, base)
+
+
 def clean_intent(value, has_race: bool) -> str | None:
     """The intent the start screen sent; None when none was sent (a screen opened before the profiles: the plan
     keeps the rules it was made with). « Préparer une course » needs a race; the two others aim at none."""
@@ -586,11 +597,12 @@ KEEP = object()  # save_plan's `fixed` when the screen did not ask it (a screen 
 
 async def save_plan(db: AsyncSession, user: User, c: Clock, *, route_id: int | None, days, long_day,
                     base, moments=None, race: tuple | None = None, intent: str | None = None,
-                    fixed: Any = KEEP) -> CoachingPlan:
+                    fixed: Any = KEEP, peak: Any = KEEP) -> CoachingPlan:
     """The onboarding's answers kept: a new plan, or the same one made again (« Refaire le plan »: week 0 is this
     week again, what the ressenti changed is forgotten; the sessions done, past or edited by a person stay).
     `race`: a race without a course, (name, day, km, target_s) as clean_race reads it — the plan's goal instead of
-    a Route. `fixed`: the fixed session, (day, minutes, name) as typed, None for none, KEEP: as it was."""
+    a Route. `fixed`: the fixed session, (day, minutes, name) as typed, None for none, KEEP: as it was. `peak`:
+    « Semaines de pic » as typed (empty: the plan's own), KEEP: as it was (a screen opened before it)."""
     days, long_day, base = clean_answers(days, long_day, base)
     if fixed is not KEEP and fixed is not None:
         fixed = clean_fixed(fixed[0], fixed[1], fixed[2], days, long_day)
@@ -610,6 +622,8 @@ async def save_plan(db: AsyncSession, user: User, c: Clock, *, route_id: int | N
         db.add(plan)
         new_feed_token(plan)
     plan.route_id, plan.days, plan.long_day, plan.base_minutes = route_id, ",".join(map(str, days)), long_day, base
+    if peak is not KEEP:
+        plan.peak_minutes = clean_peak(peak, base)
     clear_custom(plan)
     if race is not None:
         plan.race_name, plan.race_date, plan.race_km, plan.race_target_s = race
