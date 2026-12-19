@@ -16,7 +16,7 @@
 <script>try { var pfVue = localStorage.getItem("pf-coach-vue-2"); if (pfVue === "semaine" || pfVue === "mois") document.documentElement.setAttribute("data-coach-vue", pfVue); } catch (_) {}</script>
 <div class="pf-coach">
     {% if not scope.coach %}<a href="/activities" class="pf-back pf-old-shell-only">{{ icon("chev-l", "w-4 h-4") }}Activités</a>{% endif %}
-    <div class="pf-head pf-coach-head">
+    <div class="pf-head pf-coach-head{{ ' has-plans' if followed }}">
         <h1 class="pf-h1">Coaching</h1>
         {% if not scope.coach %}<a class="pf-coach-optbtn" id="coach-options-btn" href="/coaching?outil=options#coach-options" aria-controls="coach-options" aria-haspopup="dialog">{{ icon("sliders", "w-5 h-5", "1.9") }}<span>Options</span></a>{% endif %}
     </div>
