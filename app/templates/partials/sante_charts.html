@@ -1,58 +1,32 @@
 {#- Santé's larger charts (services/sante_charts.py; owner, 2026-12-18: « des radars, nuages, courbes de points,
-    barres »). Each is one SVG with its words for a screen reader (role="img" + aria-label) and a <title> per mark -#}
+    barres »; 2026-12-19: « une vraie bibliothèque »): each a box Apache ECharts draws in (static/js/sante-charts.js)
+    from its data, its words for a screen reader on the box (role="img" + aria-label) -#}
+
+{% macro ec(kind, data, aria, h, cls="") %}<div class="pf-ec pf-ec-{{ kind }} {{ cls }}" data-ec="{{ kind }}" data-ec-data='{{ data|tojson }}'{% if aria %} role="img" aria-label="{{ aria }}"{% else %} aria-hidden="true"{% endif %} style="height: {{ h }}px"></div>{% endmacro %}
 
 {% macro radar(r, cls="", legend=None) %}
 <figure class="pf-radar {{ cls }}">
-<svg viewBox="0 0 {{ r.W }} {{ r.W }}" class="pf-radar-svg" role="img" aria-label="{{ r.aria }}">
-    {% for g in r.grid %}<polygon points="{{ g }}" class="pf-radar-grid"/>{% endfor %}
-    {% for a in r.axes %}<line x1="{{ r.W / 2 }}" y1="{{ r.W / 2 }}" x2="{{ a.spoke[0] }}" y2="{{ a.spoke[1] }}" class="pf-radar-grid"/>{% endfor %}
-    {% for ref in r.refs %}<polygon points="{{ ref.points }}" class="pf-radar-ref {{ ref.cls }}"/>{% endfor %}
-    <polygon points="{{ r.shape }}" class="pf-radar-shape"/>
-    {% for a in r.axes %}
-    {% if a.dot %}<circle cx="{{ a.dot[0] }}" cy="{{ a.dot[1] }}" r="5" class="pf-radar-dot is-{{ a.tone }}"><title>{{ a.label }} : {{ a.value }}</title></circle>{% endif %}
-    <text x="{{ a.x }}" y="{{ a.y }}" text-anchor="{{ a.anchor }}" class="pf-radar-label{% if not a.dot %} is-none{% endif %}">{{ a.label }}</text>
-    {% endfor %}
-</svg>
+{{ ec("radar", r.ec, r.aria, 250) }}
 {% if legend %}<p class="pf-viz-legend" aria-hidden="true">{% for c, w in legend %}<span><i class="pf-lg {{ c }}"></i>{{ w }}</span>{% endfor %}</p>{% endif %}
 </figure>
 {% endmacro %}
 
 {% macro scatter(c) %}
 <figure class="pf-scatter">
-<svg viewBox="0 0 {{ c.W }} {{ c.H }}" class="pf-scatter-svg" role="img" aria-label="{{ c.aria }}">
-    {% if c.band %}<rect x="{{ c.L }}" y="{{ c.band.y }}" width="{{ c.W - c.L - 4 }}" height="{{ c.band.h }}" class="pf-scatter-band"/>{% endif %}
-    {% for t in c.yt %}<line x1="{{ c.L }}" x2="{{ c.W - 4 }}" y1="{{ t.y }}" y2="{{ t.y }}" class="pf-viz-grid"/><text x="{{ c.L - 6 }}" y="{{ t.y + 4 }}" text-anchor="end">{{ t.label }}</text>{% endfor %}
-    {% for t in c.xt %}<text x="{{ t.x }}" y="{{ c.H - 4 }}" text-anchor="middle">{{ t.label }}</text>{% endfor %}
-    <text x="{{ c.L }}" y="8">ms</text>
-    {% for d in c.dots if not d.last %}<circle cx="{{ d.x }}" cy="{{ d.y }}" r="4.5" class="pf-scatter-dot"><title>{{ d.title }}</title></circle>{% endfor %}
-    {% for d in c.dots if d.last %}<circle cx="{{ d.x }}" cy="{{ d.y }}" r="6.5" class="pf-scatter-dot is-last"><title>{{ d.title }}</title></circle>{% endfor %}
-</svg>
+{{ ec("scatter", c.ec, c.aria, 220) }}
 <p class="pf-viz-legend" aria-hidden="true"><span><i class="pf-lg is-dot"></i>une nuit</span><span><i class="pf-lg is-last"></i>la dernière</span>{% if c.band %}<span><i class="pf-lg is-band"></i>VFC habituelle</span>{% endif %}</p>
 </figure>
 {% endmacro %}
 
 {% macro weeks(c) %}
 <figure class="pf-weeks">
-<svg viewBox="0 0 {{ c.W }} {{ c.H }}" class="pf-weeks-svg" role="img" aria-label="{{ c.aria }}">
-    <line x1="0" x2="{{ c.W - 34 }}" y1="{{ c.base }}" y2="{{ c.base }}" class="pf-viz-grid"/>
-    {% for b in c.bars %}<g class="pf-week{% if b.now %} is-now{% endif %}"><title>{{ b.title }}</title>
-        {% if b.h %}<rect x="{{ b.x }}" y="{{ b.y }}" width="{{ b.w }}" height="{{ b.h }}" rx="3" class="pf-week-easy"/>{% endif %}
-        {% if b.hh %}<rect x="{{ b.x }}" y="{{ b.hy }}" width="{{ b.w }}" height="{{ b.hh }}" class="pf-week-hard"/>{% endif %}
-    </g>{% endfor %}
-    {% if c.mean %}<line x1="0" x2="{{ c.W - 34 }}" y1="{{ c.mean.y }}" y2="{{ c.mean.y }}" class="pf-viz-ref"/><text x="{{ c.W }}" y="{{ c.mean.y + 4 }}" text-anchor="end" class="pf-viz-strong">{{ c.mean.label }}</text>{% endif %}
-    {% for t in c.xt %}<text x="{{ t.x }}" y="{{ c.H - 4 }}" text-anchor="middle">{{ t.label }}</text>{% endfor %}
-</svg>
+{{ ec("weeks", c.ec, c.aria, 190) }}
 <p class="pf-viz-legend" aria-hidden="true">{% if c.split %}<span><i class="pf-lg is-easy"></i>facile{% if c.easy is not none %} · {{ c.easy }} %{% endif %}</span><span><i class="pf-lg is-hard"></i>intense (≥ 80 % FC max)</span>{% else %}<span><i class="pf-lg is-easy"></i>temps en mouvement</span>{% endif %}{% if c.mean %}<span><i class="pf-lg is-ref"></i>ta moyenne</span>{% endif %}</p>
 </figure>
 {% endmacro %}
 
 {% macro donut(d, center_top="", center_bottom="") %}
-<svg viewBox="0 0 120 120" class="pf-donut" aria-hidden="true">
-    <circle cx="60" cy="60" r="{{ d.r }}" class="pf-donut-track" stroke-width="{{ d.w }}"/>
-    {% for a in d.arcs %}<circle cx="60" cy="60" r="{{ d.r }}" class="pf-donut-arc pf-ph-stroke is-{{ a.key }}" stroke-width="{{ d.w }}" stroke-dasharray="{{ a.dash }}" stroke-dashoffset="{{ a.offset }}" transform="rotate(-90 60 60)"></circle>{% endfor %}
-    {% if center_top %}<text x="60" y="56" text-anchor="middle" class="pf-donut-top">{{ center_top }}</text>{% endif %}
-    {% if center_bottom %}<text x="60" y="74" text-anchor="middle" class="pf-donut-bottom">{{ center_bottom }}</text>{% endif %}
-</svg>
+{{ ec("donut", {"parts": d.arcs, "top": center_top, "bottom": center_bottom}, "", 132, "pf-donut") }}
 {% endmacro %}
 
 {% macro gauge(g) %}
@@ -65,30 +39,14 @@
 
 {% macro calendar(c) %}
 <figure class="pf-cal-heat">
-<svg viewBox="0 0 {{ c.W }} {{ c.H }}" class="pf-cal-heat-svg" role="img" aria-label="{{ c.aria }}">
-    {% for m in c.months %}<text x="{{ m.x }}" y="9" class="pf-cal-heat-month">{{ m.label }}</text>{% endfor %}
-    {% for r in c.rows %}<text x="0" y="{{ r.y }}" class="pf-cal-heat-day">{{ r.label }}</text>{% endfor %}
-    {% for cell in c.cells %}<rect x="{{ cell.x }}" y="{{ cell.y }}" width="{{ c.size }}" height="{{ c.size }}" rx="4" class="pf-heat is-{{ cell.level }}{% if cell.today %} is-today{% endif %}"><title>{{ cell.title }}</title></rect>{% endfor %}
-</svg>
+{{ ec("calendar", c.ec, c.aria, 196) }}
 <p class="pf-viz-legend pf-heat-legend" aria-hidden="true"><span>repos</span>{% for l in range(5) %}<i class="pf-heat-key is-{{ l }}"></i>{% endfor %}<span>1h30 et plus</span></p>
 </figure>
 {% endmacro %}
 
 {% macro orbit(o) %}
 <figure class="pf-orbit">
-<svg viewBox="0 0 {{ o.S }} {{ o.S }}" class="pf-orbit-svg" role="img" aria-label="{{ o.aria }}">
-    <circle cx="{{ o.c }}" cy="{{ o.c }}" r="{{ o.rings.sleep[1] }}" class="pf-orbit-zone is-sleep"/>
-    <circle cx="{{ o.c }}" cy="{{ o.c }}" r="{{ o.rings.load[1] }}" class="pf-orbit-zone is-load"/>
-    <circle cx="{{ o.c }}" cy="{{ o.c }}" r="{{ o.rings.load[0] }}" class="pf-orbit-zone-in"/>
-    <circle cx="{{ o.c }}" cy="{{ o.c }}" r="{{ o.ref8 }}" class="pf-orbit-ref"/>
-    <circle cx="{{ o.c }}" cy="{{ o.c }}" r="{{ o.rings.hrv }}" class="pf-orbit-hrv-track"/>
-    {% for sp in o.spokes %}<g class="pf-orbit-day{% if sp.today %} is-today{% endif %}"><title>{{ sp.title }}</title>
-        {% if sp.sleep %}<line x1="{{ sp.sleep[0] }}" y1="{{ sp.sleep[1] }}" x2="{{ sp.sleep[2] }}" y2="{{ sp.sleep[3] }}" class="pf-orbit-sleep"/>{% endif %}
-        {% if sp.load %}<line x1="{{ sp.load[0] }}" y1="{{ sp.load[1] }}" x2="{{ sp.load[2] }}" y2="{{ sp.load[3] }}" class="pf-orbit-load"/>{% endif %}
-        {% if sp.hrv %}<circle cx="{{ sp.hrv.xy[0] }}" cy="{{ sp.hrv.xy[1] }}" r="{{ 5.5 if sp.today else 4 }}" class="pf-orbit-hrv is-{{ sp.hrv.side }}"/>{% endif %}
-    </g>{% endfor %}
-    {% for m in o.marks %}<text x="{{ m.xy[0] }}" y="{{ m.xy[1] + 4 }}" text-anchor="{{ m.anchor }}" class="pf-orbit-mark">{{ m.label }}</text>{% endfor %}
-</svg>
+{{ ec("combo", o.ec, o.aria, 290) }}
 <p class="pf-viz-legend" aria-hidden="true"><span><i class="pf-lg is-orbit-sleep"></i>sommeil</span><span><i class="pf-lg is-orbit-hrv"></i>VFC habituelle</span><span><i class="pf-lg is-orbit-low"></i>VFC hors zone</span><span><i class="pf-lg is-orbit-load"></i>entraînement</span></p>
 </figure>
 {% endmacro %}

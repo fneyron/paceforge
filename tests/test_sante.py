@@ -442,7 +442,8 @@ async def test_owner_page_html(as_user: AsyncClient, db_session: AsyncSession, t
     assert main.index('class="pf-dials"') < main.index('id="orbite"') < main.index('id="sommeil"') \
         < main.index('id="sommeil-detail"') < main.index('id="recuperation"') < main.index('id="fc"') \
         < main.index('id="entrainement"')
-    assert 'id="comprendre-indicateurs"' not in main and 'href="/sante/aide"' in main
+    # no « Comprendre mes indicateurs » (2026-12-18) nor « Méthode et références » link (2026-12-19)
+    assert 'id="comprendre-indicateurs"' not in main and 'href="/sante/aide"' not in main
     # VFC and FC de nuit once each, in Récupération (owner, 2026-12-18: « supprime les doublons »)
     assert main.count('class="pf-measurement-head pf-signal-head"') == 2 and main.count('id="vfc"') == 1
     assert "pf-trend-row" not in main and "pf-night-row" not in main
@@ -452,7 +453,7 @@ async def test_owner_page_html(as_user: AsyncClient, db_session: AsyncSession, t
     assert 'class="pf-fitness-progress"' not in main and "0/6 sorties comparables" not in main
     # lactate threshold tests, back on 17 Dec 2026 (owner: « On peut rajouter les test de seuil avec lactate ? »)
     assert 'id="seuils"' in main and 'Faire un test de seuil ›' in main
-    assert main.index('id="entrainement"') < main.index('id="zones-fc"') < main.index('href="/sante/aide"')
+    assert main.index('id="entrainement"') < main.index('id="zones-fc"')
     assert 'id="tendance-hr_night"' not in main and 'id="tendance-steps"' not in main
     # the 14 days of the index and the 7 days' list left the page (owner, 2026-12-18): the ring says today's,
     # Activités lists the sessions
@@ -462,10 +463,10 @@ async def test_owner_page_html(as_user: AsyncClient, db_session: AsyncSession, t
     assert "repère 8h00" not in main
     assert 'id="synthese-sante"' not in main and "Mesures insuffisantes" not in main
     assert "Pas de score ce matin : repères en construction (2/7)." in main
-    assert 'href="/sante/aide"' in main
+    assert 'href="/sante/aide"' not in main  # the owner, 2026-12-19: « Méthode et réf, retire-le »
     assert "Comprendre la récupération" not in main
     assert "pf-viz-gap" not in main and "is-out" not in main
-    assert main.count('class="pf-donut" aria-hidden="true"') == 1
+    assert main.count('class="pf-ec pf-ec-donut pf-donut" data-ec="donut"') == 1
     assert main.count('class="pf-phases-legend"') == 1 and "<span>Profond</span><b>1h10</b>" in main
     assert "/sante/ressenti" not in main
     assert main.count("<summary>Comment je calcule</summary>") == 0

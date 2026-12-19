@@ -637,12 +637,6 @@ a.pf-ring:active { background: rgb(var(--pf-soft)); }
 .pf-sante4 .pf-dials { margin-left: auto; margin-right: auto; max-width: 630px; }
 .pf-sante4 > .pf-sec { margin-top: 28px; }
 @media (min-width: 760px) {
-  .pf-health-panels:has(> #sommeil) { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-areas: 'sleep recovery' 'sleep training'; grid-template-rows: auto 1fr; }
-  .pf-health-panels:has(> #courbes):has(> #sommeil) { grid-template-areas: 'curves sleep' 'curves recovery' 'curves training'; grid-template-rows: auto auto 1fr; }
-  .pf-health-panels:has(> #courbes):has(> #sommeil) > #courbes { grid-area: curves; }
-  .pf-health-panels:has(> #sommeil) > #sommeil { grid-area: sleep; }
-  .pf-health-panels:has(> #sommeil) > #recuperation { grid-area: recovery; }
-  .pf-health-panels:has(> #sommeil) > #entrainement { grid-area: training; }
   .pf-health-nights { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .pf-sante4 .pf-ring-dial { width: min(100%, 140px); }
   .pf-sante4 .pf-ring-value { font-size: 1.875rem; }
@@ -1628,7 +1622,6 @@ a.pf-health-status { min-height: 44px; display: inline-flex; align-items: center
 .pf-sante4 .pf-daily-grid { margin-top: 6px; }
 .pf-sante4 .pf-folds { margin-top: 16px; }
 @media (min-width: 760px) {
-  .pf-sante4 .pf-health-panels { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .pf-sante4 .pf-dials { max-width: 560px; }
   .pf-sante4 .pf-ring-dial { width: 108px; }
   .pf-sante4 .pf-health-nights { grid-template-columns: minmax(0, 1fr); }
@@ -2545,7 +2538,7 @@ html[data-coach-vue="mois"] .pf-cal-page:not([data-vue]) :is(.pf-cal-week-view, 
 .pf-lg.is-orbit-low { background: rgb(var(--pf-state-warn)); border-radius: 50%; }
 .pf-lg.is-orbit-load { background: rgb(var(--pf-tone-race)); }
 .pf-insights { display: grid; grid-template-columns: 1fr; gap: 8px; margin: 14px 0 0; padding: 0; list-style: none; }
-@media (min-width: 560px) { .pf-insights { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (min-width: 560px) { .pf-insights { grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); } }
 .pf-insight { display: grid; grid-template-columns: auto 1fr; column-gap: 12px; align-items: baseline; padding: 12px 14px; border-radius: 16px; background: rgb(var(--pf-soft)); }
 .pf-insight b { grid-row: 1 / 3; font-family: var(--pf-font-display); font-size: 1.75rem; font-weight: 700; letter-spacing: -.03em; font-variant-numeric: tabular-nums; color: rgb(var(--pf-ink)); }
 .pf-insight span { font-size: .875rem; line-height: 1.25rem; color: rgb(var(--pf-ink)); }
@@ -2561,6 +2554,14 @@ html[data-coach-vue="mois"] .pf-cal-page:not([data-vue]) :is(.pf-cal-week-view, 
 .pf-health-panel .pf-panel-body .pf-card, .pf-health-panel .pf-flat { background: none; border-radius: 0; padding: 14px 0 0; margin-top: 14px; border-top: 1px solid rgb(var(--pf-line)); }
 .pf-health-panel .pf-panel-body > .pf-card:first-child { border-top: 0; margin-top: 0; padding-top: 0; }
 .pf-source-foot { margin-top: 4px; }
+
+/* ── Graphiques ECharts de la page Santé (static/js/sante-charts.js) ── */
+.pf-ec { width: 100%; min-width: 0; position: relative; }
+.pf-ec.pf-ec-donut { width: 132px; flex: none; }
+.pf-ec svg { display: block; }
+/* Santé on a computer: the same single column as on the phone, centred (owner, 2026-12-18: « les cartes les unes
+   en dessous des autres »; 2026-12-19: « la version web est moche »). */
+.pf-sante4:has(> .pf-health-panels) > :not(.pf-dials) { max-width: 720px; margin-left: auto; margin-right: auto; }
 
 /* ── Garmin Connect tile (partials/official_connection.html, sante.html, mobile.html) ──────────────────────────────
    Garmin's own image, unaltered (« Please do not alter these images »): shown at its guidelines' minimum, 88 px high,

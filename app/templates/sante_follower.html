@@ -27,3 +27,9 @@
     {% if not (page and page.has_data and page.coros and page.coros.any) %}{{ coros_src.fitness_only("pf-fitness-foot") }}{% endif %}
 </div>
 {% endblock content %}
+
+{#- the shared page draws the same charts as /sante: base.html loads them only on /sante and /activities -#}
+{% block scripts %}
+<script defer src="/static/js/pf-viz.js?v={{ request.app.state.build_id }}"></script>
+<script defer src="/static/js/sante-charts.js?v={{ request.app.state.build_id }}"></script>
+{% endblock scripts %}

@@ -206,7 +206,10 @@ async def test_turned_off_it_is_gone_at_the_next_page_load(client, people, db_se
     await _on(client, db_session, athlete, coach)
     base = f"/coaching/athletes/{athlete.id}"
     assert "Cardio moyen" in (await _as(client, coach).get(f"{base}?jour={tue}")).text
-    assert (await client.get(f"{base}/sante")).status_code == 200
+    shared = await client.get(f"{base}/sante")
+    assert shared.status_code == 200
+    for js in ("/static/js/pf-viz.js", "/static/js/sante-charts.js"):  # the same charts as /sante, drawn here too
+        assert shared.text.count(f'<script defer src="{js}?v=') == 1, js
     await _as(client, athlete).post(f"/coaching/coaches/{coach.id}/sante", data={"value": "off"})
     for html in await _follower_pages(client, athlete, coach, clock.day, tue):
         _no_health(html)
