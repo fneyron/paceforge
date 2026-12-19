@@ -216,7 +216,7 @@
    colour, the stages bar's); the naps on their own lane #}
 {% macro viz_timeline(t, aria) %}
 <div class="pf-tl-wrap">
-<div class="pf-ec pf-ec-hypno" data-ec="hypno" data-ec-data='{{ t.ec|tojson }}' aria-hidden="true" style="height: {{ 30 + 26 * (t.lanes|length) }}px"></div>
+<div class="pf-ec pf-ec-hypno" data-ec="hypno" data-ec-data='{{ t.ec|tojson }}' aria-hidden="true" style="height: {{ 30 + 34 * (t.lanes|length) }}px"></div>
 <svg class="pf-tl" viewBox="0 0 {{ t.W }} {{ t.H }}" role="img" aria-label="{{ aria }}">
     {% for k in t.ticks %}<line x1="{{ k.x }}" x2="{{ k.x }}" y1="0" y2="{{ t.base }}" class="pf-tl-grid"/><text x="{{ k.x }}" y="{{ t.H - 2 }}" text-anchor="middle" class="pf-tl-tick{% if loop.first or loop.last or loop.index0 == (loop.length // 2) %} pf-tl-major-tick{% endif %}">{{ k.label }}</text>{% endfor %}
     {% for name, y, h in t.lanes %}<text x="0" y="{{ y + h / 2 + 4 }}" class="pf-tl-lane">{% if name == 'Paradoxal' %}<tspan class="pf-tl-label-full">{{ name }}</tspan><tspan class="pf-tl-label-short">REM</tspan>{% else %}{{ name }}{% endif %}</text>{% endfor %}

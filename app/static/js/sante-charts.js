@@ -199,6 +199,10 @@
     hypno: function (d, t) {
       var colour = { awake: t.c("--pf-st-awake"), rem: t.c("--pf-st-rem"), light: t.c("--pf-st-light"),
                      deep: t.c("--pf-st-deep"), night: t.sleep, nap: t.c("--pf-gray-600", 0.5) };
+      var after = {}, order = d.segs.map(function (s, k) { return k; })
+        .filter(function (k) { return d.segs[k][3] !== "nap"; })
+        .sort(function (x, y) { return d.segs[x][0] - d.segs[y][0]; });
+      order.forEach(function (k, j) { if (j + 1 < order.length) after[k] = d.segs[order[j + 1]]; });
       return Object.assign(base(t), {
         animation: false,
         grid: { left: 74, right: 10, top: 6, bottom: 22 },
@@ -215,11 +219,20 @@
           type: "custom", data: d.segs, encode: { x: [0, 1], y: 2 },
           markLine: { silent: true, symbol: "none", label: { show: false }, lineStyle: { color: t.line, type: "solid", width: 1 },
                       data: d.ticks.map(function (k) { return { xAxis: k[0] }; }) },
+          // the night read as a staircase (the sleep labs' hypnogram, Apple's and Oura's): each stint a block on its
+          // lane, a thin riser to the next one, so a night of short wearable stints reads as one path, not as confetti
           renderItem: function (p, api) {
-            var a = api.coord([api.value(0), api.value(2)]), b = api.coord([api.value(1), api.value(2)]);
-            var h = api.size([0, 1])[1] * 0.62;
-            return { type: "rect", shape: { x: a[0], y: a[1] - h / 2, width: Math.max(b[0] - a[0], 1.5), height: h, r: 3 },
-                     style: { fill: colour[d.segs[p.dataIndex][3]] || t.sleep } };
+            var s = d.segs[p.dataIndex], nx = after[p.dataIndex];
+            var a = api.coord([s[0], s[2]]), b = api.coord([s[1], s[2]]);
+            var h = Math.min(api.size([0, 1])[1] * 0.74, 22);
+            var kids = [{ type: "rect", shape: { x: a[0], y: a[1] - h / 2, width: Math.max(b[0] - a[0], 2), height: h, r: 2 },
+                          style: { fill: colour[s[3]] || t.sleep } }];
+            if (nx && nx[2] !== s[2] && Math.abs(nx[0] - s[1]) <= 1) {
+              var c = api.coord([nx[0], nx[2]]);
+              kids.unshift({ type: "line", shape: { x1: c[0], y1: a[1], x2: c[0], y2: c[1] },
+                             style: { stroke: t.c("--pf-ink", 0.28), lineWidth: 1 } });
+            }
+            return { type: "group", children: kids };
           }
         }]
       });
