@@ -199,6 +199,10 @@
     hypno: function (d, t) {
       var colour = { awake: t.c("--pf-st-awake"), rem: t.c("--pf-st-rem"), light: t.c("--pf-st-light"),
                      deep: t.c("--pf-st-deep"), night: t.sleep, nap: t.c("--pf-gray-600", 0.5) };
+      // a watch scores the night in stints of a minute or two: drawn as they come, a night is a barcode. Read in the
+      // 5-minute epochs Oura's hypnogram uses (sleep labs score 30-s epochs, AASM), each epoch takes the stage it
+      // mostly holds and the epochs of one stage join into a block; the ring above keeps the exact minutes
+      d = epochs(d, 5);
       var after = {}, order = d.segs.map(function (s, k) { return k; })
         .filter(function (k) { return d.segs[k][3] !== "nap"; })
         .sort(function (x, y) { return d.segs[x][0] - d.segs[y][0]; });
@@ -531,6 +535,25 @@
       el.__pfEcRo = new ResizeObserver(function () { var c = ec.getInstanceByDom(el); if (c) c.resize(); });
       el.__pfEcRo.observe(el);
     }
+  }
+
+  function epochs(d, step) {
+    var stages = d.segs.filter(function (s) { return s[3] !== "nap" && s[3] !== "night"; });
+    if (stages.length < 2) return d;
+    var lo = Math.min.apply(null, stages.map(function (s) { return s[0]; })),
+        hi = Math.max.apply(null, stages.map(function (s) { return s[1]; })), out = [];
+    for (var a = lo; a < hi; a += step) {
+      var b = Math.min(a + step, hi), held = {}, best = null;
+      stages.forEach(function (s) {
+        var o = Math.min(b, s[1]) - Math.max(a, s[0]);
+        if (o > 0) { var k = s[2] + "|" + s[3]; held[k] = (held[k] || 0) + o; if (!best || held[k] > held[best]) best = k; }
+      });
+      if (!best || held[best] < (b - a) / 2 && Object.keys(held).reduce(function (t, k) { return t + held[k]; }, 0) < (b - a) / 2) continue;
+      var lane = +best.split("|")[0], cls = best.split("|")[1], last = out[out.length - 1];
+      if (last && last[2] === lane && last[3] === cls && Math.abs(last[1] - a) < 0.01) last[1] = b;
+      else out.push([a, b, lane, cls]);
+    }
+    return Object.assign({}, d, { segs: out.concat(d.segs.filter(function (s) { return s[3] === "nap" || s[3] === "night"; })) });
   }
 
   // a pf-viz figure drawn here: the pointer on the chart chooses the figure's point (its readout, its keyboard, its
