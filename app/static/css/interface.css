@@ -2562,6 +2562,11 @@ html[data-coach-vue="mois"] .pf-cal-page:not([data-vue]) :is(.pf-cal-week-view, 
 .pf-ec svg { display: block; }
 /* drawn by ECharts: the server's SVG stays for screen readers (and without JS), visually hidden */
 .pf-tl-wrap:not(.has-ec) > .pf-ec { height: 0 !important; overflow: hidden; }
+.pf-ec-viz { height: 156px; }
+.pf-ec-viz.pf-ec-lines, .pf-ec-viz.pf-ec-dots { height: 150px; }
+.pf-viz-plot:not(.has-ec) > .pf-ec-viz { height: 0; overflow: hidden; }
+.pf-sante4 .pf-viz-plot.has-ec { max-width: none; }
+.pf-viz-plot.has-ec > .pf-viz-svg { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); pointer-events: none; }
 .pf-tl-wrap.has-ec > .pf-tl { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 /* Santé on a computer: the same single column as on the phone, centred (owner, 2026-12-18: « les cartes les unes
    en dessous des autres »; 2026-12-19: « la version web est moche »). */

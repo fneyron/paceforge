@@ -518,6 +518,16 @@ def bars(days: list[date], values: list, *, readouts: list[list[str]], arias: li
 
 # ── K2 variant: two directly labelled lines (fond et fatigue) ───────────────
 
+def ticks_at(xt: list[dict], xs: list[float]) -> list[list]:
+    """The x labels as [slot index, label], for ECharts (static/js/sante-charts.js draws Santé's charts)."""
+    at = {round(x, 1): i for i, x in enumerate(xs)}
+    return [[at[round(t["x"], 1)], t["label"]] for t in xt if round(t["x"], 1) in at]
+
+
+def _r(v, digits: int = 2):
+    return None if v is None else round(v, digits)
+
+
 def lines(days: list[date], series: list[dict], *, races=(), sel=None, title: str = "") -> dict:
     """Two (or more) lines on one scale, each labelled at its right end, no y
     numbers; the readout is the date only (no ratio, no %). Each series:
@@ -536,7 +546,9 @@ def lines(days: list[date], series: list[dict], *, races=(), sel=None, title: st
     r = [[d_short(d), "", ""] for d in days]
     a = [f"{d_long(d)}" for d in days]
     ev = events(days, xs, races)
-    return {"n": n, "W": W, "H": 140, "X1": X1, "series": out, "xt": x_labels(days, xs), **ev,
+    ec = {"kind": "lines", "ticks": ticks_at(x_labels(days, xs), xs), "lohi": [lo, hi],
+          "series": [{"name": s["name"], "cls": s.get("cls", ""), "v": [_r(v) for v in s["values"]]} for s in series]}
+    return {"n": n, "W": W, "H": 140, "X1": X1, "series": out, "xt": x_labels(days, xs), **ev, "ec": ec,
             "summary": title, **_data(xs, [[y(v) for v in s["values"]] for s in series], days, r, a, sel=sel)}
 
 
@@ -568,7 +580,12 @@ def dots(days: list[date], points: list[dict], *, band: list | None = None, min_
         r.append([d_short(p["day"]), num(p["value"], 0, unit), (p.get("label") or "") + word])
         a.append(f"{d_long(p['day'])} : {num(p['value'])} {unit_long}" + (", journée chaude" if p.get("hot") else ""))
         h.append(p.get("href"))
-    return {"n": len(xs), "W": W, "H": 140, "X1": X1, "dots": out,
+    ec = {"kind": "dots", "n": len(days), "ticks": ticks_at(x_labels(days, xs_all), xs_all), "lohi": [lo, hi],
+          "pts": [[idx[d], _r(v), bool(p.get("hot"))] for d, v, p in
+                  ((p["day"], p["value"], p) for p in pts) if d in idx],
+          "lo": [_r(v) for v in lo_b], "hi": [_r(v) for v in hi_b],
+          "line": [_r(v) for v in line] if line else None}
+    return {"n": len(xs), "W": W, "H": 140, "X1": X1, "dots": out, "ec": ec,
             "band": band_polys(xs_all, [y(v) for v in lo_b], [y(v) for v in hi_b]),
             "trend_line": paths(xs_all, [y(v) if v is not None else None for v in line], lone=False) if line else "",
             "ticks": [{"y": y(t), "label": num(t)} for t in nice_ticks(lo, hi, 3)],
@@ -673,7 +690,19 @@ def day_bars(key: str, days: list[date], values: list, *, readouts: list[list[st
         xt = [{"x": xs[i], "label": str(d.day), "today": i == today} for i, d in enumerate(days)]
     else:
         xt = x_labels(days, xs)
-    return {"key": key, "n": n, "W": W, "H": H, "X1": X1, "base": base, "top": y0, "bars": out, "xt": xt,
+    ec = {"kind": "bars", "ticks": [[i, t["label"]] for i, t in enumerate(xt)] if n <= 16 else ticks_at(xt, xs),
+          "top": _r(top), "v": [_r(v) for v in values], "stack": [_r(v) for v in stack] if stack else None,
+          "phases": [[[q["key"], _r(v * q["value"] / sum(x["value"] for x in pp))] for q in pp]
+                     if pp and v and sum(x["value"] for x in pp) else None
+                     for v, pp in zip(values, phase_parts)] if phase_parts else None,
+          "cls": [(classes[i] if classes else "") or "" for i in range(n)],
+          "est": [bool(hatched and hatched[i] and values[i] is not None) for i in range(n)],
+          "ref": [reference[0], reference[1]] if reference else None,
+          "lines": [[v, lab] for v, lab in lines], "clip": clip,
+          "trend": [_r(v) for v in trend] if trend else None, "groups": trend_sources,
+          "targets": [_r(v) if values[i] is not None else None for i, v in enumerate(targets)] if targets else None,
+          "today": today}
+    return {"key": key, "n": n, "W": W, "H": H, "X1": X1, "base": base, "top": y0, "bars": out, "xt": xt, "ec": ec,
             "hatched": sorted({b["cls"] for b in out if b["est"]}),
             "slot": round(slot, 2), "ref": {"y": y(reference[0]), "label": reference[1]} if reference else None,
             "lines": [{"y": y(v), "label": lab} for v, lab in lines], "rx": round(min(3.0, bw / 2), 1),
@@ -802,7 +831,13 @@ def night_card(key: str, days: list[date], values: list, *, band: list, prov: li
     hs = X1 / max(n, 1) / 2  # a band known on one night only spans that night's slot
     ys = {k: ([y(b[0]) if b else None for b in runs], [y(b[1]) if b else None for b in runs])
           for k, runs in (("full", full), ("prov", temp))}
-    return {"key": key, "n": n, "W": W, "H": H, "X1": X1, "top": top, "bottom": bottom,
+    ec = {"kind": "night", "ticks": ticks_at(day_ticks(days, xs), xs), "lohi": [lo, hi], "digits": digits,
+          "v": [_r(v) for v in values], "mean": [_r(v) for v in mean],
+          "lo": [_r(b[0]) if b else None for b in band], "hi": [_r(b[1]) if b else None for b in band],
+          "prov": [bool(p) for p in prov], "groups": list(sources) if sources else None,
+          "mgroups": list(mean_sources) if mean_sources is not None else (list(sources) if sources else None),
+          "ref": [reference[0], reference[1]] if reference else None, "last": last}
+    return {"key": key, "n": n, "W": W, "H": H, "X1": X1, "top": top, "bottom": bottom, "ec": ec,
             "compact": compact,
             "slot": round(X1 / max(n, 1), 2),
             "band": band_polys(xs, *ys["full"], half=hs, groups=sources),

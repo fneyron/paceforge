@@ -208,3 +208,20 @@ def test_sri_counts_a_nap_whatever_day_stores_it_and_monotony_buckets_by_end_day
     sessions = [late] + [_run(D - timedelta(days=k), 60, sid=k) for k in (0, 2)]
     m = ch.monotony(sessions, {s.id: (100.0, True) for s in sessions}, D)
     assert m is not None  # 3 training days in the week once counted by their end day
+
+
+def test_every_santé_card_gives_echarts_its_values_and_the_template_draws_them():
+    from pathlib import Path
+    from app.services import viz
+    days = [D - timedelta(days=k) for k in range(29, -1, -1)]
+    vals = [60.0 if k % 5 else None for k in range(30)]
+    c = viz.night_card("vfc", days, vals, band=[(55.0, 65.0)] * 30, prov=[False] * 30, mean=[60.0] * 30,
+                       unit="ms", unit_long="millisecondes", name="VFC")
+    assert c["ec"]["kind"] == "night" and c["ec"]["v"] == vals and len(c["ec"]["lo"]) == 30
+    assert c["ec"]["lohi"][0] < 55 < 65 < c["ec"]["lohi"][1] and c["ec"]["ticks"]
+    b = viz.day_bars("sommeil-30", days, [420.0] * 30, readouts=[["7h", "", ""]] * 30, arias=[""] * 30)
+    assert b["ec"]["kind"] == "bars" and b["ec"]["v"] == [420.0] * 30
+    root = Path(__file__).resolve().parents[1]
+    macro = (root / "app/templates/partials/_viz.html").read_text()
+    assert 'data-ec="viz"' in macro and "{% if card and c.ec %}" in macro  # Santé's cards only (Activités: card=False)
+    assert "pfviz:selected" in (root / "app/static/js/pf-viz.js").read_text()

@@ -225,6 +225,165 @@
       });
     },
 
+    // Santé's cards (pf-viz figures): the night signals, the sleep bars, the charge, the easy runs. The colours are
+    // the SVG twin's own (interface.css), so the drawing and the server's SVG never disagree
+    viz: function (d, t, el) {
+      var svg = el.parentNode.querySelector("svg.pf-viz-svg");
+      function css(sel, prop, fallback) {
+        var e = svg && svg.querySelector(sel);
+        if (!e) return fallback;
+        var v = getComputedStyle(e)[prop];
+        return v && v !== "none" && v !== "rgba(0, 0, 0, 0)" ? v : fallback;
+      }
+      function probe(cls, prop, fallback) {   // a class the SVG may not draw: a throwaway twin reads its colour
+        if (!svg) return fallback;
+        var r = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+        r.setAttribute("class", cls); svg.appendChild(r);
+        var v = getComputedStyle(r)[prop]; r.remove();
+        return v && v !== "none" && v !== "rgba(0, 0, 0, 0)" ? v : fallback;
+      }
+      var n = d.kind === "dots" ? d.n : (d.v || (d.series && d.series[0].v) || []).length;
+      var cats = []; for (var i = 0; i < n; i++) cats.push(i);
+      var shown = {}; (d.ticks || []).forEach(function (k) { shown[k[0]] = k[1]; });
+      var opt = Object.assign(base(t), {
+        animation: false,
+        grid: { left: 2, right: 34, top: 10, bottom: 22 },
+        xAxis: { type: "category", data: cats, boundaryGap: true, axisTick: { show: false },
+                 axisLine: { show: false },
+                 axisLabel: Object.assign(axisText(t), { fontSize: 11, interval: function (j) { return shown[j] != null; },
+                   formatter: function (v) { return shown[v] || ""; },
+                   rich: { today: { color: t.ink, fontWeight: 700 } } }) },
+        yAxis: { type: "value", position: "right", splitNumber: 3, scale: true,
+                 axisLabel: Object.assign(axisText(t), { fontSize: 11, formatter: function (v) {
+                   return Math.abs(v) >= 1000 ? (v / 1000).toLocaleString("fr-FR") + " k" : v.toLocaleString("fr-FR"); } }),
+                 splitLine: { lineStyle: { color: t.line } } },
+        tooltip: { show: true, trigger: "axis", showContent: false, triggerOn: "mousemove|click",
+                   axisPointer: { type: "line", lineStyle: { color: t.muted, type: "dashed", width: 1 } } },
+        series: []
+      });
+      if (d.lohi) {   // the server's span (never narrower than its min_span: noise must not look like a cliff)
+        opt.yAxis.min = d.lohi[0]; opt.yAxis.max = d.lohi[1]; opt.yAxis.scale = false;
+        opt.yAxis.axisLabel.showMinLabel = false; opt.yAxis.axisLabel.showMaxLabel = false;
+      }
+      function split(vals, groups) {   // a line broken where its series (its watch) changes: one series per run
+        if (!groups) return [vals];
+        var out = [], cur = null, arr = null;
+        vals.forEach(function (v, k) {
+          if (arr === null || groups[k] !== cur) {
+            if (arr) out.push(arr);
+            arr = vals.map(function () { return null; }); cur = groups[k];
+          }
+          arr[k] = v;
+        });
+        if (arr) out.push(arr);
+        return out;
+      }
+      function band(lo, hi, fill, edge, dashed, z) {
+        var w = lo.map(function (a, k) { return a == null || hi[k] == null ? null : hi[k] - a; });
+        var stack = "band" + z;
+        return [
+          { type: "line", data: lo, stack: stack, symbol: "none", silent: true, z: z,
+            lineStyle: { color: edge, width: 1, type: dashed ? "dashed" : "solid" } },
+          { type: "line", data: w, stack: stack, symbol: "none", silent: true, z: z,
+            lineStyle: { color: edge, width: 1, type: dashed ? "dashed" : "solid" }, areaStyle: { color: fill, opacity: 1 } }
+        ];
+      }
+      var sel = { id: "sel", type: "scatter", data: [], symbolSize: 11, z: 10, silent: true,
+                  itemStyle: { color: t.surface, borderColor: t.ink, borderWidth: 2.5 } };
+      var ink = css(".pf-viz-line", "stroke", t.ink), dot = css(".pf-viz-dot", "fill", t.muted),
+          bandFill = probe("pf-viz-band", "fill", t.c("--pf-accent", 0.14)),
+          provFill = probe("pf-viz-band is-prov", "fill", t.c("--pf-accent", 0.08)),
+          edge = probe("pf-viz-edge", "stroke", t.line);
+      var value = function (k) { return d.v ? d.v[k] : null; };
+
+      if (d.kind === "night") {
+        var full = { lo: [], hi: [] }, prov = { lo: [], hi: [] };
+        for (i = 0; i < n; i++) {
+          var p = d.prov[i];
+          full.lo.push(p ? null : d.lo[i]); full.hi.push(p ? null : d.hi[i]);
+          prov.lo.push(p ? d.lo[i] : null); prov.hi.push(p ? d.hi[i] : null);
+        }
+        opt.series = opt.series.concat(band(full.lo, full.hi, bandFill, edge, false, 1), band(prov.lo, prov.hi, provFill, edge, true, 2));
+        split(d.mean, d.mgroups).forEach(function (m) {
+          opt.series.push({ type: "line", data: m, symbol: "none", smooth: 0.3, silent: true, z: 4,
+                            lineStyle: { color: ink, width: 2 }, connectNulls: false });
+        });
+        opt.series.push({ type: "scatter", data: d.v.map(function (v, k) { return v == null ? null : [k, v]; }),
+                          symbolSize: n <= 31 ? 6 : 4, z: 5, silent: true, itemStyle: { color: dot } });
+        if (d.ref) opt.series[0].markLine = { silent: true, symbol: "none", data: [{ yAxis: d.ref[0] }],
+          lineStyle: { color: t.muted, type: "dashed" }, label: { show: false } };
+        opt.pick = { at: function (k) { return k; }, back: function (k) { return k; } };
+      } else if (d.kind === "bars") {
+        opt.yAxis.min = 0; opt.yAxis.max = d.clip != null ? d.clip : d.top; opt.yAxis.scale = false;
+        if ((d.lines || []).length) {   // the server's labelled lines (« 8 h », « 4 h ») are the axis: no other numbers
+          opt.yAxis.axisLabel.show = false; opt.yAxis.splitLine.show = false;
+        }
+        var keys = [];
+        (d.phases || []).forEach(function (pp) { (pp || []).forEach(function (q) { if (keys.indexOf(q[0]) < 0) keys.push(q[0]); }); });
+        var order = ["light", "deep", "rem", "awake"].filter(function (k) { return keys.indexOf(k) >= 0; })
+          .concat(keys.filter(function (k) { return ["light", "deep", "rem", "awake"].indexOf(k) < 0; }));
+        var plain = d.v.map(function (v, k) { return d.phases && d.phases[k] ? null : v; });
+        var bw = n > 40 ? "70%" : "62%";
+        opt.series.push({ type: "bar", stack: "day", data: plain.map(function (v, k) {
+          if (v == null) return null;
+          var c = probe("pf-viz-bar " + (d.cls[k] || ""), "fill", t.c("--pf-accent"));
+          return { value: v, itemStyle: { color: c, borderRadius: d.stack && d.stack[k] ? 0 : [3, 3, 0, 0],
+                   decal: d.est[k] ? { symbol: "rect", dashArrayX: [1, 0], dashArrayY: [2, 3], rotation: -0.7, color: "rgba(255,255,255,.45)" } : null } };
+        }), barWidth: bw, silent: true });
+        order.forEach(function (key, o) {
+          opt.series.push({ type: "bar", stack: "day", barWidth: bw, silent: true,
+            itemStyle: { color: t.c("--pf-st-" + key), borderRadius: o === order.length - 1 && !d.stack ? [3, 3, 0, 0] : 0 },
+            data: d.v.map(function (v, k) {
+              var pp = d.phases && d.phases[k]; if (!pp) return null;
+              for (var j = 0; j < pp.length; j++) if (pp[j][0] === key) return pp[j][1];
+              return null; }) });
+        });
+        if (d.stack) opt.series.push({ type: "bar", stack: "day", barWidth: bw, silent: true,
+          itemStyle: { color: probe("pf-viz-bar-top", "fill", t.c("--pf-tone-long", 0.45)), borderRadius: [3, 3, 0, 0] }, data: d.stack });
+        var marks = [];
+        if (d.ref) marks.push({ yAxis: d.ref[0], label: { show: false }, lineStyle: { color: t.muted, type: "dashed" } });
+        (d.lines || []).forEach(function (l) { marks.push({ yAxis: l[0], label: { show: true, formatter: l[1], position: "end", color: t.muted, fontSize: 10 },
+                                                           lineStyle: { color: t.line, type: "solid" } }); });
+        if (marks.length) opt.series[0].markLine = { silent: true, symbol: "none", data: marks };
+        if (d.trend) split(d.trend, d.groups).forEach(function (m) {
+          opt.series.push({ type: "line", data: m, symbol: "none", smooth: 0.3, silent: true, z: 6, lineStyle: { color: ink, width: 2 } });
+        });
+        if (d.targets) opt.series.push({ type: "line", data: d.targets, symbol: "none", silent: true, z: 6,
+          lineStyle: { color: t.muted, width: 1.2, type: "dashed" } });
+        if (d.today != null) shown[d.today] = shown[d.today] != null ? "{today|" + shown[d.today] + "}" : null;
+        sel = null;
+        opt.pick = { at: function (k) { return k; }, back: function (k) { return k; } };
+      } else if (d.kind === "dots") {
+        opt.series = opt.series.concat(band(d.lo, d.hi, bandFill, edge, false, 1));
+        opt.series.push({ type: "scatter", silent: true, z: 5, symbolSize: d.line ? 5 : 7,
+          data: d.pts.map(function (q) { return { value: [q[0], q[1]], itemStyle: q[2] ? { color: "transparent", borderColor: dot, borderWidth: 1.5 } : { color: dot } }; }) });
+        if (d.line) opt.series.push({ type: "line", data: d.line, symbol: "none", smooth: 0.3, silent: true, z: 6,
+          lineStyle: { color: css(".pf-viz-trend, .is-trend", "stroke", t.ok), width: 2.4 } });
+        value = function (k) { return d.pts[k] ? d.pts[k][1] : null; };
+        opt.pick = {
+          at: function (k) { return d.pts[k] ? d.pts[k][0] : null; },
+          back: function (day) {   // the run nearest that day
+            var best = -1, gap = 1e9;
+            d.pts.forEach(function (q, k) { var g = Math.abs(q[0] - day); if (g < gap) { gap = g; best = k; } });
+            return best;
+          }
+        };
+      } else if (d.kind === "lines") {
+        var paths = svg ? svg.querySelectorAll("path.pf-viz-line") : [];
+        d.series.forEach(function (sr, k) {
+          var pth = paths[k], st = pth ? getComputedStyle(pth) : null;
+          opt.series.push({ type: "line", data: sr.v, symbol: "none", smooth: 0.25, silent: true, z: 4 + k,
+            lineStyle: { color: st ? st.stroke : ink, width: st ? parseFloat(st.strokeWidth) || 2 : 2,
+                         type: st && st.strokeDasharray && st.strokeDasharray !== "none" ? "dashed" : "solid" } });
+        });
+        sel = null;
+        opt.pick = { at: function (k) { return k; }, back: function (k) { return k; } };
+      }
+      if (sel) opt.series.push(sel);
+      opt.selValue = sel ? value : null;
+      return opt;
+    },
+
     // Récupération ce matin: each signal in % of the usual (100 %), the 70 threshold
     radar: function (d, t) {
       var top = d.top, ring = function (level) { return d.ind.map(function () { return level; }); };
@@ -340,8 +499,12 @@
     if (chart && el.__pfEcKey === key && el.querySelector("svg, canvas")) return;
     if (chart) chart.dispose();
     chart = ec.init(el, null, { renderer: "svg" });
-    chart.setOption(build[kind](JSON.parse(raw), tokens()));
+    var option = build[kind](JSON.parse(raw), tokens(), el);
+    var pick = option.pick, selValue = option.selValue;
+    delete option.pick; delete option.selValue;
+    chart.setOption(option);
     el.__pfEcKey = key;
+    if (kind === "viz") follow(el, chart, pick, selValue);
     if (el.parentNode && el.parentNode.classList.contains("pf-tl-wrap")) {  // the SVG's twin: show the drawing
       el.parentNode.classList.add("has-ec");
       chart.resize();
@@ -351,6 +514,43 @@
       el.__pfEcRo = new ResizeObserver(function () { var c = ec.getInstanceByDom(el); if (c) c.resize(); });
       el.__pfEcRo.observe(el);
     }
+  }
+
+  // a pf-viz figure drawn here: the pointer on the chart chooses the figure's point (its readout, its keyboard, its
+  // group: pf-viz.js), and the chart shows the point the figure chose
+  function follow(el, chart, pick, value) {
+    var fig = el.closest("figure[data-viz]"), plot = el.parentNode, quiet = false, touched = false;
+    if (!fig || !pick) return;
+    plot.classList.add("has-ec");
+    chart.resize();
+    function show(i) {
+      var k = i >= 0 ? pick.at(i) : null;
+      quiet = true;
+      if (k == null) chart.dispatchAction({ type: "hideTip" });
+      else chart.dispatchAction({ type: "showTip", x: 0, y: 0, dataIndex: k, seriesIndex: 0 });
+      if (value) {
+        var v = k != null ? value(i) : null;
+        chart.setOption({ series: [{ id: "sel", data: v != null ? [[k, v]] : [] }] }, { lazyUpdate: true, silent: true });
+      }
+      quiet = false;
+    }
+    chart.on("updateAxisPointer", function (e) {
+      if (quiet || !touched || !fig.__pfvizPick) return;
+      var info = e.axesInfo && e.axesInfo[0];
+      if (!info || info.value == null) return;
+      var i = pick.back(info.value);
+      if (i != null && i >= 0) fig.__pfvizPick(i, false);
+    });
+    var zr = chart.getZr();
+    zr.on("mousemove", function () { touched = true; });
+    zr.on("mousedown", function () { touched = true; });
+    zr.on("globalout", function () { if (touched && fig.__pfvizRest) { touched = false; fig.__pfvizRest(); } });
+    if (!el.__pfEcFollow) {
+      el.__pfEcFollow = function (e) { var c = window.echarts && window.echarts.getInstanceByDom(el); if (c) el.__pfEcShow(e.detail.i); };
+      fig.addEventListener("pfviz:selected", el.__pfEcFollow);
+    }
+    el.__pfEcShow = show;
+    show(fig.__pfvizCur ? fig.__pfvizCur() : -1);
   }
 
   function scan(root) {
