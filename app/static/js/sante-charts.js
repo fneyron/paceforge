@@ -200,6 +200,10 @@
     hypno: function (d, t) {
       var colour = { awake: t.c("--pf-st-awake"), rem: t.c("--pf-st-rem"), light: t.c("--pf-st-light"),
                      deep: t.c("--pf-st-deep"), night: t.sleep, nap: t.c("--pf-gray-600", 0.5) };
+      // a watch scores the night in stints of a minute or two: drawn as they come, a night is a barcode. Read in the
+      // 5-minute epochs Oura's hypnogram uses (sleep labs score 30-s epochs, AASM), each epoch takes the stage it
+      // mostly holds and the epochs of one stage join into a block; the ring above keeps the exact minutes
+      d = epochs(d, 5);
       var after = {}, order = d.segs.map(function (s, k) { return k; })
         .filter(function (k) { return d.segs[k][3] !== "nap"; })
         .sort(function (x, y) { return d.segs[x][0] - d.segs[y][0]; });
@@ -243,19 +247,11 @@
     // the SVG twin's own (interface.css), so the drawing and the server's SVG never disagree
     viz: function (d, t, el) {
       var svg = el.parentNode.querySelector("svg.pf-viz-svg");
-      function css(sel, prop, fallback) {
-        var e = svg && svg.querySelector(sel);
-        if (!e) return fallback;
-        var v = getComputedStyle(e)[prop];
-        return v && v !== "none" && v !== "rgba(0, 0, 0, 0)" ? v : fallback;
-      }
-      function probe(cls, prop, fallback) {   // a class the SVG may not draw: a throwaway twin reads its colour
-        if (!svg) return fallback;
-        var r = document.createElementNS("http://www.w3.org/2000/svg", "rect");
-        r.setAttribute("class", cls); svg.appendChild(r);
-        var v = getComputedStyle(r)[prop]; r.remove();
-        return v && v !== "none" && v !== "rgba(0, 0, 0, 0)" ? v : fallback;
-      }
+      // the colours were read for every card at once before any drawing (colours(), below): read one by one,
+      // between two charts, each read restyled the whole page (seconds with « Réduire les animations »)
+      var col = el.__pfCol || colours(el);
+      function css(sel, prop, fallback) { var v = col[sel + "|" + prop]; return v || fallback; }
+      function probe(cls, prop, fallback) { var v = col[dotted(cls) + "|" + prop]; return v || fallback; }
       var n = d.kind === "dots" ? d.n : (d.v || (d.series && d.series[0].v) || []).length;
       var cats = []; for (var i = 0; i < n; i++) cats.push(i);
       var shown = {}; (d.ticks || []).forEach(function (k) { shown[k[0]] = k[1]; });
@@ -509,6 +505,51 @@
 
   var charts = [];
 
+  // a pf-viz card's colours, from its SVG twin (interface.css): the classes it draws, and a throwaway twin for the
+  // ones it may not draw. Done for every card in one pass (prepare): the page restyles once, not once per read
+  var READS = [[".pf-viz-line", "stroke"], [".pf-viz-dot", "fill"], [".pf-viz-trend, .is-trend", "stroke"]],
+      PROBES = [["pf-viz-band", "fill"], ["pf-viz-band is-prov", "fill"], ["pf-viz-edge", "stroke"], ["pf-viz-bar-top", "fill"]];
+  function dotted(cls) { return "." + cls.split(" ").filter(Boolean).join("."); }
+  function probes(el) {   // the card's own: one per kind of bar it draws
+    var out = PROBES.slice();
+    try {
+      var d = JSON.parse(el.getAttribute("data-ec-data"));
+      if (d.kind === "bars" && d.cls) d.cls.filter(function (c, k, a) { return a.indexOf(c) === k; })
+        .forEach(function (c) { out.push([("pf-viz-bar " + (c || "")).trim(), "fill"]); });
+    } catch (_) {}
+    return out;
+  }
+  function real(v) { return v && v !== "none" && v !== "rgba(0, 0, 0, 0)" ? v : null; }
+  function plant(el) {
+    var svg = el.parentNode && el.parentNode.querySelector("svg.pf-viz-svg");
+    if (!svg) return [];
+    return probes(el).map(function (q) {
+      var r = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+      r.setAttribute("class", q[0]); r.setAttribute("data-pf-probe", ""); svg.appendChild(r); return r;
+    });
+  }
+  function colours(el, planted) {
+    var svg = el.parentNode && el.parentNode.querySelector("svg.pf-viz-svg"), out = {};
+    if (!svg) return out;
+    var own = !planted, rs = planted || plant(el);
+    READS.forEach(function (q) { var e = svg.querySelector(q[0]); var v = e && real(getComputedStyle(e)[q[1]]); if (v) out[q[0] + "|" + q[1]] = v; });
+    probes(el).forEach(function (q, k) { var v = rs[k] && real(getComputedStyle(rs[k])[q[1]]); if (v) out[dotted(q[0]) + "|" + q[1]] = v; });
+    if (own) rs.forEach(function (r) { r.remove(); });
+    return out;
+  }
+  function prepare(boxes) {   // writes, then reads, then writes: one restyle for all the cards
+    var viz = [].filter.call(boxes, function (el) { return el.getAttribute("data-ec") === "viz" && stale(el); });
+    var planted = viz.map(plant);
+    viz.forEach(function (el, k) { el.__pfCol = colours(el, planted[k]); });
+    planted.forEach(function (rs) { rs.forEach(function (r) { r.remove(); }); });
+    return function () { viz.forEach(function (el) { el.__pfCol = null; }); };
+  }
+  function stale(el) {
+    var key = el.getAttribute("data-ec") + "|" + el.getAttribute("data-ec-data") + "|" + document.documentElement.className + "|" + document.body.className;
+    var chart = window.echarts && window.echarts.getInstanceByDom(el);
+    return !(chart && el.__pfEcKey === key && el.querySelector("svg, canvas"));
+  }
+
   function draw(el, ec) {
     var kind = el.getAttribute("data-ec"), raw = el.getAttribute("data-ec-data");
     if (!build[kind] || !raw) return;
@@ -532,6 +573,25 @@
       el.__pfEcRo = new ResizeObserver(function () { var c = ec.getInstanceByDom(el); if (c) c.resize(); });
       el.__pfEcRo.observe(el);
     }
+  }
+
+  function epochs(d, step) {
+    var stages = d.segs.filter(function (s) { return s[3] !== "nap" && s[3] !== "night"; });
+    if (stages.length < 2) return d;
+    var lo = Math.min.apply(null, stages.map(function (s) { return s[0]; })),
+        hi = Math.max.apply(null, stages.map(function (s) { return s[1]; })), out = [];
+    for (var a = lo; a < hi; a += step) {
+      var b = Math.min(a + step, hi), held = {}, best = null;
+      stages.forEach(function (s) {
+        var o = Math.min(b, s[1]) - Math.max(a, s[0]);
+        if (o > 0) { var k = s[2] + "|" + s[3]; held[k] = (held[k] || 0) + o; if (!best || held[k] > held[best]) best = k; }
+      });
+      if (!best || held[best] < (b - a) / 2 && Object.keys(held).reduce(function (t, k) { return t + held[k]; }, 0) < (b - a) / 2) continue;
+      var lane = +best.split("|")[0], cls = best.split("|")[1], last = out[out.length - 1];
+      if (last && last[2] === lane && last[3] === cls && Math.abs(last[1] - a) < 0.01) last[1] = b;
+      else out.push([a, b, lane, cls]);
+    }
+    return Object.assign({}, d, { segs: out.concat(d.segs.filter(function (s) { return s[3] === "nap" || s[3] === "night"; })) });
   }
 
   // a pf-viz figure drawn here: the pointer on the chart chooses the figure's point (its readout, its keyboard, its
@@ -579,7 +639,7 @@
     var boxes = (root || document).querySelectorAll("[data-ec]");
     charts = charts.filter(function (c) { if (c.isDisposed() || !document.contains(c.getDom())) { if (!c.isDisposed()) c.dispose(); return false; } return true; });
     if (!boxes.length) return;
-    load().then(function (ec) { for (var i = 0; i < boxes.length; i++) { try { draw(boxes[i], ec); } catch (_) {} } })
+    load().then(function (ec) { var done = prepare(boxes); for (var i = 0; i < boxes.length; i++) { try { draw(boxes[i], ec); } catch (_) {} } done(); })
           .catch(function () { /* without ECharts, the boxes stay empty: their words are on them */ });
   }
 
