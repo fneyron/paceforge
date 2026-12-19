@@ -195,6 +195,36 @@
       });
     },
 
+    // the night on a clock axis: a lane per stage (the hypnogram), or one bar for the night; naps on their lane
+    hypno: function (d, t) {
+      var colour = { awake: t.c("--pf-st-awake"), rem: t.c("--pf-st-rem"), light: t.c("--pf-st-light"),
+                     deep: t.c("--pf-st-deep"), night: t.sleep, nap: t.c("--pf-gray-600", 0.5) };
+      return Object.assign(base(t), {
+        animation: false,
+        grid: { left: 74, right: 10, top: 6, bottom: 22 },
+        xAxis: { type: "value", min: 0, max: d.span,
+                 axisLabel: Object.assign(axisText(t), { fontSize: 11, customValues: d.ticks.map(function (k) { return k[0]; }),
+                   formatter: function (v) {
+                     for (var i = 0; i < d.ticks.length; i++) if (Math.abs(d.ticks[i][0] - v) < 1) return d.ticks[i][1];
+                     return ""; } }),
+                 splitLine: { show: false }, axisLine: { show: false }, axisTick: { show: false } },
+        yAxis: { type: "category", data: d.lanes, inverse: true, axisLine: { show: false }, axisTick: { show: false },
+                 axisLabel: { color: t.ink, fontSize: 12, fontFamily: t.font } },
+        tooltip: { show: false },
+        series: [{
+          type: "custom", data: d.segs, encode: { x: [0, 1], y: 2 },
+          markLine: { silent: true, symbol: "none", label: { show: false }, lineStyle: { color: t.line, type: "solid", width: 1 },
+                      data: d.ticks.map(function (k) { return { xAxis: k[0] }; }) },
+          renderItem: function (p, api) {
+            var a = api.coord([api.value(0), api.value(2)]), b = api.coord([api.value(1), api.value(2)]);
+            var h = api.size([0, 1])[1] * 0.62;
+            return { type: "rect", shape: { x: a[0], y: a[1] - h / 2, width: Math.max(b[0] - a[0], 1.5), height: h, r: 3 },
+                     style: { fill: colour[d.segs[p.dataIndex][3]] || t.sleep } };
+          }
+        }]
+      });
+    },
+
     // Récupération ce matin: each signal in % of the usual (100 %), the 70 threshold
     radar: function (d, t) {
       var top = d.top, ring = function (level) { return d.ind.map(function () { return level; }); };
@@ -312,6 +342,10 @@
     chart = ec.init(el, null, { renderer: "svg" });
     chart.setOption(build[kind](JSON.parse(raw), tokens()));
     el.__pfEcKey = key;
+    if (el.parentNode && el.parentNode.classList.contains("pf-tl-wrap")) {  // the SVG's twin: show the drawing
+      el.parentNode.classList.add("has-ec");
+      chart.resize();
+    }
     if (charts.indexOf(chart) < 0) charts.push(chart);
     if (window.ResizeObserver && !el.__pfEcRo) {
       el.__pfEcRo = new ResizeObserver(function () { var c = ec.getInstanceByDom(el); if (c) c.resize(); });

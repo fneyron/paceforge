@@ -2537,19 +2537,20 @@ html[data-coach-vue="mois"] .pf-cal-page:not([data-vue]) :is(.pf-cal-week-view, 
 .pf-lg.is-orbit-hrv { background: rgb(var(--pf-state-ok)); border-radius: 50%; }
 .pf-lg.is-orbit-low { background: rgb(var(--pf-state-warn)); border-radius: 50%; }
 .pf-lg.is-orbit-load { background: rgb(var(--pf-tone-race)); }
-.pf-insights { display: grid; grid-template-columns: 1fr; gap: 8px; margin: 14px 0 0; padding: 0; list-style: none; }
-@media (min-width: 560px) { .pf-insights { grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); } }
-.pf-insight { display: grid; grid-template-columns: auto 1fr; column-gap: 12px; align-items: baseline; padding: 12px 14px; border-radius: 16px; background: rgb(var(--pf-soft)); }
-.pf-insight b { grid-row: 1 / 3; font-family: var(--pf-font-display); font-size: 1.75rem; font-weight: 700; letter-spacing: -.03em; font-variant-numeric: tabular-nums; color: rgb(var(--pf-ink)); }
+/* tiles: the number on top, its words under it, two by two on a phone (five of them since 2026-12-19) */
+.pf-insights { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 14px 0 0; padding: 0; list-style: none; }
+@media (min-width: 560px) { .pf-insights { grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); } }
+.pf-insight { display: flex; flex-direction: column; gap: 2px; padding: 12px 14px; border-radius: 16px; background: rgb(var(--pf-soft)); }
+.pf-insight b { line-height: 1.1; font-family: var(--pf-font-display); font-size: 1.75rem; font-weight: 700; letter-spacing: -.03em; font-variant-numeric: tabular-nums; color: rgb(var(--pf-ink)); }
 .pf-insight span { font-size: .875rem; line-height: 1.25rem; color: rgb(var(--pf-ink)); }
 .pf-insight small { font-size: .75rem; color: rgb(var(--pf-gray-600)); }
 .pf-insight span, .pf-insight small { min-width: 0; overflow-wrap: anywhere; }
-.pf-large-text .pf-insight { grid-template-columns: minmax(0, 1fr); }
-.pf-large-text .pf-insight b { grid-row: auto; }
+.pf-large-text .pf-insights { grid-template-columns: minmax(0, 1fr); }
 .pf-method-link a { white-space: normal; }
 .pf-insight.is-load b { color: rgb(var(--pf-tone-race)); }
 .pf-insight.is-sleep b { color: rgb(var(--pf-tone-long)); }
 .pf-insight.is-hrv b { color: rgb(var(--pf-state-ok)); }
+.pf-insight.is-warn b { color: rgb(var(--pf-state-warn)); }
 /* the cards one under the other, never a card in a card (owner, 2026-12-18): a panel's parts are separated by a line */
 .pf-health-panel .pf-panel-body .pf-card, .pf-health-panel .pf-flat { background: none; border-radius: 0; padding: 14px 0 0; margin-top: 14px; border-top: 1px solid rgb(var(--pf-line)); }
 .pf-health-panel .pf-panel-body > .pf-card:first-child { border-top: 0; margin-top: 0; padding-top: 0; }
@@ -2559,6 +2560,9 @@ html[data-coach-vue="mois"] .pf-cal-page:not([data-vue]) :is(.pf-cal-week-view, 
 .pf-ec { width: 100%; min-width: 0; position: relative; }
 .pf-ec.pf-ec-donut { width: 132px; flex: none; }
 .pf-ec svg { display: block; }
+/* drawn by ECharts: the server's SVG stays for screen readers (and without JS), visually hidden */
+.pf-tl-wrap:not(.has-ec) > .pf-ec { height: 0 !important; overflow: hidden; }
+.pf-tl-wrap.has-ec > .pf-tl { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 /* Santé on a computer: the same single column as on the phone, centred (owner, 2026-12-18: « les cartes les unes
    en dessous des autres »; 2026-12-19: « la version web est moche »). */
 .pf-sante4:has(> .pf-health-panels) > :not(.pf-dials) { max-width: 720px; margin-left: auto; margin-right: auto; }

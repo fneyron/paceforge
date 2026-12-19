@@ -134,3 +134,58 @@ def test_the_charts_use_the_vendored_echarts_with_its_licence():
     assert (root / "vendor/echarts-6.1.0.min.js").stat().st_size > 500_000
     licence = (root / "vendor/licenses/echarts-6.1.0.txt").read_text()
     assert "Apache License" in licence and "Apache ECharts" in licence
+
+
+class _Night(_N):
+    def __init__(self, hrv, start=None, end=None, naps=()):
+        super().__init__(hrv)
+        self.start, self.end, self.naps, self.asleep = start, end, list(naps), 420 if start else None
+
+
+def test_hrv_stability_is_the_cv_of_ln_rmssd_over_7_nights_against_the_athlete_s_own_usual():
+    import math
+    import statistics
+    nights = {D - timedelta(days=k): _Night(60.0 if k % 2 else 50.0) for k in range(70)}
+    week = [math.log(60.0 if k % 2 else 50.0) for k in range(7)]
+    s = ch.hrv_stability(nights, D)
+    assert s["value"] == round(100 * statistics.stdev(week) / (sum(week) / 7), 2)  # Plews 2012
+    assert s["usual"] is not None and s["sub"].startswith("d’habitude")
+    nights = {d: _Night(n.hrv) for d, n in list(nights.items())[:4]}  # 4 nights: nothing said
+    assert ch.hrv_stability(nights, D) is None
+
+
+def test_sleep_regularity_is_100_for_the_same_hours_and_drops_when_they_move():
+    def night(d, shift=0):
+        bed = datetime(d.year, d.month, d.day) - timedelta(hours=1) + timedelta(hours=shift)
+        return _Night(55.0, bed, bed + timedelta(hours=8))
+    same = {D - timedelta(days=k): night(D - timedelta(days=k)) for k in range(14)}
+    assert ch.sleep_regularity(same, D)["value"] == 100
+    moving = {D - timedelta(days=k): night(D - timedelta(days=k), 4 * (k % 2)) for k in range(14)}
+    # 4 h of 24 differ twice a day (bed and wake): 1 − 8/24 agree → 200 × 2/3 − 100 = 33 (Phillips 2017)
+    assert ch.sleep_regularity(moving, D)["value"] == 33
+    assert ch.sleep_regularity(dict(list(same.items())[:5]), D) is None  # fewer than 7 pairs
+
+
+def test_monotony_is_the_week_s_mean_daily_load_over_its_sd_with_rest_days_at_zero():
+    import statistics
+    sessions = [_run(D - timedelta(days=k), 60, sid=k) for k in (0, 2, 4)]
+    load = {s.id: (100.0, True) for s in sessions}
+    vals = [100.0, 0, 100.0, 0, 100.0, 0, 0]
+    m = ch.monotony(sessions, load, D)
+    assert m["value"] == round(sum(vals) / 7 / statistics.pstdev(vals), 2) and m["tone"] == "load"  # Foster 1998
+    every = [_run(D - timedelta(days=k), 60, sid=k) for k in range(7)]
+    uneven = {s.id: (100.0 + (5 if s.id == 0 else 0), True) for s in every}  # the same day after day
+    assert ch.monotony(every, uneven, D)["tone"] == "warn"
+    assert ch.monotony(sessions[:2], load, D) is None  # 2 training days: nothing said
+
+
+def test_the_hypnogram_gives_echarts_its_minutes_lanes_and_even_hours():
+    from app.services import viz
+    bed = datetime(2026, 12, 18, 23, 0)
+    stages = [("core", bed, bed + timedelta(hours=2)), ("deep", bed + timedelta(hours=2), bed + timedelta(hours=3)),
+              ("awake", bed + timedelta(hours=3), bed + timedelta(hours=3, minutes=10))]
+    ec = viz.timeline(bed, bed + timedelta(hours=3, minutes=10), stages=stages)["ec"]
+    assert ec["lanes"] == ["Éveil", "Paradoxal", "Léger", "Profond"]
+    assert [s[2:] for s in ec["segs"]] == [[2, "light"], [3, "deep"], [0, "awake"]]
+    assert ec["segs"][0][1] - ec["segs"][0][0] == 120
+    assert all(int(label[:2]) % 2 == 0 for _, label in ec["ticks"])

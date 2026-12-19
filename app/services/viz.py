@@ -886,12 +886,26 @@ def timeline(start: datetime, end: datetime, *, stages=None, naps=()) -> dict:
     ticks = []
     t = t0 + timedelta(hours=(t0.hour % 2))  # even hours
     while t <= t1:
-        ticks.append({"x": x(t), "label": f"{t.hour:02d}:00"})
+        ticks.append({"x": x(t), "label": f"{t.hour:02d}:00", "min": round((t - t0).total_seconds() / 60, 1)})
         t += timedelta(hours=2)
     H = y + 14
+
+    def m(t):  # minutes from the axis' start, for the ECharts drawing (static/js/sante-charts.js)
+        return round(max(0.0, min(span, (t - t0).total_seconds())) / 60, 1)
+
+    names = [nm for nm, _, _ in lanes]
+    ec: dict = {"span": round(span / 60, 1), "lanes": names, "t0": t0.hour * 60 + t0.minute,
+                "ticks": [[k["min"], k["label"]] for k in ticks], "segs": []}
+    if stages:
+        ec["segs"] = [[m(a), m(b), names.index(nm), STAGE_CLASS[k]] for k, a, b in cut
+                      for nm, kk in STAGE_LANES if kk == k]
+    elif main:
+        ec["segs"] = [[m(start), m(end), 0, "night"]]
+    if fit:
+        ec["segs"] += [[m(a), m(b), names.index("sieste"), "nap"] for a, b in fit]
     return {"W": W, "H": H, "X0": TL_X0, "X1": TL_X1, "lanes": lanes, "main": main, "segs": segs, "steps": steps,
             "naps": nap_bars, "out": out, "ticks": ticks, "base": y - TL_GAP + 2, "stages": bool(stages),
-            "lane_h": TL_LANE}
+            "lane_h": TL_LANE, "ec": ec}
 
 
 # ── C1 intensity profile: one training session's structure as blocks (Coaching) ─
