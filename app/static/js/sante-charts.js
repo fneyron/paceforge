@@ -278,9 +278,13 @@
         if (arr) out.push(arr);
         return out;
       }
-      function band(lo, hi, fill, edge, dashed, z) {
+      function band(lo, hi, fill, edge, dashed, z, groups) {
+        if (groups) {   // never one band across a change of watch: one band per run, as the server draws it
+          var los = split(lo, groups), his = split(hi, groups);
+          return los.reduce(function (acc, l, r) { return acc.concat(band(l, his[r], fill, edge, dashed, z, null, r)); }, []);
+        }
         var w = lo.map(function (a, k) { return a == null || hi[k] == null ? null : hi[k] - a; });
-        var stack = "band" + z;
+        var stack = "band" + z + "-" + (arguments[7] || 0);
         return [
           { type: "line", data: lo, stack: stack, symbol: "none", silent: true, z: z,
             lineStyle: { color: edge, width: 1, type: dashed ? "dashed" : "solid" } },
@@ -303,7 +307,7 @@
           full.lo.push(p ? null : d.lo[i]); full.hi.push(p ? null : d.hi[i]);
           prov.lo.push(p ? d.lo[i] : null); prov.hi.push(p ? d.hi[i] : null);
         }
-        opt.series = opt.series.concat(band(full.lo, full.hi, bandFill, edge, false, 1), band(prov.lo, prov.hi, provFill, edge, true, 2));
+        opt.series = opt.series.concat(band(full.lo, full.hi, bandFill, edge, false, 1, d.groups), band(prov.lo, prov.hi, provFill, edge, true, 2, d.groups));
         split(d.mean, d.mgroups).forEach(function (m) {
           opt.series.push({ type: "line", data: m, symbol: "none", smooth: 0.3, silent: true, z: 4,
                             lineStyle: { color: ink, width: 2 }, connectNulls: false });
@@ -539,11 +543,15 @@
       var info = e.axesInfo && e.axesInfo[0];
       if (!info || info.value == null) return;
       var i = pick.back(info.value);
-      if (i != null && i >= 0) fig.__pfvizPick(i, false);
+      if (i != null && i >= 0) { last = i; fig.__pfvizPick(i, false); }
     });
-    var zr = chart.getZr();
+    var zr = chart.getZr(), last = null, before = null;
     zr.on("mousemove", function () { touched = true; });
-    zr.on("mousedown", function () { touched = true; });
+    zr.on("mousedown", function () { touched = true; before = fig.__pfvizCur ? fig.__pfvizCur() : null; });
+    // a tap on the point already chosen gives the figure back its resting readout, as a tap on the SVG does
+    zr.on("click", function () {
+      if (last != null && last === before && fig.__pfvizPick) { fig.__pfvizPick(last, true); touched = false; }
+    });
     zr.on("globalout", function () { if (touched && fig.__pfvizRest) { touched = false; fig.__pfvizRest(); } });
     if (!el.__pfEcFollow) {
       el.__pfEcFollow = function (e) { var c = window.echarts && window.echarts.getInstanceByDom(el); if (c) el.__pfEcShow(e.detail.i); };
