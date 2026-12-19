@@ -2109,7 +2109,18 @@ html.pf-coach-locked, html.pf-coach-locked body { overflow: hidden; }
    current week, when another is open, keeps a thin grey ring and its « cette semaine » under the strip */
 .pf-cal-bar.is-current i { box-shadow: 0 0 0 2px rgb(var(--pf-bg)), 0 0 0 3px rgb(var(--pf-gray-400)); }
 .pf-cal-bar.is-selected i { box-shadow: 0 0 0 2px rgb(var(--pf-bg)), 0 0 0 4px rgb(var(--pf-ink)); }
-.pf-cal-bar:focus-visible { outline: 2px solid rgb(var(--pf-accent)); outline-offset: 2px; }
+/* the keyboard's ring hugs the bar (owner, 19 Dec 2026: a frame as tall as the strip stood over the bar after a click —
+   the link's own ring, drawn again when the swap put the focus back): none after a tap or a click */
+.pf-cal-bar:focus-visible { outline: none; }
+.pf-cal-bar:focus-visible i { outline: 2px solid rgb(var(--pf-accent)); outline-offset: 5px; }
+html[data-pf-pointer] .pf-cal-bar:focus-visible i { outline: none; }
+/* over a bar, its week said before the tap: « 21–27 décembre · Base · 1h00 » (kept inside the strip at its ends) */
+.pf-cal-tip { position: absolute; z-index: 5; bottom: calc(100% + 6px); left: 50%; transform: translateX(-50%); padding: 5px 9px; border-radius: 8px; background: rgb(var(--pf-ink)); color: rgb(var(--pf-bg)); font-size: 0.75rem; font-weight: 600; line-height: 1.2; white-space: nowrap; pointer-events: none; opacity: 0; visibility: hidden; transition: opacity .12s; }
+.pf-cal-tip.is-start { left: 0; transform: none; }
+.pf-cal-tip.is-end { left: auto; right: 0; transform: none; }
+@media (hover: hover) { .pf-cal-bar:hover .pf-cal-tip { opacity: 1; visibility: visible; } }
+html:not([data-pf-pointer]) .pf-cal-bar:focus-visible .pf-cal-tip { opacity: 1; visibility: visible; }
+@media (prefers-reduced-motion: reduce) { .pf-cal-tip { transition: none; } }
 .pf-cal-legend { display: flex; flex-wrap: wrap; gap: 2px 14px; margin: 4px 0 0; padding: 0; list-style: none; font-size: 0.8125rem; font-weight: 600; color: rgb(var(--pf-ink)); }
 .pf-cal-legend li { display: inline-flex; align-items: center; gap: 5px; }
 .pf-cal-legend i { width: 12px; height: 12px; border-radius: 3px; background: rgb(var(--p, var(--pf-gray-300))); }
@@ -2216,6 +2227,14 @@ html[data-coach-vue="mois"] .pf-cal-page:not([data-vue]) :is(.pf-cal-week-view, 
 .pf-cal-wdays .pf-cal-gutter { display: none; }
 .pf-cal-row .pf-cal-gutter { grid-column: 1 / -1; }
 .pf-cal-row .pf-cal-weekline { margin: 6px 0 0; }
+/* the week open (its bar outlined above) tinted across its row, its line in bold; a week's line is the link to it */
+.pf-cal-row { margin: 0 -4px; padding: 4px; border-radius: 14px; }
+.pf-cal-row.is-selected { background: rgb(var(--pf-accent-soft)); }
+.pf-cal-row.is-selected .pf-cal-weeksum { font-weight: 700; }
+.pf-cal-weeklink { display: block; min-width: 0; border-radius: 8px; color: inherit; text-decoration: none; }
+@media (hover: hover) { .pf-cal-weeklink:hover .pf-cal-weeksum > span { text-decoration: underline; text-underline-offset: 2px; } }
+.pf-cal-weeklink:focus-visible { outline: 2px solid rgb(var(--pf-accent)); outline-offset: 2px; }
+html[data-pf-pointer] .pf-cal-weeklink:focus-visible { outline: none; }
 .pf-cal-month .pf-cal-day { flex-direction: column; align-items: stretch; gap: 3px; min-height: 52px; padding: 4px; border: 1px solid rgb(var(--pf-line)); }
 .pf-cal-month .pf-cal-date { justify-content: center; }
 .pf-cal-month .pf-cal-wd { display: none; }

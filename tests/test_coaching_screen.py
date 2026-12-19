@@ -111,6 +111,16 @@ async def test_the_page_is_the_plan_at_a_glance_and_a_calendar(client, people, d
     picked = re.findall(r'<a class="pf-cal-bar ([^"]*)"[^>]*id="coach-bar-([\d-]+)"', tapped)
     assert [m for cls, m in picked if "is-selected" in cls] == [other]
     assert f'id="coach-bar-{other}" aria-label="' in tapped and 'aria-current="true"' in tapped
+    # … its row tinted in the month, the others not; a bar says its week on hover; a week's line in the month opens
+    # that week, the month kept (owner, 19 Dec 2026)
+    rows = re.findall(r'<div class="pf-cal-row([^"]*)">\s*'
+                      r'<a class="pf-cal-gutter pf-cal-weeklink" id="coach-mweek-([\d-]+)"', tapped)
+    in_month = [m for _, m in rows]
+    assert rows and [m for cls, m in rows if "is-selected" in cls] == ([other] if other in in_month else [])
+    assert re.search(rf'id="coach-bar-{other}"[^>]*>\s*<i></i>'
+                     r'<span class="pf-cal-tip[^"]*" aria-hidden="true">\d+[^<]* · [^<]+</span>', tapped)
+    month = re.search(r'name="m" value="([\d-]+)"', tapped).group(1)
+    assert re.search(rf'hx-get="/coaching/calendar\?w={rows[-1][1]}&(amp;)?m={month}', tapped)
     assert plan.index('id="coach-road"') < plan.index('class="pf-cal-nowline"') < plan.index('class="pf-cal-legend"')
     assert '<li class="is-base"><i aria-hidden="true"></i>Progression</li>' in plan
     assert "pf-cal-sentence" not in page and "par semaine" not in plan and "nov." not in plan.split("pf-cal-legend")[1]

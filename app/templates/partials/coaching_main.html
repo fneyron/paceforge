@@ -89,7 +89,7 @@
         <h2 class="pf-coach-goal" id="coach-road-h"><b class="pf-coach-lead">{{ head.lead }}</b>{% if head.race %} · <span class="pf-coach-race">{{ head.race }}</span>{% endif %}{% if head.time %} · {% if head.time.href %}<a class="pf-coach-goal-time" href="{{ head.time.href }}"><span class="sr-only">{{ head.time.word }} </span>{{ head.time.label }}</a>{% else %}<span class="pf-coach-goal-time"><span class="sr-only">{{ head.time.word }} </span>{{ head.time.label }}</span>{% endif %}{% endif %}</h2>
         {% if p.strip %}{% set s = p.strip %}
         <nav class="pf-cal-strip" id="coach-road" aria-label="{{ s.aria }}">
-            {% for b in s.bars %}<a class="pf-cal-bar is-{{ b.cls }}{{ ' is-current' if b.current }}{{ ' is-selected' if b.selected }}" style="--h: {{ b.h }}" href="{{ base }}?w={{ b.monday }}{{ vq }}" hx-get="{{ base }}/calendar?w={{ b.monday }}{{ vq }}" {{ swap|safe }} id="coach-bar-{{ b.monday }}" aria-label="{{ b.aria }}"{% if b.current %} aria-current="date"{% elif b.selected %} aria-current="true"{% endif %}><i></i></a>{% endfor %}
+            {% for b in s.bars %}<a class="pf-cal-bar is-{{ b.cls }}{{ ' is-current' if b.current }}{{ ' is-selected' if b.selected }}" style="--h: {{ b.h }}" href="{{ base }}?w={{ b.monday }}{{ vq }}" hx-get="{{ base }}/calendar?w={{ b.monday }}{{ vq }}" {{ swap|safe }} id="coach-bar-{{ b.monday }}" aria-label="{{ b.aria }}"{% if b.current %} aria-current="date"{% elif b.selected %} aria-current="true"{% endif %}><i></i><span class="pf-cal-tip{{ ' is-start' if loop.index0 < 3 }}{{ ' is-end' if loop.revindex0 < 3 }}" aria-hidden="true">{{ b.tip }}</span></a>{% endfor %}
         </nav>
         {#- the week open in the calendar is outlined (owner, 17 Dec 2026: a tap on a bar showed nothing); the current
             week is named once under its bar, kept inside the strip's width whatever its
@@ -152,8 +152,12 @@
             <div class="pf-cal-month" role="group" aria-labelledby="coach-month-h" data-grid>
                 <div class="pf-cal-wdays" aria-hidden="true"><span class="pf-cal-gutter"></span>{% for w in p.weekdays %}<span>{{ w }}</span>{% endfor %}</div>
                 {% for row in mo.rows %}
-                <div class="pf-cal-row{{ ' is-current' if row.head.current }}">
-                    <div class="pf-cal-gutter">{{ weekline(row.head, "coach-mline-" ~ row.monday) }}</div>
+                {#- the week open (its bar outlined above) tinted across its row (owner, 19 Dec 2026); a week's line opens
+                    that week (its bar outlined), the month kept -#}
+                {% set picked = row.monday == p.week.monday %}
+                <div class="pf-cal-row{{ ' is-current' if row.head.current }}{{ ' is-selected' if picked }}">
+                    {% if p.moving %}<div class="pf-cal-gutter">{{ weekline(row.head, "coach-mline-" ~ row.monday) }}</div>
+                    {% else %}<a class="pf-cal-gutter pf-cal-weeklink" id="coach-mweek-{{ row.monday }}" href="{{ base }}?w={{ row.monday }}{{ mq }}{{ vq }}" hx-get="{{ base }}/calendar?w={{ row.monday }}{{ mq }}{{ vq }}" {{ swap|safe }}{% if picked %} aria-current="true"{% endif %}>{{ weekline(row.head, "coach-mline-" ~ row.monday) }}</a>{% endif %}
                     {% for c in row.days %}{{ day(c, "m") }}{% endfor %}
                 </div>
                 {% endfor %}
