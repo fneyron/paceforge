@@ -255,10 +255,11 @@ ORBIT_DAYS = 30
 
 
 def orbit(nights, hrv_days: dict, sessions, today: date) -> dict | None:
-    """The 30 last days, one column per day, three rows aligned on them (owner, 2026-12-18: « un truc qui fusionne
-    toutes les données »; 2026-12-19: « une vraie bibliothèque »): the night's sleep (24 h, as the Sommeil ring, its
-    8 h reference), the night's VFC against its usual band (the VFC card's, the one the state reads), the day's
-    moving time. One touch reads the three for a day. Values only, no new score. `hrv_days`: {day: (value, band)}
+    """The 30 last days as a circle, one slice per day, today at the top (owner, 2026-12-18: « un truc qui fusionne
+    toutes les données »; 2026-12-19: « le premier radar plutôt […] un truc pro avec une librairie »), three rings on
+    the same days: inside the night's sleep (24 h, as the Sommeil ring, its 8 h reference), in the middle the night's
+    VFC against its usual band (the VFC card's, the one the state reads), outside the day's moving time. One touch
+    reads the three for a day. Values only, no new score. `hrv_days`: {day: (value, band)}
     from the VFC card. None without anything on 7 days."""
     minutes: dict[date, float] = {}
     for s in sessions:

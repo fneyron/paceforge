@@ -58,40 +58,50 @@
   function axisText(t) { return { color: t.muted, fontSize: 10, fontFamily: t.font }; }
 
   var build = {
-    // 30 jours: sleep, VFC and training on the same days, one touch reads the three
-    month: function (d, t) {
-      var n = d.labels.length, x = [], i;
-      for (i = 0; i < n; i++) x.push(d.ticks[i]);
-      var hrvDots = d.hrv.map(function (v, k) {
-        if (v == null) return null;
-        var out = d.side[k] === "below" || d.side[k] === "above";
-        return { value: v, itemStyle: { color: out ? t.warn : t.ok, borderColor: t.surface, borderWidth: 1.5 },
-                 symbolSize: k === n - 1 ? 10 : 7 };
-      });
-      var band = d.lo.map(function (lo, k) { return lo == null || d.hi[k] == null ? null : d.hi[k] - lo; });
+    // 30 jours en cercle (owner, 2026-12-19: « le premier radar plutôt »): one slice per day, today at the top,
+    // the nights' sleep inside, their VFC against the usual band in the middle, the day's training outside
+    ring: function (d, t) {
+      var n = d.labels.length, x = d.ticks.slice();
       var vals = d.hrv.concat(d.lo, d.hi).filter(function (v) { return v != null; });
-      var lo = Math.floor(Math.min.apply(null, vals) / 10) * 10, hi = Math.ceil(Math.max.apply(null, vals) / 10) * 10;
-      if (hi - lo < 20) { lo -= 5; hi += 5; }
-      var grids = [{ top: 22, height: 82 }, { top: 132, height: 92 }, { top: 252, height: 70 }];
-      var xs = grids.map(function (g, k) {
-        return { type: "category", gridIndex: k, data: x, boundaryGap: true,
-                 axisLine: { show: k === 2, lineStyle: { color: t.line } }, axisTick: { show: false },
-                 axisLabel: k === 2 ? { ...axisText(t), interval: function (j) { return (n - 1 - j) % 7 === 0; } } : { show: false } };
+      var lo = Math.floor(Math.min.apply(null, vals) / 5) * 5 - 5, hi = Math.ceil(Math.max.apply(null, vals) / 5) * 5 + 5;
+      var smax = Math.max(10, Math.ceil(Math.max.apply(null, d.sleep.map(function (v) { return v || 0; }))));
+      // training on a square-root scale: a 5-hour day stays a long bar without flattening the 40-minute ones
+      var lmax = Math.sqrt(Math.max(60, Math.max.apply(null, d.load)));
+      var step = 360 / n;
+      var polars = [["14%", "46%"], ["50%", "72%"], ["76%", "98%"]].map(function (r) {
+        return { center: ["50%", "50%"], radius: r };
       });
-      var ys = [
-        { gridIndex: 0, min: 0, max: function (v) { return Math.max(10, Math.ceil(v.max)); }, interval: 4,
-          axisLabel: { ...axisText(t), formatter: "{value} h" }, splitLine: { lineStyle: { color: t.line } } },
-        { gridIndex: 1, min: lo, max: hi, interval: (hi - lo) / 2, axisLabel: axisText(t), splitLine: { lineStyle: { color: t.line } } },
-        { gridIndex: 2, min: 0, max: function (v) { return Math.max(60, Math.ceil(v.max / 30) * 30); }, splitNumber: 2,
-          axisLabel: { ...axisText(t), formatter: function (v) { return v ? hm(v / 60) : "0"; } }, splitLine: { lineStyle: { color: t.line } } }
-      ];
-      var title = function (text, top) {
-        return { type: "text", left: 0, top: top, style: { text: text, fill: t.ink, font: "600 12px " + t.font } };
+      var angles = polars.map(function (_, k) {
+        return { polarIndex: k, type: "category", data: x, startAngle: 90 - step / 2, clockwise: true, boundaryGap: true,
+                 axisLine: { show: false }, axisTick: { show: false }, splitLine: { show: false },
+                 axisLabel: { show: false }, axisPointer: { type: "shadow" } };
+      });
+      var radii = [
+        { polarIndex: 0, min: 0, max: smax },
+        { polarIndex: 1, min: lo, max: hi },
+        { polarIndex: 2, min: 0, max: lmax }
+      ].map(function (r) {
+        return Object.assign(r, { axisLine: { show: false }, axisTick: { show: false }, axisLabel: { show: false },
+                                  splitLine: { show: false } });
+      });
+      var bandBase = d.lo;
+      var band = d.lo.map(function (v, k) { return v == null || d.hi[k] == null ? null : d.hi[k] - v; });
+      var dots = d.hrv.map(function (v, k) {
+        if (v == null) return [null, k];
+        var out = d.side[k] === "below" || d.side[k] === "above";
+        return { value: [v, k], itemStyle: { color: out ? t.warn : t.ok, borderColor: t.surface, borderWidth: 1.5 },
+                 symbolSize: k === n - 1 ? 11 : 7 };
+      });
+      var ring = function (k, r, dash) {
+        var a = []; for (var i = 0; i < n; i++) a.push(r);
+        return { type: "line", coordinateSystem: "polar", polarIndex: k, data: a, symbol: "none", silent: true,
+                 smooth: true, lineStyle: { color: dash || t.line, width: 1, type: dash ? "dashed" : "solid" },
+                 tooltip: { show: false }, z: 1 };
       };
+      var last = d.labels[n - 1];
       return Object.assign(base(t), {
-        grid: grids.map(function (g) { return { left: 38, right: 8, top: g.top, height: g.height }; }),
-        xAxis: xs, yAxis: ys,
-        axisPointer: { link: [{ xAxisIndex: "all" }], lineStyle: { color: t.muted, type: "dashed" } },
+        polar: polars, angleAxis: angles, radiusAxis: radii,
+        axisPointer: { link: [{ angleAxisIndex: "all" }] },
         tooltip: Object.assign(base(t).tooltip, {
           trigger: "axis",
           formatter: function (ps) {
@@ -102,21 +112,26 @@
               "<br>Entraînement : " + (d.load_hm[k] || "repos");
           }
         }),
-        graphic: [title("Sommeil", 2), title("VFC", 112), title("Entraînement", 232)],
-        series: [
-          { type: "bar", xAxisIndex: 0, yAxisIndex: 0, data: d.sleep, barWidth: "62%",
-            itemStyle: { color: t.sleep, borderRadius: [3, 3, 0, 0] },
-            markLine: { silent: true, symbol: "none", label: { show: false },
-                        lineStyle: { color: t.c("--pf-tone-long", 0.6), type: "dashed" }, data: [{ yAxis: 8 }] } },
-          { type: "line", xAxisIndex: 1, yAxisIndex: 1, data: d.lo, stack: "band", symbol: "none", silent: true,
-            lineStyle: { opacity: 0 }, tooltip: { show: false }, connectNulls: false },
-          { type: "line", xAxisIndex: 1, yAxisIndex: 1, data: band, stack: "band", symbol: "none", silent: true,
-            lineStyle: { opacity: 0 }, areaStyle: { color: t.c("--pf-accent", 0.14) }, tooltip: { show: false } },
-          { type: "line", xAxisIndex: 1, yAxisIndex: 1, data: hrvDots, connectNulls: true, showSymbol: true, showAllSymbol: true,
-            symbol: "circle", lineStyle: { color: t.c("--pf-ink", 0.22), width: 1 } },
-          { type: "bar", xAxisIndex: 2, yAxisIndex: 2, data: d.load, barWidth: "62%",
-            itemStyle: { color: t.race, borderRadius: [3, 3, 0, 0] } }
-        ]
+        graphic: [{ type: "text", left: "center", top: "middle",
+                    style: { text: "30 j", fill: t.muted, font: "600 11px " + t.font, textAlign: "center" } },
+                  { type: "text", left: "center", top: 0,
+                    style: { text: "▼ " + last, fill: t.ink, font: "600 10px " + t.font, textAlign: "center" } }],
+        series: polars.map(function (p) {  // each ring's track, so a short bar still reads as part of a circle
+          return { type: "pie", radius: p.radius, center: p.center, silent: true, z: 0, label: { show: false },
+                   data: [{ value: 1, itemStyle: { color: t.c("--pf-gray-600", 0.06) } }], tooltip: { show: false },
+                   animation: false };
+        }).concat([
+          ring(0, 8, t.c("--pf-tone-long", 0.7)),
+          { type: "bar", coordinateSystem: "polar", polarIndex: 0, data: d.sleep, barWidth: "70%",
+            itemStyle: { color: t.sleep, borderRadius: 2 } },
+          { type: "bar", coordinateSystem: "polar", polarIndex: 1, data: bandBase, stack: "band", barWidth: "100%",
+            barGap: "-100%", itemStyle: { color: "transparent" }, silent: true, tooltip: { show: false } },
+          { type: "bar", coordinateSystem: "polar", polarIndex: 1, data: band, stack: "band", barWidth: "100%",
+            itemStyle: { color: t.c("--pf-accent", 0.14) }, silent: true, tooltip: { show: false } },
+          { type: "scatter", coordinateSystem: "polar", polarIndex: 1, data: dots, symbol: "circle", z: 5 },
+          { type: "bar", coordinateSystem: "polar", polarIndex: 2, data: d.load.map(function (m) { return m ? Math.sqrt(m) : null; }), barWidth: "42%",
+            itemStyle: { color: t.race, borderRadius: 3 } }
+        ])
       });
     },
 
