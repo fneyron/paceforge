@@ -56,15 +56,19 @@ const scenarios = [
         }
         if (scenario === 'stages') {
           const timeline = page.locator('#sommeil .pf-tl');
-          assert.ok(await timeline.isVisible(), 'Provided stage intervals must produce a visible chronological hypnogram');
+          // drawn by ECharts at the page's own size (owner, 2026-12-19: the SVG's text grew huge on a computer);
+          // the server's SVG stays for screen readers, visually hidden
+          const drawn = page.locator('#sommeil .pf-tl-wrap.has-ec .pf-ec-hypno');
+          await drawn.locator('svg').first().waitFor();
+          const box = await drawn.boundingBox();
+          assert.ok(box && box.height > 100 && box.width > 200, 'Provided stage intervals must produce a visible chronological hypnogram');
           assert.equal(await timeline.locator('.pf-tl-seg').count(), 10);
           assert.equal(await timeline.locator('.is-deep').count(), 2);
           assert.equal(await timeline.locator('.is-rem').count(), 2);
           const positions = await timeline.locator('.pf-tl-seg').evaluateAll(els => els.map(el => +el.getAttribute('x')));
           assert.deepEqual(positions, [...positions].sort((a, b) => a - b), 'Stage positions follow their timestamps');
-          assert.deepEqual(await timeline.locator('.pf-tl-lane').evaluateAll(labels => labels.flatMap(el => {
-            const box = el.getBBox(); return box.x + box.width > 60 ? [el.textContent] : [];
-          })), [], 'Stage lane labels leave room for the chronology');
+          const big = await drawn.locator('text').evaluateAll(ts => ts.filter(t => parseFloat(getComputedStyle(t).fontSize) > 13).length);
+          assert.equal(big, 0, 'The hypnogram\u2019s labels keep the page\u2019s small size');
         } else {
           assert.equal(await page.locator('#sommeil .pf-tl').count(), 0, 'Stage totals must not fabricate a chronology');
         }

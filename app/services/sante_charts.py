@@ -12,7 +12,9 @@ chart reads; the rest (words, aria) the page prints.
 Every constant marked (H) is PaceForge's.
 """
 import math
-from datetime import date, timedelta
+import statistics
+from collections import defaultdict
+from datetime import date, datetime, timedelta
 
 from app.services import nights as nt
 from app.services import viz
@@ -343,3 +345,113 @@ def insights(nights, hrv_days: dict, sessions, today: date) -> list[dict]:
         out.append({"key": "usual", "big": f"{inside}/{len(last)}", "text": "nuits dans ta VFC habituelle",
                     "sub": f"{ORBIT_DAYS} derniers jours", "tone": "hrv", "n": (inside, len(last))})
     return out
+
+
+# ── three more numbers for « 30 jours » (owner, 2026-12-19: « vas y lance tout ») ──────────────────────────────
+
+STABILITY_DAYS = 7  # (H) Plews 2012: the CV of lnRMSSD over a rolling week
+STABILITY_NEED = 5  # (H) nights of the week before a CV is said
+STABILITY_USUAL = 60  # (H) days the usual CV is taken over (the median of its rolling weeks)
+SRI_DAYS = 14  # (H) days the Sleep Regularity Index compares (Phillips 2017)
+SRI_PAIRS = 7  # (H) pairs of consecutive measured days before it is said
+SRI_EPOCH = 5  # minutes per epoch
+MONOTONY_DAYS = 7  # Foster 1998: a week's daily load, rest days at 0
+MONOTONY_TRAINED = 3  # (H) training days in the week before it is said
+MONOTONY_HIGH = 2.0  # Foster 1998: above 2, a uniform week (with a high load, more illness in his skaters)
+
+
+def _fr1(v: float) -> str:
+    return f"{v:.1f}".replace(".", ",")
+
+
+def _cv(vals: list[float]) -> float | None:
+    if len(vals) < STABILITY_NEED:
+        return None
+    logs = [math.log(v) for v in vals if v > 0]
+    if len(logs) < STABILITY_NEED:
+        return None
+    mean = sum(logs) / len(logs)
+    return 100 * statistics.stdev(logs) / mean if mean else None
+
+
+def hrv_stability(nights, today: date) -> dict | None:
+    """How steady the VFC was this week: the coefficient of variation of lnRMSSD over 7 nights, against the
+    athlete's own usual (the median of the same over the 60 days before). A week getting irregular often comes
+    before its mean drops, with accumulated fatigue (Plews 2012, Plews 2013). RMSSD only."""
+    def rmssd(d: date) -> float | None:
+        n = nights.get(d)
+        v = n.value("hrv") if n else None
+        return None if v is None or "(SDNN" in (n.source_of("hrv") or "") else v
+
+    def week(end: date) -> float | None:
+        return _cv([v for k in range(STABILITY_DAYS) if (v := rmssd(end - timedelta(days=k))) is not None])
+
+    now = week(today)
+    if now is None:
+        return None
+    past = [c for k in range(STABILITY_DAYS, STABILITY_USUAL + 1) if (c := week(today - timedelta(days=k))) is not None]
+    usual = statistics.median(past) if len(past) >= STABILITY_DAYS else None
+    return {"key": "stability", "big": f"{_fr1(now)} %", "text": "de variation de ta VFC sur 7 nuits",
+            "sub": f"d’habitude {_fr1(usual)} %" if usual is not None else "plus bas = plus stable", "tone": "hrv",
+            "value": round(now, 2), "usual": round(usual, 2) if usual is not None else None}
+
+
+def _asleep_epochs(nights, d: date) -> set[int] | None:
+    """The epochs asleep from noon the day before to noon on `d`: the main window of the night ending on `d` (its
+    bed-to-wake window: a proxy, the awakenings inside it are not removed, Phillips scored actigraphy epochs) and
+    every nap that overlaps that window, whichever day stores it. None without a measured night."""
+    n = nights.get(d)
+    if not n or n.start is None or n.end is None or not n.asleep:
+        return None
+    noon = datetime.combine(d - timedelta(days=1), datetime.min.time()) + timedelta(hours=12)
+    naps = [nap for k in (-1, 0, 1) if (m := nights.get(d + timedelta(days=k))) for nap in (m.naps or [])]
+    spans = [(n.start, n.end)] + [(a, b) for a, b, _ in naps if a and b]
+    out: set[int] = set()
+    for a, b in spans:
+        lo = int((a.replace(tzinfo=None) - noon).total_seconds() // 60 // SRI_EPOCH)
+        hi = int((b.replace(tzinfo=None) - noon).total_seconds() // 60 // SRI_EPOCH)
+        out.update(range(max(lo, 0), min(hi, 1440 // SRI_EPOCH)))
+    return out
+
+
+def sleep_regularity(nights, today: date) -> dict | None:
+    """The Sleep Regularity Index of the 14 last days (Phillips 2017), from bed-to-wake windows and naps (a proxy
+    of its actigraphy epochs, see _asleep_epochs): the chance of being in the same state,
+    asleep or awake, at the same time 24 h apart, from −100 to 100 (100: the same hours every day). Main nights
+    and naps, by 5-minute epochs, from noon to noon; only pairs of consecutive measured days. Higher regularity
+    goes with better health and lower mortality, beyond the hours slept (Windred 2024)."""
+    days = [_asleep_epochs(nights, today - timedelta(days=k)) for k in range(SRI_DAYS)]
+    same = total = pairs = 0
+    per = 1440 // SRI_EPOCH
+    for a, b in zip(days, days[1:]):
+        if a is None or b is None:
+            continue
+        pairs += 1
+        total += per
+        same += per - len(a ^ b)
+    if pairs < SRI_PAIRS:
+        return None
+    sri = round(200 * same / total - 100)
+    return {"key": "regularity", "big": f"{sri}/100", "text": f"régularité du sommeil sur {SRI_DAYS} jours",
+            "sub": "100 = mêmes heures chaque jour", "tone": "sleep", "value": sri}
+
+
+def monotony(sessions, load: dict, until: date) -> dict | None:
+    """Foster's training monotony of the 7 last days: the mean daily load over its standard deviation, rest days
+    at 0 (the page's heart-rate load). Above 2, the days look alike; with a high load, Foster 1998 saw more
+    illness. Said with 3 training days at least."""
+    per: dict[date, float] = defaultdict(float)
+    for s in sessions:
+        if until - timedelta(days=MONOTONY_DAYS) < s.end_day <= until:  # by its end day, as the page's charge
+            per[s.end_day] += (load.get(s.id) or (s.minutes, False))[0] or 0.0
+    vals = [per.get(until - timedelta(days=k), 0.0) for k in range(MONOTONY_DAYS)]
+    if sum(1 for v in vals if v > 0) < MONOTONY_TRAINED:
+        return None
+    sd = statistics.pstdev(vals)
+    if not sd:
+        return None
+    m = sum(vals) / len(vals) / sd
+    high = m > MONOTONY_HIGH
+    return {"key": "monotony", "big": _fr1(m), "text": "monotonie de l’entraînement",
+            "sub": "sur 7 jours · au-dessus de 2 : trop uniforme" if high else "sur 7 jours · sous 2 : varié",
+            "tone": "warn" if high else "load", "value": round(m, 2)}

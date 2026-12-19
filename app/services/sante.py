@@ -254,6 +254,10 @@ def _compute(nights, sessions, today: date, until: date, r, samples, has_watch: 
         # one load for every view (sante_load): today's bounds, the nights' resting HR and the sessions' peak
         rest = nt.rest_hr(nights, until)
         load = st.loads(sessions, until, rest, peak, sex)
+        out["insights"] += [i for i in (sante_charts.hrv_stability(nights, today),
+                                        sante_charts.sleep_regularity(nights, today),
+                                        sante_charts.monotony([x for x in sessions if x.end_day <= until], load, until))
+                            if i]
         out.update(_top(day, sessions, has_watch, out, until, load))
         out["synthesis"] = sante_context.synthesis(day, nights, until, efforts, sessions,
                                                    sl.deficit(nights, today, raced))
