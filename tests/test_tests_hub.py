@@ -54,3 +54,10 @@ async def test_page_with_and_without_tests(client, db_session, test_user):
     assert 'À travailler' in page and 'Voir les résultats ›' in page
     lac_page = (await client.get('/sante/lactate')).text
     assert 'href="/coaching/tests">‹ Mes tests' in lac_page
+
+
+async def test_a_page_of_coaching_gone_where_coaching_is_off(client, test_user, monkeypatch):
+    from app.config import settings
+    monkeypatch.setattr(settings, 'COACHING_BETA_USERS', 'off')
+    login(client, test_user)
+    assert (await client.get('/coaching/tests')).status_code == 404

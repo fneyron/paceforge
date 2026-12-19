@@ -8,10 +8,11 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.templating import Jinja2Templates
 
-from app.dependencies import get_current_user, get_db
+from app.dependencies import get_db
 from app.models.lactate import LactateTest
 from app.models.muscles import MuscleTest
 from app.models.user import User
+from app.routers.coaching import coaching_user
 from app.services import lactate, muscles
 
 router = APIRouter(prefix='/coaching/tests', tags=['tests'])
@@ -30,7 +31,8 @@ def ago(day: date, today: date | None = None) -> str:
 
 
 @router.get('')
-async def index(request: Request, user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+# a page of Coaching: 404 where Coaching is off for the account, as its other pages
+async def index(request: Request, user: User = Depends(coaching_user), db: AsyncSession = Depends(get_db)):
     lac = (await db.scalars(select(LactateTest).where(LactateTest.user_id == user.id)
                            .order_by(LactateTest.tested_on.desc(), LactateTest.id.desc()).limit(50))).all()
     mus = await db.scalar(select(MuscleTest).where(MuscleTest.user_id == user.id)
