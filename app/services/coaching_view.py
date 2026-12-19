@@ -883,6 +883,9 @@ def peak_view(inp: cp.Inputs, weeks: list) -> dict:
     if inp.peak and whole and top < inp.peak - cp.STEP:
         line = (f"Ton pic de {hm(inp.peak)} ne sera pas atteint avant ta course : à +10{NBSP}% par semaine, "
                 f"tu monteras jusqu’à {hm(top)}.")
+    elif not whole and top < cp.ceiling_of(inp, inp.base) - cp.STEP:  # weeks not written yet: still climbing
+        line = (f"Tes semaines monteront de {hm(inp.base)} vers {hm(cp.ceiling_of(inp, inp.base))}, "
+                f"+10{NBSP}% par semaine.")
     elif top > inp.base:
         reached = next(w for w in climb if w.minutes == top)
         line = (f"Tes semaines monteront de {hm(inp.base)} à {hm(top)} (pic atteint la semaine du "

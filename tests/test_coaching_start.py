@@ -485,6 +485,9 @@ def test_the_start_screen_says_where_the_weeks_climb_to_or_that_the_peak_is_out_
     soon = cp.Goal(MONDAY + timedelta(weeks=9), 769, True)  # nine weeks: 20 h is out of reach at +10 % a week
     far = cv.first_week((1, 2, 3, 4, 5, 6), 5, 430, soon, today, intent=cp.COURSE, peak=1200)
     assert far["peak"] == "1200" and far["peak_line"].startswith("Ton pic de 20h00 ne sera pas atteint avant ta course")
+    # no race: 12 weeks written, a peak beyond them is said as still to come, never as reached
+    free = cv.first_week((1, 2, 3, 4, 5, 6), 5, 120, cp.Goal(), today, intent=cp.PROGRESSER, peak=1200)
+    assert free["peak_line"] == "Tes semaines monteront de 2h00 vers 20h00, +10\u00a0% par semaine."
     hold = cv.first_week((1, 3, 6), 6, 120, cp.Goal(), today, intent=cp.ENTRETIEN)
     assert hold["peaks"] == [] and hold["peak_line"] is None, "« Garder la forme » holds its volume"
 
