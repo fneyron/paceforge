@@ -189,3 +189,22 @@ def test_the_hypnogram_gives_echarts_its_minutes_lanes_and_even_hours():
     assert [s[2:] for s in ec["segs"]] == [[2, "light"], [3, "deep"], [0, "awake"]]
     assert ec["segs"][0][1] - ec["segs"][0][0] == 120
     assert all(int(label[:2]) % 2 == 0 for _, label in ec["ticks"])
+
+
+def test_sri_counts_a_nap_whatever_day_stores_it_and_monotony_buckets_by_end_day():
+    def night(d, naps=()):
+        bed = datetime(d.year, d.month, d.day) - timedelta(hours=1)
+        return _Night(55.0, bed, bed + timedelta(hours=8), naps)
+    days = {D - timedelta(days=k): night(D - timedelta(days=k)) for k in range(14)}
+    base = ch.sleep_regularity(days, D)["value"]
+    y = D - timedelta(days=1)
+    nap = (datetime(y.year, y.month, y.day, 14), datetime(y.year, y.month, y.day, 15), 60)
+    days[y] = night(y, [nap])  # an afternoon nap stored under its own day: in the window ending on D
+    assert ch.sleep_regularity(days, D)["value"] < base
+    late = _run(D - timedelta(days=7), 60, sid=9)  # started at 23:00 7 days ago, ended the next day
+    late.start = late.start + timedelta(hours=23)
+    late.elapsed = 120
+    assert late.end_day == D - timedelta(days=6)
+    sessions = [late] + [_run(D - timedelta(days=k), 60, sid=k) for k in (0, 2)]
+    m = ch.monotony(sessions, {s.id: (100.0, True) for s in sessions}, D)
+    assert m is not None  # 3 training days in the week once counted by their end day

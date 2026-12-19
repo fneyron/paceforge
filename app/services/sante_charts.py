@@ -397,13 +397,15 @@ def hrv_stability(nights, today: date) -> dict | None:
 
 
 def _asleep_epochs(nights, d: date) -> set[int] | None:
-    """The epochs asleep from noon the day before to noon on `d` (the night ending on `d` and its naps), None
-    without a measured night."""
+    """The epochs asleep from noon the day before to noon on `d`: the main window of the night ending on `d` (its
+    bed-to-wake window: a proxy, the awakenings inside it are not removed, Phillips scored actigraphy epochs) and
+    every nap that overlaps that window, whichever day stores it. None without a measured night."""
     n = nights.get(d)
     if not n or n.start is None or n.end is None or not n.asleep:
         return None
     noon = datetime.combine(d - timedelta(days=1), datetime.min.time()) + timedelta(hours=12)
-    spans = [(n.start, n.end)] + [(a, b) for a, b, _ in (n.naps or []) if a and b]
+    naps = [nap for k in (-1, 0, 1) if (m := nights.get(d + timedelta(days=k))) for nap in (m.naps or [])]
+    spans = [(n.start, n.end)] + [(a, b) for a, b, _ in naps if a and b]
     out: set[int] = set()
     for a, b in spans:
         lo = int((a.replace(tzinfo=None) - noon).total_seconds() // 60 // SRI_EPOCH)
@@ -413,7 +415,8 @@ def _asleep_epochs(nights, d: date) -> set[int] | None:
 
 
 def sleep_regularity(nights, today: date) -> dict | None:
-    """The Sleep Regularity Index of the 14 last days (Phillips 2017): the chance of being in the same state,
+    """The Sleep Regularity Index of the 14 last days (Phillips 2017), from bed-to-wake windows and naps (a proxy
+    of its actigraphy epochs, see _asleep_epochs): the chance of being in the same state,
     asleep or awake, at the same time 24 h apart, from −100 to 100 (100: the same hours every day). Main nights
     and naps, by 5-minute epochs, from noon to noon; only pairs of consecutive measured days. Higher regularity
     goes with better health and lower mortality, beyond the hours slept (Windred 2024)."""
@@ -439,8 +442,8 @@ def monotony(sessions, load: dict, until: date) -> dict | None:
     illness. Said with 3 training days at least."""
     per: dict[date, float] = defaultdict(float)
     for s in sessions:
-        if until - timedelta(days=MONOTONY_DAYS) < s.day <= until:
-            per[s.day] += (load.get(s.id) or (s.minutes, False))[0] or 0.0
+        if until - timedelta(days=MONOTONY_DAYS) < s.end_day <= until:  # by its end day, as the page's charge
+            per[s.end_day] += (load.get(s.id) or (s.minutes, False))[0] or 0.0
     vals = [per.get(until - timedelta(days=k), 0.0) for k in range(MONOTONY_DAYS)]
     if sum(1 for v in vals if v > 0) < MONOTONY_TRAINED:
         return None
