@@ -199,3 +199,55 @@
   // a link's own drag (the browser's) would take the pointer: the calendar's hand does
   root.addEventListener('dragstart', function (event) { if (cellOf(event.target)) event.preventDefault(); });
 })();
+
+/* Coaching › the plan's strip on a touch screen: no aiming (owner, iPhone, 19 Dec 2026: « il faut bien viser » — a
+   bar is a few px wide on a long plan). A finger put anywhere on the strip takes the nearest bar, its bubble shown;
+   sliding moves it bar to bar; lifting the finger opens that week (the bar's own link). A vertical move scrolls the
+   page as ever (pan-y: the browser cancels the pointer). A mouse keeps its hover and its click. */
+(function () {
+  'use strict';
+  var root = document.querySelector('.pf-coach');
+  if (!root || root.dataset.strip) return;
+  root.dataset.strip = '1';
+  var held = null, quietUntil = 0;
+  function nearest(strip, x) {
+    var best = null, gap = Infinity;
+    strip.querySelectorAll('.pf-cal-bar').forEach(function (bar) {
+      var r = bar.getBoundingClientRect(), d = Math.abs(x - (r.left + r.width / 2));
+      if (d < gap) { gap = d; best = bar; }
+    });
+    return best;
+  }
+  function show(bar) {
+    if (held && held.bar === bar) return;
+    if (held && held.bar) held.bar.classList.remove('is-touched');
+    held.bar = bar;
+    if (bar) bar.classList.add('is-touched');
+  }
+  root.addEventListener('pointerdown', function (event) {
+    if (event.pointerType === 'mouse' || !event.isPrimary) return;
+    var strip = event.target.closest && event.target.closest('.pf-cal-strip');
+    if (!strip) return;
+    held = { strip: strip, bar: null };
+    show(nearest(strip, event.clientX));
+  });
+  root.addEventListener('pointermove', function (event) {
+    if (held && event.isPrimary) show(nearest(held.strip, event.clientX));
+  });
+  function end(event) {
+    if (!held) return;
+    var bar = held.bar;
+    if (bar) bar.classList.remove('is-touched');
+    held = null;
+    if (event.type === 'pointerup' && bar) { quietUntil = Date.now() + 500; bar.click(); }
+  }
+  root.addEventListener('pointerup', end);
+  root.addEventListener('pointercancel', end);
+  // the tap's own click (on whatever bar or gap was under the finger) is the one already followed
+  root.addEventListener('click', function (event) {
+    if (event.isTrusted && Date.now() < quietUntil && event.target.closest && event.target.closest('.pf-cal-strip')) {
+      event.preventDefault(); event.stopPropagation();
+    }
+  }, true);
+})();
+
