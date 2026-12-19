@@ -112,8 +112,8 @@
     "measured": "2026-10-15"
   },
   "studies": {
-    "measured": "2026-12-04",
-    "cited_in_rules": 81,
+    "measured": "2026-12-19",
+    "cited_in_rules": 83,
     "note": "references of the « Sources » of docs/coaching.md and docs/sante-estimates.md whose first author and year the app's code writes next to a rule: scripts/count_cited_studies.py (tests/test_public_figures.py recounts)"
   }
 }
