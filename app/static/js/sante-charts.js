@@ -58,6 +58,66 @@
   function axisText(t) { return { color: t.muted, fontSize: 10, fontFamily: t.font }; }
 
   var build = {
+    // 30 jours on one time line (owner, 2026-12-19: « met un meilleur graph »): lengths on a common baseline read
+    // better than on a circle (Cleveland & McGill 1984). The night's sleep as bars (left, hours), its VFC against
+    // the usual band on top of them (right, ms), the day's training in a strip below; one touch reads the three
+    combo: function (d, t) {
+      var n = d.labels.length;
+      var vals = d.hrv.concat(d.lo, d.hi).filter(function (v) { return v != null; });
+      var lo = Math.floor(Math.min.apply(null, vals) / 5) * 5 - 5, hi = Math.ceil(Math.max.apply(null, vals) / 5) * 5 + 5;
+      var dots = d.hrv.map(function (v, k) {
+        if (v == null) return null;
+        var out = d.side[k] === "below" || d.side[k] === "above";
+        return { value: v, itemStyle: { color: out ? t.warn : t.ok, borderColor: t.surface, borderWidth: 2 },
+                 symbolSize: k === n - 1 ? 12 : 8 };
+      });
+      var band = d.lo.map(function (v, k) { return v == null || d.hi[k] == null ? null : d.hi[k] - v; });
+      var lmax = Math.max(60, Math.max.apply(null, d.load));
+      var cat = function (k, labels) {
+        return { type: "category", gridIndex: k, data: d.ticks, boundaryGap: true, axisTick: { show: false },
+                 axisLine: { show: labels, lineStyle: { color: t.line } },
+                 axisLabel: labels ? { ...axisText(t), interval: function (j) { return (n - 1 - j) % 7 === 0; } } : { show: false } };
+      };
+      return Object.assign(base(t), {
+        grid: [{ left: 30, right: 34, top: 22, height: 190 }, { left: 30, right: 34, top: 222, height: 44 }],
+        xAxis: [cat(0, false), cat(1, true)],
+        yAxis: [
+          { gridIndex: 0, min: 0, max: 12, interval: 4, name: "h", nameGap: 6, nameTextStyle: axisText(t),
+            axisLabel: axisText(t), splitLine: { lineStyle: { color: t.line } } },
+          { gridIndex: 0, min: lo, max: hi, interval: (hi - lo) / 3, position: "right", name: "ms", nameGap: 6,
+            nameTextStyle: axisText(t), axisLabel: { ...axisText(t), formatter: function (v) { return Math.round(v); } },
+            splitLine: { show: false } },
+          { gridIndex: 1, min: 0, max: lmax, axisLabel: { show: false }, splitLine: { show: false } }
+        ],
+        axisPointer: { link: [{ xAxisIndex: "all" }], lineStyle: { color: t.muted, type: "dashed" } },
+        tooltip: Object.assign(base(t).tooltip, {
+          trigger: "axis", axisPointer: { type: "shadow", shadowStyle: { color: t.c("--pf-gray-600", 0.08) } },
+          formatter: function (ps) {
+            var k = ps[0].dataIndex, s = d.side[k];
+            var word = s === "in" ? "habituelle" : s === "below" ? "sous l’habituel" : s === "above" ? "au-dessus de l’habituel" : "";
+            return "<b>" + d.labels[k] + "</b><br>Sommeil : " + (d.sleep_hm[k] || "—") +
+              "<br>VFC : " + (d.hrv[k] == null ? "—" : Math.round(d.hrv[k]) + " ms" + (word ? " · " + word : "")) +
+              "<br>Entraînement : " + (d.load_hm[k] || "repos");
+          }
+        }),
+        graphic: [{ type: "text", left: 30, top: 214, style: { text: "entraînement", fill: t.muted, font: "10px " + t.font } }],
+        series: [
+          { type: "bar", xAxisIndex: 0, yAxisIndex: 0, data: d.sleep, barWidth: "64%", z: 1,
+            itemStyle: { color: t.c("--pf-tone-long", 0.28), borderRadius: [3, 3, 0, 0] },
+            markLine: { silent: true, symbol: "none", label: { show: false },
+                        lineStyle: { color: t.c("--pf-tone-long", 0.7), type: "dashed" }, data: [{ yAxis: 8 }] } },
+          { type: "line", xAxisIndex: 0, yAxisIndex: 1, data: d.lo, stack: "band", symbol: "none", silent: true,
+            lineStyle: { opacity: 0 }, tooltip: { show: false }, z: 2 },
+          { type: "line", xAxisIndex: 0, yAxisIndex: 1, data: band, stack: "band", symbol: "none", silent: true,
+            lineStyle: { opacity: 0 }, areaStyle: { color: t.c("--pf-state-ok", 0.16) }, tooltip: { show: false }, z: 2 },
+          { type: "line", xAxisIndex: 0, yAxisIndex: 1, data: dots, connectNulls: true, showSymbol: true,
+            showAllSymbol: true, symbol: "circle", lineStyle: { color: t.ink, width: 1.6 }, z: 4 },
+          { type: "bar", xAxisIndex: 1, yAxisIndex: 2, data: d.load, barWidth: "64%",
+            itemStyle: { color: t.race, borderRadius: [2, 2, 0, 0] } }
+        ]
+      });
+    },
+
     // 30 jours en cercle (owner, 2026-12-19: « le premier radar plutôt »): one slice per day, today at the top,
     // the nights' sleep inside, their VFC against the usual band in the middle, the day's training outside
     ring: function (d, t) {
