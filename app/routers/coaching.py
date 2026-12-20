@@ -66,6 +66,14 @@ class Scope:
     # the athlete showed this follower their heart rate and recovery (services/coaching.health_shared: their switch,
     # their health consent still given), read at every request; never set on the athlete's own scope
     health: bool = False
+    # the follower may change the plan (CoachingLink.can_edit: its sessions and its settings), or only look at it;
+    # always True on the athlete's own scope
+    edit: bool = True
+
+    @property
+    def readonly(self) -> bool:
+        """A follower the athlete showed the plan to without the right to change it."""
+        return self.coach and not self.edit
 
     @property
     def sees_health(self) -> bool:
@@ -92,7 +100,19 @@ async def coach_scope(athlete_id: int, user: User = Depends(coaching_user), db: 
     athlete = await db.get(User, athlete_id) if link else None
     if athlete is None or not features.coaching_for(athlete):
         raise HTTPException(status_code=404)
-    return Scope(user, athlete, True, co.health_shared(link, athlete))
+    return Scope(user, athlete, True, co.health_shared(link, athlete), edit=bool(link.can_edit))
+
+
+def _writable(scope: Scope) -> None:
+    """A change to the plan from a follower who may only look at it: 404, as for a plan they do not follow."""
+    if scope.readonly:
+        raise HTTPException(status_code=404)
+
+
+async def editor_scope(scope: Scope = Depends(coach_scope)) -> Scope:
+    """A follower's route that changes the plan's settings: only for a person the athlete lets change it."""
+    _writable(scope)
+    return scope
 
 
 def _day(value: str | None) -> date | None:
@@ -217,7 +237,7 @@ async def _view(db: AsyncSession, scope: Scope, state: co.State, *, d: date | No
     page = cs_.page(state, d=d, w=w, m=m, vue=vue, move=move, coach=scope.coach, health=scope.health,
                     **await _targets(db, scope, state),
                     names=await _names(db, scope), laps=await _laps(db, ids),
-                    base=scope.base, ai=ai, adjustments=adjustments)
+                    base=scope.base, ai=ai, adjustments=adjustments, readonly=scope.readonly)
     page["garmin"] = await _garmin(db, scope, state, ids, d, w, m)
     return page
 
@@ -438,11 +458,13 @@ async def _preview(db: AsyncSession, user: User, c: co.Clock, *, goal: str | Non
 
 async def _onboarding(request: Request, db: AsyncSession, user: User, *, plan: CoachingPlan | None,
                       error: str | None = None, form: dict | None = None, status_code: int = 200,
-                      course: int | None = None) -> Response:
+                      course: int | None = None, scope: Scope | None = None) -> Response:
     """One screen, a plan already proposed: every answer is filled in before the athlete touches anything (the next
     race, else « Progresser, sans course »; the days they usually run and the day of their usual longest run,
     coaching_start; the computed volume), and the week these answers make is drawn. `course`: a race chosen before
-    the screen opens (the race page's « Préparer cette course avec Coaching »)."""
+    the screen opens (the race page's « Préparer cette course avec Coaching »). `scope`: a follower who changes the
+    athlete's plan (owner, 20 Dec 2026): `user` is the athlete, the screen says whose plan it is and posts to
+    /coaching/athletes/<id>/plan."""
     c = await co.clock(db, user)
     races = await co.goal_options(db, user.id, c.today)
     if course is not None and not form and course in {r.id for r in races}:
@@ -490,8 +512,11 @@ async def _onboarding(request: Request, db: AsyncSession, user: User, *, plan: C
     if own is not None:  # the plan's race without a course, offered again beside the courses imported since
         options.append({"id": OWN_RACE, "name": own[0], "when": d_short(own[1]),
                         "j": rp.j_label(-(own[1] - c.today).days)})
+    follower = scope is not None and scope.coach
     return templates.TemplateResponse(request, "coaching_onboarding.html", status_code=status_code, context={
-        "user": user, "redo": plan is not None, "error": error, "chosen": chosen, "computed": computed, "pv": pv,
+        "user": scope.viewer if follower else user, "base": scope.base if follower else "/coaching",
+        "athlete_name": (user.firstname or "Athlète") if follower else None, "redo": plan is not None,
+        "error": error, "chosen": chosen, "computed": computed, "pv": pv,
         "races": options, "today": c.today.isoformat(), "intents": cv.INTENT_CARDS,
         "fixed": _fixed_view(chosen["fixed"], cst.fixed_proposals(runs, c.today)),
         "race_max": (c.today + timedelta(days=co.RACE_AHEAD_DAYS)).isoformat(),
@@ -546,7 +571,7 @@ async def _tools(db: AsyncSession, scope: Scope, plan: CoachingPlan, code: str |
     # récupération à <Prénom> » (offered only while the athlete's health consent holds)
     consent = health_consent.given(scope.athlete)
     coaches = [{"id": u.id, "name": u.firstname or "Quelqu’un", "first": u.firstname or None,
-                "health": co.health_shared(link, scope.athlete)}
+                "health": co.health_shared(link, scope.athlete), "edit": bool(link.can_edit)}
                for u, link in await co.followers_of(db, scope.athlete.id)]
     method = tuple(cs_.plan_story(state) if state is not None else ()) + cv.METHOD + (
         (plan_ai.METHOD_LINE,) if ai is not None else ())
@@ -657,10 +682,14 @@ async def coaching_preview(request: Request, scope: Scope = Depends(own_scope), 
     """The onboarding's week, drawn again as a chip changes (htmx): the sessions the generator would make from the
     answers as they stand. Reads only — no plan, no session, nothing is written; always answered 200 (answers that
     cannot make a plan say so in the drawing's place)."""
+    return await _preview_part(request, db, scope)
+
+
+async def _preview_part(request: Request, db: AsyncSession, scope: Scope) -> Response:
     if not _htmx(request):  # an address someone opened by itself: the screen
-        return RedirectResponse("/coaching", status_code=303)
+        return RedirectResponse(scope.base, status_code=303)
     q = request.query_params
-    user = scope.viewer
+    user = scope.athlete
     pv = await _preview(db, user, await co.clock(db, user), goal=q.get("goal"), days=q.getlist("days"),
                         long_day=q.get("long_day"), base=q.get("base"), fields=_race_fields(q),
                         plan=await co.get_plan(db, user.id), intent=_intent(q.get("intent")), fixed=_fixed_fields(q),
@@ -671,9 +700,16 @@ async def coaching_preview(request: Request, scope: Scope = Depends(own_scope), 
 @router.post("/coaching/plan")
 async def coaching_save_plan(request: Request, scope: Scope = Depends(own_scope), db: AsyncSession = Depends(get_db)):
     """The onboarding's answers: the plan is made (or made again), its sessions generated."""
+    return await _save_plan(request, db, scope)
+
+
+async def _save_plan(request: Request, db: AsyncSession, scope: Scope) -> Response:
+    """The athlete's answers, or those of a follower the athlete lets change the plan (editor_scope): the plan is
+    the athlete's, made again from today; their sessions done stay."""
     form = await request.form()
     goal, days = str(form.get("goal") or "none"), form.getlist("days")
-    user = scope.viewer
+    user = scope.athlete
+    follower = scope if scope.coach else None
     c = await co.clock(db, user)
     fields = _race_fields(form)
     intent = _intent(form.get("intent"))
@@ -699,11 +735,14 @@ async def coaching_save_plan(request: Request, scope: Scope = Depends(own_scope)
                                        "intent": intent or (cp.PROGRESSER if goal in ("", "none") else cp.COURSE),
                                        "long_day": _int(form.get("long_day")), "base": _int(form.get("base")),
                                        "peak": _int(form.get("peak")),
-                                       "fixed": _fixed_fields(form)})
+                                       "fixed": _fixed_fields(form)}, scope=follower)
     await co.sync(db, plan, user)
     await db.commit()
-    logger.info("Coaching: plan saved for user %d", user.id)
-    return RedirectResponse("/coaching", status_code=303)
+    if follower:
+        logger.info("Coaching: plan of user %d saved by follower %d", user.id, scope.viewer.id)
+    else:
+        logger.info("Coaching: plan saved for user %d", user.id)
+    return RedirectResponse(scope.base, status_code=303)
 
 
 @router.post("/coaching/stop")
@@ -1053,10 +1092,14 @@ async def coaching_agenda_app(provider: str, scope: Scope = Depends(own_scope), 
 async def coaching_share(request: Request, scope: Scope = Depends(own_scope), db: AsyncSession = Depends(get_db)):
     """« Partager mon plan »: a code shown once, good for 7 days and one person."""
     state = await _state(db, scope)
-    code = await co.new_invite(db, scope.athlete.id, state.clock.now)
+    form = await request.form()
+    # « Modifier le plan » (a coach) or « Voir seulement » (a relative): what the person who types the code may do
+    edit = form.get("droits") != "voir"
+    code = await co.new_invite(db, scope.athlete.id, state.clock.now, can_edit=edit)
     await db.commit()
     return templates.TemplateResponse(request, "partials/coaching_tools.html", context={
-        "tools": await _tools(db, scope, state.plan, code=code, state=state), "scope": scope, "open": "share"})
+        "tools": {**await _tools(db, scope, state.plan, code=code, state=state), "code_edit": edit}, "scope": scope,
+        "open": "share"})
 
 
 @router.post("/coaching/coaches/{coach_id}/revoke", response_class=HTMLResponse)
@@ -1099,6 +1142,25 @@ async def coaching_share_health(coach_id: int, request: Request, value: str = Fo
     tools = await _tools(db, scope, plan, state=await co.sync(db, plan, scope.athlete))
     return templates.TemplateResponse(request, "partials/coaching_tools.html", context={
         "tools": {**tools, "share_error": error}, "scope": scope, "open": "share"})
+
+
+@router.post("/coaching/coaches/{coach_id}/droits", response_class=HTMLResponse)
+async def coaching_follower_rights(coach_id: int, request: Request, value: str = Form(default=""),
+                                   scope: Scope = Depends(own_scope), db: AsyncSession = Depends(get_db)):
+    """« Peut modifier mon plan » for one person who follows it (owner, 20 Dec 2026): `on`, they may change its
+    sessions and its settings; anything else, they only look at it. At once: their next request reads it."""
+    plan = await co.get_plan(db, scope.athlete.id)
+    if plan is None or await co.link_of(db, scope.athlete.id, coach_id) is None:
+        raise HTTPException(status_code=404)
+    await co.set_can_edit(db, scope.athlete.id, coach_id, value == "on")
+    await db.commit()
+    logger.info("Coaching: user %d lets follower %d %s", scope.athlete.id, coach_id,
+                "change their plan" if value == "on" else "only look at their plan")
+    if not _htmx(request):
+        return RedirectResponse("/coaching?outil=partage#coach-tool-share", status_code=303)
+    return templates.TemplateResponse(request, "partials/coaching_tools.html", context={
+        "tools": await _tools(db, scope, plan, state=await co.sync(db, plan, scope.athlete)), "scope": scope,
+        "open": "share"})
 
 
 @router.post("/coaching/feed/regenerate", response_class=HTMLResponse)
@@ -1171,6 +1233,31 @@ async def coaching_athlete_page(request: Request, d: str | None = None, w: str |
                                 jour: str | None = None, m: str | None = None, vue: str | None = None,
                                 scope: Scope = Depends(coach_scope), db: AsyncSession = Depends(get_db)):
     return await _page(request, db, scope, jour or d, w, v, m=m, vue=vue)
+
+
+@router.get("/coaching/athletes/{athlete_id}/reglages", response_class=HTMLResponse)
+async def coaching_athlete_settings(request: Request, scope: Scope = Depends(editor_scope),
+                                    db: AsyncSession = Depends(get_db)):
+    """« Modifier son plan »: the athlete's answers (goal, days, volume, peak weeks) on the same screen as
+    « Refaire le plan », for a follower the athlete lets change it."""
+    plan = await co.get_plan(db, scope.athlete.id)
+    if plan is None:
+        raise HTTPException(status_code=404)
+    return await _onboarding(request, db, scope.athlete, plan=plan, scope=scope)
+
+
+@router.get("/coaching/athletes/{athlete_id}/apercu", response_class=HTMLResponse)
+async def coaching_athlete_preview(request: Request, scope: Scope = Depends(editor_scope),
+                                   db: AsyncSession = Depends(get_db)):
+    return await _preview_part(request, db, scope)
+
+
+@router.post("/coaching/athletes/{athlete_id}/plan")
+async def coaching_athlete_save_plan(request: Request, scope: Scope = Depends(editor_scope),
+                                     db: AsyncSession = Depends(get_db)):
+    if await co.get_plan(db, scope.athlete.id) is None:  # a follower never makes a plan: only changes one
+        raise HTTPException(status_code=404)
+    return await _save_plan(request, db, scope)
 
 
 @router.get("/coaching/athletes/{athlete_id}/sante", response_class=HTMLResponse)
@@ -1282,6 +1369,7 @@ def _session_routes(prefix: str, scope_of) -> APIRouter:
     async def session_note(session_id: int, request: Request, note: str = Form(default=""), v: str = Form(default=""),
                            scope: Scope = Depends(scope_of), db: AsyncSession = Depends(get_db)):
         """The athlete's note (280 characters), or the coach's comment: each writes their own."""
+        _writable(scope)
         _plan, row = await _row(db, scope, session_id)
         if scope.coach:
             row.coach_comment = co.clean_text(note)
@@ -1294,6 +1382,7 @@ def _session_routes(prefix: str, scope_of) -> APIRouter:
                            scope: Scope = Depends(scope_of), db: AsyncSession = Depends(get_db)):
         """« Déplacer »: to any day from today on (services/coaching.move); an earlier day of this week when it
         holds a run no session took. Never refused for two hard days side by side: the calendar warns."""
+        _writable(scope)
         plan, row = await _row(db, scope, session_id)
         c = await co.clock(db, scope.athlete)
         target, error = _day(to), None
@@ -1311,6 +1400,7 @@ def _session_routes(prefix: str, scope_of) -> APIRouter:
     async def session_edit(session_id: int, request: Request, kind: str = Form(...), minutes: str = Form(...),
                            v: str = Form(default=""), scope: Scope = Depends(scope_of),
                            db: AsyncSession = Depends(get_db)):
+        _writable(scope)
         _plan, row = await _row(db, scope, session_id)
         c = await co.clock(db, scope.athlete)
         error = None
@@ -1360,6 +1450,7 @@ def _session_routes(prefix: str, scope_of) -> APIRouter:
         """A coach removes a session."""
         if not scope.coach:
             raise HTTPException(status_code=404)
+        _writable(scope)
         _plan, row = await _row(db, scope, session_id)
         c = await co.clock(db, scope.athlete)
         day = row.day
@@ -1373,6 +1464,7 @@ def _session_routes(prefix: str, scope_of) -> APIRouter:
         """A coach adds a session."""
         if not scope.coach:
             raise HTTPException(status_code=404)
+        _writable(scope)
         plan = await co.get_plan(db, scope.athlete.id)
         target = _day(day)
         if plan is None or target is None:

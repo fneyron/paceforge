@@ -466,8 +466,11 @@ class Ctx:
     """What every cell and the detail read once per page."""
 
     def __init__(self, state: co.State, *, coach: bool, critical, reference, laps: dict, moving=None,
-                 names: dict | None = None, ai: bool = False, health: bool = False):
+                 names: dict | None = None, ai: bool = False, health: bool = False, readonly: bool = False):
         self.state, self.coach, self.critical, self.reference, self.laps = state, coach, critical, reference, laps
+        # a person the athlete showed the plan to in read-only (« Voir seulement », owner, 20 Dec 2026): every
+        # session, never an action — no move, no edit, no comment, no session added
+        self.readonly = coach and readonly
         # the athlete's own page, or a follower the athlete shows their heart rate and recovery to (owner, 8 Dec
         # 2026): the heart rate, the reasons, the recovery's lines, the run's readings — never an action of theirs
         self.health = coach and health
@@ -541,7 +544,7 @@ def _session_item(r, ctx: Ctx, *, full: bool, shown: list[date]) -> dict:
     if full and status in (co.PLANNED, co.MISSED):  # the week view's card: the targets visible without opening
         item["lines"] = plan_lines(r, critical=ctx.critical, reference=ctx.reference if ctx.sees else None,
                                    goal=ctx.state.goal)
-    if ctx.moving is None and co.movable(r, ctx.today):
+    if ctx.moving is None and not ctx.readonly and co.movable(r, ctx.today):
         hand = cv.drops(r, shown, ctx.live, ctx.today, ctx.free)
         item["hand"] = hand if hand["to"] else None
     return item
@@ -748,7 +751,7 @@ def _detail_session(r, ctx: Ctx, base: str) -> dict:
             and r.auto_day in ctx.off):
         came = f"Déplacée de {JOURS_L[r.auto_day.weekday()]} {r.auto_day.day}."
     actions = []
-    if not ctx.moving:
+    if not ctx.moving and not ctx.readonly:
         if info["can_done"]:
             actions.append({"kind": "status", "value": "done", "label": "C’est fait", "main": r.status == co.PLANNED})
         if info["can_missed"]:
@@ -818,7 +821,7 @@ def detail(day: date, ctx: Ctx, base: str) -> dict:
             "off_label": ON_ACTION if off else OFF_ACTION,
             "rate_id": rate["id"] if rate else None,
             "rest": not sessions and not extras and not went,
-            "can_add": ctx.coach and day >= today}
+            "can_add": ctx.coach and not ctx.readonly and day >= today}
 
 
 # ── the page ────────────────────────────────────────────────────────────────
@@ -861,16 +864,18 @@ def page(state: co.State, *, d: date | None = None, w: date | None = None, m: da
          vue: str | None = None, move: int | None = None, coach: bool = False, health: bool = False,
          hr_reference: float | None = None,
          critical=None, names: dict | None = None, laps: dict | None = None, base: str = "/coaching",
-         ai: bool = False, adjustments: list | None = None) -> dict:
+         ai: bool = False, adjustments: list | None = None, readonly: bool = False) -> dict:
     """Everything the swapped part draws (see the module's docstring). `laps`: {activity id: laps} of the runs of
     the days shown (one query, coaching_screen.run_ids: no stream is read). `health`: a follower the athlete shows
-    their heart rate and recovery to (routers/coaching.Scope.health)."""
+    their heart rate and recovery to (routers/coaching.Scope.health). `readonly`: a follower who may only look
+    (routers/coaching.Scope.edit false): no action, nothing to move."""
     today = state.clock.today
     selected, monday, month = anchors(state, d, w, m)
     live = [r for r in state.rows if r.status != co.CANCELLED]
-    moving = next((r for r in live if r.id == move and co.movable(r, today)), None) if move else None
+    moving = next((r for r in live if r.id == move and co.movable(r, today)), None) if move and not (
+        coach and readonly) else None
     ctx = Ctx(state, coach=coach, critical=critical, reference=hr_reference, laps=laps or {}, moving=moving,
-              names=names, ai=ai, health=health)
+              names=names, ai=ai, health=health, readonly=readonly)
     done = co.done_by_week(state.runs, state.rows)
     week_days = [monday + timedelta(days=i) for i in range(7)]
     week_cells: list[dict] = []

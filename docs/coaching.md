@@ -1467,8 +1467,9 @@ plan », sous « <Prénom> suit ton plan » :
 > <Prénom> verra aussi ton cardio, ta récupération, ta page Santé et la raison des ajustements. Tu peux l’arrêter à
 > tout moment.
 
-La phrase du panneau reste vraie dans les deux états : « La personne à qui tu donnes le code voit ton plan et peut
-l’ajuster. Tes données de santé : seulement si tu le décides, pour chaque personne. »
+La phrase du panneau reste vraie dans les deux états : « La personne à qui tu donnes le code voit ton plan. Tu
+choisis si elle peut aussi le modifier, ou seulement le voir. Tes données de santé : seulement si tu le décides, pour
+chaque personne. »
 
 | | Éteint (par défaut, et tout lien d’avant) | Allumé pour cette personne |
 |---|---|---|
@@ -1486,8 +1487,9 @@ section « Tendances » de Santé n’est pas rendue) : sa phrase vise le cardio
 décrire, pas le poids — à lui de le dire s’il le veut ; l’e-mail de l’athlète ; les autres personnes qui suivent le
 plan ; Réglages, l’export, toute connexion de source.
 
-**Les droits d’écriture ne changent pas** : la personne qui suit peut, comme avant, ajouter, déplacer, modifier et
-supprimer une séance et commenter. Elle n’a ni « Annuler cet ajustement », ni « Alléger aujourd’hui », ni les
+**Les droits d’écriture ne dépendent pas de cet interrupteur** (voir « Modifier ou seulement voir » ci-dessous) :
+une personne qui peut modifier ajoute, déplace, modifie et supprime une séance, commente, et change les réponses du
+plan. Aucune n’a ni « Annuler cet ajustement », ni « Alléger aujourd’hui », ni les
 corrections d’une lecture, ni le ressenti, ni l’interrupteur de l’option « forme » : ce sont les routes de l’athlète
 (`own_scope`).
 
@@ -1514,6 +1516,35 @@ corrections d’une lecture, ni le ressenti, ni l’interrupteur de l’option �
   (`docs/official-connectors.md`, `docs/strava-connexion.md`).
 - Tests : `tests/test_coaching_follower_health.py`, `tests/test_coaching_follower_health_ai.py` (les deux états ;
   aucune valeur de santé semée n’apparaît dans les pages de la personne qui suit tant que l’interrupteur est éteint).
+
+### Modifier ou seulement voir
+
+Propriétaire, 20 décembre 2026 : « est-ce que plusieurs personnes peuvent regarder le plan de coaching de quelqu’un, le
+mettre à jour, créer des séances et le modifier ? », puis « les deux » à la question : un rôle « lecture seule » pour
+les proches, et les réglages du plan pour la personne qui l’entraîne. Plusieurs personnes peuvent suivre un même plan
+(une ligne `coaching_links` par personne, comme avant).
+
+| | Peut modifier (par défaut, et tout lien d’avant) | Voit seulement |
+|---|---|---|
+| Le code | « Code pour modifier mon plan » | « Code pour voir seulement » |
+| Les séances | Ajouter, modifier, déplacer, supprimer, commenter | Les voir, toutes ; aucun bouton, rien à glisser |
+| Les réponses du plan | « Modifier le plan de <Prénom> » → `/coaching/athletes/<id>/reglages` : l’écran de « Refaire le plan » (objectif, jours, sortie longue, volume, semaines de pic), le plan de l’athlète refait à partir d’aujourd’hui, ses séances faites gardées | Rien (une ligne : « <Prénom> te montre son plan : tu le vois, sans le modifier. ») |
+
+**Restent à l’athlète, quel que soit le rôle** : créer ou arrêter le plan, le ressenti, « C’est fait » / « Pas
+faite », « Indispo », l’agenda, la séance fixe, l’option « forme », les corrections d’une lecture, le partage.
+
+**Les règles.**
+- `coaching_links.can_edit` et `coaching_invites.can_edit` (migration `a2b3c4d5e6f7`, vrai par défaut : rien ne change
+  pour un lien d’avant). Le code porte le droit choisi ; un nouveau code tapé par une personne qui suit déjà remplace
+  son droit par celui du code.
+- L’athlète le change à tout moment, par personne, d’un interrupteur « <Prénom> peut modifier mon plan » sous son nom
+  (`POST /coaching/coaches/<id>/droits`, `own_scope`). Lu à chaque requête (`coach_scope` → `Scope.edit`) : la
+  requête suivante le respecte.
+- Côté serveur, chaque route qui change le plan (`/sessions…/edit`, `/move`, `/note`, `/delete`, `/sessions`,
+  `/reglages`, `/apercu`, `/plan`) répond 404 à une personne qui voit seulement (`_writable`, `editor_scope`) ; côté
+  écran, `coaching_screen.page(readonly=True)` ne donne aucune action et rien à déplacer.
+- L’export : `coachs[].peut_modifier`, `athletes_suivis[].peut_modifier`.
+- Tests : `tests/test_coaching_follower_rights.py`.
 
 ## Sur la montre Garmin
 

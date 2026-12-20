@@ -421,7 +421,7 @@ async def test_the_pages_never_say_coach(client, people, db_session, clock):
     await db_session.flush()
     page = (await client.get("/coaching?outil=options")).text
     assert "Partager mon plan" in page and "Suivre un plan" in page
-    assert "La personne à qui tu donnes le code voit ton plan et peut l’ajuster" in page
+    assert "La personne à qui tu donnes le code voit ton plan. Tu choisis si elle peut aussi le modifier" in page
     assert "<b>Florent</b> suit ton plan" in page
     # one person follows the plan: a comment and a change are signed with that first name
     assert '<p class="pf-coach-said"><b>Florent</b> Bien joué</p>' in page

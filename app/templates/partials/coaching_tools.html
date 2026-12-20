@@ -8,7 +8,7 @@
     sheet, a back control returns to the list; without JavaScript a line is the link to its tool, which follows the
     list (the pages never say « coach »: the plan is automatic, the person who follows it is named by what they do).
     Swapped in place after a new code, a revoked access or a regenerated link (`open` then says which tool stays
-    open). Expects `tools` = {feed: {https, webcal} | None, coaches: [{id, name, first, health}], health_consent,
+    open). Expects `tools` = {feed: {https, webcal} | None, coaches: [{id, name, first, health, edit}], health_consent,
     code, form, agenda, fixed, method}. -#}
 {% from "partials/_icons.html" import icon %}
 {% set swap = 'hx-target="#coach-tools" hx-swap="outerHTML"' %}
@@ -134,7 +134,7 @@
             {#- owner, 8 Dec 2026 (« Je veux voir toute ces données en fait »): the athlete decides, for each person,
                 whether they also see the heart rate and the recovery — off by default, off in one tap, offered only
                 while the athlete's health consent holds. The lead sentence stays true either way. -#}
-            <p class="pf-label">La personne à qui tu donnes le code voit ton plan et peut l’ajuster. Tes données de santé&nbsp;: seulement si tu le décides, pour chaque personne.</p>
+            <p class="pf-label">La personne à qui tu donnes le code voit ton plan. Tu choisis si elle peut aussi le modifier, ou seulement le voir. Tes données de santé&nbsp;: seulement si tu le décides, pour chaque personne.</p>
             {% if tools.share_error %}<p class="pf-coach-error" role="alert">{{ tools.share_error }}</p>{% endif %}
             {% for c in tools.coaches %}
             {% set who = c.first or "cette personne" %}
@@ -142,6 +142,13 @@
             <form class="pf-coach-coachrow" method="post" action="/coaching/coaches/{{ c.id }}/revoke" hx-post="/coaching/coaches/{{ c.id }}/revoke" {{ swap|safe }} hx-confirm="Retirer l’accès de {{ c.name }} ?">
                 <span><b>{{ c.name }}</b> suit ton plan</span>
                 <button type="submit" id="coach-revoke-{{ c.id }}" class="pf-coach-textbtn text-danger">Retirer l’accès</button>
+            </form>
+            {#- owner, 20 Dec 2026: one person changes the plan, another (a relative) only looks at it; one tap -#}
+            <form class="pf-coach-healthopt" method="post" action="/coaching/coaches/{{ c.id }}/droits" hx-post="/coaching/coaches/{{ c.id }}/droits" {{ swap|safe }}>
+                <button type="submit" name="value" value="{{ 'off' if c.edit else 'on' }}" id="coach-edit-{{ c.id }}" class="pf-coach-switch" role="switch" aria-checked="{{ 'true' if c.edit else 'false' }}" aria-describedby="coach-edit-said-{{ c.id }}">
+                    {{ icon("pencil", "w-6 h-6", "1.8") }}<span><b>{{ (c.first or "Cette personne") }} peut modifier mon plan</b><small id="coach-edit-said-{{ c.id }}">Ajouter, modifier, déplacer ou supprimer des séances, et changer ton objectif, tes jours et ton volume. Éteint&nbsp;: {{ who }} voit seulement.</small></span>
+                    <span class="pf-coach-switch-track" aria-hidden="true"><i></i></span>
+                </button>
             </form>
             {% if tools.health_consent %}
             <form class="pf-coach-healthopt" method="post" action="/coaching/coaches/{{ c.id }}/sante" hx-post="/coaching/coaches/{{ c.id }}/sante" {{ swap|safe }}>
@@ -157,10 +164,12 @@
             {% endfor %}
             {% if tools.code %}
             <p class="pf-coach-code" aria-label="Ton code">{{ tools.code }}</p>
-            <p class="pf-label">Valable 7 jours, une seule fois.</p>
+            <p class="pf-label">Valable 7 jours, une seule fois. {{ "La personne pourra modifier ton plan." if tools.code_edit else "La personne pourra seulement voir ton plan." }}</p>
             {% endif %}
-            <form method="post" action="/coaching/share" hx-post="/coaching/share" {{ swap|safe }}>
-                <button type="submit" id="coach-share-new" class="pf-btn pf-btn-secondary pf-btn-sm">{{ "Nouveau code" if tools.code else "Créer un code" }}</button>
+            {#- two buttons, one per kind of person (owner, 20 Dec 2026): what the code gives is said on it -#}
+            <form class="pf-coach-sharebtns" method="post" action="/coaching/share" hx-post="/coaching/share" {{ swap|safe }}>
+                <button type="submit" name="droits" value="modifier" id="coach-share-new" class="pf-btn pf-btn-secondary pf-btn-sm">Code pour modifier mon plan</button>
+                <button type="submit" name="droits" value="voir" id="coach-share-view" class="pf-btn pf-btn-secondary pf-btn-sm">Code pour voir seulement</button>
             </form>
         </div>
     </section>

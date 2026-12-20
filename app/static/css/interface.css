@@ -1937,6 +1937,7 @@ html.pf-coach-locked, html.pf-coach-locked body { overflow: hidden; }
 .pf-coach-follower { display: flex; flex-direction: column; gap: 6px; width: 100%; max-width: 560px; padding: 10px 0; border-top: 1px solid rgb(var(--pf-line)); }
 .pf-coach-follower:last-of-type { border-bottom: 1px solid rgb(var(--pf-line)); }
 .pf-coach-healthopt .pf-coach-switch b { font-size: 0.9375rem; }
+.pf-coach-sharebtns { display: flex; flex-wrap: wrap; gap: 8px; }
 .pf-coach-healthnote a { text-decoration: underline; }
 .pf-coach-health { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; margin: -6px 0 8px; font-size: 0.9375rem; font-weight: 600; color: rgb(var(--pf-accent-strong)); }
 .dark .pf-coach-health { color: rgb(var(--pf-accent)); }

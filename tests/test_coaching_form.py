@@ -496,7 +496,7 @@ async def test_the_export_holds_the_form_for_its_owner_and_nothing_of_it_for_a_c
     assert {s["form"] for s in json.loads(mine["coaching_seances.json"])} >= {cp.LIGHTENED, cp.MOVED}
     theirs = await export(coach)
     assert json.loads(theirs["coaching.json"])["athletes_suivis"] == [{"prenom": "Stella", "depuis": json.loads(
-        theirs["coaching.json"])["athletes_suivis"][0]["depuis"]}]
+        theirs["coaching.json"])["athletes_suivis"][0]["depuis"], "peut_modifier": True}]
     assert json.loads(theirs["coaching.json"])["plan"] is None and json.loads(theirs["coaching_seances.json"]) == []
     data = "".join(body for name, body in theirs.items() if name.endswith(".json"))
     for word in (cp.LIGHTENED, cp.MOVED, clock.day.isoformat() + '"]', '"low"'):

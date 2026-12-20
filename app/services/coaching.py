@@ -1096,13 +1096,14 @@ def code_hash(code: str) -> str:
     return hashlib.sha256(("coaching|" + normal_code(code)).encode()).hexdigest()
 
 
-async def new_invite(db: AsyncSession, athlete_id: int, now: datetime) -> str:
-    """A code for a coach, shown once: the earlier ones not used yet stop working."""
+async def new_invite(db: AsyncSession, athlete_id: int, now: datetime, can_edit: bool = True) -> str:
+    """A code for a coach, shown once: the earlier ones not used yet stop working. `can_edit`: what the person who
+    types it may do (change the plan, or only look at it: CoachingLink.can_edit)."""
     await db.execute(delete(CoachingInvite).where(CoachingInvite.athlete_id == athlete_id,
                                                   CoachingInvite.used_at.is_(None)))
     code = "".join(secrets.choice(CODE_ALPHABET) for _ in range(CODE_LENGTH))
     db.add(CoachingInvite(athlete_id=athlete_id, code_hash=code_hash(code), created_at=now,
-                          expires_at=now + timedelta(days=INVITE_DAYS)))
+                          expires_at=now + timedelta(days=INVITE_DAYS), can_edit=can_edit))
     await db.flush()
     return f"{code[:4]}-{code[4:]}"
 
@@ -1126,7 +1127,9 @@ async def accept_invite(db: AsyncSession, coach: User, code: str, now: datetime)
     exists = (await db.execute(select(CoachingLink).where(CoachingLink.athlete_id == athlete.id,
                                                           CoachingLink.coach_id == coach.id))).scalar_one_or_none()
     if exists is None:
-        db.add(CoachingLink(athlete_id=athlete.id, coach_id=coach.id, created_at=now))
+        db.add(CoachingLink(athlete_id=athlete.id, coach_id=coach.id, created_at=now, can_edit=invite.can_edit))
+    else:  # a new code for a person already there: what it gives is what the athlete just chose
+        exists.can_edit = invite.can_edit
     await db.flush()
     return athlete
 
@@ -1134,6 +1137,17 @@ async def accept_invite(db: AsyncSession, coach: User, code: str, now: datetime)
 async def link_of(db: AsyncSession, athlete_id: int, coach_id: int) -> CoachingLink | None:
     return (await db.execute(select(CoachingLink).where(CoachingLink.athlete_id == athlete_id,
                                                         CoachingLink.coach_id == coach_id))).scalar_one_or_none()
+
+
+async def set_can_edit(db: AsyncSession, athlete_id: int, coach_id: int, on: bool) -> CoachingLink:
+    """The athlete's switch for one follower: may change the plan (on), or only look at it (off). At once: the
+    follower's next request reads it."""
+    link = await link_of(db, athlete_id, coach_id)
+    if link is None:
+        raise Invalid("Cette personne ne suit plus ton plan.")
+    link.can_edit = on
+    await db.flush()
+    return link
 
 
 async def unlink(db: AsyncSession, athlete_id: int, coach_id: int) -> None:
