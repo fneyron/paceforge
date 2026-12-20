@@ -61,7 +61,6 @@ function Companion() {
   const [detail, setDetail] = useState<DeviceDetail>(null);
   const [pagePath, setPagePath] = useState('');
   const detailRef = useRef<DeviceDetail>(null);
-  const listWanted = useRef(false);
   const connectAfterCheck = useRef<Provider | null>(null);  // a web connect link, its state not read yet  // « Détails › » of a notice: the connections' list, where its cause is said
   detailRef.current = detail;
   const [connections, setConnections] = useState<Connections | null>(null);
@@ -591,13 +590,14 @@ function Companion() {
         restoreSync(); finish();
         if (reply.link && reply.task.action) void signIn(reply.task.action.provider, reply.link);
         else if (reply.task.action?.kind === 'link') setError('La connexion ne peut pas s’ouvrir. Réessaie dans un instant.');
-        // Réglages is one page (owner, 2026-12-16: « tout sur la même page »): once the account is confirmed, the
-        // site's /settings, which lists every connection with the account; a connection's or Apple Santé's own
-        // screen opens from it (openDetail). A screen already open, a message to read, or Apple Santé to confirm stays.
-        else if (!reply.task.action && detailRef.current === null && !reply.result && !afterRefreshShown && !listWanted.current && !replaced &&
-          // Apple Santé to confirm (a refused token, another account): the list says it first, with its way out
-          !needsReconnect && !(pair && reply.snapshot.user_id !== pair.user_id)) openSettings();
-        listWanted.current = false;
+        // Réglages is one page (owner, 2026-12-16: « tout sur la même page »; 2026-12-20: « de sérieux problèmes
+        // d'uniformité »): the site's /settings, never a list of the app's own. A connection's or Apple Santé's own
+        // screen opens from it (openDetail); a screen already open stays. Apple Santé to confirm (a refused token,
+        // another account): its own screen, with its way out.
+        else if (!reply.task.action && detailRef.current === null) {
+          if (needsReconnect || (pair && reply.snapshot.user_id !== pair.user_id)) openDetail('health');
+          else openSettings();
+        }
         const wanted = connectAfterCheck.current;
         connectAfterCheck.current = null;
         if (wanted && !reply.task.action && !replaced) {
@@ -846,7 +846,7 @@ function Companion() {
       // The phone receipt is local: reading it needs neither a connection check
       // nor another bridge navigation, especially after a network failure.
       setTab('devices'); setShowWeb(false); setDetail('health'); setStatus(''); setError('');
-    } else { listWanted.current = true; openTab('devices'); }
+    } else openTab('devices');
   }
   function pageFailed(message: string) {
     pageLoadFailed.current = true; setPageLoading(false);
@@ -856,11 +856,10 @@ function Companion() {
   }
   const webVisible = (tab !== 'devices' || showWeb) && offline.view === null;
   const onSettings = pagePath === '/settings';  // Réglages' own page: no way « back » to it
-  // The account check before Réglages' page (/settings): a loader, never the app's own list, which would show
-  // for an instant with other icons before the site's page replaced it (owner, 2026-12-20). The list stays for
-  // what the check may end on: a message, an account to confirm, a failure, or « Détails › » (listWanted).
-  const openingSettings = tab === 'devices' && !showWeb && detail === null && busy && offline.view === null &&
-    pending.current?.kind === 'connections' && !pending.current.action && !listWanted.current && !needsReconnect && !afterRefresh.current;
+  // Réglages before its page (/settings) is shown: a loader while the account is checked, never a list of the
+  // app's own (owner, 2026-12-20); a check that failed says so, with « Réessayer ».
+  const settingsPending = tab === 'devices' && !showWeb && detail === null && offline.view === null;
+  const openingSettings = settingsPending && busy;
   const concealBridge = bridgeDocument && pending.current?.kind !== 'pair';
   const concealLoading = pageLoading && pending.current === null;
   const checkingConnectionsInline = pending.current?.kind === 'connections' && !!pending.current.pageUrl;
@@ -893,7 +892,7 @@ function Companion() {
     {tab === 'devices' && !showWeb && offline.view === null && !openingSettings && <DevicesScreen detail={detail} select={selectDetail} pair={pair} last={last} report={report}
       busy={busy} ready={ready} status={status} error={error || (detail === 'health' ? '' : visibleIssue)} connections={connections} needsReconnect={needsReconnect}
       connectHealth={connectHealth} sync={() => sync(false, false, false, true)} disconnect={disconnect}
-      connect={connectProvider} act={refreshConnections} settings={openSettings} openConsent={openConsent} />}
+      connect={connectProvider} act={refreshConnections} retry={() => openTab('devices')} openConsent={openConsent} />}
     {webVisible && tab === 'courses' && (offline.busy || offline.notice) && <View style={[styles.syncStatus, night && styles.darkSurface]} accessibilityLiveRegion="polite">
       {offline.busy && <ActivityIndicator size="small" />}<Text style={[styles.syncText, night && styles.darkMuted]}>{offline.busy ? 'Enregistrement du plan sur le téléphone…' : offline.notice}</Text>
     </View>}
