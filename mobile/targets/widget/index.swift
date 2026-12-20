@@ -66,7 +66,7 @@ struct Provider: TimelineProvider {
     }
 }
 
-private func tint(_ key: String) -> Color {
+private func ringColor(_ key: String) -> Color {
     switch key {
     case "sommeil": return Color("sommeil")
     case "recup": return Color("recup")
@@ -85,7 +85,7 @@ struct Ring: View {
                 Circle().stroke(Color("track"), lineWidth: size * 0.12)
                 Circle()
                     .trim(from: 0, to: max(0, min(1, dial.fill)))
-                    .stroke(tint(dial.key), style: StrokeStyle(lineWidth: size * 0.12, lineCap: .round))
+                    .stroke(ringColor(dial.key), style: StrokeStyle(lineWidth: size * 0.12, lineCap: .round))
                     .rotationEffect(.degrees(-90))
                 HStack(alignment: .firstTextBaseline, spacing: 0) {
                     Text(dial.value).font(.system(size: size * 0.3, weight: .bold, design: .rounded))
