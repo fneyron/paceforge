@@ -182,6 +182,9 @@ const bundle=fs.readFileSync(process.env.NATIVE_PREVIEW_BUNDLE||'/tmp/paceforge-
   await soft.waitForFunction(()=>new URL(actual).pathname==='/activities');
   await soft.getByRole('button',{name:'Réglages et connexions',exact:true}).click();
   await soft.waitForFunction(()=>window.connectionNonce);
+  // while the account is checked, a loader: never the app's own list, then the site's page over it (owner, 2026-12-20)
+  assert.equal(await soft.getByRole('heading',{name:'Réglages',exact:true}).count(),0,'no native list before Réglages\' page');
+  assert.equal(await soft.getByLabel('Chargement des réglages',{exact:true}).count(),1,'a loader while the account is checked');
   await soft.evaluate(()=>reply({type:'connections',name:'Athlete',providers:{coros:'connected',garmin:'disconnected',strava:'disconnected'}}));
   // the account check ran inline, in the original WK frame (no navigation); then Réglages is the site's own page
   await soft.waitForFunction(()=>new URL(actual).pathname==='/settings');
@@ -200,7 +203,7 @@ const bundle=fs.readFileSync(process.env.NATIVE_PREVIEW_BUNDLE||'/tmp/paceforge-
   await interruptedSoft.waitForFunction(()=>new URL(actual).pathname==='/mobile/connections');
   await interruptedSoft.evaluate(()=>obsoleteSoft());
   await interruptedSoft.waitForTimeout(80);
-  assert.equal(await interruptedSoft.getByRole('heading',{name:'Réglages',exact:true}).count(),1,'an obsolete reading navigation must not reopen Activities over Settings');
+  assert.equal(await interruptedSoft.getByLabel('Chargement des réglages',{exact:true}).count(),1,'an obsolete reading navigation must not reopen Activities over Settings');
   assert.equal(await interruptedSoft.evaluate(()=>new URL(actual).pathname),'/mobile/connections','leaving a delayed reading tab must cancel its document change');
   await interruptedSoft.evaluate(()=>webMessage({type:'tab-navigation',nonce:obsoleteSoftTask.nonce,url:obsoleteSoftTask.target,page_url:obsoleteSoftTask.target,status:'ready'}));
   await interruptedSoft.evaluate(()=>reply({type:'connections',name:'Athlete',providers:{coros:'connected',garmin:'disconnected',strava:'disconnected'}}));
