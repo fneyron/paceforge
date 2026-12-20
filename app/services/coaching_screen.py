@@ -315,7 +315,7 @@ def _planned_by_week(state: co.State) -> dict[date, int]:
     out: dict[date, int] = {}
     for r in state.rows:
         if r.status != co.CANCELLED and r.kind != cp.RACE:
-            out[cp.monday_of(r.day)] = out.get(cp.monday_of(r.day), 0) + r.minutes
+            out[cp.monday_of(r.day)] = out.get(cp.monday_of(r.day), 0) + co.planned_minutes(r)
     return out
 
 
@@ -391,7 +391,11 @@ def strip(state: co.State, shown: set[date], selected: date | None = None) -> di
     planned = _planned_by_week(state)
     if not any(planned.get(m) for m in mondays):
         return None
-    peak = max(planned.get(m, 0) for m in mondays)
+    # planned against done (owner, 20 Dec 2026): each week behind and this one, the time run drawn inside its bar,
+    # its planned bar left pale around it — on the same scale, so a week run over its plan rises above it
+    done = co.done_by_week(getattr(state, "runs", None) or [], state.rows)
+    ran = {m: done.get(m, 0) for m in mondays if m <= m0 and m >= state.plan.start_monday}
+    peak = max([planned.get(m, 0) for m in mondays] + list(ran.values()))
     tallest = next(m for m in mondays if planned.get(m, 0) == peak)
     race_day = state.goal.race_day
     race_week = cp.monday_of(race_day) if race_day else None
@@ -403,14 +407,21 @@ def strip(state: co.State, shown: set[date], selected: date | None = None) -> di
         minutes = planned.get(m, 0)
         word = "Course" if key == "course" else PHASE_WORD.get(key, "")
         label = hm(minutes) if minutes and (m == tallest or m == m0) else None
+        did = ran.get(m)
         said = [cv.week_label(m), f"{hm_long(minutes)} prévues" if minutes else "rien de prévu"] + ([word] if word else [])
+        if did is not None and m != race_week:
+            said.insert(1, f"{hm_long(did)} faites" if did else "rien de fait")
         bars.append({"monday": m.isoformat(), "cls": cls, "h": 100 if m == race_week else
                      (round(12 + 88 * minutes / peak) if minutes else 4), "current": m == m0, "shown": m in shown,
                      "selected": m == selected,
+                     # the time run (a week behind or this one): its own height on the same scale, 0 when nothing
+                     "done": None if did is None or m == race_week else (round(12 + 88 * did / peak) if did else 0),
+                     "short": did is not None and m < m0 and minutes > 0 and did < cp.SHORT_SHARE * minutes,
                      "label": label, "aria": ("Cette semaine, " if m == m0 else "") + ", ".join(said),
                      # the bubble over a bar on hover (owner, 19 Dec 2026: where a tap leads, before the tap)
                      "tip": " · ".join([cv.week_label(m), *([word] if word else []),
-                                        hm(minutes) if minutes else "rien de prévu"])})
+                                        (f"{hm(did)} / {hm(minutes)}" if did is not None and m != race_week
+                                         else hm(minutes)) if minutes else "rien de prévu"])})
         if not word and minutes:
             word = OUTSIDE_WORD  # a week of the plan's rows with no phase (before a restart): said too
         if word:
@@ -525,6 +536,13 @@ def _session_item(r, ctx: Ctx, *, full: bool, shown: list[date]) -> dict:
         item["dur"] = short(did)
         if abs(did - r.minutes) > max(SAME * r.minutes, 2) and r.kind != cp.RACE:
             item["planned"] = f"prévu {short(r.minutes)}"
+        # planned against done at a glance: a gauge of the time run against the time planned (a shortened session:
+        # part of it), and a mark on a session a run replaced
+        item["outcome"] = co.outcome(r, did)
+        if item["outcome"] == co.RACCOURCIE:
+            meant = co.planned_minutes(r)
+            item["ratio"] = max(5, min(100, round(100 * did / meant)))
+            item["planned"] = f"prévu {short(meant)}"
         laps = ctx.laps.get(run.id) if run is not None else None
         item["graph"] = (laps_graph(laps) if run is not None else None) or block_graph()
         item["note"] = "fait"
@@ -532,6 +550,7 @@ def _session_item(r, ctx: Ctx, *, full: bool, shown: list[date]) -> dict:
         item["dur"] = "" if r.kind == cp.RACE else short(r.minutes)
         item["graph"] = None if r.kind == cp.RACE else planned_graph(r.structure)
         if status == co.MISSED:
+            item["outcome"] = co.MANQUEE
             # no word in the cell (owner, 10 Dec 2026: « Plutôt que d'écrire pas faite, en gris ou barré non ?
             # Trouve un moyen visuel »): the cell is greyed, dashed, its name struck through (.is-missed); a screen
             # reader hears « pas faite » in the day's label
@@ -564,9 +583,14 @@ def _said(r, ctx: Ctx) -> str:
     run = ctx.runs.get(r.activity_id) if r.activity_id else None
     if r.status == co.DONE:
         did = run.minutes if run is not None else (r.done_minutes or r.minutes)
-        out = f"{name} faite, {hm_long(did)}"
-        if abs(did - r.minutes) > max(SAME * r.minutes, 2) and r.kind != cp.RACE:
-            out += f", prévu {hm_long(r.minutes)}"
+        verdict = co.outcome(r, did)
+        meant = co.planned_minutes(r)
+        out = f"{name} {co.OUTCOME_WORD.get(verdict or co.FAITE, 'faite')}, {hm_long(did)}"
+        if abs(did - meant) > max(SAME * meant, 2) and r.kind != cp.RACE:
+            out += f", prévu {hm_long(meant)}"
+        was = co.replaced_title(r) if verdict == co.REMPLACEE else None
+        if was:
+            out += f", à la place de : {was.lower()}"
         return out
     if r.kind == cp.RACE:
         return name
@@ -718,8 +742,16 @@ def _detail_session(r, ctx: Ctx, base: str) -> dict:
     status_line = None
     if r.status == co.DONE:
         did = run.minutes if run is not None else (r.done_minutes or r.minutes)
-        status_line = f"Fait · {hm(did)}" + (f" (prévu {hm(r.minutes)})" if r.kind != cp.RACE and
-                                               abs(did - r.minutes) > max(SAME * r.minutes, 2) else "")
+        verdict = co.outcome(r, did)
+        was = co.replaced_title(r) if verdict == co.REMPLACEE else None
+        if was:  # the session a run took the place of, by its name
+            status_line = f"Remplacée · {hm(did)} (prévu : {was[:1].lower()}{was[1:]})"
+        elif verdict == co.RACCOURCIE:
+            meant = co.planned_minutes(r)
+            status_line = f"Raccourcie · {hm(did)} sur {hm(meant)} prévues ({round(100 * did / meant)}{NBSP}%)"
+        else:
+            status_line = f"Fait · {hm(did)}" + (f" (prévu {hm(r.minutes)})" if r.kind != cp.RACE and
+                                                   abs(did - r.minutes) > max(SAME * r.minutes, 2) else "")
         done = {"run": _done_block(run, ctx, r) if run is not None else None,
                 "manual": run is None, "compare": compare(did, r.minutes) if r.kind != cp.RACE else None}
     elif r.status == co.MISSED:
@@ -876,7 +908,7 @@ def page(state: co.State, *, d: date | None = None, w: date | None = None, m: da
         coach and readonly) else None
     ctx = Ctx(state, coach=coach, critical=critical, reference=hr_reference, laps=laps or {}, moving=moving,
               names=names, ai=ai, health=health, readonly=readonly)
-    done = co.done_by_week(state.runs, state.rows)
+    done = co.done_by_week(getattr(state, "runs", None) or [], state.rows)
     week_days = [monday + timedelta(days=i) for i in range(7)]
     week_cells: list[dict] = []
     mdays = month_days(month)

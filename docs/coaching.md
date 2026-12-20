@@ -626,7 +626,24 @@ charge (`adaptation`, `lighter_reason`, `week_missed`).
 | 2 séances manquées ou plus (pas toutes) | −20 %, la séance de qualité devient un footing | « Semaine allégée : plusieurs séances manquées la semaine dernière. » |
 | Toute la semaine manquée (des séances prévues, aucune faite, aucune sortie enregistrée) | Le même volume : la progression est décalée d’une semaine | « Même volume que la semaine dernière, restée sans séance. » |
 | Deux semaines manquées de suite | On repart de la base, recalculée sur les activités réelles (plancher 1 h) | « Reprise en douceur après deux semaines sans séance. » |
+| Moins de 80 % du temps prévu couru (toutes sorties comptées) | Au plus le temps couru +10 %, puis +10 % par semaine depuis le réalisé jusqu’à rejoindre le plan | « Volume repris de ce que tu as couru la semaine dernière, +10 %. » (Options seulement : la semaine n’affiche plus de phrase) |
 | Rien de tout cela | La progression prévue continue | — |
+
+**Prévu contre réalisé** (propriétaire, 20 décembre 2026 : « pour le coaching tu penses qu'il faut voir ce qui
+était prévu vs ce qui a été fait dans le calendrier ? », puis « oui »). La charge à suivre est celle qui a été
+faite, pas celle qui était prescrite (Impellizzeri 2019 ; consensus de Bourdon 2017 sur le suivi de la charge) :
+après une semaine nettement en dessous du plan, revenir d’un coup au volume prévu ferait un saut. La semaine suivante
+est donc plafonnée au temps réellement couru +10 % (le rythme de `GROWTH` : Nielsen 2014 ; Damsted 2019), et la
+montée continue de +10 % par semaine depuis le réalisé tant que le plan est au-dessus (`under_done`, clé `cap` de
+l’adaptation). Le seuil de 80 % est (H), sans étude ; il rejoint celui de « Fait autrement » (`FIT`). Avec un
+allègement (ressenti, séances manquées, forme), le plus petit des deux volumes l’emporte. Pas en affûtage.
+
+Dans le calendrier, chaque séance passée dit ce qu’elle est devenue (`coaching.outcome`) : **faite** (remplie),
+**raccourcie** (moins de 80 % du prévu : une jauge sous la séance, temps couru contre temps prévu ; sur téléphone, la
+pastille remplie à proportion), **remplacée** (une sortie lue comme une autre séance a pris sa place : la marque
+« répéter » devant son nouveau nom, le détail dit laquelle était prévue) ou **pas faite** (grisée, barrée). Dans la
+frise des semaines, chaque semaine passée et la semaine en cours montrent le temps couru en plein dans la barre du
+prévu laissée pâle, à la même échelle (une semaine courue au-delà du plan dépasse) ; la bulle dit « 3h10 / 4h00 ».
 
 En affûtage, le volume n’est pas réduit davantage ; seul le rappel devient un footing. La semaine où le plan est créé
 (ou refait) reste telle que choisie.
@@ -1686,6 +1703,15 @@ Chaque référence a été ouverte le 22 novembre 2026 (sa fiche PubMed, ou le t
 résumé lu : ce qui lui est attribué plus haut est ce qu’elle dit. La phrase qui suit chacune dit sur qui elle porte.
 
 **La progression et les blessures**
+
+- Bourdon P. C., Cardinale M., Murray A. et al. (2017). Monitoring athlete training loads: consensus statement.
+  *International Journal of Sports Physiology and Performance*, 12(Suppl 2), S2161–S2170.
+  [10.1123/ijspp.2017-0208](https://doi.org/10.1123/ijspp.2017-0208). Déclaration de consensus ; le suivi de la
+  charge réellement faite pour ajuster la suite du plan.
+- Impellizzeri F. M., Marcora S. M., Coutts A. J. (2019). Internal and external training load: 15 years on.
+  *International Journal of Sports Physiology and Performance*, 14(2), 270–273.
+  [10.1123/ijspp.2018-0935](https://doi.org/10.1123/ijspp.2018-0935). Commentaire ; la charge prescrite n’est pas
+  la charge faite, c’est celle-ci qu’on mesure.
 
 - Frandsen J. S. B., Hulme A., Parner E. T. et al. (2025). How much running is too much? Identifying high-risk
   running sessions in a 5200-person cohort study. *British Journal of Sports Medicine*, 59(17), 1203–1210.
