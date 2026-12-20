@@ -98,7 +98,7 @@ async def coach_scope(athlete_id: int, user: User = Depends(coaching_user), db: 
     follower their heart rate and recovery (turned off: the next page load already hides it)."""
     link = await co.link_of(db, athlete_id, user.id)
     athlete = await db.get(User, athlete_id) if link else None
-    if athlete is None or not features.coaching_for(athlete):
+    if link is None or athlete is None or not features.coaching_for(athlete):
         raise HTTPException(status_code=404)
     return Scope(user, athlete, True, co.health_shared(link, athlete), edit=bool(link.can_edit))
 
@@ -512,9 +512,9 @@ async def _onboarding(request: Request, db: AsyncSession, user: User, *, plan: C
     if own is not None:  # the plan's race without a course, offered again beside the courses imported since
         options.append({"id": OWN_RACE, "name": own[0], "when": d_short(own[1]),
                         "j": rp.j_label(-(own[1] - c.today).days)})
-    follower = scope is not None and scope.coach
+    follower = scope if scope is not None and scope.coach else None
     return templates.TemplateResponse(request, "coaching_onboarding.html", status_code=status_code, context={
-        "user": scope.viewer if follower else user, "base": scope.base if follower else "/coaching",
+        "user": follower.viewer if follower else user, "base": follower.base if follower else "/coaching",
         "athlete_name": (user.firstname or "Athlète") if follower else None, "redo": plan is not None,
         "error": error, "chosen": chosen, "computed": computed, "pv": pv,
         "races": options, "today": c.today.isoformat(), "intents": cv.INTENT_CARDS,
