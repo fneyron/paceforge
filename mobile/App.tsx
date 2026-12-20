@@ -22,6 +22,8 @@ import { useOfflinePlans } from './src/useOfflinePlans';
 import { OfflinePlansScreen } from './src/OfflinePlansScreen';
 import { busyIntervals, phoneCalendarShellScript, PhoneRequest, phoneRequest, phoneSendScript } from './src/phone-calendar';
 import { calendarAccess, openPhoneSettings, readPhoneEvents } from './src/phone-calendar-native';
+import { openedUrl, readSessions } from './src/reminders';
+import { launchUrl, onTap, scheduleReminders } from './src/reminders-native';
 
 const random = () => Array.from(Crypto.getRandomBytes(32), b => b.toString(16).padStart(2, '0')).join('');
 
@@ -203,6 +205,22 @@ function Companion() {
     if (Platform.OS !== 'android') return;
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => onHardwareBack());
     return () => subscription.remove();
+  }, []);
+
+  // Coaching's local reminders (src/reminders.ts): a tap opens Coaching at that day, also from a cold start
+  const openReminder = useEffectEvent((data: unknown) => {
+    const target = openedUrl(data);
+    if (!target || lock.current || offline.busy) return;
+    afterSave(() => {
+      offline.setView(null);
+      setTab('coaching'); setShowWeb(false); setDetail(null); setError(''); setStatus('');
+      tabLocations.current.coaching = target;
+      loadScreen(target);
+    });
+  });
+  useEffect(() => {
+    launchUrl().then(data => { if (data) openReminder(data); }).catch(() => {});
+    return onTap(data => openReminder(data));
   }, []);
 
   const onAppLink = useEffectEvent((link: string) => {
@@ -499,6 +517,11 @@ function Companion() {
           setLoadError(''); onForeground(); return;
         }
         if (data?.type === 'appearance' && typeof data.dark === 'boolean') { webAppearance.current = true; setDark(data.dark); return; }
+        if (data?.type === 'coaching-reminders') {
+          const sessions = readSessions(data);
+          if (sessions) void scheduleReminders(sessions).catch(() => {});
+          return;
+        }
         const phone = phoneRequest(event.nativeEvent.url, data);
         if (phone) { void phoneCalendar(phone); return; }
       } catch { /* Other messages are validated by the account bridge below. */ }

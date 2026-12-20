@@ -70,3 +70,17 @@ async def test_the_race_page_drops_its_taper_for_the_plan(client, people, db_ses
     await _plan(client, db_session, athlete, goal=str(goal.id))
     after = (await client.get(f"/simulator/routes/{goal.id}")).text
     assert "Affûtage" not in after and "Plan de coaching · semaine" in after
+
+
+async def test_the_phone_reads_the_weeks_sessions(client, people, db_session, clock):
+    athlete = people.athlete
+    body = (await _as(client, athlete).get("/coaching/rappels")).json()
+    assert body == {"v": 1, "sessions": []}, "no plan: nothing to remind of"
+    await _plan(client, db_session, athlete)
+    body = (await client.get("/coaching/rappels")).json()
+    days = [s["day"] for s in body["sessions"]]
+    assert days and days == sorted(set(days))
+    assert all(clock.day.isoformat() <= d < (clock.day + timedelta(days=7)).isoformat() for d in days)
+    first = body["sessions"][0]
+    assert first["href"] == f"/coaching?d={first['day']}" and set(first) == {"day", "name", "href", "done", "felt"}
+    assert first["done"] is False and first["felt"] is False

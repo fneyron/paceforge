@@ -627,6 +627,19 @@ async def _page(request: Request, db: AsyncSession, scope: Scope, d: str | None,
         "tools": None if scope.coach else await _tools(db, scope, state.plan, runs=state.runs, state=state)})
 
 
+@router.get("/coaching/rappels", include_in_schema=False)
+async def coaching_reminders(user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)) -> Response:
+    """The week's sessions for the iPhone's local reminders (services/coaching_today.reminders): read by the app's
+    page script (static/js/app.js) and handed to the native app, which schedules them on the phone. No plan: []."""
+    from fastapi.responses import JSONResponse
+
+    from app.services import coaching_today
+
+    items = await coaching_today.reminders(db, user.id, (await co.clock(db, user)).today) \
+        if features.coaching_for(user) else []
+    return JSONResponse({"v": 1, "sessions": items}, headers={"Cache-Control": "no-store"})
+
+
 @router.get("/coaching", response_class=HTMLResponse)
 async def coaching_page(request: Request, d: str | None = None, w: str | None = None, v: str | None = None,
                         jour: str | None = None, m: str | None = None, vue: str | None = None,

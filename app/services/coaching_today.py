@@ -70,3 +70,27 @@ async def today_session(db: AsyncSession, user_id: int, today: date) -> Today | 
     name, when = _name(nxt), _when(nxt.day, today)
     return Today(day=nxt.day.isoformat(), rest=True, done=False, name=name, when=when,
                  text=f"Repos aujourd'hui · {when} : {name}", href=f"/coaching?d={nxt.day.isoformat()}")
+
+
+REMINDER_DAYS = 7  # the phone schedules a week of reminders at a time (mobile/src/reminders.ts)
+
+
+async def reminders(db: AsyncSession, user_id: int, today: date) -> list[dict]:
+    """The planned sessions from today to today + 6, as the iPhone's local reminders read them (owner, 2026-12-20:
+    « la séance du jour le matin, et « c'était comment ? » après une sortie »): {day, name, href, done, felt}. A day
+    with two sessions keeps the first one not done. Nothing about health: the session as the plan holds it."""
+    plan = await db.scalar(select(CoachingPlan.id).where(CoachingPlan.user_id == user_id))
+    if plan is None:
+        return []
+    rows = (await db.scalars(
+        select(CoachingSession)
+        .where(CoachingSession.plan_id == plan, CoachingSession.day >= today,
+               CoachingSession.day < today + timedelta(days=REMINDER_DAYS), CoachingSession.status.in_(SHOWN))
+        .order_by(CoachingSession.day, CoachingSession.id))).all()
+    out: dict[date, CoachingSession] = {}
+    for r in rows:
+        kept = out.get(r.day)
+        if kept is None or (kept.status == "done" and r.status == "planned"):
+            out[r.day] = r
+    return [{"day": d.isoformat(), "name": _name(r), "href": f"/coaching?d={d.isoformat()}",
+             "done": r.status == "done", "felt": r.ressenti is not None} for d, r in sorted(out.items())]
