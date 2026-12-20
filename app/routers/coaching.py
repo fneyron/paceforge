@@ -635,9 +635,27 @@ async def coaching_reminders(user: User = Depends(get_current_user), db: AsyncSe
 
     from app.services import coaching_today
 
-    items = await coaching_today.reminders(db, user.id, (await co.clock(db, user)).today) \
-        if features.coaching_for(user) else []
-    return JSONResponse({"v": 1, "sessions": items}, headers={"Cache-Control": "no-store"})
+    today = (await co.clock(db, user)).today
+    items = await coaching_today.reminders(db, user.id, today) if features.coaching_for(user) else []
+    # the Home and Lock Screen widget (mobile/targets/widget): Santé's three rings, as the page draws them, and the
+    # day's session line; the rings only with the consent to health data (they stay on the phone, in the app's group)
+    line = await coaching_today.today_session(db, user.id, today) if features.coaching_for(user) else None
+    dials = []
+    if health_consent.given(user):
+        try:
+            from app.routers.sante import cached_health_page
+
+            page = await cached_health_page(db, user)
+            dials = [{"key": d["key"], "label": d["label"] or "", "value": d["value"], "unit": d.get("unit") or "",
+                      "sub": d.get("sub") or "", "tone": d.get("tone") or "accent",
+                      "fill": round(d["dash"] / d["c"], 3) if d.get("c") else 0,
+                      "over": round(d["over"] / d["c"], 3) if d.get("c") else 0}
+                     for d in (page or {}).get("dials") or []][:3]
+        except Exception:
+            logger.exception("The widget's rings failed for user %d", user.id)
+    widget = {"day": today.isoformat(), "dials": dials,
+              "today": line.text if line else "", "done": bool(line and line.done)}
+    return JSONResponse({"v": 1, "sessions": items, "widget": widget}, headers={"Cache-Control": "no-store"})
 
 
 @router.get("/coaching", response_class=HTMLResponse)
