@@ -98,14 +98,21 @@ async def runner_form(db, user_id: int, today: date, version: str | None = None)
             c = await cpace.for_athlete(db, user_id, day)
             points.append(c.cs if c else None)
         points.append(now.cs)
-        then = next((v for d, v in zip(days, points) if v and (today - d).days <= TREND_WEEKS * 7), None)
-        change = round((now.cs / then - 1) * 100, 1) if then and then != now.cs else 0.0
+        # the earliest estimate of the last 8 weeks, before today: none yet, no trend (not « stable »)
+        then = next((v for d, v in zip(days[:-1], points[:-1]) if v and (today - d).days <= TREND_WEEKS * 7), None)
+        change = round((now.cs / then - 1) * 100, 1) if then else None
+        if change is None:
+            change_text, tone = "pas encore d'historique sur 8 semaines", "flat"
+        elif abs(change) < 1:
+            change_text, tone = "stable sur 8 semaines", "flat"
+        else:
+            change_text = f"{'+' if change > 0 else '−'}{abs(change):.1f}".replace(".", ",") + " % en 8 semaines"
+            tone = "up" if change > 0 else "down"
         card = {
             "pace": pace(now.cs),
             "change": change,
-            "change_text": ("stable sur 8 semaines" if abs(change) < 1 else
-                            f"{'+' if change > 0 else '−'}{abs(change):.1f}".replace(".", ",") + " % en 8 semaines"),
-            "tone": "up" if change >= 1 else "down" if change <= -1 else "flat",
+            "change_text": change_text,
+            "tone": tone,
             "times": times(now),
             "chart": {"labels": [f"{d.day}/{d.month}" for d in days],
                       "pace": [round(1000 / v) if v else None for v in points],

@@ -64,3 +64,19 @@ async def test_no_card_without_enough_runs(db_session):
     db_session.add(user)
     await db_session.flush()
     assert await rf.runner_form(db_session, user.id, date(2026, 12, 20), "v") is None
+
+
+async def test_no_trend_without_an_earlier_estimate(db_session, monkeypatch):
+    user = User(email="t@example.org", email_verified=True, firstname="T", timezone="UTC")
+    db_session.add(user)
+    await db_session.flush()
+    today = date(2026, 12, 20)
+    now = cpace.Critical(cs=4.0, d_prime=150.0, points=(), runs=30)
+
+    async def only_today(db, user_id, day):
+        return now if day == today else None
+
+    monkeypatch.setattr(rf.cpace, "for_athlete", only_today)
+    rf.forget()
+    card = await rf.runner_form(db_session, user.id, today, "v")
+    assert card["change"] is None and card["tone"] == "flat" and "stable" not in card["change_text"]

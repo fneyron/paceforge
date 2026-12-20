@@ -17,6 +17,7 @@ from urllib.parse import quote, urlsplit
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
+from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.templating import Jinja2Templates
 
@@ -666,6 +667,25 @@ async def _events(db: AsyncSession, user: User, today: date) -> dict:
     return {"next": await ev.next_ones(db, user.id, today), "pending": await ev.pending(db, user.id, today)}
 
 
+class PushIn(BaseModel):
+    token: str
+    platform: str
+
+
+@router.post("/coaching/push", include_in_schema=False)
+async def coaching_push(body: PushIn, user: User = Depends(coaching_user), db: AsyncSession = Depends(get_db)):
+    """The app's push token for this account (services/push_ressenti): « C'était comment ? » as soon as a run is
+    detected. Sent by the app's page script (static/js/app.js), which keeps it in the `pf_push` cookie so that a
+    sign-out on that phone forgets it."""
+    from app.services import push_ressenti
+
+    if not push_ressenti.valid(body.token) or body.platform not in push_ressenti.PLATFORMS:
+        raise HTTPException(422)
+    await push_ressenti.register(db, user.id, body.token, body.platform)
+    await db.commit()
+    return {"ok": True}
+
+
 @router.get("/coaching/rappels", include_in_schema=False)
 async def coaching_reminders(user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)) -> Response:
     """The week's sessions for the iPhone's local reminders (services/coaching_today.reminders): read by the app's
@@ -674,9 +694,27 @@ async def coaching_reminders(user: User = Depends(get_current_user), db: AsyncSe
 
     from app.services import coaching_today
 
-    items = await coaching_today.reminders(db, user.id, (await co.clock(db, user)).today) \
-        if features.coaching_for(user) else []
-    return JSONResponse({"v": 1, "sessions": items}, headers={"Cache-Control": "no-store"})
+    today = (await co.clock(db, user)).today
+    items = await coaching_today.reminders(db, user.id, today) if features.coaching_for(user) else []
+    # the Home and Lock Screen widget (mobile/targets/widget): Santé's three rings, as the page draws them, and the
+    # day's session line; the rings only with the consent to health data (they stay on the phone, in the app's group)
+    line = await coaching_today.today_session(db, user.id, today) if features.coaching_for(user) else None
+    dials = []
+    if health_consent.given(user):
+        try:
+            from app.routers.sante import cached_health_page
+
+            page = await cached_health_page(db, user)
+            dials = [{"key": d["key"], "label": d["label"] or "", "value": d["value"], "unit": d.get("unit") or "",
+                      "sub": d.get("sub") or "", "tone": d.get("tone") or "accent",
+                      "fill": round(d["dash"] / d["c"], 3) if d.get("c") else 0,
+                      "over": round(d["over"] / d["c"], 3) if d.get("c") else 0}
+                     for d in (page or {}).get("dials") or []][:3]
+        except Exception:
+            logger.exception("The widget's rings failed for user %d", user.id)
+    widget = {"day": today.isoformat(), "dials": dials,
+              "today": line.text if line else "", "done": bool(line and line.done)}
+    return JSONResponse({"v": 1, "sessions": items, "widget": widget}, headers={"Cache-Control": "no-store"})
 
 
 @router.get("/coaching", response_class=HTMLResponse)

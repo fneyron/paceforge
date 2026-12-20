@@ -310,6 +310,7 @@ def create_app() -> FastAPI:
     # it off, or for an account outside the emails it lists
     from app.routers import coaching
     from app.services import plan_ai  # noqa: F401  (the plan's AI subscribes to new activities: a no-op while off)
+    from app.services import push_ressenti  # noqa: F401  (« C'était comment ? » by push after a run)
 
     app.include_router(coaching.router)
     from app.routers import events  # Coaching › Événements (docs/evenements.md)

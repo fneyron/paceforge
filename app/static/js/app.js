@@ -48,11 +48,27 @@
                 .then(function (body) {
                     if (!body || body.v !== 1 || !Array.isArray(body.sessions)) return;
                     try { localStorage.setItem(KEY, String(now)); } catch (_) {}
-                    window.ReactNativeWebView.postMessage(JSON.stringify({ type: "coaching-reminders", v: 1, sessions: body.sessions }));
+                    window.ReactNativeWebView.postMessage(JSON.stringify({ type: "coaching-reminders", v: 1, sessions: body.sessions, widget: body.widget || null }));
                 })
                 .catch(function () {});
         }
         send(false);
+        // « C'était comment ? » by push as soon as a run is detected (owner, 2026-12-20; services/push_ressenti): the
+        // native app hands its push token here; it is sent once a day at most, and kept in the pf_push cookie so that
+        // a sign-out on this phone forgets it on the server
+        window.paceforgePush = function (token, platform) {
+            if (typeof token !== "string" || !/^Expo(nent)?PushToken\[[A-Za-z0-9_-]{10,120}\]$/.test(token)) return;
+            var PKEY = "pf-push-at", day = new Date().toISOString().slice(0, 10);
+            try { if (localStorage.getItem(PKEY) === token + "|" + day) return; } catch (_) {}
+            fetch("/coaching/push", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ token: token, platform: platform === "android" ? "android" : "ios" }) })
+                .then(function (r) {
+                    if (!r.ok) return;
+                    document.cookie = "pf_push=" + encodeURIComponent(token) + "; path=/; max-age=31536000; SameSite=Lax; Secure";
+                    try { localStorage.setItem(PKEY, token + "|" + day); } catch (_) {}
+                })
+                .catch(function () {});
+        };
         // a change in Coaching (a ressenti given, a session moved, done or lightened): the reminders follow at once
         document.addEventListener("htmx:afterRequest", function (e) {
             var cfg = e.detail && e.detail.requestConfig;

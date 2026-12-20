@@ -347,6 +347,11 @@ async def _sign_out(request: Request, db: AsyncSession) -> None:
     worker, at the price of signing out the account's other sessions too."""
     sid, iat, user_id = request.session.get("sid"), request.session.get("iat"), request.session.get("user_id")
     request.session.clear()
+    # the phone signing out no longer takes this account's push notifications (services/push_ressenti)
+    if push := request.cookies.get("pf_push"):
+        from app.services import push_ressenti
+
+        await push_ressenti.forget(db, push)
     if sid and not await sessions.revoke(sid, iat) and user_id:
         await db.execute(update(User).where(User.id == user_id).values(session_version=User.session_version + 1))
 

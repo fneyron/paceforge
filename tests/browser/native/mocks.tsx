@@ -67,6 +67,9 @@ export const scheduleNotificationAsync=async(r:any)=>{w.reminders=[...(w.reminde
 export const getLastNotificationResponseAsync=async()=>null;
 export const clearLastNotificationResponseAsync=async()=>{};
 export const addNotificationResponseReceivedListener=(f:any)=>{w.tapReminder=(data:any)=>f({notification:{request:{content:{data}}}});return{remove(){}};};
+export const getExpoPushTokenAsync=async()=>({type:'expo',data:'ExponentPushToken[harness0000token]'});
+// @bacons/apple-targets (the widget, src/widget-native.ts): what was written, in w.widget
+export class ExtensionStorage{constructor(public group:string){} set(k:string,v:string){w.widget={...(w.widget||{}),[k]:v};} get(k:string){return (w.widget||{})[k]??null;} remove(k:string){if(w.widget)delete w.widget[k];} static reloadWidget(){w.widgetReloads=(w.widgetReloads||0)+1;} static reloadControls(){}}
 export const SafeAreaProvider=({children}:any)=><View style={{flex:1}}>{children}</View>;
 export const SafeAreaView=({children,style}:any)=><View style={[style,{flex:1}]}>{children}</View>;
 export const StatusBar=()=>null;
