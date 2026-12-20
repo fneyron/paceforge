@@ -463,7 +463,9 @@ def _fixed_by_excluded(state: co.State, fixed, garmin: Garmin) -> bool:
     the run was read on keeps it under answer.recur (coaching_runs._hard)."""
     for row in state.rows:
         answer = (row.structure or {}).get("answer") if isinstance(row.structure, dict) else None
-        recur = (answer or {}).get("recur") if isinstance(answer, dict) else None
+        if not isinstance(answer, dict):
+            continue
+        recur = answer.get("recur")
         if isinstance(recur, dict) and answer.get("run") in garmin.ids \
                 and recur.get("day") == fixed.day and recur.get("minutes") == fixed.minutes:
             return True
