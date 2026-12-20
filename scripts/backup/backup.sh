@@ -6,7 +6,8 @@
 #                     also kept in $BACKUP_DIR/weekly/ (the newest $BACKUP_KEEP_WEEKLY, 8). Each dump is copied
 #                     to $BACKUP_S3_URL when it is set (AWS CLI: AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, and
 #                     AWS_ENDPOINT_URL for an S3-compatible store); the bucket's own lifecycle rules prune it.
-#   backup.sh loop    the sidecar: a backup at start when today's is missing, then daily at $BACKUP_AT (UTC).
+#   backup.sh loop    the sidecar: a backup at start when today's is missing (else the newest dump is copied to the
+#                     bucket if it is not there yet), then daily at $BACKUP_AT (UTC).
 #   backup.sh check   healthy (0) when a dump younger than 26 h exists: the sidecar's healthcheck.
 #
 # The connection comes from libpq's variables (PGHOST, PGPORT, PGUSER, PGPASSWORD, PGDATABASE); nothing here
@@ -24,7 +25,7 @@ log() { printf '%s backup: %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$*"; }
 prune() {  # keep the newest $2 dumps of $1 (their names sort by date)
     local old
     find "$1" -maxdepth 1 -name '*.dump' | sort -r | tail -n +"$(($2 + 1))" | while IFS= read -r old; do
-        rm -f -- "$old" && log "pruned $old"
+        rm -f -- "$old" "$old.offsite" && log "pruned $old"
     done
 }
 
@@ -37,6 +38,7 @@ offsite() {  # copy $1 to the bucket, when one is configured
     export AWS_DEFAULT_REGION=${AWS_DEFAULT_REGION:-us-east-1}  # the CLI insists on one; S3-compatible stores ignore it
     target="${BACKUP_S3_URL%/}/daily/$(basename "$1")"
     if aws s3 cp --only-show-errors "$1" "$target"; then
+        : > "$1.offsite"  # a marker: this dump is in the bucket
         log "copied to $target"
     else
         log "FAILED: the copy to $target"
@@ -71,6 +73,15 @@ run_backup() {
     offsite "$dump" || log "the dump is kept locally; the off-site copy is tried again with tomorrow's"
 }
 
+catch_up() {  # at start: the newest dump not yet in the bucket (a bucket just configured, a failed copy) goes now
+    [ -n "${BACKUP_S3_URL:-}" ] || return 0
+    local newest
+    newest=$(find "$BACKUP_DIR/daily" -maxdepth 1 -name '*.dump' 2>/dev/null | sort | tail -n 1)
+    [ -n "$newest" ] && [ ! -e "$newest.offsite" ] || return 0
+    log "catching up the off-site copy of $newest"
+    offsite "$newest" || log "the off-site copy is tried again with the next backup"
+}
+
 seconds_until_next() {  # until the next $BACKUP_AT, UTC
     local now h m target
     now=$(date -u +%s)
@@ -86,6 +97,8 @@ loop() {
     local delay
     if [ ! -e "$BACKUP_DIR/daily/$PGDATABASE-$(date -u +%Y-%m-%d).dump" ]; then
         run_backup || log "FAILED: the backup; next try at $BACKUP_AT"
+    else
+        catch_up
     fi
     while :; do
         delay=$(seconds_until_next)
