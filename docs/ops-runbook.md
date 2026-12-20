@@ -60,7 +60,7 @@ Sur le serveur Coolify, remplacer `docker compose -f docker-compose.prod.yml` pa
 Le volume est sur le même disque que la base : il protège d’une erreur, pas de la perte du serveur. Avec
 `BACKUP_S3_URL` (par exemple `s3://mon-bucket/paceforge`), `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` et,
 pour un stockage compatible S3 (OVH, Scaleway, Hetzner…), `AWS_ENDPOINT_URL` et `AWS_DEFAULT_REGION`, chaque
-sauvegarde quotidienne est copiée dans le bucket après sa vérification. La rotation dans le bucket est celle
+sauvegarde quotidienne est copiée dans le bucket après sa vérification. Au démarrage du conteneur, la dernière sauvegarde est aussi copiée si elle n’y est pas encore (bucket tout juste configuré, copie de la veille en échec) ; un fichier `.offsite` à côté du dump marque une copie réussie. La rotation dans le bucket est celle
 de ses règles de cycle de vie (en garder 30 jours, par exemple). Dans Coolify, *Settings → S3 Storages* sert
 aux sauvegardes des bases que Coolify gère lui-même ; celle de PaceForge étant un service du compose, ce
 sont ces variables, dans l’environnement de l’application, qui font la copie. Une copie en échec se voit
