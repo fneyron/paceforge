@@ -477,3 +477,10 @@ async def test_the_app_offers_it_once_active_its_sheet_returns_to_the_app_and_it
     r = await client.post(f"/mobile/connections?nonce={MOBILE_NONCE}&provider=withings&action=disconnect")
     assert r.json()["result"] == "Withings déconnecté. Les données déjà reçues restent."
     assert await _rows(db_session, test_user.id)
+
+
+async def test_the_dashboard_can_check_the_callback_url_even_while_off(client):
+    assert not settings.WITHINGS_ENABLED
+    for method in ("HEAD", "POST"):
+        r = await client.request(method, "/connect/withings/callback")
+        assert r.status_code == 200 and not r.content
