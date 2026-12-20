@@ -25,14 +25,16 @@ const healthName = Platform.OS === 'ios' ? 'Apple Santé' : 'Health Connect';
 // guidelines, « Please do not alter these images »). The list's 36 pt icon is that image scaled; the 88 pt tile, the
 // guidelines' minimum, is on Garmin's screen, where the connection is made (ProviderCard). Oura and WHOOP: their name
 // in text only, never their logo (Oura's agreement §4(f), WHOOP's terms §5): a neutral sleep glyph in the list.
-const icons: Record<Provider, ImageSourcePropType | null> = { coros, garmin, oura: null, whoop: null, strava };
+const icons: Record<Provider, ImageSourcePropType | null> = { coros, garmin, oura: null, whoop: null, withings: null, strava };
 const summary: Record<Provider, string> = { coros: 'Activités et données de santé', garmin: 'Activités et données de santé',
-  oura: 'Sommeil et récupération', whoop: 'Sommeil et récupération', strava: 'Activités sportives' };
+  oura: 'Sommeil et récupération', whoop: 'Sommeil et récupération', withings: 'Sommeil et pesées',
+  strava: 'Activités sportives' };
 // what each one brings (docs/official-connectors.md › « Oura et WHOOP »: nights only, never their scores)
 const imported: Record<Provider, string> = { coros: 'Activités, sommeil, VFC et fréquence cardiaque.',
   garmin: 'Activités, sommeil, VFC, fréquence cardiaque, respiration, stress et pas.',
   oura: 'Sommeil et phases, siestes, VFC et fréquence cardiaque de nuit, respiration et poids du profil. Aucune activité.',
   whoop: 'Sommeil et phases, siestes, VFC, respiration et poids du profil. Aucune activité.',
+  withings: 'Sommeil et phases, siestes, VFC et fréquence cardiaque de nuit, respiration, poids et masse grasse. Aucune activité.',
   strava: 'Activités sportives.' };
 const isProvider = (detail: DeviceDetail): detail is Provider => providers.includes(detail as Provider);
 const when = (iso: string) => new Date(iso).toLocaleString('fr-FR');

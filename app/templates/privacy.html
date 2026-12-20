@@ -54,6 +54,14 @@
                     <td data-label="Durée">Tant que {{ name }} est connecté. Déconnecter {{ name }} ou retirer ton consentement les supprime aussitôt&nbsp;; un accès retiré chez {{ name }}, 30&nbsp;jours après la dernière réception.</td>
                 </tr>
                 {% endfor %}
+                {% if 'withings' in official_active %}
+                <tr>
+                    <th scope="row">Données Withings (sommeil, VFC, fréquence cardiaque de nuit, respiration, pesées)</th>
+                    <td data-label="Données">Ce que Withings transmet, lu chez Withings avec ton autorisation (jamais ton mot de passe Withings)&nbsp;; elles servent à Santé, rien d’autre&nbsp;: ni vente, ni partage{% if coaching_active is defined and coaching_active() %} (sauf, si tu le décides, ton cardio et ta récupération montrés à une personne qui suit ton plan&nbsp;: voir Coaching){% endif %}, ni entraînement d’un modèle d’IA</td>
+                    <td data-label="Base légale">Ton consentement explicite (art.&nbsp;9.2.a RGPD)</td>
+                    <td data-label="Durée">Tant que ton compte existe et que ton consentement aux données de santé tient. Déconnecter Withings arrête la lecture et garde ce qui est reçu&nbsp;; retirer ton consentement ou «&nbsp;Effacer mes données de santé&nbsp;» les supprime.</td>
+                </tr>
+                {% endif %}
                 <tr>
                     <th scope="row">Profil sportif (Réglages)</th>
                     <td data-label="Données">Poids et FC maximale que tu saisis, FTP, source de santé préférée, tous facultatifs</td>

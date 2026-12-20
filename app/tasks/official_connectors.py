@@ -133,6 +133,15 @@ def whoop_push(entries: list[dict]) -> None:
     asyncio.run(_push("whoop", entries))
 
 
+@celery_app.task(name="paceforge.official_withings_push", ignore_result=True)
+def withings_push(entries: list[dict]) -> None:
+    """One Withings notification: the days it names for its link ({"conn": id, "user": Withings id, "item": {appli,
+    startdate, enddate}})."""
+    if not ready("withings"):
+        return
+    asyncio.run(_push("withings", entries))
+
+
 @celery_app.task(name="paceforge.official_polar_push", ignore_result=True)
 def polar_push(entries: list[dict]) -> None:
     """One Polar webhook event: an exercise id for its link ({"conn": id, "user": Polar id, "item": {entity_id}})."""
@@ -214,6 +223,15 @@ def whoop_sync(conn_id: int, backfill: bool = False) -> dict | None:
     return asyncio.run(_sync("whoop", conn_id, backfill))
 
 
+@celery_app.task(name="paceforge.official_withings_sync", ignore_result=True)
+def withings_sync(conn_id: int, backfill: bool = False) -> dict | None:
+    """One Withings link's pull: its 30 last nights and 90 days of weigh-ins right after connecting (backfill, its
+    notifications subscribed then), else its last 3 days."""
+    if not ready("withings"):
+        return None
+    return asyncio.run(_sync("withings", conn_id, backfill))
+
+
 # ── the plan's sessions on the athlete's watch (services/watch_targets) ─────
 
 @celery_app.task(name="paceforge.watch_workouts", ignore_result=True)
@@ -269,11 +287,12 @@ async def watch_round(db, now=None) -> int:
 
 
 # the pull right after connecting, per provider (routers.official_connectors)
-SYNC_TASKS = {"coros": coros_sync, "wahoo": wahoo_sync, "polar": polar_sync, "oura": oura_sync, "whoop": whoop_sync}
+SYNC_TASKS = {"coros": coros_sync, "wahoo": wahoo_sync, "polar": polar_sync, "oura": oura_sync, "whoop": whoop_sync,
+              "withings": withings_sync}
 # the providers the hourly round pulls when due (each its SYNC_EVERY)
-PULLED = ("coros", "wahoo", "polar", "oura", "whoop")
+PULLED = ("coros", "wahoo", "polar", "oura", "whoop", "withings")
 # the providers whose tokens the round refreshes ahead: COROS and Garmin (a Garmin push-only link must keep a working
-# refresh token); Wahoo's last two hours, Oura's and WHOOP's are refreshed when used (pulled twice a day),
+# refresh token); Wahoo's last two hours, Oura's, WHOOP's and Withings' are refreshed when used (pulled twice a day),
 # Polar's last years without any refresh token
 REFRESHED = ("coros", "garmin")
 
@@ -281,7 +300,7 @@ REFRESHED = ("coros", "garmin")
 @celery_app.task(name="paceforge.official_round")
 def official_round() -> dict:
     """Hourly (beat, only while a connector is active): the COROS links not pulled for 2 hours and the Wahoo, Polar,
-    Oura and WHOOP ones not pulled for 12 hours (their webhooks bring what is new; the pull catches a missed push), and
+    Oura, WHOOP and Withings ones not pulled for 12 hours (their webhooks bring what is new; the pull catches a missed push), and
     every COROS and Garmin link whose tokens lapse within a week refreshed (Garmin's push-only links included:
     deregistering one later needs a working refresh token); Oura's and WHOOP's data left without a link erased, Oura's
     webhook subscriptions renewed before they lapse."""
