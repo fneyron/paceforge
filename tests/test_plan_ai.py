@@ -362,6 +362,28 @@ async def test_no_garmin_sourced_value_ever_reaches_the_dossier(client, db_sessi
         assert "recovery_mornings" not in d and "low_mornings" not in d
 
 
+async def test_a_fixed_session_set_after_a_garmin_run_is_not_said(client, db_session, athlete, ai_on, same_today,
+                                                                  monkeypatch):
+    """PLAN_AI_GARMIN_DATA off: the fixed session the habit set after a Garmin run read hard is that run's."""
+    monkeypatch.setattr(settings, "PLAN_AI_GARMIN_DATA", False)
+    plan = await _plan(client, db_session, athlete)
+    _garmin_link(db_session, athlete)
+    athlete.plan_ai_consent_at = NOW
+    run = _run(athlete, same_today - timedelta(days=1), 50, 1, garmin=777)
+    db_session.add(run)
+    plan.fixed = {"day": 2, "minutes": 50, "name": cp.FIXED_NAME}
+    await db_session.flush()
+    _f, _s, d = await plan_ai.dossier(db_session, await co.sync(db_session, plan, athlete), athlete)
+    assert d["athlete"]["fixed_session"] == {"weekday": 2, "minutes": 50}, "typed by the athlete: said"
+    db_session.add(CoachingSession(plan_id=plan.id, user_id=athlete.id, day=same_today - timedelta(days=1),
+                                   kind=cp.QUALITY, minutes=50, structure={"answer": {"run": run.id,
+                                   "recur": {"day": 2, "minutes": 50, "state": "yes"}}}, status=co.DONE,
+                                   origin="athlete", manual=False, pinned=True, seq=0, updated_at=NOW))
+    await db_session.flush()
+    _f, _s, d = await plan_ai.dossier(db_session, await co.sync(db_session, plan, athlete), athlete)
+    assert d["athlete"]["fixed_session"] is None
+
+
 def test_a_session_only_garmin_saw_is_neither_done_nor_missed():
     g = plan_ai.Garmin(ids=frozenset({7}), days=frozenset({date(2026, 12, 1)}))
     row = lambda **kw: SimpleNamespace(**{"manual": False, "status": co.DONE, "activity_id": None,  # noqa: E731
