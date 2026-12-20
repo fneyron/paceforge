@@ -26,6 +26,8 @@ Garmin's activities go as any other source's for an athlete who turned the optio
 train, test or evaluate a model (Garmin's agreement art. 15.11: the provider does not train on them, nothing is kept
 but the proposal, erased with the consent). The person who follows
 the plan sees the plan as it is, never a reason nor the undo.
+Strava's activities never go either, whatever the switches (Strava's API Policy §5.3): left out as Garmin's are
+(`garmin_of`).
 Oura's and WHOOP's nights never go, whatever PLAN_AI_HEALTH_DATA and PLAN_AI_GARMIN_DATA say (Oura's agreement §4(d);
 WHOOP's terms §4, read strictly): while they are among what Santé's index reads, no health value is sent (`garmin_of`).
 """
@@ -358,11 +360,11 @@ def slot_of(row: CoachingSession, ref: str, today: date, horizon: date, garmin: 
                       why or (None if free else "hors_fenetre"))
 
 
-# ── Garmin: nothing it sent, nothing computed from it ───────────────────────
+# ── Garmin and Strava: nothing they sent, nothing computed from it ──────────
 
 @dataclass(frozen=True)
 class Garmin:
-    """What of the athlete's data came from Garmin, as the dossier must leave it out. An activity is Garmin's when
+    """What of the athlete's data came from Garmin or Strava (`garmin_of`), as the dossier must leave it out. An activity is Garmin's when
     any of its fields may have come from Garmin: a Garmin id on the row, or the official connector's mark (a row
     Strava took over keeps both, and may still hold Garmin's heart rate or laps: activity_sources, garmin_data.carry).
     The legacy link's rows (a Garmin id without the mark) are Garmin's too."""
@@ -384,6 +386,18 @@ def _garmin_where(user_id: int) -> tuple:
             | (Activity.raw_data[garmin_data.CARRY_VIA].as_string() == garmin_data.VIA))
 
 
+def _strava_where(user_id: int) -> tuple:
+    """A row Strava sent, or took over from a watch (activity_sources.adopt_watch_twin: Strava's fields replace the
+    watch's)."""
+    return (Activity.user_id == user_id, Activity.strava_activity_id.is_not(None))
+
+
+def _excluded_where(user_id: int) -> tuple:
+    """Garmin's rows and Strava's (`garmin_of`)."""
+    garmin = _garmin_where(user_id)
+    return (garmin[0], garmin[1] | _strava_where(user_id)[1])
+
+
 def garmin_allowed(user: User | None) -> bool:
     """Garmin-sourced data may go in the dossier: PLAN_AI_GARMIN_DATA (owner, 6 Dec 2026: « Si utilise les données
     issues de garmin je mettrais à jour ensuite en prévenant garmin ») and this athlete's consent to the adjustment
@@ -400,9 +414,13 @@ async def garmin_of(db: AsyncSession, user_id: int, state: co.State, *, health: 
     # Oura's and WHOOP's nights never reach an AI, whatever the switches (Oura's agreement §4(d): no Oura API data as
     # input to any AI model; WHOOP's terms §4, read strictly): Santé's index reading them keeps every health value out
     wearable = health and await _wearable_health(db, user_id, today - timedelta(days=GARMIN_HEALTH_DAYS))
-    if allowed:
+    # Strava's activities never reach an AI either, whatever the switches (Strava's API Policy §5.3: no Strava Data,
+    # directly or indirectly, as an AI application's input, prompts included): left out as Garmin's are, and what is
+    # computed from them with them (the paces, the observed heart-rate reference, Santé's index)
+    rows = (await db.execute(select(Activity.id, Activity.start_date).where(
+        *(_strava_where(user_id) if allowed else _excluded_where(user_id))))).all()
+    if allowed and not rows:
         return Garmin(health=wearable)
-    rows = (await db.execute(select(Activity.id, Activity.start_date).where(*_garmin_where(user_id)))).all()
     ids = frozenset(r[0] for r in rows)
     days = frozenset(s.day for s in state.runs if s.id in ids)
 
@@ -414,11 +432,11 @@ async def garmin_of(db: AsyncSession, user_id: int, state: co.State, *, health: 
     touched_health = False
     if health:
         first = today - timedelta(days=GARMIN_HEALTH_DAYS)
-        touched_health = within(GARMIN_HEALTH_DAYS) or bool((await db.execute(select(exists().where(
-            HealthMetric.user_id == user_id, HealthMetric.source == GARMIN, HealthMetric.date >= first)))).scalar()) \
+        touched_health = within(GARMIN_HEALTH_DAYS) or (not allowed and (bool((await db.execute(select(exists().where(
+            HealthMetric.user_id == user_id, HealthMetric.source == GARMIN, HealthMetric.date >= first)))).scalar())
             or bool((await db.execute(select(exists().where(
                 HealthSample.user_id == user_id, HealthSample.source == GARMIN,
-                HealthSample.start_at >= datetime.combine(first, time()))))).scalar())
+                HealthSample.start_at >= datetime.combine(first, time()))))).scalar())))
     return Garmin(ids=ids, days=days, pace=within(GARMIN_ACTIVITY_DAYS), hr=within(GARMIN_HR_DAYS),
                   health=touched_health or wearable)
 
