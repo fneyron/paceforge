@@ -11,7 +11,8 @@
 - coaching_sessions: one session on one local day. `auto_day` is the day the generator gave it (None for a session a
   person added): a moved session keeps it, so a regeneration never fills the day it left. `pinned`: a person edited
   it, a regeneration never rewrites it. `seq` counts its changes (the calendar feed's SEQUENCE).
-- coaching_links: athlete → coach, made by a single-use code (coaching_invites, stored hashed, 7 days).
+- coaching_links: athlete → coach, made by a single-use code (coaching_invites, stored hashed, 7 days); `can_edit`:
+  the person may change the plan, or only look at it.
 - the form (docs/coaching.md › « La forme »), only for an athlete who turned the option on (`form_on_at`: when):
   `form_state` keeps the mornings Santé's index read low (their dates, 14 days; never the index, a measurement or a
   reason) and the day last read; a session lightened on such a morning carries `form`. All of it is cleared when
@@ -28,7 +29,7 @@ No pain, injury or illness field anywhere: the ressenti is how hard the session 
 """
 from datetime import date, datetime
 
-from sqlalchemy import Boolean, Date, DateTime, Float, ForeignKey, Index, Integer, String, UniqueConstraint, func
+from sqlalchemy import Boolean, Date, DateTime, Float, ForeignKey, Index, Integer, String, UniqueConstraint, func, true
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.crypto import EncryptedString
@@ -148,6 +149,10 @@ class CoachingLink(Base):
     # <Prénom> », owner, 8 Dec 2026): when; None (the default, every link made before) is off. Read only while the
     # athlete's own health consent holds (services/coaching.health_shared); withdrawing it clears it
     health_shared_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # what this person may do with the plan (owner, 20 Dec 2026: a coach and a relative): True, change it — its
+    # sessions (add, edit, move, delete, comment) and its settings (goal, days, volume, peak weeks); False, look only.
+    # The athlete chooses it with the code and can switch it at any time; every link made before can change it
+    can_edit: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default=true())
 
 
 class CoachingInvite(Base):
@@ -162,6 +167,8 @@ class CoachingInvite(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # what the person who types it may do: the link's can_edit
+    can_edit: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default=true())
 
 
 class CoachingCalendar(Base):

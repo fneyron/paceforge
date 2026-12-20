@@ -1937,6 +1937,7 @@ html.pf-coach-locked, html.pf-coach-locked body { overflow: hidden; }
 .pf-coach-follower { display: flex; flex-direction: column; gap: 6px; width: 100%; max-width: 560px; padding: 10px 0; border-top: 1px solid rgb(var(--pf-line)); }
 .pf-coach-follower:last-of-type { border-bottom: 1px solid rgb(var(--pf-line)); }
 .pf-coach-healthopt .pf-coach-switch b { font-size: 0.9375rem; }
+.pf-coach-sharebtns { display: flex; flex-wrap: wrap; gap: 8px; }
 .pf-coach-healthnote a { text-decoration: underline; }
 .pf-coach-health { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; margin: -6px 0 8px; font-size: 0.9375rem; font-weight: 600; color: rgb(var(--pf-accent-strong)); }
 .dark .pf-coach-health { color: rgb(var(--pf-accent)); }
@@ -2688,6 +2689,79 @@ html[data-pf-pointer] .pf-cal-weeklink:focus-visible { outline: none; }
 .pf-muscle-work ul { margin: 8px 0 0; padding-left: 18px; }
 .pf-muscle-work li { margin-block: 4px; font-size: 0.9375rem; }
 @media (forced-colors: active) { .pf-muscle-bar { fill: CanvasText; } .pf-muscle-bar.is-weak { fill: Highlight; } .pf-muscle-prev, .pf-muscle-axis { stroke: CanvasText; } }
+/* ── Coaching › Événements (docs/evenements.md) ─────────────────────────── */
+.pf-ev { max-width: 760px; }
+.pf-ev-lead { margin: 0 0 6px; color: rgb(var(--pf-gray-600)); font-size: 0.9375rem; line-height: 1.4; }
+.pf-ev-eyebrow { margin: 0 0 6px; color: rgb(var(--pf-gray-600)); font-size: 0.8125rem; font-weight: 650; text-transform: uppercase; letter-spacing: .04em; }
+.pf-ev-sec > .pf-sec-h { margin-top: 26px; margin-bottom: 10px; }
+.pf-ev-past > summary { cursor: pointer; list-style: none; }
+.pf-ev-past > summary::-webkit-details-marker { display: none; }
+.pf-ev-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.pf-ev-row { display: grid; grid-template-columns: 1fr auto; column-gap: 10px; row-gap: 2px; align-items: center; min-height: 56px; padding: 12px 14px; border-radius: 16px; background: rgb(var(--pf-soft)); color: rgb(var(--pf-ink)); text-decoration: none; }
+.pf-ev-row:hover { background: rgb(var(--pf-line)); }
+.pf-ev-row > :not(.pf-chev) { grid-column: 1; min-width: 0; }
+.pf-ev-row > .pf-chev { grid-column: 2; grid-row: 1 / span 4; }
+.pf-ev-row.is-cancelled .pf-ev-title { text-decoration: line-through; color: rgb(var(--pf-gray-600)); }
+.pf-ev-title { font-weight: 650; font-size: 1rem; line-height: 1.3; overflow-wrap: anywhere; }
+.pf-ev-when, .pf-ev-state { color: rgb(var(--pf-gray-600)); font-size: 0.875rem; line-height: 1.35; }
+.pf-ev-kind { --c: var(--pf-tone-long); justify-self: start; display: inline-block; padding: 2px 8px; border-radius: 999px; background: color-mix(in srgb, rgb(var(--c)) 16%, transparent); color: rgb(var(--pf-ink)); font-size: 0.75rem; font-weight: 650; }
+.pf-ev-kind.is-stage { --c: var(--pf-tone-easy); }
+.pf-ev-kind.is-course { --c: var(--pf-tone-race); }
+.pf-ev-empty { margin: 0; color: rgb(var(--pf-gray-600)); font-size: 0.9375rem; line-height: 1.45; }
+.pf-ev-headline { display: grid; gap: 6px; margin: 4px 0 14px; }
+.pf-ev-headline .pf-h1 { font-size: 1.75rem; letter-spacing: -.02em; overflow-wrap: anywhere; }
+.pf-ev-when-big { display: flex; align-items: center; gap: 8px; margin: 0; color: rgb(var(--pf-gray-700)); font-size: 0.9375rem; }
+.pf-ev-note { margin: 0 0 10px; padding: 10px 14px; border-radius: 14px; background: rgb(var(--pf-ok-soft)); color: rgb(var(--pf-ink)); font-size: 0.875rem; font-weight: 600; }
+.pf-ev-card { padding-bottom: 14px; }
+.pf-ev-facts { display: flex; flex-wrap: wrap; gap: 8px 22px; margin: 0; }
+.pf-ev-facts dt { color: rgb(var(--pf-gray-600)); font-size: 0.75rem; font-weight: 600; }
+.pf-ev-facts dd { margin: 0; font-weight: 650; }
+.pf-ev-route { display: flex; align-items: center; gap: 8px; margin: 12px 0 0; font-weight: 600; }
+.pf-ev-route a { color: rgb(var(--pf-accent-strong)); }
+.pf-ev-details { margin: 12px 0 0; white-space: pre-line; line-height: 1.5; overflow-wrap: anywhere; }
+.pf-ev-answers { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; }
+.pf-ev-answer { min-height: 44px; padding: 0 16px; border-radius: 22px; border: 1.5px solid rgb(var(--pf-gray-300)); background: rgb(var(--pf-surface)); color: rgb(var(--pf-ink)); font-weight: 650; cursor: pointer; }
+.pf-ev-answer:disabled { opacity: .45; cursor: not-allowed; }
+.pf-ev-answer[aria-pressed="true"] { border-color: rgb(var(--pf-accent)); background: rgb(var(--pf-accent)); color: rgb(var(--pf-accent-ink)); }
+.pf-ev-answer.is-non[aria-pressed="true"] { border-color: rgb(var(--pf-gray-600)); background: rgb(var(--pf-gray-600)); color: rgb(var(--pf-bg)); }
+.pf-ev-hint { display: block; margin: 8px 0 0; color: rgb(var(--pf-gray-600)); font-size: 0.8125rem; line-height: 1.4; font-weight: 400; }
+.pf-ev-group { margin: 14px 0 6px; color: rgb(var(--pf-gray-600)); font-size: 0.8125rem; font-weight: 650; }
+.pf-ev-people { display: grid; margin: 0; padding: 0; list-style: none; }
+.pf-ev-people > li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px; min-height: 48px; padding: 4px 0; border-bottom: 1px solid rgb(var(--pf-line)); }
+.pf-ev-person { font-weight: 600; overflow-wrap: anywhere; }
+.pf-ev-badge { margin-left: 4px; padding: 1px 7px; border-radius: 999px; background: rgb(var(--pf-accent-soft)); color: rgb(var(--pf-accent-strong)); font-size: 0.6875rem; font-weight: 700; }
+.pf-ev-person-actions { display: flex; flex-wrap: wrap; gap: 4px; }
+.pf-ev-inline { display: inline; margin: 0; }
+.pf-ev-linkrow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; }
+.pf-ev-foot { display: flex; flex-wrap: wrap; gap: 8px; margin: 30px 0 10px; padding-top: 16px; border-top: 1px solid rgb(var(--pf-line)); }
+.pf-ev-form { display: grid; gap: 14px; }
+.pf-ev-form label { display: grid; gap: 6px; font-size: 0.875rem; font-weight: 600; color: rgb(var(--pf-gray-700)); }
+.pf-ev-form textarea.pf-input { min-height: 110px; padding: 12px 16px; line-height: 1.45; }
+.pf-ev-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 14px; }
+.pf-ev-grid > [hidden] { display: none; }
+.pf-ev-kinds { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; border: 0; }
+.pf-ev-kinds legend { margin-bottom: 6px; font-size: 0.875rem; font-weight: 600; color: rgb(var(--pf-gray-700)); }
+.pf-ev-form .pf-ev-chip { display: inline-flex; }
+.pf-ev-chip input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.pf-ev-chip span { display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; border-radius: 22px; border: 1.5px solid rgb(var(--pf-gray-300)); color: rgb(var(--pf-ink)); font-weight: 650; cursor: pointer; }
+.pf-ev-chip input:checked + span { border-color: rgb(var(--pf-accent)); background: rgb(var(--pf-accent)); color: rgb(var(--pf-accent-ink)); }
+.pf-ev-chip input:focus-visible + span { outline: 2px solid rgb(var(--pf-accent)); outline-offset: 2px; }
+.pf-ev-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; margin-top: 6px; }
+.pf-ev-invitation { display: grid; gap: 8px; justify-items: start; }
+.pf-ev-invitation .pf-ev-answers { margin-top: 10px; }
+.pf-ev-strip { margin-top: 8px; }
+.pf-ev-strip-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.pf-ev-strip-head .pf-sec-h { margin-bottom: 6px; }
+.pf-ev-pending { color: rgb(var(--pf-danger)); }
+/* on the Coaching calendar: the event in its day's cell, and its line in the day chosen */
+.pf-cal-event { --c: var(--pf-tone-long); display: flex; gap: 4px; align-items: baseline; min-width: 0; padding: 3px 6px 4px; border-radius: 8px; border: 1.5px dashed rgb(var(--c)); background: color-mix(in srgb, rgb(var(--c)) 12%, rgb(var(--pf-surface))); font-size: 0.6875rem; line-height: 1.2; }
+.pf-cal-event b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 650; }
+.pf-cal-event.is-stage, .pf-cal-evline.is-stage { --c: var(--pf-tone-easy); }
+.pf-cal-event.is-course, .pf-cal-evline.is-course { --c: var(--pf-tone-race); }
+.pf-cal-event.is-maybe { opacity: .65; }
+.pf-cal-evline { --c: var(--pf-tone-long); display: flex; align-items: center; gap: 6px; margin: 8px 0; padding: 10px 12px; border-radius: 14px; border: 1.5px dashed rgb(var(--c)); color: rgb(var(--pf-ink)); text-decoration: none; font-size: 0.9375rem; }
+.pf-cal-evline .pf-chev { margin-left: auto; }
+
 /* ── Coaching › the plan adjusted by an AI: partials/coaching_adjustments.html (services/plan_ai) ─────────────
    One self-contained block: a card listing each adjustment — when (one line), before → after, why, the undo.
    The tones are the shared ones (theme.css): the « after » value in the accent, the undo a quiet outlined button. */
