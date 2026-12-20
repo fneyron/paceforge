@@ -517,6 +517,11 @@ async def delete_account(
     # CASCADE (checkpoints through routes; migration h8e9f0a1b2c3 gave the last ones theirs), the legacy tables'
     # rows are deleted by name first; tests/test_account_deletion checks that none is missing.
     await _delete_legacy_rows(db, user_id)
+    # Événements: an event hangs on its members, not on one account — the ones left with nobody go, the others
+    # keep an organiser (services/events.leave_all)
+    from app.services import events
+
+    await events.leave_all(db, user_id)
     await db.execute(delete(User).where(User.id == user_id))
     # committed before the redirect: get_db's own commit runs only once the response is sent, so a failed commit
     # would follow a « Ton compte a été supprimé. » already shown, and the next request could still find the account

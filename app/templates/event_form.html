@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{#- Coaching › Événements: make one, or edit it (its organisers only). The end day shows for a stage only. -#}
+{% from "partials/_icons.html" import icon %}
+
+{% block title %}{{ "Modifier l’événement" if event else "Nouvel événement" }} — PaceForge{% endblock title %}
+
+{% block content %}
+<div class="pf-coach pf-ev">
+    <a href="{{ base ~ '/' ~ event.id if event else base }}" class="pf-back">{{ icon("chev-l", "w-4 h-4") }}{{ event.title if event else "Événements" }}</a>
+    <div class="pf-head pf-coach-head"><h1 class="pf-h1">{{ "Modifier l’événement" if event else "Nouvel événement" }}</h1></div>
+    <form method="post" action="{{ base ~ '/' ~ event.id if event else base }}" class="pf-ev-form" id="ev-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf }}">
+        {% if error %}<p class="pf-coach-error" role="alert" id="ev-error">{{ error }}</p>{% endif %}
+        <fieldset class="pf-ev-kinds"><legend>Type</legend>
+            {% for key, label in kinds.items() %}<label class="pf-ev-chip"><input type="radio" name="kind" value="{{ key }}"{% if values.kind == key %} checked{% endif %}><span>{{ label }}</span></label>{% endfor %}
+        </fieldset>
+        <label>Nom<input class="pf-input" name="title" required minlength="2" maxlength="80" value="{{ values.title }}" placeholder="Ex. Sortie longue du samedi"></label>
+        <div class="pf-ev-grid">
+            <label>Jour<input class="pf-input" type="date" name="starts_on" required value="{{ values.starts_on }}"{% if not event %} min="{{ today.isoformat() }}"{% endif %}></label>
+            <label>Heure de départ · facultatif<input class="pf-input" type="time" name="start_time" value="{{ values.start_time }}"></label>
+            <label class="pf-ev-end"{% if values.kind != "stage" %} hidden{% endif %}>Dernier jour du stage<input class="pf-input" type="date" name="ends_on" value="{{ values.ends_on }}"></label>
+        </div>
+        <label>Lieu de rendez-vous · facultatif<input class="pf-input" name="place" maxlength="160" value="{{ values.place }}" placeholder="Ex. Parking du lac, Annecy"></label>
+        <div class="pf-ev-grid">
+            <label>Distance (km) · facultatif<input class="pf-input" name="distance_km" inputmode="decimal" maxlength="6" value="{{ values.distance_km }}"></label>
+            <label>Dénivelé (m D+) · facultatif<input class="pf-input" name="climb_m" inputmode="numeric" maxlength="6" value="{{ values.climb_m }}"></label>
+            <label>Allure, niveau · facultatif<input class="pf-input" name="pace" maxlength="60" value="{{ values.pace }}" placeholder="Ex. 5:30/km, tous niveaux"></label>
+            <label>Places · facultatif<input class="pf-input" name="capacity" inputmode="numeric" maxlength="3" value="{{ values.capacity }}" placeholder="Sans limite"></label>
+        </div>
+        {% if routes %}<label>Parcours de Courses · facultatif<select class="pf-input" name="route_id"><option value="">Aucun</option>{% for r in routes %}<option value="{{ r.id }}"{% if values.route_id == r.id|string %} selected{% endif %}>{{ r.name }} · {{ "%.1f"|format(r.total_distance_km)|replace(".", ",") }} km</option>{% endfor %}</select><small class="pf-ev-hint">Les membres voient son nom, sa distance et son dénivelé, pas ta trace ni ton plan.</small></label>{% endif %}
+        <label>Infos pratiques · facultatif<textarea class="pf-input" name="details" rows="4" maxlength="1000" placeholder="Programme, ravitaillement, covoiturage, ce qu’il faut emporter…">{{ values.details }}</textarea></label>
+        <div class="pf-ev-actions"><button type="submit" class="pf-btn pf-btn-primary" id="ev-save">{{ "Enregistrer" if event else "Créer l’événement" }}</button>
+            <a class="pf-link" href="{{ base ~ '/' ~ event.id if event else base }}">Annuler</a></div>
+    </form>
+</div>
+{% endblock content %}
+
+{% block scripts %}
+<script>
+// the end day for a stage only
+document.addEventListener("change", function (event) {
+    if (!event.target.matches || !event.target.matches('#ev-form [name="kind"]')) return;
+    var end = document.querySelector("#ev-form .pf-ev-end");
+    if (end) end.hidden = event.target.value !== "stage";
+});
+</script>
+{% endblock scripts %}

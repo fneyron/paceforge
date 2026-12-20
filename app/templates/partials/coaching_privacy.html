@@ -33,6 +33,13 @@
     <td data-label="Base légale">Consentement explicite, donné à part pour chaque personne, et seulement avec ton accord sur les données de santé. Tu l’arrêtes à tout moment en touchant le même interrupteur.</td>
     <td data-label="Durée">Jusqu’à ce que tu l’arrêtes, que tu retires l’accès de cette personne ou qu’elle arrête de suivre ton plan, le retrait de ton accord sur les données de santé, l’arrêt du coaching ou la suppression du compte</td>
 </tr>
+{#- Coaching › Événements (docs/evenements.md) -#}
+<tr>
+    <th scope="row">Coaching (bêta) · événements</th>
+    <td data-label="Données">Les événements que tu crées ou rejoins (sortie de groupe, stage, course)&nbsp;: nom, jour, heure, lieu de rendez-vous, distance, dénivelé, allure, infos pratiques, le nom et la distance d’une de tes courses si tu la choisis (jamais sa trace ni ton plan), ton rôle et ta réponse</td>
+    <td data-label="Base légale">Contrat. Partagé avec les membres de l’événement, et eux seuls&nbsp;: ils voient ton prénom, l’initiale de ton nom et ta réponse, jamais tes données de Santé, tes activités ni ton plan.</td>
+    <td data-label="Durée">Jusqu’à ce que tu quittes l’événement, que ses organisateurs le suppriment ou la suppression de ton compte (l’événement disparaît s’il ne reste personne)</td>
+</tr>
 {% if plan_ai_active is defined and plan_ai_active() %}
 <tr>
     <th scope="row">Coaching (bêta) · ajustement par une IA</th>

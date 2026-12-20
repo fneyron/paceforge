@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{#- Coaching › Événements (docs/evenements.md): the invitations not answered, the events ahead (the person's answer
+    on each), the last ones behind; « Créer » makes one. -#}
+{% from "partials/_icons.html" import icon %}
+
+{% block title %}Événements — PaceForge{% endblock title %}
+
+{% macro row(l) %}{% set e = l.event %}
+<li><a class="pf-ev-row{{ ' is-cancelled' if e.cancelled_at }}" href="{{ base }}/{{ e.id }}" id="ev-row-{{ e.id }}">
+    <span class="pf-ev-kind is-{{ e.kind }}">{{ kinds[e.kind] }}</span>
+    <b class="pf-ev-title">{{ e.title }}</b>
+    <span class="pf-ev-when">{{ l.when }}{% if e.place %} · {{ e.place }}{% endif %}</span>
+    <span class="pf-ev-state">{% if e.cancelled_at %}Annulé{% elif l.member.answer %}{{ answers[l.member.answer] }}{% else %}À répondre{% endif %}{% if l.coming %} · {{ l.coming }} {{ "personne vient" if l.coming == 1 else "personnes viennent" }}{% endif %}{% if l.member.role == "organisateur" %} · tu organises{% endif %}</span>
+    {{ icon("chev-r", "pf-chev") }}
+</a></li>
+{% endmacro %}
+
+{% block content %}
+<div class="pf-coach pf-ev">
+    <a href="/coaching" class="pf-back">{{ icon("chev-l", "w-4 h-4") }}Coaching</a>
+    <div class="pf-head pf-coach-head">
+        <h1 class="pf-h1">Événements</h1>
+        <a class="pf-btn pf-btn-primary pf-btn-sm" id="ev-new" href="{{ base }}/nouveau">{{ icon("plus", "w-4 h-4", "2.2") }}Créer</a>
+    </div>
+    <p class="pf-ev-lead">Sorties de groupe, stages, courses à plusieurs : crée l’événement, partage son lien, chacun répond.</p>
+    {% if lists.invitations %}
+    <section class="pf-ev-sec" aria-labelledby="ev-inv-h"><h2 class="pf-sec-h" id="ev-inv-h">Invitations</h2>
+        <ul class="pf-ev-list">{% for l in lists.invitations %}{{ row(l) }}{% endfor %}</ul></section>
+    {% endif %}
+    <section class="pf-ev-sec" aria-labelledby="ev-next-h"><h2 class="pf-sec-h" id="ev-next-h">À venir</h2>
+        {% if lists.ahead %}<ul class="pf-ev-list">{% for l in lists.ahead %}{{ row(l) }}{% endfor %}</ul>
+        {% else %}<p class="pf-ev-empty">Aucun événement à venir. Crée le premier, ou ouvre le lien qu’on t’a envoyé.</p>{% endif %}
+    </section>
+    {% if lists.past %}
+    <details class="pf-ev-sec pf-ev-past"><summary class="pf-sec-h">Passés</summary>
+        <ul class="pf-ev-list">{% for l in lists.past %}{{ row(l) }}{% endfor %}</ul></details>
+    {% endif %}
+</div>
+{% endblock content %}
