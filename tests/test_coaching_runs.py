@@ -261,7 +261,7 @@ async def test_the_owner_s_club_run_is_read_hard_on_the_page_and_said(client, pe
     card = _card(page)
     assert "pf-coach-runcard" not in page and 'id="debrief"' not in page
     assert "Le plan l’a comptée comme une séance dure." in card and "Mercredi devient une récup." in card
-    assert "Fait · 1h35</span>" in card, "the run is the day's hard session, at its own duration"
+    assert "Remplacée · 1h35 (prévu : footing)</span>" in card, "the run is the day's hard session, at its own duration, in place of the footing"
     # the ressenti on the done session, the correction as a labelled action, « Ce n’est pas cette séance »
     assert "C’était quoi" not in page and "Fait autrement" not in page and 'aria-label="Autres actions"' not in page
     assert f'action="/coaching/sessions/{tue.id}/ressenti"' in card and card.count("data-feel") == 5

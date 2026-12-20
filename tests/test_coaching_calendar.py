@@ -134,6 +134,24 @@ def test_a_long_plan_keeps_thirty_bars_the_current_week_among_them():
     assert not any(b["cls"] == "race" for b in road["bars"]) and {b["h"] for b in road["bars"]} == {100}
 
 
+def test_a_week_run_over_every_planned_week_is_the_tallest_bar():
+    """Planned against done: a week behind run over the plan's biggest week sets the scale (it rose above its pale
+    bar), and the strip still draws."""
+    from types import SimpleNamespace as NS
+
+    start = MONDAY - timedelta(weeks=2)
+    rows = [_row(start + timedelta(weeks=i, days=1)) for i in range(6)]
+    for r in rows:
+        r.minutes = 60
+    inputs = cp.Inputs((1,), 1, 180, start, cp.Goal(None, None, None), {}, intent=cp.PROGRESSER)
+    run = NS(id=99, day=start + timedelta(days=2), minutes=200)
+    state = NS(rows=rows, runs=[run], plan=NS(start_monday=start, adaptations={}), weeks=[],
+               goal=cp.Goal(None, None, None), inputs=inputs, clock=NS(today=TUE))
+    bars = screen.strip(state, {MONDAY})["bars"]
+    first = bars[0]
+    assert first["done"] == 100 and first["h"] < 100, "the week run over its plan rises above its pale bar"
+
+
 def test_a_moved_session_says_where_it_came_from_on_its_own_day():
     """The week says nothing of an automatic change (owner, 9 Dec 2026): the session's own ticket does."""
     from types import SimpleNamespace as NS

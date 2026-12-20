@@ -2120,6 +2120,10 @@ html.pf-coach-locked, html.pf-coach-locked body { overflow: hidden; }
 .pf-cal-bar.is-race { --p: var(--pf-coach-race); }
 /* the week open in the calendar outlined (a tap on a bar says which week it opened, owner 17 Dec 2026); the
    current week, when another is open, keeps a thin grey ring and its « cette semaine » under the strip */
+/* planned against done (owner, 20 Dec 2026): a week behind (and this one) shows its planned bar pale, the time run
+   solid inside it from the bottom, on the same scale (a week run over its plan rises above the pale bar) */
+.pf-cal-bar.is-ran i { background: color-mix(in srgb, rgb(var(--p)) 30%, rgb(var(--pf-surface))); }
+.pf-cal-bar b { position: absolute; left: 1.5px; right: 1.5px; bottom: 0; height: calc(var(--d) * 1%); border-radius: 3px 3px 1px 1px; background: rgb(var(--p)); pointer-events: none; }
 .pf-cal-bar.is-current i { box-shadow: 0 0 0 2px rgb(var(--pf-bg)), 0 0 0 3px rgb(var(--pf-gray-400)); }
 .pf-cal-bar.is-selected i { box-shadow: 0 0 0 2px rgb(var(--pf-bg)), 0 0 0 4px rgb(var(--pf-ink)); }
 /* the keyboard's ring hugs the bar (owner, 19 Dec 2026: a frame as tall as the strip stood over the bar after a click —
@@ -2230,6 +2234,11 @@ html[data-coach-vue="mois"] .pf-cal-page:not([data-vue]) :is(.pf-cal-week-view, 
 .pf-cal-item.is-missed .pf-cal-graph { display: none; }
 .pf-cal-item.is-missed .pf-cal-word, .pf-cal-item.is-missed .pf-cal-dur { text-decoration: line-through; text-decoration-thickness: 1.5px; font-weight: 600; }
 .pf-cal-targets { display: none; }
+/* planned against done (owner, 20 Dec 2026): a shortened session carries a gauge, the time run against the time
+   planned (the rest of it hatched); a session a run replaced, the « repeat » mark before its new name */
+.pf-cal-ratio { display: block; height: 4px; border-radius: 2px; background: repeating-linear-gradient(135deg, rgb(var(--pf-coach-on) / .55) 0 2px, transparent 2px 4px); box-shadow: inset 0 0 0 1px rgb(var(--pf-coach-on) / .55); overflow: hidden; }
+.pf-cal-ratio i { display: block; height: 100%; width: calc(var(--r, 100) * 1%); background: rgb(var(--pf-coach-on)); }
+.pf-cal-item.is-remplacee .pf-cal-word svg { margin-right: 3px; }
 
 /* the week: seven full-width rows on a phone */
 .pf-cal-week { display: grid; gap: 6px; }
@@ -2266,6 +2275,9 @@ html[data-pf-pointer] .pf-cal-weeklink:focus-visible { outline: none; }
     .pf-cal-month .pf-cal-item > * { display: none; }
     .pf-cal-month .pf-cal-item .pf-cal-line { display: flex; justify-content: center; padding: 1px 0; font-size: 0.6875rem; }
     .pf-cal-month .pf-cal-item .pf-cal-word { display: none; }
+    /* a shortened session's mark: a strip along its foot, solid for the share run, pale for the rest (its number
+       stays on the solid colour) */
+    .pf-cal-month .pf-cal-item.is-raccourcie { background: linear-gradient(90deg, transparent calc(var(--r, 100) * 1%), rgb(var(--pf-surface) / .75) 0) bottom / 100% 3px no-repeat, rgb(var(--cs)); }
     /* an unavailable day on a phone: its hatching alone, like the sessions' colours (the key under the grid, its
        accessible name and its detail say « Indispo », « à déplacer »); its words broke the square and pushed its
        session over the next day (owner, iPhone, 19 Dec 2026) */

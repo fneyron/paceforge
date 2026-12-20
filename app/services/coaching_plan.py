@@ -89,6 +89,12 @@ ADAPT_FACTOR = 0.8  # (H) a lighter week after the ressenti: −20 % (the princi
 SIGNAL_FROM = 4  # (H) « Dur » (4) or « Très dur » (5) on an easy session is a signal
 SIGNAL_DAYS = 7  # (H) two signals within 7 days
 MISSED_FROM = 2  # (H) two missed sessions in a week (no study)
+# planned against done (the owner asked to « voir ce qui était prévu vs ce qui a été fait »): a week run well under
+# what it planned is followed by a week built on what was run, +GROWTH, and so on each week until the plan is met
+# again, so that the return to the plan is never a jump. The load to follow is the one done, not the one prescribed
+# (Impellizzeri 2019; Bourdon 2017); the weekly rise is GROWTH's (Nielsen 2014; Damsted 2019)
+SHORT_SHARE = 0.8  # (H) « nettement en dessous »: under 80 % of the minutes planned that week (no study)
+REALISE = "realise"  # the adaptation's reason
 RESSENTI = ("Très facile", "Facile", "Bien", "Dur", "Très dur")  # 1 … 5
 START_CHOICES = (60, 120, 180, 240, 300)  # choix pratique: the 5 coarse starting volumes offered without a history
 BASE_RANGE = (60, 900)  # choix pratique: what a typed starting volume is held to
@@ -172,6 +178,7 @@ REASONS = {
     "manquees": "Semaine allégée : plusieurs séances manquées la semaine dernière.",
     "semaine_manquee": "Même volume que la semaine dernière, restée sans séance.",
     "reprise": "Reprise en douceur après deux semaines sans séance.",
+    REALISE: "Volume repris de ce que tu as couru la semaine dernière, +10 %.",
     FORM: "Semaine allégée : ta récupération est restée basse plusieurs matins.",
 }
 # the levels of intensity: by feel first (the talk test: Persinger 2004; Foster 2008), a heart-rate range when a
@@ -568,6 +575,7 @@ def week_targets(inp: Inputs, until: date) -> dict[date, dict]:
         elif reason == "semaine_manquee":
             shift += 1
         rel = k - anchor
+        planned, capped = None, False
         light = rel % LIGHT_EVERY == LIGHT_EVERY - 1 and not hold
         # loading weeks behind it (a lighter week: 75 % of the last loading week, which the next one builds on)
         steps = max(0, rel - rel // LIGHT_EVERY - shift - (1 if light else 0))
@@ -586,6 +594,7 @@ def week_targets(inp: Inputs, until: date) -> dict[date, dict]:
             volume, light = (sum(band) / 2 if band else 0), False
             if m > monday_of(rd):
                 volume = 0
+            planned = volume
         else:
             previous = out.get(m - timedelta(weeks=1))
             if reason == "semaine_manquee" and previous:
@@ -593,8 +602,14 @@ def week_targets(inp: Inputs, until: date) -> dict[date, dict]:
             if easy:
                 volume *= float(a.get("factor") or ADAPT_FACTOR)
             volume = max(volume, WEEK_FLOOR)
+            planned = volume
+            if a.get("cap"):  # a week built on what was run the week before (`under_done`)
+                volume = max(min(volume, float(a["cap"])), WEEK_FLOOR)
+                capped = volume < planned
+        if reason == REALISE and not capped:
+            reason = None
         out[m] = {"target": round5(volume), "light": light, "reason": reason if reason in REASONS else None,
-                  "easy": easy}
+                  "easy": easy, "planned": round5(planned), "capped": capped}
         k, m = k + 1, m + timedelta(weeks=1)
     return out
 
@@ -1009,13 +1024,33 @@ def week_missed(facts: list[Fact], week: date, done_minutes: float) -> bool:
     return bool(mine) and all(f.status == "missed" for f in mine) and done_minutes <= 0
 
 
+def under_done(week: date, done: dict[date, float], planned: dict[date, float], target: float | None,
+               capped_before: bool = False) -> int | None:
+    """The most the week of Monday `week` may hold when the week before was run well under what it planned
+    (SHORT_SHARE), or was itself built on what was run before it (`capped_before`, the climb back goes on): what was
+    run that week, +GROWTH. None when the plan's own volume for the week (`target`) is no more than that, or when
+    nothing was planned or run the week before (a whole week missed is `week_missed`'s)."""
+    before = week - timedelta(weeks=1)
+    did, meant = float(done.get(before, 0) or 0), float(planned.get(before, 0) or 0)
+    if meant <= 0 or did <= 0 or (did >= SHORT_SHARE * meant and not capped_before):
+        return None
+    cap = max(WEEK_FLOOR, round5(did * (1 + GROWTH)))
+    if target is not None and cap >= target:
+        return None
+    return cap
+
+
 def adaptation(facts: list[Fact], week: date, done: dict[date, float], fresh_base: int | None,
-               closed: bool = True) -> dict | None:
+               closed: bool = True, planned: dict[date, float] | None = None, target: float | None = None,
+               capped_before: bool = False) -> dict | None:
     """What the week of Monday `week` gets from the week before it: None (the planned progression goes on), a lighter
     week ({"reason": "ressenti" | "manquees", "factor": 0.8}), the same volume again after a whole week missed
     ({"reason": "semaine_manquee"}), or a restart from the base read again from the real activities after two
-    ({"reason": "reprise", "base": …}). `closed`: the week before is over (a week still running can only make the
-    next one lighter: its missed sessions are not all known yet). `done`: {Monday: minutes run that week}."""
+    ({"reason": "reprise", "base": …}); a week the week before was run well under its plan gets a cap, what was run
+    +GROWTH (`under_done`: {"reason": "realise", "cap": …}, or the cap beside a lighter week's cut). `closed`: the
+    week before is over (a week still running can only make the next one lighter: its missed sessions are not all
+    known yet). `done`: {Monday: minutes run that week}; `planned`: {Monday: minutes the sessions planned}; `target`:
+    the week's own volume before any cap; `capped_before`: the week before was itself held by a cap."""
     before = week - timedelta(weeks=1)
     if closed and week_missed(facts, before, done.get(before, 0)):
         earlier = before - timedelta(weeks=1)
@@ -1024,7 +1059,11 @@ def adaptation(facts: list[Fact], week: date, done: dict[date, float], fresh_bas
             return {"reason": "reprise", "base": base}
         return {"reason": "semaine_manquee"}
     reason = lighter_reason(facts, before)
-    return {"reason": reason, "factor": ADAPT_FACTOR} if reason else None
+    out = {"reason": reason, "factor": ADAPT_FACTOR} if reason else None
+    cap = under_done(week, done, planned, target, capped_before) if closed and planned is not None else None
+    if cap is not None:  # what was run the week before, +GROWTH: with a lighter week's cut, the smaller of the two
+        out = {**(out or {"reason": REALISE}), "cap": cap}
+    return out
 
 
 # ── the form: a low morning (docs/coaching.md › « La forme ») ───────────────
@@ -1083,6 +1122,10 @@ def with_form(adaptation: dict | None) -> dict:
     mine = {"reason": FORM, "factor": ADAPT_FACTOR}
     if adaptation is None:
         return mine
+    if adaptation.get("reason") == REALISE:  # the cap on what was run stays, the form's cut with it
+        return {**mine, "cap": adaptation["cap"]}
+    if adaptation.get("cap"):
+        mine["cap"] = adaptation["cap"]
     if adaptation.get("reason") in ("ressenti", "manquees"):
         return mine if ADAPT_FACTOR < float(adaptation.get("factor") or ADAPT_FACTOR) else adaptation
     return adaptation

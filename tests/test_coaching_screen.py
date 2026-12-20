@@ -162,9 +162,14 @@ async def test_a_done_session_says_planned_and_done_with_its_laps_and_five_label
     cell = _cell(page, "w", TUE)
     assert "is-done" in cell and 'class="pf-cal-graph is-done"' in cell and cell.count("<rect ") == 4, "its laps"
     assert "prévu 55′" in cell and ">40′<" in cell
+    # planned against done: shortened (73 % of it run), its gauge; the week's bar shows the time run inside the plan
+    assert "is-raccourcie" in cell and "--r: 73" in cell and 'class="pf-cal-ratio"' in cell
+    bar = page.split(f'id="coach-bar-{MONDAY}"')[0].rsplit("<a ", 1)[1]
+    assert "is-ran" in bar and "; --d: " in bar
+    assert "40 minutes faites, 3 heures 55 prévues" in page.split(f'id="coach-bar-{MONDAY}"')[1].split("</a>")[0]
     detail = _detail(page)
     assert detail.index(">Prévu</h4>") < detail.index(">Fait</h4>") < detail.index(">Ressenti</h4>")
-    assert "Fait · 40 min (prévu 55 min)" in detail and "15 min de moins que prévu." in detail
+    assert "Raccourcie · 40 min sur 55 min prévues (73\u00a0%)" in detail and "15 min de moins que prévu." in detail
     assert "<dt>Distance</dt>" in detail and "<dt>Allure moyenne</dt>" in detail and 'data-viz-key="intervalles"' in detail
     assert f'href="/activity/{tue.activity_id}"' in detail
     # the ressenti: five buttons, each with its word; #ressenti on it (no sentence saying what it is for: removed on
@@ -264,7 +269,7 @@ async def test_the_follower_reads_the_calendar_and_none_of_the_athletes_private_
     co.set_off(plan, THU, True, TUE)
     page = (await _as(client, people.coach).get(f"/coaching/athletes/{athlete.id}?jour={TUE}")).text
     main = page.split('id="coach-main"')[1].split('<nav aria-label="Navigation mobile"')[0]
-    assert "Fait · 40 min" in main and 'data-viz-key="intervalles"' in main, "what was done, its laps"
+    assert "Remplacée · 40 min" in main and 'data-viz-key="intervalles"' in main, "what was done (in place of the footing), its laps"
     for word in ("bpm", "Cardio", "Indispo", "indisponible", "Ton ressenti", "data-feel aria-pressed", "/activity/",
                  "Je ne suis pas disponible", "comptée comme", "Récupération", "/sante"):
         assert word not in main, word

@@ -717,6 +717,50 @@ def misfit(row, run) -> bool:
     return abs(float(run.minutes) - row.minutes) > FIT * row.minutes
 
 
+# what became of a session, planned against done (owner, 20 Dec 2026: « voir ce qui était prévu vs ce qui a été fait
+# dans le calendrier »): done, shortened (run under 1 - FIT of its planned time: the threshold of « Fait autrement »),
+# replaced (a run read as another session took its place: coaching_runs), or missed
+FAITE, RACCOURCIE, REMPLACEE, MANQUEE = "faite", "raccourcie", "remplacee", "manquee"
+OUTCOME_WORD = {FAITE: "faite", RACCOURCIE: "raccourcie", REMPLACEE: "remplacée", MANQUEE: "pas faite"}
+
+
+def planned_minutes(row) -> int:
+    """The minutes the session was planned with: a run's reading may have set the session to the run's own
+    duration (coaching_runs), the plan's are on the state it kept."""
+    answer = (row.structure or {}).get("answer")
+    was = answer.get("was") if isinstance(answer, dict) else None
+    if isinstance(was, dict) and was.get("minutes"):
+        return int(was["minutes"])
+    return int(row.minutes or 0)
+
+
+def outcome(row, did: float | None = None) -> str | None:
+    """What became of the session: FAITE, RACCOURCIE, REMPLACEE, MANQUEE; None while it is still to do (or
+    cancelled). `did`: the minutes run (the linked run's, else the ones ticked by hand)."""
+    if row.status == MISSED:
+        return MANQUEE
+    if row.status != DONE:
+        return None
+    answer = (row.structure or {}).get("answer")
+    was = answer.get("was") if isinstance(answer, dict) else None
+    if isinstance(was, dict) and was.get("kind") and was.get("kind") != row.kind:
+        return REMPLACEE
+    did = did if did is not None else (row.done_minutes or row.minutes)
+    meant = planned_minutes(row)
+    if row.kind != cp.RACE and meant and did < (1 - FIT) * meant:
+        return RACCOURCIE
+    return FAITE
+
+
+def replaced_title(row) -> str | None:
+    """The session a run took the place of: « Fractionné »; None when it was not replaced."""
+    answer = (row.structure or {}).get("answer")
+    was = answer.get("was") if isinstance(answer, dict) else None
+    if not isinstance(was, dict) or not was.get("kind") or was.get("kind") == row.kind:
+        return None
+    return cp.title(was["kind"], was.get("structure"))
+
+
 def hors_plan(runs: list, rows: list) -> list:
     """The runs no session holds."""
     linked = {r.activity_id for r in rows if r.activity_id is not None}
@@ -725,21 +769,36 @@ def hors_plan(runs: list, rows: list) -> list:
 
 # ── the adaptation, kept on the plan ────────────────────────────────────────
 
+def planned_by_week(rows: list) -> dict[date, float]:
+    """{Monday: minutes planned}: every session of the week not cancelled, the race left out (a session done keeps
+    the minutes it was planned with)."""
+    out: dict[date, float] = {}
+    for r in rows:
+        if r.status != CANCELLED and r.kind != cp.RACE:
+            out[cp.monday_of(r.day)] = out.get(cp.monday_of(r.day), 0) + planned_minutes(r)
+    return out
+
+
 def read_adaptations(plan: CoachingPlan, rows: list, done: dict[date, float], today: date,
-                     fresh_base: int | None, low: list[date] | None = None) -> bool:
+                     fresh_base: int | None, low: list[date] | None = None, targets: dict | None = None) -> bool:
     """This week's and next week's adaptation read again from the sessions (coaching_plan.adaptation) and kept on
     the plan with their reason; the weeks behind keep what they were given. Week 0 (the week the plan was made, or
     made again) is always as chosen. A restart keeps the base it was first given. `low`: the low mornings of an
     athlete who turned the form option on (three within five days lighten the next week: one reduction, the larger
-    of it and the ressenti's). True when something changed."""
+    of it and the ressenti's). `targets`: the plan's weeks as they stand (coaching_plan.week_targets): with them, a
+    week the last one was run well under its plan starts from what was run (coaching_plan.under_done). True when
+    something changed."""
     facts = [cp.Fact(r.day, r.kind, r.status, r.ressenti) for r in rows if r.status != CANCELLED]
+    planned = planned_by_week(rows) if targets is not None else None
     kept = dict(plan.adaptations or {})
     m0 = cp.monday_of(today)
     for week, closed in ((m0, True), (m0 + timedelta(weeks=1), False)):
         if week < plan.start_monday:
             continue  # a week before week 0 (the plan lost its race: this week stays as it was)
         key = week.isoformat()
-        new = cp.adaptation(facts, week, done, fresh_base, closed) if week > plan.start_monday else None
+        mine, before = (targets or {}).get(week) or {}, (targets or {}).get(week - timedelta(weeks=1)) or {}
+        new = cp.adaptation(facts, week, done, fresh_base, closed, planned=planned, target=mine.get("planned"),
+                            capped_before=bool(before.get("capped"))) if week > plan.start_monday else None
         if low and week > plan.start_monday and cp.form_week(low, week):
             new = cp.with_form(new)
         old = kept.get(key)
@@ -842,7 +901,8 @@ async def sync(db: AsyncSession, plan: CoachingPlan, user: User, now: datetime |
     low = await read_form(db, plan, user, c)  # nothing is read of Santé unless the athlete turned the option on
     if had_form and plan.form_on_at is None:  # the consent is no longer given: the form's marks were just cleared
         rows = await sessions_of(db, plan)
-    read_adaptations(plan, rows, done_by_week(runs, rows), c.today, fresh, low)
+    targets = cp.week_targets(inputs(plan, goal), cp.monday_of(c.today) + timedelta(weeks=1))
+    read_adaptations(plan, rows, done_by_week(runs, rows), c.today, fresh, low, targets)
     # a plan that just lost its race starts again next Monday: until then nothing of this week is rewritten
     since = max(c.today, plan.start_monday)
     inp = inputs(plan, goal, recent_runs(runs, rows, since))
