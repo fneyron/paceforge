@@ -396,7 +396,7 @@ def strip(state: co.State, shown: set[date], selected: date | None = None) -> di
     done = co.done_by_week(getattr(state, "runs", None) or [], state.rows)
     ran = {m: done.get(m, 0) for m in mondays if m <= m0 and m >= state.plan.start_monday}
     peak = max([planned.get(m, 0) for m in mondays] + list(ran.values()))
-    tallest = next(m for m in mondays if planned.get(m, 0) == peak)
+    tallest = next(m for m in mondays if max(planned.get(m, 0), ran.get(m, 0)) == peak)
     race_day = state.goal.race_day
     race_week = cp.monday_of(race_day) if race_day else None
     bars: list[dict] = []
