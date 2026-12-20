@@ -2131,8 +2131,10 @@ html.pf-coach-locked, html.pf-coach-locked body { overflow: hidden; }
 .pf-cal-bar:focus-visible { outline: none; }
 .pf-cal-bar:focus-visible i { outline: 2px solid rgb(var(--pf-accent)); outline-offset: 5px; }
 html[data-pf-pointer] .pf-cal-bar:focus-visible i { outline: none; }
-/* over a bar, its week said before the tap: « 21–27 décembre · Base · 1h00 » (kept inside the strip at its ends) */
-.pf-cal-tip { position: absolute; z-index: 5; bottom: calc(100% + 6px); left: 50%; transform: translateX(-50%); padding: 5px 9px; border-radius: 8px; background: rgb(var(--pf-ink)); color: rgb(var(--pf-bg)); font-size: 0.75rem; font-weight: 600; line-height: 1.2; white-space: nowrap; pointer-events: none; opacity: 0; visibility: hidden; }
+/* over a bar, its week said before the tap: « 21–27 décembre · Base · 1h00 » — kept inside the strip: the first third
+   of the bars opens it to the right, the last third to the left, the middle centred (owner, 20 Dec 2026, iPhone: a
+   plan of 28 weeks pushed hidden bubbles past the screen's edge and the whole page slid sideways) */
+.pf-cal-tip { position: absolute; z-index: 5; bottom: calc(100% + 6px); left: 50%; transform: translateX(-50%); width: max-content; max-width: min(15rem, calc(100vw - 48px)); padding: 5px 9px; border-radius: 8px; background: rgb(var(--pf-ink)); color: rgb(var(--pf-bg)); font-size: 0.75rem; font-weight: 600; line-height: 1.2; pointer-events: none; opacity: 0; visibility: hidden; }
 .pf-cal-tip.is-start { left: 0; transform: none; }
 .pf-cal-tip.is-end { left: auto; right: 0; transform: none; }
 @media (hover: hover) { .pf-cal-bar:hover .pf-cal-tip { opacity: 1; visibility: visible; } }
