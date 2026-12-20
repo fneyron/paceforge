@@ -6,7 +6,7 @@ quelqu'un, le mettre à jour, créer des séances et le modifier ? », then « l
 and the plan's settings for the coach).
 
 Revision ID: a2b3c4d5e6f7
-Revises: n8d2e3f4a5b6
+Revises: p1e2v3e4n5t6
 """
 from typing import Union
 
@@ -14,7 +14,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = 'a2b3c4d5e6f7'
-down_revision: Union[str, None] = 'n8d2e3f4a5b6'
+down_revision: Union[str, None] = 'p1e2v3e4n5t6'
 branch_labels = None
 depends_on = None
 
