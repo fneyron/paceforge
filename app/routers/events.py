@@ -154,7 +154,7 @@ async def save(event_id: int, request: Request, user: User = Depends(events_user
 async def _page(request: Request, db: AsyncSession, user: User, event: Event, member: EventMember,
                 error: str | None = None, note: str | None = None) -> Response:
     rows = await ev.members(db, event.id)
-    groups = {key: [] for key in ("oui", "peutetre", None, "non")}
+    groups: dict[str | None, list[dict]] = {key: [] for key in ("oui", "peutetre", None, "non")}
     for m, u in rows:
         groups.setdefault(m.answer, []).append({"m": m, "name": ev.person(u), "me": u.id == user.id})
     organiser = member.role == ev.ORGANISER
