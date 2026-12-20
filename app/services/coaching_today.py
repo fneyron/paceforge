@@ -20,6 +20,8 @@ from app.services.viz import hm
 AHEAD_DAYS = 7  # a rest day names the next session within a week
 WEEKDAYS = ("lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche")
 SHOWN = ("planned", "done")
+TODAY_SHOWN = ("planned", "done", "missed")  # today's session marked « Pas faite » stays named, not a rest day
+RANK = {"planned": 0, "done": 1, "missed": 2}
 
 
 @dataclass(frozen=True)
@@ -27,6 +29,7 @@ class Today:
     day: str            # ISO date of the session named
     rest: bool          # nothing planned today: `name` is the next session's
     done: bool          # today's session is marked done
+    missed: bool        # today's session is marked « Pas faite »
     name: str           # « Footing 45 min »
     when: str           # « aujourd'hui », « demain », « jeudi »
     text: str           # the whole line: « Aujourd'hui : Footing 45 min »
@@ -55,20 +58,22 @@ async def today_session(db: AsyncSession, user_id: int, today: date) -> Today | 
     rows = (await db.scalars(
         select(CoachingSession)
         .where(CoachingSession.plan_id == plan, CoachingSession.day >= today,
-               CoachingSession.day <= today + timedelta(days=AHEAD_DAYS), CoachingSession.status.in_(SHOWN))
+               CoachingSession.day <= today + timedelta(days=AHEAD_DAYS),
+               CoachingSession.status.in_(TODAY_SHOWN))
         .order_by(CoachingSession.day, CoachingSession.id))).all()
     todays = [r for r in rows if r.day == today]
     if todays:
-        row = next((r for r in todays if r.status == "planned"), todays[0])
+        row = min(todays, key=lambda r: RANK[r.status])  # the one still to do, else the done one, else the missed one
         name = _name(row)
-        done = row.status == "done"
-        return Today(day=today.isoformat(), rest=False, done=done, name=name, when="aujourd'hui",
-                     text=f"Aujourd'hui : {name}", href=f"/coaching?d={today.isoformat()}")
+        done, missed = row.status == "done", row.status == "missed"
+        return Today(day=today.isoformat(), rest=False, done=done, missed=missed, name=name, when="aujourd'hui",
+                     text=f"Aujourd'hui : {name}" + (" · pas faite" if missed else ""),
+                     href=f"/coaching?d={today.isoformat()}")
     nxt = next((r for r in rows if r.day > today and r.status == "planned"), None)
     if nxt is None:
         return None
     name, when = _name(nxt), _when(nxt.day, today)
-    return Today(day=nxt.day.isoformat(), rest=True, done=False, name=name, when=when,
+    return Today(day=nxt.day.isoformat(), rest=True, done=False, missed=False, name=name, when=when,
                  text=f"Repos aujourd'hui · {when} : {name}", href=f"/coaching?d={nxt.day.isoformat()}")
 
 

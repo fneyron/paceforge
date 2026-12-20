@@ -104,3 +104,25 @@ async def test_the_widget_reads_the_rings_and_the_day(client, people, db_session
     assert len(w["dials"]) == 3, w
     assert all(0 <= d["fill"] <= 1 and d["value"] for d in w["dials"])
     assert w["today"].startswith(("Aujourd'hui : ", "Repos aujourd'hui"))
+
+
+async def test_a_missed_session_is_not_a_rest_day(client, people, db_session, clock):
+    athlete = people.athlete
+    await _plan(client, db_session, athlete)
+    plan_id = (await _rows(db_session, athlete))[0].plan_id
+    for r in await _rows(db_session, athlete):
+        if r.day == clock.day:
+            r.status = "cancelled"
+    db_session.add(CoachingSession(plan_id=plan_id, user_id=athlete.id, day=clock.day, kind="footing",
+                                   minutes=45, status="missed"))
+    await db_session.flush()
+    t = await ct.today_session(db_session, athlete.id, clock.day)
+    assert t.text == "Aujourd'hui : Footing 45 min · pas faite" and t.missed and not t.rest and not t.done
+
+
+async def test_no_line_without_coaching(client, people, db_session, clock, monkeypatch):
+    athlete = people.athlete
+    await _plan(client, db_session, athlete)
+    monkeypatch.setattr("app.routers.sante.coaching_for", lambda user: False)
+    page = (await _as(client, athlete).get("/sante")).text
+    assert "data-today-line" not in page, "Coaching closed to this account: no link to a 404"
