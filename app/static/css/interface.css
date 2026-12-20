@@ -2737,7 +2737,14 @@ html[data-pf-pointer] .pf-cal-weeklink:focus-visible { outline: none; }
 .pf-ev-form { display: grid; gap: 14px; }
 .pf-ev-form label { display: grid; gap: 6px; font-size: 0.875rem; font-weight: 600; color: rgb(var(--pf-gray-700)); }
 .pf-ev-form textarea.pf-input { min-height: 110px; padding: 12px 16px; line-height: 1.45; }
-.pf-ev-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 14px; }
+.pf-ev-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; align-items: end; }
+@media (min-width: 700px) { .pf-ev-grid { grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); } }
+.pf-ev-grid > label { min-width: 0; }
+.pf-ev-form .pf-input { min-width: 0; max-width: 100%; box-sizing: border-box; }
+/* iOS draws date and time fields at their own width, past their column: held to it */
+.pf-ev-form input[type="date"], .pf-ev-form input[type="time"] { -webkit-appearance: none; appearance: none; display: block; width: 100%; text-align: left; }
+.pf-ev-form input[type="date"]::-webkit-date-and-time-value, .pf-ev-form input[type="time"]::-webkit-date-and-time-value { text-align: left; }
+.pf-ev-formnote { margin: -4px 0 0; }
 .pf-ev-grid > [hidden] { display: none; }
 .pf-ev-kinds { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; border: 0; }
 .pf-ev-kinds legend { margin-bottom: 6px; font-size: 0.875rem; font-weight: 600; color: rgb(var(--pf-gray-700)); }
