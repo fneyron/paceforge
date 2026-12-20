@@ -102,6 +102,7 @@
       "expo-background-task",
       "./plugins/without-background-fetch",
       "./plugins/with-launch-screen",
+      "./plugins/with-release-signing",
       "expo-web-browser",
       [
         "expo-calendar",
