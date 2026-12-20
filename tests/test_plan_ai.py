@@ -376,9 +376,10 @@ async def test_no_strava_value_ever_reaches_the_dossier(client, db_session, athl
     athlete.plan_ai_consent_at = NOW
     took_over = _run(athlete, same_today - timedelta(days=2), 61, 2, hr=158.3, km=9.8765, strava=True)
     took_over.coros_activity_id = 4444
-    db_session.add_all([_run(athlete, same_today - timedelta(days=1), 73, 1, hr=177.7, km=12.3456, strava=True),
-                        took_over, _run(athlete, same_today - timedelta(days=4), 52, 3, hr=141.0, km=8.0)])
+    strava_run = _run(athlete, same_today - timedelta(days=1), 73, 1, hr=177.7, km=12.3456, strava=True)
+    db_session.add_all([strava_run, took_over, _run(athlete, same_today - timedelta(days=4), 52, 3, hr=141.0, km=8.0)])
     await db_session.flush()
+    done_ids = {"strava": strava_run.id}
     plan = (await db_session.execute(select(CoachingPlan).where(CoachingPlan.user_id == athlete.id))).scalar_one()
     state = await co.sync(db_session, plan, athlete)
     _frame, _slots, d = await plan_ai.dossier(db_session, state, athlete)
@@ -388,6 +389,19 @@ async def test_no_strava_value_ever_reaches_the_dossier(client, db_session, athl
     done = [x for day in d["last_28_days"] for x in day["done"]]
     assert [(x["minutes"], x["km"]) for x in done] == [(52, 8.0)]
     assert d["references"]["paces_s_per_km"] is None, "a Strava run in the critical speed's window"
+    # a fixed session the habit set after a Strava run read hard is the run's: not said
+    plan.fixed = {"day": 2, "minutes": 50, "name": cp.FIXED_NAME}
+    await db_session.flush()
+    _frame, _slots, d = await plan_ai.dossier(db_session, await co.sync(db_session, plan, athlete), athlete)
+    assert d["athlete"]["fixed_session"] == {"weekday": 2, "minutes": 50}, "typed by the athlete: said"
+    db_session.add(CoachingSession(plan_id=plan.id, user_id=athlete.id, day=same_today - timedelta(days=1),
+                                   kind=cp.QUALITY, minutes=73, structure={"answer": {"run": done_ids["strava"],
+                                   "recur": {"day": 2, "minutes": 50, "state": "yes"}}}, status=co.DONE,
+                                   origin="athlete", manual=False, pinned=True, seq=0, updated_at=NOW))
+    await db_session.flush()
+    state = await co.sync(db_session, plan, athlete)
+    _frame, _slots, d = await plan_ai.dossier(db_session, state, athlete)
+    assert d["athlete"]["fixed_session"] is None
 
 
 def test_a_session_only_garmin_saw_is_neither_done_nor_missed():
