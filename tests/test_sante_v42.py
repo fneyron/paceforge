@@ -573,7 +573,7 @@ async def test_the_method_folds_and_their_sources(as_user, db_session, test_user
     r = await as_user.get("/sante/sources")
     assert r.status_code == 200
     page = r.text.split('id="main-content"', 1)[1]
-    assert '<a href="/sante" class="pf-back">‹ Santé</a>' in page and '<h1 class="pf-sante-h1">Sources</h1>' in page
+    assert '<a href="/sante" class="pf-back">' in page and 'Santé</a>' in page and '<h1 class="pf-sante-h1">Sources</h1>' in page
     assert re.findall(r'<h2 id="h-(\w+)" class="pf-sec-h">([^<]+)</h2>', page) == [("recuperation", "Récupération"),
                                                                                    ("sommeil", "Sommeil")]
     assert re.findall(r'<h3 class="pf-method-h">([^<]+)</h3>', page) == ["Recommandations officielles", "Études scientifiques"] * 2

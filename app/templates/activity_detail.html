@@ -10,14 +10,14 @@
     <!-- Back + Header -->
     <div>
         {#- the list it was opened from (activity.py _back); with JS, back in the history (below) -#}
-        <a href="{{ back.href if back is defined else '/activities' }}" data-back class="pf-back inline-flex items-center gap-1 text-sm text-gray-400 hover:text-gray-600 transition-colors mb-3">
+        <a href="{{ back.href if back is defined else '/activities' }}" data-back class="pf-back">
             <svg width="16" height="16" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2" aria-hidden="true">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/>
             </svg>
             <span data-back-label>{{ back.label if back is defined else 'Activités' }}</span>
         </a>
-        <h1 class="text-lg font-semibold tracking-tight">{{ activity.name }}</h1>
-        <p class="text-sm text-gray-400 mt-0.5">{{ activity.start_date.strftime('%d/%m/%Y') }}</p>
+        <h1 class="pf-h1 pf-h1-sub">{{ activity.name }}</h1>
+        <p class="text-sm text-gray-500 mt-1">{{ activity.start_date.strftime('%d/%m/%Y') }}</p>
         {% if coros_source %}{% import "partials/coros_source.html" as coros_src %}{{ coros_src.line(coros_source.model, "mt-1") }}{% endif %}
         {% import "partials/data_source.html" as data_src %}{{ data_src.line(garmin_source, "mt-1") }}
     </div>

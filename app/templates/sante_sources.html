@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "partials/_icons.html" import icon %}
 
 {% block title %}Sources — PaceForge{% endblock title %}
 
@@ -7,7 +8,7 @@
     and « Sommeil », each the official texts first (consensus, position stands, guidelines), then the studies; each a
     link (a DOI, else the text's own address) -#}
 <div class="pf-health pf-sante4 pf-sources">
-    <a href="/sante" class="pf-back">‹ Santé</a>
+    <a href="/sante" class="pf-back">{{ icon("chev-l", "w-4 h-4") }}Santé</a>
     <h1 class="pf-sante-h1">Sources</h1>
     <p class="pf-sante-note">Ces travaux éclairent les indicateurs et leurs limites. Ils ne valident pas les pondérations ni le score propre à PaceForge.</p>
     {% for title, anchor, groups in sections %}

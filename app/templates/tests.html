@@ -1,10 +1,11 @@
 {% extends "base.html" %}
+{% from "partials/_icons.html" import icon %}
 {% block title %}Mes tests — PaceForge{% endblock %}
 {#- Mes tests (routers/tests_hub): the lactate threshold tests and the muscle tests, each card its latest result and
     the way to its own page; opened from Coaching's options (owner, 19 Dec 2026) -#}
 {% block content %}
 <div class="pf-health pf-sante4 pf-lactate pf-tests">
-    <a class="pf-back" href="/coaching">‹ Coaching</a>
+    <a class="pf-back" href="/coaching">{{ icon("chev-l", "w-4 h-4") }}Coaching</a>
     <h1 class="pf-sante-h1">Mes tests</h1>
     <p class="pf-sante-note">Refais-les dans les mêmes conditions pour suivre tes progrès.</p>
 
