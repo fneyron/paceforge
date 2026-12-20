@@ -8,6 +8,9 @@ test('internal detail pages keep the right native tab; external URLs cannot chan
   assert.equal(tabForUrl('https://paceforge.fr/activity/42'), 'activities');
   assert.equal(tabForUrl('https://paceforge.fr/simulator/route/42'), 'courses');
   assert.equal(tabForUrl('https://paceforge.fr/sante?s=7j'), 'health');
+  assert.equal(tabForUrl('https://paceforge.fr/sante/lactate'), 'coaching');
+  assert.equal(tabForUrl('https://paceforge.fr/sante/muscles/3'), 'coaching');
+  assert.equal(tabForUrl('https://paceforge.fr/sante/sources'), 'health');
   assert.equal(tabForUrl('https://paceforge.fr/settings#coros'), 'devices');
   assert.equal(tabForUrl('https://paceforge.fr.evil.test/sante'), null);
   assert.equal(tabForUrl('https://paceforge.fr/auth/login'), null);

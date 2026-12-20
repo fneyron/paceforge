@@ -1,8 +1,9 @@
 {% extends "base.html" %}
+{% from "partials/_icons.html" import icon %}
 {% block title %}Comprendre mes indicateurs — PaceForge{% endblock %}
 {% block content %}
 <div class="pf-health pf-sante4 pf-health-guide">
-    <a class="pf-back" href="/sante">‹ Santé</a>
+    <a class="pf-back" href="/sante">{{ icon("chev-l", "w-4 h-4") }}Santé</a>
     <h1 class="pf-sante-h1">Comprendre mes indicateurs</h1>
     <section><h2 class="pf-h2">Sommeil</h2><p>Le total inclut la nuit et les siestes associées. Les 8 h sont un repère de comparaison, pas une mesure de ton besoin personnel. L’écart cumulé est calculé sur les nuits reçues des 7 derniers jours ; une nuit manquante ne compte jamais comme zéro sommeil.</p></section>
     <section><h2 class="pf-h2">Signaux nocturnes</h2><p>L’indice, de 0 à 100 %, résume les mesures reçues pendant tes nuits et leurs écarts à tes habitudes. Ce pourcentage ne mesure pas une récupération physiologique et ne donne pas la permission de reprendre l’entraînement.</p><p>La VFC et la FC de nuit se lisent par rapport aux 60 jours précédents, sans les sept derniers jours. Une FC durablement plus élevée reste signalée même si la VFC semble habituelle. Une respiration plus rapide ou une nuit courte apportent aussi du contexte.</p><p>La tendance demande des nuits récentes et une référence suffisante. « Indice partiel » signale des données absentes ; « Référence provisoire », un historique encore court. Une tendance cardiaque ne contribue que si la mesure existe pour la nuit du bilan. Sans nouvelle nuit exploitable, aucun nouvel indice n’est créé.</p><p>La date indique la nuit décrite, même si la synchronisation vient de se terminer. Les seuils de cet indice estimé restent à valider sur des résultats indépendants.</p></section>

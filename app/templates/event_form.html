@@ -7,7 +7,7 @@
 {% block content %}
 <div class="pf-coach pf-ev">
     <a href="{{ base ~ '/' ~ event.id if event else base }}" class="pf-back">{{ icon("chev-l", "w-4 h-4") }}{{ event.title if event else "Événements" }}</a>
-    <div class="pf-head pf-coach-head"><h1 class="pf-h1">{{ "Modifier l’événement" if event else "Nouvel événement" }}</h1></div>
+    <div class="pf-head pf-coach-head"><h1 class="pf-h1 pf-h1-sub">{{ "Modifier l’événement" if event else "Nouvel événement" }}</h1></div>
     <form method="post" action="{{ base ~ '/' ~ event.id if event else base }}" class="pf-ev-form" id="ev-form">
         <input type="hidden" name="csrf_token" value="{{ csrf }}">
         {% if error %}<p class="pf-coach-error" role="alert" id="ev-error">{{ error }}</p>{% endif %}
