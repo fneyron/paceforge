@@ -30,6 +30,10 @@
     {#- the follower: the way to « Santé de <Prénom> » when the athlete shows it to them (owner, 8 Dec 2026); else
         nothing at all — no line saying it is not shared, no button that asks (the athlete's choice, on their side) -#}
     {% if scope.coach and scope.health %}<a class="pf-coach-health" id="coach-health-link" href="{{ scope.base }}/sante">{{ icon("heart", "w-5 h-5", "1.9") }}<span>Santé de {{ scope.athlete.firstname or "la personne" }}</span>{{ icon("chev-r", "pf-chev") }}</a>{% endif %}
+    {#- the follower the athlete lets change the plan: its answers (goal, days, volume, peak weeks; owner, 20 Dec
+        2026); one who may only look reads it in one line, and no button of the calendar changes anything -#}
+    {% if scope.coach and scope.edit %}<a class="pf-coach-health" id="coach-settings-link" href="{{ scope.base }}/reglages">{{ icon("sliders", "w-5 h-5", "1.9") }}<span>Modifier le plan de {{ athlete_name }}</span>{{ icon("chev-r", "pf-chev") }}</a>
+    {% elif scope.readonly %}<p class="pf-cal-text" id="coach-readonly">{{ athlete_name }} te montre son plan : tu le vois, sans le modifier.</p>{% endif %}
 
     {% include "partials/coaching_main.html" %}
 
