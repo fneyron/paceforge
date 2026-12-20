@@ -501,6 +501,17 @@ async def _nights(db: AsyncSession, user_id: int, today: date, lo: date, session
     return nights
 
 
+def without_taper(prep: dict | None, coaching: dict | None) -> dict | None:
+    """The race page's preparation when a Coaching plan prepares the race (`coaching["planned"]`): no taper chart
+    (the plan's weeks are the taper, one tap away), the title without « Affûtage »; None when nothing else is left."""
+    if not prep or not (coaching and coaching.get("planned")):
+        return prep
+    out = dict(prep, taper=None, title="Jour J" if prep.get("k") == 0 else f"Avant la course · {j_label(prep['k'])}")
+    if not any(out.get(key) for key in ("nights", "food", "hot", "bank", "eve")):
+        return None
+    return out
+
+
 async def prep_context(db: AsyncSession, user, route, now: datetime | None = None) -> dict | None:
     """What partials/race_prep.html draws for this race, or None (no date,
     outside J-42 → J0, or any failure: the race page never blanks for it)."""

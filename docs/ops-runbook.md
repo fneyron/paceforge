@@ -98,6 +98,10 @@ drill*) ; à la main, contre un PostgreSQL local dont le schéma a été constru
 
 ## Alertes
 
+- **E-mail** (le premier filet, sans service tiers) : `ALERT_EMAIL` dans Coolify (en production :
+  contact@paceforge.fr, depuis le 20 déc. 2026). Chaque erreur de l’app et des workers (niveau ERROR) part par le
+  SMTP de l’app, une fois par heure au plus par type d’erreur, 24 par jour au plus et par processus ; le mail
+  compte celles retenues entre deux. Secrets et adresses e-mail masqués (`app/error_alerts.py`).
 - **Sentry** (les erreurs de l’app et des workers) : créer un projet, copier son DSN dans la variable
   `SENTRY_DSN` de Coolify, redéployer. Sans DSN rien n’est chargé. Pas de traces de performance ni de données
   personnelles : ni corps de requête, ni variables locales, ni chaîne de requête, ni cookies

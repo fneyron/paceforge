@@ -56,6 +56,17 @@ export const EntityTypes={EVENT:'event',REMINDER:'reminder'};
 export const AttendeeStatus={DECLINED:'declined',ACCEPTED:'accepted'};
 export const getCalendars=async()=>[{id:'home',title:'Domicile'},{id:'feed',title:'PaceForge · Coaching'}];
 export const listEvents=async(calendars:any[])=>w.phoneEvents.filter((e:any)=>calendars.some(c=>c.id===e.calendarId)).map((e:any)=>({...e,getAttendees:async()=>e.attendees||[]}));
+// expo-notifications (the Coaching reminders, src/reminders-native.ts): what was scheduled, in w.reminders
+export const SchedulableTriggerInputTypes={DATE:'date'};
+export const setNotificationHandler=()=>{};
+export const getPermissionsAsync=async()=>({granted:true,canAskAgain:true,status:'granted'});
+export const requestPermissionsAsync=getPermissionsAsync;
+export const getAllScheduledNotificationsAsync=async()=>(w.reminders||[]).map((r:any)=>({identifier:r.identifier}));
+export const cancelScheduledNotificationAsync=async(id:string)=>{w.reminders=(w.reminders||[]).filter((r:any)=>r.identifier!==id);};
+export const scheduleNotificationAsync=async(r:any)=>{w.reminders=[...(w.reminders||[]),r];return r.identifier;};
+export const getLastNotificationResponseAsync=async()=>null;
+export const clearLastNotificationResponseAsync=async()=>{};
+export const addNotificationResponseReceivedListener=(f:any)=>{w.tapReminder=(data:any)=>f({notification:{request:{content:{data}}}});return{remove(){}};};
 export const SafeAreaProvider=({children}:any)=><View style={{flex:1}}>{children}</View>;
 export const SafeAreaView=({children,style}:any)=><View style={[style,{flex:1}]}>{children}</View>;
 export const StatusBar=()=>null;

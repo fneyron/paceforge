@@ -34,6 +34,32 @@
     window.pfToast = pfToast;
     window.pfConfirm = pfConfirm;
 
+    // The iPhone app's local reminders (owner, 2026-12-20): the week's sessions handed to the native app, which
+    // schedules « Séance du jour » in the morning and « C'était comment ? » in the evening (mobile/src/reminders.ts).
+    // Inside the app only, on an athlete's page, at most every 20 min; nothing about health is read or sent.
+    (function () {
+        if (!window.ReactNativeWebView || !/^\/(sante|coaching|activities|simulator|settings)(\/|$)/.test(location.pathname)) return;
+        var KEY = "pf-reminders-at";
+        function send(force) {
+            var now = Date.now();
+            try { if (!force && now - Number(localStorage.getItem(KEY) || 0) < 20 * 60 * 1000) return; } catch (_) {}
+            fetch("/coaching/rappels", { credentials: "same-origin", headers: { Accept: "application/json" } })
+                .then(function (r) { return r.ok ? r.json() : null; })
+                .then(function (body) {
+                    if (!body || body.v !== 1 || !Array.isArray(body.sessions)) return;
+                    try { localStorage.setItem(KEY, String(now)); } catch (_) {}
+                    window.ReactNativeWebView.postMessage(JSON.stringify({ type: "coaching-reminders", v: 1, sessions: body.sessions }));
+                })
+                .catch(function () {});
+        }
+        send(false);
+        // a change in Coaching (a ressenti given, a session moved, done or lightened): the reminders follow at once
+        document.addEventListener("htmx:afterRequest", function (e) {
+            var cfg = e.detail && e.detail.requestConfig;
+            if (cfg && String(cfg.verb).toLowerCase() !== "get" && /^\/coaching/.test(String(cfg.path))) send(true);
+        });
+    })();
+
     // The last way in was a pointer (a tap, a click), not Tab: data-pf-pointer on <html>, for the few fields whose
     // focus ring a tap must not draw (a text field matches :focus-visible on a tap too: the objective's big hours
     // and minutes, interface.css). Only Tab clears it: typing in the field keeps it.

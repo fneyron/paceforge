@@ -463,6 +463,25 @@
       });
     },
 
+    // Forme de coureur: the critical speed's pace, a point a week; faster is higher (the axis inverted)
+    pace: function (d, t) {
+      function mmss(v) { v = Math.round(v); return Math.floor(v / 60) + ":" + String(v % 60).padStart(2, "0"); }
+      var vals = d.pace.filter(function (v) { return v != null; });
+      var lo = Math.floor((Math.min.apply(null, vals) - 5) / 10) * 10, hi = Math.ceil((Math.max.apply(null, vals) + 5) / 10) * 10;
+      return Object.assign(base(t), {
+        grid: { left: 40, right: 10, top: 12, bottom: 24 },
+        xAxis: { type: "category", data: d.labels, boundaryGap: false, axisTick: { show: false },
+                 axisLine: { lineStyle: { color: t.line } },
+                 axisLabel: { ...axisText(t), interval: function (j) { return j % 5 === 0 || j === d.labels.length - 1; } } },
+        yAxis: { type: "value", inverse: true, min: lo, max: hi, splitNumber: 3,
+                 axisLabel: { ...axisText(t), formatter: mmss }, splitLine: { lineStyle: { color: t.line } } },
+        tooltip: Object.assign(base(t).tooltip, { trigger: "axis", formatter: function (ps) { return d.titles[ps[0].dataIndex]; } }),
+        series: [{ type: "line", data: d.pace, connectNulls: true, smooth: 0.3, symbol: "circle", symbolSize: 6,
+                   lineStyle: { color: t.accent, width: 2.5 }, itemStyle: { color: t.accent },
+                   areaStyle: { color: t.c("--pf-accent", 0.08), origin: "end" } }]
+      });
+    },
+
     // Calendrier: 12 weeks, a square a day, its shade its minutes
     calendar: function (d, t) {
       var steps = d.steps, shades = [t.soft, t.c("--pf-accent", 0.25), t.c("--pf-accent", 0.5), t.c("--pf-accent", 0.75), t.accent];

@@ -2414,6 +2414,25 @@ html[data-pf-pointer] .pf-cal-weeklink:focus-visible { outline: none; }
 .pf-verdict.is-warn b { color: rgb(var(--pf-state-warn-text)); }
 .pf-verdict.is-danger { background: rgb(var(--pf-state-alert) / .10); }
 .pf-verdict.is-danger b { color: rgb(var(--pf-state-alert)); }
+/* Santé: today's planned session, one tap to Coaching (owner, 2026-12-20) */
+.pf-today-line { display: flex; align-items: center; gap: 8px; margin: 12px 0 0; padding: 12px 14px; min-height: 44px;
+    border-radius: 12px; background: rgb(var(--pf-accent) / .10); color: rgb(var(--pf-accent-strong));
+    font-size: .9375rem; font-weight: 600; line-height: 1.35; text-decoration: none; }
+.pf-today-line > span:first-child { flex: 1; }
+.pf-today-line .pf-today-check { font-weight: 700; }
+.pf-today-line:hover { background: rgb(var(--pf-accent) / .16); }
+.dark .pf-today-line { color: rgb(var(--pf-accent)); }
+/* Santé › Forme de coureur (owner, 2026-12-20) */
+.pf-runner-head { display: flex; align-items: baseline; gap: 6px; margin: 4px 0 8px; }
+.pf-runner-head b { font-size: 1.75rem; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.pf-runner-head span { color: rgb(var(--pf-gray-600)); font-size: .875rem; }
+.pf-runner-head small { margin-left: auto; font-size: .8125rem; font-weight: 600; color: rgb(var(--pf-gray-600)); }
+.pf-runner-head small.is-up { color: rgb(var(--pf-state-ok)); }
+.pf-runner-head small.is-down { color: rgb(var(--pf-state-warn-text)); }
+.pf-runner-times { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 10px 0 0; padding: 0; list-style: none; }
+.pf-runner-times li { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border-radius: 10px; background: rgb(var(--pf-soft)); }
+.pf-runner-times small { font-size: .75rem; color: rgb(var(--pf-gray-600)); }
+.pf-runner-times b { font-size: 1rem; font-weight: 700; font-variant-numeric: tabular-nums; }
 .pf-tonight-times { margin: 0; font-size: .875rem; font-variant-numeric: tabular-nums; }
 .pf-tonight-times b { font-weight: 600; }
 .pf-night-head { margin-top: 16px; }

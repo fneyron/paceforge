@@ -1101,12 +1101,15 @@ async def route_detail_page(
     ctx = await _build_route_context(route, db, user.id)
     ctx["user"] = user
     ctx["compare_activity_id"] = compare
-    from app.services.race_prep import prep_context
+    from app.services.race_prep import prep_context, without_taper
 
     ctx["prep"] = await prep_context(db, user, route)  # « Préparation » (#prep): taper, nights, race week
     from app.services import coaching
 
     ctx["coaching"] = await coaching.race_entry(db, user, route)  # its plan in Coaching, or the way to make one
+    # a plan in Coaching prepares this race: its weeks are the taper, so the page's own taper chart goes and the line
+    # to the plan stands in its place (owner, 2026-12-20: « remplacer le bloc Affûtage par un lien vers le plan »)
+    ctx["prep"] = without_taper(ctx["prep"], ctx["coaching"])
     if compare:  # arrived from an activity: the debrief is the main action
         ctx["debrief_mode"] = "primary"
         ctx["show_debrief"] = True

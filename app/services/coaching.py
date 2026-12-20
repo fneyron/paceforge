@@ -213,7 +213,7 @@ async def race_entry(db: AsyncSession, user: User, route) -> dict | None:
         if plan is not None and plan.route_id == route.id:
             weeks = max(1, (cp.monday_of(rd) - plan.start_monday).days // 7 + 1)
             week = min(weeks, max(1, (cp.monday_of(today) - plan.start_monday).days // 7 + 1))
-            return {"href": "/coaching", "label": f"Plan de coaching · semaine {week} sur {weeks}"}
+            return {"href": "/coaching", "label": f"Plan de coaching · semaine {week} sur {weeks}", "planned": True}
         return {"href": f"/coaching?refaire=1&course={route.id}", "label": "Préparer cette course avec Coaching"}
     except Exception:
         logger.exception("Coaching: the race page's line failed for route %s", getattr(route, "id", None))
