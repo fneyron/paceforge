@@ -13,6 +13,9 @@
       "config": {
         "usesNonExemptEncryption": false
       },
+      "entitlements": {
+        "com.apple.security.application-groups": ["group.Fr.paceforge.mobile"]
+      },
       "infoPlist": {
         "CFBundleDevelopmentRegion": "fr",
         "CFBundleLocalizations": ["fr"],
@@ -103,6 +106,7 @@
       "./plugins/without-background-fetch",
       "./plugins/with-launch-screen",
       "./plugins/without-push-entitlement",
+      "@bacons/apple-targets",
       "expo-web-browser",
       [
         "expo-calendar",

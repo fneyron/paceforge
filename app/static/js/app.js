@@ -48,7 +48,7 @@
                 .then(function (body) {
                     if (!body || body.v !== 1 || !Array.isArray(body.sessions)) return;
                     try { localStorage.setItem(KEY, String(now)); } catch (_) {}
-                    window.ReactNativeWebView.postMessage(JSON.stringify({ type: "coaching-reminders", v: 1, sessions: body.sessions }));
+                    window.ReactNativeWebView.postMessage(JSON.stringify({ type: "coaching-reminders", v: 1, sessions: body.sessions, widget: body.widget || null }));
                 })
                 .catch(function () {});
         }

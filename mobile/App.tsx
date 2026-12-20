@@ -24,6 +24,8 @@ import { busyIntervals, phoneCalendarShellScript, PhoneRequest, phoneRequest, ph
 import { calendarAccess, openPhoneSettings, readPhoneEvents } from './src/phone-calendar-native';
 import { openedUrl, readSessions } from './src/reminders';
 import { launchUrl, onTap, scheduleReminders } from './src/reminders-native';
+import { readWidget } from './src/widget';
+import { clearWidget, writeWidget } from './src/widget-native';
 
 const random = () => Array.from(Crypto.getRandomBytes(32), b => b.toString(16).padStart(2, '0')).join('');
 
@@ -227,6 +229,7 @@ function Companion() {
     if (link === 'paceforge://privacy') openSettings('/mobile/privacy');
     if (link === 'paceforge://devices') openTab('devices');
     if (link === 'paceforge://health') openHealth();
+    if (link === 'paceforge://coaching') openTab('coaching');
   });
 
   function finish() { lock.current = false; pending.current = null; setBusy(false); if (watchdog.current) clearTimeout(watchdog.current); }
@@ -321,6 +324,8 @@ function Companion() {
     if (logoutSeen.current) return;
     logoutSeen.current = true;
     cancelAccountWork(true); offline.forget(); setBlock('logout'); void blockBackgroundSync('logout').catch(() => {});
+    // the reminders and the widget belong to the account that left
+    void scheduleReminders([]).catch(() => {}); try { clearWidget(); } catch { /* no widget in this build */ }
   }
   function cancelAccountWork(release = false) {
     accountEpoch.current++;
@@ -520,6 +525,8 @@ function Companion() {
         if (data?.type === 'coaching-reminders') {
           const sessions = readSessions(data);
           if (sessions) void scheduleReminders(sessions).catch(() => {});
+          const widget = readWidget(data);
+          if (widget) { try { writeWidget(widget); } catch { /* an older build without the widget */ } }
           return;
         }
         const phone = phoneRequest(event.nativeEvent.url, data);

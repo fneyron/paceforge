@@ -75,7 +75,7 @@ async def test_the_race_page_drops_its_taper_for_the_plan(client, people, db_ses
 async def test_the_phone_reads_the_weeks_sessions(client, people, db_session, clock):
     athlete = people.athlete
     body = (await _as(client, athlete).get("/coaching/rappels")).json()
-    assert body == {"v": 1, "sessions": []}, "no plan: nothing to remind of"
+    assert body["v"] == 1 and body["sessions"] == [], "no plan: nothing to remind of"
     await _plan(client, db_session, athlete)
     body = (await client.get("/coaching/rappels")).json()
     days = [s["day"] for s in body["sessions"]]
@@ -84,3 +84,23 @@ async def test_the_phone_reads_the_weeks_sessions(client, people, db_session, cl
     first = body["sessions"][0]
     assert first["href"] == f"/coaching?d={first['day']}" and set(first) == {"day", "name", "href", "done", "felt"}
     assert first["done"] is False and first["felt"] is False
+
+
+async def test_the_widget_reads_the_rings_and_the_day(client, people, db_session, clock):
+    from datetime import datetime, timezone
+
+    from app.services.health_consent import HEALTH_CONSENT_VERSION
+    athlete = people.athlete
+    w = (await _as(client, athlete).get("/coaching/rappels")).json()["widget"]
+    assert w["dials"] == [] and w["today"] == "", "no consent, no plan: nothing"
+    athlete.health_consent_at = datetime.now(timezone.utc)
+    athlete.health_consent_version = HEALTH_CONSENT_VERSION
+    for i in range(20):
+        db_session.add(HealthMetric(user_id=athlete.id, date=clock.day - timedelta(days=i), metric="hr_night",
+                                    value=50, source="COROS", details={}))
+    await db_session.flush()
+    await _plan(client, db_session, athlete)
+    w = (await client.get("/coaching/rappels")).json()["widget"]
+    assert len(w["dials"]) == 3, w
+    assert all(0 <= d["fill"] <= 1 and d["value"] for d in w["dials"])
+    assert w["today"].startswith(("Aujourd'hui : ", "Repos aujourd'hui"))

@@ -3,6 +3,7 @@
   "version": "1.1.0",
   "main": "index.ts",
   "dependencies": {
+    "@bacons/apple-targets": "^5.0.0",
     "@kingstinct/react-native-healthkit": "^16.2.0",
     "expo": "~57.0.27",
     "expo-background-task": "~57.0.21",
