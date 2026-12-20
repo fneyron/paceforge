@@ -311,6 +311,9 @@ def create_app() -> FastAPI:
     from app.services import plan_ai  # noqa: F401  (the plan's AI subscribes to new activities: a no-op while off)
 
     app.include_router(coaching.router)
+    from app.routers import events  # Coaching › Événements (docs/evenements.md)
+
+    app.include_router(events.router)
 
     # Browsers ask for /favicon.ico at the root, whatever the page links to
     @app.get("/favicon.ico", include_in_schema=False)

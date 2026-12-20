@@ -239,6 +239,11 @@ async def _view(db: AsyncSession, scope: Scope, state: co.State, *, d: date | No
                     names=await _names(db, scope), laps=await _laps(db, ids),
                     base=scope.base, ai=ai, adjustments=adjustments, readonly=scope.readonly)
     page["garmin"] = await _garmin(db, scope, state, ids, d, w, m)
+    # the events the athlete comes to (Coaching › Événements): on their days, around the day shown (a month on
+    # either side covers the month drawn and its week rows)
+    from app.services import events as ev
+
+    page["events"] = await ev.for_calendar(db, scope.athlete.id, day - timedelta(days=45), day + timedelta(days=45))
     return page
 
 
@@ -649,7 +654,16 @@ async def _page(request: Request, db: AsyncSession, scope: Scope, d: str | None,
         "agenda_error": tool_error if tool == "agenda" else None, "agenda_note": tool_note,
         "fixed_error": tool_error if tool == "fixed" else None,
         "coros": await _coros(db, scope, state),
+        "events": None if scope.coach else await _events(db, scope.viewer, state.clock.today),
         "tools": None if scope.coach else await _tools(db, scope, state.plan, runs=state.runs, state=state)})
+
+
+async def _events(db: AsyncSession, user: User, today: date) -> dict:
+    """« Événements » under the calendar (Coaching › Événements): the next ones the athlete comes to, and the
+    invitations not answered yet."""
+    from app.services import events as ev
+
+    return {"next": await ev.next_ones(db, user.id, today), "pending": await ev.pending(db, user.id, today)}
 
 
 @router.get("/coaching", response_class=HTMLResponse)
