@@ -856,6 +856,11 @@ function Companion() {
   }
   const webVisible = (tab !== 'devices' || showWeb) && offline.view === null;
   const onSettings = pagePath === '/settings';  // Réglages' own page: no way « back » to it
+  // The account check before Réglages' page (/settings): a loader, never the app's own list, which would show
+  // for an instant with other icons before the site's page replaced it (owner, 2026-12-20). The list stays for
+  // what the check may end on: a message, an account to confirm, a failure, or « Détails › » (listWanted).
+  const openingSettings = tab === 'devices' && !showWeb && detail === null && busy && offline.view === null &&
+    pending.current?.kind === 'connections' && !pending.current.action && !listWanted.current && !needsReconnect && !afterRefresh.current;
   const concealBridge = bridgeDocument && pending.current?.kind !== 'pair';
   const concealLoading = pageLoading && pending.current === null;
   const checkingConnectionsInline = pending.current?.kind === 'connections' && !!pending.current.pageUrl;
@@ -884,7 +889,8 @@ function Companion() {
     <View style={styles.content}>
     {offline.view !== null && <OfflinePlansScreen plans={offline.library.plans} selected={offline.view} select={offline.setView}
       notice={offline.notice} remove={offline.remove} close={() => { offline.setView(null); setTab('courses'); loadScreen(tabLocations.current.courses || ORIGIN + '/simulator'); }} />}
-    {tab === 'devices' && !showWeb && offline.view === null && <DevicesScreen detail={detail} select={selectDetail} pair={pair} last={last} report={report}
+    {openingSettings && <View style={styles.returning} accessibilityLabel="Chargement des réglages"><ActivityIndicator color={night ? '#a6a6ad' : '#0b5f6e'} /></View>}
+    {tab === 'devices' && !showWeb && offline.view === null && !openingSettings && <DevicesScreen detail={detail} select={selectDetail} pair={pair} last={last} report={report}
       busy={busy} ready={ready} status={status} error={error || (detail === 'health' ? '' : visibleIssue)} connections={connections} needsReconnect={needsReconnect}
       connectHealth={connectHealth} sync={() => sync(false, false, false, true)} disconnect={disconnect}
       connect={connectProvider} act={refreshConnections} settings={openSettings} openConsent={openConsent} />}
