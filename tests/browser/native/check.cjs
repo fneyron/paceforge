@@ -89,8 +89,10 @@ const bundle=fs.readFileSync(process.env.NATIVE_PREVIEW_BUNDLE||'/tmp/paceforge-
   assert.equal(await notice.count(),1);await notice.click();
   await partial.waitForFunction(()=>window.connectionNonce);
   await partial.evaluate(()=>reply({type:'connections',name:'Athlete',providers:{coros:'attention',garmin:'disconnected',strava:'disconnected'}}));
-  assert.match(await partial.getByRole('alert').innerText(),/COROS indisponible/,'failure detail must remain available');
-  await partial.getByRole('button',{name:/Apple Santé.*Gérer/}).click();
+  // Réglages is the site's page (owner, 2026-12-20: one look, no list of the app's own); the notice stays over it
+  await partial.waitForFunction(()=>new URL(actual).pathname==='/settings');
+  assert.equal(await partial.getByRole('button',{name:/COROS indisponible/}).count(),1,'failure detail must remain available');
+  await partial.evaluate(()=>followLink('https://paceforge.fr/mobile/devices'));
   assert.match(await partial.locator('body').innerText(),/Lecture du sommeil interrompue/,'phone receipt must retain the separate cause');
   await partial.getByRole('tab',{name:'Santé',exact:true}).click();
   await partial.waitForFunction(()=>actual.includes('/sante'));
@@ -367,7 +369,8 @@ const bundle=fs.readFileSync(process.env.NATIVE_PREVIEW_BUNDLE||'/tmp/paceforge-
   await changedAccount.getByRole('button',{name:'Réglages et connexions',exact:true}).click();
   await changedAccount.waitForFunction(()=>window.connectionNonce);
   await changedAccount.evaluate(()=>{window.accountId=2;return reply({type:'connections',user_id:2,name:'Second athlete',providers:{coros:'disconnected',garmin:'disconnected',strava:'disconnected'}});});
-  await changedAccount.waitForFunction(()=>new URL(actual).pathname==='/sante');
+  // the old account's page is replaced: Réglages, the site's page, of the account now signed in
+  await changedAccount.waitForFunction(()=>new URL(actual).pathname==='/settings');
   await changedAccount.getByRole('tab',{name:'Activités',exact:true}).click();
   await changedAccount.waitForFunction(()=>new URL(actual).pathname==='/activities');
   assert.equal(await changedAccount.evaluate(()=>collects),0,'account status check must not collect health');
