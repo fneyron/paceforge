@@ -247,3 +247,9 @@ async def test_an_account_deleted_leaves_its_events_an_organiser_or_takes_them_w
     await db_session.flush()
     assert await db_session.get(Event, solo_id) is None and await db_session.get(Event, shared_id) is not None
     assert (await ev.member_of(db_session, shared_id, ami.id)).role == ev.ORGANISER
+
+
+def test_the_invitation_token_is_masked_in_the_logs():
+    from app.log_redaction import redact
+    line = '1.2.3.4 - "GET /coaching/evenements/invitation/ld3B8jrhBvPUWb4a1NBJ8UtA HTTP/1.1" 200'
+    assert "ld3B8" not in redact(line) and "/coaching/evenements/invitation/*** HTTP" in redact(line)

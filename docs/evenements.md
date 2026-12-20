@@ -29,7 +29,7 @@ faire ».
 `/coaching/evenements/invitation/<jeton>` : 18 octets aléatoires, gardés chiffrés (l’organisateur relit le lien) et
 par leur SHA-256 (ce qu’une requête cherche). Déconnecté, la page ne dit que le type, le nom et le jour, et propose
 de se connecter ou de créer un compte : le jeton attend dans un cookie de ce chemin (24 h), et la connexion ramène à
-l’invitation (`auth.AFTER_LOGIN["evenement"]`). Les ouvertures sont limitées par adresse (`event_link`), les
+l’invitation (`auth.AFTER_LOGIN["evenement"]`). Le jeton est masqué dans les journaux (`log_redaction.EVENT_TOKEN`). Les ouvertures sont limitées par adresse (`event_link`), les
 créations et invitations par compte (`event_write`).
 
 ## Ce que les membres voient les uns des autres
