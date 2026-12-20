@@ -98,6 +98,15 @@ async def connect(provider: str, request: Request, next: str | None = None, user
     return RedirectResponse(spec.authorize_url(state, challenge), status_code=302)
 
 
+@router.api_route("/connect/withings/callback", methods=["HEAD", "POST"], include_in_schema=False)
+async def withings_callback_check():
+    """Withings' dashboard checks the callback URL when the application is registered (a HEAD or a POST, before any
+    credential exists, so before the connector is on): an empty 200, nothing read, nothing done."""
+    from fastapi.responses import Response
+
+    return Response(status_code=200)
+
+
 @router.get("/connect/{provider}/callback")
 async def callback(provider: str, request: Request, code: str | None = None, state: str | None = None,
                    error: str | None = None, user: User = Depends(get_current_user),
