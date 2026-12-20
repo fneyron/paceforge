@@ -393,13 +393,15 @@ const bundle=fs.readFileSync(process.env.NATIVE_PREVIEW_BUNDLE||'/tmp/paceforge-
   await screens.getByText('Synchronisation lancée.',{exact:true}).waitFor();
   await screens.getByRole('button',{name:'‹ Réglages',exact:true}).click();
   await screens.waitForFunction(()=>window.connectionNonce&&scripts.at(-1).includes('connections-unavailable')&&!scripts.at(-1).includes('action='));
+  // the check ran inline over /settings, already the document: the reply's own load of /settings is waited for,
+  // else the link below could reach the app before the reply (no state yet, another check instead of the sheet)
+  const beforeReply=await screens.evaluate(()=>navigations.length);
   await screens.evaluate(p=>reply({type:'connections',name:'Athlete',providers:p}),linked);
-  await screens.waitForFunction(()=>new URL(actual).pathname==='/settings');
+  await screens.waitForFunction(n=>navigations.length>n&&new URL(actual).pathname==='/settings',beforeReply);
   // a row's « Connecter » of a connection not linked: its screen and its sign-in sheet at once
   await screens.evaluate(()=>followLink('https://paceforge.fr/auth/strava'));
   await screens.getByRole('heading',{name:'Strava',exact:true}).waitFor();
-  await screens.waitForFunction(()=>scripts.at(-1).includes('provider=strava&action=link'),null,{timeout:5000}).catch(async e=>{
-    console.log('DEBUG', JSON.stringify(await screens.evaluate(()=>({last:scripts.slice(-3).map(x=>x.slice(0,300)),actual,unlisted:window.unlisted,text:document.body.innerText.slice(0,800)})),null,1)); throw e;});
+  await screens.waitForFunction(()=>scripts.at(-1).includes('provider=strava&action=link'));
   await screens.evaluate(p=>reply({type:'connections',name:'Athlete',providers:p,link:'https://paceforge.fr/mobile/oauth/strava#ticket'}),linked);
   await screens.waitForFunction(()=>(window.authSessions||[]).length===1);
   assert.equal(await screens.evaluate(()=>authSessions[0]),'https://paceforge.fr/mobile/oauth/strava#ticket','the sheet opens PaceForge’s ticket page');
