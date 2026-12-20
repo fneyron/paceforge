@@ -115,6 +115,8 @@ class CoachingSession(Base):
                                                     nullable=True)
     done_minutes: Mapped[int | None] = mapped_column(Integer, nullable=True)
     ressenti: Mapped[int | None] = mapped_column(Integer, nullable=True)  # 1 très facile … 5 très dur
+    # the push « C'était comment ? » was sent for this session (services/push_ressenti): never twice
+    ressenti_asked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     note: Mapped[str | None] = mapped_column(String(280), nullable=True)
     coach_comment: Mapped[str | None] = mapped_column(String(280), nullable=True)
     pinned: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="false")

@@ -22,8 +22,8 @@ import { useOfflinePlans } from './src/useOfflinePlans';
 import { OfflinePlansScreen } from './src/OfflinePlansScreen';
 import { busyIntervals, phoneCalendarShellScript, PhoneRequest, phoneRequest, phoneSendScript } from './src/phone-calendar';
 import { calendarAccess, openPhoneSettings, readPhoneEvents } from './src/phone-calendar-native';
-import { openedUrl, readSessions } from './src/reminders';
-import { launchUrl, onTap, scheduleReminders } from './src/reminders-native';
+import { openedUrl, pushScript, readSessions } from './src/reminders';
+import { launchUrl, onTap, pushToken, scheduleReminders } from './src/reminders-native';
 import { readWidget } from './src/widget';
 import { clearWidget, writeWidget } from './src/widget-native';
 
@@ -524,7 +524,14 @@ function Companion() {
         if (data?.type === 'appearance' && typeof data.dark === 'boolean') { webAppearance.current = true; setDark(data.dark); return; }
         if (data?.type === 'coaching-reminders') {
           const sessions = readSessions(data);
-          if (sessions) void scheduleReminders(sessions).catch(() => {});
+          if (sessions) {
+            // with a push token, « C'était comment ? » comes from the server right after the run, not at 20h30
+            void (sessions.length ? pushToken() : Promise.resolve(null)).then(token => {
+              const script = pushScript(token, Platform.OS);
+              if (script) web.current?.injectJavaScript(script);
+              return scheduleReminders(sessions, new Date(), !!script);
+            }).catch(() => {});
+          }
           const widget = readWidget(data);
           if (widget) { try { writeWidget(widget); } catch { /* an older build without the widget */ } }
           return;

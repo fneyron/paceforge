@@ -114,6 +114,8 @@ celery_app.conf.beat_schedule.update(official_beat_schedule())
 
 # Coaching (beta, docs/coaching.md): its daily round, scheduled unless COACHING_BETA_USERS switches Coaching off
 celery_app.conf.include = [*celery_app.conf.include, "app.tasks.coaching"]
+# « C'était comment ? » by push after a run (services/push_ressenti): subscribes to new activities on import
+celery_app.conf.include = [*celery_app.conf.include, "app.tasks.push"]
 celery_app.conf.beat_schedule.update(coaching_beat_schedule())
 
 # Coaching › the plan adjusted by an AI (services/plan_ai): one athlete's call, queued after a debounce by the plan's

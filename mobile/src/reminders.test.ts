@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { openedUrl, plan, readSessions, Session } from './reminders';
+import { openedUrl, plan, pushScript, readSessions, Session } from './reminders';
 
 process.env.TZ = process.env.TZ || 'Europe/Paris';
 const s = (day: string, more: Partial<Session> = {}): Session =>
@@ -38,4 +38,18 @@ test('a tapped reminder opens PaceForge Coaching only', () => {
   assert.equal(openedUrl({ url: 'https://paceforge.fr/settings' }), null);
   assert.equal(openedUrl({ url: 'https://evil.test/coaching' }), null);
   assert.equal(openedUrl(null), null);
+});
+
+test('with a push token, no fixed evening question', () => {
+  const now = new Date(2026, 11, 20, 6, 0);
+  const s = [{ day: '2026-12-20', name: 'Footing 45 min', href: '/coaching?d=2026-12-20', done: false, felt: false }];
+  assert.equal(plan(s, now).filter(r => r.id.endsWith('-soir')).length, 1);
+  assert.deepEqual(plan(s, now, true).map(r => r.id), ['pf-coaching-2026-12-20-matin']);
+});
+
+test('the push token handed to the page, only a valid one', () => {
+  assert.equal(pushScript('ExponentPushToken[abcdefghij123]', 'ios'),
+    'window.paceforgePush && window.paceforgePush("ExponentPushToken[abcdefghij123]", "ios"); true;');
+  assert.equal(pushScript('ExponentPushToken[x"]);alert(1)//]', 'ios'), null);
+  assert.equal(pushScript(null, 'ios'), null);
 });

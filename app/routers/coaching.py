@@ -17,6 +17,7 @@ from urllib.parse import quote, urlsplit
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
+from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.templating import Jinja2Templates
 
@@ -664,6 +665,25 @@ async def _events(db: AsyncSession, user: User, today: date) -> dict:
     from app.services import events as ev
 
     return {"next": await ev.next_ones(db, user.id, today), "pending": await ev.pending(db, user.id, today)}
+
+
+class PushIn(BaseModel):
+    token: str
+    platform: str
+
+
+@router.post("/coaching/push", include_in_schema=False)
+async def coaching_push(body: PushIn, user: User = Depends(coaching_user), db: AsyncSession = Depends(get_db)):
+    """The app's push token for this account (services/push_ressenti): « C'était comment ? » as soon as a run is
+    detected. Sent by the app's page script (static/js/app.js), which keeps it in the `pf_push` cookie so that a
+    sign-out on that phone forgets it."""
+    from app.services import push_ressenti
+
+    if not push_ressenti.valid(body.token) or body.platform not in push_ressenti.PLATFORMS:
+        raise HTTPException(422)
+    await push_ressenti.register(db, user.id, body.token, body.platform)
+    await db.commit()
+    return {"ok": True}
 
 
 @router.get("/coaching/rappels", include_in_schema=False)

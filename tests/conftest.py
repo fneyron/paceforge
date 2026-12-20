@@ -394,3 +394,13 @@ def _webhook_events_forgotten():
 
     strava_state._seen.clear()
     strava_state._events_down_until = float("inf")
+
+
+@pytest.fixture(autouse=True)
+def push_queued(monkeypatch):
+    """« C'était comment ? » by push (services/push_ressenti): a queued task is recorded, never sent to a broker."""
+    from app.services import push_ressenti
+
+    queued: list[int] = []
+    monkeypatch.setattr(push_ressenti, "enqueue", lambda user_id: queued.append(user_id))
+    return queued
