@@ -218,12 +218,32 @@
     });
     return best;
   }
+  // a shown bubble stays inside the screen, whatever the plan's length and the screen's width (owner, iPhone,
+  // 20 Dec 2026: the page slid sideways)
+  function fit(bar) {
+    var tip = bar && bar.querySelector('.pf-cal-tip');
+    if (!tip) return;
+    tip.style.removeProperty('--pf-tip-shift');
+    var r = tip.getBoundingClientRect();
+    if (!r.width) return;
+    var lo = 8, hi = document.documentElement.clientWidth - 8;
+    var dx = r.left < lo ? lo - r.left : (r.right > hi ? hi - r.right : 0);
+    if (dx) tip.style.setProperty('--pf-tip-shift', Math.round(dx) + 'px');
+  }
   function show(bar) {
     if (held && held.bar === bar) return;
     if (held && held.bar) held.bar.classList.remove('is-touched');
     held.bar = bar;
-    if (bar) bar.classList.add('is-touched');
+    if (bar) { bar.classList.add('is-touched'); fit(bar); }
   }
+  root.addEventListener('mouseover', function (event) {
+    var bar = event.target.closest && event.target.closest('.pf-cal-bar');
+    if (bar) fit(bar);
+  });
+  root.addEventListener('focusin', function (event) {
+    var bar = event.target.closest && event.target.closest('.pf-cal-bar');
+    if (bar) fit(bar);
+  });
   root.addEventListener('pointerdown', function (event) {
     if (event.pointerType === 'mouse' || !event.isPrimary) return;
     var strip = event.target.closest && event.target.closest('.pf-cal-strip');

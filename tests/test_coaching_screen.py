@@ -119,6 +119,12 @@ async def test_the_page_is_the_plan_at_a_glance_and_a_calendar(client, people, d
     assert rows and [m for cls, m in rows if "is-selected" in cls] == ([other] if other in in_month else [])
     assert re.search(rf'id="coach-bar-{other}"[^>]*>\s*<i></i>'
                      r'<span class="pf-cal-tip[^"]*" aria-hidden="true">\d+[^<]* · [^<]+</span>', tapped)
+    # the bubbles stay on the screen (owner, 20 Dec 2026, iPhone, a plan of 28 weeks): the first third of the bars
+    # opens to the right, the last third to the left, the middle centred
+    tips = re.findall(r'<span class="pf-cal-tip([^"]*)" aria-hidden="true">', tapped)
+    n = len(tips)
+    assert n >= 3 and tips == [" is-start" if i * 3 < n else (" is-end" if (n - 1 - i) * 3 < n else "")
+                                for i in range(n)]
     month = re.search(r'name="m" value="([\d-]+)"', tapped).group(1)
     assert re.search(rf'hx-get="/coaching/calendar\?w={rows[-1][1]}&(amp;)?m={month}', tapped)
     assert plan.index('id="coach-road"') < plan.index('class="pf-cal-nowline"') < plan.index('class="pf-cal-legend"')
