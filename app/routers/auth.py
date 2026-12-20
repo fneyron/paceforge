@@ -84,9 +84,10 @@ def agenda_accounts_active() -> list[str]:
 templates.env.globals["agenda_accounts_active"] = agenda_accounts_active
 HOME = "/sante"  # Santé is the main dashboard
 # Where a sign-in may lead instead of Santé: a connection page asked for before the login, or the race plans (the
-# method page's « Créer mon plan », carried through sign-up and the email check in the session). Nothing else.
+# method page's « Créer mon plan », carried through sign-up and the email check in the session) or an event's
+# invitation (« evenement »: its link waits in a cookie, routers/events). Nothing else.
 AFTER_LOGIN = {"coros": "/connections/coros", "garmin": "/connections/garmin", "strava": "/connections/strava",
-               "simulator": "/simulator"}
+               "simulator": "/simulator", "evenement": "/coaching/evenements/invitation"}
 _AFTER_LOGIN_KEY = "after_login"
 
 

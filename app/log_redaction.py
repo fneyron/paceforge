@@ -3,7 +3,7 @@
 uvicorn's access log writes every request's path with its query string, and some links carry a secret there: an
 email's token (/auth/verify-email?token=…, /auth/reset-password?token=…), the phone's sign-in ticket, an OAuth
 callback's code and state, the Strava webhook's hub.verify_token; and one path does, the Coaching calendar feed's
-(/coaching/cal/<token>.ics). A filter on the « uvicorn.access » logger
+(/coaching/cal/<token>.ics), and an event's invitation link's (/coaching/evenements/invitation/<token>). A filter on the « uvicorn.access » logger
 (installed by app.main.create_app, in every worker, after uvicorn has configured its logging) masks their values in
 each line, the request line kept: method, path, status. The same masking serves Sentry's breadcrumbs (app.sentry).
 """
@@ -19,12 +19,15 @@ API_KEY = re.compile(r"\bpf_[A-Za-z0-9_-]{20,}")
 # the Coaching calendar feed's token, the one secret carried in a path (/coaching/cal/<token>.ics: a calendar app
 # cannot send a header)
 FEED_TOKEN = re.compile(r"(/coaching/cal/)[^/\s\"'?#]+?(\.ics)")
+# an event's invitation link (/coaching/evenements/invitation/<token>: anyone signed in who holds it joins)
+EVENT_TOKEN = re.compile(r"(/coaching/evenements/invitation/)[^/\s\"'?#]+")
 MASK = "***"
 
 
 def redact(text: str) -> str:
     """`text` with the values of the secret-bearing query parameters, and any API key, masked."""
     text = FEED_TOKEN.sub(lambda m: m.group(1) + MASK + m.group(2), text)
+    text = EVENT_TOKEN.sub(lambda m: m.group(1) + MASK, text)
     return API_KEY.sub("pf_" + MASK, SECRET_QUERY.sub(lambda m: m.group(1) + MASK, text))
 
 
