@@ -20,6 +20,7 @@ from app.exceptions import register_exception_handlers
 from app.log_redaction import install as mask_secrets_in_access_logs
 from app.middleware.body_limit import BodySizeLimitMiddleware
 from app.middleware.security import CrossSiteRequestMiddleware, SecurityHeadersMiddleware
+from app.error_alerts import install as install_error_alerts
 from app.sentry import init_sentry
 from app.services.auth import QUOTAS, client_ip, over_quota
 
@@ -362,4 +363,5 @@ def create_app() -> FastAPI:
 
 
 init_sentry()  # nothing while SENTRY_DSN is empty; before the app exists, for Starlette's integration
+install_error_alerts()  # every new error mailed to ALERT_EMAIL, once an hour per kind; nothing while empty
 app = create_app()

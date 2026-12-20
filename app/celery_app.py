@@ -1,17 +1,25 @@
 import logging
 
-from celery import Celery
+from celery import Celery, signals
 from celery.schedules import crontab
 from kombu import Exchange, Queue
 
 from app.config import settings
 from app.connectors import beat_schedule as official_beat_schedule
 from app.features import coaching_beat_schedule
+from app.error_alerts import install as install_error_alerts
 from app.sentry import init_sentry
 
 logging.getLogger("httpx").setLevel(logging.WARNING)  # request URLs can carry tokens
 
 init_sentry()  # once per process; nothing while SENTRY_DSN is empty
+install_error_alerts()  # every new error mailed to ALERT_EMAIL, once an hour per kind; nothing while empty
+
+
+@signals.after_setup_logger.connect
+def _alerts_after_celery_logging(**_kwargs) -> None:
+    install_error_alerts()  # a worker resets the root logger's handlers when it starts: the alerts go back on
+
 
 celery_app = Celery(
     "paceforge",

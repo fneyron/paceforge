@@ -1,0 +1,72 @@
+"""Today's planned session in one line, for the screens outside Coaching (owner, 2026-12-20: « Sur Santé, une ligne
+« Aujourd'hui : footing 45 min » qui mène à Coaching »; the phone's morning notification and its widget read it too).
+
+Read only: the athlete's plan rows as Coaching last wrote them, never a regeneration. No plan, or a plan without a
+session in the next 7 days: None.
+"""
+
+from __future__ import annotations
+
+from dataclasses import asdict, dataclass
+from datetime import date, timedelta
+
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.models.coaching import CoachingPlan, CoachingSession
+from app.services import coaching_plan as cp
+from app.services.viz import hm
+
+AHEAD_DAYS = 7  # a rest day names the next session within a week
+WEEKDAYS = ("lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche")
+SHOWN = ("planned", "done")
+
+
+@dataclass(frozen=True)
+class Today:
+    day: str            # ISO date of the session named
+    rest: bool          # nothing planned today: `name` is the next session's
+    done: bool          # today's session is marked done
+    name: str           # « Footing 45 min »
+    when: str           # « aujourd'hui », « demain », « jeudi »
+    text: str           # the whole line: « Aujourd'hui : Footing 45 min »
+    href: str           # Coaching, at that day
+
+    def as_dict(self) -> dict:
+        return asdict(self)
+
+
+def _name(row: CoachingSession) -> str:
+    return f"{cp.title(row.kind, row.structure)} {hm(row.minutes)}"
+
+
+def _when(day: date, today: date) -> str:
+    if day == today:
+        return "aujourd'hui"
+    if day == today + timedelta(days=1):
+        return "demain"
+    return WEEKDAYS[day.weekday()]
+
+
+async def today_session(db: AsyncSession, user_id: int, today: date) -> Today | None:
+    plan = await db.scalar(select(CoachingPlan.id).where(CoachingPlan.user_id == user_id))
+    if plan is None:
+        return None
+    rows = (await db.scalars(
+        select(CoachingSession)
+        .where(CoachingSession.plan_id == plan, CoachingSession.day >= today,
+               CoachingSession.day <= today + timedelta(days=AHEAD_DAYS), CoachingSession.status.in_(SHOWN))
+        .order_by(CoachingSession.day, CoachingSession.id))).all()
+    todays = [r for r in rows if r.day == today]
+    if todays:
+        row = next((r for r in todays if r.status == "planned"), todays[0])
+        name = _name(row)
+        done = row.status == "done"
+        return Today(day=today.isoformat(), rest=False, done=done, name=name, when="aujourd'hui",
+                     text=f"Aujourd'hui : {name}", href=f"/coaching?d={today.isoformat()}")
+    nxt = next((r for r in rows if r.day > today and r.status == "planned"), None)
+    if nxt is None:
+        return None
+    name, when = _name(nxt), _when(nxt.day, today)
+    return Today(day=nxt.day.isoformat(), rest=True, done=False, name=name, when=when,
+                 text=f"Repos aujourd'hui · {when} : {name}", href=f"/coaching?d={nxt.day.isoformat()}")

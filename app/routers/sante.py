@@ -25,7 +25,7 @@ from app.features import plan_ai_enabled
 from app.dependencies import get_current_user, get_db
 from app.models.lactate import LactateTest
 from app.models.user import User
-from app.services import coros, health_consent, lactate
+from app.services import coaching, coaching_today, coros, health_consent, lactate, runner_form
 from app.services.sante import health_page
 from app.services.watch_sync_status import sync_notice
 from app.routers.garmin import garmin_offered
@@ -127,7 +127,20 @@ async def _health_context(db: AsyncSession, user: User, r: str | None = None) ->
     # its curve, small, with its two marks (owner, 2026-12-18: « plus de graphiques visuels moins de texte »)
     lactate_card = dict(test=last, levels=levels,
                         chart=lactate.chart(last, levels=levels) if last and levels and "lt1" in levels else None)
+    # today's planned session, one line under the rings that opens Coaching at that day (owner, 2026-12-20)
+    try:
+        today = await coaching_today.today_session(db, user.id, (await coaching.clock(db, user)).today)
+    except Exception:  # never the page's failure
+        logger.exception("Santé's today line failed for user %d", user.id)
+        today = None
+    # Forme de coureur: the critical speed week after week and the race times it gives (owner, 2026-12-20)
+    try:
+        runner = await runner_form.runner_form(db, user.id, (await coaching.clock(db, user)).today, version)
+    except Exception:
+        logger.exception("Santé's runner card failed for user %d", user.id)
+        runner = None
     return {"user": user, "coros": status, "page": page, "auto_sync": auto_sync, "lactate_card": lactate_card,
+            "today_session": today, "runner": runner,
             "consent_card": health_consent.texts() if consent_card else None,
             "sync_v": version if auto_sync else None, "sync_n": 0}
 

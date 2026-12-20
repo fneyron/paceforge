@@ -1,0 +1,72 @@
+"""Today's session outside Coaching (owner, 2026-12-20): one line under Santé's rings that opens Coaching at that
+day (services/coaching_today), and the race page without its taper chart once a Coaching plan prepares the race
+(race_prep.without_taper)."""
+from datetime import timedelta
+
+from app.models.coaching import CoachingSession
+from app.models.health import HealthMetric
+from app.services import coaching_today as ct
+from app.services.race_prep import without_taper
+from tests.test_coaching import _as, _plan, _rows, people  # noqa: F401
+from tests.test_coaching_goal import _race, clock  # noqa: F401
+
+
+async def test_no_plan_no_line(people, db_session, clock):
+    assert await ct.today_session(db_session, people.athlete.id, clock.day) is None
+
+
+async def test_today_session_or_the_next_one(client, people, db_session, clock):
+    athlete = people.athlete
+    await _plan(client, db_session, athlete)
+    rows = [r for r in await _rows(db_session, athlete) if r.day >= clock.day and r.status == "planned"]
+    first = rows[0]
+    t = await ct.today_session(db_session, athlete.id, clock.day)
+    assert t is not None and t.day == first.day.isoformat() and t.href == f"/coaching?d={first.day.isoformat()}"
+    if first.day == clock.day:
+        assert not t.rest and t.text.startswith("Aujourd'hui : ")
+    else:
+        assert t.rest and t.text.startswith("Repos aujourd'hui · ")
+    # a session today, done: named, marked done
+    db_session.add(CoachingSession(plan_id=first.plan_id, user_id=athlete.id, day=clock.day, kind="footing",
+                                   minutes=45, status="done"))
+    await db_session.flush()
+    for r in rows:
+        if r.day == clock.day:
+            r.status = "missed"
+    await db_session.flush()
+    t = await ct.today_session(db_session, athlete.id, clock.day)
+    assert t.text == "Aujourd'hui : Footing 45 min" and t.done and not t.rest
+
+
+async def test_the_line_under_santes_rings(client, people, db_session, clock):
+    athlete = people.athlete
+    for i in range(20):
+        db_session.add(HealthMetric(user_id=athlete.id, date=clock.day - timedelta(days=i), metric="hr_night",
+                                    value=50, source="COROS", details={}))
+    await db_session.flush()
+    page = (await _as(client, athlete).get("/sante")).text
+    assert "data-today-line" not in page, "no plan: no line"
+    await _plan(client, db_session, athlete)
+    page = (await client.get("/sante")).text
+    assert "data-today-line" in page and 'href="/coaching?d=' in page
+
+
+def test_without_taper():
+    prep = {"k": -20, "taper": {"cols": []}, "nights": None, "food": None, "hot": None, "bank": False, "eve": None,
+            "title": "Affûtage · J-20"}
+    assert without_taper(prep, None) is prep
+    assert without_taper(prep, {"href": "/coaching?refaire=1", "label": "Préparer"}) is prep, "no plan: kept"
+    assert without_taper(prep, {"href": "/coaching", "label": "Plan", "planned": True}) is None, "nothing left"
+    kept = without_taper(dict(prep, k=-5, bank=True), {"planned": True})
+    assert kept["taper"] is None and kept["title"].startswith("Avant la course") and "Affûtage" not in kept["title"]
+
+
+async def test_the_race_page_drops_its_taper_for_the_plan(client, people, db_session, clock):
+    athlete = people.athlete
+    goal = await _race(db_session, athlete, clock.day + timedelta(days=20))
+    _as(client, athlete)
+    before = (await client.get(f"/simulator/routes/{goal.id}")).text
+    assert "Affûtage" in before, "no plan: the page's own taper"
+    await _plan(client, db_session, athlete, goal=str(goal.id))
+    after = (await client.get(f"/simulator/routes/{goal.id}")).text
+    assert "Affûtage" not in after and "Plan de coaching · semaine" in after
