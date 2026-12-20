@@ -684,8 +684,8 @@ function Companion() {
    * the Garmin password, is closed (4 Dec. 2026), and nothing opens while the server does not offer the official one. */
   function connectProvider(provider: Provider, known: Connections | null = connections) {
     if (lock.current) return;
-    // Garmin, Oura and WHOOP: only while the server offers their official connection to this account
-    if (['garmin', 'oura', 'whoop'].includes(provider) && !known?.official.includes(provider)) return;
+    // Garmin, Oura, WHOOP and Withings: only while the server offers their official connection to this account
+    if (['garmin', 'oura', 'whoop', 'withings'].includes(provider) && !known?.official.includes(provider)) return;
     refreshConnections({ provider, kind: 'link' });
   }
   /** The sheet shares no cookie with the app's WebView: a one-time ticket signs it in (server), and it lives only
@@ -969,7 +969,7 @@ function Companion() {
               return false;
             }
             // Réglages' « Connecter » of an official connection: the app's screen, its sheet signs in.
-            const official = /^\/connect\/(coros|garmin|oura|whoop)$/.exec(path);
+            const official = /^\/connect\/(coros|garmin|oura|whoop|withings)$/.exec(path);
             if (official) { connectFromWeb(official[1] as Provider); return false; }
             return true;
           }

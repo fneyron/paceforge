@@ -115,7 +115,7 @@ SOURCES_DAYS = 60  # a source that wrote a health value within this many days st
 
 async def _health_sources(db: AsyncSession, user_id: int, flags: dict) -> list[str]:
     """The health sources « Source santé » chooses between (health_sources.WATCH_PRIORITY): those linked now (COROS,
-    the official Garmin, Oura and WHOOP links, a phone) and those that wrote a value in the last SOURCES_DAYS days (a closed link's
+    the official Garmin, Oura, WHOOP and Withings links, a phone) and those that wrote a value in the last SOURCES_DAYS days (a closed link's
     data still competes). One DISTINCT over the account's recent rows (ix_health_metrics_user_metric_date)."""
     from datetime import timedelta
 
@@ -126,7 +126,8 @@ async def _health_sources(db: AsyncSession, user_id: int, flags: dict) -> list[s
     if (flags.get("coros") or {}).get("connected"):
         found.add("COROS")
     linked = {o.get("provider") for o in flags.get("official") or [] if o.get("connected")}
-    found.update(name for provider, name in (("garmin", "Garmin"), ("oura", "Oura"), ("whoop", "WHOOP"))
+    found.update(name for provider, name in (("garmin", "Garmin"), ("oura", "Oura"), ("whoop", "WHOOP"),
+                                             ("withings", "Withings"))
                  if provider in linked)
     if flags.get("phones_linked"):
         found.add("Apple Santé")

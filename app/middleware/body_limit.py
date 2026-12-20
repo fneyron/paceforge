@@ -62,6 +62,7 @@ OFFICIAL_LIMITS: tuple[tuple[re.Pattern[str], int, str], ...] = tuple(
         (r"/webhook/polar", 64 * KiB, "polar"),
         (r"/webhook/oura", 64 * KiB, "oura"),
         (r"/webhook/whoop", 64 * KiB, "whoop"),
+        (r"/webhook/withings", 64 * KiB, "withings"),
     ))
 
 TOO_LARGE = "Envoi trop volumineux."  # the phone's routes say the same (routers.mobile.capped_body)

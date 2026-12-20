@@ -6,7 +6,7 @@
     The row opens on its own when a connect or disconnect came back (oc.ok / oc.error). -#}
 {% from "partials/_settings_ui.html" import ic, chev, state %}
 {% set app_name = 'Garmin Connect™' if oc.provider == 'garmin' else oc.name %}
-{% set icon = {'wahoo': 'bike', 'oura': 'moon', 'whoop': 'pulse'}.get(oc.provider, 'watch') %}
+{% set icon = {'wahoo': 'bike', 'oura': 'moon', 'whoop': 'pulse', 'withings': 'scale'}.get(oc.provider, 'watch') %}
 {#- the providers whose data goes with the link (connectors.ERASED_WITH_LINK: services/coros_data, wearable_data) -#}
 {% set erased = oc.provider in ('coros', 'oura', 'whoop') %}
 {#- every row alike, connected or not (owner, 16 Dec. 2026: « pareil partout »): its state and › on the row,

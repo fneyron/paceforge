@@ -820,7 +820,7 @@ def test_the_default_order_and_one_source_per_day():
 
     from app.services.health_sources import WATCH_PRIORITY, select_metrics
 
-    assert WATCH_PRIORITY == ("COROS", "Garmin", "Oura", "WHOOP", "Apple Santé")
+    assert WATCH_PRIORITY == ("COROS", "Garmin", "Oura", "WHOOP", "Withings", "Apple Santé")
 
     def row(source, metric="sleep", value=400):
         return SimpleNamespace(source=source, date=D, metric=metric, value=value, details={})

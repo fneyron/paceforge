@@ -525,6 +525,48 @@ charte : https://developer.whoop.com/docs/developing/design-guidelines et son PD
 - FC de nuit WHOOP : non écrite. La FC de repos de la récupération pourrait devenir une série à part (jamais mêlée à
   la moyenne de nuit des autres) : au propriétaire de dire s’il la veut.
 
+## Withings (20 déc. 2026)
+
+Demandé par le propriétaire (« Et la connexion withings ? », 20 déc. 2026) : aucun connecteur n’existait. Code :
+`app/connectors/withings.py`, tests `tests/test_official_connectors_withings.py`. Éteint par défaut
+(`WITHINGS_ENABLED=false`).
+
+### Ce qui est lu, et comment c’est écrit
+
+- Les nuits d’une montre Withings (ScanWatch, Move…) ou d’un Sleep Analyzer : Sleep v2 `getsummary` (durées, phases,
+  respiration moyenne), puis pour chaque nuit Sleep v2 `get` (`hr,rmssd` : les états 0 éveil, 1 léger, 2 profond,
+  3 paradoxal, et les échantillons). Écrites comme celles d’Oura : sommeil et hypnogramme, VFC = exp(moyenne ln RMSSD)
+  des échantillons pendant le sommeil (méthode PaceForge, 12 au moins), FC de nuit = moyenne des échantillons pendant le
+  sommeil, respiration = `rr_average` de Withings, siestes. Le `hr_average` et le score de sommeil Withings ne sont pas lus.
+- Les pesées : Measure `getmeas` (types 1 poids, 6 masse grasse, catégorie 1 = vraies mesures), la dernière du jour,
+  datée (`measured_at`) : elle passe devant un poids saisi plus ancien (`athlete_weight`).
+- Rien n’est jamais écrit chez Withings. Aucune activité n’est lue.
+
+### Notifications
+
+Abonnement par athlète (jeton de l’athlète) juste après la connexion, catégories 1 (pesées) et 44 (résumé de
+sommeil), vers `https://paceforge.fr/webhook/withings?token=<WITHINGS_WEBHOOK_TOKEN>`. Withings ne signe rien : le
+jeton secret dans l’URL est son propre conseil. Withings vérifie l’URL par un `HEAD` (2xx) avant de l’enregistrer ;
+la route répond 200 seulement avec le bon jeton. Une notification 46 `unlink`/`delete` (accès retiré chez Withings)
+passe la connexion « à reconnecter ». Les notifications manquées ne sont pas renvoyées : la relève deux fois par jour
+les rattrape.
+
+### Conditions qui nous lient
+
+« Withings Developer Software Agreement » (24 avril 2023) : consentement de l’athlète, information et droits RGPD
+(§8), pas de « contrat » pour l’API publique. Rien sur l’effacement à la déconnexion ni sur l’IA : les données
+Withings restent quand le lien part (comme Garmin) et suivent les réglages IA comme toute donnée de santé. Pas de
+logo ni de « partenaire » sans accord (§4 iii : ne pas retirer les mentions de marque ; prudence comme Oura/WHOOP).
+
+### À faire pour la production (propriétaire)
+
+1. Créer l’application sur developer.withings.com/dashboard (« Public API ») : nom PaceForge, contact
+   contact@paceforge.fr, callback `https://paceforge.fr/connect/withings/callback`.
+2. Dans Coolify : `WITHINGS_CLIENT_ID`, `WITHINGS_CLIENT_SECRET`, `WITHINGS_WEBHOOK_TOKEN` (chaîne aléatoire),
+   `WITHINGS_ENABLED=true`, puis redéployer.
+3. Connecter son compte depuis Réglages › Connexions › Withings et vérifier une vraie nuit (les points SUPPOSÉ du
+   module : RMSSD en ms sur une fenêtre courte, fenêtre de la nuit, date des pesées en UTC).
+
 ## Architecture
 
 | Élément | Rôle |

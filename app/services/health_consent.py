@@ -57,13 +57,13 @@ _NEXT_QUERY: dict[str, dict[str, tuple[str, ...]]] = {
     "/sante": {}, "/settings": {}, "/sante/lactate": {}, "/sante/muscles": {}, "/connections/coros": {}, "/connections/garmin": {},
     # the official connectors (app.connectors), while one is active
     "/connect/coros": {"next": ("devices", "app")}, "/connect/garmin": {"next": ("devices", "app")},
-    "/connect/oura": {}, "/connect/whoop": {},
+    "/connect/oura": {}, "/connect/whoop": {}, "/connect/withings": {},
 }
 _FRAGMENTS = ("coros", "garmin", "connections", "donnees", "nouveau-test", "official-coros", "official-garmin",
-              "official-oura", "official-whoop")
+              "official-oura", "official-whoop", "official-withings")
 # asked by a source connection: « Pas maintenant » goes back to the connections, never to the page that asks again
 _SOURCES = ("/coros/connect", "/connections/coros", "/connections/garmin", "/connect/coros", "/connect/garmin",
-            "/connect/oura", "/connect/whoop")
+            "/connect/oura", "/connect/whoop", "/connect/withings")
 DEFAULT_NEXT = "/sante"
 
 
@@ -113,7 +113,8 @@ def not_now_url(next_url: str) -> str:
     target = safe_next(next_url)
     parts = urlsplit(target)
     if parts.path in _SOURCES or (parts.path == "/settings" and parts.fragment in (
-            "coros", "garmin", "official-coros", "official-garmin", "official-oura", "official-whoop")):
+            "coros", "garmin", "official-coros", "official-garmin", "official-oura", "official-whoop",
+            "official-withings")):
         return "/settings#connections"
     return target
 
