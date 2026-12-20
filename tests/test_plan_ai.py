@@ -75,8 +75,11 @@ async def _plan(client, db, user, base: str = "180") -> CoachingPlan:
 
 
 def _run(user, day: date, minutes: int, n: int, *, name="Sortie du matin", garmin: int | None = None,
-         hr: float | None = 150.0, km: float | None = None) -> Activity:
-    return Activity(user_id=user.id, strava_activity_id=None if garmin else user.id * 100000 + n,
+         hr: float | None = 150.0, km: float | None = None, strava: bool = False) -> Activity:
+    """A run from COROS by default (Strava's never reach the dossier: `strava`), or from Garmin (`garmin`)."""
+    mine = None if garmin else user.id * 100000 + n
+    return Activity(user_id=user.id, strava_activity_id=mine if strava else None,
+                    coros_activity_id=None if strava else mine,
                     garmin_activity_id=garmin, name=name, sport_type="Run",
                     start_date=datetime.combine(day, time(7), timezone.utc),
                     distance=(km * 1000) if km else minutes * 160, moving_time=minutes * 60,
@@ -360,6 +363,45 @@ async def test_no_garmin_sourced_value_ever_reaches_the_dossier(client, db_sessi
         assert d["recovery_mornings"] is None and d["low_mornings"] == []
     else:
         assert "recovery_mornings" not in d and "low_mornings" not in d
+
+
+@pytest.mark.parametrize("garmin_on", [False, True])
+async def test_no_strava_value_ever_reaches_the_dossier(client, db_session, athlete, ai_on, same_today, monkeypatch,
+                                                        garmin_on):
+    """Strava's API Policy §5.3 (no Strava Data as an AI's input, prompts included), whatever PLAN_AI_GARMIN_DATA
+    says: a Strava run and a watch row Strava took over are left out, with what is computed from them (the paces);
+    the COROS run goes as ever."""
+    monkeypatch.setattr(settings, "PLAN_AI_GARMIN_DATA", garmin_on)
+    await _plan(client, db_session, athlete)
+    athlete.plan_ai_consent_at = NOW
+    took_over = _run(athlete, same_today - timedelta(days=2), 61, 2, hr=158.3, km=9.8765, strava=True)
+    took_over.coros_activity_id = 4444
+    strava_run = _run(athlete, same_today - timedelta(days=1), 73, 1, hr=177.7, km=12.3456, strava=True)
+    db_session.add_all([strava_run, took_over, _run(athlete, same_today - timedelta(days=4), 52, 3, hr=141.0, km=8.0)])
+    await db_session.flush()
+    done_ids = {"strava": strava_run.id}
+    plan = (await db_session.execute(select(CoachingPlan).where(CoachingPlan.user_id == athlete.id))).scalar_one()
+    state = await co.sync(db_session, plan, athlete)
+    _frame, _slots, d = await plan_ai.dossier(db_session, state, athlete)
+    text = pac.dossier_text({k: v for k, v in d.items() if k != "dossier_id"})
+    for leaked in ("177.7", "158.3", "12.3456", "12.35", "9.8765", "9.88", ":73,", ":61,"):
+        assert leaked not in text, leaked
+    done = [x for day in d["last_28_days"] for x in day["done"]]
+    assert [(x["minutes"], x["km"]) for x in done] == [(52, 8.0)]
+    assert d["references"]["paces_s_per_km"] is None, "a Strava run in the critical speed's window"
+    # a fixed session the habit set after a Strava run read hard is the run's: not said
+    plan.fixed = {"day": 2, "minutes": 50, "name": cp.FIXED_NAME}
+    await db_session.flush()
+    _frame, _slots, d = await plan_ai.dossier(db_session, await co.sync(db_session, plan, athlete), athlete)
+    assert d["athlete"]["fixed_session"] == {"weekday": 2, "minutes": 50}, "typed by the athlete: said"
+    db_session.add(CoachingSession(plan_id=plan.id, user_id=athlete.id, day=same_today - timedelta(days=1),
+                                   kind=cp.QUALITY, minutes=73, structure={"answer": {"run": done_ids["strava"],
+                                   "recur": {"day": 2, "minutes": 50, "state": "yes"}}}, status=co.DONE,
+                                   origin="athlete", manual=False, pinned=True, seq=0, updated_at=NOW))
+    await db_session.flush()
+    state = await co.sync(db_session, plan, athlete)
+    _frame, _slots, d = await plan_ai.dossier(db_session, state, athlete)
+    assert d["athlete"]["fixed_session"] is None
 
 
 def test_a_session_only_garmin_saw_is_neither_done_nor_missed():
