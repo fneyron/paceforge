@@ -26,7 +26,7 @@ def test_a_built_session_sums_its_steps_and_says_them():
     # 20 + (10 × 30 s + 9 × 30 s) + 3 min + (3 × 8 min + 2 × 2 min) + 10 = 20 + 9.5 + 3 + 28 + 10 = 70.5 → 71
     assert minutes == 71
     assert structure["key"] == cp.CUSTOM_KEY and structure["name"] == "VMA courte"
-    assert structure["text"] == "10 × 30 s vite, récup 30 s + 3 × 8 min soutenu, récup 2 min"
+    assert structure["text"] == "10 × 30 s vite, récup 30 s + récup 3 min + 3 × 8 min soutenu, récup 2 min"
     assert [s["t"] for s in structure["steps"]] == ["echauffement", "bloc", "recup", "bloc", "retour"]
     assert cp.title(cp.QUALITY, structure) == "VMA courte"
     # the hard minutes: the efforts of level 3 or more, as the plan's own (5 + 24)
@@ -40,6 +40,10 @@ def test_a_built_session_sums_its_steps_and_says_them():
     _k, _t, seuil = cp.quality_session("seuil", 3)
     assert cp.custom_form(seuil)["blocs"] == [{"reps": 3, "effort": 480, "recup": 120, "level": 3}]
     assert cp.custom_form(seuil)["name"] == ""
+    # two blocks with no pause between them open again with « Aucune », not the form's 3 min
+    _m, joined = cp.custom_session(None, 10, blocs, 0, 10)
+    assert "recup" not in [s["t"] for s in joined["steps"]] and cp.custom_form(joined)["pause"] == 0
+    assert cp.custom_form(cp.custom_session(None, 10, blocs[:1], 0, 10)[1])["pause"] == cp.CUSTOM_PAUSE
     assert cp.secs(30) == "30 s" and cp.secs(90) == "1 min 30" and cp.secs(480) == "8 min"
 
 
