@@ -33090,32 +33090,37 @@
       [
         "Astraga",
         "L’ASTRAGALE TRAIL",
-        "NOT_LAUNCHED"
+        "FINISHED"
       ],
       [
         "Orchis",
         "L’ORCHIS MARATHON",
-        "NOT_LAUNCHED"
+        "FINISHED"
       ],
       [
         "Adonis",
         "L’ADONIS TRAIL",
-        "NOT_LAUNCHED"
+        "FINISHED"
       ],
       [
         "Larock",
         "LA ROCK’SHOT",
-        "NOT_LAUNCHED"
+        "FINISHED"
       ],
       [
         "Carline",
         "CARLINE TRAIL",
-        "NOT_LAUNCHED"
+        "FINISHED"
+      ],
+      [
+        "RockAng",
+        "ROCK’ANGEL",
+        "FINISHED"
       ],
       [
         "Etoile",
         "L’ETOILE DU LARZAC",
-        "NOT_LAUNCHED"
+        "FINISHED"
       ],
       [
         "Lesill",
@@ -33123,14 +33128,9 @@
         "NOT_LAUNCHED"
       ],
       [
-        "RockAng",
-        "ROCK’ANGEL",
-        "NOT_LAUNCHED"
-      ],
-      [
         "Rando",
         "CARLINE RANDO",
-        "NOT_LAUNCHED"
+        "FINISHED"
       ]
     ],
     "date": null

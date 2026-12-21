@@ -3373,269 +3373,321 @@
       "misses": 1
     },
     "catalog/flowdesgabarriers_2026": {
-      "attempted_at": "2026-11-09T11:51:19.731462+00:00",
+      "attempted_at": "2026-12-21T10:55:19.225740+00:00",
       "checked_at": "2026-11-09T11:51:20.384378+00:00",
-      "status": "unavailable"
+      "status": "unavailable",
+      "misses": 1
     },
     "catalog/fonm_2025": {
-      "attempted_at": "2026-11-09T11:51:20.384395+00:00",
+      "attempted_at": "2026-12-21T10:55:19.848758+00:00",
       "checked_at": "2026-11-09T11:51:21.036681+00:00",
-      "status": "unavailable"
+      "status": "unavailable",
+      "misses": 1
     },
     "catalog/fonm_2026": {
-      "attempted_at": "2026-11-09T11:51:21.036699+00:00",
+      "attempted_at": "2026-12-21T10:55:20.471569+00:00",
       "checked_at": "2026-11-09T11:51:21.688811+00:00",
-      "status": "unavailable"
+      "status": "unavailable",
+      "misses": 1
     },
     "catalog/forestforce_2025": {
-      "attempted_at": "2026-11-09T11:51:21.688831+00:00",
+      "attempted_at": "2026-12-21T10:55:21.094391+00:00",
       "checked_at": "2026-11-09T11:51:22.341137+00:00",
-      "status": "unavailable"
+      "status": "unavailable",
+      "misses": 1
     },
     "catalog/forestforce_2026": {
-      "attempted_at": "2026-11-09T11:51:22.341158+00:00",
+      "attempted_at": "2026-12-21T10:55:21.716842+00:00",
       "checked_at": "2026-11-09T11:51:22.993560+00:00",
-      "status": "unavailable"
+      "status": "unavailable",
+      "misses": 1
     },
     "catalog/fouleesimmobilier_2026": {
-      "attempted_at": "2026-11-09T11:51:22.993578+00:00",
+      "attempted_at": "2026-12-21T10:55:22.339139+00:00",
       "checked_at": "2026-11-09T11:51:23.645828+00:00",
-      "status": "unavailable"
+      "status": "unavailable",
+      "misses": 1
     },
     "catalog/frenchman-breizhchrono_2025": {
-      "attempted_at": "2026-11-09T11:51:23.645845+00:00",
+      "attempted_at": "2026-12-21T10:55:22.960450+00:00",
       "checked_at": "2026-11-09T11:51:24.297388+00:00",
-      "status": "unavailable"
+      "status": "unavailable",
+      "misses": 1
     },
     "catalog/frenchman-breizhchrono_2026": {
-      "attempted_at": "2026-11-09T11:51:24.297409+00:00",
+      "attempted_at": "2026-12-21T10:55:23.582797+00:00",
       "checked_at": "2026-11-09T11:51:24.949035+00:00",
-      "status": "unavailable"
+      "status": "unavailable",
+      "misses": 1
     },
     "catalog/fujitsu_2025": {
-      "attempted_at": "2026-11-09T11:51:24.949056+00:00",
+      "attempted_at": "2026-12-21T10:55:24.205438+00:00",
       "checked_at": "2026-11-09T11:51:25.601792+00:00",
-      "status": "unavailable"
+      "status": "unavailable",
+      "misses": 1
     },
     "catalog/fujitsu_2026": {
-      "attempted_at": "2026-11-09T11:51:25.601809+00:00",
+      "attempted_at": "2026-12-21T10:55:24.827876+00:00",
       "checked_at": "2026-11-09T11:51:26.254496+00:00",
-      "status": "unavailable"
+      "status": "unavailable",
+      "misses": 1
     },
     "catalog/fullmoontrail_2025": {
-      "attempted_at": "2026-11-09T11:51:26.254515+00:00",
+      "attempted_at": "2026-12-21T10:55:25.450848+00:00",
       "checked_at": "2026-11-09T11:51:26.907193+00:00",
-      "status": "unavailable"
+      "status": "unavailable",
+      "misses": 1
     },
     "catalog/fullmoontrail_2026": {
-      "attempted_at": "2026-11-09T11:51:26.907210+00:00",
+      "attempted_at": "2026-12-21T10:55:26.073596+00:00",
       "checked_at": "2026-11-09T11:51:27.559015+00:00",
-      "status": "unavailable"
+      "status": "unavailable",
+      "misses": 1
     },
     "catalog/gaoligongbyutmb_2025": {
-      "attempted_at": "2026-11-09T11:51:27.559032+00:00",
+      "attempted_at": "2026-12-21T10:55:26.695720+00:00",
       "checked_at": "2026-11-09T11:51:28.211838+00:00",
-      "status": "unavailable"
+      "status": "unavailable",
+      "misses": 1
     },
     "catalog/gaoligongbyutmb_2026": {
-      "attempted_at": "2026-11-09T11:51:28.211859+00:00",
+      "attempted_at": "2026-12-21T10:55:27.317679+00:00",
       "checked_at": "2026-11-09T11:51:28.864229+00:00",
-      "status": "unavailable"
+      "status": "unavailable",
+      "misses": 1
     },
     "catalog/garminepictrail_2025": {
-      "attempted_at": "2026-11-09T11:51:28.864249+00:00",
+      "attempted_at": "2026-12-21T10:55:27.940267+00:00",
       "checked_at": "2026-11-09T11:51:29.516605+00:00",
-      "status": "unavailable"
+      "status": "unavailable",
+      "misses": 1
     },
     "catalog/garminepictrail_2026": {
-      "attempted_at": "2026-11-09T11:51:29.516622+00:00",
+      "attempted_at": "2026-12-21T10:55:28.562881+00:00",
       "checked_at": "2026-11-09T11:51:30.169132+00:00",
-      "status": "unavailable"
+      "status": "unavailable",
+      "misses": 1
     },
     "catalog/gauja_2025": {
-      "attempted_at": "2026-11-09T11:51:30.169157+00:00",
+      "attempted_at": "2026-12-21T10:55:29.184736+00:00",
       "checked_at": "2026-11-09T11:51:30.821366+00:00",
-      "status": "unavailable"
+      "status": "unavailable",
+      "misses": 1
     },
     "catalog/gecekosulari_2026": {
-      "attempted_at": "2026-11-09T11:51:30.821383+00:00",
+      "attempted_at": "2026-12-21T10:55:29.807619+00:00",
       "checked_at": "2026-11-09T11:51:31.473050+00:00",
-      "status": "unavailable"
+      "status": "unavailable",
+      "misses": 1
     },
     "catalog/geoje100k_2025": {
-      "attempted_at": "2026-11-09T11:51:31.473067+00:00",
+      "attempted_at": "2026-12-21T10:55:30.429171+00:00",
       "checked_at": "2026-11-09T11:51:32.126375+00:00",
-      "status": "unavailable"
+      "status": "unavailable",
+      "misses": 1
     },
     "catalog/geoje100k_2026": {
-      "attempted_at": "2026-11-09T11:51:32.126394+00:00",
+      "attempted_at": "2026-12-21T10:55:31.051770+00:00",
       "checked_at": "2026-11-09T11:51:32.779399+00:00",
-      "status": "unavailable"
+      "status": "unavailable",
+      "misses": 1
     },
     "catalog/georgiadeathrace_2025": {
-      "attempted_at": "2026-11-09T11:51:32.779418+00:00",
+      "attempted_at": "2026-12-21T10:55:31.673099+00:00",
       "checked_at": "2026-11-09T11:51:33.432007+00:00",
-      "status": "unavailable"
+      "status": "unavailable",
+      "misses": 1
     },
     "catalog/georgiadeathrace_2026": {
-      "attempted_at": "2026-11-09T11:51:33.432027+00:00",
+      "attempted_at": "2026-12-21T10:55:32.298214+00:00",
       "checked_at": "2026-11-09T11:51:34.084497+00:00",
-      "status": "unavailable"
+      "status": "unavailable",
+      "misses": 1
     },
     "catalog/gh50m_2025": {
-      "attempted_at": "2026-11-09T11:51:34.084516+00:00",
+      "attempted_at": "2026-12-21T10:55:32.920213+00:00",
       "checked_at": "2026-11-09T11:51:34.736470+00:00",
-      "status": "unavailable"
+      "status": "unavailable",
+      "misses": 1
     },
     "catalog/gh50m_2026": {
-      "attempted_at": "2026-11-09T11:51:34.736489+00:00",
+      "attempted_at": "2026-12-21T10:55:33.541864+00:00",
       "checked_at": "2026-11-09T11:51:35.390231+00:00",
-      "status": "unavailable"
+      "status": "unavailable",
+      "misses": 1
     },
     "catalog/goat_2025": {
-      "attempted_at": "2026-11-09T11:51:35.390250+00:00",
+      "attempted_at": "2026-12-21T10:55:34.164044+00:00",
       "checked_at": "2026-11-09T11:51:36.042827+00:00",
-      "status": "unavailable"
+      "status": "unavailable",
+      "misses": 1
     },
     "catalog/gongga_2025": {
-      "attempted_at": "2026-11-09T11:51:36.042847+00:00",
+      "attempted_at": "2026-12-21T10:55:34.785734+00:00",
       "checked_at": "2026-11-09T11:51:36.702270+00:00",
-      "status": "unavailable"
+      "status": "unavailable",
+      "misses": 1
     },
     "catalog/grandraid-reunion-oxybol_2025": {
-      "attempted_at": "2026-11-09T11:51:36.702291+00:00",
+      "attempted_at": "2026-12-21T10:55:35.406997+00:00",
       "checked_at": "2026-11-09T11:51:37.353592+00:00",
-      "status": "unavailable"
+      "status": "unavailable",
+      "misses": 1
     },
     "catalog/grandraid-reunion-oxybol_2026": {
-      "attempted_at": "2026-11-09T11:51:37.353609+00:00",
+      "attempted_at": "2026-12-21T10:55:36.028544+00:00",
       "checked_at": "2026-11-09T11:51:38.005614+00:00",
-      "status": "unavailable"
+      "status": "unavailable",
+      "misses": 1
     },
     "catalog/grandsenonais_2025": {
-      "attempted_at": "2026-11-09T11:51:38.005635+00:00",
+      "attempted_at": "2026-12-21T10:55:36.650857+00:00",
       "checked_at": "2026-11-09T11:51:38.657600+00:00",
-      "status": "unavailable"
+      "status": "unavailable",
+      "misses": 1
     },
     "catalog/grandsenonais_2026": {
-      "attempted_at": "2026-11-09T11:51:38.657618+00:00",
+      "attempted_at": "2026-12-21T10:55:37.273510+00:00",
       "checked_at": "2026-11-09T11:51:39.309648+00:00",
-      "status": "unavailable"
+      "status": "unavailable",
+      "misses": 1
     },
     "catalog/grandunionchallenge_2025": {
-      "attempted_at": "2026-11-09T11:51:39.309667+00:00",
+      "attempted_at": "2026-12-21T10:55:37.895389+00:00",
       "checked_at": "2026-11-09T11:51:39.961866+00:00",
-      "status": "unavailable"
+      "status": "unavailable",
+      "misses": 1
     },
     "catalog/grandunionchallenge_2026": {
-      "attempted_at": "2026-11-09T11:51:39.961888+00:00",
+      "attempted_at": "2026-12-21T10:55:38.518509+00:00",
       "checked_at": "2026-11-09T11:51:40.613823+00:00",
-      "status": "unavailable"
+      "status": "unavailable",
+      "misses": 1
     },
     "catalog/grandwutai_2025": {
-      "attempted_at": "2026-11-09T11:51:40.613838+00:00",
+      "attempted_at": "2026-12-21T10:55:39.140701+00:00",
       "checked_at": "2026-11-09T11:51:41.265987+00:00",
-      "status": "unavailable"
+      "status": "unavailable",
+      "misses": 1
     },
     "catalog/grandwutai_2026": {
-      "attempted_at": "2026-11-09T11:51:41.266005+00:00",
+      "attempted_at": "2026-12-21T10:55:39.763033+00:00",
       "checked_at": "2026-11-09T11:51:41.918298+00:00",
-      "status": "unavailable"
+      "status": "unavailable",
+      "misses": 1
     },
     "catalog/granvueltavalledelgenal_2025": {
-      "attempted_at": "2026-11-09T11:51:41.918317+00:00",
+      "attempted_at": "2026-12-21T10:55:40.384833+00:00",
       "checked_at": "2026-11-09T11:51:42.570695+00:00",
-      "status": "unavailable"
+      "status": "unavailable",
+      "misses": 1
     },
     "catalog/granvueltavalledelgenal_2026": {
-      "attempted_at": "2026-11-09T11:51:42.570713+00:00",
+      "attempted_at": "2026-12-21T10:55:41.006688+00:00",
       "checked_at": "2026-11-09T11:51:43.222906+00:00",
-      "status": "unavailable"
+      "status": "unavailable",
+      "misses": 1
     },
     "catalog/gravona_2025": {
-      "attempted_at": "2026-11-09T11:51:43.222935+00:00",
+      "attempted_at": "2026-12-21T10:55:41.629226+00:00",
       "checked_at": "2026-11-09T11:51:43.874599+00:00",
-      "status": "unavailable"
+      "status": "unavailable",
+      "misses": 1
     },
     "catalog/gravona_2026": {
-      "attempted_at": "2026-11-09T11:51:43.874614+00:00",
+      "attempted_at": "2026-12-21T10:55:42.250854+00:00",
       "checked_at": "2026-11-09T11:51:44.526952+00:00",
-      "status": "unavailable"
+      "status": "unavailable",
+      "misses": 1
     },
     "catalog/grk3vm_2025": {
-      "attempted_at": "2026-11-09T11:51:44.526971+00:00",
+      "attempted_at": "2026-12-21T10:55:42.872544+00:00",
       "checked_at": "2026-11-09T11:51:45.178363+00:00",
-      "status": "unavailable"
+      "status": "unavailable",
+      "misses": 1
     },
     "catalog/gtauvergne_2025": {
-      "attempted_at": "2026-11-09T11:51:45.178380+00:00",
+      "attempted_at": "2026-12-21T10:55:43.495642+00:00",
       "checked_at": "2026-11-09T11:51:45.830413+00:00",
-      "status": "unavailable"
+      "status": "unavailable",
+      "misses": 1
     },
     "catalog/gtj200_2025": {
-      "attempted_at": "2026-11-09T11:51:45.830430+00:00",
+      "attempted_at": "2026-12-21T10:55:44.118429+00:00",
       "checked_at": "2026-11-09T11:51:46.483388+00:00",
-      "status": "unavailable"
+      "status": "unavailable",
+      "misses": 1
     },
     "catalog/gtj200_2026": {
-      "attempted_at": "2026-11-09T11:51:46.483406+00:00",
+      "attempted_at": "2026-12-21T10:55:44.740821+00:00",
       "checked_at": "2026-11-09T11:51:47.136511+00:00",
-      "status": "unavailable"
+      "status": "unavailable",
+      "misses": 1
     },
     "catalog/gtsj_2025": {
-      "attempted_at": "2026-11-09T11:51:47.136531+00:00",
+      "attempted_at": "2026-12-21T10:55:45.363580+00:00",
       "checked_at": "2026-11-09T11:51:47.788590+00:00",
-      "status": "unavailable"
+      "status": "unavailable",
+      "misses": 1
     },
     "catalog/gtsj_2026": {
-      "attempted_at": "2026-11-09T11:51:47.788611+00:00",
+      "attempted_at": "2026-12-21T10:55:45.986075+00:00",
       "checked_at": "2026-11-09T11:51:48.441365+00:00",
-      "status": "unavailable"
+      "status": "unavailable",
+      "misses": 1
     },
     "catalog/guanajuato25_2026": {
-      "attempted_at": "2026-11-09T11:51:48.441385+00:00",
+      "attempted_at": "2026-12-21T10:55:46.608796+00:00",
       "checked_at": "2026-11-09T11:51:49.093428+00:00",
-      "status": "unavailable"
+      "status": "unavailable",
+      "misses": 1
     },
     "catalog/guanajuato_2025": {
-      "attempted_at": "2026-11-09T11:51:49.093448+00:00",
+      "attempted_at": "2026-12-21T10:55:47.231111+00:00",
       "checked_at": "2026-11-09T11:51:49.745887+00:00",
-      "status": "unavailable"
+      "status": "unavailable",
+      "misses": 1
     },
     "catalog/gudaoyueye_2025": {
-      "attempted_at": "2026-11-09T11:51:49.745905+00:00",
+      "attempted_at": "2026-12-21T10:55:47.853731+00:00",
       "checked_at": "2026-11-09T11:51:50.397864+00:00",
-      "status": "unavailable"
+      "status": "unavailable",
+      "misses": 1
     },
     "catalog/gudaoyueye_2026": {
-      "attempted_at": "2026-11-09T11:51:50.397883+00:00",
+      "attempted_at": "2026-12-21T10:55:48.476682+00:00",
       "checked_at": "2026-11-09T11:51:51.050153+00:00",
-      "status": "unavailable"
+      "status": "unavailable",
+      "misses": 1
     },
     "catalog/hallo_2026": {
-      "attempted_at": "2026-11-09T11:51:51.050172+00:00",
-      "checked_at": "2026-11-09T11:51:51.728251+00:00",
+      "attempted_at": "2026-12-21T10:55:49.139387+00:00",
+      "checked_at": "2026-12-21T10:55:49.139387+00:00",
       "status": "ok"
     },
     "catalog/hardcore100_2025": {
-      "attempted_at": "2026-11-09T11:51:51.728269+00:00",
+      "attempted_at": "2026-12-21T10:55:49.768336+00:00",
       "checked_at": "2026-11-09T11:51:52.380677+00:00",
-      "status": "unavailable"
+      "status": "unavailable",
+      "misses": 1
     },
     "catalog/hardcore100_2026": {
-      "attempted_at": "2026-11-09T11:51:52.380696+00:00",
+      "attempted_at": "2026-12-21T10:55:50.391085+00:00",
       "checked_at": "2026-11-09T11:51:53.032768+00:00",
-      "status": "unavailable"
+      "status": "unavailable",
+      "misses": 1
     },
     "catalog/hariaextreme_2025": {
-      "attempted_at": "2026-11-09T11:51:53.032789+00:00",
+      "attempted_at": "2026-12-21T10:55:51.013004+00:00",
       "checked_at": "2026-11-09T11:51:53.685150+00:00",
-      "status": "unavailable"
+      "status": "unavailable",
+      "misses": 1
     },
     "catalog/hariaextreme_2026": {
-      "attempted_at": "2026-11-09T11:51:53.685171+00:00",
+      "attempted_at": "2026-12-21T10:55:51.635351+00:00",
       "checked_at": "2026-11-09T11:51:54.337892+00:00",
-      "status": "unavailable"
+      "status": "unavailable",
+      "misses": 1
     },
     "utmb/chiltern50_2026/25KM": {
       "checked_at": "2026-11-09T11:51:56.768907+00:00",
@@ -3753,339 +3805,403 @@
       "status": "ok"
     },
     "catalog/harricana_2025": {
-      "attempted_at": "2026-11-16T11:46:02.095925+00:00",
+      "attempted_at": "2026-12-21T10:55:52.257651+00:00",
       "checked_at": "2026-11-16T11:46:03.201143+00:00",
-      "status": "unavailable"
+      "status": "unavailable",
+      "misses": 1
     },
     "catalog/harricana_2026": {
-      "attempted_at": "2026-11-16T11:46:03.201159+00:00",
+      "attempted_at": "2026-12-21T10:55:52.879681+00:00",
       "checked_at": "2026-11-16T11:46:03.847705+00:00",
-      "status": "unavailable"
+      "status": "unavailable",
+      "misses": 1
     },
     "catalog/hb100_2025": {
-      "attempted_at": "2026-11-16T11:46:03.847714+00:00",
+      "attempted_at": "2026-12-21T10:55:53.501966+00:00",
       "checked_at": "2026-11-16T11:46:04.493708+00:00",
-      "status": "unavailable"
+      "status": "unavailable",
+      "misses": 1
     },
     "catalog/hb100_2026": {
-      "attempted_at": "2026-11-16T11:46:04.493717+00:00",
+      "attempted_at": "2026-12-21T10:55:54.124475+00:00",
       "checked_at": "2026-11-16T11:46:05.139839+00:00",
-      "status": "unavailable"
+      "status": "unavailable",
+      "misses": 1
     },
     "catalog/himamtrail_2026": {
-      "attempted_at": "2026-11-16T11:46:05.139850+00:00",
+      "attempted_at": "2026-12-21T10:55:54.746994+00:00",
       "checked_at": "2026-11-16T11:46:05.785580+00:00",
-      "status": "unavailable"
+      "status": "unavailable",
+      "misses": 1
     },
     "catalog/hivernaledestempliers_2026": {
-      "attempted_at": "2026-11-16T11:46:05.785593+00:00",
-      "checked_at": "2026-11-16T11:46:06.457466+00:00",
+      "attempted_at": "2026-12-21T10:55:55.430709+00:00",
+      "checked_at": "2026-12-21T10:55:55.430709+00:00",
       "status": "ok"
     },
     "catalog/hk100flex_2025": {
-      "attempted_at": "2026-11-16T11:46:06.457480+00:00",
+      "attempted_at": "2026-12-21T10:55:56.052608+00:00",
       "checked_at": "2026-11-16T11:46:07.103945+00:00",
-      "status": "unavailable"
+      "status": "unavailable",
+      "misses": 1
     },
     "catalog/hk100flex_2026": {
-      "attempted_at": "2026-11-16T11:46:07.103959+00:00",
+      "attempted_at": "2026-12-21T10:55:56.674659+00:00",
       "checked_at": "2026-11-16T11:46:07.750224+00:00",
-      "status": "unavailable"
+      "status": "unavailable",
+      "misses": 1
     },
     "catalog/hmdsfuerteventura_2025": {
-      "attempted_at": "2026-11-16T11:46:07.750239+00:00",
+      "attempted_at": "2026-12-21T10:55:57.296899+00:00",
       "checked_at": "2026-11-16T11:46:08.395819+00:00",
-      "status": "unavailable"
+      "status": "unavailable",
+      "misses": 1
     },
     "catalog/hmdsfuerteventura_2026": {
-      "attempted_at": "2026-11-16T11:46:08.395832+00:00",
+      "attempted_at": "2026-12-21T10:55:57.919110+00:00",
       "checked_at": "2026-11-16T11:46:09.041563+00:00",
-      "status": "unavailable"
+      "status": "unavailable",
+      "misses": 1
     },
     "catalog/hmdsjordan_2025": {
-      "attempted_at": "2026-11-16T11:46:09.041573+00:00",
+      "attempted_at": "2026-12-21T10:55:58.541934+00:00",
       "checked_at": "2026-11-16T11:46:09.687761+00:00",
-      "status": "unavailable"
+      "status": "unavailable",
+      "misses": 1
     },
     "catalog/hmdsjordan_2026": {
-      "attempted_at": "2026-11-16T11:46:09.687769+00:00",
+      "attempted_at": "2026-12-21T10:55:59.163905+00:00",
       "checked_at": "2026-11-16T11:46:10.333995+00:00",
-      "status": "unavailable"
+      "status": "unavailable",
+      "misses": 1
     },
     "catalog/hmdsmorocco_2025": {
-      "attempted_at": "2026-11-16T11:46:10.334007+00:00",
+      "attempted_at": "2026-12-21T10:55:59.786265+00:00",
       "checked_at": "2026-11-16T11:46:10.979883+00:00",
-      "status": "unavailable"
+      "status": "unavailable",
+      "misses": 1
     },
     "catalog/hmdsmorocco_2026": {
-      "attempted_at": "2026-11-16T11:46:10.979894+00:00",
+      "attempted_at": "2026-12-21T10:56:00.408626+00:00",
       "checked_at": "2026-11-16T11:46:11.625702+00:00",
-      "status": "unavailable"
+      "status": "unavailable",
+      "misses": 1
     },
     "catalog/hmdsperu_2025": {
-      "attempted_at": "2026-11-16T11:46:11.625714+00:00",
+      "attempted_at": "2026-12-21T10:56:01.031240+00:00",
       "checked_at": "2026-11-16T11:46:12.272027+00:00",
-      "status": "unavailable"
+      "status": "unavailable",
+      "misses": 1
     },
     "catalog/hmdsperu_2026": {
-      "attempted_at": "2026-11-16T11:46:12.272037+00:00",
+      "attempted_at": "2026-12-21T10:56:01.653848+00:00",
       "checked_at": "2026-11-16T11:46:12.917997+00:00",
-      "status": "unavailable"
+      "status": "unavailable",
+      "misses": 1
     },
     "catalog/hoiabaciunight_2026": {
-      "attempted_at": "2026-11-16T11:46:12.918009+00:00",
+      "attempted_at": "2026-12-21T10:56:02.275856+00:00",
       "checked_at": "2026-11-16T11:46:13.563684+00:00",
-      "status": "unavailable"
+      "status": "unavailable",
+      "misses": 1
     },
     "catalog/htvfrance_2026": {
-      "attempted_at": "2026-11-16T11:46:13.563695+00:00",
+      "attempted_at": "2026-12-21T10:56:02.898461+00:00",
       "checked_at": "2026-11-16T11:46:14.209980+00:00",
-      "status": "unavailable"
+      "status": "unavailable",
+      "misses": 1
     },
     "catalog/humanitrail_2026": {
-      "attempted_at": "2026-11-16T11:46:14.209991+00:00",
+      "attempted_at": "2026-12-21T10:56:03.521390+00:00",
       "checked_at": "2026-11-16T11:46:14.856730+00:00",
-      "status": "unavailable"
+      "status": "unavailable",
+      "misses": 1
     },
     "catalog/injetrail_2025": {
-      "attempted_at": "2026-11-16T11:46:14.856741+00:00",
+      "attempted_at": "2026-12-21T10:56:04.143328+00:00",
       "checked_at": "2026-11-16T11:46:15.503276+00:00",
-      "status": "unavailable"
+      "status": "unavailable",
+      "misses": 1
     },
     "catalog/injetrail_2026": {
-      "attempted_at": "2026-11-16T11:46:15.503287+00:00",
+      "attempted_at": "2026-12-21T10:56:04.765692+00:00",
       "checked_at": "2026-11-16T11:46:16.149388+00:00",
-      "status": "unavailable"
+      "status": "unavailable",
+      "misses": 1
     },
     "catalog/innsbrucktrail_2025": {
-      "attempted_at": "2026-11-16T11:46:16.149400+00:00",
+      "attempted_at": "2026-12-21T10:56:05.387834+00:00",
       "checked_at": "2026-11-16T11:46:16.795755+00:00",
-      "status": "unavailable"
+      "status": "unavailable",
+      "misses": 1
     },
     "catalog/inthanon_2025": {
-      "attempted_at": "2026-11-16T11:46:16.795767+00:00",
+      "attempted_at": "2026-12-21T10:56:06.010396+00:00",
       "checked_at": "2026-11-16T11:46:17.441440+00:00",
-      "status": "unavailable"
+      "status": "unavailable",
+      "misses": 1
     },
     "catalog/inthanon_2026": {
-      "attempted_at": "2026-11-16T11:46:17.441452+00:00",
+      "attempted_at": "2026-12-21T10:56:06.632802+00:00",
       "checked_at": "2026-11-16T11:46:18.087017+00:00",
-      "status": "unavailable"
+      "status": "unavailable",
+      "misses": 1
     },
     "catalog/ironb_2025": {
-      "attempted_at": "2026-11-16T11:46:18.087026+00:00",
+      "attempted_at": "2026-12-21T10:56:07.254637+00:00",
       "checked_at": "2026-11-16T11:46:18.732495+00:00",
-      "status": "unavailable"
+      "status": "unavailable",
+      "misses": 1
     },
     "catalog/ironb_2026": {
-      "attempted_at": "2026-11-16T11:46:18.732508+00:00",
+      "attempted_at": "2026-12-21T10:56:07.876975+00:00",
       "checked_at": "2026-11-16T11:46:19.378791+00:00",
-      "status": "unavailable"
+      "status": "unavailable",
+      "misses": 1
     },
     "catalog/itt_2025": {
-      "attempted_at": "2026-11-16T11:46:19.378800+00:00",
+      "attempted_at": "2026-12-21T10:56:08.498883+00:00",
       "checked_at": "2026-11-16T11:46:20.024925+00:00",
-      "status": "unavailable"
+      "status": "unavailable",
+      "misses": 1
     },
     "catalog/itt_2026": {
-      "attempted_at": "2026-11-16T11:46:20.024936+00:00",
+      "attempted_at": "2026-12-21T10:56:09.120600+00:00",
       "checked_at": "2026-11-16T11:46:20.671198+00:00",
-      "status": "unavailable"
+      "status": "unavailable",
+      "misses": 1
     },
     "catalog/jejutrail_2025": {
-      "attempted_at": "2026-11-16T11:46:20.671211+00:00",
+      "attempted_at": "2026-12-21T10:56:09.742706+00:00",
       "checked_at": "2026-11-16T11:46:21.316947+00:00",
-      "status": "unavailable"
+      "status": "unavailable",
+      "misses": 1
     },
     "catalog/jejutrail_2026": {
-      "attempted_at": "2026-11-16T11:46:21.316958+00:00",
+      "attempted_at": "2026-12-21T10:56:10.364865+00:00",
       "checked_at": "2026-11-16T11:46:21.962912+00:00",
-      "status": "unavailable"
+      "status": "unavailable",
+      "misses": 1
     },
     "catalog/jiangle100_2025": {
-      "attempted_at": "2026-11-16T11:46:21.962923+00:00",
+      "attempted_at": "2026-12-21T10:56:10.987140+00:00",
       "checked_at": "2026-11-16T11:46:22.609078+00:00",
-      "status": "unavailable"
+      "status": "unavailable",
+      "misses": 1
     },
     "catalog/jiangle100_2026": {
-      "attempted_at": "2026-11-16T11:46:22.609090+00:00",
+      "attempted_at": "2026-12-21T10:56:11.609839+00:00",
       "checked_at": "2026-11-16T11:46:23.254886+00:00",
-      "status": "unavailable"
+      "status": "unavailable",
+      "misses": 1
     },
     "catalog/jianglelongqishan_2025": {
-      "attempted_at": "2026-11-16T11:46:23.254897+00:00",
+      "attempted_at": "2026-12-21T10:56:12.232207+00:00",
       "checked_at": "2026-11-16T11:46:23.901229+00:00",
-      "status": "unavailable"
+      "status": "unavailable",
+      "misses": 1
     },
     "catalog/jianglelongqishan_2026": {
-      "attempted_at": "2026-11-16T11:46:23.901238+00:00",
+      "attempted_at": "2026-12-21T10:56:12.855009+00:00",
       "checked_at": "2026-11-16T11:46:24.547359+00:00",
-      "status": "unavailable"
+      "status": "unavailable",
+      "misses": 1
     },
     "catalog/jordanmds_2025": {
-      "attempted_at": "2026-11-16T11:46:24.547370+00:00",
+      "attempted_at": "2026-12-21T10:56:13.476682+00:00",
       "checked_at": "2026-11-16T11:46:25.193232+00:00",
-      "status": "unavailable"
+      "status": "unavailable",
+      "misses": 1
     },
     "catalog/jordanmds_2026": {
-      "attempted_at": "2026-11-16T11:46:25.193244+00:00",
+      "attempted_at": "2026-12-21T10:56:14.098609+00:00",
       "checked_at": "2026-11-16T11:46:25.839119+00:00",
-      "status": "unavailable"
+      "status": "unavailable",
+      "misses": 1
     },
     "catalog/jurassiccoastchallenge_2025": {
-      "attempted_at": "2026-11-16T11:46:25.839130+00:00",
+      "attempted_at": "2026-12-21T10:56:14.720766+00:00",
       "checked_at": "2026-11-16T11:46:26.485021+00:00",
-      "status": "unavailable"
+      "status": "unavailable",
+      "misses": 1
     },
     "catalog/jurassiccoastchallenge_2026": {
-      "attempted_at": "2026-11-16T11:46:26.485032+00:00",
+      "attempted_at": "2026-12-21T10:56:15.343871+00:00",
       "checked_at": "2026-11-16T11:46:27.130578+00:00",
-      "status": "unavailable"
+      "status": "unavailable",
+      "misses": 1
     },
     "catalog/jurisrun_2026": {
-      "attempted_at": "2026-11-16T11:46:27.130586+00:00",
+      "attempted_at": "2026-12-21T10:56:15.966329+00:00",
       "checked_at": "2026-11-16T11:46:27.776338+00:00",
-      "status": "unavailable"
+      "status": "unavailable",
+      "misses": 1
     },
     "catalog/kemaliyerun_2025": {
-      "attempted_at": "2026-11-16T11:46:27.776350+00:00",
+      "attempted_at": "2026-12-21T10:56:16.589026+00:00",
       "checked_at": "2026-11-16T11:46:28.422052+00:00",
-      "status": "unavailable"
+      "status": "unavailable",
+      "misses": 1
     },
     "catalog/korea50k_2025": {
-      "attempted_at": "2026-11-16T11:46:28.422063+00:00",
+      "attempted_at": "2026-12-21T10:56:17.210987+00:00",
       "checked_at": "2026-11-16T11:46:29.068338+00:00",
-      "status": "unavailable"
+      "status": "unavailable",
+      "misses": 1
     },
     "catalog/korea50k_2026": {
-      "attempted_at": "2026-11-16T11:46:29.068349+00:00",
+      "attempted_at": "2026-12-21T10:56:17.833415+00:00",
       "checked_at": "2026-11-16T11:46:29.714447+00:00",
-      "status": "unavailable"
+      "status": "unavailable",
+      "misses": 1
     },
     "catalog/kullamannen_2026": {
-      "attempted_at": "2026-11-16T11:46:29.714460+00:00",
-      "checked_at": "2026-11-16T11:46:30.360834+00:00",
+      "attempted_at": "2026-12-21T10:56:18.545867+00:00",
+      "checked_at": "2026-12-21T10:56:18.545867+00:00",
       "status": "ok"
     },
     "catalog/l2p24_2025": {
-      "attempted_at": "2026-11-16T11:46:30.360847+00:00",
+      "attempted_at": "2026-12-21T10:56:19.168173+00:00",
       "checked_at": "2026-11-16T11:46:31.006727+00:00",
-      "status": "unavailable"
+      "status": "unavailable",
+      "misses": 1
     },
     "catalog/l2p24_2026": {
-      "attempted_at": "2026-11-16T11:46:31.006739+00:00",
+      "attempted_at": "2026-12-21T10:56:19.796713+00:00",
       "checked_at": "2026-11-16T11:46:31.652826+00:00",
-      "status": "unavailable"
+      "status": "unavailable",
+      "misses": 1
     },
     "catalog/la-boucle-etoile_2026": {
-      "attempted_at": "2026-11-16T11:46:31.652834+00:00",
+      "attempted_at": "2026-12-21T10:56:20.418395+00:00",
       "checked_at": "2026-11-16T11:46:32.297784+00:00",
-      "status": "unavailable"
+      "status": "unavailable",
+      "misses": 1
     },
     "catalog/la-cordee-cyclo_2025": {
-      "attempted_at": "2026-11-16T11:46:32.297796+00:00",
+      "attempted_at": "2026-12-21T10:56:21.040191+00:00",
       "checked_at": "2026-11-16T11:46:32.942890+00:00",
-      "status": "unavailable"
+      "status": "unavailable",
+      "misses": 1
     },
     "catalog/la-cordee-cyclo_2026": {
-      "attempted_at": "2026-11-16T11:46:32.942901+00:00",
+      "attempted_at": "2026-12-21T10:56:21.661800+00:00",
       "checked_at": "2026-11-16T11:46:33.587694+00:00",
-      "status": "unavailable"
+      "status": "unavailable",
+      "misses": 1
     },
     "catalog/landelowtrail_2025": {
-      "attempted_at": "2026-11-16T11:46:33.587708+00:00",
+      "attempted_at": "2026-12-21T10:56:22.284020+00:00",
       "checked_at": "2026-11-16T11:46:34.242605+00:00",
-      "status": "unavailable"
+      "status": "unavailable",
+      "misses": 1
     },
     "catalog/lantauv_2025": {
-      "attempted_at": "2026-11-16T11:46:34.242616+00:00",
+      "attempted_at": "2026-12-21T10:56:22.907046+00:00",
       "checked_at": "2026-11-16T11:46:34.888554+00:00",
-      "status": "unavailable"
+      "status": "unavailable",
+      "misses": 1
     },
     "catalog/lantauv_2026": {
-      "attempted_at": "2026-11-16T11:46:34.888565+00:00",
+      "attempted_at": "2026-12-21T10:56:23.529663+00:00",
       "checked_at": "2026-11-16T11:46:35.534991+00:00",
-      "status": "unavailable"
+      "status": "unavailable",
+      "misses": 1
     },
     "catalog/lavenivici_2026": {
-      "attempted_at": "2026-11-16T11:46:35.535003+00:00",
-      "checked_at": "2026-11-16T11:46:36.203399+00:00",
+      "attempted_at": "2026-12-21T10:56:24.185189+00:00",
+      "checked_at": "2026-12-21T10:56:24.185189+00:00",
       "status": "ok"
     },
     "catalog/ldhdsens_2026": {
-      "attempted_at": "2026-11-16T11:46:36.203439+00:00",
+      "attempted_at": "2026-12-21T10:56:24.807602+00:00",
       "checked_at": "2026-11-16T11:46:36.849995+00:00",
-      "status": "unavailable"
+      "status": "unavailable",
+      "misses": 1
     },
     "catalog/lgtra_2025": {
-      "attempted_at": "2026-11-16T11:46:36.850007+00:00",
+      "attempted_at": "2026-12-21T10:56:25.430085+00:00",
       "checked_at": "2026-11-16T11:46:37.496018+00:00",
-      "status": "unavailable"
+      "status": "unavailable",
+      "misses": 1
     },
     "catalog/lgtra_2026": {
-      "attempted_at": "2026-11-16T11:46:37.496030+00:00",
+      "attempted_at": "2026-12-21T10:56:26.051898+00:00",
       "checked_at": "2026-11-16T11:46:38.142089+00:00",
-      "status": "unavailable"
+      "status": "unavailable",
+      "misses": 1
     },
     "catalog/lijiangskyview_2025": {
-      "attempted_at": "2026-11-16T11:46:38.142100+00:00",
+      "attempted_at": "2026-12-21T10:56:26.674003+00:00",
       "checked_at": "2026-11-16T11:46:38.788761+00:00",
-      "status": "unavailable"
+      "status": "unavailable",
+      "misses": 1
     },
     "catalog/lijiangskyview_2026": {
-      "attempted_at": "2026-11-16T11:46:38.788772+00:00",
+      "attempted_at": "2026-12-21T10:56:27.296054+00:00",
       "checked_at": "2026-11-16T11:46:39.434595+00:00",
-      "status": "unavailable"
+      "status": "unavailable",
+      "misses": 1
     },
     "catalog/linfernaltrail_2025": {
-      "attempted_at": "2026-11-16T11:46:39.434606+00:00",
+      "attempted_at": "2026-12-21T10:56:27.917647+00:00",
       "checked_at": "2026-11-16T11:46:40.080760+00:00",
-      "status": "unavailable"
+      "status": "unavailable",
+      "misses": 1
     },
     "catalog/linfernaltrail_2026": {
-      "attempted_at": "2026-11-16T11:46:40.080770+00:00",
+      "attempted_at": "2026-12-21T10:56:28.539390+00:00",
       "checked_at": "2026-11-16T11:46:40.726779+00:00",
-      "status": "unavailable"
+      "status": "unavailable",
+      "misses": 1
     },
     "catalog/lmv-breizhchrono_2025": {
-      "attempted_at": "2026-11-16T11:46:40.726789+00:00",
+      "attempted_at": "2026-12-21T10:56:29.160815+00:00",
       "checked_at": "2026-11-16T11:46:41.371791+00:00",
-      "status": "unavailable"
+      "status": "unavailable",
+      "misses": 1
     },
     "catalog/lmv-breizhchrono_2026": {
-      "attempted_at": "2026-11-16T11:46:41.371802+00:00",
+      "attempted_at": "2026-12-21T10:56:29.782727+00:00",
       "checked_at": "2026-11-16T11:46:42.016526+00:00",
-      "status": "unavailable"
+      "status": "unavailable",
+      "misses": 1
     },
     "catalog/london2cambridge_2025": {
-      "attempted_at": "2026-11-16T11:46:42.016544+00:00",
+      "attempted_at": "2026-12-21T10:56:30.404899+00:00",
       "checked_at": "2026-11-16T11:46:42.662454+00:00",
-      "status": "unavailable"
+      "status": "unavailable",
+      "misses": 1
     },
     "catalog/london2cambridge_2026": {
-      "attempted_at": "2026-11-16T11:46:42.662461+00:00",
+      "attempted_at": "2026-12-21T10:56:31.027397+00:00",
       "checked_at": "2026-11-16T11:46:43.308975+00:00",
-      "status": "unavailable"
+      "status": "unavailable",
+      "misses": 1
     },
     "catalog/londonhike_2025": {
-      "attempted_at": "2026-11-16T11:46:43.308986+00:00",
+      "attempted_at": "2026-12-21T10:56:31.649658+00:00",
       "checked_at": "2026-11-16T11:46:43.954513+00:00",
-      "status": "unavailable"
+      "status": "unavailable",
+      "misses": 1
     },
     "catalog/londonhike_2026": {
-      "attempted_at": "2026-11-16T11:46:43.954528+00:00",
+      "attempted_at": "2026-12-21T10:56:32.272361+00:00",
       "checked_at": "2026-11-16T11:46:44.600889+00:00",
-      "status": "unavailable"
+      "status": "unavailable",
+      "misses": 1
     },
     "catalog/longqishan-ultratrailchallenge_2025": {
-      "attempted_at": "2026-11-16T11:46:44.600900+00:00",
+      "attempted_at": "2026-12-21T10:56:32.893943+00:00",
       "checked_at": "2026-11-16T11:46:45.245780+00:00",
-      "status": "unavailable"
+      "status": "unavailable",
+      "misses": 1
     },
     "catalog/longqishan-ultratrailchallenge_2026": {
-      "attempted_at": "2026-11-16T11:46:45.245790+00:00",
+      "attempted_at": "2026-12-21T10:56:33.515135+00:00",
       "checked_at": "2026-11-16T11:46:45.890497+00:00",
-      "status": "unavailable"
+      "status": "unavailable",
+      "misses": 1
     },
     "catalog/lookingglass50_2025": {
       "attempted_at": "2026-11-16T11:46:45.890507+00:00",
@@ -9140,6 +9256,516 @@
     "utmb/lcdmt_2026/50K": {
       "checked_at": "2026-12-18T11:18:56.565136+00:00",
       "attempted_at": "2026-12-18T11:18:56.565136+00:00",
+      "status": "ok"
+    },
+    "utmb/templiers_2025/integra": {
+      "checked_at": "2026-12-21T10:58:47.861080+00:00",
+      "attempted_at": "2026-12-21T10:58:47.861080+00:00",
+      "status": "ok"
+    },
+    "utmb/transjeju_2025/100k": {
+      "checked_at": "2026-12-21T11:04:48.694833+00:00",
+      "attempted_at": "2026-12-21T11:04:48.694833+00:00",
+      "status": "ok"
+    },
+    "utmb/lcdmt_2026/70K": {
+      "checked_at": "2026-12-21T11:06:06.504519+00:00",
+      "attempted_at": "2026-12-21T11:06:06.504519+00:00",
+      "status": "ok"
+    },
+    "utmb/paladru_2026/55km": {
+      "checked_at": "2026-12-21T11:08:16.244018+00:00",
+      "attempted_at": "2026-12-21T11:08:16.244018+00:00",
+      "status": "ok"
+    },
+    "utmb/paladru_2026/84km": {
+      "checked_at": "2026-12-21T11:10:26.084899+00:00",
+      "attempted_at": "2026-12-21T11:10:26.084899+00:00",
+      "status": "ok"
+    },
+    "utmb/penyagolosa_2026/csp": {
+      "checked_at": "2026-12-21T11:12:36.420244+00:00",
+      "attempted_at": "2026-12-21T11:12:36.420244+00:00",
+      "status": "ok"
+    },
+    "utmb/penyagolosa_2026/mim": {
+      "checked_at": "2026-12-21T11:14:47.712014+00:00",
+      "attempted_at": "2026-12-21T11:14:47.712014+00:00",
+      "status": "ok"
+    },
+    "utmb/transaubrac_2026/TA105": {
+      "checked_at": "2026-12-21T11:16:58.811676+00:00",
+      "attempted_at": "2026-12-21T11:16:58.811676+00:00",
+      "status": "ok"
+    },
+    "utmb/transaubrac_2026/TA13": {
+      "checked_at": "2026-12-21T11:16:59.451546+00:00",
+      "attempted_at": "2026-12-21T11:16:59.451546+00:00",
+      "status": "excluded"
+    },
+    "utmb/transaubrac_2026/TA50": {
+      "checked_at": "2026-12-21T11:19:09.268490+00:00",
+      "attempted_at": "2026-12-21T11:19:09.268490+00:00",
+      "status": "ok"
+    },
+    "utmb/transaubrac_2026/TA75": {
+      "checked_at": "2026-12-21T11:21:18.880422+00:00",
+      "attempted_at": "2026-12-21T11:21:18.880422+00:00",
+      "status": "ok"
+    },
+    "utmb/puertovallarta_2026/20K": {
+      "checked_at": "2026-12-21T11:21:19.517252+00:00",
+      "attempted_at": "2026-12-21T11:21:19.517252+00:00",
+      "status": "excluded"
+    },
+    "utmb/puertovallarta_2026/37k": {
+      "checked_at": "2026-12-21T11:21:20.152874+00:00",
+      "attempted_at": "2026-12-21T11:21:20.152874+00:00",
+      "status": "excluded"
+    },
+    "utmb/puertovallarta_2026/53K": {
+      "checked_at": "2026-12-21T11:23:29.270715+00:00",
+      "attempted_at": "2026-12-21T11:23:29.270715+00:00",
+      "status": "ok"
+    },
+    "utmb/puertovallarta_2026/5K": {
+      "checked_at": "2026-12-21T11:23:29.907078+00:00",
+      "attempted_at": "2026-12-21T11:23:29.907078+00:00",
+      "status": "excluded"
+    },
+    "utmb/puertovallarta_2026/81K": {
+      "checked_at": "2026-12-21T11:25:08.122544+00:00",
+      "attempted_at": "2026-12-21T11:25:08.122544+00:00",
+      "status": "ok"
+    },
+    "utmb/windsor_2026/10KM": {
+      "checked_at": "2026-12-21T11:25:08.788669+00:00",
+      "attempted_at": "2026-12-21T11:25:08.788669+00:00",
+      "status": "excluded"
+    },
+    "utmb/windsor_2026/25KM": {
+      "checked_at": "2026-12-21T11:25:09.429536+00:00",
+      "attempted_at": "2026-12-21T11:25:09.429536+00:00",
+      "status": "excluded"
+    },
+    "utmb/windsor_2026/50KM": {
+      "checked_at": "2026-12-21T11:27:19.145820+00:00",
+      "attempted_at": "2026-12-21T11:27:19.145820+00:00",
+      "status": "ok"
+    },
+    "utmb/100milesofistria_2026/110K": {
+      "checked_at": "2026-12-21T11:29:28.859171+00:00",
+      "attempted_at": "2026-12-21T11:29:28.859171+00:00",
+      "status": "ok"
+    },
+    "utmb/100milesofistria_2026/168K": {
+      "checked_at": "2026-12-21T11:31:38.625416+00:00",
+      "attempted_at": "2026-12-21T11:31:38.625416+00:00",
+      "status": "ok"
+    },
+    "utmb/100milesofistria_2026/21K": {
+      "checked_at": "2026-12-21T11:31:39.268608+00:00",
+      "attempted_at": "2026-12-21T11:31:39.268608+00:00",
+      "status": "excluded"
+    },
+    "utmb/100milesofistria_2026/42K": {
+      "checked_at": "2026-12-21T11:33:48.726749+00:00",
+      "attempted_at": "2026-12-21T11:33:48.726749+00:00",
+      "status": "ok"
+    },
+    "utmb/100milesofistria_2026/69K": {
+      "checked_at": "2026-12-21T11:35:58.203608+00:00",
+      "attempted_at": "2026-12-21T11:35:58.203608+00:00",
+      "status": "ok"
+    },
+    "utmb/cnn_2026/GDV": {
+      "checked_at": "2026-12-21T11:38:07.221089+00:00",
+      "attempted_at": "2026-12-21T11:38:07.221089+00:00",
+      "status": "ok"
+    },
+    "utmb/cnn_2026/MAC6": {
+      "checked_at": "2026-12-21T11:38:07.861248+00:00",
+      "attempted_at": "2026-12-21T11:38:07.861248+00:00",
+      "status": "excluded"
+    },
+    "utmb/cnn_2026/TDB": {
+      "checked_at": "2026-12-21T11:40:16.756730+00:00",
+      "attempted_at": "2026-12-21T11:40:16.756730+00:00",
+      "status": "ok"
+    },
+    "utmb/cnn_2026/VOSGI": {
+      "checked_at": "2026-12-21T11:40:17.394849+00:00",
+      "attempted_at": "2026-12-21T11:40:17.394849+00:00",
+      "status": "excluded"
+    },
+    "utmb/desertrats_2026/100k": {
+      "misses": 1,
+      "attempted_at": "2026-12-21T11:42:26.857703+00:00",
+      "status": "failed"
+    },
+    "utmb/desertrats_2026/10k": {
+      "checked_at": "2026-12-21T11:42:27.496449+00:00",
+      "attempted_at": "2026-12-21T11:42:27.496449+00:00",
+      "status": "excluded"
+    },
+    "utmb/desertrats_2026/21k": {
+      "checked_at": "2026-12-21T11:42:28.131966+00:00",
+      "attempted_at": "2026-12-21T11:42:28.131966+00:00",
+      "status": "excluded"
+    },
+    "utmb/desertrats_2026/50k": {
+      "checked_at": "2026-12-21T11:44:37.367131+00:00",
+      "attempted_at": "2026-12-21T11:44:37.367131+00:00",
+      "status": "ok"
+    },
+    "utmb/moganshan_2026/CMG": {
+      "checked_at": "2026-12-21T11:46:48.064680+00:00",
+      "attempted_at": "2026-12-21T11:46:48.064680+00:00",
+      "status": "ok"
+    },
+    "utmb/moganshan_2026/DMG": {
+      "checked_at": "2026-12-21T11:48:58.909650+00:00",
+      "attempted_at": "2026-12-21T11:48:58.909650+00:00",
+      "status": "ok"
+    },
+    "utmb/moganshan_2026/EMG": {
+      "checked_at": "2026-12-21T11:48:59.549448+00:00",
+      "attempted_at": "2026-12-21T11:48:59.549448+00:00",
+      "status": "excluded"
+    },
+    "utmb/moganshan_2026/MMG": {
+      "checked_at": "2026-12-21T11:51:11.435480+00:00",
+      "attempted_at": "2026-12-21T11:51:11.435480+00:00",
+      "status": "ok"
+    },
+    "utmb/patagoniarun_2026/100mil": {
+      "checked_at": "2026-12-21T11:53:22.212604+00:00",
+      "attempted_at": "2026-12-21T11:53:22.212604+00:00",
+      "status": "ok"
+    },
+    "utmb/patagoniarun_2026/10kilo": {
+      "checked_at": "2026-12-21T11:53:22.852806+00:00",
+      "attempted_at": "2026-12-21T11:53:22.852806+00:00",
+      "status": "excluded"
+    },
+    "utmb/patagoniarun_2026/110kil": {
+      "checked_at": "2026-12-21T11:55:33.124181+00:00",
+      "attempted_at": "2026-12-21T11:55:33.124181+00:00",
+      "status": "ok"
+    },
+    "utmb/patagoniarun_2026/21kilo": {
+      "checked_at": "2026-12-21T11:55:33.763368+00:00",
+      "attempted_at": "2026-12-21T11:55:33.763368+00:00",
+      "status": "excluded"
+    },
+    "utmb/patagoniarun_2026/42kilo": {
+      "checked_at": "2026-12-21T11:57:44.393876+00:00",
+      "attempted_at": "2026-12-21T11:57:44.393876+00:00",
+      "status": "ok"
+    },
+    "utmb/patagoniarun_2026/70kil": {
+      "checked_at": "2026-12-21T11:59:55.061247+00:00",
+      "attempted_at": "2026-12-21T11:59:55.061247+00:00",
+      "status": "ok"
+    },
+    "utmb/western_2026/10": {
+      "checked_at": "2026-12-21T11:59:55.735681+00:00",
+      "attempted_at": "2026-12-21T11:59:55.735681+00:00",
+      "status": "excluded"
+    },
+    "utmb/western_2026/100": {
+      "checked_at": "2026-12-21T12:00:58.160062+00:00",
+      "attempted_at": "2026-12-21T12:00:58.160062+00:00",
+      "status": "ok"
+    },
+    "utmb/western_2026/165": {
+      "checked_at": "2026-12-21T12:01:52.686376+00:00",
+      "attempted_at": "2026-12-21T12:01:52.686376+00:00",
+      "status": "ok"
+    },
+    "utmb/western_2026/25": {
+      "checked_at": "2026-12-21T12:01:53.325619+00:00",
+      "attempted_at": "2026-12-21T12:01:53.325619+00:00",
+      "status": "excluded"
+    },
+    "utmb/western_2026/42": {
+      "checked_at": "2026-12-21T12:04:01.816253+00:00",
+      "attempted_at": "2026-12-21T12:04:01.816253+00:00",
+      "status": "ok"
+    },
+    "utmb/western_2026/65": {
+      "checked_at": "2026-12-21T12:05:54.683234+00:00",
+      "attempted_at": "2026-12-21T12:05:54.683234+00:00",
+      "status": "ok"
+    },
+    "utmb/fouleedeferrandi_2026/6km": {
+      "checked_at": "2026-12-21T12:05:55.367851+00:00",
+      "attempted_at": "2026-12-21T12:05:55.367851+00:00",
+      "status": "excluded"
+    },
+    "utmb/eventtest_2026/k110": {
+      "checked_at": "2026-12-21T12:06:04.614109+00:00",
+      "attempted_at": "2026-12-21T12:06:04.614109+00:00",
+      "status": "ok"
+    },
+    "utmb/fouleesassurance_2026/10km": {
+      "checked_at": "2026-12-21T12:06:05.276495+00:00",
+      "attempted_at": "2026-12-21T12:06:05.276495+00:00",
+      "status": "excluded"
+    },
+    "utmb/fouleesassurance_2026/5km": {
+      "checked_at": "2026-12-21T12:06:05.913367+00:00",
+      "attempted_at": "2026-12-21T12:06:05.913367+00:00",
+      "status": "excluded"
+    },
+    "utmb/fouleesassurance_2026/marche": {
+      "checked_at": "2026-12-21T12:06:06.553526+00:00",
+      "attempted_at": "2026-12-21T12:06:06.553526+00:00",
+      "status": "excluded"
+    },
+    "utmb/lut_2026/12km": {
+      "checked_at": "2026-12-21T12:06:07.192543+00:00",
+      "attempted_at": "2026-12-21T12:06:07.192543+00:00",
+      "status": "excluded"
+    },
+    "utmb/lut_2026/18km": {
+      "checked_at": "2026-12-21T12:06:07.828093+00:00",
+      "attempted_at": "2026-12-21T12:06:07.828093+00:00",
+      "status": "excluded"
+    },
+    "utmb/lut_2026/28km": {
+      "checked_at": "2026-12-21T12:06:08.468665+00:00",
+      "attempted_at": "2026-12-21T12:06:08.468665+00:00",
+      "status": "excluded"
+    },
+    "utmb/lut_2026/38km": {
+      "checked_at": "2026-12-21T12:06:09.106683+00:00",
+      "attempted_at": "2026-12-21T12:06:09.106683+00:00",
+      "status": "excluded"
+    },
+    "utmb/reventonelpaso_2026/classic": {
+      "checked_at": "2026-12-21T12:06:09.769105+00:00",
+      "attempted_at": "2026-12-21T12:06:09.769105+00:00",
+      "status": "excluded"
+    },
+    "utmb/reventonelpaso_2026/maraton": {
+      "checked_at": "2026-12-21T12:07:29.092143+00:00",
+      "attempted_at": "2026-12-21T12:07:29.092143+00:00",
+      "status": "ok"
+    },
+    "utmb/reventonelpaso_2026/mini": {
+      "checked_at": "2026-12-21T12:07:29.733812+00:00",
+      "attempted_at": "2026-12-21T12:07:29.733812+00:00",
+      "status": "excluded"
+    },
+    "utmb/reventonelpaso_2026/sprint": {
+      "checked_at": "2026-12-21T12:07:30.373579+00:00",
+      "attempted_at": "2026-12-21T12:07:30.373579+00:00",
+      "status": "excluded"
+    },
+    "utmb/reventonelpaso_2026/starter": {
+      "checked_at": "2026-12-21T12:07:31.015761+00:00",
+      "attempted_at": "2026-12-21T12:07:31.015761+00:00",
+      "status": "excluded"
+    },
+    "utmb/reventonelpaso_2026/sub10": {
+      "checked_at": "2026-12-21T12:07:31.652899+00:00",
+      "attempted_at": "2026-12-21T12:07:31.652899+00:00",
+      "status": "excluded"
+    },
+    "utmb/reventonelpaso_2026/sub12": {
+      "checked_at": "2026-12-21T12:07:32.290211+00:00",
+      "attempted_at": "2026-12-21T12:07:32.290211+00:00",
+      "status": "excluded"
+    },
+    "utmb/reventonelpaso_2026/sub14": {
+      "checked_at": "2026-12-21T12:07:32.927496+00:00",
+      "attempted_at": "2026-12-21T12:07:32.927496+00:00",
+      "status": "excluded"
+    },
+    "utmb/reventonelpaso_2026/sub16": {
+      "checked_at": "2026-12-21T12:07:33.565623+00:00",
+      "attempted_at": "2026-12-21T12:07:33.565623+00:00",
+      "status": "excluded"
+    },
+    "utmb/reventonelpaso_2026/sub18": {
+      "checked_at": "2026-12-21T12:07:34.205106+00:00",
+      "attempted_at": "2026-12-21T12:07:34.205106+00:00",
+      "status": "excluded"
+    },
+    "utmb/reventonelpaso_2026/sub8": {
+      "checked_at": "2026-12-21T12:07:34.843656+00:00",
+      "attempted_at": "2026-12-21T12:07:34.843656+00:00",
+      "status": "excluded"
+    },
+    "utmb/reventonelpaso_2026/subida": {
+      "checked_at": "2026-12-21T12:07:35.482042+00:00",
+      "attempted_at": "2026-12-21T12:07:35.482042+00:00",
+      "status": "excluded"
+    },
+    "utmb/reventonelpaso_2026/ultra": {
+      "checked_at": "2026-12-21T12:08:21.147147+00:00",
+      "attempted_at": "2026-12-21T12:08:21.147147+00:00",
+      "status": "ok"
+    },
+    "utmb/traildesvallees_2026/TDV34": {
+      "checked_at": "2026-12-21T12:08:21.820264+00:00",
+      "attempted_at": "2026-12-21T12:08:21.820264+00:00",
+      "status": "excluded"
+    },
+    "utmb/traildesvallees_2026/coet12": {
+      "checked_at": "2026-12-21T12:08:22.460590+00:00",
+      "attempted_at": "2026-12-21T12:08:22.460590+00:00",
+      "status": "excluded"
+    },
+    "utmb/traildesvallees_2026/gtdv666": {
+      "checked_at": "2026-12-21T12:10:31.617378+00:00",
+      "attempted_at": "2026-12-21T12:10:31.617378+00:00",
+      "status": "ok"
+    },
+    "utmb/traildesvallees_2026/mesn15": {
+      "checked_at": "2026-12-21T12:10:32.257612+00:00",
+      "attempted_at": "2026-12-21T12:10:32.257612+00:00",
+      "status": "excluded"
+    },
+    "utmb/traildesvallees_2026/roch25": {
+      "checked_at": "2026-12-21T12:10:32.895970+00:00",
+      "attempted_at": "2026-12-21T12:10:32.895970+00:00",
+      "status": "excluded"
+    },
+    "utmb/traildesvallees_2026/tour42": {
+      "checked_at": "2026-12-21T12:12:41.768601+00:00",
+      "attempted_at": "2026-12-21T12:12:41.768601+00:00",
+      "status": "ok"
+    },
+    "utmb/traildesvallees_2026/utdv115": {
+      "checked_at": "2026-12-21T12:14:29.575190+00:00",
+      "attempted_at": "2026-12-21T12:14:29.575190+00:00",
+      "status": "ok"
+    },
+    "utmb/bath50_2026/10KM": {
+      "checked_at": "2026-12-21T12:14:30.244835+00:00",
+      "attempted_at": "2026-12-21T12:14:30.244835+00:00",
+      "status": "excluded"
+    },
+    "utmb/bath50_2026/29KM": {
+      "checked_at": "2026-12-21T12:14:30.884032+00:00",
+      "attempted_at": "2026-12-21T12:14:30.884032+00:00",
+      "status": "excluded"
+    },
+    "utmb/bath50_2026/50KM": {
+      "checked_at": "2026-12-21T12:16:40.651607+00:00",
+      "attempted_at": "2026-12-21T12:16:40.651607+00:00",
+      "status": "ok"
+    },
+    "utmb/chianti_2026/CHT": {
+      "checked_at": "2026-12-21T12:16:41.292494+00:00",
+      "attempted_at": "2026-12-21T12:16:41.292494+00:00",
+      "status": "excluded"
+    },
+    "utmb/chianti_2026/CMT": {
+      "checked_at": "2026-12-21T12:18:51.679757+00:00",
+      "attempted_at": "2026-12-21T12:18:51.679757+00:00",
+      "status": "ok"
+    },
+    "utmb/chianti_2026/CUT": {
+      "checked_at": "2026-12-21T12:21:02.555086+00:00",
+      "attempted_at": "2026-12-21T12:21:02.555086+00:00",
+      "status": "ok"
+    },
+    "utmb/chianti_2026/CWR": {
+      "checked_at": "2026-12-21T12:21:03.192333+00:00",
+      "attempted_at": "2026-12-21T12:21:03.192333+00:00",
+      "status": "excluded"
+    },
+    "utmb/chianti_2026/UTCC": {
+      "checked_at": "2026-12-21T12:23:13.596513+00:00",
+      "attempted_at": "2026-12-21T12:23:13.596513+00:00",
+      "status": "ok"
+    },
+    "utmb/ecotrail_2026/10km": {
+      "checked_at": "2026-12-21T12:23:14.290261+00:00",
+      "attempted_at": "2026-12-21T12:23:14.290261+00:00",
+      "status": "excluded"
+    },
+    "utmb/ecotrail_2026/120km": {
+      "checked_at": "2026-12-21T12:25:27.038658+00:00",
+      "attempted_at": "2026-12-21T12:25:27.038658+00:00",
+      "status": "ok"
+    },
+    "utmb/ecotrail_2026/20km": {
+      "checked_at": "2026-12-21T12:25:27.679225+00:00",
+      "attempted_at": "2026-12-21T12:25:27.679225+00:00",
+      "status": "excluded"
+    },
+    "utmb/ecotrail_2026/30km": {
+      "checked_at": "2026-12-21T12:25:28.319084+00:00",
+      "attempted_at": "2026-12-21T12:25:28.319084+00:00",
+      "status": "excluded"
+    },
+    "utmb/ecotrail_2026/35km": {
+      "checked_at": "2026-12-21T12:25:28.959472+00:00",
+      "attempted_at": "2026-12-21T12:25:28.959472+00:00",
+      "status": "excluded"
+    },
+    "utmb/ecotrail_2026/45km": {
+      "checked_at": "2026-12-21T12:27:40.584328+00:00",
+      "attempted_at": "2026-12-21T12:27:40.584328+00:00",
+      "status": "ok"
+    },
+    "utmb/ecotrail_2026/80km": {
+      "checked_at": "2026-12-21T12:29:54.628092+00:00",
+      "attempted_at": "2026-12-21T12:29:54.628092+00:00",
+      "status": "ok"
+    },
+    "utmb/ecotrail_2026/mn10km": {
+      "checked_at": "2026-12-21T12:29:55.267874+00:00",
+      "attempted_at": "2026-12-21T12:29:55.267874+00:00",
+      "status": "excluded"
+    },
+    "utmb/ecotrail_2026/mn20km": {
+      "checked_at": "2026-12-21T12:29:55.907460+00:00",
+      "attempted_at": "2026-12-21T12:29:55.907460+00:00",
+      "status": "excluded"
+    },
+    "utmb/neandertrail_2026/cromag": {
+      "checked_at": "2026-12-21T12:29:56.570917+00:00",
+      "attempted_at": "2026-12-21T12:29:56.570917+00:00",
+      "status": "excluded"
+    },
+    "utmb/neandertrail_2026/erectus": {
+      "checked_at": "2026-12-21T12:29:57.214869+00:00",
+      "attempted_at": "2026-12-21T12:29:57.214869+00:00",
+      "status": "excluded"
+    },
+    "utmb/neandertrail_2026/habilis": {
+      "checked_at": "2026-12-21T12:29:57.852602+00:00",
+      "attempted_at": "2026-12-21T12:29:57.852602+00:00",
+      "status": "excluded"
+    },
+    "utmb/neandertrail_2026/homosap": {
+      "checked_at": "2026-12-21T12:29:58.490405+00:00",
+      "attempted_at": "2026-12-21T12:29:58.490405+00:00",
+      "status": "excluded"
+    },
+    "utmb/sciacchetrail_2026/100k": {
+      "checked_at": "2026-12-21T12:29:59.161728+00:00",
+      "attempted_at": "2026-12-21T12:29:59.161728+00:00",
+      "status": "excluded"
+    },
+    "utmb/sciacchetrail_2026/47k": {
+      "checked_at": "2026-12-21T12:29:59.802655+00:00",
+      "attempted_at": "2026-12-21T12:29:59.802655+00:00",
+      "status": "excluded"
+    },
+    "utmb/ushuaiabyutmb_2026/advance": {
+      "checked_at": "2026-12-21T12:31:12.102994+00:00",
+      "attempted_at": "2026-12-21T12:31:12.102994+00:00",
+      "status": "ok"
+    },
+    "utmb/ushuaiabyutmb_2026/challen": {
+      "checked_at": "2026-12-21T12:33:21.401163+00:00",
+      "attempted_at": "2026-12-21T12:33:21.401163+00:00",
       "status": "ok"
     }
   }
