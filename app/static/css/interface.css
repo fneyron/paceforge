@@ -2527,6 +2527,7 @@ html[data-pf-pointer] .pf-cal-weeklink:focus-visible { outline: none; }
 .pf-runner-head small { margin-left: auto; font-size: .8125rem; font-weight: 600; color: rgb(var(--pf-gray-600)); }
 .pf-runner-head small.is-up { color: rgb(var(--pf-state-ok)); }
 .pf-runner-head small.is-down { color: rgb(var(--pf-state-warn-text)); }
+.pf-runner-head.is-late { flex-wrap: wrap; row-gap: 2px; }
 .pf-runner-times { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 10px 0 0; padding: 0; list-style: none; }
 .pf-runner-times li { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border-radius: 10px; background: rgb(var(--pf-soft)); }
 .pf-runner-times small { font-size: .75rem; color: rgb(var(--pf-gray-600)); }
