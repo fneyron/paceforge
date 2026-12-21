@@ -10,9 +10,10 @@
   var src = (me && me.getAttribute("data-echarts")) || "/static/vendor/echarts-6.1.0-pf.min.js";
 
   // a load that fails (a deploy restarting the server, a phone between networks: the owner's iPhone, 2026-12-21,
-  // « ça plante le chargement », 30 jours left empty) is tried again after 1, 3 then 8 s before the boxes give up;
+  // « ça plante le chargement », 30 jours left empty; again that evening, « de nouveau bug affichage », after the
+  // database moved) is tried again after 1, 3, 8, 15 then 30 s; past that, each empty box offers « Réessayer », and
   // coming back online or to the page tries once more
-  var RETRY = [1000, 3000, 8000];
+  var RETRY = [1000, 3000, 8000, 15000, 30000];
   function inject(tries, ok, ko) {
     var s = document.createElement("script");
     s.src = tries ? src + (src.indexOf("?") < 0 ? "?" : "&") + "r=" + tries : src;
@@ -711,12 +712,33 @@
     show(fig.__pfvizCur ? fig.__pfvizCur() : -1);
   }
 
+  // a box left without a drawing (ECharts never came, or its chart failed) says so and offers to try again, rather
+  // than a blank card under its legend
+  function failed(el, on) {
+    var note = el.querySelector(".pf-ec-retry");
+    el.classList.toggle("is-ec-failed", on);
+    if (!on) { if (note) note.remove(); return; }
+    if (note) return;
+    note = document.createElement("button");
+    note.type = "button"; note.className = "pf-ec-retry";
+    note.textContent = "Graphique non chargé · Réessayer";
+    note.addEventListener("click", function () { note.textContent = "Chargement…"; scan(document); });
+    el.appendChild(note);
+  }
+
   function scan(root) {
     var boxes = (root || document).querySelectorAll("[data-ec]");
     charts = charts.filter(function (c) { if (c.isDisposed() || !document.contains(c.getDom())) { if (!c.isDisposed()) c.dispose(); return false; } return true; });
     if (!boxes.length) return;
-    load().then(function (ec) { var done = prepare(boxes); for (var i = 0; i < boxes.length; i++) { try { draw(boxes[i], ec); } catch (_) {} } done(); })
-          .catch(function () { /* without ECharts, the boxes stay empty: their words are on them */ });
+    load().then(function (ec) {
+      var done = prepare(boxes);
+      for (var i = 0; i < boxes.length; i++) {
+        var ok = true;
+        try { draw(boxes[i], ec); } catch (e) { ok = false; if (window.console) console.error("pf-chart", boxes[i].getAttribute("data-ec"), e); }
+        failed(boxes[i], !ok || (build[boxes[i].getAttribute("data-ec")] && !boxes[i].querySelector("svg, canvas")));
+      }
+      done();
+    }).catch(function () { for (var i = 0; i < boxes.length; i++) failed(boxes[i], true); });
   }
 
   window.PFCharts = { scan: scan };

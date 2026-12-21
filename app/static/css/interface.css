@@ -2785,6 +2785,7 @@ html[data-pf-pointer] .pf-cal-weeklink:focus-visible { outline: none; }
 .pf-ec { width: 100%; min-width: 0; position: relative; }
 .pf-ec.pf-ec-donut { width: 132px; flex: none; }
 .pf-ec svg { display: block; }
+.pf-ec-retry { position: absolute; inset: 0; z-index: 2; margin: auto; width: max-content; max-width: calc(100% - 8px); height: max-content; min-height: 40px; padding: 0 16px; border-radius: 999px; border: 1px solid rgb(var(--pf-line)); background: rgb(var(--pf-soft)); color: rgb(var(--pf-ink)); font-size: .875rem; font-weight: 600; }
 /* drawn by ECharts: the server's SVG stays for screen readers (and without JS), visually hidden */
 .pf-tl-wrap:not(.has-ec) > .pf-ec { height: 0 !important; overflow: hidden; }
 .pf-ec-viz { height: 156px; }
