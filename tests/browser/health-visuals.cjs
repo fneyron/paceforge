@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const base = process.env.PF_PREVIEW_URL || 'http://127.0.0.1:8853';
 const output = process.env.PF_HEALTH_SCREENSHOTS || '/tmp/paceforge-health-visuals';
 const required = ['#sommeil-detail [data-range-panel]:not([hidden]) figure',
-  '#vfc figure', '#fc figure', '#charge-detail figure', '#tendance-weight figure'];
+  '#vfc figure', '#fc figure', '#tendance-weight figure'];  // Charge cumulée: an ECharts box (2026-12-21)
 
 (async () => {
   fs.mkdirSync(output, { recursive: true });

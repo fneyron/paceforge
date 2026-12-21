@@ -88,7 +88,9 @@ def test_a_phone_opens_the_help_sheet_on_a_click():
 
 def test_the_charge_card_has_one_name():
     _, html = _page()
-    assert "Charge accumulée" not in html and "Charge cumulée : choisis un jour" in html
+    # with a usual load, the card is one line in % of it (owner, 2026-12-21), its name said once
+    assert "Charge accumulée" not in html and html.count("<h3 class=\"pf-card-h\">Charge cumulée</h3>") == 1
+    assert "de ta semaine habituelle" in html and 'data-ec="load"' in html
     assert "Charge accumulée" not in (ROOT / "app/templates/sante_help.html").read_text(encoding="utf-8")
     # the range's word takes its article: « une nuit », « un jour »
     assert not re.search(r"choisis une jour\b", html) and "choisis une nuit" in html

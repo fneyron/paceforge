@@ -133,14 +133,15 @@
         {% if p.load %}{% set c = p.load %}
         <section id="charge-detail" class="pf-load-detail">
             {#- no sentence under the chart (owner): what it counts and a usual line still building are said in its (i) -#}
-            <div class="pf-measurement-head"><h3 class="pf-card-h">Charge cumulée</h3>{{ viz.help('charge', 'La charge combine la durée et l’intensité de toutes les activités reçues. La ligne récente réagit plus vite que la ligne habituelle.' ~ ('' if c.ready else ' Le repère habituel est en cours de constitution.') ~ (' ' ~ t.word[:1]|upper ~ t.word[1:] ~ '.' if t.word else '') ~ ' Les unités sont propres à cet indicateur et ne mesurent pas un risque de blessure.', 'de la charge cumulée') }}</div>
+            <div class="pf-measurement-head"><h3 class="pf-card-h">Charge cumulée</h3>{{ viz.help('charge', ('La charge combine la durée et l’intensité de toutes les activités reçues. La courbe reprend, une fois par semaine, le pourcentage de l’anneau Entraînement : ta charge des 7 derniers jours face à ta semaine habituelle des 11 semaines d’avant (100 %, ligne pointillée). La bande de 80 à 130 % est la fourchette où les études regroupées voient le moins de blessures (Gabbett 2016 ; Qin et al. 2025) ; c’est un repère débattu (Impellizzeri 2020), pas une limite ni un risque calculé pour toi. Sous 80 %, tu allèges (récupération, affûtage) ; au-dessus de 130 %, ta charge monte plus vite que ton habitude.' if c.ec else 'La charge combine la durée et l’intensité de toutes les activités reçues. La ligne récente réagit plus vite que la ligne habituelle.') ~ ('' if c.ready else ' Le repère habituel est en cours de constitution.') ~ (' ' ~ t.word[:1]|upper ~ t.word[1:] ~ '.' if t.word else '') ~ ('' if c.ec else ' Les unités sont propres à cet indicateur et ne mesurent pas un risque de blessure.'), 'de la charge cumulée') }}</div>
+            {% if c.ec %}{{ ch.load(c) }}{% else %}
             {% call viz.figure(c, "Charge cumulée", "charge-accumulee", unit_word="jour", card=True, quiet=True) %}
                 {% for tick in c.ticks %}<line x1="0" x2="{{ c.X1 }}" y1="{{ tick.y }}" y2="{{ tick.y }}" class="pf-viz-grid"/><text x="{{ c.W }}" y="{{ tick.y + 4 }}" text-anchor="end">{{ tick.label }}</text>{% endfor %}
                 {% for line in c.series %}<path d="{{ line.path }}" class="pf-viz-line {{ line.cls }}{% if loop.index == 2 %} pf-load-usual{% endif %}"/>{% endfor %}
                 {% for tick in c.xt %}<text x="{{ tick.x }}" y="136" text-anchor="middle">{{ tick.label }}</text>{% endfor %}
                 <g class="pf-viz-cross"><line x1="0" x2="0" y1="10" y2="120"/>{% for line in c.series %}<circle cx="0" cy="0" r="3.5"/>{% endfor %}</g>
             {% endcall %}
-            {{ viz.viz_legend([("is-mean", "récente")] + ([("is-ref", "habituelle")] if c.ready else [])) }}
+            {{ viz.viz_legend([("is-mean", "récente")] + ([("is-ref", "habituelle")] if c.ready else [])) }}{% endif %}
         </section>
         {% endif %}
     {% set e = p.fitness %}{% if e %}

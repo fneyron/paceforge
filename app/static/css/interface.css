@@ -2719,6 +2719,13 @@ html[data-pf-pointer] .pf-cal-weeklink:focus-visible { outline: none; }
 .pf-heat.is-4, .pf-heat-key.is-4 { fill: rgb(var(--pf-accent-strong)); background: rgb(var(--pf-accent-strong)); }
 .pf-heat.is-today { stroke: rgb(var(--pf-ink)); stroke-width: 2; }
 .pf-heat-legend { align-items: center; gap: 4px; }
+.pf-heat-key.is-rest { background: rgb(var(--pf-gray-200)); }
+.pf-heat-gap { width: 10px; }
+.pf-load-ratio { margin: 4px 0 14px; }
+.pf-load-head { margin: 2px 0 6px; font-size: .9375rem; font-weight: 600; color: rgb(var(--pf-ink)); }
+.pf-load-head.is-high { color: rgb(var(--pf-state-warn)); }
+.pf-load-head.is-low { color: rgb(var(--pf-gray-600)); }
+.pf-lg.is-load-band { width: 14px; height: 8px; background: rgb(var(--pf-accent) / .12); }
 .pf-heat-key { display: inline-block; width: 11px; height: 11px; border-radius: 3px; }
 /* Zones de FC: the five ranges side by side under their bar, the bar says the zone */
 .pf-hr-zones .pf-hr-zone-list { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 2px; margin: 4px 0 10px; }

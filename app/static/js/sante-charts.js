@@ -512,11 +512,13 @@
 
     // Calendrier: 12 weeks, a square a day, its shade its minutes
     calendar: function (d, t) {
-      var steps = d.steps, shades = [t.soft, t.c("--pf-accent", 0.25), t.c("--pf-accent", 0.5), t.c("--pf-accent", 0.75), t.accent];
+      // a rest day neutral grey, never a shade of the accent (owner, 2026-12-21: « les jours de repos dans la matrice
+      // pas clair »): ECharts read the piece { max: 0 } as no piece at all, so rest wore the lightest training shade
+      var steps = d.steps, shades = [t.c("--pf-gray-200"), t.c("--pf-accent", 0.3), t.c("--pf-accent", 0.55), t.c("--pf-accent", 0.8), t.c("--pf-accent-strong")];
       return Object.assign(base(t), {
         tooltip: Object.assign(base(t).tooltip, { trigger: "item", formatter: function (p) { return p.data[2]; } }),
         visualMap: { show: false, type: "piecewise", dimension: 1,
-                     pieces: [{ max: steps[0], color: shades[0] }, { gt: steps[0], lte: steps[1], color: shades[1] },
+                     pieces: [{ lte: steps[0], color: shades[0] }, { gt: steps[0], lte: steps[1], color: shades[1] },
                               { gt: steps[1], lte: steps[2], color: shades[2] }, { gt: steps[2], lte: steps[3], color: shades[3] },
                               { gt: steps[3], color: shades[4] }] },
         calendar: {
@@ -532,6 +534,33 @@
                      return x[0] === d.today ? { value: x, itemStyle: { borderColor: t.ink, borderWidth: 2 } } : x;
                    }),
                    itemStyle: { borderRadius: 4, borderColor: t.surface, borderWidth: 3 } }]
+      });
+    },
+
+    // Charge cumulée (owner, 2026-12-21): the Entraînement % a point a week, against the 80–130 % reference
+    load: function (d, t) {
+      var n = d.pct.length, warn = t.warn, low = t.c("--pf-gray-500"), iv = d.top > 250 ? 100 : 50;
+      return Object.assign(base(t), {
+        grid: { left: 10, right: 40, top: 10, bottom: 22 },
+        xAxis: { type: "category", data: d.labels, boundaryGap: false, axisTick: { show: false },
+                 axisLine: { lineStyle: { color: t.line } },
+                 axisLabel: { ...axisText(t), interval: 0, formatter: function (v, j) { return d.months[j] || ""; } } },
+        yAxis: { type: "value", position: "right", min: 0, interval: iv, max: Math.ceil(d.top / iv) * iv,
+                 axisLabel: { ...axisText(t), formatter: function (v) { return v === 100 ? "100 %" : v === 0 ? "" : String(v); } },
+                 splitLine: { show: false } },
+        tooltip: Object.assign(base(t).tooltip, { trigger: "axis", formatter: function (ps) { return d.titles[ps[0].dataIndex]; },
+                                                   axisPointer: { type: "line", lineStyle: { color: t.muted, type: "dashed", width: 1 } } }),
+        visualMap: { show: false, type: "piecewise", dimension: 1, seriesIndex: 0,
+                     pieces: [{ lt: d.lo, color: low }, { gte: d.lo, lte: d.hi, color: t.ink }, { gt: d.hi, color: warn }] },
+        series: [{ type: "line", data: d.pct, symbol: "circle", symbolSize: 7, z: 5, lineStyle: { width: 2.5 },
+                   markArea: { silent: true, itemStyle: { color: t.c("--pf-accent", 0.12) },
+                               data: [[{ yAxis: d.lo }, { yAxis: d.hi }]] },
+                   markLine: { silent: true, symbol: "none", label: { show: false },
+                               lineStyle: { color: t.muted, type: "dashed", width: 1 }, data: [{ yAxis: 100 }] },
+                   markPoint: { silent: true, symbol: "circle", symbolSize: 11,
+                                itemStyle: { color: t.surface, borderWidth: 2.5,
+                                             borderColor: d.pct[n - 1] > d.hi ? warn : d.pct[n - 1] < d.lo ? low : t.ink },
+                                label: { show: false }, data: [{ coord: [n - 1, d.pct[n - 1]] }] } }]
       });
     },
 

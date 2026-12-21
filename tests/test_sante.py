@@ -448,7 +448,7 @@ async def test_owner_page_html(as_user: AsyncClient, db_session: AsyncSession, t
     assert main.count('class="pf-measurement-head pf-signal-head"') == 2 and main.count('id="vfc"') == 1
     assert "pf-trend-row" not in main and "pf-night-row" not in main
     assert main.count('data-viz-group="jours"') == 3  # Sommeil sur 24 h, VFC and FC de nuit, folded under their lines
-    assert 'data-viz-key="charge-accumulee"' in main
+    assert 'id="charge-detail"' in main
     assert 'id="forme"' not in main  # no empty panel before qualifying runs exist
     assert 'class="pf-fitness-progress"' not in main and "0/6 sorties comparables" not in main
     # no lactate test yet: no Seuils lactate card; the tests live in Coaching › Mes tests (owner, 2026-12-19)
@@ -706,7 +706,7 @@ async def test_strava_only_has_no_score_and_one_line(as_user: AsyncClient, db_se
     assert 'id="sommeil"' not in html and "Comment je lis tes nuits" not in html
     assert 'id="recuperation"' not in html  # no empty card, and its dial is not a dead link
     assert 'data-viz-key="recuperation"' not in html  # no invented recovery chart without nights
-    assert 'data-viz-key="charge-accumulee"' in html
+    assert 'id="charge-detail"' in html
     assert 'id="qualite-bilan"' not in html and "Indice partiel" not in _visible(html)
     rings = re.findall(r'<(a|div) class="pf-ring pf-ring-(\w+)[^"]*"(?: href="([^"]+)")?', _main(html))
     assert rings == [("div", "sommeil", ""), ("div", "recup", ""), ("a", "entrainement", "#entrainement")]
