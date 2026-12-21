@@ -2172,9 +2172,14 @@ html:not([data-pf-pointer]) .pf-cal-bar:focus-visible .pf-cal-tip { display: blo
 .pf-cal-title { margin: 0; font-family: var(--pf-font-display); font-size: 1.125rem; font-weight: 650; letter-spacing: -.01em; color: rgb(var(--pf-ink)); }
 .pf-cal-nav { display: flex; align-items: center; gap: 6px; }
 
-/* which view: the month on every screen (owner, 18 Dec 2026: « Met la vue mois par défaut »); the athlete's choice,
-   then a link's, win */
+/* which view: the month on a wide screen (owner, 18 Dec 2026: « Met la vue mois par défaut »), the week on a phone
+   (owner, 21 Dec 2026: « Pour le coaching prévu réalisé peut être la vue semaine est mieux sur téléphone ? »: each
+   session's card says what was run against what was planned); the athlete's choice, then a link's, win */
 .pf-cal-week-view, .pf-cal-week-nav { display: none; }
+@media (max-width: 899.98px) {
+    html:not([data-coach-vue]) .pf-cal-page:not([data-vue]) :is(.pf-cal-week-view, .pf-cal-week-nav) { display: block; }
+    html:not([data-coach-vue]) .pf-cal-page:not([data-vue]) :is(.pf-cal-month-view, .pf-cal-month-nav) { display: none; }
+}
 html[data-coach-vue="semaine"] .pf-cal-page:not([data-vue]) :is(.pf-cal-week-view, .pf-cal-week-nav), .pf-cal-page[data-vue="semaine"] :is(.pf-cal-week-view, .pf-cal-week-nav) { display: block; }
 html[data-coach-vue="semaine"] .pf-cal-page:not([data-vue]) :is(.pf-cal-month-view, .pf-cal-month-nav), .pf-cal-page[data-vue="semaine"] :is(.pf-cal-month-view, .pf-cal-month-nav) { display: none; }
 html[data-coach-vue="mois"] .pf-cal-page:not([data-vue]) :is(.pf-cal-month-view, .pf-cal-month-nav), .pf-cal-page[data-vue="mois"] :is(.pf-cal-month-view, .pf-cal-month-nav) { display: block; }

@@ -1,5 +1,5 @@
 // Coaching (beta, every account): the calendar (owner, 2–4 Dec 2026; docs/coaching.md › « Les écrans ») in a
-// browser — the month by default on every screen (owner, 18 Dec 2026), the week by choice, « Semaine | Mois » remembered on the device; every state
+// browser — the month by default on a wide screen, the week on a phone (owner, 18 and 21 Dec 2026), the other by choice, « Semaine | Mois » remembered on the device; every state
 // of a day in words; the keyboard in the grid; the day's « Prévu » with its targets, « Fait » with its laps,
 // « Ressenti » with five words; the address a notification opens (?jour=…#ressenti); a day off; « Déplacer » by the
 // keyboard and a session dragged with a mouse; the options as a list; the follower's page; without JavaScript;
@@ -252,11 +252,14 @@ async function sheet(page) {
       const strip = await page.locator('.pf-cal-strip').boundingBox(), now = await page.locator('.pf-cal-nowline span').boundingBox();
       assert.ok(now.x >= strip.x - 1 && now.x + now.width <= strip.x + strip.width + 1, '« cette semaine » inside the strip');
       assert.match(plan, /Base\s*Spécifique\s*Affûtage\s*Course$/);
-      assert.doesNotMatch(plan, /par semaine|nov\.|janv\./);
+      // the bubbles over the bars (shown on hover only) name their week; nothing else under the bars does
+      const bare = await page.locator('.pf-cal-plan').evaluate(el => { const c = el.cloneNode(true); c.querySelectorAll('.pf-cal-tip').forEach(t => t.remove()); return c.textContent; });
+      assert.doesNotMatch(bare, /par semaine|nov\.|janv\./);
       const how = (await page.locator('#coach-tool-how').textContent()).replace(/\s+/g, ' ');
       assert.match(how, /Ton plan\s: Base du \d+\s\S+ au \d+\s\S+, Spécifique du .* la course le \d+/);
       assert.match(how, /De \dh\d\d à \dh\d\d par semaine/);
-      const fills = await page.locator('.pf-cal-bar i').evaluateAll(all => [...new Set(all.map(i => getComputedStyle(i).backgroundColor))]);
+      // a week run: its planned bar pale, the time run (b) in the phase's colour
+      const fills = await page.locator('.pf-cal-bar:not(.is-ran) i, .pf-cal-bar b').evaluateAll(all => [...new Set(all.map(i => getComputedStyle(i).backgroundColor))]);
       const swatches = await page.locator('.pf-cal-legend i').evaluateAll(all => all.map(i => getComputedStyle(i).backgroundColor));
       assert.deepEqual(fills.filter(f => !swatches.includes(f)), [], 'every bar colour is in the legend');
       // the day beside the month
@@ -277,7 +280,7 @@ async function sheet(page) {
       // « Semaine »: remembered on this device, applied at once and on the next visit
       await page.locator('#coach-vue-semaine').click();
       assert.equal(await page.locator('.pf-cal-week-view').isVisible(), true);
-      assert.equal(await page.evaluate(() => localStorage.getItem('pf-coach-vue-2')), 'semaine');
+      assert.equal(await page.evaluate(() => localStorage.getItem('pf-coach-vue-3')), 'semaine');
       await page.goto(athlete + '/coaching', { waitUntil: 'networkidle' });
       assert.equal(await page.locator('.pf-cal-week-view').isVisible(), true, 'the choice is kept');
       assert.equal(await page.locator('#coach-vue-semaine').getAttribute('aria-current'), 'true');
@@ -287,7 +290,7 @@ async function sheet(page) {
       assert.match(card, /Échauffement · 15 min/, 'its targets visible without opening it');
       await noOverflow(page, 'week 1280');
       await shot(page, 'week-1280');
-      await page.evaluate(() => localStorage.removeItem('pf-coach-vue-2'));
+      await page.evaluate(() => localStorage.removeItem('pf-coach-vue-3'));
       // the detail of a done session: « Prévu », « Fait » and its laps, « Ressenti »
       await page.goto(`${athlete}/coaching?jour=${monday}&vue=mois`, { waitUntil: 'networkidle' });
       await shot(page, 'detail-done-1280');
@@ -299,11 +302,12 @@ async function sheet(page) {
       const page = await open(browser, { width, dark });
       await page.goto(athlete + '/coaching', { waitUntil: 'networkidle' });
       await theme(page, dark);
-      // the month by default, on a phone too (owner, 18 Dec 2026: « Met la vue mois par défaut »)
-      assert.equal(await page.locator('.pf-cal-month-view').isVisible(), true, key + ': a phone: the month by default');
-      assert.equal(await page.locator('.pf-cal-week-view').isVisible(), false, key + ': not the week');
-      await noOverflow(page, key + ' month by default');
-      if (width === 393 && !dark) await shot(page, 'month-default-393');
+      // the week by default on a phone (owner, 21 Dec 2026: « Pour le coaching prévu réalisé peut être la vue semaine
+      // est mieux sur téléphone ? »), the month on a wide screen
+      assert.equal(await page.locator('.pf-cal-week-view').isVisible(), true, key + ': a phone: the week by default');
+      assert.equal(await page.locator('.pf-cal-month-view').isVisible(), false, key + ': not the month');
+      await noOverflow(page, key + ' week by default');
+      if (width === 393 && !dark) await shot(page, 'week-default-393');
       await page.goto(athlete + '/coaching?vue=semaine', { waitUntil: 'networkidle' });
       await theme(page, dark);
       assert.equal(await page.locator('.pf-cal-week-view').isVisible(), true, key + ': a phone: the week chosen');
@@ -343,7 +347,7 @@ async function sheet(page) {
         assert.ok(box.width >= 44 && box.width <= 60, key + ': a month cell about 50 px ' + box.width);
         await noOverflow(page, key + ' month');
         await shot(page, 'month-393');
-        await page.evaluate(() => localStorage.removeItem('pf-coach-vue-2'));
+        await page.evaluate(() => localStorage.removeItem('pf-coach-vue-3'));
       }
       if (width === 320 && !dark) await shot(page, 'calendar-320');
       if (width === 393 && dark) await shot(page, 'calendar-393-dark');
@@ -416,9 +420,10 @@ async function sheet(page) {
       await page.locator('#jour [id^="coach-move-"]').first().focus();
       await swap(page, () => page.keyboard.press('Enter'));
       assert.match(await page.locator('#coach-moving').innerText(), /Où placer .* Choisis un jour/);
-      const targetsFree = await page.locator('.pf-cal-month-view button.pf-cal-day:not([disabled])').evaluateAll(all => all.map(b => b.value));
+      // a phone opens on the week (owner, 21 Dec 2026): its days take the session
+      const targetsFree = await page.locator('.pf-cal-week-view button.pf-cal-day:not([disabled])').evaluateAll(all => all.map(b => b.value));
       assert.ok(targetsFree.length >= 1, 'days that take it');
-      await page.locator(`.pf-cal-month-view button.pf-cal-day[value="${targetsFree[0]}"]`).focus();
+      await page.locator(`.pf-cal-week-view button.pf-cal-day[value="${targetsFree[0]}"]`).focus();
       await swap(page, () => page.keyboard.press('Enter'));
       assert.match(await page.locator('#coach-day-h').innerText(), new RegExp(String(Number(targetsFree[0].slice(8)))));
       assert.deepEqual(page.errors, [], 'moving: browser errors');
