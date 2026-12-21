@@ -162,6 +162,19 @@
                 <ul class="pf-runner-times">{% for x in rf.times %}<li><small>{{ x.label }}</small><b>{{ x.time }}</b></li>{% endfor %}</ul>
             </section>
     {% endif %}
+    {#- Fin de sortie longue (owner, 2026-12-21): the speed held hard after 90 min of a long run, in % of the critical
+        speed (services/late_speed, docs/fin-de-sortie-longue.md); with Forme de coureur, the athlete's own page only -#}
+    {% set ls = late if rf and late is defined and late else none %}{% if ls %}
+            <section id="fin-sortie-longue" class="pf-card pf-runner" aria-labelledby="h-fin-sortie-longue">
+                <div class="pf-measurement-head"><h3 id="h-fin-sortie-longue" class="pf-card-h">Fin de sortie longue</h3><span class="pf-head-end">{{ viz.help('fin-sortie-longue', 'La vitesse que tu tiens encore en fin de sortie longue, en % de ta vitesse critique : tes 2 km les plus rapides courus après 1 h 30, à une FC de zone Soutenue ou plus, corrigés de la pente (Minetti 2002). Après 90 min au seuil, cette vitesse baisse de 4 à 6 % ; ceux qui la perdent le moins courent le marathon plus vite (Hunter & Muniz-Pumares 2025 ; Zanini 2025). La dérive de la FC, elle, ne prédisait pas le chrono.', 'de la fin de sortie longue') }}</span></div>
+                {% if ls.ready %}
+                <p class="pf-runner-head is-late"><b>{{ ls.share }} %</b><span>de ta vitesse critique · {{ ls.pace }}/km le {{ ls.day }}</span><small class="is-{{ ls.tone }}">{{ ls.change_text }}</small></p>
+                {{ ch.ec("late", ls.chart, "Vitesse tenue en fin de sortie longue, en % de la vitesse critique, une valeur par sortie", 140) }}
+                {% else %}
+                <p class="pf-measurement-meta">Pas encore mesuré : finis une sortie longue de 1 h 30 ou plus par 2 km soutenus.</p>
+                {% endif %}
+            </section>
+    {% endif %}
         {% if not follower %}<p class="pf-state-links"><a href="/activities">Mes activités</a></p>{% endif %}
     </div>
 </section>

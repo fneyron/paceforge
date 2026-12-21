@@ -495,6 +495,21 @@
       });
     },
 
+    // Fin de sortie longue: the speed held hard after 90 min, in % of the critical speed, a point a long run
+    late: function (d, t) {
+      var lo = Math.floor((Math.min.apply(null, d.share) - 3) / 5) * 5, hi = Math.ceil((Math.max.apply(null, d.share) + 3) / 5) * 5;
+      return Object.assign(base(t), {
+        grid: { left: 40, right: 10, top: 12, bottom: 24 },
+        xAxis: { type: "category", data: d.labels, boundaryGap: d.labels.length < 3, axisTick: { show: false },
+                 axisLine: { lineStyle: { color: t.line } }, axisLabel: axisText(t) },
+        yAxis: { type: "value", min: lo, max: hi, splitNumber: 3,
+                 axisLabel: { ...axisText(t), formatter: "{value} %" }, splitLine: { lineStyle: { color: t.line } } },
+        tooltip: Object.assign(base(t).tooltip, { trigger: "axis", formatter: function (ps) { return d.titles[ps[0].dataIndex]; } }),
+        series: [{ type: "line", data: d.share, smooth: 0.3, symbol: "circle", symbolSize: 7,
+                   lineStyle: { color: t.accent, width: 2.5 }, itemStyle: { color: t.accent } }]
+      });
+    },
+
     // Calendrier: 12 weeks, a square a day, its shade its minutes
     calendar: function (d, t) {
       var steps = d.steps, shades = [t.soft, t.c("--pf-accent", 0.25), t.c("--pf-accent", 0.5), t.c("--pf-accent", 0.75), t.accent];
