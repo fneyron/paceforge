@@ -11,7 +11,7 @@ from sqlalchemy import select
 from app.dependencies import get_current_user
 from app.models.route import Route, RouteCheckpoint
 from app.models.user import User
-from app.routers import simulator as sim
+from app.routers import simulator_shared
 from app.services import gpx as gpx_service
 from tests.test_race_plan_services import _course
 
@@ -152,10 +152,10 @@ async def test_oversized_files_are_refused_before_any_parse(as_user, monkeypatch
     parses = []
     real = gpx_service.gpxpy.parse
     monkeypatch.setattr(gpx_service.gpxpy, "parse", lambda *a, **k: parses.append(1) or real(*a, **k))
-    monkeypatch.setattr(sim, "MAX_GPX_BYTES", 2000)
+    monkeypatch.setattr(simulator_shared, "MAX_GPX_BYTES", 2000)
     r = await upload(as_user, gpx_bytes(line()))
     assert r.status_code == 200 and "Ce fichier GPX est trop lourd" in r.text
-    monkeypatch.setattr(sim, "MAX_GPX_BYTES", 12 * 2**20)
+    monkeypatch.setattr(simulator_shared, "MAX_GPX_BYTES", 12 * 2**20)
     monkeypatch.setattr(gpx_service, "MAX_POINTS", 50)
     r = await upload(as_user, gpx_bytes(line(n=60)))
     assert r.status_code == 200 and "Ce fichier GPX contient trop de points (60 ; 50 au plus)." in r.text
@@ -190,7 +190,7 @@ def test_snapping_scans_the_cells_around_a_waypoint_not_the_whole_track(monkeypa
 
 
 async def test_an_account_stores_a_bounded_number_of_routes(as_user, monkeypatch):
-    monkeypatch.setattr(sim, "MAX_ROUTES", 2)
+    monkeypatch.setattr(simulator_shared, "MAX_ROUTES", 2)
     for _ in range(2):
         created(await upload(as_user, gpx_bytes(line())))
     refusal = "Tu as déjà 2 parcours enregistrés : supprime-en un avant d’en importer un autre."

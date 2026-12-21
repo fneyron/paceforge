@@ -28,7 +28,7 @@ from app.models.coros import CorosConnection, OAuthClient
 from app.models.health import HealthMetric, HealthSample
 from app.models.user import User
 from app.services import coros
-from app.services.health import current_form, hrv_same_scale
+from app.services.health import Daily, current_form, hrv_same_scale
 from tests import owner_coros as oc
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
@@ -1429,7 +1429,7 @@ async def test_phase_preservation_is_scoped_to_user_source_and_day(db_session, t
         db_session.add(HealthMetric(user_id=uid, source=source, date=day, metric="sleep", value=460,
                                    details={**details, "stages": phases, "stages_read": True}))
     await db_session.flush()
-    rows = [coros.Daily("sleep", today, 460, dict(details))]
+    rows = [Daily("sleep", today, 460, dict(details))]
     await coros.preserve_unread_stages(db_session, test_user.id, rows, None)
     assert rows[0].details == details
 

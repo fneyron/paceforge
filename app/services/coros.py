@@ -50,7 +50,6 @@ import json
 import logging
 import re
 import secrets
-from bisect import bisect_left, bisect_right
 from collections import defaultdict
 from datetime import date, datetime, timedelta, timezone
 from urllib.parse import quote, urlencode, urlsplit
@@ -64,11 +63,22 @@ from sqlalchemy.orm.attributes import set_committed_value
 
 from app.config import settings
 from app.crypto import decrypt_secret, encrypt_secret
-from app.models.activity import Activity
 from app.models.coros import CorosConnection, OAuthClient
 from app.models.health import HealthMetric
 from app.services import activity_env, health_consent
-from app.services.activity_sources import find_twin, merge_twins
+from app.services.coros_nights import (  # noqa: F401  (also read as coros.X: night_stages, sleep_dailies…)
+    SOURCE,
+    build_daily,
+    covered_days,
+    daily_sleep_readable,
+    fold_overview,
+    hr_night_dailies,
+    hrv_dailies,
+    nap_dailies,
+    night_stages,
+    preserve_unread_stages,
+    sleep_dailies,
+)
 from app.services.coros_parse import (  # noqa: F401  (parse_duration, hrv_days, session_offset: read as coros.X)
     MULTISPORT,
     RECORD_FORMAT,
@@ -94,26 +104,33 @@ from app.services.coros_parse import (  # noqa: F401  (parse_duration, hrv_days,
     session_offset,
     sport_records_readable,
 )
+from app.services.coros_sessions import (  # noqa: F401  (also read as coros.X: REVISION, _revise_session…)
+    ACTIVITY_BACKFILL_DAYS,
+    DETAIL,
+    KEPT,
+    LAPS,
+    REVISION,
+    _as_utc,
+    _revise_session,
+    _session_snapshot,
+    apply_details,
+    import_sessions,
+    sessions_upgraded,
+)
 from app.services.health import (
     DAILY_LABELS,
     DAILY_METRICS,
     HRV_METHOD,
     NAPS_FOLDED,
     STAGES_READ,
-    Daily,
     _ago,
     _today,
-    fold_naps,
-    iso_min,
-    nap_daily,
-    nap_shares,
     nights_upgraded,
     store_daily,
 )
 
 logger = logging.getLogger(__name__)
 
-SOURCE = "COROS"
 SCOPE = "openid mcp.tools offline_access"
 PROTOCOL_VERSION = "2025-06-18"
 CALLBACK_PATH = "/coros/callback"
@@ -138,15 +155,11 @@ ACTIVITIES_PARTIAL = "La lecture des activités COROS est incomplète. Les activ
 REFRESH_MARGIN = timedelta(days=1)  # access tokens last ~30 days
 CALL_DELAY_S = 0.5
 MAX_CALLS = 45  # a 60-day backfill takes 15 at most, the sessions 3 + 10 × (detail + laps): 38
-ACTIVITY_BACKFILL_DAYS = 180  # the sessions' history, as Garmin's
 SESSION_CHUNK_DAYS = 60
 SESSION_LIMIT = 200  # records per querySportRecords call
 SESSION_CALLS = 12  # subdivisions share this budget; remaining windows resume after the next committed sync
 SESSION_RECHECK = timedelta(days=7)  # also recover late uploads outside the recent window
 DETAILS_PER_SYNC = 10  # sessions only COROS has whose detail (the D+) or laps (the max HR) are read, newest first
-DETAIL, LAPS = "detail", "lap_data"  # raw_data keys: what was read once for a session only COROS has
-REVISION = "paceforge_revision"
-KEPT = (DETAIL, LAPS, activity_env.ENV_KEY, REVISION, "paceforge_heat", "paceforge_dplus")
 
 # tests swap in an httpx.MockTransport here
 _transport: httpx.AsyncBaseTransport | None = None
@@ -394,10 +407,6 @@ def _lock_for(user_id: int) -> asyncio.Lock:
     return entry[1][user_id]
 
 
-def _as_utc(dt: datetime | None) -> datetime | None:
-    return dt.replace(tzinfo=timezone.utc) if dt is not None and dt.tzinfo is None else dt
-
-
 def _fresh(conn: CorosConnection) -> bool:
     exp = _as_utc(conn.expires_at)
     return exp is None or exp - datetime.now(timezone.utc) > REFRESH_MARGIN
@@ -588,254 +597,6 @@ class McpSession:
             await self.client.delete(self.url, headers=self._headers())
         except httpx.HTTPError:
             pass
-
-
-# ── the nightly values ──────────────────────────────────────────────────────
-
-HR_PERIOD_TOLERANCE = 15  # (H) min between the summary's total and the main period
-
-
-def _ok(value, lo: float, hi: float) -> bool:
-    return isinstance(value, (int, float)) and lo <= value <= hi
-
-
-def _main_period(ov: dict) -> int:
-    """The main episode's minutes, awake included: the period line, else the window."""
-    return ov.get("period") or round((ov["end"] - ov["start"]).total_seconds() / 60)
-
-
-def night_stages(row: dict | None, ov: dict) -> dict | None:
-    """The main night's stage minutes {deep, light, rem, awake} from its
-    « Sleep Summary » (parse_daily_sleep), only when that summary is the main
-    sleep's: its total is the main period within 15 min (H, as hr_night) and
-    its stages add up to that total within 15 min (H). Never the « Sleep
-    metrics scope: daily » ratios (the naps are mixed in)."""
-    if not row or row.get("total") is None or abs(row["total"] - _main_period(ov)) > HR_PERIOD_TOLERANCE:
-        return None
-    parts = {"deep": row.get("deep"), "light": row.get("core"), "rem": row.get("rem"), "awake": row.get("awake") or 0}
-    if any(parts[k] is None for k in ("deep", "light", "rem")) or not parts["deep"] + parts["light"] + parts["rem"]:
-        return None
-    if abs(sum(parts.values()) - row["total"]) > HR_PERIOD_TOLERANCE:
-        return None
-    return parts
-
-
-def daily_sleep_readable(text: str | None, daily: dict, activity: dict) -> bool:
-    """Only understood daily data can replace the known sleep phases.
-
-    A renamed summary or unreadable stage field is not an explicit absence.
-    Ordinary activity-only days and explicit empty responses remain valid.
-    """
-    empty = r"No (?:(?:daily health|sleep|sleep stage) )?(?:data|records|stages)(?: available)?(?: for (?:this|the|selected) period)?[.!]?"
-    blocks = list(_day_blocks(text or "", r"^\s*---\s*(\d{4})(\d{2})(\d{2})\s*---\s*$"))
-    if not blocks:
-        body = re.sub(r"(?m)^Daily Health Data[^\n]*\n?|^=+\n?|^Note: sleep entries are dated by their wake-up day\.\n?",
-                      "", text or "").strip()
-        return bool(re.fullmatch(empty, body, re.I))
-    for day, block in blocks:
-        summary = block.split("Sleep Summary:", 1)
-        if (re.fullmatch(empty, block.strip(), re.I)
-                or len(summary) == 2 and re.fullmatch(empty, summary[1].strip(), re.I)):
-            continue
-        if re.search(r"\bsleep\b", block, re.I):
-            if day not in daily or not {"total", "deep", "core", "rem"} <= daily[day].keys():
-                return False
-        elif day not in activity:
-            return False
-    return True
-
-
-async def preserve_unread_stages(db: AsyncSession, user_id: int, rows: list[Daily],
-                                 read: tuple[date, date] | None) -> None:
-    """Retain old COROS phase details only for the exact same unread episode."""
-    pending = {r.day: r for r in rows if r.metric == "sleep" and not (r.details or {}).get("stages")
-               and not (read and read[0] <= r.day <= read[1])}
-    if not pending:
-        return
-    existing = (await db.execute(select(HealthMetric).where(
-        HealthMetric.user_id == user_id, HealthMetric.source == SOURCE, HealthMetric.metric == "sleep",
-        HealthMetric.date.in_(sorted(pending))))).scalars()
-    for old in existing:
-        row, before = pending[old.date], old.details or {}
-        after = row.details or {}
-        if (abs(old.value - row.value) > 1e-6 or any(before.get(k) is None or before.get(k) != after.get(k)
-                                                    for k in ("main_start", "main_end", "period"))):
-            continue
-        # Do not carry timestamps, windows, totals or another source's data.
-        if before.get("stages"):
-            after["stages"] = dict(before["stages"])
-        if before.get(STAGES_READ):
-            after[STAGES_READ] = True  # this unchanged episode was read earlier, not during this failed attempt
-        row.details = after
-
-
-def fold_overview(overview: dict[date, dict], naps: dict[date, dict]) -> dict[date, dict]:
-    """The main nights with the « naps » that are their start or end folded
-    into their window (health.fold_naps, H: one overlapping the main window or
-    ending ≤ 30 min before it, listed under that day or the day before), the
-    window the nightly HRV is read inside (hrv_dailies: the night's first hour
-    is the night's). Nothing else reads it: the sleep and nap rows are stored
-    as COROS gives them and folded when read (nights.build_nights), so a later
-    sync that reads a night without the day before its nap is listed under
-    never rewrites it shorter, nor loses the nap."""
-    parts = {d: nap_shares(v.get("asleep") or 0, v.get("windows")) for d, v in naps.items()}
-    nights = dict(overview)
-    for d in sorted(overview):
-        ov = overview[d]
-        days = (d - timedelta(days=1), d)
-        cands = [p for x in days for p in parts.get(x, [])]
-        if not cands:
-            continue
-        start, end, _, joined, _ = fold_naps(ov["start"], ov["end"], 0, cands)
-        if joined:
-            nights[d] = {**ov, "start": start, "end": end}
-            for x in days:
-                parts[x] = [p for p in parts.get(x, []) if p not in joined]
-    return nights
-
-
-def sleep_dailies(overview: dict[date, dict], tz: dict[date, int] | None = None, daily: dict[date, dict] | None = None,
-                  read: tuple[date, date] | None = None) -> list[Daily]:
-    """One `sleep` value per main night, as COROS gives it: minutes asleep in
-    the main episode, its window (local ISO), period and timezone, and its
-    stage minutes (night_stages) from `daily` (parse_daily_sleep). COROS gives
-    no stage timeline, so no stage intervals are written (timeline False).
-    `read`: the days queryDailyHealthData answered for: their nights are
-    marked STAGES_READ (their stages were looked for, found or not). Every
-    night is marked NAPS_FOLDED (its naps over it kept: folded when read)."""
-    out = []
-    for d, ov in overview.items():
-        period = _main_period(ov)
-        asleep = ov.get("asleep")
-        if asleep is None:  # older records: « Main Sleep » is the window, awake inside it
-            asleep = period - (ov.get("awake") or 0)
-        if not _ok(asleep, 1, 16 * 60):
-            continue
-        det = {"main_start": iso_min(ov["start"]), "main_end": iso_min(ov["end"]), "period": period,
-               "bedtime": ov["start"].strftime("%H:%M"), "wake": ov["end"].strftime("%H:%M"), "timeline": False}
-        if (tz or {}).get(d) is not None:
-            det["tz"] = tz[d] * 15
-        if _ok(ov.get("daily"), 1, 24 * 60):
-            det["daily"] = ov["daily"]
-        stages = night_stages((daily or {}).get(d), ov)
-        if stages:
-            det["stages"] = stages
-        if read and read[0] <= d <= read[1]:
-            det[STAGES_READ] = True
-        det[NAPS_FOLDED] = True
-        out.append(Daily("sleep", d, asleep, det))
-    return out
-
-
-def hrv_dailies(points: list[tuple[int, int, float]], overview: dict[date, dict],
-                days: set[date] | None = None) -> list[Daily]:
-    """PaceForge's nightly HRV for each main night whose two local days (the
-    evening's and the morning's) were both read (`days`: querySleepHrv's, and
-    querySleepOverview's for the « nap » folded into the window,
-    fold_overview): a night computed from half its readings, or over half its
-    window, would overwrite a whole one."""
-    out = []
-    for d, ov in overview.items():
-        if days is not None and not {d, d - timedelta(days=1)} <= days:
-            continue
-        v = night_hrv(points, ov["start"], ov["end"])
-        if v:
-            out.append(Daily("hrv", d, v["value"], {"n": v["n"], "tz": v["tz"] * 15, "method": HRV_METHOD}))
-    return out
-
-
-def hr_night_dailies(daily: dict[date, dict], overview: dict[date, dict], naps: dict[date, dict]) -> list[Daily]:
-    """COROS's nightly heart rate: the « Sleep HR » line of the sleep summary,
-    kept only when that summary is the main sleep's (a main window exists and
-    its total is the main period within 15 min (H): the nap-only day and the
-    malformed 2026-07-17 record go). A day with a nap is marked: whether COROS
-    leaves the nap out of that line could not be checked (no HR curve)."""
-    out = []
-    for d, row in daily.items():
-        hr, ov = row.get("hr"), overview.get(d)
-        if not hr or not ov or abs(row["total"] - _main_period(ov)) > HR_PERIOD_TOLERANCE:
-            continue
-        if not (_ok(hr["avg"], 25, 120) and hr["min"] <= hr["avg"] <= hr["max"]):
-            continue
-        out.append(Daily("hr_night", d, hr["avg"], {"min": hr["min"], "max": hr["max"],
-                                                     "method": "coros_sleep_summary", "nap_day": d in naps}))
-    return out
-
-
-def nap_dailies(naps: dict[date, dict], overview: dict[date, dict] | None = None) -> list[Daily]:
-    """One `nap` value per day with naps (Garmin's are built the same way), the
-    guards of health.nap_guard applied (one over the main window kept: folded
-    into the night when read)."""
-    out = []
-    for d, v in naps.items():
-        ov = (overview or {}).get(d)
-        row = nap_daily(d, v.get("asleep"), v.get("period"), v.get("windows"),
-                        (ov["start"], ov["end"]) if ov else None, legacy=bool(v.get("legacy")))
-        if row:
-            out.append(row)
-    return out
-
-
-def build_daily(data: dict, today: date) -> list[Daily]:
-    """The per-day values, implausible ones left out (an odd wording must not
-    write a 50 000 bpm day). No brand value: recovery, load, stress, sleep score,
-    HRV range, fitness and the daytime resting HR are not read."""
-    out: list[Daily] = []
-    overview = data.get("overview") or {}
-    for d, v in (data.get("hr_day") or {}).items():
-        if _ok(v["avg"], 25, 230):
-            out.append(Daily("hr_day", d, v["avg"], {"min": v["min"], "max": v["max"]}))
-    for d, v in (data.get("activity") or {}).items():
-        # 0 steps and 0 kcal: the watch wasn't worn that day
-        if _ok(v.get("steps"), 1, 200_000) or _ok(v.get("kcal"), 1, 20_000):
-            out.append(Daily("steps", d, v.get("steps") or 0,
-                             {"kcal": v.get("kcal"), "exercise": v.get("exercise")}))
-    # the nights and naps as COROS gives them (the « naps » that are a night's start folded into it when read, H);
-    # the HRV read inside the night's window with that start (fold_overview)
-    naps = data.get("naps") or {}
-    hrv = hrv_dailies(data.get("hrv_points") or [], fold_overview(overview, naps), hrv_read(data))
-    tz = {r.day: r.details["tz"] // 15 for r in hrv}
-    out += sleep_dailies(overview, tz, data.get("daily") or {}, data.get("daily_read"))
-    out += hrv
-    out += hr_night_dailies(data.get("daily") or {}, overview, naps)
-    out += nap_dailies(naps, overview)
-    return out
-
-
-def hrv_read(data: dict) -> set[date] | None:
-    """The days a nightly HRV may be computed for (hrv_dailies): querySleepHrv's
-    answered days, and querySleepOverview's read whole when known (the « nap »
-    of the day before that is a night's start: fold_overview). None: no gate."""
-    days, whole = data.get("hrv_days"), data.get("overview_days")
-    if whole is None:
-        return days
-    return set(whole) if days is None else set(days) & set(whole)
-
-
-def covered_days(data: dict) -> dict[str, set[date]]:
-    """The days this sync's parsers read for each nightly value (store_daily
-    deletes the COROS rows of them it no longer yields), never the days it
-    asked for: an answer worded anew must delete nothing (owner's data is
-    history).
-    - sleep, nap: overview_read's days of the answers read whole (`read`);
-    - hr_night: those of them whose « Sleep Summary » was read (`daily`: a
-      rejected summary still deletes a stale nightly HR; a day without one,
-      or an answer not understood, deletes nothing);
-    - hrv: the main nights of them whose HRV hrv_dailies may compute
-      (hrv_read: both local days answered and parsed) and whose window holds
-      at least one parsed reading: under 12 there, the stale value goes; a
-      night without any reading (an answer worded anew, COROS's empty but
-      ordinary answers) deletes nothing."""
-    read = data.get("read") or {}
-    sleep, nap = set(read.get("sleep") or ()), set(read.get("nap") or ())
-    out = {"sleep": sleep, "nap": nap, "hr_night": {d for d in sleep if d in (data.get("daily") or {})}}
-    gate, points = hrv_read(data), data.get("hrv_points") or []
-    times = sorted(local_time(ts, tz) for ts, tz, _ in points)
-    windows = fold_overview(data.get("overview") or {}, data.get("naps") or {})
-    out["hrv"] = {d for d, ov in windows.items()
-                  if d in sleep and (gate is None or {d - timedelta(days=1), d} <= gate)
-                  and bisect_right(times, ov["end"]) > bisect_left(times, ov["start"])}
-    return out
 
 
 # ── sync ────────────────────────────────────────────────────────────────────
@@ -1150,189 +911,6 @@ async def _read_sessions(call, data: dict, hi: date, activity_days: int, on_sess
                 data["details"][label] = _parsed(parse_activity_detail, text)
             if laps and (text := await call("queryActivityLapData", args)) is not None:
                 data["laps"][label] = _parsed(parse_laps, text)
-
-
-async def import_sessions(db: AsyncSession, user_id: int, records: list[dict],
-                          utc_offset: float | None) -> tuple[dict, list[tuple[int, int]]]:
-    """COROS sessions into Activity, one row per outing (activity_sources): the
-    one already imported is kept current; a session another service already
-    brought only gets its COROS id; else a new row. Returns the counts and the
-    sessions only COROS has whose detail (D+) or laps (max HR) are still to read,
-    newest first: (labelId, code, detail missing, laps missing)."""
-    inserted = linked = updated = 0
-    starts = []
-    for rec in records:
-        f = session_fields(rec, utc_offset)
-        if not f:
-            continue
-        starts.append(f["start_date"])
-        act = (await db.execute(select(Activity).where(
-            Activity.coros_activity_id == f["coros_activity_id"]))).scalar_one_or_none()
-        if act is not None and act.user_id != user_id:
-            continue
-        if rec.get("code") in MULTISPORT:
-            n = await _multisport(db, user_id, f, act)
-            if n == "linked":
-                linked += 1
-                continue
-            if n == "kept":
-                continue
-        if act is None:
-            twin = await find_twin(db, user_id, f["sport_type"], f["start_date"], f["distance"], f["moving_time"],
-                                   Activity.coros_activity_id.is_(None))
-            if twin is not None:
-                twin.coros_activity_id = f["coros_activity_id"]
-                linked += 1
-            else:
-                db.add(Activity(user_id=user_id, **f))
-                inserted += 1
-        elif _coros_only(act):  # COROS's own row: kept current, what was read once for it kept
-            before = _session_snapshot(act)
-            old = act.raw_data or {}
-            detail = old.get(DETAIL)
-            from_detail = {"total_elevation_gain", "moving_time", "elapsed_time", "average_speed"}
-            for k, v in f.items():
-                if detail is not None and k in from_detail:  # the detail is more precise than the list
-                    continue
-                setattr(act, k, v)
-            act.raw_data = {**f["raw_data"], **{k: old[k] for k in KEPT if k in old}}
-            _revise_session(act, before)
-            updated += 1
-    await db.flush()
-    merged = await merge_twins(db, user_id, min(starts)) if starts else 0
-    rows = (await db.execute(select(Activity).where(
-        Activity.user_id == user_id, Activity.coros_activity_id.is_not(None),
-        Activity.strava_activity_id.is_(None), Activity.garmin_activity_id.is_(None))
-        .order_by(Activity.start_date.desc()))).scalars().all()
-    todo = []
-    for a in rows:
-        raw = a.raw_data or {}
-        if DETAIL not in raw or LAPS not in raw:
-            todo.append((a.coros_activity_id, raw.get("code") or 100, DETAIL not in raw, LAPS not in raw))
-    return {"inserted": inserted, "linked": linked, "updated": updated, "merged": merged}, todo
-
-
-async def sessions_upgraded(db: AsyncSession, user_id: int) -> bool:
-    """False while the sessions only COROS has, of the 180 days a history
-    reads, were all read before their « Start Coordinates » were (no
-    RECORD_FORMAT): the history is then read once more (3 calls). Older ones,
-    or none, never ask again (as health.nights_upgraded)."""
-    fmt = Activity.raw_data["format"].as_integer()
-    base = (Activity.user_id == user_id, Activity.coros_activity_id.is_not(None),
-            Activity.strava_activity_id.is_(None), Activity.garmin_activity_id.is_(None))
-    since = datetime.now(timezone.utc) - timedelta(days=ACTIVITY_BACKFILL_DAYS)
-    old = (await db.execute(select(func.count(Activity.id)).where(
-        *base, Activity.start_date >= since, fmt.is_distinct_from(RECORD_FORMAT)))).scalar()
-    if not old:
-        return True
-    return bool((await db.execute(select(func.count(Activity.id)).where(*base, fmt == RECORD_FORMAT))).scalar())
-
-
-def _coros_only(act: Activity) -> bool:
-    return act.strava_activity_id is None and act.garmin_activity_id is None
-
-
-def _session_snapshot(act: Activity) -> dict:
-    return {"start_date": _as_utc(act.start_date), **{key: getattr(act, key) for key in (
-        "sport_type", "name", "distance", "moving_time", "elapsed_time", "total_elevation_gain",
-        "average_heartrate", "max_heartrate", "average_speed", "average_cadence", "average_watts", "laps", "raw_data")}}
-
-
-def _revise_session(act: Activity, before: dict) -> None:
-    """A real correction invalidates other workers' cached Santé calculations."""
-    after = _session_snapshot(act)
-    changed = {key for key in after if before[key] != after[key]}
-    if changed:
-        raw = act.raw_data or {}
-        if changed - {"name", "laps", "raw_data"}:
-            act.streams_data = None
-            act.computed_metrics = None
-            raw = {k: v for k, v in raw.items() if k not in ("paceforge_heat", "paceforge_dplus")}
-        elif "laps" in changed:
-            act.computed_metrics = None
-        if "start_date" in changed or raw.get("start_latlng") != (before["raw_data"] or {}).get("start_latlng"):
-            raw = {k: v for k, v in raw.items() if k not in (activity_env.ENV_KEY, "paceforge_heat")}
-        previous = raw.get(REVISION, 0)
-        revision = previous if type(previous) is int and previous >= 0 else 0
-        act.raw_data = {**raw, REVISION: revision + 1}
-
-
-async def _multisport(db: AsyncSession, user_id: int, f: dict, act: Activity | None) -> str | None:
-    """A triathlon is one COROS record but one row per leg elsewhere: when the
-    legs are there, the COROS id goes on the first and no row of its own is kept
-    (« linked » or « kept »); None: no leg yet, the record is saved as one session."""
-    start = f["start_date"]
-    end = start + timedelta(seconds=f["elapsed_time"])
-    legs = (await db.execute(select(Activity).where(
-        Activity.user_id == user_id, Activity.start_date >= start - timedelta(minutes=3),
-        Activity.start_date <= end, Activity.coros_activity_id.is_distinct_from(f["coros_activity_id"]))
-        .order_by(Activity.start_date))).scalars().all()
-    if not legs:
-        return None
-    if act is not None and not _coros_only(act):
-        return "kept"  # already on a leg
-    if act is not None:
-        await db.delete(act)  # saved before the legs arrived: they replace it
-        await db.flush()
-    first = next((x for x in legs if x.coros_activity_id is None), None)
-    if first is None:
-        return "kept"
-    first.coros_activity_id = f["coros_activity_id"]
-    return "linked"
-
-
-async def apply_details(db: AsyncSession, user_id: int, details: dict[int, dict],
-                        laps: dict[int, dict] | None = None) -> int:
-    """What was read for sessions only COROS has: the detail (D+, total and
-    moving time, cadence, power) and the laps (the max HR of the whole
-    activity: COROS's detail has none; the auto laps' time and average HR, in
-    Activity.laps as Strava's laps are: what Santé's Entraînement dial reads).
-    Each is kept on the session, read once even when it said nothing new."""
-    laps = laps or {}
-    n = 0
-    for label in sorted(set(details) | set(laps)):
-        act = (await db.execute(select(Activity).where(
-            Activity.coros_activity_id == label, Activity.user_id == user_id))).scalar_one_or_none()
-        if act is None or not _coros_only(act):
-            continue
-        before = _session_snapshot(act)
-        if label in laps:
-            lp = laps[label]
-            if lp.get("hr_max"):
-                act.max_heartrate = lp["hr_max"]
-            if lp.get("laps"):
-                act.laps = lp["laps"]
-            act.raw_data = {**(act.raw_data or {}), LAPS: {k: v for k, v in lp.items() if k != "laps"}}
-        if label not in details:
-            _revise_session(act, before)
-            n += 1
-            continue
-        d = details[label]
-        if d.get("dplus") is not None:
-            act.total_elevation_gain = d["dplus"]
-        if not act.distance and d.get("km"):
-            act.distance = d["km"] * 1000
-        moving = round(d["km"] * d["moving_pace"]) if d.get("moving_pace") and d.get("km") else None
-        if moving and moving <= (d.get("moving") or moving) * 1.02:
-            act.moving_time = moving
-        elif d.get("moving"):
-            act.moving_time = d["moving"]
-        if d.get("total"):
-            act.elapsed_time = max(d["total"], act.moving_time or 0)
-        if d.get("hr_max") and not (laps.get(label) or (act.raw_data or {}).get(LAPS) or {}).get("hr_max"):
-            act.max_heartrate = d["hr_max"]  # the laps' whole-activity row first
-        if d.get("watts"):
-            act.average_watts = d["watts"]
-        if d.get("cadence"):
-            run = act.sport_type in ("Run", "TrailRun", "VirtualRun", "Hike", "Walk")
-            act.average_cadence = d["cadence"] / 2 if run else d["cadence"]
-        if act.distance and act.moving_time:
-            act.average_speed = act.distance / act.moving_time
-        act.raw_data = {**(act.raw_data or {}), DETAIL: d}  # read once, even when it said nothing new
-        _revise_session(act, before)
-        n += 1
-    await db.flush()
-    return n
 
 
 CONSENT_CATCH_UP = timedelta(days=2)  # after a consent to health data: how long a gap before it is still read whole

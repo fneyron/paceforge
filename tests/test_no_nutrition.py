@@ -119,8 +119,9 @@ def test_nothing_of_the_tool_is_left_in_the_code():
                 "partials/passage_times.html", "partials/race_prep.html", "partials/tri_plan.html", "settings.html"):
         text = (ROOT / "app/templates" / tpl).read_text(encoding="utf-8")
         assert "nutrition" not in text.lower() and "/partials/simulator/nutrition" not in text, tpl
-    router = (ROOT / "app/routers/simulator.py").read_text(encoding="utf-8")
-    assert "nutrition" not in router.lower() and "NutritionProduct" not in router
+    for py in sorted((ROOT / "app/routers").glob("simulator*.py")):
+        router = py.read_text(encoding="utf-8")
+        assert "nutrition" not in router.lower() and "NutritionProduct" not in router, py.name
     # the exports carry no per-point note (they were the plan's « Prends 2 gels »), the dead race-strategy prompt that asked
     # for a « plan nutrition » went with it, and an old deep link (#nutrition, #bags…) opens the plan and drops its hash
     assert not (ROOT / "app/prompts/race_strategy.py").exists()

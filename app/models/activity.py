@@ -78,7 +78,7 @@ class Activity(Base):
 
     # Structured data
     laps: Mapped[dict | None] = mapped_column(JSONType, nullable=True)
-    splits_metric: Mapped[dict | None] = mapped_column(JSONType, nullable=True)
+    splits_metric: Mapped[list | None] = mapped_column(JSONType, nullable=True)
     best_efforts: Mapped[dict | None] = mapped_column(JSONType, nullable=True)
     raw_data: Mapped[dict] = mapped_column(JSONType, nullable=False)
     streams_data: Mapped[dict | None] = mapped_column(JSONType, nullable=True)
