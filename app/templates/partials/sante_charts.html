@@ -37,10 +37,18 @@
 </span>
 {% endmacro %}
 
+{% macro load(c) %}
+<figure class="pf-load-ratio">
+<p class="pf-load-head is-{{ c.tone }}">{{ c.word }}</p>
+{{ ec("load", c.ec, c.aria, 190) }}
+<p class="pf-viz-legend" aria-hidden="true"><span><i class="pf-lg is-mean"></i>charge de 7 jours, en % de ta semaine habituelle</span><span><i class="pf-lg is-load-band"></i>fourchette 80–130 %</span></p>
+</figure>
+{% endmacro %}
+
 {% macro calendar(c) %}
 <figure class="pf-cal-heat">
 {{ ec("calendar", c.ec, c.aria, 196) }}
-<p class="pf-viz-legend pf-heat-legend" aria-hidden="true"><span>repos</span>{% for l in range(5) %}<i class="pf-heat-key is-{{ l }}"></i>{% endfor %}<span>1h30 et plus</span></p>
+<p class="pf-viz-legend pf-heat-legend" aria-hidden="true"><i class="pf-heat-key is-rest"></i><span>repos</span><span class="pf-heat-gap"></span><span>&lt; 30 min</span>{% for l in range(1, 5) %}<i class="pf-heat-key is-{{ l }}"></i>{% endfor %}<span>1h30 et plus</span></p>
 </figure>
 {% endmacro %}
 

@@ -109,10 +109,57 @@ def history(sessions, today: date, load: dict | None = None, rest: float = 50.0,
     return out
 
 
+# Charge cumulée (owner, 2026-12-21: « la charge cumulée n'est pas très visuelle et compréhensible »): the
+# Entraînement % day by day (week_ratio: the 7 days against the 11 weeks before them, an uncoupled ratio) — the
+# ring's own number, so the card never says another one — on one shaded range instead of two curves in arbitrary
+# units. The range is the acute:chronic ratio's 0.8–1.3 (Gabbett 2016), where pooled cohorts saw the fewest injuries
+# (Qin, Li & Chen 2025, 22 cohorts, wide intervals); contested as a cutoff (Impellizzeri 2020) and not seen at the
+# week level in runners (Frandsen 2025): drawn as a reference, never as a risk
+RATIO_LO, RATIO_HI = 80, 130  # (H, from the literature above) % of the usual week
+RATIO_WEEKS = 13  # about the 90 days the card drew
+
+
+def ratio_word(pct: float) -> tuple[str, str]:
+    """(word, tone) for the 7 days' load in % of the usual week, against the reference range."""
+    if pct < RATIO_LO:
+        return f"Sous {RATIO_LO} % : semaine allégée", "low"
+    if pct > RATIO_HI:
+        return f"Au-dessus de {RATIO_HI} % : charge en forte hausse", "high"
+    return f"Entre {RATIO_LO} et {RATIO_HI} % : progression régulière", "ok"
+
+
+def _ratio_card(sessions, load: dict, today: date) -> dict | None:
+    """The Entraînement % every 7 days back from today over 13 weeks (those that have one: 8 active weeks),
+    today's word."""
+    # a point a week (the 7 days ending today, then every 7 days back): a rolling 7-day sum read day by day jumps
+    # as each session enters and leaves it, a sawtooth that crossed the range every few days
+    days = [today - timedelta(weeks=RATIO_WEEKS - 1 - k) for k in range(RATIO_WEEKS)]
+    kept = [(d, r) for d in days if (r := week_ratio(sessions, load, d)) is not None]
+    if not kept or kept[-1][0] != today:
+        return None
+    pct = [round(100 * r["ratio"]) for _, r in kept]
+    word, tone = ratio_word(100 * kept[-1][1]["ratio"])
+    ec = {"labels": [viz.d_short(d) for d, _ in kept],
+          # a month named at its first point; the first point's only when the next month is 3 points away
+          "months": [viz.MOIS[d.month - 1] if (k and d.month != kept[k - 1][0].month) or (k == 0 and all(
+                     e.month == d.month for e, _ in kept[1:3])) else "" for k, (d, _) in enumerate(kept)],
+          "pct": pct, "lo": RATIO_LO, "hi": RATIO_HI,
+          "titles": [f"7 jours au {viz.d_short(d)} : {p} % de ta semaine habituelle" for (d, _), p in zip(kept, pct)],
+          "top": max(150, 50 * math.ceil((max(pct) + 10) / 50))}
+    return {"ec": ec, "word": word, "tone": tone,
+            "aria": f"Charge de 7 jours en pourcentage de ta semaine habituelle, sur {len(kept)} semaines. {word}. Fourchette de référence : {RATIO_LO} à {RATIO_HI} %."}
+
+
 def card(sessions, today: date, load: dict | None = None, rest: float = 50.0, peak: float | None = None):
     rows = history(sessions, today, load, rest, peak)[-SHOWN_DAYS:]
     if not rows:
         return None
+    sessions = [s for s in valid(sessions) if s.end_day <= today]
+    ratio = _ratio_card(sessions, _loads(sessions, today, load, rest, peak), today)
+    if ratio:
+        ratio.update(ready=True, estimated=sum(r["estimated"] for r in rows),
+                     recorded=sum(r["measured"] + r["estimated"] for r in rows))
+        return ratio
     chart = viz.lines([r['day'] for r in rows], [
         {'name': 'Récente', 'values': [r['recent'] for r in rows]},
         {'name': 'Habituelle', 'values': [r['usual'] for r in rows], 'cls': 'is-soft'},

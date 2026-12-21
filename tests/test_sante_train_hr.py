@@ -271,12 +271,11 @@ async def test_the_card_on_the_page(as_user: AsyncClient, db_session: AsyncSessi
     ring = main.split('class="pf-ring pf-ring-entrainement')[1].split("</a>")[0]
     assert "pf-ring-note" not in ring, "nothing under the ring but its name and its word"
     train = main.split('<section id="entrainement"')[1].split("</section>")[0]
-    assert 'data-viz-key="charge-accumulee"' in train
     assert '<section id="charge-detail" class="pf-load-detail">' in train
-    chart_data = json.loads(re.search(r'<script[^>]*class="pf-viz-data">(.*?)</script>', train, re.S)[1])
-    assert chart_data["rest"][1] == "en moyenne"
-    assert len(chart_data["d"]) > 7
-    assert all("u.a." in row[0] for row in chart_data["r"])
+    # Charge cumulée (owner, 2026-12-21): the ring's % a point a week on the 80–130 % range, no « u.a. »
+    chart_data = json.loads(unescape(re.search(r'data-ec="load" data-ec-data=\'(.*?)\'', train, re.S)[1]))
+    assert chart_data["pct"][-1] == 168 and (chart_data["lo"], chart_data["hi"]) == (80, 130)
+    assert "u.a." not in train and "Au-dessus de 130 %" in train
     seen = re.sub(r"\s+", " ", _visible(html).replace(" ", " "))
     assert "ta semaine habituelle : 5h00" not in seen
     assert "Intensité · plus élevée que d'habitude" not in seen

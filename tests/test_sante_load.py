@@ -1,10 +1,9 @@
-import json
 import math
 from datetime import timedelta
 
 import pytest
 
-from app.services import sante_load
+from app.services import sante_load, sante_training as st
 from tests.test_sante_training import S, T
 
 
@@ -35,4 +34,6 @@ def test_history_uses_no_future_workout_or_hr_bounds_and_waits_for_reference():
     assert rows[0]['recent'] == pytest.approx(first + (rows[0]['daily'] - first) * (1 - math.exp(-1 / 7)))
     assert all(r['usual'] is None for r in sante_load.history([S(100,id=1)],T))
     c=sante_load.card(sessions,T)
-    assert c['ready'] and len(json.loads(c['data'])['r'])==90
+    # a point a week, the ring's number (week_ratio) at each, once 8 active weeks precede it (owner, 2026-12-21)
+    assert c['ready'] and 0 < len(c['ec']['pct']) <= sante_load.RATIO_WEEKS
+    assert c['ec']['pct'][-1] == round(100 * sante_load.week_ratio(sessions, st.loads(sessions, T, 50.0, st.hr_max(sessions, T)), T)['ratio'])

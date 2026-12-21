@@ -48,10 +48,10 @@ async def test_no_default_readout_repeats_a_number_of_another_page(client: Async
     # No VFC in the seed. New accumulated load and fitness stay distinct from recovery.
     # the seed's nights are all within the 30 of the short range: no « 3 mois » (2026-10-17)
     # (the 14 days of the index left the page: owner, 2026-12-18)
-    assert set(sante) == {"sommeil-14", "fc", "charge-accumulee", "forme-footing"}
+    # Charge cumulée is the Entraînement % a week (owner, 2026-12-21): no readout of its own, the ring's number
+    assert set(sante) == {"sommeil-14", "fc", "forme-footing"}
     assert "trend-hr" not in sante  # the duplicate FC de nuit trend left the page
     assert "entrainement" not in sante
-    assert sante["charge-accumulee"][1:] == ("en moyenne", "")
     # « FC en footing » leads with its number and word (owner, 2026-11-07), here only: Activités keeps its latest run
     value, pace, _ = sante["forme-footing"]
     assert re.fullmatch(r"\d+\u202fbpm", value) and re.fullmatch(r"à \d+:\d\d/km", pace), sante["forme-footing"]
