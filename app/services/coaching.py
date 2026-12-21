@@ -84,15 +84,79 @@ async def clock(db: AsyncSession, user: User, now: datetime | None = None) -> Cl
 
 
 async def runs_of(db: AsyncSession, user_id: int, c: Clock, sport: str = cp.RUN) -> list[st.Session]:
-    """The athlete's activities of `sport`: their runs, or their rides for a cycling plan."""
+    """The athlete's activities of `sport`: their runs, or their rides for a cycling plan (an outing recorded in
+    pieces as one: `outings`)."""
     keep = is_ride if sport == cp.BIKE else is_run
-    return [s for s in await st.load_sessions(db, user_id, c.today, zone=c.zone) if keep(s)]
+    return outings([s for s in await st.load_sessions(db, user_id, c.today, zone=c.zone) if keep(s)])
 
 
 async def activities_of(db: AsyncSession, user_id: int, c: Clock) -> dict[str, list[st.Session]]:
-    """{sport: its activities}, the runs and the rides, from one reading."""
+    """{sport: its activities}, the runs and the rides, from one reading (an outing recorded in pieces as one)."""
     every = await st.load_sessions(db, user_id, c.today, zone=c.zone)
-    return {cp.RUN: [s for s in every if is_run(s)], cp.BIKE: [s for s in every if is_ride(s)]}
+    return {cp.RUN: outings([s for s in every if is_run(s)]), cp.BIKE: outings([s for s in every if is_ride(s)])}
+
+
+# ── an outing recorded in pieces ────────────────────────────────────────────
+# Owner, 21 Dec 2026: a 27-min run then, 2 min later, an 8-min fast one (the watch stopped between the two) made two
+# sessions — the 8 min read as « Séance dure 8 min » — and two « C'était comment ? »; asked whether the pieces of one
+# outing should be one session: « oui ». Same sport, the next piece starting at most OUTING_GAP after the previous one
+# ended, the same day: one outing for Coaching (one session, one ressenti, its minutes, distance and climb added up).
+# The activities stay apart everywhere else (Activités, Santé). A race is never joined. OUTING_GAP: choix pratique,
+# no study (a stop for a drink, a change of shoes, a watch restarted; two outings of a day are hours apart).
+OUTING_GAP = timedelta(minutes=30)
+
+
+def _end(s: st.Session) -> datetime:
+    return s.start + timedelta(minutes=float(s.elapsed or s.minutes or 0))
+
+
+def _joins(a: st.Session, b: st.Session) -> bool:
+    if a.day != b.day or a.is_race or b.is_race:
+        return False
+    gap = b.start - _end(a)
+    return -timedelta(minutes=1) <= gap <= OUTING_GAP
+
+
+def _joined(a: st.Session, b: st.Session) -> st.Session:
+    """`a` and the piece after it as one outing: `a`'s id (stable as the pieces arrive), the times, distances and
+    climbs added up, the heart rate averaged over the time."""
+    minutes = float(a.minutes) + float(b.minutes)
+    km = float(a.km or 0) + float(b.km or 0)
+    hr: float | None = (a.hr * a.minutes + b.hr * b.minutes) / minutes if a.hr and b.hr and minutes else a.hr or b.hr
+    peaks = [p for p in (a.hr_peak, b.hr_peak) if p]
+    return replace(a, minutes=minutes, km=km, dplus=float(a.dplus or 0) + float(b.dplus or 0),
+                   speed=km * 1000 / (minutes * 60) if km and minutes else None, hr=hr,
+                   hr_peak=max(peaks) if peaks else None,
+                   elapsed=(_end(b) - a.start).total_seconds() / 60, segs=None, splits=None,
+                   indoor=a.indoor and b.indoor, located=a.located or b.located,
+                   pieces=(a.pieces or (a.id,)) + (b.pieces or (b.id,)))
+
+
+def outings(sessions: list[st.Session]) -> list[st.Session]:
+    """One sport's activities with the pieces of an outing joined (see OUTING_GAP), in the order they came."""
+    out: list[st.Session] = []
+    for s in sorted(sessions, key=lambda s: s.start):
+        if out and _joins(out[-1], s):
+            out[-1] = _joined(out[-1], s)
+        else:
+            out.append(s)
+    return out
+
+
+def piece_ids(runs: list) -> list[int]:
+    """Every activity behind these runs: their pieces too."""
+    return sorted({i for run in runs for i in (getattr(run, "pieces", ()) or (run.id,))})
+
+
+def joined_laps(laps: dict, runs: list) -> dict:
+    """{run id: its laps} with an outing's pieces' laps one after the other under its id."""
+    out = dict(laps)
+    for run in runs:
+        pieces = getattr(run, "pieces", ()) or ()
+        if len(pieces) > 1:
+            parts = [laps.get(i) for i in pieces]
+            out[run.id] = [lap for part in parts if isinstance(part, list) for lap in part]
+    return out
 
 
 def weekly_minutes(runs: list[st.Session], today: date, n: int = cp.BASE_WEEKS) -> list[float]:

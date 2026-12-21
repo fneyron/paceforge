@@ -252,8 +252,9 @@ async def facts(db: AsyncSession, state: co.State, user: User, runs: list) -> di
 
     if not runs:
         return {}
-    ids = [run.id for run in runs]
-    laps = {i: v for i, v in (await db.execute(select(Activity.id, Activity.laps).where(Activity.id.in_(ids)))).all()}
+    ids = co.piece_ids(runs)  # an outing recorded in pieces: their laps one after the other (coaching.outings)
+    laps = co.joined_laps({i: v for i, v in (await db.execute(
+        select(Activity.id, Activity.laps).where(Activity.id.in_(ids)))).all()}, runs)
     # a cycling plan (docs/coaching.md › « Le vélo »): a ride is read by its heart rate alone — its laps' speed follows
     # the road (a descent is a fast lap), and the critical speed is a runner's
     bike = co.plan_sport(state.plan) == cp.BIKE
@@ -273,12 +274,34 @@ async def facts(db: AsyncSession, state: co.State, user: User, runs: list) -> di
     return out
 
 
+def _pieces(run) -> list[int]:
+    return list(getattr(run, "pieces", ()) or (run.id,))
+
+
+async def _rejoin(db: AsyncSession, state: co.State) -> None:
+    """A reading made before the outing's other piece arrived (coaching.outings: owner, 21 Dec 2026, the 8 fast
+    minutes after a 27-min run read alone as « Séance dure 8 min »): taken back — the session it made removed, what
+    it changed put back —, the whole outing read again. A reading names the pieces it read (`pieces`; none before 21
+    Dec 2026: its run alone)."""
+    now = {p: run for run in state.runs for p in _pieces(run)}
+    for row in list(state.rows):
+        a = answer_of(row)
+        if a is None or row not in state.rows:
+            continue
+        run = now.get(a["run"]) if isinstance(a.get("run"), int) else None
+        if run is None:
+            continue  # its run is no longer read (deleted, or older than the runs read): left as it is
+        if run.id != a.get("run") or _pieces(run) != list(a.get("pieces") or [a.get("run")]):
+            await _undo(db, state, row, a)
+
+
 async def settle(db: AsyncSession, state: co.State, user: User) -> int:
     """Every run of `candidates` read and applied, the oldest first (each week's rules see what came before): a hard
     session as « Une séance dure » did, an easy one as « Une sortie tranquille » did, the postponement included. Called
     by every reading of the plan (coaching.sync); idempotent — a run read is never read again. 0: nothing written;
     WRITTEN; AGAIN: a fixed session was just set by the habit — the reading stops there, the plan is written again
     around it (coaching.sync, as coaching.set_fixed does) and the runs left are read after."""
+    await _rejoin(db, state)
     linked = {r.activity_id for r in state.rows if r.activity_id is not None and r.status != co.CANCELLED}
     stale = [r for r in state.rows if is_note(r) and (answer_of(r) or {}).get("run") in linked]
     for r in stale:  # a run outside the plan since linked to a session (held onto it, « C’est ma séance de … »)
@@ -479,6 +502,9 @@ async def apply(db: AsyncSession, state: co.State, user: User, card: Card, value
                                "was": None, "created": False, "changes": []})
     else:
         await _easy(db, state, card, corrected)
+    holder = holder_of(state, card.run.id)
+    if holder is not None and len(_pieces(card.run)) > 1:  # the pieces read, for `_rejoin`
+        _set_answer(holder, {**(answer_of(holder) or {}), "pieces": _pieces(card.run)})
     await db.flush()
     return fixed
 
