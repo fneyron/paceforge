@@ -426,7 +426,7 @@ tant que leurs applis ne sont pas approuvées.
 
 Les deux sont des sources de santé (`HEALTH_PROVIDERS`) : le consentement aux données de santé est demandé avant la
 connexion, comme pour Garmin ; le retirer, ou supprimer le compte, déconnecte et efface. Aucune activité n’est lue.
-Une nuit par jour et par source, comme aujourd’hui : aucune fusion entre appareils (« Source santé » choisit ;
+Une nuit par jour et par source, comme aujourd’hui : aucune fusion entre appareils (« Source prioritaire » choisit ;
 défaut COROS, Garmin, Oura, WHOOP, puis Apple Santé).
 
 | | Oura (source « Oura ») | WHOOP (source « WHOOP ») |

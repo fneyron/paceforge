@@ -99,7 +99,7 @@ async def _settings_context(request: Request, user: User, db: AsyncSession, **fl
     # Réglages › Connexions › Apple Santé: the phones linked (the same rows /mobile/devices lists)
     if "phones_linked" not in flags:
         flags["phones_linked"], flags["phones_last_sync"] = await _phones_linked(db, user.id)
-    # Profil › « Source santé »: only with two sources or more to choose from
+    # Profil › « Source prioritaire »: only with two sources or more to choose from
     flags.setdefault("health_sources", await _health_sources(db, user.id, flags))
     return {"request": request, "user": user, "activity_count": total, **flags}
 
@@ -118,7 +118,7 @@ SOURCES_DAYS = 60  # a source that wrote a health value within this many days st
 
 
 async def _health_sources(db: AsyncSession, user_id: int, flags: dict) -> list[str]:
-    """The health sources « Source santé » chooses between (health_sources.WATCH_PRIORITY): those linked now (COROS,
+    """The health sources « Source prioritaire » chooses between (health_sources.WATCH_PRIORITY): those linked now (COROS,
     the official Garmin, Oura, WHOOP and Withings links, a phone) and those that wrote a value in the last SOURCES_DAYS days (a closed link's
     data still competes). One DISTINCT over the account's recent rows (ix_health_metrics_user_metric_date)."""
     from datetime import timedelta
