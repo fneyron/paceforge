@@ -262,7 +262,7 @@ async def test_the_ticket_shows_the_target_large_and_no_feel_beside_numbers(clie
     assert page.split('id="jour"')[1].count("112\u2060–\u2060148") == 1, "once in the day's detail"
     assert "conversation" not in ticket, "numbers: no talk test beside them"
     assert "D’où viennent" not in page and "data-tool-open" not in page, "the explanation lives in the tool"
-    how = page.split('id="coach-tool-how"')[1]
+    how = (await client.get("/settings")).text.split('id="methode"')[1]
     assert "Les allures valent sur le plat" in how and "« max » sur un footing" in how, "« Comment ça marche » says it"
     assert not re.search(r"Hunter|Nixon|Billat|Smyth|\(H\)", page), "sources stay in the docs"
     # a threshold session: the efforts' target

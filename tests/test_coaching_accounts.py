@@ -188,7 +188,7 @@ async def _busy(db, user) -> list[tuple]:
 
 
 def _fold(page: str) -> str:
-    return page.split('id="coach-tool-agenda"')[1].split('id="coach-tool-share"')[0]
+    return page.split('id="agenda"')[1].split('id="partage"')[0]
 
 
 # ── dark until configured ───────────────────────────────────────────────────
@@ -197,7 +197,7 @@ async def test_nothing_configured_nothing_changes_and_every_route_answers_404(cl
     def never(request):
         raise AssertionError(f"a provider was called: {request.url}")
     monkeypatch.setattr(base, "_transport", httpx.MockTransport(never))
-    before = (await client.get("/coaching?outil=agenda")).text
+    before = (await client.get("/settings?outil=agenda")).text
     fold = _fold(before)
     assert "coach-cal-url" not in fold and "Où trouver l’adresse" not in fold, "no address to paste any more"
     for absent in ('data-agenda-connect="', "Connecter Google", "Connecter Outlook"):
@@ -215,7 +215,7 @@ async def test_nothing_configured_nothing_changes_and_every_route_answers_404(cl
     monkeypatch.setattr(settings, "MICROSOFT_CALENDAR_CLIENT_ID", "m-client")
     monkeypatch.setattr(settings, "MICROSOFT_CALENDAR_CLIENT_SECRET", "m-secret")
     assert accounts.active() == []
-    assert _fold((await client.get("/coaching?outil=agenda")).text) == fold, "the fold reads as before"
+    assert _fold((await client.get("/settings?outil=agenda")).text) == fold, "the fold reads as before"
     assert (await client.get("/privacy")).text == privacy
     for provider in ("google", "microsoft", "apple"):
         for method, path in (("GET", f"/coaching/agenda/{provider}/connect"),
@@ -233,7 +233,7 @@ async def test_nothing_configured_nothing_changes_and_every_route_answers_404(cl
 async def test_google_sign_in_round_trip_state_pkce_encrypted_tokens_never_logged(
         client, athlete, db_session, clock, on, fake, queued, caplog):
     caplog.set_level(logging.DEBUG)
-    page = (await client.get("/coaching?outil=agenda")).text
+    page = (await client.get("/settings?outil=agenda")).text
     fold = _fold(page)
     assert 'href="/coaching/agenda/google/connect"' in fold and 'href="/coaching/agenda/microsoft/connect"' in fold
     assert ">Connecter Google Agenda<" in fold and ">Connecter Outlook<" in fold
@@ -254,7 +254,7 @@ async def test_google_sign_in_round_trip_state_pkce_encrypted_tokens_never_logge
         assert "include_granted_scopes" not in sent
         # another state, or none: refused, nothing exchanged
         r = await web.get("/coaching/agenda/google/callback", params={"code": "the-code", "state": "forged"})
-        assert r.headers["location"] == "/coaching?outil=agenda&connexion=google&resultat=expire#coach-tool-agenda"
+        assert r.headers["location"] == "/settings?outil=agenda&connexion=google&resultat=expire#agenda"
         r = await web.get("/coaching/agenda/google/callback", params={"code": "the-code", "state": sent["state"]})
         assert "resultat=expire" in r.headers["location"], "the pending sign-in is used once"
         assert fake.tokens == []
@@ -265,7 +265,7 @@ async def test_google_sign_in_round_trip_state_pkce_encrypted_tokens_never_logge
         assert "resultat=expire" in r.headers["location"] and fake.tokens == []
         r = await _connect(web, fake, "google")
     assert r.status_code == 303
-    assert r.headers["location"] == "/coaching?outil=agenda&connexion=google&resultat=ok#coach-tool-agenda"
+    assert r.headers["location"] == "/settings?outil=agenda&connexion=google&resultat=ok#agenda"
     assert fake.tokens[0]["grant_type"] == "authorization_code" and "code_verifier" in fake.tokens[0]
     row = await _source(db_session, athlete, "google")
     assert row.access_token == "g-at-1" and row.refresh_token == "g-rt-1" and row.url is None and row.status is None
@@ -301,7 +301,7 @@ async def test_the_busy_time_is_read_replaced_and_nothing_but_intervals_is_store
     for secret in SECRETS:
         assert secret not in dump, f"« {secret} » was stored"
         assert secret not in logs, f"« {secret} » was logged"
-    page = (await client.get("/coaching?outil=agenda")).text
+    page = (await client.get("/settings?outil=agenda")).text
     assert "<b>Google Agenda</b>" in _fold(page) and "Lu aujourd’hui" in _fold(page)
     assert "Entretien confidentiel" not in page
     # read again: the source's rows replaced, never added to
@@ -332,7 +332,7 @@ async def test_the_token_is_refreshed_and_an_expired_grant_is_to_reconnect(
     row = await _source(db_session, athlete, "google")
     assert row.status == "reauth" and row.access_token is None and row.refresh_token is None
     assert await _busy(db_session, athlete) == kept, "the last good reading stands"
-    r = await client.get("/coaching?outil=agenda")
+    r = await client.get("/settings?outil=agenda")
     fold = _fold(r.text)
     assert r.status_code == 200 and "À reconnecter : l’accès a expiré ou a été retiré." in fold
     assert f'id="coach-cal-reconnect-{row.id}" href="/coaching/agenda/google/connect"' in fold
@@ -424,11 +424,11 @@ async def test_a_refusal_comes_back_as_one_plain_line(client, athlete, db_sessio
     assert "Outlook a refusé la connexion. Réessaie." in _fold(said["other"])
     assert "Google Agenda a refusé la connexion. Réessaie." in _fold(said["token"])
     for page in said.values():
-        assert "AADSTS" not in page and "pf-coach-error" in _fold(page) and 'data-open="agenda"' in page and 'class="pf-coach-panel is-asked" id="coach-tool-agenda"' in page
+        assert "AADSTS" not in page and "pf-coach-error" in _fold(page) and '<details class="pf-srow-d" id="agenda" open>' in page
     assert (await db_session.execute(select(func.count()).select_from(CoachingCalendar))).scalar() == 0
     assert queued == []
     # an unknown pair of codes says nothing
-    assert "pf-coach-error" not in _fold((await client.get("/coaching?outil=agenda&connexion=google&resultat=x")).text)
+    assert "pf-coach-error" not in _fold((await client.get("/settings?outil=agenda&connexion=google&resultat=x")).text)
 
 
 # ── removing, stopping, export, deletion, the follower ──────────────────────
@@ -450,7 +450,7 @@ async def test_removing_a_source_revokes_and_deletes_its_tokens_and_busy_time(cl
     assert len(fake.calls) == calls, "Microsoft has nothing to revoke: the tokens are deleted"
     assert (await db_session.execute(select(func.count()).select_from(CoachingCalendar))).scalar() == 0
     assert (await db_session.execute(select(func.count()).select_from(CoachingBusy))).scalar() == 0
-    fold = _fold((await client.get("/coaching?outil=agenda")).text)
+    fold = _fold((await client.get("/settings?outil=agenda")).text)
     assert "Connecter Google Agenda" in fold and "Connecter Outlook" in fold
 
 
@@ -503,7 +503,7 @@ async def test_withdrawing_the_health_consent_leaves_the_agenda(client, athlete,
 
 async def test_the_app_signs_in_through_the_system_sheet_and_comes_back_to_the_agenda(
         client, athlete, db_session, clock, on, fake, queued):
-    page = (await client.get("/coaching?outil=agenda")).text
+    page = (await client.get("/settings?outil=agenda")).text
     css = open("app/static/css/interface.css").read()
     js = open("app/static/js/coaching-agenda.js").read()
     assert ".pf-native:not(.pf-native-agenda) [data-agenda-connect]" in css, "an older app keeps the screen of before"
@@ -534,7 +534,7 @@ async def test_the_app_signs_in_through_the_system_sheet_and_comes_back_to_the_a
         r = await again.post("/mobile/oauth/agenda/google", data={"ticket": other})
         assert r.headers["location"] == "paceforge://agenda?connexion=google&resultat=expire", "its provider only"
     # where the app lands: « Mon agenda » with its line
-    landed = (await client.get("/coaching?outil=agenda&connexion=google&resultat=ok")).text
+    landed = (await client.get("/settings?outil=agenda&connexion=google&resultat=ok")).text
     assert "Google Agenda connecté : lecture en cours." in _fold(landed)
 
 

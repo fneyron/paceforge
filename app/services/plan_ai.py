@@ -520,13 +520,13 @@ async def _recovery(db: AsyncSession, user: User, state: co.State) -> list[dict]
 
         import anyio
 
-        from app.services import sante
+        from app.services import heart_rate_reference, sante
 
         c = state.clock
         sessions, _peak, _alt, nights = await sante._read(db, user.id, c.today, user, c.zone)
         days = [c.today - timedelta(days=k) for k in range(RECOVERY_DAYS - 1, -1, -1)]
         scores = await anyio.to_thread.run_sync(partial(sante._states, nights, sessions, days,
-                                                        getattr(user, "max_heart_rate", None)))
+                                                        heart_rate_reference.profile(user)))
     except Exception:
         logger.exception("Plan AI: the recovery state could not be read for user %d", user.id)
         return None
@@ -551,17 +551,19 @@ async def dossier(db: AsyncSession, state: co.State, user: User) -> tuple[rules.
     g = await garmin_of(db, user.id, state, health=health, allowed=garmin_allowed(user))
     runs = [s for s in state.runs if s.id not in g.ids]
     # the athlete's references, from what is not Garmin's: the maximum heart rate they typed in Réglages, else the one
-    # observed on their runs, not when a Garmin run is in its window; the paces, never with Garmin in their window
+    # observed on their runs, not when a Garmin run is in its window; the paces, never with Garmin in their window.
+    # Never the one predicted from the age: the age would be read back from it (no birth date is sent: privacy.html)
     reference = None
     try:
         from app.services import heart_rate_reference
         from app.services import sante_training as st
 
         if g.hr:
-            reference = heart_rate_reference.resolve([], today, getattr(user, "max_heart_rate", None))["reference"]
+            found = heart_rate_reference.resolve([], today, user.max_heart_rate)
         else:
             sessions = [s for s in await st.load_sessions(db, user.id, today, zone=c.zone) if s.id not in g.ids]
-            reference = (await heart_rate_reference.for_athlete(db, user.id, today, sessions=sessions))["reference"]
+            found = await heart_rate_reference.for_athlete(db, user.id, today, sessions=sessions)
+        reference = found["reference"] if found["source"] != "age" else None
     except Exception:
         logger.exception("Plan AI: the heart-rate reference failed for user %d", user.id)
     critical = None

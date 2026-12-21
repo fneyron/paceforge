@@ -3,11 +3,14 @@ import { ORIGIN } from './api';
 // Coaching's local reminders (owner, 2026-12-20: « Notifications iPhone : la séance du jour le matin, et « c'était
 // comment ? » après une sortie »). Since « Met les notification des appli quand une séance est détecté » (same day),
 // « C'était comment ? » comes by push from the server as soon as the run is detected (app/services/push_ressenti);
-// the fixed evening one stays only for a phone without a push token (permission refused, an older build). Pure: the page hands the week's sessions over (static/js/app.js, GET
+// the fixed evening one stays only for a phone without a push token (permission refused, an older build). Since
+// « Notification du matin à jour » (owner, 2026-12-21), « Séance du jour » comes by push too, at 7:30, as the plan
+// reads it that morning (app/services/push_matin: lightened, moved or regenerated since the app was last opened); a
+// phone with a push token schedules nothing itself, and the token is handed over with « matin » so that the server
+// knows this build no longer does. Pure: the page hands the week's sessions over (static/js/app.js, GET
 // /coaching/rappels), this file turns them into notifications at fixed local times, reminders-native.ts schedules them
-// with expo-notifications, App.tsx wires both. Local notifications: no push key, no server sending anything, nothing
-// about health; the text is the session as the plan held it when the app was last opened, the tap opens Coaching at
-// that day where the session reads as it is now.
+// with expo-notifications, App.tsx wires both. Without push the local text is the session as the plan held it when the
+// app was last opened; nothing about health; the tap opens Coaching at that day where the session reads as it is now.
 
 export const MORNING = { hour: 7, minute: 30 }; // « Séance du jour » (choix pratique: before most morning runs leave)
 export const EVENING = { hour: 20, minute: 30 }; // « C'était comment ? » (choix pratique: after most evening runs)
@@ -41,16 +44,17 @@ function at(day: string, time: { hour: number; minute: number }): Date {
 }
 
 /** The notifications to schedule from now on: each planned day's morning (not once done), and its evening question
- * (not once the ressenti is given; never with `push`: the server asks right after the run). Past moments are left
- * out. */
+ * (not once the ressenti is given). Never with `push`: the server sends both, the morning as the plan reads it that
+ * day and the question right after the run. Past moments are left out. */
 export function plan(sessions: Session[], now: Date, push = false): Reminder[] {
   const out: Reminder[] = [];
+  if (push) return out;
   for (const s of sessions) {
     const morning = at(s.day, MORNING), evening = at(s.day, EVENING);
     if (!s.done && morning > now) {
       out.push({ id: `${PREFIX}${s.day}-matin`, at: morning, title: 'Séance du jour', body: s.name, url: ORIGIN + s.href });
     }
-    if (!push && !s.felt && evening > now) {
+    if (!s.felt && evening > now) {
       out.push({ id: `${PREFIX}${s.day}-soir`, at: evening, title: 'C’était comment ?',
         body: `${s.name} : dis comment tu l’as sentie, en un toucher.`, url: `${ORIGIN}${s.href.split('#')[0]}#ressenti` });
     }
@@ -70,8 +74,9 @@ export function openedUrl(data: unknown): string | null {
 
 const PUSH_TOKEN = /^Expo(nent)?PushToken\[[A-Za-z0-9_-]{10,120}\]$/;
 
-/** The script that hands the phone's push token to the page (static/js/app.js › window.paceforgePush), or null. */
+/** The script that hands the phone's push token to the page (static/js/app.js › window.paceforgePush), or null;
+ * « matin »: this build takes « Séance du jour » by push too (app/services/push_matin). */
 export function pushScript(token: unknown, platform: string): string | null {
   if (typeof token !== 'string' || !PUSH_TOKEN.test(token)) return null;
-  return `window.paceforgePush && window.paceforgePush(${JSON.stringify(token)}, ${JSON.stringify(platform === 'android' ? 'android' : 'ios')}); true;`;
+  return `window.paceforgePush && window.paceforgePush(${JSON.stringify(token)}, ${JSON.stringify(platform === 'android' ? 'android' : 'ios')}, "matin"); true;`;
 }

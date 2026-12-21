@@ -65,7 +65,7 @@ async def _wednesday(client, db, athlete, clock, *, low=True, on=True, days=("1"
     await _nights(db, athlete, clock.day, low=low)
     if on:
         r = await _as(client, athlete).post("/coaching/form", data={"value": "on"})
-        assert r.status_code == 303 and r.headers["location"] == "/coaching?outil=forme#coach-form"
+        assert r.status_code == 303 and r.headers["location"] == "/settings?outil=forme#entrainement"
     return plan
 
 
@@ -83,18 +83,18 @@ async def test_the_option_is_offered_only_with_the_consent_and_an_index_and_is_o
     assert plan.form_on_at is None and plan.form_state is None, "off by default"
     assert SWITCH not in (await client.get("/coaching")).text, "no health consent: not offered"
     await _nights(db_session, athlete, clock.day)
-    assert SWITCH not in (await client.get("/coaching")).text, "health data without the consent: not offered"
+    assert SWITCH not in (await client.get("/settings")).text, "health data without the consent: not offered"
     r = await client.post("/coaching/form", data={"value": "on"})
     await db_session.refresh(plan)
     assert r.status_code == 303 and plan.form_on_at is None, "nor can it be turned on behind the page's back"
     await _consent(db_session, athlete)
     await db_session.execute(delete(HealthMetric).where(HealthMetric.user_id == athlete.id))
-    assert SWITCH not in (await client.get("/coaching")).text, "the consent without an index in Santé: not offered"
+    assert SWITCH not in (await client.get("/settings")).text, "the consent without an index in Santé: not offered"
     await _nights(db_session, athlete, clock.day)
-    page = (await client.get("/coaching")).text
+    page = (await client.get("/settings")).text
     switch = re.search(r'<button[^>]*id="coach-form-switch"[^>]*>', page).group(0)
     assert 'role="switch"' in switch and 'aria-checked="false"' in switch and 'value="on"' in switch
-    assert "<b>Adapter à ma forme</b>" in page and "(VFC, sommeil, FC de repos)" in page
+    assert ">Adapter à ma forme<small>" in page and "(VFC, sommeil, FC de repos)" in page
     assert "Activé le" not in page
     await db_session.refresh(plan)
     assert plan.form_on_at is None, "seeing the switch turns nothing on"
@@ -103,11 +103,11 @@ async def test_the_option_is_offered_only_with_the_consent_and_an_index_and_is_o
     await db_session.refresh(plan)
     at = plan.form_on_at if plan.form_on_at.tzinfo else plan.form_on_at.replace(tzinfo=timezone.utc)
     assert at >= before, "turning it on records when"
-    page = (await client.get("/coaching")).text
+    page = (await client.get("/settings")).text
     switch = re.search(r'<button[^>]*id="coach-form-switch"[^>]*>', page).group(0)
     assert 'aria-checked="true"' in switch and 'value="off"' in switch
     # the switch alone: what it reads and that the follower never sees why are said in « Comment ça marche »
-    how = page.split('id="coach-tool-how"')[1]
+    how = page.split('id="methode"')[1]
     assert "En savoir plus" not in page and "VFC, sommeil, FC de repos" in how
     assert "La personne qui suit ton plan ne voit jamais pourquoi." in how
     # the privacy policy says it, while Coaching exists
@@ -455,7 +455,7 @@ async def test_turning_it_off_withdrawing_the_consent_or_stopping_clears_the_for
     assert today.kind in (cp.QUALITY, cp.HILLS) and not [r for r in rows if r.form]
     page = (await _as(client, athlete).get("/coaching")).text
     assert "pf-cal-change" not in page
-    assert (SWITCH in page) is (how == "off")
+    assert (SWITCH in (await client.get("/settings")).text) is (how == "off")
 
 
 async def test_a_consent_that_is_no_longer_the_current_one_stops_the_reading_and_clears(client, people, db_session,

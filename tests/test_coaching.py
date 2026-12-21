@@ -229,6 +229,8 @@ async def test_the_card_and_the_way_back_are_for_an_app_older_than_its_coaching_
     await _plan(client, db_session, people.athlete)
     page = (await client.get("/coaching")).text
     assert back in page
+    plan_page = page
+    page = (await client.get("/settings")).text  # the plan's settings: Réglages › Entraînement
     assert re.search(r'<a class="pf-btn pf-btn-primary pf-btn-sm pf-webcal" id="coach-feed-apple" '
                      r'href="webcal://[^"/]+/coaching/cal/[\w-]{43}\.ics">Calendrier Apple</a>',
                      page), "the subscription button, for a browser and an app that hands it to the system"
@@ -236,7 +238,7 @@ async def test_the_card_and_the_way_back_are_for_an_app_older_than_its_coaching_
         "« Copier l’adresse » stays, whatever the shell; the address itself is never shown"
     athletes = (await client.get("/coaching/athletes")).text
     assert '<a href="/coaching" class="pf-back">' in athletes and back not in athletes, "with a plan: back to it"
-    for html in (onboarding, page, athletes):
+    for html in (onboarding, plan_page, athletes):
         assert "pf-native-only" not in html and "pf-browser-only" not in html
 
 
@@ -320,7 +322,7 @@ async def test_a_plan_needs_two_to_six_days_and_a_race_of_the_athlete(client, pe
     page = (await client.get("/coaching")).text
     assert '<b class="pf-coach-lead">J‑75</b> · <span class="pf-coach-race">Trail des Crêtes</span>' in page
     assert "Semaine 1 sur" not in page and "pf-coach-phases" not in page and "bêta" not in page
-    assert 'id="coach-main"' in page and "Comment ça marche" in page
+    assert 'id="coach-main"' in page and "Comment ton plan est écrit" in (await client.get("/settings")).text
 
 
 # ── matching with the recorded activities (pure) ────────────────────────────
@@ -476,8 +478,8 @@ async def test_no_session_runs_ten_percent_past_the_longest_run_of_the_last_thir
     seqs = {r.id: r.seq for r in rows}
     await co.sync(db_session, plan, athlete)
     assert {r.id: r.seq for r in await _rows(db_session, athlete)} == seqs
-    # the athlete's fold says the rule, in her words
-    page = (await client.get("/coaching")).text
+    # the athlete's fold says the rule, in her words (Réglages › « Comment ton plan est écrit »)
+    page = (await client.get("/settings")).text
     assert "Aucune séance ne dépasse de plus de 10 % ta plus longue sortie des 30 derniers jours" in page
 
 
@@ -601,9 +603,10 @@ async def test_missed_weeks_repeat_then_restart_from_the_real_activities(people,
 # ── athlete → coach ─────────────────────────────────────────────────────────
 
 async def _share(client, athlete) -> str:
-    r = await _as(client, athlete).post("/coaching/share", headers=HTMX)
+    r = await _as(client, athlete).post("/coaching/share")
     assert r.status_code == 200
-    return re.search(r'class="pf-coach-code"[^>]*>([A-Z0-9]{4}-[A-Z0-9]{4})<', r.text).group(1)
+    page = r.text  # Réglages › « Partager mon plan », the code once
+    return re.search(r'class="pf-coach-code"[^>]*>([A-Z0-9]{4}-[A-Z0-9]{4})<', page).group(1)
 
 
 async def test_a_code_links_a_coach_once_within_seven_days(client, people, beta, db_session, same_today, monkeypatch):
@@ -720,10 +723,11 @@ async def test_revoking_leaving_or_leaving_the_list_ends_the_access_at_once(clie
     await link()
     assert await sees() == [200, 200, 200]
     # the athlete revokes
-    page = (await _as(client, athlete).get("/coaching")).text
+    page = (await _as(client, athlete).get("/settings")).text
     assert f'action="/coaching/coaches/{coach.id}/revoke"' in page and "Florent" in page
-    r = await client.post(f"/coaching/coaches/{coach.id}/revoke", headers=HTMX)
-    assert r.status_code == 200 and "Florent" not in r.text
+    r = await client.post(f"/coaching/coaches/{coach.id}/revoke")
+    assert r.status_code == 303 and r.headers["location"] == "/settings?outil=partage#partage"
+    assert "Florent" not in (await client.get(r.headers["location"])).text
     assert await sees() == [404, 404, 404]
     # the coach leaves
     await link()
@@ -813,7 +817,7 @@ async def test_the_feed_is_stable_follows_edits_and_dies_with_its_token(client, 
     plan = await _plan(client, db_session, athlete)
     old = await _past_session(db_session, plan, same_today - timedelta(days=45))
     recent = await _past_session(db_session, plan, same_today - timedelta(days=5))
-    page = (await _as(client, athlete).get("/coaching")).text
+    page = (await _as(client, athlete).get("/settings")).text
     token = plan.feed_token
     assert len(token) >= 43 and plan.feed_token_hash == co.token_hash(token) and token not in plan.feed_token_hash
     assert f"webcal://paceforge.example/coaching/cal/{token}.ics" in page, "shown again to its owner"
@@ -858,9 +862,11 @@ async def test_the_feed_is_stable_follows_edits_and_dies_with_its_token(client, 
     # a wrong token, then the regenerated link: the old one stops working
     assert (await client.get("/coaching/cal/" + "x" * 43 + ".ics")).status_code == 404
     _as(client, athlete)
-    r = await client.post("/coaching/feed/regenerate", headers=HTMX)
+    r = await client.post("/coaching/feed/regenerate")
     await db_session.refresh(plan)
-    assert r.status_code == 200 and plan.feed_token != token and plan.feed_token in r.text and token not in r.text
+    assert r.status_code == 303 and r.headers["location"] == "/settings?outil=calendrier#calendrier"
+    shown = (await client.get(r.headers["location"])).text
+    assert plan.feed_token != token and plan.feed_token in shown and token not in shown
     client._transport.app.dependency_overrides.pop(get_current_user)
     assert (await client.get(f"/coaching/cal/{token}.ics")).status_code == 404
     assert (await client.get(f"/coaching/cal/{plan.feed_token}.ics")).status_code == 200
@@ -925,7 +931,7 @@ async def test_the_page_prints_each_number_once_and_explains_in_one_fold(client,
     await _past_session(db_session, plan, same_today - timedelta(days=1), minutes=45)
     nxt = next(r for r in await _rows(db_session, athlete) if r.day > same_today and r.kind in (cp.QUALITY, cp.HILLS))
     page = (await _as(client, athlete).get(f"/coaching?d={nxt.day}")).text
-    main = page[page.index('id="coach-main"'):page.index('<section id="coach-options"')]
+    main = page[page.index('id="coach-main"'):]
     detail = main.split('id="jour"')[1]
     assert ">Prévu</h4>" in detail and "Échauffement" in detail and "Retour au calme" in detail
     assert re.search(r"<th scope=\"row\">\d+ × \d+\u00a0min</th>", detail), "the repetitions, labelled"
@@ -933,8 +939,9 @@ async def test_the_page_prints_each_number_once_and_explains_in_one_fold(client,
     summary = cv.week_summary(await co.sync(db_session, plan, athlete), cp.monday_of(nxt.day), {})
     assert (f"{viz.hm(summary['planned'])} prévues" in main or f"/ {viz.hm(summary['planned'])}<" in main), \
         "the week's planned time on its line"
-    assert page.count("<b>Comment ça marche</b>") == 1 and ">Comment ça marche</h3>" in page, "its line, its tool"
-    assert "10 %" in page.split('id="coach-tool-how"')[1]
+    settings = (await client.get("/settings")).text  # « Comment ton plan est écrit »: Réglages › Entraînement
+    assert settings.count(">Comment ton plan est écrit<") == 1 and "Comment ça marche" not in page, "its row, once"
+    assert "10 %" in settings.split('id="methode"')[1]
     assert not re.search(r"Bosquet|Mujika|Seiler|\(H\)", page), "sources and (H) stay in the docs and the code"
     # a heart-rate range once a maximum is known (the app's zones), none without
     easy = next(r for r in await _rows(db_session, athlete) if r.day > same_today and r.kind == cp.FOOTING)

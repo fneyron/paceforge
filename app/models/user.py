@@ -70,6 +70,11 @@ class User(Base):
 
     # Physical
     weight_kg: Mapped[float | None] = mapped_column(Float, nullable=True)
+    # Réglages › Profil, both optional: « F » / « M » (Banister 1991's load constants differ by sex:
+    # sante_training.LOAD_WOMEN) and the birth year (the maximum heart rate predicted from the age, Tanaka 2001, when
+    # neither a typed nor an observed one exists: heart_rate_reference). None: not said.
+    sex: Mapped[str | None] = mapped_column(String(1), nullable=True)
+    birth_year: Mapped[int | None] = mapped_column(Integer, nullable=True)
     # Confirmed by the athlete, for displayed running HR zones; never inferred from activity peaks.
     max_heart_rate: Mapped[int | None] = mapped_column(Integer, nullable=True)
     # when the athlete typed weight_kg (the latest of this and a dated weigh-in wins: services/athlete_weight)

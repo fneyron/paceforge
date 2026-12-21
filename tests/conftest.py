@@ -357,12 +357,12 @@ def _fresh_critical_speeds():
 
 @pytest.fixture(autouse=True)
 def _fresh_legacy_estimates():
-    """The older page's estimates read again (routers.simulator._legacy_estimate_s) are kept per worker by route id:
+    """The older page's estimates read again (race_plan._legacy_estimate_s) are kept per worker by route id:
     never across tests, whose ids repeat."""
-    from app.routers import simulator
+    from app.services import race_plan
 
-    simulator._LEGACY.clear()
-    simulator._LEGACY_MODELS.clear()
+    race_plan._LEGACY.clear()
+    race_plan._LEGACY_MODELS.clear()
     yield
 
 

@@ -184,6 +184,7 @@ def test_no_template_writes_a_figure_of_the_families():
               fmt_int(va["held_out_finishers"]), str(ds["checkpoint_passages"])}
     for name in ("login.html", "methode.html"):
         src = (ROOT / "app/templates" / name).read_text(encoding="utf-8")
+        src = re.sub(r"<svg\b.*?</svg>", "", src, flags=re.S)  # a drawing's coordinates are no figure
         for v in values:
             assert not re.search(rf"(?<![\d,]){re.escape(v)}(?![\d,])", src), (name, v)
         assert not re.search(r"\b(?:60|16) (?:nuits|semaines)\b", src), name
@@ -214,7 +215,7 @@ async def test_garmin_appears_only_once_its_official_connection_opens(client: As
 
     monkeypatch.setitem(dashboard.templates.env.globals, "garmin_offered", lambda: True)
     text = _text((await client.get("/")).text)
-    assert "Gratuit · COROS ou Garmin · Strava en option" in text
+    assert "Gratuit · COROS, Garmin · Strava en option" in text
     assert "ta montre COROS ou Garmin, Strava ou ton téléphone" in text
 
 

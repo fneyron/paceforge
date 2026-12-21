@@ -40,16 +40,16 @@ test('a tapped reminder opens PaceForge Coaching only', () => {
   assert.equal(openedUrl(null), null);
 });
 
-test('with a push token, no fixed evening question', () => {
+test('with a push token, nothing scheduled on the phone: the server sends the morning and the question', () => {
   const now = new Date(2026, 11, 20, 6, 0);
   const s = [{ day: '2026-12-20', name: 'Footing 45 min', href: '/coaching?d=2026-12-20', done: false, felt: false }];
-  assert.equal(plan(s, now).filter(r => r.id.endsWith('-soir')).length, 1);
-  assert.deepEqual(plan(s, now, true).map(r => r.id), ['pf-coaching-2026-12-20-matin']);
+  assert.deepEqual(plan(s, now).map(r => r.id), ['pf-coaching-2026-12-20-matin', 'pf-coaching-2026-12-20-soir']);
+  assert.deepEqual(plan(s, now, true), []);
 });
 
 test('the push token handed to the page, only a valid one', () => {
   assert.equal(pushScript('ExponentPushToken[abcdefghij123]', 'ios'),
-    'window.paceforgePush && window.paceforgePush("ExponentPushToken[abcdefghij123]", "ios"); true;');
+    'window.paceforgePush && window.paceforgePush("ExponentPushToken[abcdefghij123]", "ios", "matin"); true;');
   assert.equal(pushScript('ExponentPushToken[x"]);alert(1)//]', 'ios'), null);
   assert.equal(pushScript(null, 'ios'), null);
 });

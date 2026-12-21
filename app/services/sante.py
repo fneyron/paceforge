@@ -36,6 +36,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.health import HealthMetric
 from app.services import garmin_data
+from app.services import heart_rate_reference as hrr
 from app.services import nights as nt
 from app.services import sante_charts
 from app.services import sante_load
@@ -72,7 +73,7 @@ async def health_page(db: AsyncSession, user_id: int, today: date | None = None,
     if today is None:
         today = await athlete_today(db, user_id, now, latest, zone=zone)
         clock = await local_clock(db, user_id, now, zone=zone)
-    sex = getattr(user, "sex", None)  # no such field yet: Banister's men's constants (sante_training.LOAD_WOMEN)
+    sex = getattr(user, "sex", None)  # « F »: Banister's women's constants (sante_training.LOAD_WOMEN); else the men's
     sessions, peak, day_alt, nights = await _read(db, user_id, today, user, zone)
     sources = set((await db.execute(select(HealthMetric.source).distinct().where(
         HealthMetric.user_id == user_id, HealthMetric.metric != FEEL))).scalars().all())
@@ -105,7 +106,7 @@ async def health_page(db: AsyncSession, user_id: int, today: date | None = None,
     samples = await _timeline(db, user_id, nights, hero_day) if hero_day else {}
     out.update(await anyio.to_thread.run_sync(partial(
         _compute, nights, sessions, today, until, r, samples, bool(sources), peak, day_alt, sex,
-        getattr(user, "max_heart_rate", None))))
+        hrr.profile(user))))
     # The same real nightly respiratory card lives with Recovery; a phone's resp_day aggregate is never promoted to
     # a night. The other daily cards (FC sur 24 h, stress, respiration sur 24 h) left the page.
     # Tendances now keeps body composition only; night HR already has its curve and steps left this page.
@@ -161,7 +162,7 @@ async def _read(db: AsyncSession, user_id: int, today: date, user, zone):
     sessions = await st.load_sessions(db, user_id, today, zone=zone)
     # the laps (else km splits) of the sessions with HR: their loads and their steady splits (Forme)
     await st.load_hr_segments(db, user_id, sessions, today - timedelta(days=st.HISTORY_DAYS))
-    peak = st.hr_max(sessions, today, getattr(user, "max_heart_rate", None))
+    peak = st.hr_max(sessions, today, hrr.profile(user))
     # Garmin's day altitudes: where the athlete slept, first (R2)
     day_alt = await nt.day_altitudes(db, user_id, today - timedelta(days=HISTORY_DAYS), today)
     # the nights' tags read the efforts' classes only
@@ -198,7 +199,7 @@ async def morning_index(db: AsyncSession, user_id: int, today: date, zone=None) 
         zone = await st.athlete_clock(db, user_id, user)
     sessions, _peak, _alt, nights = await _read(db, user_id, today, user, zone)
     (score,) = await anyio.to_thread.run_sync(partial(_states, nights, sessions, [today],
-                                                      getattr(user, "max_heart_rate", None)))
+                                                      hrr.profile(user)))
     if score.get("value") is None:
         return None
     return {"value": score["value"], "tone": score["tone"], "low": score["tone"] != "ok"}
@@ -217,7 +218,7 @@ async def has_index(db: AsyncSession, user_id: int, today: date, zone=None) -> b
         return False
     days = [today - timedelta(days=k) for k in range(INDEX_RECENT_DAYS)]
     scores = await anyio.to_thread.run_sync(partial(_states, nights, sessions, days,
-                                                    getattr(user, "max_heart_rate", None)))
+                                                    hrr.profile(user)))
     return any(s.get("value") is not None for s in scores)
 
 

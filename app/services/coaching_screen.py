@@ -31,6 +31,7 @@ from app.services import coaching_plan as cp
 from app.services import coaching_runs as runs_
 from app.services import coaching_view as cv
 from app.services import race_prep as rp
+from app.services.sante_training import load_family
 from app.services import viz
 from app.services.viz import JOURS, JOURS_L, MOIS, MOIS_L, NBSP, NNBSP, hm, hm_long
 
@@ -54,7 +55,7 @@ def short_dur(minutes: float) -> str:
     return cp.secs(minutes * 60).replace(" ", NBSP)
 
 
-BUILD_LEVELS = {2: "Facile (endurance)", 3: "Soutenu (seuil)", 4: "Vite (VMA)"}
+BUILD_LEVELS = {2: "Facile (endurance)", 3: "Soutenu (seuil)", 4: "Vite (VMA, PMA à vélo)"}
 BUILD_OPTIONS = {
     "kinds": [(k, cp.KINDS[k]) for k in co.BUILT_KINDS],
     "levels": [(n, BUILD_LEVELS[n]) for n in cp.CUSTOM_LEVELS],
@@ -65,7 +66,8 @@ BUILD_OPTIONS = {
     "blocs": list(range(1, cp.CUSTOM_BLOCS + 1)),
 }
 WORD_BY_KEY = {"seuil": "Seuil", "fartlek": "Fartlek", "intervalles": "Intervalles", "cotes_courtes": "Côtes",
-               "cotes_longues": "Côtes", "rappels": "Rappels"}  # a quality session in one word (a day's cell)
+               "cotes_longues": "Côtes", "rappels": "Rappels", "v_seuil": "Seuil vélo", "v_pma": "PMA vélo",
+               "v_montees": "Montées", "v_rappels": "Rappels vélo"}  # a quality session in one word (a day's cell)
 session_name = cv.session_name
 
 
@@ -223,7 +225,7 @@ def _easy_pace(critical, climb: bool) -> str | None:
     return f"pas plus vite que {cv.pace_label(pace.easy_cap(critical))}{NNBSP}/km"
 
 
-def plan_lines(row, *, critical=None, reference=None, goal: cp.Goal | None = None) -> dict:
+def plan_lines(row, *, critical=None, reference=None, goal: cp.Goal | None = None, ftp: float | None = None) -> dict:
     """« Prévu » as a small table: {lines: [{what, dur, targets: [str]}], total, distance, feel, fixed}.
     Each line one block of the session — « Échauffement · 15 min · pas plus vite que 5:40 /km · 120–150 bpm »,
     « 6 × 3 min · 4:05–4:15 /km · 171–181 bpm en fin d'effort », « Récup · 2 min · trot », « Retour au calme ·
@@ -232,6 +234,9 @@ def plan_lines(row, *, critical=None, reference=None, goal: cp.Goal | None = Non
     page, or no known maximum). `distance`: the time at the target paces, when every block has one (on the flat)."""
     structure = row.structure or {}
     kind, minutes = row.kind, row.minutes
+    bike = cp.is_bike(structure)  # a ride: watts from the FTP, never a pace (docs/coaching.md › « Le vélo »)
+    if bike:
+        critical = None
     if cp.is_fixed(structure) or cp.is_declared(structure):
         return {"lines": [{"what": cp.title(kind, structure), "dur": hm(minutes),
                            "targets": [FIXED_LINE + (f" · {structure['note']}" if structure.get("note") else "")]}],
@@ -264,8 +269,11 @@ def plan_lines(row, *, critical=None, reference=None, goal: cp.Goal | None = Non
             targets = []
             fast = level >= 4
             seconds = None
+            watts = cv.power_range(level, ftp) if bike else None
+            if watts:
+                targets.append(f"{watts}{NNBSP}W")
             if kind == cp.HILLS:
-                targets.append("en côte, à l’effort")
+                targets.append("en montée" if bike else "en côte, à l’effort")
             elif aim_pace:  # the AI adjustment's target (services/plan_ai), in place of the band's
                 targets.append(f"{cv.pace_range(*aim_pace)}{NNBSP}/km")
                 seconds = sum(aim_pace) / 2
@@ -288,17 +296,21 @@ def plan_lines(row, *, critical=None, reference=None, goal: cp.Goal | None = Non
             else:
                 timed = False
             if reps > 1 and recov > 0:
-                way = "en descente" if kind == cp.HILLS else "trot"
+                way = "en descente" if kind == cp.HILLS else "en roue libre ou souple" if bike else "trot"
                 lines.append({"what": "Récup", "dur": short_dur(recov), "targets": [way]})
                 easy_s = pace.easy_cap(critical) + 60 if critical is not None else None  # (H) a trot: a minute slower
                 if easy_s:
                     km += (reps - 1) * recov * 60 / easy_s
         elif step.get("min"):
             m = float(step["min"])
-            word = STEP_WORD.get(t) or KIND_WORD.get(kind, "Footing")
+            word = STEP_WORD.get(t) or (cp.KINDS_BIKE.get(kind, "Vélo") if cp.is_bike(structure) else
+                                        KIND_WORD.get(kind, "Footing"))
             targets = []
             main = t not in STEP_WORD and not blocs  # the session's own effort, not its warm-up nor its cool-down
             easy = _easy_pace(critical, bool(climb)) if level <= 2 else None
+            watts = cv.power_range(min(level, 3), ftp) if bike else None
+            if watts:
+                targets.append(f"au plus {watts}{NNBSP}W" if level <= 1 else f"{watts}{NNBSP}W")
             if main and aim_pace:  # the AI adjustment's target, in place of the band's
                 easy = None
                 targets.append(f"{cv.pace_range(*aim_pace)}{NNBSP}/km")
@@ -331,7 +343,7 @@ def plan_lines(row, *, critical=None, reference=None, goal: cp.Goal | None = Non
 
 def _planned_by_week(state: co.State) -> dict[date, int]:
     out: dict[date, int] = {}
-    for r in state.rows:
+    for r in co.own_rows(state.plan, state.rows):  # a ride added to a running plan is not in its weeks
         if r.status != co.CANCELLED and r.kind != cp.RACE:
             out[cp.monday_of(r.day)] = out.get(cp.monday_of(r.day), 0) + co.planned_minutes(r)
     return out
@@ -411,7 +423,7 @@ def strip(state: co.State, shown: set[date], selected: date | None = None) -> di
         return None
     # planned against done (owner, 20 Dec 2026): each week behind and this one, the time run drawn inside its bar,
     # its planned bar left pale around it — on the same scale, so a week run over its plan rises above it
-    done = co.done_by_week(getattr(state, "runs", None) or [], state.rows)
+    done = co.done_by_week(getattr(state, "runs", None) or [], co.own_rows(state.plan, state.rows))
     ran = {m: done.get(m, 0) for m in mondays if m <= m0 and m >= state.plan.start_monday}
     peak = max([planned.get(m, 0) for m in mondays] + list(ran.values()))
     tallest = next(m for m in mondays if max(planned.get(m, 0), ran.get(m, 0)) == peak)
@@ -495,8 +507,10 @@ class Ctx:
     """What every cell and the detail read once per page."""
 
     def __init__(self, state: co.State, *, coach: bool, critical, reference, laps: dict, moving=None,
-                 names: dict | None = None, ai: bool = False, health: bool = False, readonly: bool = False):
+                 names: dict | None = None, ai: bool = False, health: bool = False, readonly: bool = False,
+                 ftp: float | None = None):
         self.state, self.coach, self.critical, self.reference, self.laps = state, coach, critical, reference, laps
+        self.ftp = ftp  # the athlete's FTP: a ride's watts (docs/coaching.md › « Le vélo »)
         # a person the athlete showed the plan to in read-only (« Voir seulement », owner, 20 Dec 2026): every
         # session, never an action — no move, no edit, no comment, no session added
         self.readonly = coach and readonly
@@ -522,7 +536,7 @@ class Ctx:
         self.extras: dict[date, list] = {}
         for run in co.hors_plan(state.runs, state.rows):
             self.extras.setdefault(run.day, []).append(run)
-        self.runs = {run.id: run for run in state.runs}
+        self.runs = {run.id: run for run in (*state.runs, *getattr(state, "others", ()))}
         self.off = co.off_days(state.plan)
         self.agenda_away = state.agenda.away if state.agenda is not None else frozenset()
         self.first, self.last = cv.bounds(state)
@@ -579,7 +593,7 @@ def _session_item(r, ctx: Ctx, *, full: bool, shown: list[date]) -> dict:
         t = cv.goal_time(ctx.state.goal, ctx.coach)
         item["dur"] = t["label"] if t and status != co.DONE else item["dur"]
     if full and status in (co.PLANNED, co.MISSED):  # the week view's card: the targets visible without opening
-        item["lines"] = plan_lines(r, critical=ctx.critical, reference=ctx.reference if ctx.sees else None,
+        item["lines"] = plan_lines(r, critical=ctx.critical, ftp=ctx.ftp, reference=ctx.reference if ctx.sees else None,
                                    goal=ctx.state.goal)
     if ctx.moving is None and not ctx.readonly and co.movable(r, ctx.today):
         hand = cv.drops(r, shown, ctx.live, ctx.today, ctx.free)
@@ -729,10 +743,13 @@ def _done_block(run, ctx: Ctx, row=None) -> dict:
     if run.km > 0:
         facts.append({"label": "Distance", "value": f"{viz.fr_num(run.km, 1)}{NNBSP}km"})
     facts.append({"label": "Temps", "value": hm(run.minutes)})
-    p = pace_of(run.speed) if run.speed else (pace_of(run.km * 1000 / (run.minutes * 60)) if run.km and run.minutes
-                                              else None)
+    ride = load_family(run.sport) == "bike"  # a ride: its speed, not a pace (docs/coaching.md › « Le vélo »)
+    speed = run.speed or (run.km * 1000 / (run.minutes * 60) if run.km and run.minutes else None)
+    p = None if ride else pace_of(speed) if speed else None
     if p:
         facts.append({"label": "Allure moyenne", "value": p})
+    elif ride and speed:
+        facts.append({"label": "Vitesse moyenne", "value": f"{viz.fr_num(speed * 3.6, 1)}{NNBSP}km/h"})
     if run.hr and ctx.sees:
         facts.append({"label": "Cardio moyen", "value": f"{int(round(run.hr))}{NNBSP}bpm"})
     if run.dplus >= 1:
@@ -742,7 +759,7 @@ def _done_block(run, ctx: Ctx, row=None) -> dict:
     laps = ctx.laps.get(run.id)
     if not ctx.sees and isinstance(laps, list):
         laps = [{k: v for k, v in lap.items() if k != "average_heartrate"} for lap in laps if isinstance(lap, dict)]
-    chart = activity_laps.lap_chart(laps, "run") if isinstance(laps, list) and len(laps) >= 2 else None
+    chart = activity_laps.lap_chart(laps, "bike" if ride else "run") if isinstance(laps, list) and len(laps) >= 2 else None
     if chart is not None:
         chart["data"] = chart["data"].replace('"rows":"#laps-rows"', '"rows":null')
     return {"id": run.id, "name": run.name or "Sortie", "facts": facts, "chart": chart,
@@ -752,10 +769,11 @@ def _done_block(run, ctx: Ctx, row=None) -> dict:
 def _detail_session(r, ctx: Ctx, base: str) -> dict:
     state, coach, today = ctx.state, ctx.coach, ctx.today
     run = ctx.runs.get(r.activity_id) if r.activity_id else None
-    info = cv._session(r, state, ctx.reference if ctx.sees else None, ctx.runs, coach, ctx.names, ctx.critical,
+    info = cv._session(r, state, ctx.reference if ctx.sees else None, ctx.runs, coach, ctx.names, ctx.critical, ftp=ctx.ftp,
                        health=ctx.health)
     title = session_name(r)
-    planned = plan_lines(r, critical=ctx.critical, reference=ctx.reference if ctx.sees else None, goal=state.goal)
+    planned = plan_lines(r, critical=ctx.critical, ftp=ctx.ftp, reference=ctx.reference if ctx.sees else None,
+                         goal=state.goal)
     done = None
     status_line = None
     if r.status == co.DONE:
@@ -811,10 +829,11 @@ def _detail_session(r, ctx: Ctx, base: str) -> dict:
         # the weekly session the plan keeps on this weekday: « Modifier » opens its day, its duration and « Retirer »
         # (« Ma séance fixe »: no line in the options any more, opened from the session itself; owner, 8 Dec 2026)
         if not coach and r.status == co.PLANNED and r.day >= today and cp.is_fixed(r.structure):
-            actions.append({"kind": "link", "href": "/coaching?outil=fixe#coach-tool-fixed", "label": "Modifier"})
+            actions.append({"kind": "link", "href": "/settings?outil=fixe#seance-fixe", "label": "Modifier"})
         elif info["can_edit"]:
             actions.append({"kind": "edit", "label": "Modifier",
-                            "build": None if r.kind == cp.RACE else cp.custom_form(r.structure),
+                            "build": None if r.kind == cp.RACE else {
+                                **cp.custom_form(r.structure), "sport": co.row_sport(r, ctx.state.plan)},
                             "built": cp.is_custom(r.structure)})
         if info["can_unlink"]:
             actions.append({"kind": "status", "value": "missed", "label": "Ce n’est pas cette séance", "unlink": True})
@@ -918,7 +937,7 @@ def page(state: co.State, *, d: date | None = None, w: date | None = None, m: da
          vue: str | None = None, move: int | None = None, coach: bool = False, health: bool = False,
          hr_reference: float | None = None,
          critical=None, names: dict | None = None, laps: dict | None = None, base: str = "/coaching",
-         ai: bool = False, adjustments: list | None = None, readonly: bool = False) -> dict:
+         ai: bool = False, adjustments: list | None = None, readonly: bool = False, ftp: float | None = None) -> dict:
     """Everything the swapped part draws (see the module's docstring). `laps`: {activity id: laps} of the runs of
     the days shown (one query, coaching_screen.run_ids: no stream is read). `health`: a follower the athlete shows
     their heart rate and recovery to (routers/coaching.Scope.health). `readonly`: a follower who may only look
@@ -929,8 +948,8 @@ def page(state: co.State, *, d: date | None = None, w: date | None = None, m: da
     moving = next((r for r in live if r.id == move and co.movable(r, today)), None) if move and not (
         coach and readonly) else None
     ctx = Ctx(state, coach=coach, critical=critical, reference=hr_reference, laps=laps or {}, moving=moving,
-              names=names, ai=ai, health=health, readonly=readonly)
-    done = co.done_by_week(getattr(state, "runs", None) or [], state.rows)
+              names=names, ai=ai, health=health, readonly=readonly, ftp=ftp)
+    done = co.done_by_week(getattr(state, "runs", None) or [], co.own_rows(state.plan, state.rows))
     week_days = [monday + timedelta(days=i) for i in range(7)]
     week_cells: list[dict] = []
     mdays = month_days(month)
@@ -960,7 +979,11 @@ def page(state: co.State, *, d: date | None = None, w: date | None = None, m: da
         "moving": {"id": moving.id, "what": f"{cp.title(moving.kind, moving.structure)} {hm(moving.minutes)}",
                    "hard": moving.kind in cp.HARD} if moving else None,
         "ressenti": list(enumerate(cp.RESSENTI, start=1)),
-        "kinds": [(k, cp.KINDS[k]) for k in cp.EDITABLE],
+        # the plan's sport and the other one (docs/coaching.md › « Le vélo »): a session added says which; the kinds
+        # in the plan's words, each with its two words for the select that follows « Sport »
+        "sport": co.plan_sport(state.plan), "sports": [(k, cp.SPORT_WORD[k]) for k in cp.SPORTS],
+        "kinds": [(k, (cp.KINDS_BIKE if co.plan_sport(state.plan) == cp.BIKE else cp.KINDS)[k]) for k in cp.EDITABLE],
+        "kinds_run": cp.KINDS, "kinds_bike": cp.KINDS_BIKE,
         "build": BUILD_OPTIONS,
         "weekdays": list(JOURS),
         # the AI's adjustments of the day shown (plan_ai.adjustments: empty for a follower and while it is off)

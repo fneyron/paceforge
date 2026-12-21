@@ -5,6 +5,7 @@ is coaching_screen's, built on these (docs/coaching.md › « Les écrans »).
 """
 import dataclasses
 import math
+import re
 from datetime import date, timedelta
 
 from app.services import coaching as co
@@ -21,7 +22,10 @@ KIND_SHORT = {cp.FOOTING: "Footing", cp.LONG: "Longue", cp.QUALITY: "Séance", c
               cp.RACE: "Course"}
 KIND_CLASS = {cp.FOOTING: "easy", cp.RECUP: "recup", cp.LONG: "long", cp.QUALITY: "hard", cp.HILLS: "hard",
               cp.RACE: "race"}
+KIND_SHORT_BIKE = {cp.FOOTING: "Vélo", cp.LONG: "Longue vélo", cp.QUALITY: "Séance vélo", cp.HILLS: "Montées",
+                   cp.RECUP: "Récup vélo", cp.RACE: "Course"}  # a ride in a word (docs/coaching.md › « Le vélo »)
 LEGEND = (("easy", "Footing"), ("long", "Sortie longue"), ("hard", "Séance"), ("race", "Course"))
+LEGEND_BIKE = (("easy", "Endurance"), ("long", "Sortie longue"), ("hard", "Séance"), ("race", "Course"))
 BAR_SCALE_MIN = 60  # the start screen's week: the tallest bar is the longest session shown, 1 h at least
 BAR_MIN = 22  # % of a column's room: a short session still shows
 EXTRA_WORD = "Sortie"  # a run outside the plan, as a day's block reads
@@ -45,6 +49,7 @@ MOVED_TICKET = "Séance déplacée de {home} : journée pleine."
 MOVED_TICKET_COACH = "Séance déplacée de {home}."
 ENDED = {co.PASSED: "{name} est derrière toi : {when}le plan continue sans course.",
          co.GONE: "{name} n’est plus dans tes courses : {when}le plan continue sans course."}
+CHAINED = "{name} est derrière toi : {when}une semaine de récupération, puis le plan prépare {next}."
 # the start screen's three intents (docs/coaching.md › « Les profils »): a word and an icon (what each does is said
 # in « Comment ça marche »)
 INTENT_CARDS = (
@@ -108,6 +113,11 @@ METHOD = (
     "voir ce qui était prévu et ce qui a été fait, noter ton ressenti, déplacer la séance ou dire que tu n’es pas "
     "disponible : le plan déplace alors la séance de ce jour. Avec une souris, tu peux aussi faire glisser une séance "
     "sur un autre jour.",
+    "À vélo : choisis « Vélo » au départ. Le plan suit les mêmes règles avec des séances de cycliste — endurance, "
+    "sortie longue, seuil (4 × 8 min), PMA (efforts de 4 min) et montées —, des semaines et des sorties longues plus "
+    "longues qu’à pied, et il lit tes sorties vélo. Avec ta FTP (Réglages), les efforts ont une cible en watts. Dans "
+    "un plan de course à pied, tu peux aussi ajouter une séance vélo : elle se coche avec ta sortie vélo du jour, "
+    "sans compter dans tes semaines de course.",
     "Si tu relies ton agenda, chaque séance prend un créneau libre, hors réunions et rendez-vous ; un jour plein "
     "décale sa séance. Touche l’heure d’une séance pour en demander une autre. PaceForge n’en garde que tes heures "
     "occupées.",
@@ -119,12 +129,14 @@ def short_title(kind: str, structure: dict | None) -> str:
     « Séance » for the name given by default)."""
     if cp.is_fixed(structure):
         return cp.title(kind, structure).split()[0]
-    return KIND_SHORT.get(kind, kind)
+    return (KIND_SHORT_BIKE if cp.is_bike(structure) else KIND_SHORT).get(kind, kind)
 
 
 # a quality session by its own name (the calendar's day, the start screen's first session)
 NAME_BY_KEY = {"seuil": "Séance au seuil", "fartlek": "Fartlek", "intervalles": "Intervalles",
-               "cotes_courtes": "Côtes courtes", "cotes_longues": "Côtes longues", "rappels": "Rappels"}
+               "cotes_courtes": "Côtes courtes", "cotes_longues": "Côtes longues", "rappels": "Rappels",
+               "v_seuil": "Vélo au seuil", "v_pma": "Vélo PMA", "v_montees": "Montées à vélo",
+               "v_rappels": "Rappels à vélo"}
 
 
 def session_name(row) -> str:
@@ -218,8 +230,35 @@ def hr_range(kind: str, structure: dict | None, reference: float | None) -> str 
     return f"{rows[span[0] - 1]['low']}–{rows[span[1] - 1]['high']}" if rows and span else None
 
 
+# a ride's power (docs/coaching.md › « Le vélo »): Coggan's zones in % of the FTP (endurance 56–75 %, threshold
+# 91–105 %, VO2max 106–120 %; a recovery under 55 %) — a practitioners' convention; the FTP itself stands for the
+# maximal lactate steady state closely enough in trained cyclists (Borszcz 2019). None without an FTP.
+POWER = {1: (0, 55), 2: (56, 75), 3: (91, 105), 4: (106, 120)}
+POWER_STEP = 5  # choix pratique: watts said to 5 W
+
+
+def power_range(level: int, ftp: float | None) -> str | None:
+    """« 230–255 » (W) for a level from the FTP; level 1: « 150 » (at most); None without an FTP."""
+    if not ftp or ftp <= 0:
+        return None
+    lo, hi = POWER.get(level, POWER[2])
+    w_lo, w_hi = (int(POWER_STEP * round(ftp * p / 100 / POWER_STEP)) for p in (lo, hi))
+    return f"{w_hi}" if lo == 0 else f"{w_lo}–{w_hi}"
+
+
+def _power_value(level: int, ftp: float | None) -> dict | None:
+    text = power_range(level, ftp)
+    if text is None:
+        return None
+    capped = level <= 1
+    label = "Puissance"
+    aria = f"{label} : " + (f"{text} watts au plus" if capped else f"{text.replace('–', ' à ')} watts")
+    return {"label": label, "value": text, "unit": "W", "aria": aria, "pre": "max" if capped else None}
+
+
 def target(kind: str, structure: dict | None, *, reference: float | None = None,
-           critical: pace.Critical | None = None, goal: cp.Goal | None = None) -> dict | None:
+           critical: pace.Critical | None = None, goal: cp.Goal | None = None,
+           ftp: float | None = None) -> dict | None:
     """A session's target: {"efforts": the target is the efforts' (a structured session), "vals": [{"label",
     "value", "unit", "aria"}] — a pace and/or a heart-rate range —, "note": the short efforts' line, "hr": whether a
     heart-rate target would show with a maximum}; None when the session has none (the fixed session: its content is
@@ -230,6 +269,9 @@ def target(kind: str, structure: dict | None, *, reference: float | None = None,
       depends on its length)."""
     if cp.is_fixed(structure):
         return None
+    bike = cp.is_bike(structure)
+    if bike:  # a ride: no pace (a run's), a power from the FTP when one is known
+        critical = None
     values: list[dict] = []
 
     def add_pace(label: str, text: str, pre: str | None = None) -> None:
@@ -237,7 +279,7 @@ def target(kind: str, structure: dict | None, *, reference: float | None = None,
                        "pre": pre})
 
     if kind == cp.RACE:
-        if goal is None or goal.trail or goal.time_kind != co.OBJECTIVE:
+        if bike or goal is None or goal.trail or goal.time_kind != co.OBJECTIVE:
             return None
         seconds = pace.race_pace(goal.km, goal.race_minutes)
         if seconds is None:
@@ -246,7 +288,10 @@ def target(kind: str, structure: dict | None, *, reference: float | None = None,
         return {"efforts": False, "vals": values, "note": None, "hr": False}
     bloc = _bloc(structure)
     level = bloc[1] if bloc is not None else cp.main_level(kind, structure)
+    watts = _power_value(level, ftp) if bike else None
     if bloc is not None and bloc[0] < cp.LAG_MIN:  # no heart rate; on flat ground the pace of the effort's level (H)
+        if watts:
+            values.append(watts)
         if critical is not None and kind == cp.QUALITY and level >= 3:
             add_pace(f"Allure, {FLAT}", pace_range(*(pace.vo2max(critical) if level >= 4 else pace.threshold(critical))))
         said = TARGET_SHORT_PACED if values else TARGET_SHORT
@@ -259,6 +304,8 @@ def target(kind: str, structure: dict | None, *, reference: float | None = None,
             add_pace(f"Allure, {FLAT}", pace_range(*pace.threshold(critical)))
         elif bloc is None and kind in (cp.FOOTING, cp.RECUP, cp.LONG) and level <= 2 and not climb:
             add_pace(f"Pas plus vite que, {FLAT}", pace_label(pace.easy_cap(critical)), pre="max")
+    if watts:
+        values.append(watts)
     hr_rule = (bloc is not None and level >= 4) or (level in cp.HR_ZONES)
     hr = hr_range(kind, structure, reference)
     # a target the AI adjustment set (services/plan_ai: inside the athlete's own bands, plan_ai_rules), in place of
@@ -289,6 +336,8 @@ def target_line(t: dict | None) -> str | None:
     for v in t["vals"]:
         if v["unit"] == "bpm":
             said.append(f"{v['value']}{NNBSP}bpm")
+        elif v["unit"] == "W":
+            said.append(("au plus " if v.get("pre") == "max" else "") + f"{v['value']}{NNBSP}W")
         elif v["label"].startswith("Pas plus vite"):
             said.append(f"pas plus vite que {v['value']}{NNBSP}/km {FLAT}")
         elif v["label"] == "Allure de course":
@@ -304,10 +353,10 @@ def target_line(t: dict | None) -> str | None:
 
 
 def guidance(kind: str, structure: dict | None, reference: float | None = None,
-             critical: pace.Critical | None = None, goal: cp.Goal | None = None) -> str:
+             critical: pace.Critical | None = None, goal: cp.Goal | None = None, ftp: float | None = None) -> str:
     """One line (the calendar feed's description): the target alone when it carries a number (a pace, a heart
     rate); without one, the feel, then the target's note when there is one."""
-    t = target(kind, structure, reference=reference, critical=critical, goal=goal)
+    t = target(kind, structure, reference=reference, critical=critical, goal=goal, ftp=ftp)
     line = target_line(t)
     if t and t["vals"] and line:
         return line
@@ -342,11 +391,23 @@ def goal_time(goal: cp.Goal, coach: bool = False) -> dict | None:
             "href": f"/simulator/routes/{goal.route_id}" if goal.route_id and not coach else None}
 
 
+def chained_line(state: co.State) -> str | None:
+    """The plan went on from its race to the next one (services/coaching.follow_goal): said through its recovery
+    week."""
+    start = state.plan.start_monday
+    entry = (state.plan.adaptations or {}).get(start.isoformat()) or {}
+    if entry.get("reason") != cp.RECOVERY or state.clock.today >= start + timedelta(weeks=1):
+        return None
+    when = "dès lundi, " if start > state.clock.today else ""
+    return rp.fr(CHAINED.format(name=entry.get("after") or "Ta course", when=when,
+                                next=state.goal.name or "ta prochaine course"))
+
+
 def ended_line(state: co.State) -> str | None:
     """The one line of a plan that lost its race (deleted, or behind): it goes on without one from next Monday."""
     ended = co.goal_ended(state.plan)
     if ended is None or ended["ended"] not in ENDED:
-        return None
+        return chained_line(state)
     when = "dès lundi, " if ended["from"] > state.clock.today else ""
     return rp.fr(ENDED[ended["ended"]].format(name=ended["name"] or "Ta course", when=when))
 
@@ -464,14 +525,18 @@ WHY_WEEK = {"eased": "{Day} devient un footing : la séance dure de {decl} compt
 OF_KIND = {cp.FOOTING: "du footing", cp.RECUP: "de la récup", cp.LONG: "de la sortie longue",
            cp.QUALITY: "de la séance", cp.HILLS: "de la séance de côtes", cp.RACE: "de la course"}
 OF_KEY = {"fartlek": "du fartlek", "seuil": "de la séance au seuil", "intervalles": "des intervalles",
-          "cotes_courtes": "des côtes courtes", "cotes_longues": "des côtes longues", "rappels": "des rappels"}
+          "cotes_courtes": "des côtes courtes", "cotes_longues": "des côtes longues", "rappels": "des rappels",
+          "v_seuil": "de la séance au seuil", "v_pma": "de la séance PMA", "v_montees": "des montées",
+          "v_rappels": "des rappels"}
 # a quality session by its own name, after « au lieu de » — and the pronoun that says where it goes:
 # (« tes intervalles », « ils passent », « les »)
 YOUR_KEY = {"fartlek": ("ton fartlek", "il passe", "l’"), "seuil": ("ta séance au seuil", "elle passe", "l’"),
             "intervalles": ("tes intervalles", "ils passent", "les "),
             "cotes_courtes": ("tes côtes courtes", "elles passent", "les "),
             "cotes_longues": ("tes côtes longues", "elles passent", "les "),
-            "rappels": ("tes rappels", "ils passent", "les ")}
+            "rappels": ("tes rappels", "ils passent", "les "),
+            "v_seuil": ("ta séance au seuil", "elle passe", "l’"), "v_pma": ("ta séance PMA", "elle passe", "l’"),
+            "v_montees": ("tes montées", "elles passent", "les "), "v_rappels": ("tes rappels", "ils passent", "les ")}
 YOUR_SESSION = ("ta séance", "elle passe", "l’")
 THE_EASY = {cp.FOOTING: "le footing prévu", cp.RECUP: "la récup prévue"}  # a run of its duration, read hard
 WEEKDAYS_PLURAL = ("lundis", "mardis", "mercredis", "jeudis", "vendredis", "samedis", "dimanches")
@@ -597,14 +662,16 @@ def follower_sante(athlete_id: int) -> str:
     return f"/coaching/athletes/{athlete_id}/sante"
 
 
-def _target(row, state: co.State, reference: float | None, critical, coach: bool) -> dict | None:
+def _target(row, state: co.State, reference: float | None, critical, coach: bool,
+            ftp: float | None = None) -> dict | None:
     """The ticket's target while the session is to do (or missed; once done the ticket says what was run): its bare
     values (each with its whole meaning for a screen reader), or — nothing to show — the line that leads to the
     maximum heart rate (the athlete's own, never a follower's: a follower never reads a heart rate). None when the
     ticket shows nothing (the short efforts' line is the calendar feed's only; « Comment ça marche » explains)."""
     if row.status not in (co.PLANNED, co.MISSED):
         return None
-    t = target(row.kind, row.structure, reference=None if coach else reference, critical=critical, goal=state.goal)
+    t = target(row.kind, row.structure, reference=None if coach else reference, critical=critical, goal=state.goal,
+               ftp=ftp)
     if t is None:
         return None
     missing = TARGET_MISSING if not coach and not t["vals"] and not t["note"] and t["hr"] else None
@@ -615,7 +682,7 @@ def _target(row, state: co.State, reference: float | None, critical, coach: bool
 
 
 def _session(row, state: co.State, reference, runs_by_id: dict, coach: bool, names: dict | None = None,
-             critical=None, health: bool = False) -> dict:
+             critical=None, health: bool = False, ftp: float | None = None) -> dict:
     """`names`: {"athlete": first name, "follower": the first name of the one person who follows the plan, None
     when there are several or none} — a session someone else changed, or a comment, is signed with a first name.
     `reference`: the athlete's maximum heart rate; `critical`: their critical speed (coaching_pace). `health`: a
@@ -643,7 +710,7 @@ def _session(row, state: co.State, reference, runs_by_id: dict, coach: bool, nam
     did = (run.minutes if run is not None else row.done_minutes) if row.status == co.DONE else None
     shown = int(round(did)) if did else row.minutes  # the time run once done, else the time planned
     timed_race = row.kind == cp.RACE and goal_time(state.goal) is not None
-    aim = _target(row, state, reference, critical, coach)
+    aim = _target(row, state, reference, critical, coach, ftp)
     form = _form(row, state, not sees, sante=follower_sante(state.plan.user_id) if health else "/sante")
     why = why_line(row)
     moved = moved_line(row, coach) if planned else None
@@ -661,6 +728,8 @@ def _session(row, state: co.State, reference, runs_by_id: dict, coach: bool, nam
         change = None
     return {
         "id": row.id, "kind": row.kind, "title": cp.title(row.kind, row.structure),
+        # a ride (docs/coaching.md › « Le vélo »): its own mark on the ticket
+        "bike": cp.is_bike(row.structure),
         # the race's time is the header's (« Objectif 6h30 »): printed once
         "duration": "" if timed_race else hm(row.minutes),
         "planned_said": f"prévu {hm(row.minutes)}" if did and shown != row.minutes else None,
@@ -895,15 +964,44 @@ def peak_view(inp: cp.Inputs, weeks: list) -> dict:
     return {"peaks": peaks, "peak": str(inp.peak) if inp.peak else "", "peak_line": line}
 
 
+# « Modifier le plan de <Prénom> » (owner, 21 Dec 2026): the start screen's lines are written to the athlete (« ta
+# course », « tu monteras »); a follower who changes the plan reads them about the athlete. The verbs first (the
+# few the screen's lines use, the name in place of « tu »), then the possessives (sa, ses, son: never a gender).
+FOLLOWER_VERBS = (("Choisis ce que tu veux", "Choisis ce que veut {name}"), ("tu monteras", "ses semaines monteront"),
+                  ("Tu cours", "{name} court"), ("tu cours", "{name} court"))
+FOLLOWER_WORDS = re.compile(r"\b([Tt])(a|es|on)\b")
+
+
+def about_athlete(text: str | None, name: str) -> str | None:
+    """A line of the start screen, said to a follower about the athlete: « Choisis ta course » → « Choisis sa
+    course », « tu monteras » → « ses semaines monteront »."""
+    if not text:
+        return text
+    for said, about in FOLLOWER_VERBS:
+        text = text.replace(said, about.format(name=name))
+    return FOLLOWER_WORDS.sub(lambda m: ("S" if m.group(1) == "T" else "s") + m.group(2), text)
+
+
+def first_week_about(pv: dict, name: str) -> dict:
+    """The start screen's week (`first_week`, or the router's {"error"}) as a follower reads it: its lines about
+    the athlete."""
+    out = dict(pv)
+    for key in ("error", "aria", "empty", "peak_line"):
+        out[key] = about_athlete(out.get(key), name)
+    out["lines"] = [about_athlete(line, name) for line in out.get("lines") or []]
+    return out
+
+
 def first_week(days: tuple[int, ...], long_day: int, base: int, goal: cp.Goal, today: date,
                intent: str | None = None, level: cp.Level | None = None, fixed: cp.Fixed | None = None,
-               peak: int | None = None) -> dict:
+               peak: int | None = None, sport: str = cp.RUN) -> dict:
     """The onboarding's preview: the first complete week of the plan these answers would make — this week on a
     Monday, the next one otherwise (the only week left before a race this week) — drawn day by day, and the first
     session to come. The sessions are the generator's own (coaching_plan.build, the call sync makes for a plan
     saved now, with the intent's rules); nothing is read or written."""
     inp = cp.Inputs(tuple(days), long_day, base, cp.monday_of(today), goal, {}, intent=intent,
-                    level=level.level if level is not None and intent is not None else None, fixed=fixed, peak=peak)
+                    level=level.level if level is not None and intent is not None else None, fixed=fixed, peak=peak,
+                    sport=sport)
     weeks = cp.build(inp, today)
     ahead = [s for w in weeks for s in w.sessions if s.day >= today]
     week = weeks[0] if weeks and (today.weekday() == 0 or len(weeks) == 1) else weeks[1] if len(weeks) > 1 else None
@@ -933,7 +1031,7 @@ def first_week(days: tuple[int, ...], long_day: int, base: int, goal: cp.Goal, t
         what = session_name(first) + ("" if first.kind == cp.RACE else f" {hm(first.minutes)}")
     total = sum(s.minutes for s in shown if s.kind != cp.RACE)
     return {"label": week_label(monday), "cols": cols, "empty": FIRST_EMPTY if not shown else None,
-            "legend": [(cls, word) for cls, word in LEGEND if cls in kinds],
+            "legend": [(cls, word) for cls, word in (LEGEND_BIKE if sport == cp.BIKE else LEGEND) if cls in kinds],
             "aria": f"Semaine du {week_label(monday)}, {len(shown)} séance{'s' if len(shown) > 1 else ''}"
                     + (f", {hm_long(total)}" if total else "") + (" : " + " ; ".join(said) if said else "") + ".",
             "first": {"when": when, "what": what} if first is not None else None,

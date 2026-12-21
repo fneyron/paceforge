@@ -40,6 +40,8 @@ from app.services import health_consent
 from app.services import race_prep as rp
 from app.services import watch_targets
 from app.services.viz import d_short, fr_int, fr_num, hm
+from app.routers.settings import TOOL_ANCHORS, tool_url
+from app.routers.settings import render as render_settings
 
 logger = logging.getLogger(__name__)
 templates = Jinja2Templates(directory="app/templates")
@@ -156,10 +158,23 @@ async def _critical(db: AsyncSession, athlete: User, c: co.Clock, streams: bool 
         return None
 
 
+async def _ftp(db: AsyncSession, athlete: User) -> float | None:
+    """The athlete's FTP (typed in Réglages, else estimated from their rides with power: power_calculator), for a
+    ride's watts (docs/coaching.md › « Le vélo »); None without one."""
+    from app.services import power_calculator
+
+    try:
+        estimate = await power_calculator.ftp_for_user(db, athlete)
+    except Exception:
+        logger.exception("Coaching: the FTP failed for user %d", athlete.id)
+        return getattr(athlete, "ftp_watts", None)
+    return float(estimate.estimated_ftp) if estimate is not None and estimate.estimated_ftp else None
+
+
 async def _targets(db: AsyncSession, scope: Scope, state: co.State) -> dict:
     """What the tickets' « Cible » reads, once per page: the critical speed, and the maximum heart rate for the
     athlete's own page — and a follower's only when the athlete shows them their heart rate (docs/coaching.md)."""
-    return {"critical": await _critical(db, scope.athlete, state.clock),
+    return {"critical": await _critical(db, scope.athlete, state.clock), "ftp": await _ftp(db, scope.athlete),
             "hr_reference": await _hr_reference(db, scope.athlete, state.clock) if scope.sees_health else None}
 
 
@@ -360,7 +375,8 @@ async def calendar_feed(token: str, request: Request, db: AsyncSession = Depends
     critical = await _critical(db, owner, c, streams=False)
     goal = await co.goal_light(db, plan)
     body = ics.render(rows, c.today, host=urlsplit(settings.BASE_URL).hostname or "paceforge.fr",
-                      guidance=lambda row: cv.guidance(row.kind, row.structure, reference, critical, goal)
+                      guidance=lambda row: cv.guidance(row.kind, row.structure, reference, critical, goal,
+                                                       owner.ftp_watts)
                       if row.status in (co.PLANNED, co.MISSED) else cv.feel(row.kind, row.structure), zone=c.zone)
     return Response(body, media_type="text/calendar; charset=utf-8", headers={
         "Content-Disposition": 'inline; filename="paceforge-coaching.ics"',
@@ -427,7 +443,7 @@ def _intent(value) -> str | None:
 
 async def _preview(db: AsyncSession, user: User, c: co.Clock, *, goal: str | None, days, long_day, base,
                    fields: dict | None = None, plan: CoachingPlan | None = None, intent: str | None = None,
-                   fixed: dict | None = None, peak=None) -> dict:
+                   fixed: dict | None = None, peak=None, sport: str = cp.RUN) -> dict:
     """The onboarding's week, drawn from the answers as they stand (coaching_view.first_week: the generator's own
     sessions, with the intent's rules). Reads only. Answers that cannot make a plan give {"error"}: the screen says
     what is missing where the week would be."""
@@ -442,9 +458,10 @@ async def _preview(db: AsyncSession, user: User, c: co.Clock, *, goal: str | Non
                 raise co.Invalid("Choisis ta course, ou ajoute-la.")
             custom = _custom_race(goal, fields or {}, plan, c.today)
             if custom is not None:
-                target = co.custom_goal(*custom)
+                target = co.custom_goal(custom[0], custom[1], custom[2], custom[3], sport=sport)
             else:
-                target = await co.first_goal(db, user, int(goal) if goal and goal.isdigit() else None, c.today)
+                target = await co.first_goal(db, user, int(goal) if goal and goal.isdigit() else None, c.today,
+                                             sport)
     except co.Invalid as e:
         picked = co.clean_days(days)
         # days out of range are said by the line under the days (`silent`: not twice)
@@ -455,9 +472,10 @@ async def _preview(db: AsyncSession, user: User, c: co.Clock, *, goal: str | Non
     level = None
     if intent is not None:  # the level the plan would read, from the same history (never asked)
         rows = await co.sessions_of(db, plan) if plan is not None else []
-        level = cp.read_level(co.history(await co.runs_of(db, user.id, c), rows), c.today, clean_base)
+        rows = co.own_rows(plan, rows) if plan is not None and co.plan_sport(plan) == sport else []
+        level = cp.read_level(co.history(await co.runs_of(db, user.id, c, sport), rows), c.today, clean_base)
     return {**cv.first_week(clean_days, clean_long, clean_base, target, c.today, intent=intent, level=level,
-                            fixed=own, peak=co.clean_peak(peak, clean_base)),
+                            fixed=own, peak=co.clean_peak(peak, clean_base), sport=sport),
             "error": None,
             "silent": False, "long_day": clean_long, "long_days": [(d, WEEKDAYS_L[d]) for d in clean_days]}
 
@@ -472,11 +490,16 @@ async def _onboarding(request: Request, db: AsyncSession, user: User, *, plan: C
     athlete's plan (owner, 20 Dec 2026): `user` is the athlete, the screen says whose plan it is and posts to
     /coaching/athletes/<id>/plan."""
     c = await co.clock(db, user)
-    races = await co.goal_options(db, user.id, c.today)
+    races = await co.goal_options(db, user.id, c.today, None)  # both sports: the screen shows the sport's own
     if course is not None and not form and course in {r.id for r in races}:
-        form = {"goal": str(course)}
-    runs = await co.runs_of(db, user.id, c)
+        form = {"goal": str(course), "sport": co.route_sport(next(r for r in races if r.id == course))}
+    acts = await co.activities_of(db, user.id, c)
+    # the sport: the plan's own; a new plan, a cycling one only for an athlete who rides and does not run
+    sport = (form or {}).get("sport") or (co.plan_sport(plan) if plan is not None else cp.BIKE if (
+        acts[cp.BIKE] and not acts[cp.RUN]) else cp.RUN)
+    runs = acts[sport]
     computed = cp.starting_minutes(co.weekly_minutes(runs, c.today))
+    computed_by = {k: cp.starting_minutes(co.weekly_minutes(v, c.today)) for k, v in acts.items()}
     if plan is not None:  # « Refaire le plan »: its own answers
         days, long_day = plan.weekdays, plan.long_day
     else:
@@ -485,13 +508,15 @@ async def _onboarding(request: Request, db: AsyncSession, user: User, *, plan: C
     own = _own_race(plan, c.today)
     aimed = bool(plan and (plan.route_id or own))
     kept = co.fixed_of(plan) if plan is not None else None
+    mine = [r for r in races if co.route_sport(r) == sport]
     chosen: dict[str, Any] = {
+        "sport": sport,
         "goal": str(plan.route_id) if plan and plan.route_id else OWN_RACE if own else (
-            "none" if plan or not races else None),
+            "none" if plan or not mine else None),
         # the intent: the plan's own (a plan made before the profiles: « Préparer une course » when it aims at one,
         # else « Progresser »); a new plan: « Préparer une course » when a race is to come, else « Progresser »
         "intent": (plan.intent if plan.intent in cp.INTENTS and (plan.intent != cp.COURSE or aimed) else
-                   cp.COURSE if aimed else cp.PROGRESSER) if plan else (cp.COURSE if races else cp.PROGRESSER),
+                   cp.COURSE if aimed else cp.PROGRESSER) if plan else (cp.COURSE if mine else cp.PROGRESSER),
         "days": list(days), "long_day": long_day,
         # the starting volume is computed again when the plan is made again (the plan's own without a history)
         "base": computed or (plan.base_minutes if plan else None), "race": _race_fields({}),
@@ -502,8 +527,8 @@ async def _onboarding(request: Request, db: AsyncSession, user: User, *, plan: C
         {"on": False, "fixed_day": "", "fixed_minutes": "", "fixed_name": ""}}
     if form:
         chosen.update(form)
-    if chosen["goal"] in (None, "none") and races:
-        chosen["goal"] = str(races[0].id)
+    if chosen["goal"] in (None, "none") and mine:
+        chosen["goal"] = str(mine[0].id)
     if chosen["goal"] in (None, "none") and chosen["intent"] == cp.COURSE:
         chosen["goal"] = NEW_RACE  # « Préparer une course » without one: its fields, open
     if not chosen["base"]:
@@ -512,17 +537,23 @@ async def _onboarding(request: Request, db: AsyncSession, user: User, *, plan: C
     volumes = sorted({*range(60, 901, 15), base})
     pv = await _preview(db, user, c, goal=chosen["goal"], days=chosen["days"], long_day=chosen["long_day"], base=base,
                         fields=chosen["race"], plan=plan, intent=chosen["intent"], fixed=chosen["fixed"],
-                        peak=chosen["peak"])
-    options = [{"id": str(r.id), "name": r.name, "when": d_short(day), "j": rp.j_label(-(day - c.today).days)}
+                        peak=chosen["peak"], sport=chosen["sport"])
+    options = [{"id": str(r.id), "name": r.name, "when": d_short(day), "j": rp.j_label(-(day - c.today).days),
+                "sport": co.route_sport(r)}
                for r, day in ((r, rp.race_day(r)) for r in races) if day is not None]
     if own is not None:  # the plan's race without a course, offered again beside the courses imported since
         options.append({"id": OWN_RACE, "name": own[0], "when": d_short(own[1]),
-                        "j": rp.j_label(-(own[1] - c.today).days)})
+                        "j": rp.j_label(-(own[1] - c.today).days), "sport": co.plan_sport(plan)})
     follower = scope if scope is not None and scope.coach else None
+    if follower:  # « Modifier le plan de <Prénom> »: the lines about the athlete, never to them
+        name = user.firstname or "Athlète"
+        pv, error = cv.first_week_about(pv, name), cv.about_athlete(error, name)
     return templates.TemplateResponse(request, "coaching_onboarding.html", status_code=status_code, context={
         "user": follower.viewer if follower else user, "base": follower.base if follower else "/coaching",
         "athlete_name": (user.firstname or "Athlète") if follower else None, "redo": plan is not None,
         "error": error, "chosen": chosen, "computed": computed, "pv": pv,
+        "sports": [(k, cp.SPORT_WORD[k]) for k in cp.SPORTS],
+        "computed_by": {k: v for k, v in computed_by.items() if v},
         "races": options, "today": c.today.isoformat(), "intents": cv.INTENT_CARDS,
         "fixed": _fixed_view(chosen["fixed"], cst.fixed_proposals(runs, c.today)),
         "race_max": (c.today + timedelta(days=co.RACE_AHEAD_DAYS)).isoformat(),
@@ -639,9 +670,8 @@ def _queue_agenda(user_id: int) -> None:
 
 
 async def _page(request: Request, db: AsyncSession, scope: Scope, d: str | None, w: str | None, v: str | None,
-                tool: str | None = None, tool_error: str | None = None, tool_note: str | None = None,
                 m: str | None = None, vue: str | None = None):
-    """`tool`: what the options' sheet opens on (« agenda », « forme »…), with the agenda's error or note."""
+    """The calendar; the plan's settings are in Réglages (routers.settings, partials/settings_plan.html)."""
     state = await _state(db, scope)
     await db.commit()
     p = await _view(db, scope, state, d=_day(d), w=_day(w), m=_month(m), vue=_vue(vue))
@@ -651,12 +681,9 @@ async def _page(request: Request, db: AsyncSession, scope: Scope, d: str | None,
     return templates.TemplateResponse(request, "coaching.html", context={
         "user": scope.viewer, "scope": scope, "p": p, "followed": followed,
         "own_plan": not scope.coach or await co.get_plan(db, scope.viewer.id) is not None,
-        "athlete_name": scope.athlete.firstname or "Athlète", "error": None, "open": tool,
-        "agenda_error": tool_error if tool == "agenda" else None, "agenda_note": tool_note,
-        "fixed_error": tool_error if tool == "fixed" else None,
+        "athlete_name": scope.athlete.firstname or "Athlète", "error": None,
         "coros": await _coros(db, scope, state),
-        "events": None if scope.coach else await _events(db, scope.viewer, state.clock.today),
-        "tools": None if scope.coach else await _tools(db, scope, state.plan, runs=state.runs, state=state)})
+        "events": None if scope.coach else await _events(db, scope.viewer, state.clock.today)})
 
 
 async def _events(db: AsyncSession, user: User, today: date) -> dict:
@@ -670,6 +697,7 @@ async def _events(db: AsyncSession, user: User, today: date) -> dict:
 class PushIn(BaseModel):
     token: str
     platform: str
+    morning: bool = False  # the app takes « Séance du jour » by push (services/push_matin); an older build: False
 
 
 @router.post("/coaching/push", include_in_schema=False)
@@ -681,7 +709,7 @@ async def coaching_push(body: PushIn, user: User = Depends(coaching_user), db: A
 
     if not push_ressenti.valid(body.token) or body.platform not in push_ressenti.PLATFORMS:
         raise HTTPException(422)
-    await push_ressenti.register(db, user.id, body.token, body.platform)
+    await push_ressenti.register(db, user.id, body.token, body.platform, morning=body.morning)
     await db.commit()
     return {"ok": True}
 
@@ -734,12 +762,12 @@ async def coaching_page(request: Request, d: str | None = None, w: str | None = 
             return RedirectResponse(f"/coaching/athletes/{first}", status_code=303)
     if plan is None or refaire == "1":
         return await _onboarding(request, db, scope.viewer, plan=plan, course=_int(course))
-    # back from a Google Agenda or Outlook sign-in: its outcome in one line (two codes, never a message)
-    said = accounts.result_line(connexion, resultat) if outil == "agenda" else None
-    return await _page(request, db, scope, jour or d, w, v, tool=TOOLS.get(outil or ""),
-                       tool_error=said[0] if said and not said[1] else None,
-                       tool_note=AGENDA_ASKED if outil == "agenda-lu" else said[0] if said and said[1] else None,
-                       m=m, vue=vue)
+    # an address of the former « Options du plan » (an installed app's agenda sign-in comes back on it): the plan's
+    # settings are in Réglages now (owner, 21 Dec. 2026: « un seul menu settings »)
+    if outil in TOOL_ANCHORS:
+        query = {"connexion": connexion, "resultat": resultat} if outil == "agenda" and connexion and resultat else {}
+        return RedirectResponse(tool_url(outil, **query), status_code=303)
+    return await _page(request, db, scope, jour or d, w, v, m=m, vue=vue)
 
 
 @router.get("/coaching/apercu", response_class=HTMLResponse)
@@ -758,7 +786,9 @@ async def _preview_part(request: Request, db: AsyncSession, scope: Scope) -> Res
     pv = await _preview(db, user, await co.clock(db, user), goal=q.get("goal"), days=q.getlist("days"),
                         long_day=q.get("long_day"), base=q.get("base"), fields=_race_fields(q),
                         plan=await co.get_plan(db, user.id), intent=_intent(q.get("intent")), fixed=_fixed_fields(q),
-                        peak=q.get("peak"))
+                        peak=q.get("peak"), sport=co.clean_sport(q.get("sport")))
+    if scope.coach:  # « Modifier le plan de <Prénom> »: the week drawn again, said about the athlete
+        pv = cv.first_week_about(pv, user.firstname or "Athlète")
     return templates.TemplateResponse(request, "partials/coaching_preview.html", context={"pv": pv, "part": "swap"})
 
 
@@ -778,6 +808,8 @@ async def _save_plan(request: Request, db: AsyncSession, scope: Scope) -> Respon
     c = await co.clock(db, user)
     fields = _race_fields(form)
     intent = _intent(form.get("intent"))
+    # « Course à pied » / « Vélo » (docs/coaching.md › « Le vélo »); a screen opened before it sends none: as it was
+    sport = co.clean_sport(form.get("sport")) if "sport" in form else co.KEEP
     try:
         if "intent" in form and intent is None:
             raise co.Invalid("Choisis ce que tu veux : garder la forme, progresser ou préparer une course.")
@@ -792,7 +824,7 @@ async def _save_plan(request: Request, db: AsyncSession, scope: Scope) -> Respon
                                   # no longer asked here (« Mon agenda » asks it); a screen opened before still sends it
                                   moments=form.getlist("moments") if "moments_asked" in form else None,
                                   # « Semaines de pic »: a screen opened before it does not send it (left as it was)
-                                  peak=form.get("peak") if "peak" in form else co.KEEP)
+                                  peak=form.get("peak") if "peak" in form else co.KEEP, sport=sport)
     except co.Invalid as e:  # nothing was written: the answers are checked first. Answered 200: the app's shell
         # replaces any document answered 4xx by « Écran indisponible », hiding the message the form shows
         return await _onboarding(request, db, user, plan=await co.get_plan(db, user.id), error=str(e), status_code=200,
@@ -800,6 +832,7 @@ async def _save_plan(request: Request, db: AsyncSession, scope: Scope) -> Respon
                                        "intent": intent or (cp.PROGRESSER if goal in ("", "none") else cp.COURSE),
                                        "long_day": _int(form.get("long_day")), "base": _int(form.get("base")),
                                        "peak": _int(form.get("peak")),
+                                       "sport": co.clean_sport(form.get("sport")),
                                        "fixed": _fixed_fields(form)}, scope=follower)
     await co.sync(db, plan, user)
     await db.commit()
@@ -838,7 +871,7 @@ async def coaching_form(value: str = Form(default=""), scope: Scope = Depends(ow
     await co.sync(db, plan, scope.athlete)
     await db.commit()
     logger.info("Coaching: form option %s for user %d", "on" if plan.form_on_at else "off", scope.athlete.id)
-    return RedirectResponse("/coaching?outil=forme#coach-form", status_code=303)
+    return RedirectResponse(tool_url("forme"), status_code=303)
 
 
 # ── the plan adjusted by an AI (services/plan_ai, docs/coaching.md › « L’ajustement par une IA ») ──────────
@@ -921,7 +954,7 @@ async def coaching_run(run_id: int, action: str, request: Request, scope: Scope 
 
 # ── « Ma séance fixe » (docs/coaching.md › « La séance fixe ») ──────────────
 
-FIXED = "/coaching?outil=fixe#coach-tool-fixed"
+FIXED = tool_url("fixe")
 
 
 @router.post("/coaching/fixe")
@@ -935,7 +968,7 @@ async def coaching_fixed(request: Request, scope: Scope = Depends(own_scope), db
         fixed = co.clean_fixed(form.get("fixed_day"), form.get("fixed_minutes"), form.get("fixed_name"),
                                plan.weekdays, plan.long_day)
     except co.Invalid as e:
-        return await _page(request, db, scope, None, None, None, tool="fixed", tool_error=str(e))
+        return await render_settings(request, scope.athlete, db, open_row="fixed", fixed_error=str(e))
     co.left_by_hand(plan, fixed)  # moved to another day: the plan never sets one on the day it leaves by itself
     await co.set_fixed(db, plan, scope.athlete, fixed)
     await db.commit()
@@ -956,11 +989,7 @@ async def coaching_fixed_remove(scope: Scope = Depends(own_scope), db: AsyncSess
 # ── « Mon agenda »: the athlete's sources (an address pasted before is never fetched in a request: app.tasks.coaching);
 # since 24 Nov 2026 no address can be added (owner: « on ne va pas rentrer d'URL à la main ») ──
 
-AGENDA = "/coaching?outil=agenda#coach-tool-agenda"
-# ?outil=…: what the options' sheet opens on when the page comes back from one of its forms (without JavaScript: the
-# same section at the end of the page, the fragment on the tool)
-TOOLS = {"agenda": "agenda", "agenda-lu": "agenda", "forme": "form", "options": "options", "fixe": "fixed",
-         "calendrier": "feed", "partage": "share", "methode": "how"}
+AGENDA = tool_url("agenda")
 AGENDA_ASKED = "Lecture demandée : recharge la page dans un instant."
 AGENDA_WAIT = "Une actualisation par minute : réessaie dans un instant."
 
@@ -980,9 +1009,9 @@ async def coaching_agenda_refresh(request: Request, scope: Scope = Depends(own_s
 
     await _agenda_plan(db, scope)
     if await over_quota("coaching_agenda", user=scope.athlete.id):
-        return await _page(request, db, scope, None, None, None, tool="agenda", tool_error=AGENDA_WAIT)
+        return await render_settings(request, scope.athlete, db, open_row="agenda", agenda_error=AGENDA_WAIT)
     _queue_agenda(scope.athlete.id)
-    return RedirectResponse("/coaching?outil=agenda-lu#coach-tool-agenda", status_code=303)
+    return RedirectResponse(tool_url("agenda-lu"), status_code=303)
 
 
 PHONE_BODY_MAX = 128 * 1024  # bytes: PHONE_MAX intervals of two epoch seconds fit in about half
@@ -1153,6 +1182,9 @@ async def coaching_agenda_app(provider: str, scope: Scope = Depends(own_scope), 
     return JSONResponse({"link": link}, headers={"Cache-Control": "no-store"})
 
 
+SHARE = tool_url("partage")
+
+
 @router.post("/coaching/share", response_class=HTMLResponse)
 async def coaching_share(request: Request, scope: Scope = Depends(own_scope), db: AsyncSession = Depends(get_db)):
     """« Partager mon plan »: a code shown once, good for 7 days and one person."""
@@ -1162,9 +1194,9 @@ async def coaching_share(request: Request, scope: Scope = Depends(own_scope), db
     edit = form.get("droits") != "voir"
     code = await co.new_invite(db, scope.athlete.id, state.clock.now, can_edit=edit)
     await db.commit()
-    return templates.TemplateResponse(request, "partials/coaching_tools.html", context={
-        "tools": {**await _tools(db, scope, state.plan, code=code, state=state), "code_edit": edit}, "scope": scope,
-        "open": "share"})
+    # shown once, on « Partager mon plan » in Réglages: this answer only, never kept anywhere
+    return await render_settings(request, scope.athlete, db, open_row="share",
+                                 share_code={"code": code, "edit": edit})
 
 
 @router.post("/coaching/coaches/{coach_id}/revoke", response_class=HTMLResponse)
@@ -1176,11 +1208,7 @@ async def coaching_revoke(coach_id: int, request: Request, scope: Scope = Depend
         raise HTTPException(status_code=404)
     await co.unlink(db, scope.athlete.id, coach_id)
     await db.commit()
-    if not _htmx(request):
-        return RedirectResponse("/coaching?outil=partage#coach-tool-share", status_code=303)
-    return templates.TemplateResponse(request, "partials/coaching_tools.html", context={
-        "tools": await _tools(db, scope, plan, state=await co.sync(db, plan, scope.athlete)), "scope": scope,
-        "open": "share"})
+    return RedirectResponse(SHARE, status_code=303)
 
 
 @router.post("/coaching/coaches/{coach_id}/sante", response_class=HTMLResponse)
@@ -1202,11 +1230,9 @@ async def coaching_share_health(coach_id: int, request: Request, value: str = Fo
     if error is None:
         logger.info("Coaching: user %d %s their health data to follower %d", scope.athlete.id,
                     "shows" if value == "on" else "no longer shows", coach_id)
-    if not _htmx(request):
-        return RedirectResponse("/coaching?outil=partage#coach-tool-share", status_code=303)
-    tools = await _tools(db, scope, plan, state=await co.sync(db, plan, scope.athlete))
-    return templates.TemplateResponse(request, "partials/coaching_tools.html", context={
-        "tools": {**tools, "share_error": error}, "scope": scope, "open": "share"})
+    if error is not None:  # said on its row (answered 200: the app's shell replaces a 4xx document)
+        return await render_settings(request, scope.athlete, db, open_row="share", share_error=error)
+    return RedirectResponse(SHARE, status_code=303)
 
 
 @router.post("/coaching/coaches/{coach_id}/droits", response_class=HTMLResponse)
@@ -1221,11 +1247,7 @@ async def coaching_follower_rights(coach_id: int, request: Request, value: str =
     await db.commit()
     logger.info("Coaching: user %d lets follower %d %s", scope.athlete.id, coach_id,
                 "change their plan" if value == "on" else "only look at their plan")
-    if not _htmx(request):
-        return RedirectResponse("/coaching?outil=partage#coach-tool-share", status_code=303)
-    return templates.TemplateResponse(request, "partials/coaching_tools.html", context={
-        "tools": await _tools(db, scope, plan, state=await co.sync(db, plan, scope.athlete)), "scope": scope,
-        "open": "share"})
+    return RedirectResponse(SHARE, status_code=303)
 
 
 @router.post("/coaching/feed/regenerate", response_class=HTMLResponse)
@@ -1237,11 +1259,7 @@ async def coaching_feed_regenerate(request: Request, scope: Scope = Depends(own_
         raise HTTPException(status_code=404)
     co.new_feed_token(plan)
     await db.commit()
-    if not _htmx(request):
-        return RedirectResponse("/coaching?outil=calendrier#coach-tool-feed", status_code=303)
-    return templates.TemplateResponse(request, "partials/coaching_tools.html", context={
-        "tools": await _tools(db, scope, plan, state=await co.sync(db, plan, scope.athlete)), "scope": scope,
-        "open": "feed"})
+    return RedirectResponse(tool_url("calendrier"), status_code=303)
 
 
 # ── the coach's pages ───────────────────────────────────────────────────────
@@ -1560,7 +1578,7 @@ def _session_routes(prefix: str, scope_of) -> APIRouter:
 
     @r.post(prefix + "/sessions", response_class=HTMLResponse)
     async def session_add(request: Request, day: str = Form(...), kind: str = Form(...), minutes: str = Form(...),
-                          v: str = Form(default=""), scope: Scope = Depends(scope_of),
+                          sport: str = Form(default=""), v: str = Form(default=""), scope: Scope = Depends(scope_of),
                           db: AsyncSession = Depends(get_db)):
         """A coach adds a session."""
         if not scope.coach:
@@ -1573,7 +1591,8 @@ def _session_routes(prefix: str, scope_of) -> APIRouter:
         c = await co.clock(db, scope.athlete)
         error = None
         try:
-            co.add(db, plan, target, c.today, c.now, kind=kind, minutes=minutes, origin="coach")
+            co.add(db, plan, target, c.today, c.now, kind=kind, minutes=minutes, origin="coach",
+                   sport=sport if sport in cp.SPORTS else None)
         except co.Invalid as e:
             error = str(e)
         return await _after(request, db, scope, d=target, v=v, error=error)

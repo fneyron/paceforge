@@ -6,9 +6,9 @@ Jones 2024). PaceForge measures some of them from training data, never V̇O2max 
 quality is placed against a published reference — the same one for every athlete, the reference's population is
 said — and only when the data the reference needs are there: else « pas encore mesuré », never a guess.
 
-- the critical speed (coaching_pace, Smyth & Muniz-Pumares 2020) is the athlete's own anchor, not rated: the
-  population references are by sex, which PaceForge does not ask;
-- the speed above the threshold: D′ against the recreational marathoners of the same paper;
+- the critical speed (coaching_pace, Smyth & Muniz-Pumares 2020) is the athlete's own anchor, not rated;
+- the speed above the threshold: D′ against the recreational marathoners of the same paper, those of the athlete's sex
+  when they said it (Réglages › Profil);
 - durability: the heart-rate/speed decoupling between the start and the end of the long runs, read as Smyth 2022 read
   it in the marathon;
 - the training habit: coaching_plan.read_level (12 weeks), whose sources are in docs/coaching.md;
@@ -26,10 +26,12 @@ from app.services import sante_training as st
 FORCE, MOYENNE, FAIBLESSE = "force", "moyenne", "faiblesse"
 
 # ── D′: the distance that can be run above CS (Smyth & Muniz-Pumares 2020, recreational marathoners, best model):
-# men 133 ± 37 m, women 144 ± 41 m. The sex is not asked: a strength above both means + 1 SD, a weakness under both
-# means − 1 SD (H). From training data D′ is far less reliable than CS (CV 14.6 % against 0.7 %, theirs).
-D_PRIME_LOW = 133 - 37  # 96 m
-D_PRIME_HIGH = 144 + 41  # 185 m
+# men 133 ± 37 m, women 144 ± 41 m: a strength above the mean + 1 SD, a weakness under the mean − 1 SD (H), those of the
+# athlete's sex; the sex unsaid, above both means + 1 SD and under both means − 1 SD. From training data D′ is far
+# less reliable than CS (CV 14.6 % against 0.7 %, theirs).
+D_PRIME = {"M": (133 - 37, 133 + 37), "F": (144 - 41, 144 + 41)}  # (low, high) m: 96–170, 103–185
+D_PRIME_LOW = 133 - 37  # 96 m, the sex unsaid
+D_PRIME_HIGH = 144 + 41  # 185 m, the sex unsaid
 
 # ── durability (Smyth 2022, 82,303 marathons): decoupling = (%HRmax / %CS) of the end over that of the start; its
 # onset is a rise past 1.025, and the third of runners under 1.1 ran faster (88 % of CS against 82 % for ≥ 1.2).
@@ -81,8 +83,9 @@ def _num(x: float, digits: int = 0) -> str:
 
 # ── the qualities ───────────────────────────────────────────────────────────
 
-def speed_reserve(critical: pace.Critical | None) -> Quality:
-    """D′ against the recreational marathoners of Smyth & Muniz-Pumares 2020."""
+def speed_reserve(critical: pace.Critical | None, sex: str | None = None) -> Quality:
+    """D′ against the recreational marathoners of Smyth & Muniz-Pumares 2020 (those of `sex`, « F » or « M », when
+    known)."""
     name = "Vitesse au-dessus du seuil"
     reference = ("D′, la distance courue au-dessus de ta vitesse critique. Marathoniens amateurs : 133 ± 37 m "
                  "(hommes), 144 ± 41 m (femmes) (Smyth et Muniz-Pumares 2020). Peu fiable depuis l’entraînement : "
@@ -91,7 +94,8 @@ def speed_reserve(critical: pace.Critical | None) -> Quality:
         return Quality("vitesse", name, None, reference=reference, missing=(
             f"{pace.MIN_RUNS} sorties en {pace.WINDOW_DAYS // 7} semaines, avec des efforts rapides de 400 m à 5 km."))
     d = critical.d_prime
-    verdict = FORCE if d > D_PRIME_HIGH else FAIBLESSE if d < D_PRIME_LOW else MOYENNE
+    low, high = D_PRIME.get(sex or "", (D_PRIME_LOW, D_PRIME_HIGH))
+    verdict = FORCE if d > high else FAIBLESSE if d < low else MOYENNE
     return Quality("vitesse", name, verdict, f"D′ {round(d)} m", reference)
 
 
@@ -177,8 +181,8 @@ def lactate(tests: int, last: date | None) -> Quality:
     return Quality("lactate", "Seuils au lactate", None, f"Dernier test le {last.strftime('%d/%m/%Y')}", reference)
 
 
-def build(critical, runs, level, tests: int = 0, last_test: date | None = None) -> Profile:
-    return Profile(critical, [speed_reserve(critical), durability(runs), habit(level), lactate(tests, last_test)])
+def build(critical, runs, level, tests: int = 0, last_test: date | None = None, sex: str | None = None) -> Profile:
+    return Profile(critical, [speed_reserve(critical, sex), durability(runs), habit(level), lactate(tests, last_test)])
 
 
 # ── the loader ──────────────────────────────────────────────────────────────
@@ -201,4 +205,7 @@ async def for_athlete(db, user_id: int) -> Profile:
     critical = await pace.for_athlete(db, user_id, today)
     tests, last = (await db.execute(select(func.count(LactateTest.id), func.max(LactateTest.tested_on))
                                     .where(LactateTest.user_id == user_id, LactateTest.mode != "power"))).one()
-    return build(critical, longs, level, tests or 0, last)
+    from app.models.user import User
+
+    user = await db.get(User, user_id)
+    return build(critical, longs, level, tests or 0, last, getattr(user, "sex", None))
