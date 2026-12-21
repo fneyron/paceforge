@@ -97,25 +97,29 @@ async def _settings_context(request: Request, user: User, db: AsyncSession, **fl
 
     flags.setdefault("watch", await watch_targets.block(db, user))
     # Réglages › Connexions › Apple Santé: the phones linked (the same rows /mobile/devices lists)
-    flags.setdefault("phones_linked", await _phones_linked(db, user.id))
-    # Profil › « Source santé »: only with two sources or more to choose from
+    if "phones_linked" not in flags:
+        flags["phones_linked"], flags["phones_last_sync"] = await _phones_linked(db, user.id)
+    # Profil › « Source prioritaire »: only with two sources or more to choose from
     flags.setdefault("health_sources", await _health_sources(db, user.id, flags))
     return {"request": request, "user": user, "activity_count": total, **flags}
 
 
-async def _phones_linked(db: AsyncSession, user_id: int) -> int:
+async def _phones_linked(db: AsyncSession, user_id: int) -> tuple[int, str | None]:
+    """The phones linked to the account, and when the last of them sent something (« il y a 2 h »)."""
     from app.models.mobile import MobileDevice
+    from app.services.health import _ago
 
-    return await db.scalar(select(func.count()).select_from(MobileDevice).where(
-        MobileDevice.user_id == user_id, MobileDevice.token_hash.is_not(None))) or 0
+    count, latest = (await db.execute(select(func.count(), func.max(MobileDevice.last_sync_at)).where(
+        MobileDevice.user_id == user_id, MobileDevice.token_hash.is_not(None)))).one()
+    return count or 0, _ago(latest) if latest else None
 
 
 SOURCES_DAYS = 60  # a source that wrote a health value within this many days still competes for a day
 
 
 async def _health_sources(db: AsyncSession, user_id: int, flags: dict) -> list[str]:
-    """The health sources « Source santé » chooses between (health_sources.WATCH_PRIORITY): those linked now (COROS,
-    the official Garmin, Oura and WHOOP links, a phone) and those that wrote a value in the last SOURCES_DAYS days (a closed link's
+    """The health sources « Source prioritaire » chooses between (health_sources.WATCH_PRIORITY): those linked now (COROS,
+    the official Garmin, Oura, WHOOP and Withings links, a phone) and those that wrote a value in the last SOURCES_DAYS days (a closed link's
     data still competes). One DISTINCT over the account's recent rows (ix_health_metrics_user_metric_date)."""
     from datetime import timedelta
 
@@ -126,7 +130,8 @@ async def _health_sources(db: AsyncSession, user_id: int, flags: dict) -> list[s
     if (flags.get("coros") or {}).get("connected"):
         found.add("COROS")
     linked = {o.get("provider") for o in flags.get("official") or [] if o.get("connected")}
-    found.update(name for provider, name in (("garmin", "Garmin"), ("oura", "Oura"), ("whoop", "WHOOP"))
+    found.update(name for provider, name in (("garmin", "Garmin"), ("oura", "Oura"), ("whoop", "WHOOP"),
+                                             ("withings", "Withings"))
                  if provider in linked)
     if flags.get("phones_linked"):
         found.add("Apple Santé")
@@ -517,6 +522,11 @@ async def delete_account(
     # CASCADE (checkpoints through routes; migration h8e9f0a1b2c3 gave the last ones theirs), the legacy tables'
     # rows are deleted by name first; tests/test_account_deletion checks that none is missing.
     await _delete_legacy_rows(db, user_id)
+    # Événements: an event hangs on its members, not on one account — the ones left with nobody go, the others
+    # keep an organiser (services/events.leave_all)
+    from app.services import events
+
+    await events.leave_all(db, user_id)
     await db.execute(delete(User).where(User.id == user_id))
     # committed before the redirect: get_db's own commit runs only once the response is sent, so a failed commit
     # would follow a « Ton compte a été supprimé. » already shown, and the next request could still find the account

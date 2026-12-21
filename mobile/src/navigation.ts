@@ -99,6 +99,8 @@ export function tabForUrl(url: string): Tab | null {
   if (!trusted(url)) return null;
   const path = new URL(url).pathname;
   if (path === '/accueil') return 'health';
+  // the lactate and muscle tests live under /sante but are opened from Coaching › Mes tests (the site lights Coaching too)
+  if (/^\/sante\/(lactate|muscles)(\/|$)/.test(path)) return 'coaching';
   if (path === '/sante' || path.startsWith('/sante/')) return 'health';
   if (path === '/activities' || path.startsWith('/activity/')) return 'activities';
   if (path === '/simulator' || path.startsWith('/simulator/')) return 'courses';

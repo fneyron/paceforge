@@ -256,8 +256,6 @@ hr.pf-hr, .pf-hr { border: 0; border-top: 1px solid rgb(var(--pf-line)); }
 .pf-viz-avg { stroke: rgb(var(--pf-ink)); stroke-width: 1.25; stroke-dasharray: 5 4; shape-rendering: crispEdges; }   /* the average of the complete weeks, labelled « moy. » */
 .pf-train-fold > summary { display: flex; align-items: center; gap: 6px; min-height: 52px; cursor: pointer; list-style: none; font-family: var(--pf-font-display); font-size: 1.0625rem; font-weight: 650; letter-spacing: -.01em; color: rgb(var(--pf-ink)); }
 .pf-train-fold > summary::-webkit-details-marker { display: none; }
-.pf-train-fold > summary::after { content: "›"; content: "›" / ""; display: inline-block; margin-left: auto; font-size: 1.375rem; line-height: 1; color: rgb(var(--pf-gray-400)); }
-.pf-train-fold[open] > summary::after { transform: rotate(90deg); }
 .pf-train-fold > summary:focus-visible { outline: 2px solid rgb(var(--pf-accent)); outline-offset: 2px; }
 .pf-train-fold[open] { padding-bottom: 14px; }
 .pf-train-warn { font-family: var(--pf-font-text); font-size: 0.9375rem; font-weight: 600; color: rgb(var(--pf-warn)); }
@@ -531,16 +529,16 @@ body.pf-app > .pf-main { flex: 1 0 auto; }
 .dark { --pf-warn-mark: var(--pf-warn); }
 .pf-sante4 [id] { scroll-margin-top: 80px; }   /* #recuperation, #sommeil, #entrainement land under the top bar */
 /* the head: the morning the rings describe, nothing else (no sync status: Réglages'; the silent sync is invisible) */
-.pf-sante-h1 { font-family: var(--pf-font-display); font-size: 1.5rem; line-height: 1.15; font-weight: 700; letter-spacing: -.03em; color: rgb(var(--pf-ink)); }
+.pf-sante-h1 { font-family: var(--pf-font-display); font-size: 1.75rem; line-height: 1.15; font-weight: 700; letter-spacing: -.035em; color: rgb(var(--pf-ink)); }
 .pf-sante-head .pf-sante-lines { margin-top: 2px; }
 .pf-sante-lines { display: flex; flex-wrap: wrap; column-gap: 6px; row-gap: 0; font-size: 0.8125rem; line-height: 1.4; color: rgb(var(--pf-gray-500)); }
 .pf-sante-lines > span + span::before { content: "·"; margin-right: 6px; }
 .pf-sante-head + * { margin-top: 14px; }
 .pf-sante4 .pf-sante-head { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 6px 12px; }
-.pf-sante4 .pf-sante-head .pf-sante-h1 { font-size: 1.75rem; letter-spacing: -.035em; }
+.pf-sante4 .pf-sante-head .pf-sante-h1 { font-size: 2.125rem; line-height: 1.1; }   /* a tab's title: .pf-h1's size */
 .pf-sante4 .pf-sante-head .pf-sante-lines { font-size: 0.8125rem; }
 .pf-sante4 .pf-sante-head .pf-card-meaning { flex-basis: 100%; }
-@media (min-width: 900px) { .pf-sante-h1 { font-size: 2rem; } }
+@media (min-width: 900px) { .pf-sante-h1 { font-size: 2.5rem; } .pf-sante4 .pf-sante-head .pf-sante-h1 { font-size: 2.75rem; } }
 .pf-sante-note { font-size: 0.875rem; line-height: 1.45; color: rgb(var(--pf-gray-600)); margin-top: 10px; }
 /* the top (2026-10-08, owner: « Fais comme WHOOP, ça doit rester simple »): three equal dials in a row, Sommeil ·
    Récupération · Entraînement, each a percentage over its name and a plain word (never colour alone), a link to its
@@ -622,8 +620,6 @@ a.pf-ring:active { background: rgb(var(--pf-soft)); }
 .pf-health-panels > .pf-health-panel { background: rgb(var(--pf-surface)); border: 1px solid rgb(var(--pf-line)); border-radius: 22px; overflow: clip; min-width: 0; }   /* Coaching's card */
 .pf-health-panel > summary { display: flex; align-items: center; gap: 12px; min-height: 72px; padding: 18px 20px; cursor: pointer; list-style: none; color: rgb(var(--pf-ink)); font-weight: 650; font-size: 1.0625rem; letter-spacing: -.015em; }
 .pf-health-panel > summary::-webkit-details-marker { display: none; }
-.pf-health-panel > summary::after { content: ''; flex: none; width: 7px; height: 7px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: rotate(45deg); margin-left: auto; color: rgb(var(--pf-gray-500)); }
-.pf-health-panel[open] > summary::after { transform: rotate(225deg); }
 .pf-health-panel > summary small { display: block; margin-top: 2px; font-size: 0.75rem; line-height: 1.4; font-weight: 400; color: rgb(var(--pf-gray-500)); }
 .pf-health-panel > summary:focus-visible { outline: 2px solid rgb(var(--pf-accent)); outline-offset: -3px; border-radius: 10px; }
 .pf-panel-value { margin-left: auto; text-align: right; font-size: 1.25rem; font-weight: 650; font-variant-numeric: tabular-nums; letter-spacing: -.035em; }
@@ -702,8 +698,6 @@ a.pf-ring:active { background: rgb(var(--pf-soft)); }
 .pf-chart-details { margin-top: 6px; }
 .pf-chart-details > summary { display: flex; align-items: center; gap: 6px; min-height: 44px; width: fit-content; cursor: pointer; list-style: none; color: rgb(var(--pf-gray-600)); font-size: 0.8125rem; font-weight: 500; }
 .pf-chart-details > summary::-webkit-details-marker { display: none; }
-.pf-chart-details > summary::after { content: '›'; font-size: 1.125rem; line-height: 1; }
-.pf-chart-details[open] > summary::after { transform: rotate(90deg); }
 .pf-chart-details > summary:focus-visible { outline: 2px solid rgb(var(--pf-accent)); outline-offset: 2px; border-radius: 4px; }
 .pf-chart-details > .pf-card-meaning { margin: 0 0 8px; }
 /* v4.4 (owner: « comment matérialiser que c'est en cours de construction dans le graphique ? »): the provisional
@@ -795,8 +789,6 @@ a.pf-ring:active { background: rgb(var(--pf-soft)); }
 .pf-fold { margin-top: 4px; }
 .pf-fold > summary { cursor: pointer; font-size: 0.875rem; font-weight: 600; color: rgb(var(--pf-gray-600)); min-height: 44px; display: flex; align-items: center; list-style: none; }
 .pf-fold > summary::-webkit-details-marker { display: none; }
-.pf-fold > summary::after { content: " ›"; content: " ›" / ""; margin-left: 4px; color: rgb(var(--pf-gray-400)); }
-.pf-fold[open] > summary::after { content: " ⌄"; content: " ⌄" / ""; }
 .pf-ntable-wrap { overflow-x: auto; margin-top: 4px; border-radius: 6px; }
 .pf-ntable-wrap:focus-visible { outline: 2px solid rgb(var(--pf-accent)); outline-offset: 2px; }
 .pf-ntable { border-collapse: collapse; font-size: 0.8125rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -1129,6 +1121,7 @@ a.pf-ring:active { background: rgb(var(--pf-soft)); }
 .pf-consent-withdraw > summary::-webkit-details-marker { display: none; }
 .pf-consent-withdraw > summary::before { content: ""; flex: none; border-left: 6px solid currentColor; border-top: 4.5px solid transparent; border-bottom: 4.5px solid transparent; transition: transform .15s; }
 .pf-consent-withdraw[open] > summary::before { transform: rotate(90deg); }
+.pf-erase-fold > summary::before { content: none; }
 .pf-consent-withdraw form { margin-top: 10px; display: grid; gap: 10px; justify-items: start; }
 /* Réglages › Accès API: the key just made (shown once, whole, selectable), the live keys, the form */
 .pf-api-new { display: grid; gap: 8px; padding: 14px 16px; border-radius: 16px; background: rgb(var(--pf-soft)); }
@@ -1164,6 +1157,37 @@ a.pf-ring:active { background: rgb(var(--pf-soft)); }
 @keyframes pf-refresh-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .pf-refresh-status.is-loading::before { animation: none; } }
 
+/* ── One look everywhere (owner, 21 Dec 2026: « Uniformise tout… c'est trop hétérogène ») ─────────────────────
+   1. A page that reads down (one column) is centred on a computer, 720 px wide, as Santé (owner, 19 Dec 2026: « une
+      seule colonne centrée ») and Réglages; never pinned to the left with an empty right half. The pages built in panes
+      keep the full width: Activités (the weeks beside their rows), Mes courses, a race's plan, Coaching's calendar.
+   2. One disclosure chevron: › when closed, turned a quarter down when open, as Réglages' rows (.pf-srow-chev).
+      A chevron never points up, no ⌄ glyph, no triangle. A link that opens a page carries no chevron in its text. */
+.pf-health, .pf-coach:not(:has(.pf-cal-page)), .pf-settings, .pf-activity-page { max-width: 720px; margin-inline: auto; }
+.pf-coach:not(:has(.pf-cal-page)) :is(.pf-coach-onb, .pf-coach-join) { max-width: none; }
+:is(.pf-train-fold, .pf-health-panel, .pf-chart-details, .pf-fold, .pf-trend-row, .pf-panel-d) > summary::after {
+    content: ""; content: "" / ""; flex: none; display: inline-block; width: 18px; height: 18px; margin-left: auto;
+    border: 0; transform: none; background: currentColor; color: rgb(var(--pf-gray-400));
+    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 6l6 6-6 6'/%3E%3C/svg%3E") center / 18px 18px no-repeat;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 6l6 6-6 6'/%3E%3C/svg%3E") center / 18px 18px no-repeat;
+}
+:is(.pf-train-fold, .pf-health-panel, .pf-chart-details, .pf-fold, .pf-trend-row, .pf-panel-d)[open] > summary::after { content: ""; content: "" / ""; transform: rotate(90deg); }
+.pf-fold > summary::after, .pf-chart-details > summary::after { margin-left: 4px; }
+.pf-chev { color: rgb(var(--pf-gray-400)); }
+@media (prefers-reduced-motion: no-preference) { :is(.pf-train-fold, .pf-health-panel, .pf-chart-details, .pf-fold, .pf-trend-row, .pf-panel-d) > summary::after { transition: transform .15s; } }
+@media (forced-colors: active) { :is(.pf-train-fold, .pf-health-panel, .pf-chart-details, .pf-fold, .pf-trend-row, .pf-panel-d) > summary::after { background: CanvasText; } }
+/* 3. One card: the surface, a hairline, 22 px corners (Santé, Coaching). Its title is a sentence, never in capitals;
+      a figure's label too (Activité › Distance, as Santé's tiles). */
+.pf-box { background: rgb(var(--pf-surface)); border: 1px solid rgb(var(--pf-line)); border-radius: 22px; min-width: 0; }
+.pf-box.overflow-hidden { overflow: clip; }
+.pf-box-title { font-family: var(--pf-font-display); font-size: 1.0625rem; line-height: 1.3; font-weight: 650; letter-spacing: -.015em; color: rgb(var(--pf-ink)); text-transform: none; }
+.pf-tile-label { font-size: 0.8125rem; line-height: 1.35; font-weight: 500; color: rgb(var(--pf-gray-500)); text-transform: none; letter-spacing: 0; }
+.pf-panel-d > summary { list-style: none; }
+.pf-panel-d > summary::-webkit-details-marker { display: none; }
+/* 4. A title is never cut inside a word: a button beside it goes under it when both do not fit (Événements). */
+.pf-head { flex-wrap: wrap; row-gap: 10px; }
+.pf-head > .pf-h1 { overflow-wrap: normal; word-break: normal; min-width: 0; }
+.pf-head > .pf-btn { white-space: nowrap; flex: none; }
 /* ── viz: the chart kit (app/services/viz.py, partials/_viz.html, js/pf-viz.js) ─────────────────────
    --pf-* tokens only. Marks are --pf-viz-mark: ≥ 3:1 on the page AND ≥ 3:1 against the selected ink,
    in both themes (light 4.8:1 / 3.7:1, dark 4.5:1 / 3.9:1: tests/test_viz.py checks them). Status is
@@ -1393,7 +1417,7 @@ a.pf-ring:active { background: rgb(var(--pf-soft)); }
 /* @desk-pages */
 @media (min-width: 1024px) {
     /* Réglages: the same list, one centred column (a settings list reads down, never in two panes) */
-    .pf-settings { max-width: 40rem; }
+    .pf-settings { max-width: 720px; }
     .pf-coros-connect p a { white-space: nowrap; }  /* « serveur Europe » is never split */
 
     /* Activités: the week on the left (its totals under it), its rows on the right; one line of values, units inline */
@@ -1486,10 +1510,11 @@ body:has(.pf-sante4) { background: rgb(var(--pf-bg)); }
 .pf-lactate-form { display: grid; gap: 20px; }
 .pf-lactate-fields, .pf-lactate-stage { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 16px; }
 .pf-lactate label { display: grid; gap: 6px; font-size: 0.8125rem; min-width: 0; }
-.pf-lactate .pf-input { width: 100%; min-width: 0; min-height: 44px; font-size: 1rem; padding: 10px; border: 1px solid rgb(var(--pf-gray-400)); border-radius: 10px; background: rgb(var(--pf-bg)); color: rgb(var(--pf-ink)); }
-.pf-lactate .pf-input:focus, .pf-lactate .pf-input:focus-visible { border-radius: 10px; }
-.pf-lactate-stage { padding: 16px; margin-bottom: 16px; border: 1px solid rgb(var(--pf-line)); border-radius: 14px; }
-.pf-lactate-stage legend { padding-inline: 6px; font-weight: 650; }
+.pf-lactate .pf-input { width: 100%; min-width: 0; min-height: 44px; font-size: 1rem; padding: 10px 14px; border: 1px solid rgb(var(--pf-gray-400)); border-radius: 14px; background: rgb(var(--pf-surface)); color: rgb(var(--pf-ink)); }
+.pf-lactate .pf-input:focus, .pf-lactate .pf-input:focus-visible { border-radius: 14px; }
+/* a group of fields in a card: a section under a hairline, never a card in the card (owner, 21 Dec 2026) */
+.pf-lactate-stage { margin: 0; padding: 14px 0 0; border: 0; border-top: 1px solid rgb(var(--pf-line)); }
+.pf-lactate-stage > legend { float: left; grid-column: 1 / -1; width: 100%; margin: 0 0 2px; padding: 0; font-size: 0.9375rem; font-weight: 650; color: rgb(var(--pf-ink)); }
 .pf-lactate-actions, .pf-lactate-compare { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
 .pf-lactate-compare { margin: 16px 0; }
 .pf-lactate-compare select { flex: 1; width: auto !important; }
@@ -1776,7 +1801,6 @@ a.pf-health-status { min-height: 44px; display: inline-flex; align-items: center
 .pf-coach .is-race { --c: var(--pf-coach-race); --cs: var(--pf-coach-race); }
 .pf-coach .is-extra { --c: var(--pf-gray-400); --cs: var(--pf-gray-400); }
 .pf-coach-head { align-items: center; justify-content: space-between; gap: 12px; padding-bottom: 14px; }
-.pf-coach-head .pf-h1 { font-size: 1.875rem; letter-spacing: -.02em; }
 .pf-coach-entry .pf-tag { vertical-align: middle; margin-left: 6px; font-family: var(--pf-font-text); letter-spacing: .02em; }
 .pf-coach-optbtn { flex: none; display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px; border-radius: 22px; background: rgb(var(--pf-soft)); color: rgb(var(--pf-ink)); font-weight: 600; text-decoration: none; }
 .pf-coach-plans { display: flex; gap: 8px; margin: 0 0 12px; overflow-x: auto; scrollbar-width: none; }
@@ -1850,8 +1874,20 @@ a.pf-coach-step:hover { background: rgb(var(--pf-line)); }
 .pf-coach-form { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 10px 12px; margin: 8px 0 0; padding: 14px; border-radius: 16px; background: rgb(var(--pf-soft)); }
 .pf-coach-form label, .pf-coach-manual label { font-size: 0.875rem; font-weight: 600; color: rgb(var(--pf-gray-700)); }
 .pf-coach-form .pf-btn { grid-column: 1 / -1; }
-.pf-coach-select { min-height: 44px; width: 100%; padding: 0 12px; border-radius: 12px; border: 1px solid rgb(var(--pf-gray-400)); background: rgb(var(--pf-surface)); color: rgb(var(--pf-ink)); font: inherit; font-size: 1rem; }
+.pf-coach-select { min-height: 44px; width: 100%; padding: 0 12px; border-radius: 14px; border: 1px solid rgb(var(--pf-gray-400)); background: rgb(var(--pf-surface)); color: rgb(var(--pf-ink)); font: inherit; font-size: 1rem; }
 .pf-coach-select:focus-visible { outline: 2px solid rgb(var(--pf-accent)); outline-offset: 1px; }
+/* « Construire la séance »: the blocks as sections inside the form, blocks 2 to 4 folded until opened */
+.pf-build .pf-build-bloc, .pf-build .pf-build-more, .pf-build .pf-build-note, .pf-build .pf-build-total { grid-column: 1 / -1; }
+.pf-build-total { margin: 0; font-weight: 650; color: rgb(var(--pf-ink)); }
+.pf-build-total:empty { display: none; }
+.pf-build-bloc { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 8px 12px; margin: 0; padding: 14px 0 0; border: 0; border-top: 1px solid rgb(var(--pf-line)); min-width: 0; }
+.pf-build-bloc > legend { float: left; grid-column: 1 / -1; width: 100%; margin: 0 0 2px; padding: 0; font-size: 0.9375rem; font-weight: 650; color: rgb(var(--pf-ink)); }
+.pf-build-more > summary { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; cursor: pointer; font-size: 0.875rem; font-weight: 600; color: rgb(var(--pf-accent-strong)); list-style: none; }
+.pf-build-more > summary::-webkit-details-marker { display: none; }
+.pf-build-more[open] > summary { display: none; }
+.dark .pf-build-more > summary { color: rgb(var(--pf-accent)); }
+.pf-build-note { margin: 0; font-size: 0.8125rem; color: rgb(var(--pf-gray-600)); }
+.pf-build-fold { margin-top: 8px; }
 .pf-coach-manual { display: flex; align-items: center; gap: 10px; margin-top: 12px; }
 .pf-coach-manual .pf-coach-select { width: auto; }
 
@@ -1937,6 +1973,7 @@ html.pf-coach-locked, html.pf-coach-locked body { overflow: hidden; }
 .pf-coach-follower { display: flex; flex-direction: column; gap: 6px; width: 100%; max-width: 560px; padding: 10px 0; border-top: 1px solid rgb(var(--pf-line)); }
 .pf-coach-follower:last-of-type { border-bottom: 1px solid rgb(var(--pf-line)); }
 .pf-coach-healthopt .pf-coach-switch b { font-size: 0.9375rem; }
+.pf-coach-sharebtns { display: flex; flex-wrap: wrap; gap: 8px; }
 .pf-coach-healthnote a { text-decoration: underline; }
 .pf-coach-health { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; margin: -6px 0 8px; font-size: 0.9375rem; font-weight: 600; color: rgb(var(--pf-accent-strong)); }
 .dark .pf-coach-health { color: rgb(var(--pf-accent)); }
@@ -2119,6 +2156,10 @@ html.pf-coach-locked, html.pf-coach-locked body { overflow: hidden; }
 .pf-cal-bar.is-race { --p: var(--pf-coach-race); }
 /* the week open in the calendar outlined (a tap on a bar says which week it opened, owner 17 Dec 2026); the
    current week, when another is open, keeps a thin grey ring and its « cette semaine » under the strip */
+/* planned against done (owner, 20 Dec 2026): a week behind (and this one) shows its planned bar pale, the time run
+   solid inside it from the bottom, on the same scale (a week run over its plan rises above the pale bar) */
+.pf-cal-bar.is-ran i { background: color-mix(in srgb, rgb(var(--p)) 30%, rgb(var(--pf-surface))); }
+.pf-cal-bar b { position: absolute; left: 1.5px; right: 1.5px; bottom: 0; height: calc(var(--d) * 1%); border-radius: 3px 3px 1px 1px; background: rgb(var(--p)); pointer-events: none; }
 .pf-cal-bar.is-current i { box-shadow: 0 0 0 2px rgb(var(--pf-bg)), 0 0 0 3px rgb(var(--pf-gray-400)); }
 .pf-cal-bar.is-selected i { box-shadow: 0 0 0 2px rgb(var(--pf-bg)), 0 0 0 4px rgb(var(--pf-ink)); }
 /* the keyboard's ring hugs the bar (owner, 19 Dec 2026: a frame as tall as the strip stood over the bar after a click —
@@ -2126,16 +2167,19 @@ html.pf-coach-locked, html.pf-coach-locked body { overflow: hidden; }
 .pf-cal-bar:focus-visible { outline: none; }
 .pf-cal-bar:focus-visible i { outline: 2px solid rgb(var(--pf-accent)); outline-offset: 5px; }
 html[data-pf-pointer] .pf-cal-bar:focus-visible i { outline: none; }
-/* over a bar, its week said before the tap: « 21–27 décembre · Base · 1h00 » (kept inside the strip at its ends) */
-.pf-cal-tip { position: absolute; z-index: 5; bottom: calc(100% + 6px); left: 50%; transform: translateX(-50%); padding: 5px 9px; border-radius: 8px; background: rgb(var(--pf-ink)); color: rgb(var(--pf-bg)); font-size: 0.75rem; font-weight: 600; line-height: 1.2; white-space: nowrap; pointer-events: none; opacity: 0; visibility: hidden; }
-.pf-cal-tip.is-start { left: 0; transform: none; }
-.pf-cal-tip.is-end { left: auto; right: 0; transform: none; }
-@media (hover: hover) { .pf-cal-bar:hover .pf-cal-tip { opacity: 1; visibility: visible; } }
-.pf-cal-bar.is-touched .pf-cal-tip { opacity: 1; visibility: visible; }
+/* over a bar, its week said before the tap: « 21–27 décembre · Base · 1h00 » — kept inside the strip: the first third
+   of the bars opens it to the right, the last third to the left, the middle centred (owner, 20 Dec 2026, iPhone: a
+   plan of 28 weeks pushed hidden bubbles past the screen's edge and the whole page slid sideways) */
+.pf-cal-tip { position: absolute; z-index: 5; bottom: calc(100% + 6px); left: 50%; transform: translateX(calc(-50% + var(--pf-tip-shift, 0px))); width: max-content; max-width: min(15rem, calc(100vw - 48px)); padding: 5px 9px; border-radius: 8px; background: rgb(var(--pf-ink)); color: rgb(var(--pf-bg)); font-size: 0.75rem; font-weight: 600; line-height: 1.2; pointer-events: none; display: none; }
+.pf-cal-tip.is-start { left: 0; transform: translateX(var(--pf-tip-shift, 0px)); }
+.pf-cal-tip.is-end { left: auto; right: 0; transform: translateX(var(--pf-tip-shift, 0px)); }
+/* a hidden bubble takes no room (display: none, not visibility: it widened the page); a shown one is nudged back
+   inside the screen by coaching-calendar.js (--pf-tip-shift) when its alignment is not enough */
+@media (hover: hover) { .pf-cal-bar:hover .pf-cal-tip { display: block; } }
+.pf-cal-bar.is-touched .pf-cal-tip { display: block; }
 .pf-cal-bar.is-touched i { box-shadow: 0 0 0 2px rgb(var(--pf-bg)), 0 0 0 4px rgb(var(--pf-accent)); }
-html:not([data-pf-pointer]) .pf-cal-bar:focus-visible .pf-cal-tip { opacity: 1; visibility: visible; }
+html:not([data-pf-pointer]) .pf-cal-bar:focus-visible .pf-cal-tip { display: block; }
 @media (prefers-reduced-motion: no-preference) {
-    .pf-cal-tip { transition: opacity .12s; }
 }
 .pf-cal-legend { display: flex; flex-wrap: wrap; gap: 2px 14px; margin: 4px 0 0; padding: 0; list-style: none; font-size: 0.8125rem; font-weight: 600; color: rgb(var(--pf-ink)); }
 .pf-cal-legend li { display: inline-flex; align-items: center; gap: 5px; }
@@ -2165,9 +2209,14 @@ html:not([data-pf-pointer]) .pf-cal-bar:focus-visible .pf-cal-tip { opacity: 1; 
 .pf-cal-title { margin: 0; font-family: var(--pf-font-display); font-size: 1.125rem; font-weight: 650; letter-spacing: -.01em; color: rgb(var(--pf-ink)); }
 .pf-cal-nav { display: flex; align-items: center; gap: 6px; }
 
-/* which view: the month on every screen (owner, 18 Dec 2026: « Met la vue mois par défaut »); the athlete's choice,
-   then a link's, win */
+/* which view: the month on a wide screen (owner, 18 Dec 2026: « Met la vue mois par défaut »), the week on a phone
+   (owner, 21 Dec 2026: « Pour le coaching prévu réalisé peut être la vue semaine est mieux sur téléphone ? »: each
+   session's card says what was run against what was planned); the athlete's choice, then a link's, win */
 .pf-cal-week-view, .pf-cal-week-nav { display: none; }
+@media (max-width: 899.98px) {
+    html:not([data-coach-vue]) .pf-cal-page:not([data-vue]) :is(.pf-cal-week-view, .pf-cal-week-nav) { display: block; }
+    html:not([data-coach-vue]) .pf-cal-page:not([data-vue]) :is(.pf-cal-month-view, .pf-cal-month-nav) { display: none; }
+}
 html[data-coach-vue="semaine"] .pf-cal-page:not([data-vue]) :is(.pf-cal-week-view, .pf-cal-week-nav), .pf-cal-page[data-vue="semaine"] :is(.pf-cal-week-view, .pf-cal-week-nav) { display: block; }
 html[data-coach-vue="semaine"] .pf-cal-page:not([data-vue]) :is(.pf-cal-month-view, .pf-cal-month-nav), .pf-cal-page[data-vue="semaine"] :is(.pf-cal-month-view, .pf-cal-month-nav) { display: none; }
 html[data-coach-vue="mois"] .pf-cal-page:not([data-vue]) :is(.pf-cal-month-view, .pf-cal-month-nav), .pf-cal-page[data-vue="mois"] :is(.pf-cal-month-view, .pf-cal-month-nav) { display: block; }
@@ -2229,6 +2278,11 @@ html[data-coach-vue="mois"] .pf-cal-page:not([data-vue]) :is(.pf-cal-week-view, 
 .pf-cal-item.is-missed .pf-cal-graph { display: none; }
 .pf-cal-item.is-missed .pf-cal-word, .pf-cal-item.is-missed .pf-cal-dur { text-decoration: line-through; text-decoration-thickness: 1.5px; font-weight: 600; }
 .pf-cal-targets { display: none; }
+/* planned against done (owner, 20 Dec 2026): a shortened session carries a gauge, the time run against the time
+   planned (the rest of it hatched); a session a run replaced, the « repeat » mark before its new name */
+.pf-cal-ratio { display: block; height: 4px; border-radius: 2px; background: repeating-linear-gradient(135deg, rgb(var(--pf-coach-on) / .55) 0 2px, transparent 2px 4px); box-shadow: inset 0 0 0 1px rgb(var(--pf-coach-on) / .55); overflow: hidden; }
+.pf-cal-ratio i { display: block; height: 100%; width: calc(var(--r, 100) * 1%); background: rgb(var(--pf-coach-on)); }
+.pf-cal-item.is-remplacee .pf-cal-word svg { margin-right: 3px; }
 
 /* the week: seven full-width rows on a phone */
 .pf-cal-week { display: grid; gap: 6px; }
@@ -2265,6 +2319,9 @@ html[data-pf-pointer] .pf-cal-weeklink:focus-visible { outline: none; }
     .pf-cal-month .pf-cal-item > * { display: none; }
     .pf-cal-month .pf-cal-item .pf-cal-line { display: flex; justify-content: center; padding: 1px 0; font-size: 0.6875rem; }
     .pf-cal-month .pf-cal-item .pf-cal-word { display: none; }
+    /* a shortened session's mark: a strip along its foot, solid for the share run, pale for the rest (its number
+       stays on the solid colour) */
+    .pf-cal-month .pf-cal-item.is-raccourcie { background: linear-gradient(90deg, transparent calc(var(--r, 100) * 1%), rgb(var(--pf-surface) / .75) 0) bottom / 100% 3px no-repeat, rgb(var(--cs)); }
     /* an unavailable day on a phone: its hatching alone, like the sessions' colours (the key under the grid, its
        accessible name and its detail say « Indispo », « à déplacer »); its words broke the square and pushed its
        session over the next day (owner, iPhone, 19 Dec 2026) */
@@ -2413,6 +2470,25 @@ html[data-pf-pointer] .pf-cal-weeklink:focus-visible { outline: none; }
 .pf-verdict.is-warn b { color: rgb(var(--pf-state-warn-text)); }
 .pf-verdict.is-danger { background: rgb(var(--pf-state-alert) / .10); }
 .pf-verdict.is-danger b { color: rgb(var(--pf-state-alert)); }
+/* Santé: today's planned session, one tap to Coaching (owner, 2026-12-20) */
+.pf-today-line { display: flex; align-items: center; gap: 8px; margin: 12px 0 0; padding: 12px 14px; min-height: 44px;
+    border-radius: 12px; background: rgb(var(--pf-accent) / .10); color: rgb(var(--pf-accent-strong));
+    font-size: .9375rem; font-weight: 600; line-height: 1.35; text-decoration: none; }
+.pf-today-line > span:first-child { flex: 1; }
+.pf-today-line .pf-today-check { font-weight: 700; }
+.pf-today-line:hover { background: rgb(var(--pf-accent) / .16); }
+.dark .pf-today-line { color: rgb(var(--pf-accent)); }
+/* Santé › Forme de coureur (owner, 2026-12-20) */
+.pf-runner-head { display: flex; align-items: baseline; gap: 6px; margin: 4px 0 8px; }
+.pf-runner-head b { font-size: 1.75rem; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.pf-runner-head span { color: rgb(var(--pf-gray-600)); font-size: .875rem; }
+.pf-runner-head small { margin-left: auto; font-size: .8125rem; font-weight: 600; color: rgb(var(--pf-gray-600)); }
+.pf-runner-head small.is-up { color: rgb(var(--pf-state-ok)); }
+.pf-runner-head small.is-down { color: rgb(var(--pf-state-warn-text)); }
+.pf-runner-times { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 10px 0 0; padding: 0; list-style: none; }
+.pf-runner-times li { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border-radius: 10px; background: rgb(var(--pf-soft)); }
+.pf-runner-times small { font-size: .75rem; color: rgb(var(--pf-gray-600)); }
+.pf-runner-times b { font-size: 1rem; font-weight: 700; font-variant-numeric: tabular-nums; }
 .pf-tonight-times { margin: 0; font-size: .875rem; font-variant-numeric: tabular-nums; }
 .pf-tonight-times b { font-weight: 600; }
 .pf-night-head { margin-top: 16px; }
@@ -2445,11 +2521,9 @@ html[data-pf-pointer] .pf-cal-weeklink:focus-visible { outline: none; }
 .pf-trend-rows { gap: 0; }
 .pf-trend-row { border-top: 1px solid rgb(var(--pf-gray-200)); }
 .pf-trend-row:first-of-type { border-top: 0; }
-.pf-trend-row > summary { list-style: none; cursor: pointer; display: grid; grid-template-columns: minmax(0, 1fr) 140px 14px; gap: 10px;
+.pf-trend-row > summary { list-style: none; cursor: pointer; display: grid; grid-template-columns: minmax(0, 1fr) 140px 18px; gap: 10px;
   align-items: center; min-height: 44px; padding: 10px 0; }
 .pf-trend-row > summary::-webkit-details-marker { display: none; }
-.pf-trend-row > summary::after { content: "›"; color: rgb(var(--pf-gray-600)); justify-self: end; }
-.pf-trend-row[open] > summary::after { transform: rotate(90deg); }
 .pf-trend-row[open] > summary .pf-spark, .pf-trend-row[open] > summary .pf-trend-name :is(b, small) { display: none; }
 .pf-trend-row .pf-spark { width: 140px; height: 34px; }
 .pf-trend-name { display: flex; flex-direction: column; font-size: .8125rem; color: rgb(var(--pf-gray-600)); }
@@ -2482,7 +2556,7 @@ html[data-pf-pointer] .pf-cal-weeklink:focus-visible { outline: none; }
 .pf-large-text .pf-night-row { grid-template-columns: minmax(0, 1fr) 10px; }
 .pf-large-text .pf-night-row .pf-spark { grid-column: 1; grid-row: auto; width: 100%; margin-top: 6px; }
 .pf-large-text .pf-night-row .pf-dot { grid-column: 2; grid-row: 1; }
-.pf-large-text .pf-trend-row > summary { grid-template-columns: minmax(0, 1fr) 14px; }
+.pf-large-text .pf-trend-row > summary { grid-template-columns: minmax(0, 1fr) 18px; }
 .pf-large-text .pf-trend-row .pf-spark { grid-row: 2; width: 100%; }
 .pf-large-text .pf-lactate-mini, .pf-large-text .pf-lactate-levels { flex-wrap: wrap; }
 .pf-large-text .pf-hr-zone-bar b { display: none; }
@@ -2669,6 +2743,97 @@ html[data-pf-pointer] .pf-cal-weeklink:focus-visible { outline: none; }
 .pf-muscle-work ul { margin: 8px 0 0; padding-left: 18px; }
 .pf-muscle-work li { margin-block: 4px; font-size: 0.9375rem; }
 @media (forced-colors: active) { .pf-muscle-bar { fill: CanvasText; } .pf-muscle-bar.is-weak { fill: Highlight; } .pf-muscle-prev, .pf-muscle-axis { stroke: CanvasText; } }
+/* ── Coaching › Événements (docs/evenements.md) ─────────────────────────── */
+.pf-ev { max-width: 760px; }
+.pf-ev-lead { margin: 0 0 6px; color: rgb(var(--pf-gray-600)); font-size: 0.9375rem; line-height: 1.4; }
+.pf-ev-eyebrow { margin: 0 0 6px; color: rgb(var(--pf-gray-600)); font-size: 0.8125rem; font-weight: 650; text-transform: uppercase; letter-spacing: .04em; }
+.pf-ev-sec > .pf-sec-h { margin-top: 26px; margin-bottom: 10px; }
+.pf-ev-past > summary { cursor: pointer; list-style: none; }
+.pf-ev-past > summary::-webkit-details-marker { display: none; }
+.pf-ev-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.pf-ev-row { display: grid; grid-template-columns: 1fr auto; column-gap: 10px; row-gap: 2px; align-items: center; min-height: 56px; padding: 12px 14px; border-radius: 16px; background: rgb(var(--pf-soft)); color: rgb(var(--pf-ink)); text-decoration: none; }
+.pf-ev-row:hover { background: rgb(var(--pf-line)); }
+.pf-ev-row > :not(.pf-chev) { grid-column: 1; min-width: 0; }
+.pf-ev-row > .pf-chev { grid-column: 2; grid-row: 1 / span 4; }
+.pf-ev-row.is-cancelled .pf-ev-title { text-decoration: line-through; color: rgb(var(--pf-gray-600)); }
+.pf-ev-title { font-weight: 650; font-size: 1rem; line-height: 1.3; overflow-wrap: anywhere; }
+.pf-ev-when, .pf-ev-state { color: rgb(var(--pf-gray-600)); font-size: 0.875rem; line-height: 1.35; }
+.pf-ev-kind { --c: var(--pf-tone-long); justify-self: start; display: inline-block; padding: 2px 8px; border-radius: 999px; background: color-mix(in srgb, rgb(var(--c)) 16%, transparent); color: rgb(var(--pf-ink)); font-size: 0.75rem; font-weight: 650; }
+.pf-ev-kind.is-stage { --c: var(--pf-tone-easy); }
+.pf-ev-kind.is-course { --c: var(--pf-tone-race); }
+.pf-ev-empty { margin: 0; color: rgb(var(--pf-gray-600)); font-size: 0.9375rem; line-height: 1.45; }
+.pf-ev-headline { display: grid; gap: 6px; margin: 4px 0 14px; }
+.pf-ev-headline .pf-h1 { font-size: 1.75rem; overflow-wrap: anywhere; }
+@media (min-width: 900px) { .pf-ev-headline .pf-h1 { font-size: 2.5rem; } }
+.pf-ev-when-big { display: flex; align-items: center; gap: 8px; margin: 0; color: rgb(var(--pf-gray-700)); font-size: 0.9375rem; }
+.pf-ev-note { margin: 0 0 10px; padding: 10px 14px; border-radius: 14px; background: rgb(var(--pf-ok-soft)); color: rgb(var(--pf-ink)); font-size: 0.875rem; font-weight: 600; }
+.pf-ev-card { padding-bottom: 14px; }
+.pf-ev-facts { display: flex; flex-wrap: wrap; gap: 8px 22px; margin: 0; }
+.pf-ev-facts dt { color: rgb(var(--pf-gray-600)); font-size: 0.75rem; font-weight: 600; }
+.pf-ev-facts dd { margin: 0; font-weight: 650; }
+.pf-ev-route { display: flex; align-items: center; gap: 8px; margin: 12px 0 0; font-weight: 600; }
+.pf-ev-route a { color: rgb(var(--pf-accent-strong)); }
+.pf-ev-details { margin: 12px 0 0; white-space: pre-line; line-height: 1.5; overflow-wrap: anywhere; }
+.pf-ev-answers { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; }
+.pf-ev-answer { min-height: 44px; padding: 0 16px; border-radius: 22px; border: 1.5px solid rgb(var(--pf-gray-300)); background: rgb(var(--pf-surface)); color: rgb(var(--pf-ink)); font-weight: 650; cursor: pointer; }
+.pf-ev-answer:disabled { opacity: .45; cursor: not-allowed; }
+.pf-ev-answer[aria-pressed="true"] { border-color: rgb(var(--pf-accent)); background: rgb(var(--pf-accent)); color: rgb(var(--pf-accent-ink)); }
+.pf-ev-answer.is-non[aria-pressed="true"] { border-color: rgb(var(--pf-gray-600)); background: rgb(var(--pf-gray-600)); color: rgb(var(--pf-bg)); }
+.pf-ev-hint { display: block; margin: 8px 0 0; color: rgb(var(--pf-gray-600)); font-size: 0.8125rem; line-height: 1.4; font-weight: 400; }
+.pf-ev-group { margin: 14px 0 6px; color: rgb(var(--pf-gray-600)); font-size: 0.8125rem; font-weight: 650; }
+.pf-ev-people { display: grid; margin: 0; padding: 0; list-style: none; }
+.pf-ev-people > li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px; min-height: 48px; padding: 4px 0; border-bottom: 1px solid rgb(var(--pf-line)); }
+.pf-ev-person { font-weight: 600; overflow-wrap: anywhere; }
+.pf-ev-badge { margin-left: 4px; padding: 1px 7px; border-radius: 999px; background: rgb(var(--pf-accent-soft)); color: rgb(var(--pf-accent-strong)); font-size: 0.6875rem; font-weight: 700; }
+.pf-ev-person-actions { display: flex; flex-wrap: wrap; gap: 4px; }
+.pf-ev-inline { display: inline; margin: 0; }
+.pf-ev-linkrow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; }
+.pf-ev-foot { display: flex; flex-wrap: wrap; gap: 8px; margin: 30px 0 10px; padding-top: 16px; border-top: 1px solid rgb(var(--pf-line)); }
+.pf-ev-form { display: grid; gap: 14px; }
+.pf-ev-form label { display: grid; gap: 6px; font-size: 0.875rem; font-weight: 600; color: rgb(var(--pf-gray-700)); }
+.pf-ev-form textarea.pf-input { min-height: 110px; padding: 12px 16px; line-height: 1.45; }
+.pf-ev-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; align-items: end; }
+@media (min-width: 700px) { .pf-ev-grid { grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); } }
+.pf-ev-grid > label { min-width: 0; }
+.pf-ev-form .pf-input { min-width: 0; max-width: 100%; box-sizing: border-box; }
+/* iOS draws date and time fields at their own width, past their column: held to it */
+.pf-ev-form input[type="date"], .pf-ev-form input[type="time"] { -webkit-appearance: none; appearance: none; display: block; width: 100%; text-align: left; }
+.pf-ev-form input[type="date"]::-webkit-date-and-time-value, .pf-ev-form input[type="time"]::-webkit-date-and-time-value { text-align: left; }
+.pf-ev-formnote { margin: -4px 0 0; }
+.pf-ev-grid > [hidden] { display: none; }
+.pf-ev-kinds { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; border: 0; }
+.pf-ev-kinds legend { margin-bottom: 6px; font-size: 0.875rem; font-weight: 600; color: rgb(var(--pf-gray-700)); }
+.pf-ev-form .pf-ev-chip { display: inline-flex; }
+.pf-ev-chip input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.pf-ev-chip span { display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; border-radius: 22px; border: 1.5px solid rgb(var(--pf-gray-300)); color: rgb(var(--pf-ink)); font-weight: 650; cursor: pointer; }
+.pf-ev-chip input:checked + span { border-color: rgb(var(--pf-accent)); background: rgb(var(--pf-accent)); color: rgb(var(--pf-accent-ink)); }
+.pf-ev-chip input:focus-visible + span { outline: 2px solid rgb(var(--pf-accent)); outline-offset: 2px; }
+.pf-ev-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; margin-top: 6px; }
+.pf-ev-invitation { display: grid; gap: 8px; justify-items: start; }
+.pf-ev-invitation .pf-ev-answers { margin-top: 10px; }
+.pf-ev-strip { margin-top: 8px; }
+.pf-ev-strip-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.pf-ev-strip-head .pf-sec-h { margin-bottom: 6px; }
+.pf-ev-pending { color: rgb(var(--pf-danger)); }
+/* on the Coaching calendar: the event in its day's cell, and its line in the day chosen */
+.pf-cal-event { --c: var(--pf-tone-long); display: flex; gap: 4px; align-items: baseline; min-width: 0; padding: 3px 6px 4px; border-radius: 8px; border: 1.5px dashed rgb(var(--c)); background: color-mix(in srgb, rgb(var(--c)) 12%, rgb(var(--pf-surface))); font-size: 0.6875rem; line-height: 1.2; }
+.pf-cal-event b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 650; }
+.pf-cal-event.is-stage, .pf-cal-evline.is-stage { --c: var(--pf-tone-easy); }
+.pf-cal-event.is-course, .pf-cal-evline.is-course { --c: var(--pf-tone-race); }
+.pf-cal-event.is-maybe { opacity: .65; }
+.pf-cal-evline { --c: var(--pf-tone-long); display: flex; align-items: center; gap: 6px; margin: 8px 0; padding: 10px 12px; border-radius: 14px; border: 1.5px dashed rgb(var(--c)); color: rgb(var(--pf-ink)); text-decoration: none; font-size: 0.9375rem; }
+.pf-cal-evline .pf-chev { margin-left: auto; }
+
+/* One look across the pages (owner, 20 Dec. 2026: « de sérieux problèmes d'uniformité »). Two title sizes only: a tab's
+   page (Santé, Coaching, Mes courses, Activités, Réglages) takes .pf-h1; a page opened from one of them, under its
+   « ‹ » link, takes this size, the one of .pf-h1-plan, .pf-sante-h1 and an event's title. */
+.pf-h1.pf-h1-sub { font-size: 1.75rem; line-height: 1.15; overflow-wrap: anywhere; }
+@media (min-width: 900px) { .pf-h1.pf-h1-sub { font-size: 2.5rem; } }
+/* Mes tests, the lactate and muscle pages: their panels are cards, as on Santé and Coaching */
+.pf-lactate > .pf-health-panel { background: rgb(var(--pf-surface)); border: 1px solid rgb(var(--pf-line)); border-radius: 22px; margin-top: 16px; min-width: 0; }
+.pf-lactate > .pf-test-card { padding: 18px 20px; }
+.pf-lactate > .pf-test-card .pf-state-links { margin-top: 10px; }
+
 /* ── Coaching › the plan adjusted by an AI: partials/coaching_adjustments.html (services/plan_ai) ─────────────
    One self-contained block: a card listing each adjustment — when (one line), before → after, why, the undo.
    The tones are the shared ones (theme.css): the « after » value in the accent, the undo a quiet outlined button. */

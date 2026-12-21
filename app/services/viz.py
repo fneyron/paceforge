@@ -114,6 +114,15 @@ def dplus(metres: float) -> str:
     return "+" + f"{int(round(metres)):,}".replace(",", NNBSP) + f"{NNBSP}m"
 
 
+def _spoken(minutes: float) -> str:
+    """A step's duration spoken: 8 → « 8 minutes », 0.5 → « 30 secondes », 1.5 → « 1 minute 30 »."""
+    s = int(round(minutes * 60))
+    if s < 60:
+        return f"{s} secondes"
+    m = s // 60
+    return f"{m} minute{'s' if m > 1 else ''}" + (f" {s % 60:02d}" if s % 60 else "")
+
+
 def hm_long(minutes: float) -> str:
     """Spoken: 350 → « 5 heures 50 », 65 → « 1 heure 05 », 480 → « 8 heures », 45 → « 45 minutes »."""
     m = int(round(minutes))
@@ -965,13 +974,14 @@ def intensity_profile(structure: dict | None) -> dict | None:
                 segs.append((effort, level, "effort"))
                 if i < reps - 1 and recov > 0:
                     segs.append((recov, 1, "recup"))
-            said.append(f"{reps} fois {num(effort)} minute{'s' if effort > 1 else ''} d’effort, "
-                        f"{num(recov)} minute{'s' if recov > 1 else ''} de récupération")
+            said.append(f"{reps} fois {_spoken(effort)} d’effort"
+                        + (f", {_spoken(recov)} de récupération" if recov > 0 else ""))
         elif step.get("min"):
             segs.append((float(step["min"]), level, kind or "continu"))
-            word = {"echauffement": "échauffement", "retour": "retour au calme",
+            word = {"echauffement": "échauffement", "retour": "retour au calme", "recup": "récupération",
                     "course": "course"}.get(kind, "effort continu")
-            said.append(f"{word} {hm_long(step['min'])}")
+            m = float(step["min"])
+            said.append(f"{word} {hm_long(m) if m == int(m) else _spoken(m)}")
     total = sum(m for m, _, _ in segs)
     if total <= 0:
         return None

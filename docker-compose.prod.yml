@@ -31,6 +31,7 @@ x-env: &env
   ACTIVITY_ENV_FETCH: ${ACTIVITY_ENV_FETCH:-true}
   CYCLING_ENABLED: ${CYCLING_ENABLED:-false}
   SENTRY_DSN: ${SENTRY_DSN:-}
+  ALERT_EMAIL: ${ALERT_EMAIL:-}
   SESSION_LIFETIME_DAYS: ${SESSION_LIFETIME_DAYS:-90}
   # the official COROS and Garmin connectors: off until their credentials arrive (docs/official-connectors.md)
   COROS_PARTNER_ENABLED: ${COROS_PARTNER_ENABLED:-false}
@@ -79,6 +80,13 @@ x-env: &env
   WHOOP_TOKEN_URL: ${WHOOP_TOKEN_URL:-https://api.prod.whoop.com/oauth/oauth2/token}
   WHOOP_API_BASE_URL: ${WHOOP_API_BASE_URL:-https://api.prod.whoop.com/developer}
   WHOOP_URLS: ${WHOOP_URLS:-}
+  WITHINGS_ENABLED: ${WITHINGS_ENABLED:-false}
+  WITHINGS_CLIENT_ID: ${WITHINGS_CLIENT_ID:-}
+  WITHINGS_CLIENT_SECRET: ${WITHINGS_CLIENT_SECRET:-}
+  WITHINGS_WEBHOOK_TOKEN: ${WITHINGS_WEBHOOK_TOKEN:-}
+  WITHINGS_AUTHORIZE_URL: ${WITHINGS_AUTHORIZE_URL:-https://account.withings.com/oauth2_user/authorize2}
+  WITHINGS_API_BASE_URL: ${WITHINGS_API_BASE_URL:-https://wbsapi.withings.net}
+  WITHINGS_URLS: ${WITHINGS_URLS:-}
   OFFICIAL_CONNECTORS_PILOT_USERS: ${OFFICIAL_CONNECTORS_PILOT_USERS:-}
   PUBLIC_PAGES_NAME: ${PUBLIC_PAGES_NAME:-}
   # Coaching (beta, docs/coaching.md): every account by default (the variable unset or left empty); emails, only

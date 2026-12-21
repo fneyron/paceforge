@@ -1,16 +1,17 @@
-"""The official COROS, Garmin, Wahoo, Polar, Oura and WHOOP connections (app.connectors): OAuth start and callback, disconnect, and
+"""The official COROS, Garmin, Wahoo, Polar, Oura, WHOOP and Withings connections (app.connectors): OAuth start and callback, disconnect, and
 the providers' pushes. Every route answers 404 while its connector is not active (enabled, with its credentials).
 
 URLs registered with the providers (docs/official-connectors.md):
-https://paceforge.fr/connect/{coros,garmin,wahoo,polar,oura,whoop}/callback for OAuth, https://paceforge.fr/webhook/coros,
+https://paceforge.fr/connect/{coros,garmin,wahoo,polar,oura,whoop,withings}/callback for OAuth, https://paceforge.fr/webhook/coros,
 https://paceforge.fr/webhook/garmin[/{summary type}], https://paceforge.fr/webhook/wahoo,
-https://paceforge.fr/webhook/polar, https://paceforge.fr/webhook/oura and https://paceforge.fr/webhook/whoop for the
-pushes. They never collide with the former links' (/coros/callback,
+https://paceforge.fr/webhook/polar, https://paceforge.fr/webhook/oura, https://paceforge.fr/webhook/whoop and
+https://paceforge.fr/webhook/withings?token=… (subscribed per athlete by PaceForge) for the pushes. They never collide with the former links' (/coros/callback,
 /connections/…, /garmin/…) nor Strava's webhook.
 
 The pushes are answered fast: checked (COROS: its client id and secret in the headers; Garmin: its garmin-client-id
 header, a summary type it sends, user ids PaceForge knows; Wahoo: the webhook token in the body; Polar: the HMAC
-signature of the body; Oura and WHOOP: the HMAC signature of their timestamp and the body, a stale timestamp refused),
+signature of the body; Oura and WHOOP: the HMAC signature of their timestamp and the body, a stale timestamp refused;
+Withings: the secret token of its callback URL, Withings signing nothing),
 matched to their links, health items dropped for the athletes who have not consented, then
 queued for the worker (app.tasks.official_connectors). Unknown users are
 ignored without saying so (every accepted push gets the same answer). A broker that does not take the work answers
@@ -62,13 +63,13 @@ def _back(request: Request, provider: str, target: str | None, *, error: str | N
 
 
 # the connections the phone app offers in its sign-in sheet (mobile/src/connections.ts)
-APP_SHEET = ("coros", "garmin", "oura", "whoop")
+APP_SHEET = ("coros", "garmin", "oura", "whoop", "withings")
 
 
 def _next(provider: str, next_: str | None) -> str:
     if next_ == "app" and provider in APP_SHEET:  # started from the app's screen of that connection, in its sheet
         return app_return(provider)
-    if provider not in base.LEGACY:  # Wahoo and Polar: Réglages only; Oura and WHOOP: Réglages or the app's sheet
+    if provider not in base.LEGACY:  # Wahoo and Polar: Réglages only; Oura, WHOOP, Withings: Réglages or the app's sheet
         return _settings_anchor(provider)
     if next_ == "devices":
         return f"/connections/{provider}"
@@ -95,6 +96,15 @@ async def connect(provider: str, request: Request, next: str | None = None, user
         # « Envoyer mes séances sur ma montre » without the permission (Réglages): the same link authorised again, the switch on once granted
         "workouts": next == "workouts" and _watch_offered(provider)}
     return RedirectResponse(spec.authorize_url(state, challenge), status_code=302)
+
+
+@router.api_route("/connect/withings/callback", methods=["HEAD", "POST"], include_in_schema=False)
+async def withings_callback_check():
+    """Withings' dashboard checks the callback URL when the application is registered (a HEAD or a POST, before any
+    credential exists, so before the connector is on): an empty 200, nothing read, nothing done."""
+    from fastapi.responses import Response
+
+    return Response(status_code=200)
 
 
 @router.get("/connect/{provider}/callback")
@@ -431,5 +441,53 @@ async def whoop_webhook(request: Request, db: AsyncSession = Depends(get_db)):
     entry = {"conn": links[event["user_id"]].id, "user": event["user_id"],
              "item": {"type": event["type"], "id": event["id"], "trace_id": event["trace_id"]}}
     if not _queue(whoop_push, [entry]):
+        return JSONResponse({"detail": "Try again later"}, status_code=503)
+    return JSONResponse({"status": "ok"})
+
+
+@router.head("/webhook/withings")
+async def withings_webhook_check(token: str | None = None):
+    """Withings' check of the callback when a subscription is made (a HEAD answered 2xx): only with the token."""
+    from app.connectors import withings
+
+    _known("withings")
+    if not withings.token_ok(token):
+        return JSONResponse({"detail": "Unauthorized"}, status_code=401)
+    return JSONResponse({"status": "ok"})
+
+
+@router.post("/webhook/withings")
+async def withings_webhook(request: Request, token: str | None = None, db: AsyncSession = Depends(get_db)):
+    """Withings' notifications (a form: userid, appli, startdate, enddate): only with the callback's token (constant
+    time), a weigh-in or sleep summary of a known athlete who consents to health data queued (the worker reads the
+    days it names from Withings). An athlete who removed PaceForge at Withings (appli 46, unlink or delete): the link
+    marked « à reconnecter ». Other categories, and unknown athletes, get the same answer and nothing more."""
+    from app.connectors import withings
+    from app.tasks.official_connectors import withings_push
+
+    _known("withings")
+    if not withings.token_ok(token):
+        logger.warning("Withings push refused: token missing or wrong")
+        return JSONResponse({"detail": "Unauthorized"}, status_code=401)
+    try:
+        event = withings.parse_push(await request.form())
+    except (withings.PayloadError, ValueError, AssertionError):
+        logger.warning("Withings push refused: not a notification")
+        return JSONResponse({"detail": "Bad request"}, status_code=400)
+    if event["appli"] == withings.APPLI_USER:
+        if event["action"] in ("unlink", "delete"):
+            links = await base.connections_of(db, "withings", [event["user_id"]])
+            if event["user_id"] in links:
+                await base.mark_reauth(db, links[event["user_id"]], withings.EXPIRED)
+        return JSONResponse({"status": "ok"})
+    if event["appli"] not in withings.NOTIFY_APPLIS:
+        return JSONResponse({"status": "ok"})
+    links = await _health_links(db, "withings", event["user_id"])
+    if event["user_id"] not in links:
+        logger.info("Withings push: a notification of an unknown or not consenting user ignored")
+        return JSONResponse({"status": "ok"})
+    entry = {"conn": links[event["user_id"]].id, "user": event["user_id"],
+             "item": {"appli": event["appli"], "startdate": event["startdate"], "enddate": event["enddate"]}}
+    if not _queue(withings_push, [entry]):
         return JSONResponse({"detail": "Try again later"}, status_code=503)
     return JSONResponse({"status": "ok"})

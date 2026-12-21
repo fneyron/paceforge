@@ -213,7 +213,7 @@ async def race_entry(db: AsyncSession, user: User, route) -> dict | None:
         if plan is not None and plan.route_id == route.id:
             weeks = max(1, (cp.monday_of(rd) - plan.start_monday).days // 7 + 1)
             week = min(weeks, max(1, (cp.monday_of(today) - plan.start_monday).days // 7 + 1))
-            return {"href": "/coaching", "label": f"Plan de coaching · semaine {week} sur {weeks}"}
+            return {"href": "/coaching", "label": f"Plan de coaching · semaine {week} sur {weeks}", "planned": True}
         return {"href": f"/coaching?refaire=1&course={route.id}", "label": "Préparer cette course avec Coaching"}
     except Exception:
         logger.exception("Coaching: the race page's line failed for route %s", getattr(route, "id", None))
@@ -717,6 +717,50 @@ def misfit(row, run) -> bool:
     return abs(float(run.minutes) - row.minutes) > FIT * row.minutes
 
 
+# what became of a session, planned against done (owner, 20 Dec 2026: « voir ce qui était prévu vs ce qui a été fait
+# dans le calendrier »): done, shortened (run under 1 - FIT of its planned time: the threshold of « Fait autrement »),
+# replaced (a run read as another session took its place: coaching_runs), or missed
+FAITE, RACCOURCIE, REMPLACEE, MANQUEE = "faite", "raccourcie", "remplacee", "manquee"
+OUTCOME_WORD = {FAITE: "faite", RACCOURCIE: "raccourcie", REMPLACEE: "remplacée", MANQUEE: "pas faite"}
+
+
+def planned_minutes(row) -> int:
+    """The minutes the session was planned with: a run's reading may have set the session to the run's own
+    duration (coaching_runs), the plan's are on the state it kept."""
+    answer = (row.structure or {}).get("answer")
+    was = answer.get("was") if isinstance(answer, dict) else None
+    if isinstance(was, dict) and was.get("minutes"):
+        return int(was["minutes"])
+    return int(row.minutes or 0)
+
+
+def outcome(row, did: float | None = None) -> str | None:
+    """What became of the session: FAITE, RACCOURCIE, REMPLACEE, MANQUEE; None while it is still to do (or
+    cancelled). `did`: the minutes run (the linked run's, else the ones ticked by hand)."""
+    if row.status == MISSED:
+        return MANQUEE
+    if row.status != DONE:
+        return None
+    answer = (row.structure or {}).get("answer")
+    was = answer.get("was") if isinstance(answer, dict) else None
+    if isinstance(was, dict) and was.get("kind") and was.get("kind") != row.kind:
+        return REMPLACEE
+    did = did if did is not None else (row.done_minutes or row.minutes)
+    meant = planned_minutes(row)
+    if row.kind != cp.RACE and meant and did < (1 - FIT) * meant:
+        return RACCOURCIE
+    return FAITE
+
+
+def replaced_title(row) -> str | None:
+    """The session a run took the place of: « Fractionné »; None when it was not replaced."""
+    answer = (row.structure or {}).get("answer")
+    was = answer.get("was") if isinstance(answer, dict) else None
+    if not isinstance(was, dict) or not was.get("kind") or was.get("kind") == row.kind:
+        return None
+    return cp.title(was["kind"], was.get("structure"))
+
+
 def hors_plan(runs: list, rows: list) -> list:
     """The runs no session holds."""
     linked = {r.activity_id for r in rows if r.activity_id is not None}
@@ -725,21 +769,36 @@ def hors_plan(runs: list, rows: list) -> list:
 
 # ── the adaptation, kept on the plan ────────────────────────────────────────
 
+def planned_by_week(rows: list) -> dict[date, float]:
+    """{Monday: minutes planned}: every session of the week not cancelled, the race left out (a session done keeps
+    the minutes it was planned with)."""
+    out: dict[date, float] = {}
+    for r in rows:
+        if r.status != CANCELLED and r.kind != cp.RACE:
+            out[cp.monday_of(r.day)] = out.get(cp.monday_of(r.day), 0) + planned_minutes(r)
+    return out
+
+
 def read_adaptations(plan: CoachingPlan, rows: list, done: dict[date, float], today: date,
-                     fresh_base: int | None, low: list[date] | None = None) -> bool:
+                     fresh_base: int | None, low: list[date] | None = None, targets: dict | None = None) -> bool:
     """This week's and next week's adaptation read again from the sessions (coaching_plan.adaptation) and kept on
     the plan with their reason; the weeks behind keep what they were given. Week 0 (the week the plan was made, or
     made again) is always as chosen. A restart keeps the base it was first given. `low`: the low mornings of an
     athlete who turned the form option on (three within five days lighten the next week: one reduction, the larger
-    of it and the ressenti's). True when something changed."""
+    of it and the ressenti's). `targets`: the plan's weeks as they stand (coaching_plan.week_targets): with them, a
+    week the last one was run well under its plan starts from what was run (coaching_plan.under_done). True when
+    something changed."""
     facts = [cp.Fact(r.day, r.kind, r.status, r.ressenti) for r in rows if r.status != CANCELLED]
+    planned = planned_by_week(rows) if targets is not None else None
     kept = dict(plan.adaptations or {})
     m0 = cp.monday_of(today)
     for week, closed in ((m0, True), (m0 + timedelta(weeks=1), False)):
         if week < plan.start_monday:
             continue  # a week before week 0 (the plan lost its race: this week stays as it was)
         key = week.isoformat()
-        new = cp.adaptation(facts, week, done, fresh_base, closed) if week > plan.start_monday else None
+        mine, before = (targets or {}).get(week) or {}, (targets or {}).get(week - timedelta(weeks=1)) or {}
+        new = cp.adaptation(facts, week, done, fresh_base, closed, planned=planned, target=mine.get("planned"),
+                            capped_before=bool(before.get("capped"))) if week > plan.start_monday else None
         if low and week > plan.start_monday and cp.form_week(low, week):
             new = cp.with_form(new)
         old = kept.get(key)
@@ -842,7 +901,8 @@ async def sync(db: AsyncSession, plan: CoachingPlan, user: User, now: datetime |
     low = await read_form(db, plan, user, c)  # nothing is read of Santé unless the athlete turned the option on
     if had_form and plan.form_on_at is None:  # the consent is no longer given: the form's marks were just cleared
         rows = await sessions_of(db, plan)
-    read_adaptations(plan, rows, done_by_week(runs, rows), c.today, fresh, low)
+    targets = cp.week_targets(inputs(plan, goal), cp.monday_of(c.today) + timedelta(weeks=1))
+    read_adaptations(plan, rows, done_by_week(runs, rows), c.today, fresh, low, targets)
     # a plan that just lost its race starts again next Monday: until then nothing of this week is rewritten
     since = max(c.today, plan.start_monday)
     inp = inputs(plan, goal, recent_runs(runs, rows, since))
@@ -1096,13 +1156,14 @@ def code_hash(code: str) -> str:
     return hashlib.sha256(("coaching|" + normal_code(code)).encode()).hexdigest()
 
 
-async def new_invite(db: AsyncSession, athlete_id: int, now: datetime) -> str:
-    """A code for a coach, shown once: the earlier ones not used yet stop working."""
+async def new_invite(db: AsyncSession, athlete_id: int, now: datetime, can_edit: bool = True) -> str:
+    """A code for a coach, shown once: the earlier ones not used yet stop working. `can_edit`: what the person who
+    types it may do (change the plan, or only look at it: CoachingLink.can_edit)."""
     await db.execute(delete(CoachingInvite).where(CoachingInvite.athlete_id == athlete_id,
                                                   CoachingInvite.used_at.is_(None)))
     code = "".join(secrets.choice(CODE_ALPHABET) for _ in range(CODE_LENGTH))
     db.add(CoachingInvite(athlete_id=athlete_id, code_hash=code_hash(code), created_at=now,
-                          expires_at=now + timedelta(days=INVITE_DAYS)))
+                          expires_at=now + timedelta(days=INVITE_DAYS), can_edit=can_edit))
     await db.flush()
     return f"{code[:4]}-{code[4:]}"
 
@@ -1126,7 +1187,9 @@ async def accept_invite(db: AsyncSession, coach: User, code: str, now: datetime)
     exists = (await db.execute(select(CoachingLink).where(CoachingLink.athlete_id == athlete.id,
                                                           CoachingLink.coach_id == coach.id))).scalar_one_or_none()
     if exists is None:
-        db.add(CoachingLink(athlete_id=athlete.id, coach_id=coach.id, created_at=now))
+        db.add(CoachingLink(athlete_id=athlete.id, coach_id=coach.id, created_at=now, can_edit=invite.can_edit))
+    else:  # a new code for a person already there: what it gives is what the athlete just chose
+        exists.can_edit = invite.can_edit
     await db.flush()
     return athlete
 
@@ -1134,6 +1197,17 @@ async def accept_invite(db: AsyncSession, coach: User, code: str, now: datetime)
 async def link_of(db: AsyncSession, athlete_id: int, coach_id: int) -> CoachingLink | None:
     return (await db.execute(select(CoachingLink).where(CoachingLink.athlete_id == athlete_id,
                                                         CoachingLink.coach_id == coach_id))).scalar_one_or_none()
+
+
+async def set_can_edit(db: AsyncSession, athlete_id: int, coach_id: int, on: bool) -> CoachingLink:
+    """The athlete's switch for one follower: may change the plan (on), or only look at it (off). At once: the
+    follower's next request reads it."""
+    link = await link_of(db, athlete_id, coach_id)
+    if link is None:
+        raise Invalid("Cette personne ne suit plus ton plan.")
+    link.can_edit = on
+    await db.flush()
+    return link
 
 
 async def unlink(db: AsyncSession, athlete_id: int, coach_id: int) -> None:
@@ -1275,6 +1349,59 @@ def edit(row: CoachingSession, now: datetime, *, kind: str, minutes, origin: str
     row.pinned, row.origin = True, origin
 
 
+BUILT_KINDS = (cp.QUALITY, cp.HILLS, cp.LONG, cp.FOOTING)  # what a built session may be (a « Récup » has no block)
+
+
+def _pick(value, allowed: tuple[int, ...], what: str) -> int:
+    try:
+        n = int(str(value).strip())
+    except (TypeError, ValueError) as e:
+        raise Invalid(what) from e
+    if n not in allowed:
+        raise Invalid(what)
+    return n
+
+
+def read_built(form) -> tuple[str, int, dict]:
+    """« Construire la séance »: (kind, minutes, structure) from the builder's fields — `kind`, `name`, `warm`,
+    `cool`, `pause`, and for each block i from 1 to cp.CUSTOM_BLOCS `reps_i`, `effort_i`, `recup_i`, `level_i` (a
+    block without repetitions is left out). Every value is one the form offers; anything else is refused."""
+    kind = str(form.get("kind") or cp.QUALITY)
+    if kind not in BUILT_KINDS:
+        raise Invalid("Type de séance inconnu.")
+    warm = _pick(form.get("warm", 0), cp.CUSTOM_ENDS, "Échauffement inconnu.")
+    cool = _pick(form.get("cool", 0), cp.CUSTOM_ENDS, "Retour au calme inconnu.")
+    pause = _pick(form.get("pause", 0), cp.CUSTOM_RECUPS, "Récup entre les blocs inconnue.")
+    blocs = []
+    for i in range(1, cp.CUSTOM_BLOCS + 1):
+        raw = str(form.get(f"reps_{i}") or "").strip()
+        if raw in ("", "0"):
+            continue
+        reps = _pick(raw, tuple(range(cp.CUSTOM_REPS[0], cp.CUSTOM_REPS[1] + 1)), "Nombre de répétitions inconnu.")
+        blocs.append(cp.Bloc(reps=reps,
+                             effort=_pick(form.get(f"effort_{i}"), cp.CUSTOM_EFFORTS, "Durée d’effort inconnue."),
+                             recup=_pick(form.get(f"recup_{i}", 0), cp.CUSTOM_RECUPS, "Récup inconnue."),
+                             level=_pick(form.get(f"level_{i}"), cp.CUSTOM_LEVELS, "Intensité inconnue.")))
+    if not blocs:
+        raise Invalid("Ajoute au moins un bloc.")
+    minutes, structure = cp.custom_session(form.get("name"), warm, blocs, pause, cool)
+    if not MINUTES_RANGE[0] <= minutes <= MINUTES_RANGE[1]:
+        raise Invalid(f"Une séance dure de {MINUTES_RANGE[0]} min à {MINUTES_RANGE[1] // 60} h.")
+    return kind, minutes, structure
+
+
+def edit_built(row: CoachingSession, now: datetime, built: tuple[str, int, dict], *, origin: str) -> None:
+    """« Construire la séance » on a session still to do: its kind, duration and blocks become the builder's; pinned
+    (a regeneration never rewrites it, nor does the AI adjustment)."""
+    if row.kind == cp.RACE or cp.is_fixed(row.structure):
+        raise Invalid("Cette séance ne se construit pas ici.")
+    kind, minutes, structure = built
+    if (kind, minutes, structure) != (row.kind, row.minutes, row.structure):
+        row.kind, row.minutes, row.structure = kind, minutes, structure
+        touch(row, now)
+    row.pinned, row.origin = True, origin
+
+
 def movable(row: CoachingSession, today: date) -> bool:
     """What « Déplacer » takes: a session still to do — planned, from today on — or one missed earlier this week
     (the week is the plan's unit: « two sessions this week, on the days that suit me »). Never the race."""
@@ -1339,14 +1466,19 @@ def choose_slot(state: "State", row: CoachingSession) -> None:
 
 
 def add(db: AsyncSession, plan: CoachingPlan, day: date, today: date, now: datetime, *, kind: str, minutes,
-        origin: str) -> CoachingSession:
+        origin: str, built: tuple[str, int, dict] | None = None) -> CoachingSession:
+    """A session added on a day from today on: a kind and a duration, or a built one (`built`: read_built's)."""
     if day < today:
         raise Invalid("Choisis un jour à partir d’aujourd’hui.")
-    if kind not in cp.EDITABLE:
-        raise Invalid("Type de séance inconnu.")
-    minutes = clean_minutes(minutes)
+    if built is not None:
+        kind, minutes, structure = built
+    else:
+        if kind not in cp.EDITABLE:
+            raise Invalid("Type de séance inconnu.")
+        minutes = clean_minutes(minutes)
+        structure = cp.default_structure(kind, minutes)
     row = CoachingSession(plan_id=plan.id, user_id=plan.user_id, day=day, auto_day=None, kind=kind, minutes=minutes,
-                          structure=cp.default_structure(kind, minutes), status=PLANNED, origin=origin, pinned=True,
+                          structure=structure, status=PLANNED, origin=origin, pinned=True,
                           manual=False, seq=0, updated_at=now)
     db.add(row)
     return row

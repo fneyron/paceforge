@@ -56,6 +56,9 @@ class Settings(BaseSettings):
     CYCLING_ENABLED: bool = False
     # Error reporting (Sentry) when set; nothing is loaded or sent while empty (app/sentry.py)
     SENTRY_DSN: str = ""
+    # Error alerts by e-mail (app/error_alerts.py): every new error of the app and the workers, once an hour at most
+    # per kind, to this address; nothing while empty (owner, 2026-12-20: « brancher les alertes d'erreur »)
+    ALERT_EMAIL: str = ""
 
     # Official connectors (app/connectors, docs/official-connectors.md). Each one is active only when it is enabled
     # AND its client id and secret are set: until then its routes answer 404, nothing is scheduled, no page shows it
@@ -130,6 +133,17 @@ class Settings(BaseSettings):
     WHOOP_TOKEN_URL: str = "https://api.prod.whoop.com/oauth/oauth2/token"
     WHOOP_API_BASE_URL: str = "https://api.prod.whoop.com/developer"
     WHOOP_URLS: str = ""
+    # Withings Public API (developer.withings.com, no contract): read-only, the nights of a Withings watch or Sleep
+    # Analyzer (stages, night HR, HRV, respiration) and the scale's weigh-ins (weight, body fat); health data: the
+    # consent to health data first. Withings' notifications carry no signature: the callback URL holds
+    # WITHINGS_WEBHOOK_TOKEN (Withings' own advice), each subscription made per athlete once linked
+    WITHINGS_ENABLED: bool = False
+    WITHINGS_CLIENT_ID: str = ""
+    WITHINGS_CLIENT_SECRET: str = ""
+    WITHINGS_WEBHOOK_TOKEN: str = ""
+    WITHINGS_AUTHORIZE_URL: str = "https://account.withings.com/oauth2_user/authorize2"
+    WITHINGS_API_BASE_URL: str = "https://wbsapi.withings.net"
+    WITHINGS_URLS: str = ""
     # while set (PaceForge account ids, comma-separated), only those accounts see and can start the official
     # connections: a first try in production on the owner's own account. Empty: every account.
     OFFICIAL_CONNECTORS_PILOT_USERS: str = ""
@@ -226,6 +240,10 @@ class Settings(BaseSettings):
     @property
     def whoop_ready(self) -> bool:
         return bool(self.WHOOP_ENABLED and self.WHOOP_CLIENT_ID.strip() and self.WHOOP_CLIENT_SECRET.strip())
+
+    @property
+    def withings_ready(self) -> bool:
+        return bool(self.WITHINGS_ENABLED and self.WITHINGS_CLIENT_ID.strip() and self.WITHINGS_CLIENT_SECRET.strip())
 
     @property
     def google_calendar_ready(self) -> bool:

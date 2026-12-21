@@ -11,10 +11,10 @@ from app.models.user import User
 
 # the direct links first (the watches, then the ring and the strap), the phone's copies last (owner, 16 Dec 2026:
 # « rallier les différents constructeurs »; one source per day, no merging across devices)
-WATCH_PRIORITY = ("COROS", "Garmin", "Oura", "WHOOP", "Apple Santé")
+WATCH_PRIORITY = ("COROS", "Garmin", "Oura", "WHOOP", "Withings", "Apple Santé")
 SOURCE_NOTE = (
     "Une seule mesure par jour : ta source prioritaire, puis les autres si la donnée manque. "
-    "En automatique : COROS, Garmin, Oura, WHOOP, puis Apple Santé. Les données originales sont conservées séparément."
+    "En automatique : COROS, Garmin, Oura, WHOOP, Withings, puis Apple Santé. Les données originales sont conservées séparément."
 )
 
 

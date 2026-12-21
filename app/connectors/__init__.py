@@ -1,17 +1,18 @@
 """Official connectors: the COROS Partner API, the Garmin Connect Developer Program, the Wahoo Cloud API, Polar
-AccessLink v3, the Oura API v2 and the WHOOP API v2 (docs/official-connectors.md).
+AccessLink v3, the Oura API v2, the WHOOP API v2 and the Withings Public API (docs/official-connectors.md).
 
 Off until the provider's credentials arrive. A connector is ACTIVE only when its *_ENABLED flag is on and its client
 id and secret are set (config.Settings.coros_partner_ready, garmin_connect_ready, wahoo_cloud_ready,
-polar_accesslink_ready, oura_ready, whoop_ready); until then its routes answer 404,
+polar_accesslink_ready, oura_ready, whoop_ready, withings_ready); until then its routes answer 404,
 no page shows it, nothing is scheduled and nothing calls the provider. OFFICIAL_CONNECTORS_PILOT_USERS (account ids or e-mails) limits who
 sees and can start them (a first try on the owner's own account); links already made keep receiving their data.
 
 - base: OAuth (state, PKCE where the provider wants it), encrypted tokens and their refresh (rotation safe),
   disconnecting (the provider's deregistration too), the link's status, activities into Activity (one row per outing).
-- coros_partner, garmin_connect, wahoo_cloud, polar_accesslink, oura, whoop: what each provider says and how it maps
-  into PaceForge. Wahoo and Polar bring activities only (no health data: no consent to health data asked for them);
-  Oura and WHOOP bring nights only (health data: the consent first, their data erased when the link goes).
+- coros_partner, garmin_connect, wahoo_cloud, polar_accesslink, oura, whoop, withings: what each provider says and how
+  it maps into PaceForge. Wahoo and Polar bring activities only (no health data: no consent to health data asked for them);
+  Oura and WHOOP bring nights only (health data: the consent first, their data erased when the link goes); Withings
+  brings nights and weigh-ins (health data: the consent first; its data stays when the link goes, as Garmin's).
 - fit: the laps and session of a FIT file (a COROS, Wahoo or Polar workout's detail).
 This module stays light (no database, no HTTP): config, the schedule and the templates read it.
 """
@@ -19,14 +20,15 @@ from celery.schedules import crontab
 
 from app.config import settings
 
-PROVIDERS = ("coros", "garmin", "wahoo", "polar", "oura", "whoop")
+PROVIDERS = ("coros", "garmin", "wahoo", "polar", "oura", "whoop", "withings")
 # the connection's name on screen: Garmin's is its app's full name (its brand guidelines, « Authenticating
 # applications »: « Garmin Connect », never abbreviated); the data stays « Garmin »'s (garmin_connect.SOURCE)
 NAMES = {"coros": "COROS", "garmin": "Garmin Connect", "wahoo": "Wahoo", "polar": "Polar", "oura": "Oura",
-         "whoop": "WHOOP"}
+         "whoop": "WHOOP", "withings": "Withings"}
 # the ones that bring health data (nights, HRV, daily data): the consent to health data before connecting, and
-# withdrawing it lets them go; Wahoo and Polar bring activities only, as Strava; Oura and WHOOP bring nights only
-HEALTH_PROVIDERS = ("coros", "garmin", "oura", "whoop")
+# withdrawing it lets them go; Wahoo and Polar bring activities only, as Strava; Oura and WHOOP bring nights only;
+# Withings nights and weigh-ins
+HEALTH_PROVIDERS = ("coros", "garmin", "oura", "whoop", "withings")
 # the ones whose data goes with the link (their terms: services/wearable_data; COROS has its own, services/coros_data)
 ERASED_WITH_LINK = ("oura", "whoop")
 
@@ -45,6 +47,8 @@ def ready(provider: str) -> bool:
         return settings.oura_ready
     if provider == "whoop":
         return settings.whoop_ready
+    if provider == "withings":
+        return settings.withings_ready
     return False
 
 
@@ -97,5 +101,5 @@ def beat_schedule() -> dict:
     if not active_providers():
         return {}
     # one hourly round, off the other rounds' minutes (the poll's :07, :17… :57, COROS :12, purge :37, Garmin :42):
-    # the COROS, Wahoo, Polar, Oura and WHOOP pulls that are due and the tokens to refresh before they lapse
+    # the COROS, Wahoo, Polar, Oura, WHOOP and Withings pulls that are due and the tokens to refresh before they lapse
     return {"official-connectors": {"task": "paceforge.official_round", "schedule": crontab(minute=22)}}

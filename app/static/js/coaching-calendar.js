@@ -1,6 +1,6 @@
 /* Coaching › the calendar (partials/coaching_main.html; docs/coaching.md › « Les écrans »).
    - « Semaine | Mois »: the choice is remembered on this device (localStorage, read before the page is drawn by
-     coaching.html; without it the month, on every screen) and applied at once —
+     coaching.html; without it the month on a wide screen, the week on a phone) and applied at once —
      both views are in the page. The links are the addresses without JavaScript.
    - The keyboard in the grid: one day in the tab order; the arrow keys move between the days (a row is a week in
      the month), Home / End go to the first and last day, Enter opens the day (the days are links).
@@ -16,7 +16,7 @@
   var root = document.querySelector('.pf-coach');
   if (!root || root.dataset.calendar) return;
   root.dataset.calendar = '1';
-  var KEY = 'pf-coach-vue-2', HOLD = 250, SLOP = 8, MOUSE = 5, SWIPE = 56;
+  var KEY = 'pf-coach-vue-3', HOLD = 250, SLOP = 8, MOUSE = 5, SWIPE = 56;
 
   // ── « Semaine | Mois » ──
   function page() { return document.querySelector('.pf-cal-page'); }
@@ -218,12 +218,32 @@
     });
     return best;
   }
+  // a shown bubble stays inside the screen, whatever the plan's length and the screen's width (owner, iPhone,
+  // 20 Dec 2026: the page slid sideways)
+  function fit(bar) {
+    var tip = bar && bar.querySelector('.pf-cal-tip');
+    if (!tip) return;
+    tip.style.removeProperty('--pf-tip-shift');
+    var r = tip.getBoundingClientRect();
+    if (!r.width) return;
+    var lo = 8, hi = document.documentElement.clientWidth - 8;
+    var dx = r.left < lo ? lo - r.left : (r.right > hi ? hi - r.right : 0);
+    if (dx) tip.style.setProperty('--pf-tip-shift', Math.round(dx) + 'px');
+  }
   function show(bar) {
     if (held && held.bar === bar) return;
     if (held && held.bar) held.bar.classList.remove('is-touched');
     held.bar = bar;
-    if (bar) bar.classList.add('is-touched');
+    if (bar) { bar.classList.add('is-touched'); fit(bar); }
   }
+  root.addEventListener('mouseover', function (event) {
+    var bar = event.target.closest && event.target.closest('.pf-cal-bar');
+    if (bar) fit(bar);
+  });
+  root.addEventListener('focusin', function (event) {
+    var bar = event.target.closest && event.target.closest('.pf-cal-bar');
+    if (bar) fit(bar);
+  });
   root.addEventListener('pointerdown', function (event) {
     if (event.pointerType === 'mouse' || !event.isPrimary) return;
     var strip = event.target.closest && event.target.closest('.pf-cal-strip');
@@ -243,6 +263,42 @@
   }
   root.addEventListener('pointerup', end);
   root.addEventListener('pointercancel', end);
+  // ── « Construire la séance » ──
+  // A block opened starts at one repetition (left at « — » it is not part of the session); the duration is summed as
+  // the server sums it (services/coaching_plan.custom_session), to the minute above.
+  function num(form, name) { var f = form.elements[name]; return f ? parseInt(f.value, 10) || 0 : 0; }
+  function total(form) {
+    var s = 60 * (num(form, 'warm') + num(form, 'cool')), blocs = 0;
+    for (var i = 1; i <= 4; i++) {
+      var reps = num(form, 'reps_' + i);
+      if (!reps) continue;
+      blocs += 1;
+      s += reps * num(form, 'effort_' + i) + (reps - 1) * num(form, 'recup_' + i);
+    }
+    if (blocs > 1) s += (blocs - 1) * num(form, 'pause');
+    var out = form.querySelector('.pf-build-total');
+    if (!out) return;
+    var m = Math.ceil(s / 60);
+    out.textContent = blocs ? 'Durée totale : ' + (m >= 60 ? Math.floor(m / 60) + 'h' + String(m % 60).padStart(2, '0') : m + ' min') : 'Ajoute au moins un bloc.';
+  }
+  root.addEventListener('toggle', function (event) {
+    var more = event.target;
+    if (!more.classList || !more.classList.contains('pf-build-more') || !more.open) return;
+    var reps = more.querySelector('select[name^="reps_"]');
+    if (reps && reps.value === '0') reps.value = '1';
+    total(more.closest('form'));
+  }, true);
+  root.addEventListener('change', function (event) {
+    var form = event.target.closest && event.target.closest('.pf-build');
+    if (form) total(form);
+  });
+  root.addEventListener('toggle', function (event) {
+    var fold = event.target;
+    if (fold.open && fold.querySelector) fold.querySelectorAll('.pf-build').forEach(total);
+  }, true);
+  document.querySelectorAll('.pf-build').forEach(total);
+  document.body.addEventListener('htmx:afterSwap', function () { document.querySelectorAll('.pf-build').forEach(total); });
+
   // the tap's own click (on whatever bar or gap was under the finger) is the one already followed
   root.addEventListener('click', function (event) {
     if (event.isTrusted && Date.now() < quietUntil && event.target.closest && event.target.closest('.pf-cal-strip')) {

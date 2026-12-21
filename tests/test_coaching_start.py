@@ -421,7 +421,7 @@ async def test_the_pages_never_say_coach(client, people, db_session, clock):
     await db_session.flush()
     page = (await client.get("/coaching?outil=options")).text
     assert "Partager mon plan" in page and "Suivre un plan" in page
-    assert "La personne à qui tu donnes le code voit ton plan et peut l’ajuster" in page
+    assert "La personne à qui tu donnes le code voit ton plan. Tu choisis si elle peut aussi le modifier" in page
     assert "<b>Florent</b> suit ton plan" in page
     # one person follows the plan: a comment and a change are signed with that first name
     assert '<p class="pf-coach-said"><b>Florent</b> Bien joué</p>' in page
@@ -437,7 +437,7 @@ async def test_the_pages_never_say_coach(client, people, db_session, clock):
     # the follower's side: « Suivre un plan » (the code), the athlete by her first name in the row of plans
     _as(client, follower)
     listing = (await client.get("/coaching/athletes")).text
-    assert '<h1 class="pf-h1">Suivre un plan</h1>' in listing and "Plans suivis" not in listing
+    assert '<h1 class="pf-h1 pf-h1-sub">Suivre un plan</h1>' in listing and "Plans suivis" not in listing
     r = await client.post(f"/coaching/athletes/{athlete.id}/sessions/{today.id}/edit",
                           data={"kind": "footing", "minutes": "40"}, headers=HTMX)
     assert r.status_code == 200 and "Modifiée par toi" in r.text

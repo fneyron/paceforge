@@ -89,8 +89,10 @@ const bundle=fs.readFileSync(process.env.NATIVE_PREVIEW_BUNDLE||'/tmp/paceforge-
   assert.equal(await notice.count(),1);await notice.click();
   await partial.waitForFunction(()=>window.connectionNonce);
   await partial.evaluate(()=>reply({type:'connections',name:'Athlete',providers:{coros:'attention',garmin:'disconnected',strava:'disconnected'}}));
-  assert.match(await partial.getByRole('alert').innerText(),/COROS indisponible/,'failure detail must remain available');
-  await partial.getByRole('button',{name:/Apple Santé.*Gérer/}).click();
+  // Réglages is the site's page (owner, 2026-12-20: one look, no list of the app's own); the notice stays over it
+  await partial.waitForFunction(()=>new URL(actual).pathname==='/settings');
+  assert.equal(await partial.getByRole('button',{name:/COROS indisponible/}).count(),1,'failure detail must remain available');
+  await partial.evaluate(()=>followLink('https://paceforge.fr/mobile/devices'));
   assert.match(await partial.locator('body').innerText(),/Lecture du sommeil interrompue/,'phone receipt must retain the separate cause');
   await partial.getByRole('tab',{name:'Santé',exact:true}).click();
   await partial.waitForFunction(()=>actual.includes('/sante'));
@@ -182,6 +184,9 @@ const bundle=fs.readFileSync(process.env.NATIVE_PREVIEW_BUNDLE||'/tmp/paceforge-
   await soft.waitForFunction(()=>new URL(actual).pathname==='/activities');
   await soft.getByRole('button',{name:'Réglages et connexions',exact:true}).click();
   await soft.waitForFunction(()=>window.connectionNonce);
+  // while the account is checked, a loader: never the app's own list, then the site's page over it (owner, 2026-12-20)
+  assert.equal(await soft.getByRole('heading',{name:'Réglages',exact:true}).count(),0,'no native list before Réglages\' page');
+  assert.equal(await soft.getByLabel('Chargement des réglages',{exact:true}).count(),1,'a loader while the account is checked');
   await soft.evaluate(()=>reply({type:'connections',name:'Athlete',providers:{coros:'connected',garmin:'disconnected',strava:'disconnected'}}));
   // the account check ran inline, in the original WK frame (no navigation); then Réglages is the site's own page
   await soft.waitForFunction(()=>new URL(actual).pathname==='/settings');
@@ -200,7 +205,7 @@ const bundle=fs.readFileSync(process.env.NATIVE_PREVIEW_BUNDLE||'/tmp/paceforge-
   await interruptedSoft.waitForFunction(()=>new URL(actual).pathname==='/mobile/connections');
   await interruptedSoft.evaluate(()=>obsoleteSoft());
   await interruptedSoft.waitForTimeout(80);
-  assert.equal(await interruptedSoft.getByRole('heading',{name:'Réglages',exact:true}).count(),1,'an obsolete reading navigation must not reopen Activities over Settings');
+  assert.equal(await interruptedSoft.getByLabel('Chargement des réglages',{exact:true}).count(),1,'an obsolete reading navigation must not reopen Activities over Settings');
   assert.equal(await interruptedSoft.evaluate(()=>new URL(actual).pathname),'/mobile/connections','leaving a delayed reading tab must cancel its document change');
   await interruptedSoft.evaluate(()=>webMessage({type:'tab-navigation',nonce:obsoleteSoftTask.nonce,url:obsoleteSoftTask.target,page_url:obsoleteSoftTask.target,status:'ready'}));
   await interruptedSoft.evaluate(()=>reply({type:'connections',name:'Athlete',providers:{coros:'connected',garmin:'disconnected',strava:'disconnected'}}));
@@ -364,7 +369,8 @@ const bundle=fs.readFileSync(process.env.NATIVE_PREVIEW_BUNDLE||'/tmp/paceforge-
   await changedAccount.getByRole('button',{name:'Réglages et connexions',exact:true}).click();
   await changedAccount.waitForFunction(()=>window.connectionNonce);
   await changedAccount.evaluate(()=>{window.accountId=2;return reply({type:'connections',user_id:2,name:'Second athlete',providers:{coros:'disconnected',garmin:'disconnected',strava:'disconnected'}});});
-  await changedAccount.waitForFunction(()=>new URL(actual).pathname==='/sante');
+  // the old account's page is replaced: Réglages, the site's page, of the account now signed in
+  await changedAccount.waitForFunction(()=>new URL(actual).pathname==='/settings');
   await changedAccount.getByRole('tab',{name:'Activités',exact:true}).click();
   await changedAccount.waitForFunction(()=>new URL(actual).pathname==='/activities');
   assert.equal(await changedAccount.evaluate(()=>collects),0,'account status check must not collect health');
@@ -390,8 +396,11 @@ const bundle=fs.readFileSync(process.env.NATIVE_PREVIEW_BUNDLE||'/tmp/paceforge-
   await screens.getByText('Synchronisation lancée.',{exact:true}).waitFor();
   await screens.getByRole('button',{name:'‹ Réglages',exact:true}).click();
   await screens.waitForFunction(()=>window.connectionNonce&&scripts.at(-1).includes('connections-unavailable')&&!scripts.at(-1).includes('action='));
+  // the check ran inline over /settings, already the document: the reply's own load of /settings is waited for,
+  // else the link below could reach the app before the reply (no state yet, another check instead of the sheet)
+  const beforeReply=await screens.evaluate(()=>navigations.length);
   await screens.evaluate(p=>reply({type:'connections',name:'Athlete',providers:p}),linked);
-  await screens.waitForFunction(()=>new URL(actual).pathname==='/settings');
+  await screens.waitForFunction(n=>navigations.length>n&&new URL(actual).pathname==='/settings',beforeReply);
   // a row's « Connecter » of a connection not linked: its screen and its sign-in sheet at once
   await screens.evaluate(()=>followLink('https://paceforge.fr/auth/strava'));
   await screens.getByRole('heading',{name:'Strava',exact:true}).waitFor();

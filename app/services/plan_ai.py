@@ -440,6 +440,20 @@ def from_garmin(row: CoachingSession, garmin: Garmin) -> bool:
     return (row.activity_id is not None and row.activity_id in garmin.ids) or (isinstance(run, int) and run in garmin.ids)
 
 
+def _fixed_by_excluded(state: co.State, fixed, garmin: Garmin) -> bool:
+    """The plan's fixed session is the one the habit set after a Garmin run left out: the session the run was read
+    on keeps it under answer.recur (coaching_runs._hard)."""
+    for row in state.rows:
+        answer = (row.structure or {}).get("answer") if isinstance(row.structure, dict) else None
+        if not isinstance(answer, dict):
+            continue
+        recur = answer.get("recur")
+        if isinstance(recur, dict) and answer.get("run") in garmin.ids \
+                and recur.get("day") == fixed.day and recur.get("minutes") == fixed.minutes:
+            return True
+    return False
+
+
 def blank(row: CoachingSession, garmin: Garmin) -> bool:
     """A session whose content may be the Garmin run's own (a run outside the plan made a session, or read « une
     séance dure » and written over the planned one: its type and minutes are the run's): said without them."""
@@ -665,6 +679,8 @@ async def dossier(db: AsyncSession, state: co.State, user: User) -> tuple[rules.
                 "dplus_m": int(round(goal.climb_rate * (goal.race_minutes or 0) / 60)) if goal.climb_rate else None,
                 "expected_minutes": int(round(goal.race_minutes or 0)) or None, "time_is": goal.time_kind or None}
     fixed = co.fixed_of(plan)
+    if fixed is not None and _fixed_by_excluded(state, fixed, g):
+        fixed = None  # set by the habit after a Garmin run left out (coaching_runs._hard): what it is is that run's
     out = {
         "dossier_id": uuid.uuid4().hex,
         "today": today.isoformat(), "weekday_today": today.weekday(),

@@ -230,7 +230,7 @@ def _chart(weeks: list[dict], key: str, title: str, n_avg: int, sport: str | Non
         weeks_ago = (this_monday - m).days // 7
         href = f"#week-{m.isoformat()}" if weeks_ago < 6 else (
             f"/activities?page={weeks_ago // 6 + 1}" + (f"&sport={sport}" if sport else "") + f"#week-{m.isoformat()}")
-        h.append({"href": href, "label": "Voir la semaine ›"} if w["count"] else None)
+        h.append({"href": href, "label": "Voir la semaine"} if w["count"] else None)
     c = {"key": f"semaines-{key}", "n": n, "W": viz.W, "H": 156, "X1": X1, "cols": cols, "base": 132,
          "avg": y(avg) if avg else None, "cur": bool(cols[-1].get("h")),
          "xt": [{"x": xs[i], "label": f"{w['monday'].day} {MOIS[w['monday'].month - 1]}"}
@@ -312,7 +312,7 @@ def footing(sessions: list[st.Session], today: date, peak: float | None) -> dict
         m = centre(s.day)
         points.append({"day": s.day, "value": value[s.id], "hot": st.is_hot(s),
                        "label": f"d'habitude {num(m - st.EASY_BPM)}–{num(m + st.EASY_BPM)}" if m is not None else "",
-                       "href": {"href": f"/activity/{s.id}", "label": "Ouvrir la sortie ›"}})
+                       "href": {"href": f"/activity/{s.id}", "label": "Ouvrir la sortie"}})
     # drawn smoothed over 7 days (a median of whole bpm moves in steps the eye reads as noise); the headline keeps
     # the normal itself
     drawn = []

@@ -464,16 +464,13 @@ page. Les déclarations santé des stores doivent correspondre aux catégories r
 ## Envoi Android sur Google Play
 
 Le workflow `Publish Android to Google Play` (`.github/workflows/android-play.yml`),
-lancé à la main depuis `main`, compile l'Android App Bundle signé avec la clé
-d'importation et le garde 30 jours en artefact (`paceforge-android-<versionCode>`).
-Le `versionCode` vaut 1000 + le numéro d'exécution du workflow : il augmente à
-chaque envoi, comme Play l'exige. La signature passe par le plugin
-`plugins/with-release-signing` : Gradle lit la clé dans l'environnement au moment
-de la compilation, le projet généré ne contient ni clé ni mot de passe ; sans
-elle, la compilation Release garde la clé de test (APK de `Mobile companion checks`).
+lancé à la main depuis `main`, compile l'Android App Bundle avec EAS sur le runner
+(`eas build --local`, profil `production`) et le garde 30 jours en artefact. La clé
+d'importation est gardée par EAS sous le compte Expo du propriétaire (`EXPO_TOKEN`,
+déjà utilisé pour l'iPhone) : au premier lancement, EAS la génère lui-même, sans
+qu'aucune clé ni mot de passe passe par le dépôt ou par une personne. Le
+`versionCode` est attribué et incrémenté par EAS (`appVersionSource: remote`).
 
-Secrets GitHub Actions : `PF_ANDROID_UPLOAD_KEYSTORE_BASE64` (keystore en base64),
-`PF_ANDROID_KEYSTORE_PASSWORD`, `PF_ANDROID_KEY_ALIAS`, `PF_ANDROID_KEY_PASSWORD`.
 Activer la signature d'applications par Google Play : Google garde la clé de
 signature de l'app, et une clé d'importation perdue se réinitialise depuis Play
 Console. Google exige que le tout premier bundle soit importé à la main dans Play
@@ -484,10 +481,8 @@ piste choisie, en `draft` tant que l'application n'a jamais été publiée.
 Dans Play Console : déclaration Health Connect (types lus : poids, masse grasse,
 pas, fréquence cardiaque, fréquence respiratoire, lecture en arrière-plan),
 sécurité des données alignée sur l'App Store, politique de confidentialité
-`https://paceforge.fr/mobile/privacy`. Un compte développeur personnel créé
-depuis novembre 2023 doit d'abord faire tester l'app en test fermé par 12
-testeurs pendant 14 jours ; un compte d'organisation (numéro D-U-N-S) en est
-dispensé.
+`https://paceforge.fr/mobile/privacy`. Le compte développeur est un compte
+d'organisation (Hello Stay), dispensé du test fermé de 14 jours.
 
 ## Envoi iPhone sur TestFlight
 

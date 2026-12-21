@@ -42,7 +42,7 @@ async def test_page_with_and_without_tests(client, db_session, test_user):
     assert (await client.get('/coaching/tests')).status_code == 303
     login(client, test_user)
     page = (await client.get('/coaching/tests')).text
-    assert 'Mes tests' in page and 'Faire un test ›' in page and 'Faire les tests ›' in page
+    assert 'Mes tests' in page and 'Faire un test' in page and 'Faire les tests' in page
     for day, rows in ((date(2026, 10, 1), RUN), (date(2026, 12, 1), FASTER)):
         db_session.add(LactateTest(user_id=test_user.id, tested_on=day, mode='pace', device='Lactate Pro 2',
                                    protocol='Tapis 1 %, 4 min', notes='', stages=stages(rows)))
@@ -51,9 +51,9 @@ async def test_page_with_and_without_tests(client, db_session, test_user):
     await db_session.flush()
     page = (await client.get('/coaching/tests')).text
     assert '<dt>S1</dt>' in page and 'depuis le 01/10/2026' in page and page.count('href="/sante/lactate/') == 3
-    assert 'À travailler' in page and 'Voir les résultats ›' in page
+    assert 'À travailler' in page and 'Voir les résultats' in page
     lac_page = (await client.get('/sante/lactate')).text
-    assert 'href="/coaching/tests">‹ Mes tests' in lac_page
+    assert 'href="/coaching/tests">' in lac_page and 'Mes tests</a>' in lac_page
 
 
 async def test_a_page_of_coaching_gone_where_coaching_is_off(client, test_user, monkeypatch):

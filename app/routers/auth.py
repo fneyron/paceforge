@@ -84,9 +84,10 @@ def agenda_accounts_active() -> list[str]:
 templates.env.globals["agenda_accounts_active"] = agenda_accounts_active
 HOME = "/sante"  # Santé is the main dashboard
 # Where a sign-in may lead instead of Santé: a connection page asked for before the login, or the race plans (the
-# method page's « Créer mon plan », carried through sign-up and the email check in the session). Nothing else.
+# method page's « Créer mon plan », carried through sign-up and the email check in the session) or an event's
+# invitation (« evenement »: its link waits in a cookie, routers/events). Nothing else.
 AFTER_LOGIN = {"coros": "/connections/coros", "garmin": "/connections/garmin", "strava": "/connections/strava",
-               "simulator": "/simulator"}
+               "simulator": "/simulator", "evenement": "/coaching/evenements/invitation"}
 _AFTER_LOGIN_KEY = "after_login"
 
 
@@ -346,6 +347,11 @@ async def _sign_out(request: Request, db: AsyncSession) -> None:
     worker, at the price of signing out the account's other sessions too."""
     sid, iat, user_id = request.session.get("sid"), request.session.get("iat"), request.session.get("user_id")
     request.session.clear()
+    # the phone signing out no longer takes this account's push notifications (services/push_ressenti)
+    if push := request.cookies.get("pf_push"):
+        from app.services import push_ressenti
+
+        await push_ressenti.forget(db, push)
     if sid and not await sessions.revoke(sid, iat) and user_id:
         await db.execute(update(User).where(User.id == user_id).values(session_version=User.session_version + 1))
 

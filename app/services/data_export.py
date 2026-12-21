@@ -47,6 +47,7 @@ from app.models.official_connection import OfficialConnection, WatchWorkout
 from app.models.plan_ai import PlanAdjustment
 from app.models.route import Route, RouteCheckpoint
 from app.models.user import User
+from app.services import events
 from app.services.health import FEEL  # the former feel's answers (no longer written since 2026-10-31): their own file
 
 # rows per batch: a batch is what the export holds in memory (an activity with its streams is ~0.3 MB, a plan with
@@ -84,6 +85,8 @@ coaching.json           ton plan de coaching : objectif (une course ajoutée san
                         visé), jours, volume, ce que le ressenti a changé, les personnes qui
                         suivent ton plan et celles dont tu suis le plan (prénoms et dates), ton agenda (l’hôte de chaque adresse, jamais
                         l’adresse, et tes heures occupées : début et fin)
+evenements.json         les événements dont tu fais partie (sorties de groupe, stages, courses) : leurs infos, ton rôle
+                        et ta réponse (jamais les autres participants)
 coaching_seances.json   tes séances de coaching : jour, type, durée, statut, ressenti, note, commentaire de qui suit ton plan
 coaching_ajustements_ia.json  les ajustements de ton plan par une IA, si tu l’as activé : la séance avant et après,
                         la raison, ce qui l’a déclenché, la date, et si tu l’as annulé
@@ -248,11 +251,12 @@ async def coaching(db: AsyncSession, user: User) -> dict[str, Any]:
         "heures_occupees": [{"debut": _plain(a), "fin": _plain(b), "absence": bool(w)} for a, b, w in busy],
         "plan": {field: _plain(getattr(plan, field)) for field in COACHING_PLAN_FIELDS} if plan else None,
         # « voit_sante_depuis »: since when the athlete shows that person their heart rate and recovery (None: never,
-        # or turned off since); the athlete's choice, in the athlete's export
-        "coachs": [{"prenom": name, "depuis": _plain(link.created_at), "voit_sante_depuis": _plain(link.health_shared_at)}
+        # or turned off since); « peut_modifier »: that person may change the plan (False: they only look at it)
+        "coachs": [{"prenom": name, "depuis": _plain(link.created_at), "voit_sante_depuis": _plain(link.health_shared_at),
+                    "peut_modifier": bool(link.can_edit)}
                    for link, name in links if link.athlete_id == user.id],
-        "athletes_suivis": [{"prenom": name, "depuis": _plain(link.created_at)} for link, name in links
-                            if link.coach_id == user.id],
+        "athletes_suivis": [{"prenom": name, "depuis": _plain(link.created_at), "peut_modifier": bool(link.can_edit)}
+                            for link, name in links if link.coach_id == user.id],
         "codes": [{"cree_le": _plain(i.created_at), "expire_le": _plain(i.expires_at), "utilise_le": _plain(i.used_at)}
                   for i in invites],
     }
@@ -315,7 +319,7 @@ async def export_zip(db: AsyncSession, user: User) -> AsyncIterator[bytes]:
     await db.refresh(user)  # every column loaded now (one written earlier in the request may be expired)
     uid = user.id
     head = {"compte.json": account(user), "connexions.json": await connections(db, user),
-            "coaching.json": await coaching(db, user)}
+            "coaching.json": await coaching(db, user), "evenements.json": await events.export(db, user.id)}
     # only the legacy tables the account has rows in: a database migrated by alembic still has all of them
     legacy = [table for table in await legacy_tables.present(db) if await legacy_tables.holds(db, table, uid)]
     from app.services import garmin_data

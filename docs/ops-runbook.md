@@ -60,7 +60,7 @@ Sur le serveur Coolify, remplacer `docker compose -f docker-compose.prod.yml` pa
 Le volume est sur le même disque que la base : il protège d’une erreur, pas de la perte du serveur. Avec
 `BACKUP_S3_URL` (par exemple `s3://mon-bucket/paceforge`), `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` et,
 pour un stockage compatible S3 (OVH, Scaleway, Hetzner…), `AWS_ENDPOINT_URL` et `AWS_DEFAULT_REGION`, chaque
-sauvegarde quotidienne est copiée dans le bucket après sa vérification. La rotation dans le bucket est celle
+sauvegarde quotidienne est copiée dans le bucket après sa vérification. Au démarrage du conteneur, la dernière sauvegarde est aussi copiée si elle n’y est pas encore (bucket tout juste configuré, copie de la veille en échec) ; un fichier `.offsite` à côté du dump marque une copie réussie. La rotation dans le bucket est celle
 de ses règles de cycle de vie (en garder 30 jours, par exemple). Dans Coolify, *Settings → S3 Storages* sert
 aux sauvegardes des bases que Coolify gère lui-même ; celle de PaceForge étant un service du compose, ce
 sont ces variables, dans l’environnement de l’application, qui font la copie. Une copie en échec se voit
@@ -98,6 +98,10 @@ drill*) ; à la main, contre un PostgreSQL local dont le schéma a été constru
 
 ## Alertes
 
+- **E-mail** (le premier filet, sans service tiers) : `ALERT_EMAIL` dans Coolify (en production :
+  contact@paceforge.fr, depuis le 20 déc. 2026). Chaque erreur de l’app et des workers (niveau ERROR) part par le
+  SMTP de l’app, une fois par heure au plus par type d’erreur, 24 par jour au plus et par processus ; le mail
+  compte celles retenues entre deux. Secrets et adresses e-mail masqués (`app/error_alerts.py`).
 - **Sentry** (les erreurs de l’app et des workers) : créer un projet, copier son DSN dans la variable
   `SENTRY_DSN` de Coolify, redéployer. Sans DSN rien n’est chargé. Pas de traces de performance ni de données
   personnelles : ni corps de requête, ni variables locales, ni chaîne de requête, ni cookies

@@ -1,17 +1,25 @@
 import logging
 
-from celery import Celery
+from celery import Celery, signals
 from celery.schedules import crontab
 from kombu import Exchange, Queue
 
 from app.config import settings
 from app.connectors import beat_schedule as official_beat_schedule
 from app.features import coaching_beat_schedule
+from app.error_alerts import install as install_error_alerts
 from app.sentry import init_sentry
 
 logging.getLogger("httpx").setLevel(logging.WARNING)  # request URLs can carry tokens
 
 init_sentry()  # once per process; nothing while SENTRY_DSN is empty
+install_error_alerts()  # every new error mailed to ALERT_EMAIL, once an hour per kind; nothing while empty
+
+
+@signals.after_setup_logger.connect
+def _alerts_after_celery_logging(**_kwargs) -> None:
+    install_error_alerts()  # a worker resets the root logger's handlers when it starts: the alerts go back on
+
 
 celery_app = Celery(
     "paceforge",
@@ -106,6 +114,8 @@ celery_app.conf.beat_schedule.update(official_beat_schedule())
 
 # Coaching (beta, docs/coaching.md): its daily round, scheduled unless COACHING_BETA_USERS switches Coaching off
 celery_app.conf.include = [*celery_app.conf.include, "app.tasks.coaching"]
+# « C'était comment ? » by push after a run (services/push_ressenti): subscribes to new activities on import
+celery_app.conf.include = [*celery_app.conf.include, "app.tasks.push"]
 celery_app.conf.beat_schedule.update(coaching_beat_schedule())
 
 # Coaching › the plan adjusted by an AI (services/plan_ai): one athlete's call, queued after a debounce by the plan's

@@ -22,9 +22,12 @@
 {#- one sentence under the rings (owner, 2026-12-18): the state's word, then what it read (sante.verdict) -#}
 {% if p.verdict and p.verdict.tone != "ok" %}<p class="pf-verdict is-{{ p.verdict.tone }}"><b>{{ p.verdict.word }}.</b>{% if p.verdict.text %} {{ p.verdict.text }}{% endif %}</p>{% endif %}
 {% if not p.state %}<p class="pf-state-line">{{ p.line }}</p>{% endif %}
+{#- today's planned session, one tap to Coaching at that day (owner, 2026-12-20); the athlete's own page only -#}
+{% set t = today_session if today_session is defined and not follower else none %}
+{% if t %}<a class="pf-today-line{{ ' is-done' if t.done }}" href="{{ t.href }}" data-today-line><span>{{ t.text }}</span>{% if t.done %}<span class="pf-today-check" aria-label="faite">✓</span>{% endif %}<span aria-hidden="true">›</span></a>{% endif %}
 {% set has_sleep_detail = s and s.state not in ("never", "old") %}
 
-{% if p.connect and not follower %}<p class="pf-state-links"><a class="pf-native-only" data-phone-connect href="paceforge://devices"><span>Connecter <span data-phone-health>Apple Santé</span> ›</span></a><span class="pf-browser-only"><a href="/settings#coros">Connecter COROS ›</a>{% if garmin_offered is defined and garmin_offered(user) %} <a href="/settings#official-garmin">Connecter Garmin Connect ›</a>{% endif %}</span></p>{% endif %}
+{% if p.connect and not follower %}<p class="pf-state-links"><a class="pf-native-only" data-phone-connect href="paceforge://devices"><span>Connecter <span data-phone-health>Apple Santé</span> ›</span></a><span class="pf-browser-only"><a href="/settings#coros">Connecter COROS</a>{% if garmin_offered is defined and garmin_offered(user) %} <a href="/settings#official-garmin">Connecter Garmin Connect</a>{% endif %}</span></p>{% endif %}
 
 <div class="pf-health-panels">
 {#- 30 jours (owner, 2026-12-18: « un truc révolutionnaire… qui fusionne toutes les données, surtout visuel »): sleep,
@@ -149,7 +152,17 @@
                 {{ viz.viz_legend([("is-dot", "sortie facile")] + ([("is-hot", "journée chaude")] if e.dots|selectattr("hot")|list else []) + ([("is-trend", "ta FC habituelle (4 semaines)")] if e.trend_line else [])) }}
             </section>
     {% endif %}
-        {% if not follower %}<p class="pf-state-links"><a href="/activities">Mes activités ›</a></p>{% endif %}
+    {#- Forme de coureur (owner, 2026-12-20): the critical speed of the 16 weeks before each week, and the times it
+        gives (services/runner_form); the athlete's own page only -#}
+    {% set rf = runner if runner is defined and not follower else none %}{% if rf %}
+            <section id="forme-coureur" class="pf-card pf-runner" aria-labelledby="h-forme-coureur">
+                <div class="pf-measurement-head"><h3 id="h-forme-coureur" class="pf-card-h">Forme de coureur</h3><span class="pf-head-end">{{ viz.help('forme-coureur', 'Ta vitesse critique : l’allure la plus rapide que ton corps tient sans s’épuiser à vue d’œil. Elle est tirée de tes meilleurs efforts de 400 m à 5 km des 16 semaines précédentes, sur au moins 24 sorties (Smyth & Muniz-Pumares 2020) ; un point par semaine. Temps possibles : le 5 km sur ta propre droite distance-temps (Jones & Vanhatalo 2017), le 10 km et le semi par la loi de Riegel (1981), le marathon par la part de la vitesse critique tenue sur marathon selon le temps (Smyth & Muniz-Pumares 2020, erreur moyenne 8 %). Sur un parcours plat, frais, à allure régulière : un repère, pas une promesse.', 'de la forme de coureur') }}</span></div>
+                <p class="pf-runner-head"><b>{{ rf.pace }}</b><span>/km</span><small class="is-{{ rf.tone }}">{{ rf.change_text }}</small></p>
+                {{ ch.ec("pace", rf.chart, "Vitesse critique, une valeur par semaine sur 16 semaines", 150) }}
+                <ul class="pf-runner-times">{% for x in rf.times %}<li><small>{{ x.label }}</small><b>{{ x.time }}</b></li>{% endfor %}</ul>
+            </section>
+    {% endif %}
+        {% if not follower %}<p class="pf-state-links"><a href="/activities">Mes activités</a></p>{% endif %}
     </div>
 </section>
 
@@ -176,7 +189,7 @@
     themselves live in Coaching › Mes tests (owner, 19 Dec 2026), the heading leads there -#}
 {% if lactate_card is defined and lactate_card and lactate_card.levels and lactate_card.levels.lt1 and not follower %}{% set lt = lactate_card.levels %}
 <section id="seuils" class="pf-health-panel" aria-labelledby="h-seuils">
-    <header class="pf-health-panel-heading"><h2 id="h-seuils" class="pf-health-panel-title"><a href="/coaching/tests">Seuils lactate ›</a></h2></header>
+    <header class="pf-health-panel-heading"><h2 id="h-seuils" class="pf-health-panel-title"><a href="/coaching/tests">Seuils lactate</a></h2></header>
     <div class="pf-panel-body">
         {% if lt and lt.lt1 %}{% set ch = lactate_card.chart %}
         <div class="pf-lactate-mini">

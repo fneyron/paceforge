@@ -294,7 +294,7 @@ def taper(sessions: list[st.Session], route, rd: date, today: date, now: datetim
             spoken += f", cible {hm_long(round(t[0] / 5) * 5)} à {hm_long(round(t[1] / 5) * 5)}"
             spoken += f", dont {taper_word}" if share[m][1] < 7 else ""
         a.append(spoken + ("" if not big else f", une sortie de {hm_long(big.minutes)}"))
-        h.append({"href": activities_href(m, this_monday), "label": "Voir dans Activités ›"} if ss else None)
+        h.append({"href": activities_href(m, this_monday), "label": "Voir dans Activités"} if ss else None)
     sel = next((i for i, m in enumerate(mondays) if m == this_monday), n - 1 if this_monday > mondays[-1] else 0)
     ev = viz.events(mondays, xs, longs=longs)
     ultra = (route.total_distance_km or 0) > 40  # no taper study beyond 40 km (Bosquet 2007; Wang 2023)
@@ -455,7 +455,7 @@ def food_plan(route, exp_s: int | None, weight_kg: float | None) -> dict | None:
         out["load"] = ("Recharge J-2 et J-1 : 10 à 12 g de glucides par kg et par jour. Réduis fibres et graisses la "
                        "veille.")
     if not w:
-        out["weight_link"] = {"text": "Ajoute ton poids dans Réglages pour un chiffre en grammes ›",
+        out["weight_link"] = {"text": "Ajoute ton poids dans Réglages pour un chiffre en grammes",
                               "href": "/settings"}
     out["equiv"] = "100 g de glucides ≈ 130 g de pâtes sèches."
     out["test"] = "Teste-le à l'entraînement, avant une sortie longue, jamais pour la première fois avant la course."
@@ -499,6 +499,17 @@ async def _nights(db: AsyncSession, user_id: int, today: date, lo: date, session
     nt.tag_efforts(nights, nt.anchor_efforts(nights, st.efforts(sessions)))
     nt.tag_alerts(nights, today, races)
     return nights
+
+
+def without_taper(prep: dict | None, coaching: dict | None) -> dict | None:
+    """The race page's preparation when a Coaching plan prepares the race (`coaching["planned"]`): no taper chart
+    (the plan's weeks are the taper, one tap away), the title without « Affûtage »; None when nothing else is left."""
+    if not prep or not (coaching and coaching.get("planned")):
+        return prep
+    out = dict(prep, taper=None, title="Jour J" if prep.get("k") == 0 else f"Avant la course · {j_label(prep['k'])}")
+    if not any(out.get(key) for key in ("nights", "food", "hot", "bank", "eve")):
+        return None
+    return out
 
 
 async def prep_context(db: AsyncSession, user, route, now: datetime | None = None) -> dict | None:

@@ -450,11 +450,11 @@ async def nights_upgraded(db: AsyncSession, user_id: int, source: str, today: da
 
 
 # HRV is not one number across devices: Apple Health stores SDNN, COROS,
-# Garmin, Oura and WHOOP their overnight RMSSD — for the same night, often twice as high. The
+# Garmin, Oura, WHOOP and Withings their overnight RMSSD — for the same night, often twice as high. The
 # fitness signal (compute_form, kept for its readers) compares only days on the
 # scale of the latest one (hrv_same_scale): never a COROS week against an
 # Apple baseline.
-RMSSD_SOURCES = ("COROS", "Garmin", "Oura", "WHOOP")
+RMSSD_SOURCES = ("COROS", "Garmin", "Oura", "WHOOP", "Withings")
 
 
 def hrv_same_scale(values: dict[date, float], sources: dict[date, str | None]) -> dict[date, float]:

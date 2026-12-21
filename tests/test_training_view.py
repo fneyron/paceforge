@@ -88,7 +88,7 @@ def test_easy_pace_hr_dots_hollow_hot_runs_and_a_band_from_the_28_days_before():
     assert len(hot) == 1
     i = next(k for k, r in enumerate(d["r"]) if "journée chaude" in r[2])
     assert d["r"][i][1] == "150 bpm" and "d'habitude 137–143" in d["r"][i][2]
-    assert d["h"][i] == {"href": f"/activity/{50_000 + 6 * 10 + 1}", "label": "Ouvrir la sortie ›"}
+    assert d["h"][i] == {"href": f"/activity/{50_000 + 6 * 10 + 1}", "label": "Ouvrir la sortie"}
     assert c["trend_line"] and not c["band"]  # the rolling normal is a line now (owner, 2026-11-19), the band gone
 
 

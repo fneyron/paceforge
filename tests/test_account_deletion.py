@@ -49,7 +49,9 @@ from app.services.strava import StravaService
 from tests.test_coros import D30, FakeCoros
 
 NOW = datetime.now(timezone.utc)
-SHARED = {"oauth_clients"}  # the app's own client registrations, nobody's data
+# the app's own client registrations, nobody's data; the events, which hang on their members (event_members
+# cascades) and go when nobody is left (services/events.leave_all, tests/test_events)
+SHARED = {"oauth_clients", "events"}
 # rows that hang on two accounts (athlete → coach): gone with either one, so never « half » of what was there;
 # their own test below
 PAIRS = {"coaching_links"}

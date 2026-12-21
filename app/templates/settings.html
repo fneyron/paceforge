@@ -43,7 +43,20 @@
             {% if garmin_closed %}<div id="garmin" class="pf-srow scroll-mt-20">{{ ic('watch') }}<span class="pf-srow-label">Garmin <small>{{ garmin_closed }}</small></span></div>{% endif %}
             {% for oc in official or [] %}{% include "partials/official_connection.html" %}{% endfor %}
             {#- Apple Santé: the phones linked to the account (/mobile/devices lists and unpairs them) -#}
-            <a id="apple-sante" class="pf-srow" href="/mobile/devices">{{ ic('phone') }}<span class="pf-srow-label">Apple Santé</span>{% if phones_linked %}<span class="pf-srow-state is-ok"><span class="pf-dot"></span>Connecté</span>{% else %}<span class="pf-srow-state is-none"><span class="pf-dot"></span>Non connecté</span>{% endif %}{{ chev() }}</a>
+            {#- Apple Santé: unfolds in place like every other connection (owner, 21 Dec. 2026: « des fois ça déroule,
+                des fois ça ouvre une autre page »); /mobile/devices, where phones are revoked, is a link inside -#}
+            <details id="apple-sante" class="pf-srow-d scroll-mt-20">
+                <summary class="pf-srow">{{ ic('phone') }}<span class="pf-srow-label">Apple Santé</span>{% if phones_linked %}<span class="pf-srow-state is-ok"><span class="pf-dot"></span>Connecté</span>{% else %}<span class="pf-srow-state is-none"><span class="pf-dot"></span>Non connecté</span>{% endif %}{{ chev() }}</summary>
+                <div class="pf-srow-body">
+                {% if phones_linked %}
+                <p class="pf-srow-kv"><span>Téléphone{{ 's' if phones_linked > 1 }} associé{{ 's' if phones_linked > 1 }}</span><b>{{ phones_linked }}</b></p>
+                <p class="pf-srow-kv"><span>Dernières données reçues</span><b>{{ phones_last_sync or 'aucune' }}</b></p>
+                <div class="pf-srow-actions"><a href="/mobile/devices" class="pf-btn pf-btn-secondary pf-btn-sm">Gérer mes téléphones</a></div>
+                {% else %}
+                <p class="pf-srow-msg">Installe l’app PaceForge sur ton iPhone et connecte-toi : elle envoie ton poids, ton sommeil et ta fréquence cardiaque depuis Apple Santé.</p>
+                {% endif %}
+                </div>
+            </details>
         </div>
     </section>
 
@@ -62,10 +75,10 @@
                 {% if max_hr_bad %}<p role="alert" class="pf-srow-err">FC maximale non enregistrée : saisis un nombre entier entre 100 et 230 bpm.</p>{% endif %}
                 {#- only with two sources or more to choose from; absent, the form leaves the saved choice as it is -#}
                 {% if (health_sources|length) >= 2 or health_source_bad %}
-                <div id="health-source" class="pf-srow pf-srow-fieldrow">{{ ic('pulse') }}<label for="health_source" class="pf-srow-label">Source santé</label>
+                <div id="health-source" class="pf-srow pf-srow-fieldrow">{{ ic('pulse') }}<label for="health_source" class="pf-srow-label">Source prioritaire</label>
                     <span class="pf-srow-field">
                         <select id="health_source" name="health_source" class="pf-input pf-set-select">
-                            {% for value, label in (('auto', 'Automatique'), ('COROS', 'COROS'), ('Garmin', 'Garmin'), ('Oura', 'Oura'), ('WHOOP', 'WHOOP'), ('Apple Santé', 'Apple Santé')) %}
+                            {% for value, label in (('auto', 'Automatique'), ('COROS', 'COROS'), ('Garmin', 'Garmin'), ('Oura', 'Oura'), ('WHOOP', 'WHOOP'), ('Withings', 'Withings'), ('Apple Santé', 'Apple Santé')) %}
                             {% if value == 'auto' or value in health_sources or (user.health_source or 'auto') == value %}
                             <option value="{{ value }}"{% if (user.health_source or 'auto') == value %} selected{% endif %}>{{ label }}</option>
                             {% endif %}
@@ -118,11 +131,16 @@
     <section class="pf-set-group" id="donnees" aria-labelledby="set-donnees">
         <h2 class="pf-set-gh" id="set-donnees">Données</h2>
         <div class="pf-set-card">
-            {# a browser saves the ZIP; the phone app's web view has no downloads: it says where #}
-            <div class="pf-srow-slot">
-                <a class="pf-srow pf-browser-only" href="/settings/export" download>{{ ic('download') }}<span class="pf-srow-label">Télécharger mes données</span></a>
-                <div class="pf-srow pf-native-only">{{ ic('download') }}<span class="pf-srow-label">Télécharger mes données</span><span class="pf-srow-val">sur paceforge.fr</span></div>
-            </div>
+            {#- a row that unfolds, like every row with a chevron (owner, 21 Dec. 2026: « Uniforme avec le reste ? »).
+                A browser saves the ZIP; the phone app's web view has no downloads: it says where -#}
+            <details class="pf-srow-d" id="export">
+                <summary class="pf-srow">{{ ic('download') }}<span class="pf-srow-label">Télécharger mes données</span>{{ chev() }}</summary>
+                <div class="pf-srow-body">
+                    <p class="pf-srow-msg">Toutes tes données PaceForge dans un fichier ZIP.</p>
+                    <div class="pf-srow-actions pf-browser-only"><a class="pf-btn pf-btn-secondary pf-btn-sm" href="/settings/export" download>Télécharger</a></div>
+                    <p class="pf-srow-msg pf-native-only">Depuis un navigateur, sur paceforge.fr › Réglages : l’app ne peut pas enregistrer de fichier.</p>
+                </div>
+            </details>
             <details class="pf-srow-d" id="sante-donnees"{% if health_open %} open{% endif %}>
                 <summary class="pf-srow">{{ ic('pulse') }}<span class="pf-srow-label">Données de santé</span><span class="pf-srow-val">{{ 'Autorisées' if health_consent_on else 'Non autorisées' }}</span>{{ chev() }}</summary>
                 <div class="pf-srow-body">

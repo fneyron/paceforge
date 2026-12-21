@@ -1,0 +1,101 @@
+"""Today's planned session in one line, for the screens outside Coaching (owner, 2026-12-20: « Sur Santé, une ligne
+« Aujourd'hui : footing 45 min » qui mène à Coaching »; the phone's morning notification and its widget read it too).
+
+Read only: the athlete's plan rows as Coaching last wrote them, never a regeneration. No plan, or a plan without a
+session in the next 7 days: None.
+"""
+
+from __future__ import annotations
+
+from dataclasses import asdict, dataclass
+from datetime import date, timedelta
+
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.models.coaching import CoachingPlan, CoachingSession
+from app.services import coaching_plan as cp
+from app.services.viz import hm
+
+AHEAD_DAYS = 7  # a rest day names the next session within a week
+WEEKDAYS = ("lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche")
+SHOWN = ("planned", "done")
+TODAY_SHOWN = ("planned", "done", "missed")  # today's session marked « Pas faite » stays named, not a rest day
+RANK = {"planned": 0, "done": 1, "missed": 2}
+
+
+@dataclass(frozen=True)
+class Today:
+    day: str            # ISO date of the session named
+    rest: bool          # nothing planned today: `name` is the next session's
+    done: bool          # today's session is marked done
+    missed: bool        # today's session is marked « Pas faite »
+    name: str           # « Footing 45 min »
+    when: str           # « aujourd'hui », « demain », « jeudi »
+    text: str           # the whole line: « Aujourd'hui : Footing 45 min »
+    href: str           # Coaching, at that day
+
+    def as_dict(self) -> dict:
+        return asdict(self)
+
+
+def _name(row: CoachingSession) -> str:
+    return f"{cp.title(row.kind, row.structure)} {hm(row.minutes)}"
+
+
+def _when(day: date, today: date) -> str:
+    if day == today:
+        return "aujourd'hui"
+    if day == today + timedelta(days=1):
+        return "demain"
+    return WEEKDAYS[day.weekday()]
+
+
+async def today_session(db: AsyncSession, user_id: int, today: date) -> Today | None:
+    plan = await db.scalar(select(CoachingPlan.id).where(CoachingPlan.user_id == user_id))
+    if plan is None:
+        return None
+    rows = (await db.scalars(
+        select(CoachingSession)
+        .where(CoachingSession.plan_id == plan, CoachingSession.day >= today,
+               CoachingSession.day <= today + timedelta(days=AHEAD_DAYS),
+               CoachingSession.status.in_(TODAY_SHOWN))
+        .order_by(CoachingSession.day, CoachingSession.id))).all()
+    todays = [r for r in rows if r.day == today]
+    if todays:
+        row = min(todays, key=lambda r: RANK[r.status])  # the one still to do, else the done one, else the missed one
+        name = _name(row)
+        done, missed = row.status == "done", row.status == "missed"
+        return Today(day=today.isoformat(), rest=False, done=done, missed=missed, name=name, when="aujourd'hui",
+                     text=f"Aujourd'hui : {name}" + (" · pas faite" if missed else ""),
+                     href=f"/coaching?d={today.isoformat()}")
+    nxt = next((r for r in rows if r.day > today and r.status == "planned"), None)
+    if nxt is None:
+        return None
+    name, when = _name(nxt), _when(nxt.day, today)
+    return Today(day=nxt.day.isoformat(), rest=True, done=False, missed=False, name=name, when=when,
+                 text=f"Repos aujourd'hui · {when} : {name}", href=f"/coaching?d={nxt.day.isoformat()}")
+
+
+REMINDER_DAYS = 7  # the phone schedules a week of reminders at a time (mobile/src/reminders.ts)
+
+
+async def reminders(db: AsyncSession, user_id: int, today: date) -> list[dict]:
+    """The planned sessions from today to today + 6, as the iPhone's local reminders read them (owner, 2026-12-20:
+    « la séance du jour le matin, et « c'était comment ? » après une sortie »): {day, name, href, done, felt}. A day
+    with two sessions keeps the first one not done. Nothing about health: the session as the plan holds it."""
+    plan = await db.scalar(select(CoachingPlan.id).where(CoachingPlan.user_id == user_id))
+    if plan is None:
+        return []
+    rows = (await db.scalars(
+        select(CoachingSession)
+        .where(CoachingSession.plan_id == plan, CoachingSession.day >= today,
+               CoachingSession.day < today + timedelta(days=REMINDER_DAYS), CoachingSession.status.in_(SHOWN))
+        .order_by(CoachingSession.day, CoachingSession.id))).all()
+    out: dict[date, CoachingSession] = {}
+    for r in rows:
+        kept = out.get(r.day)
+        if kept is None or (kept.status == "done" and r.status == "planned"):
+            out[r.day] = r
+    return [{"day": d.isoformat(), "name": _name(r), "href": f"/coaching?d={d.isoformat()}",
+             "done": r.status == "done", "felt": r.ressenti is not None} for d, r in sorted(out.items())]

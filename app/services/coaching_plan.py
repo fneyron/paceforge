@@ -89,6 +89,12 @@ ADAPT_FACTOR = 0.8  # (H) a lighter week after the ressenti: −20 % (the princi
 SIGNAL_FROM = 4  # (H) « Dur » (4) or « Très dur » (5) on an easy session is a signal
 SIGNAL_DAYS = 7  # (H) two signals within 7 days
 MISSED_FROM = 2  # (H) two missed sessions in a week (no study)
+# planned against done (the owner asked to « voir ce qui était prévu vs ce qui a été fait »): a week run well under
+# what it planned is followed by a week built on what was run, +GROWTH, and so on each week until the plan is met
+# again, so that the return to the plan is never a jump. The load to follow is the one done, not the one prescribed
+# (Impellizzeri 2019; Bourdon 2017); the weekly rise is GROWTH's (Nielsen 2014; Damsted 2019)
+SHORT_SHARE = 0.8  # (H) « nettement en dessous »: under 80 % of the minutes planned that week (no study)
+REALISE = "realise"  # the adaptation's reason
 RESSENTI = ("Très facile", "Facile", "Bien", "Dur", "Très dur")  # 1 … 5
 START_CHOICES = (60, 120, 180, 240, 300)  # choix pratique: the 5 coarse starting volumes offered without a history
 BASE_RANGE = (60, 900)  # choix pratique: what a typed starting volume is held to
@@ -172,6 +178,7 @@ REASONS = {
     "manquees": "Semaine allégée : plusieurs séances manquées la semaine dernière.",
     "semaine_manquee": "Même volume que la semaine dernière, restée sans séance.",
     "reprise": "Reprise en douceur après deux semaines sans séance.",
+    REALISE: "Volume repris de ce que tu as couru la semaine dernière, +10 %.",
     FORM: "Semaine allégée : ta récupération est restée basse plusieurs matins.",
 }
 # the levels of intensity: by feel first (the talk test: Persinger 2004; Foster 2008), a heart-rate range when a
@@ -568,6 +575,7 @@ def week_targets(inp: Inputs, until: date) -> dict[date, dict]:
         elif reason == "semaine_manquee":
             shift += 1
         rel = k - anchor
+        planned, capped = None, False
         light = rel % LIGHT_EVERY == LIGHT_EVERY - 1 and not hold
         # loading weeks behind it (a lighter week: 75 % of the last loading week, which the next one builds on)
         steps = max(0, rel - rel // LIGHT_EVERY - shift - (1 if light else 0))
@@ -586,6 +594,7 @@ def week_targets(inp: Inputs, until: date) -> dict[date, dict]:
             volume, light = (sum(band) / 2 if band else 0), False
             if m > monday_of(rd):
                 volume = 0
+            planned = volume
         else:
             previous = out.get(m - timedelta(weeks=1))
             if reason == "semaine_manquee" and previous:
@@ -593,8 +602,14 @@ def week_targets(inp: Inputs, until: date) -> dict[date, dict]:
             if easy:
                 volume *= float(a.get("factor") or ADAPT_FACTOR)
             volume = max(volume, WEEK_FLOOR)
+            planned = volume
+            if a.get("cap"):  # a week built on what was run the week before (`under_done`)
+                volume = max(min(volume, float(a["cap"])), WEEK_FLOOR)
+                capped = volume < planned
+        if reason == REALISE and not capped:
+            reason = None
         out[m] = {"target": round5(volume), "light": light, "reason": reason if reason in REASONS else None,
-                  "easy": easy}
+                  "easy": easy, "planned": round5(planned), "capped": capped}
         k, m = k + 1, m + timedelta(weeks=1)
     return out
 
@@ -661,6 +676,88 @@ def fixed_structure(fixed: Fixed, note: str | None = None) -> dict:
             "steps": [{"t": "club", "min": int(fixed.minutes), "level": 4}]}
 
 
+# ── a session built block by block (« Construire la séance », docs/coaching.md › « Le constructeur de séance ») ──
+# The athlete or the person following them writes its content: a warm-up, up to CUSTOM_BLOCS blocks of repetitions
+# (each its effort, its recovery and its level), a pause between blocks, a cool-down. The levels are the plan's own
+# (LEVELS: the talk test, the heart-rate zones, the paces from the critical speed), so every target is read as for
+# the plan's sessions; the plan never rewrites it (pinned), and its hard minutes count as the plan's (hard_minutes).
+CUSTOM_KEY = "perso"
+CUSTOM_NAME = "Séance construite"  # choix pratique: its name when none is typed
+CUSTOM_NAME_MAX = 40  # choix pratique, as FIXED_NAME_MAX
+CUSTOM_BLOCS = 4  # choix pratique: blocks offered at most
+CUSTOM_LEVELS = (2, 3, 4)  # facile, soutenu (seuil), vite (VMA): the levels the plan's own blocks use
+CUSTOM_REPS = (1, 40)  # choix pratique: 40 × 15 s is the longest series offered
+# choix pratique: the durations offered, in seconds (an effort from 15 s — a 15/15 — to 1 h; a recovery from none)
+CUSTOM_EFFORTS = (15, 20, 30, 45, 60, 90, 120, 150, 180, 240, 300, 360, 420, 480, 600, 720, 900, 1200, 1500, 1800,
+                  2400, 2700, 3600)
+CUSTOM_RECUPS = (0, 15, 20, 30, 45, 60, 75, 90, 120, 150, 180, 240, 300, 360, 480, 600)
+CUSTOM_ENDS = (0, 5, 10, 15, 20, 25, 30, 40, 45, 60)  # minutes: a warm-up or a cool-down
+CUSTOM_WARM, CUSTOM_COOL, CUSTOM_PAUSE = WARM_UP, COOL_DOWN, 180  # what the form starts from (the pause: 3 min)
+
+
+@dataclass(frozen=True)
+class Bloc:
+    """One block of a built session: `reps` efforts of `effort` seconds at `level`, `recup` seconds between them."""
+    reps: int
+    effort: int
+    recup: int
+    level: int
+
+
+def is_custom(structure: dict | None) -> bool:
+    """A session built block by block (« Construire la séance »)."""
+    return (structure or {}).get("key") == CUSTOM_KEY
+
+
+def secs(seconds: float) -> str:
+    """A short duration said: 30 → « 30 s », 90 → « 1 min 30 », 480 → « 8 min »."""
+    s = int(round(seconds))
+    if s < 60:
+        return f"{s} s"
+    return f"{s // 60} min" + (f" {s % 60:02d}" if s % 60 else "")
+
+
+def custom_session(name: str | None, warm: int, blocs: list[Bloc], pause: int, cool: int) -> tuple[int, dict]:
+    """(minutes, structure) of a built session: its steps in order — the warm-up, each block (its recoveries between
+    its efforts, none after the last), the pause between two blocks, the cool-down —, its line in words and its name.
+    The minutes are the steps' sum, to the minute above (never rounded to STEP: the athlete wrote it)."""
+    steps: list[dict] = []
+    if warm > 0:
+        steps.append({"t": "echauffement", "min": int(warm), "level": 2})
+    said = []
+    for i, b in enumerate(blocs):
+        if i and pause > 0:
+            steps.append({"t": "recup", "min": pause / 60, "level": 1})
+            said.append(f"récup {secs(pause)}")
+        steps.append({"t": "bloc", "reps": b.reps, "effort": b.effort / 60, "recup": b.recup / 60, "level": b.level})
+        line = f"{b.reps} × {secs(b.effort)} {LEVELS[b.level]}" if b.reps > 1 else f"{secs(b.effort)} {LEVELS[b.level]}"
+        said.append(line + (f", récup {secs(b.recup)}" if b.reps > 1 and b.recup else ""))
+    if cool > 0:
+        steps.append({"t": "retour", "min": int(cool), "level": 1})
+    seconds = 60 * (warm + cool) + max(0, len(blocs) - 1) * pause + sum(
+        b.reps * b.effort + (b.reps - 1) * b.recup for b in blocs)
+    name = " ".join((name or "").split())[:CUSTOM_NAME_MAX] or CUSTOM_NAME
+    return math.ceil(seconds / 60), {"key": CUSTOM_KEY, "name": name, "text": " + ".join(said), "steps": steps}
+
+
+def custom_form(structure: dict | None) -> dict:
+    """What the builder shows: the session's own blocks (a built one, or one of the plan's: its template's), else the
+    form's defaults — {"name", "warm", "cool", "pause", "blocs": [{"reps", "effort", "recup", "level"}]} in seconds."""
+    steps = (structure or {}).get("steps") or []
+    blocs = [{"reps": int(s.get("reps") or 1), "effort": int(round(float(s.get("effort") or 0) * 60)),
+              "recup": int(round(float(s.get("recup") or 0) * 60)), "level": int(s.get("level") or 3)}
+             for s in steps if s.get("t") == "bloc"]
+    if not blocs:
+        return {"name": "", "warm": CUSTOM_WARM, "cool": CUSTOM_COOL, "pause": CUSTOM_PAUSE,
+                "blocs": [{"reps": 5, "effort": 180, "recup": 120, "level": 4}]}
+    ends = {s.get("t"): int(round(float(s.get("min") or 0))) for s in steps if s.get("t") in ("echauffement", "retour")}
+    # no pause step between two blocks: the pause was « Aucune »; a single block: the form's default
+    pause = next((int(round(float(s.get("min") or 0) * 60)) for s in steps if s.get("t") == "recup"),
+                 0 if len(blocs) > 1 else CUSTOM_PAUSE)
+    return {"name": (structure or {}).get("name") or "" if is_custom(structure) else "",
+            "warm": ends.get("echauffement", 0), "cool": ends.get("retour", 0), "pause": pause, "blocs": blocs}
+
+
 def title(kind: str, structure: dict | None) -> str:
     """A session's name: the fixed session's own (and a run declared « une séance dure »), else its kind's."""
     if is_declared(structure):
@@ -668,6 +765,8 @@ def title(kind: str, structure: dict | None) -> str:
     if is_fixed(structure):
         name = str((structure or {}).get("name") or FIXED_NAME)
         return FIXED_NAME if name == FIXED_NAME_BEFORE else name
+    if is_custom(structure):
+        return str((structure or {}).get("name") or CUSTOM_NAME)
     return KINDS.get(kind, kind)
 
 
@@ -1009,13 +1108,33 @@ def week_missed(facts: list[Fact], week: date, done_minutes: float) -> bool:
     return bool(mine) and all(f.status == "missed" for f in mine) and done_minutes <= 0
 
 
+def under_done(week: date, done: dict[date, float], planned: dict[date, float], target: float | None,
+               capped_before: bool = False) -> int | None:
+    """The most the week of Monday `week` may hold when the week before was run well under what it planned
+    (SHORT_SHARE), or was itself built on what was run before it (`capped_before`, the climb back goes on): what was
+    run that week, +GROWTH. None when the plan's own volume for the week (`target`) is no more than that, or when
+    nothing was planned or run the week before (a whole week missed is `week_missed`'s)."""
+    before = week - timedelta(weeks=1)
+    did, meant = float(done.get(before, 0) or 0), float(planned.get(before, 0) or 0)
+    if meant <= 0 or did <= 0 or (did >= SHORT_SHARE * meant and not capped_before):
+        return None
+    cap = max(WEEK_FLOOR, round5(did * (1 + GROWTH)))
+    if target is not None and cap >= target:
+        return None
+    return cap
+
+
 def adaptation(facts: list[Fact], week: date, done: dict[date, float], fresh_base: int | None,
-               closed: bool = True) -> dict | None:
+               closed: bool = True, planned: dict[date, float] | None = None, target: float | None = None,
+               capped_before: bool = False) -> dict | None:
     """What the week of Monday `week` gets from the week before it: None (the planned progression goes on), a lighter
     week ({"reason": "ressenti" | "manquees", "factor": 0.8}), the same volume again after a whole week missed
     ({"reason": "semaine_manquee"}), or a restart from the base read again from the real activities after two
-    ({"reason": "reprise", "base": …}). `closed`: the week before is over (a week still running can only make the
-    next one lighter: its missed sessions are not all known yet). `done`: {Monday: minutes run that week}."""
+    ({"reason": "reprise", "base": …}); a week the week before was run well under its plan gets a cap, what was run
+    +GROWTH (`under_done`: {"reason": "realise", "cap": …}, or the cap beside a lighter week's cut). `closed`: the
+    week before is over (a week still running can only make the next one lighter: its missed sessions are not all
+    known yet). `done`: {Monday: minutes run that week}; `planned`: {Monday: minutes the sessions planned}; `target`:
+    the week's own volume before any cap; `capped_before`: the week before was itself held by a cap."""
     before = week - timedelta(weeks=1)
     if closed and week_missed(facts, before, done.get(before, 0)):
         earlier = before - timedelta(weeks=1)
@@ -1024,7 +1143,11 @@ def adaptation(facts: list[Fact], week: date, done: dict[date, float], fresh_bas
             return {"reason": "reprise", "base": base}
         return {"reason": "semaine_manquee"}
     reason = lighter_reason(facts, before)
-    return {"reason": reason, "factor": ADAPT_FACTOR} if reason else None
+    out = {"reason": reason, "factor": ADAPT_FACTOR} if reason else None
+    cap = under_done(week, done, planned, target, capped_before) if closed and planned is not None else None
+    if cap is not None:  # what was run the week before, +GROWTH: with a lighter week's cut, the smaller of the two
+        out = {**(out or {"reason": REALISE}), "cap": cap}
+    return out
 
 
 # ── the form: a low morning (docs/coaching.md › « La forme ») ───────────────
@@ -1083,6 +1206,10 @@ def with_form(adaptation: dict | None) -> dict:
     mine = {"reason": FORM, "factor": ADAPT_FACTOR}
     if adaptation is None:
         return mine
+    if adaptation.get("reason") == REALISE:  # the cap on what was run stays, the form's cut with it
+        return {**mine, "cap": adaptation["cap"]}
+    if adaptation.get("cap"):
+        mine["cap"] = adaptation["cap"]
     if adaptation.get("reason") in ("ressenti", "manquees"):
         return mine if ADAPT_FACTOR < float(adaptation.get("factor") or ADAPT_FACTOR) else adaptation
     return adaptation

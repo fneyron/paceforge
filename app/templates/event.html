@@ -1,0 +1,119 @@
+{% extends "base.html" %}
+{#- Coaching › Événements › one event, for its members only: what, when, where; the person's answer; who comes;
+    for its organisers, the invitation link, the people they know to invite, and the members' roles. -#}
+{% from "partials/_icons.html" import icon %}
+
+{% block title %}{{ event.title }} — PaceForge{% endblock title %}
+
+{% macro post(action, label, cls="pf-btn pf-btn-ghost pf-btn-sm", confirm=none, extra="", id=none) %}
+<form method="post" action="{{ action }}" class="pf-ev-inline"{% if confirm %} data-confirm="{{ confirm }}" data-confirm-ok="{{ label }}"{% endif %}><input type="hidden" name="csrf_token" value="{{ csrf }}">{{ extra|safe }}<button type="submit" class="{{ cls }}"{% if id %} id="{{ id }}"{% endif %}>{{ label }}</button></form>
+{% endmacro %}
+
+{% block content %}
+<div class="pf-coach pf-ev">
+    <a href="{{ base }}" class="pf-back">{{ icon("chev-l", "w-4 h-4") }}Événements</a>
+    <header class="pf-ev-headline">
+        <span class="pf-ev-kind is-{{ event.kind }}">{{ kinds[event.kind] }}</span>
+        <h1 class="pf-h1">{{ event.title }}</h1>
+        <p class="pf-ev-when-big">{{ icon("calendar", "w-4 h-4") }}<span>{{ when }}</span></p>
+        {% if event.place %}<p class="pf-ev-when-big">{{ icon("map", "w-4 h-4") }}<span>{{ event.place }}</span></p>{% endif %}
+    </header>
+    {% if event.cancelled_at %}<p class="pf-coach-error" role="status" id="ev-cancelled">Événement annulé.</p>{% endif %}
+    {% if error %}<p class="pf-coach-error" role="alert" id="ev-error">{{ error }}</p>{% endif %}
+    {% if note %}<p class="pf-ev-note" role="status">{{ note }}</p>{% endif %}
+
+    {% if facts or event.details or route %}
+    <section class="pf-card pf-ev-card" aria-label="Infos">
+        {% if facts %}<dl class="pf-ev-facts">{% for f in facts %}<div><dt>{{ f.label }}</dt><dd>{{ f.value }}</dd></div>{% endfor %}</dl>{% endif %}
+        {% if route %}<p class="pf-ev-route">{{ icon("flag", "w-4 h-4") }}{% if route_mine %}<a href="/simulator/route/{{ route.id }}">{{ route.name }}</a>{% else %}<span>{{ route.name }}</span>{% endif %}</p>{% endif %}
+        {% if event.details %}<p class="pf-ev-details">{{ event.details }}</p>{% endif %}
+    </section>
+    {% endif %}
+
+    <section class="pf-ev-sec" id="reponse" aria-labelledby="ev-answer-h">
+        <h2 class="pf-sec-h" id="ev-answer-h">Ta réponse</h2>
+        {% if event.cancelled_at or past %}<p class="pf-ev-empty">{{ answers[member.answer] if member.answer else "Pas de réponse" }}.</p>
+        {% else %}
+        <form method="post" action="{{ base }}/{{ event.id }}/reponse" class="pf-ev-answers">
+            <input type="hidden" name="csrf_token" value="{{ csrf }}">
+            {% for key, label in answers.items() %}<button type="submit" name="answer" value="{{ key }}" id="ev-answer-{{ key }}" class="pf-ev-answer is-{{ key }}" aria-pressed="{{ 'true' if member.answer == key else 'false' }}"{% if key == "oui" and full and member.answer != "oui" %} disabled{% endif %}>{{ label }}</button>{% endfor %}
+        </form>
+        {% if full and member.answer != "oui" %}<p class="pf-ev-hint">Complet : toutes les places sont prises.</p>{% endif %}
+        {% endif %}
+    </section>
+
+    <section class="pf-ev-sec" id="membres" aria-labelledby="ev-members-h">
+        <h2 class="pf-sec-h" id="ev-members-h">Participants</h2>
+        {% for key, title in (("oui", "Viennent"), ("peutetre", "Peut-être"), (none, "Pas encore répondu"), ("non", "Ne viennent pas")) %}{% set g = groups[key] %}
+        {% if g %}<h3 class="pf-ev-group">{{ title }} · {{ g|length }}{% if key == "oui" and event.capacity %} / {{ event.capacity }}{% endif %}</h3>
+        <ul class="pf-ev-people">{% for p in g %}
+            <li><span class="pf-ev-person">{{ p.name }}{% if p.me %} (toi){% endif %}{% if p.m.role == "organisateur" %} <small class="pf-ev-badge">organise</small>{% endif %}</span>
+            {% if organiser and not p.me %}<span class="pf-ev-person-actions">
+                {% if p.m.role == "organisateur" %}{{ post(base ~ "/" ~ event.id ~ "/membres/" ~ p.m.id ~ "/role", "Retirer le rôle", extra='<input type="hidden" name="role" value="participant">') }}
+                {% else %}{{ post(base ~ "/" ~ event.id ~ "/membres/" ~ p.m.id ~ "/role", "Co-organisateur", extra='<input type="hidden" name="role" value="organisateur">', id="ev-promote-" ~ p.m.id) }}{% endif %}
+                {{ post(base ~ "/" ~ event.id ~ "/membres/" ~ p.m.id ~ "/retirer", "Retirer", cls="pf-btn pf-btn-ghost pf-btn-sm text-danger", confirm="Retirer " ~ p.name ~ " de l’événement ?") }}
+            </span>{% endif %}</li>
+        {% endfor %}</ul>{% endif %}
+        {% endfor %}
+    </section>
+
+    {% if organiser %}
+    <section class="pf-ev-sec" id="inviter" aria-labelledby="ev-invite-h">
+        <h2 class="pf-sec-h" id="ev-invite-h">Inviter</h2>
+        {% if link %}<div class="pf-card pf-ev-card">
+            <p class="pf-ev-hint">Toute personne qui a ce lien peut rejoindre l’événement avec son compte PaceForge.</p>
+            <div class="pf-ev-linkrow">
+                <button type="button" class="pf-btn pf-btn-primary pf-btn-sm" id="ev-share" data-share-url="{{ link }}" data-share-title="{{ event.title }}">{{ icon("share", "w-4 h-4") }}Partager le lien</button>
+                <button type="button" class="pf-btn pf-btn-secondary pf-btn-sm" id="ev-copy" data-copy-url="{{ link }}">Copier</button>
+                {{ post(base ~ "/" ~ event.id ~ "/lien", "Nouveau lien", confirm="L’ancien lien ne marchera plus. Continuer ?", id="ev-relink") }}
+            </div>
+        </div>{% endif %}
+        {% if people %}<h3 class="pf-ev-group">Personnes que tu connais</h3>
+        <ul class="pf-ev-people">{% for u in people %}<li><span class="pf-ev-person">{{ u.firstname or "Sans prénom" }}{% if u.lastname %} {{ u.lastname[0]|upper }}.{% endif %}</span>
+            {{ post(base ~ "/" ~ event.id ~ "/inviter", "Inviter", cls="pf-btn pf-btn-secondary pf-btn-sm", extra='<input type="hidden" name="user_id" value="' ~ u.id ~ '">', id="ev-invite-" ~ u.id) }}</li>{% endfor %}</ul>{% endif %}
+    </section>
+    {% endif %}
+
+    <div class="pf-ev-foot">
+        {% if organiser %}
+        <a class="pf-btn pf-btn-secondary pf-btn-sm" id="ev-edit" href="{{ base }}/{{ event.id }}/modifier">{{ icon("pencil", "w-4 h-4") }}Modifier</a>
+        {{ post(base ~ "/" ~ event.id ~ "/annuler", "Rétablir l’événement" if event.cancelled_at else "Annuler l’événement", confirm=none if event.cancelled_at else "Annuler l’événement ? Les participants le verront annulé.", id="ev-cancel") }}
+        {{ post(base ~ "/" ~ event.id ~ "/supprimer", "Supprimer", cls="pf-btn pf-btn-ghost pf-btn-sm text-danger", confirm="Supprimer l’événement pour tout le monde ?", id="ev-delete") }}
+        {% endif %}
+        {% if not organiser or count > 1 %}{{ post(base ~ "/" ~ event.id ~ "/quitter", "Quitter l’événement", cls="pf-btn pf-btn-ghost pf-btn-sm text-danger", confirm="Quitter l’événement ?", id="ev-leave") }}{% endif %}
+    </div>
+</div>
+{% endblock content %}
+
+{% block scripts %}
+<script>
+// « Partager le lien » (the phone's share sheet where there is one), « Copier », and the confirmations
+document.addEventListener("click", function (event) {
+    var share = event.target.closest && event.target.closest("[data-share-url]");
+    var copy = event.target.closest && event.target.closest("[data-copy-url]");
+    var target = share || copy;
+    if (!target) return;
+    var url = target.getAttribute("data-share-url") || target.getAttribute("data-copy-url");
+    var done = function () { if (window.pfToast) pfToast("Lien copié"); };
+    var write = function () {
+        if (navigator.clipboard && navigator.clipboard.writeText) return navigator.clipboard.writeText(url).then(done, function () {});
+        var area = document.createElement("textarea");
+        area.value = url; area.setAttribute("readonly", ""); area.style.position = "fixed"; area.style.opacity = "0";
+        document.body.appendChild(area); area.select();
+        try { if (document.execCommand("copy")) done(); } catch (_) {}
+        document.body.removeChild(area);
+    };
+    if (share && navigator.share) navigator.share({ title: share.getAttribute("data-share-title"), url: url }).catch(function () {});
+    else write();
+});
+document.addEventListener("submit", function (event) {
+    var form = event.target;
+    var msg = form.getAttribute && form.getAttribute("data-confirm");
+    if (!msg || form.dataset.confirmed) return;
+    event.preventDefault();
+    var go = function () { form.dataset.confirmed = "1"; form.submit(); };
+    if (window.pfConfirm) pfConfirm(msg, go, form.getAttribute("data-confirm-ok"));
+    else if (confirm(msg)) go();
+});
+</script>
+{% endblock scripts %}

@@ -223,7 +223,8 @@ def steps(row, *, reference: float | None, critical=None, goal=None, pace_on: bo
         elif st.get("min"):
             minutes = float(st["min"])
             main = t not in cs_.STEP_WORD and not blocs
-            intensity = "WARMUP" if t == "echauffement" else "COOLDOWN" if t == "retour" else "ACTIVE"
+            intensity = ("WARMUP" if t == "echauffement" else "COOLDOWN" if t == "retour"
+                         else "RECOVERY" if t == "recup" else "ACTIVE")
             words, speed = [], None
             if main and aim_pace:
                 words.append(f"Allure {cv.pace_range(min(aim_pace), max(aim_pace))} /km sur le plat.")

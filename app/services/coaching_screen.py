@@ -45,7 +45,25 @@ PHASE_WORD = {"base": "Base", "progression": "Progression", "entretien": "Entret
               "affutage": "Affûtage"}
 KIND_WORD = {cp.FOOTING: "Footing", cp.LONG: "Sortie longue", cp.QUALITY: "Séance", cp.HILLS: "Côtes",
              cp.RECUP: "Récup", cp.RACE: "Course"}
-STEP_WORD = {"echauffement": "Échauffement", "retour": "Retour au calme"}
+STEP_WORD = {"echauffement": "Échauffement", "retour": "Retour au calme", "recup": "Récup entre les blocs"}
+# « Construire la séance »: what its selects offer (services/coaching_plan › CUSTOM_*)
+
+
+def short_dur(minutes: float) -> str:
+    """A step's duration: 8 → « 8 min », 0.5 → « 30 s », 1.5 → « 1 min 30 » (non-breaking)."""
+    return cp.secs(minutes * 60).replace(" ", NBSP)
+
+
+BUILD_LEVELS = {2: "Facile (endurance)", 3: "Soutenu (seuil)", 4: "Vite (VMA)"}
+BUILD_OPTIONS = {
+    "kinds": [(k, cp.KINDS[k]) for k in co.BUILT_KINDS],
+    "levels": [(n, BUILD_LEVELS[n]) for n in cp.CUSTOM_LEVELS],
+    "reps": list(range(cp.CUSTOM_REPS[0], cp.CUSTOM_REPS[1] + 1)),
+    "efforts": [(x, cp.secs(x)) for x in cp.CUSTOM_EFFORTS],
+    "recups": [(x, cp.secs(x) if x else "Aucune") for x in cp.CUSTOM_RECUPS],
+    "ends": [(x, hm(x) if x else "Aucun") for x in cp.CUSTOM_ENDS],
+    "blocs": list(range(1, cp.CUSTOM_BLOCS + 1)),
+}
 WORD_BY_KEY = {"seuil": "Seuil", "fartlek": "Fartlek", "intervalles": "Intervalles", "cotes_courtes": "Côtes",
                "cotes_longues": "Côtes", "rappels": "Rappels"}  # a quality session in one word (a day's cell)
 session_name = cv.session_name
@@ -263,7 +281,7 @@ def plan_lines(row, *, critical=None, reference=None, goal: cp.Goal | None = Non
                     hr = f"{aim_hr[0]}–{aim_hr[1]}{NNBSP}bpm"
                 if hr:
                     targets.append(f"{hr} en fin d’effort" if fast else hr)
-            lines.append({"what": f"{reps} × {viz.num(effort)}{NBSP}min", "dur": "", "targets": targets,
+            lines.append({"what": f"{reps} × {short_dur(effort)}", "dur": "", "targets": targets,
                           "effort": True})
             if seconds:
                 km += reps * effort * 60 / seconds
@@ -271,7 +289,7 @@ def plan_lines(row, *, critical=None, reference=None, goal: cp.Goal | None = Non
                 timed = False
             if reps > 1 and recov > 0:
                 way = "en descente" if kind == cp.HILLS else "trot"
-                lines.append({"what": "Récup", "dur": f"{viz.num(recov)}{NBSP}min", "targets": [way]})
+                lines.append({"what": "Récup", "dur": short_dur(recov), "targets": [way]})
                 easy_s = pace.easy_cap(critical) + 60 if critical is not None else None  # (H) a trot: a minute slower
                 if easy_s:
                     km += (reps - 1) * recov * 60 / easy_s
@@ -296,7 +314,7 @@ def plan_lines(row, *, critical=None, reference=None, goal: cp.Goal | None = Non
             if not targets:
                 targets.append(WARM_FEEL if t == "echauffement" else COOL_FEEL if t == "retour" else
                                cv.feel(kind, structure))
-            lines.append({"what": word, "dur": hm(m), "targets": targets})
+            lines.append({"what": word, "dur": hm(m) if m == int(m) else short_dur(m), "targets": targets})
             if easy:
                 km += m * 60 / pace.easy_cap(critical)
             elif main and aim_pace:
@@ -315,7 +333,7 @@ def _planned_by_week(state: co.State) -> dict[date, int]:
     out: dict[date, int] = {}
     for r in state.rows:
         if r.status != co.CANCELLED and r.kind != cp.RACE:
-            out[cp.monday_of(r.day)] = out.get(cp.monday_of(r.day), 0) + r.minutes
+            out[cp.monday_of(r.day)] = out.get(cp.monday_of(r.day), 0) + co.planned_minutes(r)
     return out
 
 
@@ -391,8 +409,12 @@ def strip(state: co.State, shown: set[date], selected: date | None = None) -> di
     planned = _planned_by_week(state)
     if not any(planned.get(m) for m in mondays):
         return None
-    peak = max(planned.get(m, 0) for m in mondays)
-    tallest = next(m for m in mondays if planned.get(m, 0) == peak)
+    # planned against done (owner, 20 Dec 2026): each week behind and this one, the time run drawn inside its bar,
+    # its planned bar left pale around it — on the same scale, so a week run over its plan rises above it
+    done = co.done_by_week(getattr(state, "runs", None) or [], state.rows)
+    ran = {m: done.get(m, 0) for m in mondays if m <= m0 and m >= state.plan.start_monday}
+    peak = max([planned.get(m, 0) for m in mondays] + list(ran.values()))
+    tallest = next(m for m in mondays if max(planned.get(m, 0), ran.get(m, 0)) == peak)
     race_day = state.goal.race_day
     race_week = cp.monday_of(race_day) if race_day else None
     bars: list[dict] = []
@@ -403,14 +425,21 @@ def strip(state: co.State, shown: set[date], selected: date | None = None) -> di
         minutes = planned.get(m, 0)
         word = "Course" if key == "course" else PHASE_WORD.get(key, "")
         label = hm(minutes) if minutes and (m == tallest or m == m0) else None
+        did = ran.get(m)
         said = [cv.week_label(m), f"{hm_long(minutes)} prévues" if minutes else "rien de prévu"] + ([word] if word else [])
+        if did is not None and m != race_week:
+            said.insert(1, f"{hm_long(did)} faites" if did else "rien de fait")
         bars.append({"monday": m.isoformat(), "cls": cls, "h": 100 if m == race_week else
                      (round(12 + 88 * minutes / peak) if minutes else 4), "current": m == m0, "shown": m in shown,
                      "selected": m == selected,
+                     # the time run (a week behind or this one): its own height on the same scale, 0 when nothing
+                     "done": None if did is None or m == race_week else (round(12 + 88 * did / peak) if did else 0),
+                     "short": did is not None and m < m0 and minutes > 0 and did < cp.SHORT_SHARE * minutes,
                      "label": label, "aria": ("Cette semaine, " if m == m0 else "") + ", ".join(said),
                      # the bubble over a bar on hover (owner, 19 Dec 2026: where a tap leads, before the tap)
                      "tip": " · ".join([cv.week_label(m), *([word] if word else []),
-                                        hm(minutes) if minutes else "rien de prévu"])})
+                                        (f"{hm(did)} / {hm(minutes)}" if did is not None and m != race_week
+                                         else hm(minutes)) if minutes else "rien de prévu"])})
         if not word and minutes:
             word = OUTSIDE_WORD  # a week of the plan's rows with no phase (before a restart): said too
         if word:
@@ -466,8 +495,11 @@ class Ctx:
     """What every cell and the detail read once per page."""
 
     def __init__(self, state: co.State, *, coach: bool, critical, reference, laps: dict, moving=None,
-                 names: dict | None = None, ai: bool = False, health: bool = False):
+                 names: dict | None = None, ai: bool = False, health: bool = False, readonly: bool = False):
         self.state, self.coach, self.critical, self.reference, self.laps = state, coach, critical, reference, laps
+        # a person the athlete showed the plan to in read-only (« Voir seulement », owner, 20 Dec 2026): every
+        # session, never an action — no move, no edit, no comment, no session added
+        self.readonly = coach and readonly
         # the athlete's own page, or a follower the athlete shows their heart rate and recovery to (owner, 8 Dec
         # 2026): the heart rate, the reasons, the recovery's lines, the run's readings — never an action of theirs
         self.health = coach and health
@@ -522,6 +554,13 @@ def _session_item(r, ctx: Ctx, *, full: bool, shown: list[date]) -> dict:
         item["dur"] = short(did)
         if abs(did - r.minutes) > max(SAME * r.minutes, 2) and r.kind != cp.RACE:
             item["planned"] = f"prévu {short(r.minutes)}"
+        # planned against done at a glance: a gauge of the time run against the time planned (a shortened session:
+        # part of it), and a mark on a session a run replaced
+        item["outcome"] = co.outcome(r, did)
+        if item["outcome"] == co.RACCOURCIE:
+            meant = co.planned_minutes(r)
+            item["ratio"] = max(5, min(100, round(100 * did / meant)))
+            item["planned"] = f"prévu {short(meant)}"
         laps = ctx.laps.get(run.id) if run is not None else None
         item["graph"] = (laps_graph(laps) if run is not None else None) or block_graph()
         item["note"] = "fait"
@@ -529,6 +568,7 @@ def _session_item(r, ctx: Ctx, *, full: bool, shown: list[date]) -> dict:
         item["dur"] = "" if r.kind == cp.RACE else short(r.minutes)
         item["graph"] = None if r.kind == cp.RACE else planned_graph(r.structure)
         if status == co.MISSED:
+            item["outcome"] = co.MANQUEE
             # no word in the cell (owner, 10 Dec 2026: « Plutôt que d'écrire pas faite, en gris ou barré non ?
             # Trouve un moyen visuel »): the cell is greyed, dashed, its name struck through (.is-missed); a screen
             # reader hears « pas faite » in the day's label
@@ -541,7 +581,7 @@ def _session_item(r, ctx: Ctx, *, full: bool, shown: list[date]) -> dict:
     if full and status in (co.PLANNED, co.MISSED):  # the week view's card: the targets visible without opening
         item["lines"] = plan_lines(r, critical=ctx.critical, reference=ctx.reference if ctx.sees else None,
                                    goal=ctx.state.goal)
-    if ctx.moving is None and co.movable(r, ctx.today):
+    if ctx.moving is None and not ctx.readonly and co.movable(r, ctx.today):
         hand = cv.drops(r, shown, ctx.live, ctx.today, ctx.free)
         item["hand"] = hand if hand["to"] else None
     return item
@@ -561,9 +601,14 @@ def _said(r, ctx: Ctx) -> str:
     run = ctx.runs.get(r.activity_id) if r.activity_id else None
     if r.status == co.DONE:
         did = run.minutes if run is not None else (r.done_minutes or r.minutes)
-        out = f"{name} faite, {hm_long(did)}"
-        if abs(did - r.minutes) > max(SAME * r.minutes, 2) and r.kind != cp.RACE:
-            out += f", prévu {hm_long(r.minutes)}"
+        verdict = co.outcome(r, did)
+        meant = co.planned_minutes(r)
+        out = f"{name} {co.OUTCOME_WORD.get(verdict or co.FAITE, 'faite')}, {hm_long(did)}"
+        if abs(did - meant) > max(SAME * meant, 2) and r.kind != cp.RACE:
+            out += f", prévu {hm_long(meant)}"
+        was = co.replaced_title(r) if verdict == co.REMPLACEE else None
+        if was:
+            out += f", à la place de : {was.lower()}"
         return out
     if r.kind == cp.RACE:
         return name
@@ -715,8 +760,16 @@ def _detail_session(r, ctx: Ctx, base: str) -> dict:
     status_line = None
     if r.status == co.DONE:
         did = run.minutes if run is not None else (r.done_minutes or r.minutes)
-        status_line = f"Fait · {hm(did)}" + (f" (prévu {hm(r.minutes)})" if r.kind != cp.RACE and
-                                               abs(did - r.minutes) > max(SAME * r.minutes, 2) else "")
+        verdict = co.outcome(r, did)
+        was = co.replaced_title(r) if verdict == co.REMPLACEE else None
+        if was:  # the session a run took the place of, by its name
+            status_line = f"Remplacée · {hm(did)} (prévu : {was[:1].lower()}{was[1:]})"
+        elif verdict == co.RACCOURCIE:
+            meant = co.planned_minutes(r)
+            status_line = f"Raccourcie · {hm(did)} sur {hm(meant)} prévues ({round(100 * did / meant)}{NBSP}%)"
+        else:
+            status_line = f"Fait · {hm(did)}" + (f" (prévu {hm(r.minutes)})" if r.kind != cp.RACE and
+                                                   abs(did - r.minutes) > max(SAME * r.minutes, 2) else "")
         done = {"run": _done_block(run, ctx, r) if run is not None else None,
                 "manual": run is None, "compare": compare(did, r.minutes) if r.kind != cp.RACE else None}
     elif r.status == co.MISSED:
@@ -748,7 +801,7 @@ def _detail_session(r, ctx: Ctx, base: str) -> dict:
             and r.auto_day in ctx.off):
         came = f"Déplacée de {JOURS_L[r.auto_day.weekday()]} {r.auto_day.day}."
     actions = []
-    if not ctx.moving:
+    if not ctx.moving and not ctx.readonly:
         if info["can_done"]:
             actions.append({"kind": "status", "value": "done", "label": "C’est fait", "main": r.status == co.PLANNED})
         if info["can_missed"]:
@@ -760,7 +813,9 @@ def _detail_session(r, ctx: Ctx, base: str) -> dict:
         if not coach and r.status == co.PLANNED and r.day >= today and cp.is_fixed(r.structure):
             actions.append({"kind": "link", "href": "/coaching?outil=fixe#coach-tool-fixed", "label": "Modifier"})
         elif info["can_edit"]:
-            actions.append({"kind": "edit", "label": "Modifier"})
+            actions.append({"kind": "edit", "label": "Modifier",
+                            "build": None if r.kind == cp.RACE else cp.custom_form(r.structure),
+                            "built": cp.is_custom(r.structure)})
         if info["can_unlink"]:
             actions.append({"kind": "status", "value": "missed", "label": "Ce n’est pas cette séance", "unlink": True})
         if info["undo"]:
@@ -818,7 +873,9 @@ def detail(day: date, ctx: Ctx, base: str) -> dict:
             "off_label": ON_ACTION if off else OFF_ACTION,
             "rate_id": rate["id"] if rate else None,
             "rest": not sessions and not extras and not went,
-            "can_add": ctx.coach and day >= today}
+            # « Ajouter une séance »: a kind and a duration (a follower's), or built block by block (both)
+            "can_add": not ctx.readonly and day >= today, "add_simple": ctx.coach,
+            "build_new": cp.custom_form(None)}
 
 
 # ── the page ────────────────────────────────────────────────────────────────
@@ -861,17 +918,19 @@ def page(state: co.State, *, d: date | None = None, w: date | None = None, m: da
          vue: str | None = None, move: int | None = None, coach: bool = False, health: bool = False,
          hr_reference: float | None = None,
          critical=None, names: dict | None = None, laps: dict | None = None, base: str = "/coaching",
-         ai: bool = False, adjustments: list | None = None) -> dict:
+         ai: bool = False, adjustments: list | None = None, readonly: bool = False) -> dict:
     """Everything the swapped part draws (see the module's docstring). `laps`: {activity id: laps} of the runs of
     the days shown (one query, coaching_screen.run_ids: no stream is read). `health`: a follower the athlete shows
-    their heart rate and recovery to (routers/coaching.Scope.health)."""
+    their heart rate and recovery to (routers/coaching.Scope.health). `readonly`: a follower who may only look
+    (routers/coaching.Scope.edit false): no action, nothing to move."""
     today = state.clock.today
     selected, monday, month = anchors(state, d, w, m)
     live = [r for r in state.rows if r.status != co.CANCELLED]
-    moving = next((r for r in live if r.id == move and co.movable(r, today)), None) if move else None
+    moving = next((r for r in live if r.id == move and co.movable(r, today)), None) if move and not (
+        coach and readonly) else None
     ctx = Ctx(state, coach=coach, critical=critical, reference=hr_reference, laps=laps or {}, moving=moving,
-              names=names, ai=ai, health=health)
-    done = co.done_by_week(state.runs, state.rows)
+              names=names, ai=ai, health=health, readonly=readonly)
+    done = co.done_by_week(getattr(state, "runs", None) or [], state.rows)
     week_days = [monday + timedelta(days=i) for i in range(7)]
     week_cells: list[dict] = []
     mdays = month_days(month)
@@ -902,6 +961,7 @@ def page(state: co.State, *, d: date | None = None, w: date | None = None, m: da
                    "hard": moving.kind in cp.HARD} if moving else None,
         "ressenti": list(enumerate(cp.RESSENTI, start=1)),
         "kinds": [(k, cp.KINDS[k]) for k in cp.EDITABLE],
+        "build": BUILD_OPTIONS,
         "weekdays": list(JOURS),
         # the AI's adjustments of the day shown (plan_ai.adjustments: empty for a follower and while it is off)
         "adjustments": adjustments or [], "ai": ctx.ai,

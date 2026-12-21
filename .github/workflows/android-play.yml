@@ -1,12 +1,13 @@
 name: Publish Android to Google Play
 
-# Manual, from main: builds the Android App Bundle signed with the upload key, keeps it
-# as an artifact, and sends it to a Google Play track once Play access is configured.
-# Secrets: PF_ANDROID_UPLOAD_KEYSTORE_BASE64, PF_ANDROID_KEYSTORE_PASSWORD,
-# PF_ANDROID_KEY_ALIAS, PF_ANDROID_KEY_PASSWORD (the upload key; Play App Signing holds
-# the app signing key, so a lost upload key is reset from Play Console) and, for the
-# upload itself, PLAY_SERVICE_ACCOUNT_JSON. Google requires the very first bundle of an
-# app to be uploaded by hand in Play Console: take it from this run's artifact.
+# Manual, from main: builds the Android App Bundle with EAS on this runner, keeps it as
+# an artifact, and sends it to a Google Play track once Play access is configured.
+# The upload key lives in EAS under the owner's Expo account (EXPO_TOKEN, as for the
+# iPhone): on the very first run EAS generates it itself, so no key or password ever
+# goes through the repository or a person. Play App Signing holds the app signing key.
+# Google requires the very first bundle of an app to be uploaded by hand in Play
+# Console: take it from this run's artifact. PLAY_SERVICE_ACCOUNT_JSON then lets this
+# workflow upload by itself.
 on:
   workflow_dispatch:
     inputs:
@@ -31,30 +32,26 @@ concurrency:
 jobs:
   bundle:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     defaults:
       run:
         working-directory: mobile
     env:
       HAS_PLAY_ACCESS: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON != '' }}
     steps:
-      - name: Check release branch and signing secrets
+      - name: Check release branch and Expo access
         working-directory: .
         env:
-          KEYSTORE: ${{ secrets.PF_ANDROID_UPLOAD_KEYSTORE_BASE64 }}
-          STORE_PASSWORD: ${{ secrets.PF_ANDROID_KEYSTORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.PF_ANDROID_KEY_ALIAS }}
-          KEY_PASSWORD: ${{ secrets.PF_ANDROID_KEY_PASSWORD }}
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
         run: |
           if [ "$GITHUB_REF" != refs/heads/main ]; then
             echo '::error::Run this release workflow from main.'
             exit 1
           fi
-          # above every earlier upload: 1000 + this workflow's run number
-          echo "PF_ANDROID_VERSION_CODE=$((1000 + GITHUB_RUN_NUMBER))" >> "$GITHUB_ENV"
-          for name in KEYSTORE STORE_PASSWORD KEY_ALIAS KEY_PASSWORD; do
-            if [ -z "${!name}" ]; then echo "::error::The Android upload key secret $name is missing."; exit 1; fi
-          done
+          if [ -z "${EXPO_TOKEN:-}" ]; then
+            echo '::error::EXPO_TOKEN is missing from GitHub Actions secrets.'
+            exit 1
+          fi
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
@@ -71,36 +68,45 @@ jobs:
         with:
           packages: platform-tools
           log-accepted-android-sdk-licenses: false
-      - uses: gradle/actions/setup-gradle@v4
+      - run: sudo apt-get install -y expect > /dev/null
       - run: npm ci
       - run: npm run lint && npm run typecheck && npm test
-      - run: npx expo prebuild --platform android --no-install
-      - run: python3 scripts/check-background-sync.py --android-manifest android/app/src/main/AndroidManifest.xml
-      - name: Build the signed Android App Bundle
+      - name: Check generated background health sync configuration
+        run: |
+          npx expo prebuild --platform android --no-install
+          python3 scripts/check-background-sync.py --android-manifest android/app/src/main/AndroidManifest.xml
+          rm -rf android
+      - name: Build the signed Android App Bundle with EAS
         env:
-          KEYSTORE: ${{ secrets.PF_ANDROID_UPLOAD_KEYSTORE_BASE64 }}
-          PF_ANDROID_KEYSTORE_PASSWORD: ${{ secrets.PF_ANDROID_KEYSTORE_PASSWORD }}
-          PF_ANDROID_KEY_ALIAS: ${{ secrets.PF_ANDROID_KEY_ALIAS }}
-          PF_ANDROID_KEY_PASSWORD: ${{ secrets.PF_ANDROID_KEY_PASSWORD }}
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        # Interactive on purpose, under expect: the only question EAS may ask is whether
+        # to generate the upload key, the first time (refused in --non-interactive mode).
         run: |
-          export PF_ANDROID_KEYSTORE="$RUNNER_TEMP/upload.jks"
-          printf '%s' "$KEYSTORE" | base64 -d > "$PF_ANDROID_KEYSTORE"
-          (cd android && ./gradlew :app:bundleRelease --no-daemon)
-          rm -f "$PF_ANDROID_KEYSTORE"
-          version=$(node -p "require('./app.json').expo.version")
-          echo "PaceForge $version (versionCode $PF_ANDROID_VERSION_CODE), signed with the upload key." >> "$GITHUB_STEP_SUMMARY"
-      - name: Check the bundle is signed with the upload key
+          cat > "$RUNNER_TEMP/eas-build.exp" <<'EOF'
+          set timeout 3000
+          spawn npx --yes eas-cli@24.12.1 build --platform android --profile production --local --output $env(RUNNER_TEMP)/PaceForge.aab
+          expect {
+            -re {Generate a new Android Keystore\?} { send "y\r"; exp_continue }
+            eof
+          }
+          lassign [wait] pid spawnid os_error status
+          exit $status
+          EOF
+          expect "$RUNNER_TEMP/eas-build.exp"
+          test -s "$RUNNER_TEMP/PaceForge.aab"
+      - name: Check the bundle is not signed with the debug key
         run: |
-          jarsigner -verify android/app/build/outputs/bundle/release/app-release.aab > "$RUNNER_TEMP/verify.txt"
-          grep -q 'jar verified' "$RUNNER_TEMP/verify.txt"
-          if keytool -printcert -jarfile android/app/build/outputs/bundle/release/app-release.aab | grep -q 'CN=Android Debug'; then
+          keytool -printcert -jarfile "$RUNNER_TEMP/PaceForge.aab" > "$RUNNER_TEMP/cert.txt"
+          if grep -q 'CN=Android Debug' "$RUNNER_TEMP/cert.txt"; then
             echo '::error::The bundle is signed with the debug key.'
             exit 1
           fi
+          version=$(node -p "require('./app.json').expo.version")
+          echo "PaceForge $version, signed with the EAS upload key." >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         with:
-          name: paceforge-android-${{ env.PF_ANDROID_VERSION_CODE }}
-          path: mobile/android/app/build/outputs/bundle/release/app-release.aab
+          name: paceforge-android-bundle
+          path: ${{ runner.temp }}/PaceForge.aab
           retention-days: 30
       - name: Send the bundle to Google Play
         if: env.HAS_PLAY_ACCESS == 'true'
@@ -108,6 +114,6 @@ jobs:
         with:
           serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
           packageName: fr.paceforge.mobile
-          releaseFiles: mobile/android/app/build/outputs/bundle/release/app-release.aab
+          releaseFiles: ${{ runner.temp }}/PaceForge.aab
           track: ${{ inputs.track }}
           status: ${{ inputs.status }}

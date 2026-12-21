@@ -476,6 +476,23 @@ récup le samedi, la sortie longue le dimanche ; rien de dur le mardi ni le jeud
 séance club seule, « la moitié des répétitions suffit » ; semaine de la course : le rappel du plan, pas de séance
 club.
 
+### Le constructeur de séance
+
+Propriétaire, 21 décembre 2026 : « on ne peut pas mettre des séances spécifiques avec un constructeur de séance
+aussi ? ». Le jour choisi, « Ajouter une séance » (l’athlète, et la personne qui peut modifier son plan) et, sur une
+séance à venir, « Modifier » › « Construire la séance » écrivent une séance bloc par bloc.
+
+| Ce qui | Comment | D’où |
+|---|---|---|
+| Ce qu’elle contient | Un nom (40 caractères ; sinon « Séance construite »), un type (Séance, Côtes, Sortie longue, Footing), un échauffement, **jusqu’à 4 blocs** (répétitions de 1 à 40, effort de 15 s à 1 h, récup de 0 à 10 min, intensité), une récup entre les blocs, un retour au calme. Les blocs 2 à 4 restent repliés ; un bloc laissé à « — » n’en fait pas partie. | choix pratique `CUSTOM_*` |
+| Les intensités | Celles du plan : Facile (endurance), Soutenu (seuil), Vite (VMA) — les niveaux 2, 3, 4 et leurs cibles (allure tirée de la vitesse critique, zones cardio, cardio « trop court » sous 3 min), comme pour les séances écrites par le plan. | « L’intensité » (Persinger 2004 ; Helgerud 2007 ; Seiler 2013) |
+| Sa durée | La somme exacte de ses pas, à la minute au-dessus (jamais arrondie à 5 min : l’athlète l’a écrite), de 10 min à 10 h. | `custom_session` |
+| Ses minutes dures | Les efforts de niveau 3 et plus comptent dans les 20 % de la semaine, comme ceux du plan (`hard_minutes`). | Seiler 2010 |
+| Le plan | Elle est épinglée : aucune régénération, ni l’ajustement par IA, ne la réécrit. Elle part sur la montre (Garmin : blocs répétés, récup entre les blocs en RECOVERY) et dans le calendrier comme les autres. | — |
+
+Sans JavaScript, tout fonctionne (des listes et des volets repliés) ; avec, la durée totale s’affiche en direct.
+Structure : `{"key": "perso", "name", "text", "steps"}`, un pas `recup` entre deux blocs ; aucune migration.
+
 ### Les plans faits avant les profils
 
 Un plan créé avant le 22 novembre 2026 n’a ni intention ni niveau (`coaching_plans.intent`, `level` vides). **Il
@@ -626,7 +643,24 @@ charge (`adaptation`, `lighter_reason`, `week_missed`).
 | 2 séances manquées ou plus (pas toutes) | −20 %, la séance de qualité devient un footing | « Semaine allégée : plusieurs séances manquées la semaine dernière. » |
 | Toute la semaine manquée (des séances prévues, aucune faite, aucune sortie enregistrée) | Le même volume : la progression est décalée d’une semaine | « Même volume que la semaine dernière, restée sans séance. » |
 | Deux semaines manquées de suite | On repart de la base, recalculée sur les activités réelles (plancher 1 h) | « Reprise en douceur après deux semaines sans séance. » |
+| Moins de 80 % du temps prévu couru (toutes sorties comptées) | Au plus le temps couru +10 %, puis +10 % par semaine depuis le réalisé jusqu’à rejoindre le plan | « Volume repris de ce que tu as couru la semaine dernière, +10 %. » (Options seulement : la semaine n’affiche plus de phrase) |
 | Rien de tout cela | La progression prévue continue | — |
+
+**Prévu contre réalisé** (propriétaire, 20 décembre 2026 : « pour le coaching tu penses qu'il faut voir ce qui
+était prévu vs ce qui a été fait dans le calendrier ? », puis « oui »). La charge à suivre est celle qui a été
+faite, pas celle qui était prescrite (Impellizzeri 2019 ; consensus de Bourdon 2017 sur le suivi de la charge) :
+après une semaine nettement en dessous du plan, revenir d’un coup au volume prévu ferait un saut. La semaine suivante
+est donc plafonnée au temps réellement couru +10 % (le rythme de `GROWTH` : Nielsen 2014 ; Damsted 2019), et la
+montée continue de +10 % par semaine depuis le réalisé tant que le plan est au-dessus (`under_done`, clé `cap` de
+l’adaptation). Le seuil de 80 % est (H), sans étude ; il rejoint celui de « Fait autrement » (`FIT`). Avec un
+allègement (ressenti, séances manquées, forme), le plus petit des deux volumes l’emporte. Pas en affûtage.
+
+Dans le calendrier, chaque séance passée dit ce qu’elle est devenue (`coaching.outcome`) : **faite** (remplie),
+**raccourcie** (moins de 80 % du prévu : une jauge sous la séance, temps couru contre temps prévu ; sur téléphone, la
+pastille remplie à proportion), **remplacée** (une sortie lue comme une autre séance a pris sa place : la marque
+« répéter » devant son nouveau nom, le détail dit laquelle était prévue) ou **pas faite** (grisée, barrée). Dans la
+frise des semaines, chaque semaine passée et la semaine en cours montrent le temps couru en plein dans la barre du
+prévu laissée pâle, à la même échelle (une semaine courue au-delà du plan dépasse) ; la bulle dit « 3h10 / 4h00 ».
 
 En affûtage, le volume n’est pas réduit davantage ; seul le rappel devient un footing. La semaine où le plan est créé
 (ou refait) reste telle que choisie.
@@ -1313,9 +1347,11 @@ d’état qu’il faut expliquer est un défaut. Aucune règle du plan n’a cha
    9 nov. au 29 nov., Spécifique du …, la course le 26 janv. »), plus sous les barres (propriétaire, 6 déc. 2026 :
    « Il faut alléger la partie coaching il y a trop d'informations »).
 3. **Le calendrier, en semaine ou en mois.** Les deux vues sont dans la page ; la feuille de style en montre une : le
-   **mois, sur toutes les largeurs** (propriétaire, 18 déc. 2026 : « Met la vue mois par défaut » ; jusque-là la
-   semaine sur un téléphone). « Semaine | Mois », en vue sur toutes les largeurs, change de vue sur place et **retient le choix
-   sur l’appareil** (`localStorage`, clé `pf-coach-vue-2` : les choix d’avant le 18 déc. sont oubliés une fois, lu avant le dessin de la page ; sans lui, la vue de l’écran ; sans JavaScript, les
+   **mois sur un écran large, la semaine sur un téléphone** (propriétaire, 18 déc. 2026 : « Met la vue mois par
+   défaut », puis 21 déc. 2026 : « Pour le coaching prévu réalisé peut être la vue semaine est mieux sur
+   téléphone ? » : sur un téléphone, la carte de chaque séance dit le temps couru contre le prévu, ce que la pastille
+   du mois ne peut pas). « Semaine | Mois », en vue sur toutes les largeurs, change de vue sur place et **retient le choix
+   sur l’appareil** (`localStorage`, clé `pf-coach-vue-3` : les choix d’avant le 21 déc. sont oubliés une fois, lu avant le dessin de la page ; sans lui, la vue de l’écran ; sans JavaScript, les
    deux sont des liens `?vue=semaine|mois`). Sur la même rangée, à droite, ‹ › (et « Aujourd’hui ») de la vue montrée ;
    le titre dessous, sur une ligne : « 30 nov. – 6 déc. » (« Semaine du » au lecteur d’écran seul), « Décembre 2026 ».
    - **La semaine** : sur un téléphone, sept rangées pleine largeur — la date, la séance en un mot et sa durée, son
@@ -1467,8 +1503,9 @@ plan », sous « <Prénom> suit ton plan » :
 > <Prénom> verra aussi ton cardio, ta récupération, ta page Santé et la raison des ajustements. Tu peux l’arrêter à
 > tout moment.
 
-La phrase du panneau reste vraie dans les deux états : « La personne à qui tu donnes le code voit ton plan et peut
-l’ajuster. Tes données de santé : seulement si tu le décides, pour chaque personne. »
+La phrase du panneau reste vraie dans les deux états : « La personne à qui tu donnes le code voit ton plan. Tu
+choisis si elle peut aussi le modifier, ou seulement le voir. Tes données de santé : seulement si tu le décides, pour
+chaque personne. »
 
 | | Éteint (par défaut, et tout lien d’avant) | Allumé pour cette personne |
 |---|---|---|
@@ -1486,8 +1523,9 @@ section « Tendances » de Santé n’est pas rendue) : sa phrase vise le cardio
 décrire, pas le poids — à lui de le dire s’il le veut ; l’e-mail de l’athlète ; les autres personnes qui suivent le
 plan ; Réglages, l’export, toute connexion de source.
 
-**Les droits d’écriture ne changent pas** : la personne qui suit peut, comme avant, ajouter, déplacer, modifier et
-supprimer une séance et commenter. Elle n’a ni « Annuler cet ajustement », ni « Alléger aujourd’hui », ni les
+**Les droits d’écriture ne dépendent pas de cet interrupteur** (voir « Modifier ou seulement voir » ci-dessous) :
+une personne qui peut modifier ajoute, déplace, modifie et supprime une séance, commente, et change les réponses du
+plan. Aucune n’a ni « Annuler cet ajustement », ni « Alléger aujourd’hui », ni les
 corrections d’une lecture, ni le ressenti, ni l’interrupteur de l’option « forme » : ce sont les routes de l’athlète
 (`own_scope`).
 
@@ -1514,6 +1552,35 @@ corrections d’une lecture, ni le ressenti, ni l’interrupteur de l’option �
   (`docs/official-connectors.md`, `docs/strava-connexion.md`).
 - Tests : `tests/test_coaching_follower_health.py`, `tests/test_coaching_follower_health_ai.py` (les deux états ;
   aucune valeur de santé semée n’apparaît dans les pages de la personne qui suit tant que l’interrupteur est éteint).
+
+### Modifier ou seulement voir
+
+Propriétaire, 20 décembre 2026 : « est-ce que plusieurs personnes peuvent regarder le plan de coaching de quelqu’un, le
+mettre à jour, créer des séances et le modifier ? », puis « les deux » à la question : un rôle « lecture seule » pour
+les proches, et les réglages du plan pour la personne qui l’entraîne. Plusieurs personnes peuvent suivre un même plan
+(une ligne `coaching_links` par personne, comme avant).
+
+| | Peut modifier (par défaut, et tout lien d’avant) | Voit seulement |
+|---|---|---|
+| Le code | « Code pour modifier mon plan » | « Code pour voir seulement » |
+| Les séances | Ajouter, modifier, déplacer, supprimer, commenter | Les voir, toutes ; aucun bouton, rien à glisser |
+| Les réponses du plan | « Modifier le plan de <Prénom> » → `/coaching/athletes/<id>/reglages` : l’écran de « Refaire le plan » (objectif, jours, sortie longue, volume, semaines de pic), le plan de l’athlète refait à partir d’aujourd’hui, ses séances faites gardées | Rien (une ligne : « <Prénom> te montre son plan : tu le vois, sans le modifier. ») |
+
+**Restent à l’athlète, quel que soit le rôle** : créer ou arrêter le plan, le ressenti, « C’est fait » / « Pas
+faite », « Indispo », l’agenda, la séance fixe, l’option « forme », les corrections d’une lecture, le partage.
+
+**Les règles.**
+- `coaching_links.can_edit` et `coaching_invites.can_edit` (migration `a2b3c4d5e6f7`, vrai par défaut : rien ne change
+  pour un lien d’avant). Le code porte le droit choisi ; un nouveau code tapé par une personne qui suit déjà remplace
+  son droit par celui du code.
+- L’athlète le change à tout moment, par personne, d’un interrupteur « <Prénom> peut modifier mon plan » sous son nom
+  (`POST /coaching/coaches/<id>/droits`, `own_scope`). Lu à chaque requête (`coach_scope` → `Scope.edit`) : la
+  requête suivante le respecte.
+- Côté serveur, chaque route qui change le plan (`/sessions…/edit`, `/move`, `/note`, `/delete`, `/sessions`,
+  `/reglages`, `/apercu`, `/plan`) répond 404 à une personne qui voit seulement (`_writable`, `editor_scope`) ; côté
+  écran, `coaching_screen.page(readonly=True)` ne donne aucune action et rien à déplacer.
+- L’export : `coachs[].peut_modifier`, `athletes_suivis[].peut_modifier`.
+- Tests : `tests/test_coaching_follower_rights.py`.
 
 ## Sur la montre Garmin
 
@@ -1655,6 +1722,15 @@ Chaque référence a été ouverte le 22 novembre 2026 (sa fiche PubMed, ou le t
 résumé lu : ce qui lui est attribué plus haut est ce qu’elle dit. La phrase qui suit chacune dit sur qui elle porte.
 
 **La progression et les blessures**
+
+- Bourdon P. C., Cardinale M., Murray A. et al. (2017). Monitoring athlete training loads: consensus statement.
+  *International Journal of Sports Physiology and Performance*, 12(Suppl 2), S2161–S2170.
+  [10.1123/ijspp.2017-0208](https://doi.org/10.1123/ijspp.2017-0208). Déclaration de consensus ; le suivi de la
+  charge réellement faite pour ajuster la suite du plan.
+- Impellizzeri F. M., Marcora S. M., Coutts A. J. (2019). Internal and external training load: 15 years on.
+  *International Journal of Sports Physiology and Performance*, 14(2), 270–273.
+  [10.1123/ijspp.2018-0935](https://doi.org/10.1123/ijspp.2018-0935). Commentaire ; la charge prescrite n’est pas
+  la charge faite, c’est celle-ci qu’on mesure.
 
 - Frandsen J. S. B., Hulme A., Parner E. T. et al. (2025). How much running is too much? Identifying high-risk
   running sessions in a 5200-person cohort study. *British Journal of Sports Medicine*, 59(17), 1203–1210.

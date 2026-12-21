@@ -1,8 +1,9 @@
 {% extends "base.html" %}
+{% from "partials/_icons.html" import icon %}
 {% block title %}Tests musculaires — PaceForge{% endblock %}
 {% block content %}
 <div class="pf-health pf-sante4 pf-lactate pf-muscles">
-    <a class="pf-back" href="/coaching/tests">‹ Mes tests</a>
+    <a class="pf-back" href="/coaching/tests">{{ icon("chev-l", "w-4 h-4") }}Mes tests</a>
     <div class="pf-lactate-head"><h1 class="pf-sante-h1">Tests musculaires</h1>{% if current and not edit %}<a href="#nouveau-test" class="pf-btn pf-btn-primary pf-btn-sm" data-open-test>Nouveaux tests</a>{% endif %}</div>
     <p class="pf-sante-note">Une jambe à la fois : les écarts entre tes deux côtés, et les repères publiés.</p>
     {% if current and not edit %}

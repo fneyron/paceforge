@@ -522,6 +522,47 @@ def test_an_adaptation_changes_the_weeks_volume_and_its_quality_session():
     assert [restart[M0 + timedelta(weeks=i)]["target"] for i in (2, 3, 4, 5)] == [120, 130, 145, 110]
 
 
+def test_a_week_run_well_under_its_plan_starts_the_next_one_from_what_was_run():
+    """Planned against done (owner, 20 Dec 2026): under 80 % of the minutes planned, the next week holds what was run
+    +10 %, and the climb back goes on +10 % a week from what was run until the plan is met again."""
+    w1 = M0 + timedelta(weeks=1)
+    planned = {M0: 300}
+    assert cp.under_done(w1, {M0: 250}, planned, 330) is None, "83 %: the plan goes on"
+    assert cp.under_done(w1, {M0: 180}, planned, 330) == 200, "60 %: 180 min run, +10 %"
+    assert cp.under_done(w1, {M0: 0}, planned, 330) is None, "nothing run: the whole week missed is another rule"
+    assert cp.under_done(w1, {M0: 30}, planned, 330) == cp.WEEK_FLOOR, "never under the floor"
+    assert cp.under_done(w1, {M0: 180}, {}, 330) is None, "nothing planned, nothing to compare"
+    assert cp.under_done(w1, {M0: 300}, planned, 330, capped_before=True) is None, "the plan met again: no cap"
+    assert cp.under_done(w1, {M0: 250}, planned, 330, capped_before=True) == 275, "the climb back goes on"
+    facts = [cp.Fact(M0 + timedelta(days=1), cp.FOOTING, "done", 3)]
+    assert cp.adaptation(facts, w1, {M0: 180}, 150, planned=planned, target=330) == {"reason": cp.REALISE, "cap": 200}
+    assert cp.adaptation(facts, w1, {M0: 180}, 150, closed=False, planned=planned, target=330) is None, \
+        "a week still running is not read against its plan"
+    two = facts + [cp.Fact(M0 + timedelta(days=d), cp.FOOTING, "missed") for d in (2, 4)]
+    assert cp.adaptation(two, w1, {M0: 180}, 150, planned=planned, target=330) == {
+        "reason": "manquees", "factor": 0.8, "cap": 200}, "both: the smaller volume wins"
+    assert cp.with_form({"reason": cp.REALISE, "cap": 200}) == {"reason": cp.FORM, "factor": 0.8, "cap": 200}
+
+
+def test_a_capped_week_holds_what_was_run_and_the_plan_goes_on_after():
+    days, base = (1, 3, 5, 6), 200
+    until = M0 + timedelta(weeks=8)
+    plain = cp.week_targets(_inputs(days, base), until)
+    m = M0 + timedelta(weeks=2)
+    capped = cp.week_targets(_inputs(days, base, adaptations={m.isoformat(): {"reason": cp.REALISE, "cap": 150}}),
+                             until)
+    assert capped[m]["target"] == 150 and capped[m]["capped"] and capped[m]["reason"] == cp.REALISE
+    assert capped[m]["planned"] == plain[m]["target"], "the plan's own volume kept beside it"
+    assert {x: capped[x]["target"] for x in capped if x != m} == {x: plain[x]["target"] for x in plain if x != m}
+    loose = cp.week_targets(_inputs(days, base, adaptations={m.isoformat(): {"reason": cp.REALISE, "cap": 900}}),
+                            until)
+    assert loose[m]["target"] == plain[m]["target"] and not loose[m]["capped"] and loose[m]["reason"] is None
+    week = next(w for w in cp.build(_inputs(days, base, adaptations={m.isoformat(): {"reason": cp.REALISE,
+                                                                                         "cap": 150}}), TODAY)
+                if w.monday == m)
+    assert abs(sum(s.minutes for s in week.sessions) - 150) <= 15
+
+
 def test_the_ressenti_never_cuts_a_taper_further():
     race = M0 + timedelta(weeks=6, days=6)
     key = (cp.monday_of(race) - timedelta(weeks=1)).isoformat()
@@ -620,3 +661,22 @@ def test_a_session_a_person_holds_is_never_the_target_of_a_move():
         "Thursday is pinned, Friday is free and empty"
     assert cp.move_day(mon + timedelta(days=1), (1, 3, 5, 6), slots, cp.QUALITY) is None, \
         "Thursday pinned, Saturday the eve of the long run: dropped"
+
+
+def test_the_plan_reads_the_week_behind_against_its_sessions():
+    """coaching.read_adaptations: the week behind's sessions (planned minutes, the race left out) against every run
+    of that week; the cap kept on this week, the next week left to be read once this one is over."""
+    from types import SimpleNamespace
+
+    from app.services import coaching as co
+
+    w1 = M0 + timedelta(weeks=1)
+    plan = SimpleNamespace(adaptations=None, start_monday=M0)
+    rows = [SimpleNamespace(day=M0 + timedelta(days=d), kind=cp.FOOTING, status=st, ressenti=None, minutes=m, structure=None)
+            for d, st, m in ((1, "done", 60), (3, "done", 60), (5, "done", 120), (6, "cancelled", 60))]
+    targets = {M0: {"planned": 240, "capped": False}, w1: {"planned": 270, "capped": False}}
+    assert co.read_adaptations(plan, rows, {M0: 150}, w1 + timedelta(days=2), 150, None, targets)
+    assert plan.adaptations == {w1.isoformat(): {"reason": cp.REALISE, "cap": 165}}, "150 of 240 run: 150 + 10 %"
+    plan.adaptations = None
+    assert not co.read_adaptations(plan, rows, {M0: 200}, w1 + timedelta(days=2), 150, None, targets), "83 %"
+    assert plan.adaptations is None

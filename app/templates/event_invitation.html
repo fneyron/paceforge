@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{#- Coaching › Événements › the invitation link. Signed out: the event's name and day, and the way to sign in (the
+    link waits in a cookie, routers/events). Signed in and not on the list yet: the event and three answers, each
+    joining it. A link unknown or replaced: one sentence. -#}
+{% from "partials/_icons.html" import icon %}
+
+{% block title %}{{ event.title if event else "Invitation" }} — PaceForge{% endblock title %}
+
+{% macro body() %}
+<div class="pf-coach pf-ev pf-ev-invitation">
+    {% if not event %}
+    <h1 class="pf-h1">Invitation</h1>
+    <p class="pf-ev-lead" id="ev-dead">Ce lien ne mène à aucun événement : il a peut-être été remplacé. Demande le nouveau lien à la personne qui organise.</p>
+    {% else %}
+    <p class="pf-ev-eyebrow">Invitation</p>
+    <span class="pf-ev-kind is-{{ event.kind }}">{{ kinds[event.kind] }}</span>
+    <h1 class="pf-h1">{{ event.title }}</h1>
+    <p class="pf-ev-when-big">{{ icon("calendar", "w-4 h-4") }}<span>{{ when }}</span></p>
+    {% if user %}
+    {% if event.place %}<p class="pf-ev-when-big">{{ icon("map", "w-4 h-4") }}<span>{{ event.place }}</span></p>{% endif %}
+    {% if organiser %}<p class="pf-ev-hint">Organisé par {{ organiser }}{% if count %} · {{ count }} {{ "personne vient" if count == 1 else "personnes viennent" }}{% endif %}</p>{% endif %}
+    {% if error %}<p class="pf-coach-error" role="alert" id="ev-error">{{ error }}</p>{% endif %}
+    {% if event.cancelled_at %}<p class="pf-coach-error" role="status">Événement annulé.</p>{% endif %}
+    <form method="post" action="{{ base }}/invitation/{{ token }}" class="pf-ev-answers">
+        <input type="hidden" name="csrf_token" value="{{ csrf }}">
+        {% if event.cancelled_at %}<button type="submit" class="pf-btn pf-btn-secondary" id="ev-join">Voir l’événement</button>
+        {% else %}{% for key, label in answers.items() %}<button type="submit" name="answer" value="{{ key }}" id="ev-join-{{ key }}" class="pf-ev-answer is-{{ key }}">{{ label }}</button>{% endfor %}{% endif %}
+    </form>
+    {% else %}
+    <p class="pf-ev-lead">Connecte-toi à PaceForge pour voir les détails et répondre.</p>
+    <div class="pf-ev-actions">
+        <a class="pf-btn pf-btn-primary" id="ev-login" href="/auth/login?next=evenement">Se connecter</a>
+        <a class="pf-btn pf-btn-secondary" id="ev-register" href="/auth/register?next=evenement">Créer un compte</a>
+    </div>
+    {% endif %}
+    {% endif %}
+</div>
+{% endmacro %}
+
+{% block content %}{% if user %}{{ body() }}{% endif %}{% endblock content %}
+{% block content_public %}{% if not user %}<div class="pf-auth-page"><main id="main-content" tabindex="-1" class="pf-auth"><div class="w-full max-w-sm">
+    <div class="text-center mb-8"><a href="/" class="pf-logo pf-auth-logo" aria-label="PaceForge, accueil">{% include "partials/_logo_mark.html" %}<span>PaceForge</span></a></div>
+    {{ body() }}</div></main></div>{% endif %}{% endblock content_public %}

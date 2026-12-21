@@ -384,7 +384,9 @@ def test_the_a11y_fixes_in_css_and_js():
                  ".pf-viz-legend .pf-lg:is(.is-ref, .is-mean) { background: none; border-top-color: CanvasText; }",
                  ".pf-ph.is-deep { background: CanvasText; }"):
         assert rule in fc, rule
-    assert 'content: " ›" / "";' in css and 'content: " ⌄" / "";' in css and 'content: "›" / "";' in css
+    # the disclosure chevron is drawn (one mask for every fold), its alternative text empty (owner, 21 Dec 2026)
+    assert ':is(.pf-train-fold, .pf-health-panel, .pf-chart-details, .pf-fold, .pf-trend-row, .pf-panel-d) > summary::after {' in css
+    assert 'content: "" / "";' in css and 'content: " ⌄"' not in css
     for path in ("app/services/sante.py", "app/services/sante_score.py", "app/services/sante_sleep.py",
                  "app/services/training_view.py", "app/services/race_prep.py"):
         assert "Touche " not in (ROOT / path).read_text(), path  # the sliders' text: « Choisis … »

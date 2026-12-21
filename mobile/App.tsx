@@ -22,6 +22,10 @@ import { useOfflinePlans } from './src/useOfflinePlans';
 import { OfflinePlansScreen } from './src/OfflinePlansScreen';
 import { busyIntervals, phoneCalendarShellScript, PhoneRequest, phoneRequest, phoneSendScript } from './src/phone-calendar';
 import { calendarAccess, openPhoneSettings, readPhoneEvents } from './src/phone-calendar-native';
+import { openedUrl, pushScript, readSessions } from './src/reminders';
+import { launchUrl, onTap, pushToken, scheduleReminders } from './src/reminders-native';
+import { readWidget } from './src/widget';
+import { clearWidget, writeWidget } from './src/widget-native';
 
 const random = () => Array.from(Crypto.getRandomBytes(32), b => b.toString(16).padStart(2, '0')).join('');
 
@@ -57,7 +61,6 @@ function Companion() {
   const [detail, setDetail] = useState<DeviceDetail>(null);
   const [pagePath, setPagePath] = useState('');
   const detailRef = useRef<DeviceDetail>(null);
-  const listWanted = useRef(false);
   const connectAfterCheck = useRef<Provider | null>(null);  // a web connect link, its state not read yet  // « Détails › » of a notice: the connections' list, where its cause is said
   detailRef.current = detail;
   const [connections, setConnections] = useState<Connections | null>(null);
@@ -205,10 +208,27 @@ function Companion() {
     return () => subscription.remove();
   }, []);
 
+  // Coaching's local reminders (src/reminders.ts): a tap opens Coaching at that day, also from a cold start
+  const openReminder = useEffectEvent((data: unknown) => {
+    const target = openedUrl(data);
+    if (!target || lock.current || offline.busy) return;
+    afterSave(() => {
+      offline.setView(null);
+      setTab('coaching'); setShowWeb(false); setDetail(null); setError(''); setStatus('');
+      tabLocations.current.coaching = target;
+      loadScreen(target);
+    });
+  });
+  useEffect(() => {
+    launchUrl().then(data => { if (data) openReminder(data); }).catch(() => {});
+    return onTap(data => openReminder(data));
+  }, []);
+
   const onAppLink = useEffectEvent((link: string) => {
     if (link === 'paceforge://privacy') openSettings('/mobile/privacy');
     if (link === 'paceforge://devices') openTab('devices');
     if (link === 'paceforge://health') openHealth();
+    if (link === 'paceforge://coaching') openTab('coaching');
   });
 
   function finish() { lock.current = false; pending.current = null; setBusy(false); if (watchdog.current) clearTimeout(watchdog.current); }
@@ -303,6 +323,8 @@ function Companion() {
     if (logoutSeen.current) return;
     logoutSeen.current = true;
     cancelAccountWork(true); offline.forget(); setBlock('logout'); void blockBackgroundSync('logout').catch(() => {});
+    // the reminders and the widget belong to the account that left
+    void scheduleReminders([]).catch(() => {}); try { clearWidget(); } catch { /* no widget in this build */ }
   }
   function cancelAccountWork(release = false) {
     accountEpoch.current++;
@@ -499,6 +521,20 @@ function Companion() {
           setLoadError(''); onForeground(); return;
         }
         if (data?.type === 'appearance' && typeof data.dark === 'boolean') { webAppearance.current = true; setDark(data.dark); return; }
+        if (data?.type === 'coaching-reminders') {
+          const sessions = readSessions(data);
+          if (sessions) {
+            // with a push token, « C'était comment ? » comes from the server right after the run, not at 20h30
+            void (sessions.length ? pushToken() : Promise.resolve(null)).then(token => {
+              const script = pushScript(token, Platform.OS);
+              if (script) web.current?.injectJavaScript(script);
+              return scheduleReminders(sessions, new Date(), !!script);
+            }).catch(() => {});
+          }
+          const widget = readWidget(data);
+          if (widget) { try { writeWidget(widget); } catch { /* an older build without the widget */ } }
+          return;
+        }
         const phone = phoneRequest(event.nativeEvent.url, data);
         if (phone) { void phoneCalendar(phone); return; }
       } catch { /* Other messages are validated by the account bridge below. */ }
@@ -554,13 +590,14 @@ function Companion() {
         restoreSync(); finish();
         if (reply.link && reply.task.action) void signIn(reply.task.action.provider, reply.link);
         else if (reply.task.action?.kind === 'link') setError('La connexion ne peut pas s’ouvrir. Réessaie dans un instant.');
-        // Réglages is one page (owner, 2026-12-16: « tout sur la même page »): once the account is confirmed, the
-        // site's /settings, which lists every connection with the account; a connection's or Apple Santé's own
-        // screen opens from it (openDetail). A screen already open, a message to read, or Apple Santé to confirm stays.
-        else if (!reply.task.action && detailRef.current === null && !reply.result && !afterRefreshShown && !listWanted.current && !replaced &&
-          // Apple Santé to confirm (a refused token, another account): the list says it first, with its way out
-          !needsReconnect && !(pair && reply.snapshot.user_id !== pair.user_id)) openSettings();
-        listWanted.current = false;
+        // Réglages is one page (owner, 2026-12-16: « tout sur la même page »; 2026-12-20: « de sérieux problèmes
+        // d'uniformité »): the site's /settings, never a list of the app's own. A connection's or Apple Santé's own
+        // screen opens from it (openDetail); a screen already open stays. Apple Santé to confirm (a refused token,
+        // another account): its own screen, with its way out.
+        else if (!reply.task.action && detailRef.current === null) {
+          if (needsReconnect || (pair && reply.snapshot.user_id !== pair.user_id)) openDetail('health');
+          else openSettings();
+        }
         const wanted = connectAfterCheck.current;
         connectAfterCheck.current = null;
         if (wanted && !reply.task.action && !replaced) {
@@ -647,8 +684,8 @@ function Companion() {
    * the Garmin password, is closed (4 Dec. 2026), and nothing opens while the server does not offer the official one. */
   function connectProvider(provider: Provider, known: Connections | null = connections) {
     if (lock.current) return;
-    // Garmin, Oura and WHOOP: only while the server offers their official connection to this account
-    if (['garmin', 'oura', 'whoop'].includes(provider) && !known?.official.includes(provider)) return;
+    // Garmin, Oura, WHOOP and Withings: only while the server offers their official connection to this account
+    if (['garmin', 'oura', 'whoop', 'withings'].includes(provider) && !known?.official.includes(provider)) return;
     refreshConnections({ provider, kind: 'link' });
   }
   /** The sheet shares no cookie with the app's WebView: a one-time ticket signs it in (server), and it lives only
@@ -809,7 +846,7 @@ function Companion() {
       // The phone receipt is local: reading it needs neither a connection check
       // nor another bridge navigation, especially after a network failure.
       setTab('devices'); setShowWeb(false); setDetail('health'); setStatus(''); setError('');
-    } else { listWanted.current = true; openTab('devices'); }
+    } else openTab('devices');
   }
   function pageFailed(message: string) {
     pageLoadFailed.current = true; setPageLoading(false);
@@ -819,6 +856,10 @@ function Companion() {
   }
   const webVisible = (tab !== 'devices' || showWeb) && offline.view === null;
   const onSettings = pagePath === '/settings';  // Réglages' own page: no way « back » to it
+  // Réglages before its page (/settings) is shown: a loader while the account is checked, never a list of the
+  // app's own (owner, 2026-12-20); a check that failed says so, with « Réessayer ».
+  const settingsPending = tab === 'devices' && !showWeb && detail === null && offline.view === null;
+  const openingSettings = settingsPending && busy;
   const concealBridge = bridgeDocument && pending.current?.kind !== 'pair';
   const concealLoading = pageLoading && pending.current === null;
   const checkingConnectionsInline = pending.current?.kind === 'connections' && !!pending.current.pageUrl;
@@ -839,7 +880,7 @@ function Companion() {
       onAccessibilityAction={event => { if (event.nativeEvent.actionName !== 'refresh') return; if (reloadable(webLocation.current)) reloadPage(); else refresh(); }}>PaceForge</Text></View>
       <Pressable accessibilityRole="button" accessibilityLabel="Réglages et connexions" accessibilityState={{ disabled: busy || leaving || offline.busy }} disabled={busy || leaving || offline.busy} onPress={() => openTab('devices')} style={styles.settings}><Text style={[styles.settingsText, night && styles.darkAccent]}>Réglages</Text></Pressable></View>
     {webVisible && refreshable(webLocation.current) && userRefreshing && (busy || pageRefreshing) ? <View style={[styles.syncStatus, night && styles.darkSurface]} accessibilityLiveRegion="polite">
-      <ActivityIndicator size="small" color={night ? '#a6a6ad' : '#62736d'} /><Text style={[styles.syncText, night && styles.darkMuted]}>Actualisation…</Text>
+      <ActivityIndicator size="small" color={night ? '#a6a6ad' : '#63636a'} /><Text style={[styles.syncText, night && styles.darkMuted]}>Actualisation…</Text>
     </View> : null}
     {webVisible && visibleIssue && !busy && !leaving && !pageRefreshing ? <Pressable style={[styles.syncNotice, night && styles.darkSurface]} accessibilityRole="button"
       accessibilityLabel={`${visibleIssue} ${retryNavigation.current ? 'Réessayer la sauvegarde.' : consentNotice ? 'Ouvrir Santé.' : 'Ouvrir les connexions.'}`}
@@ -847,10 +888,11 @@ function Companion() {
     <View style={styles.content}>
     {offline.view !== null && <OfflinePlansScreen plans={offline.library.plans} selected={offline.view} select={offline.setView}
       notice={offline.notice} remove={offline.remove} close={() => { offline.setView(null); setTab('courses'); loadScreen(tabLocations.current.courses || ORIGIN + '/simulator'); }} />}
-    {tab === 'devices' && !showWeb && offline.view === null && <DevicesScreen detail={detail} select={selectDetail} pair={pair} last={last} report={report}
+    {openingSettings && <View style={styles.returning} accessibilityLabel="Chargement des réglages"><ActivityIndicator color={night ? '#a6a6ad' : '#0b5f6e'} /></View>}
+    {tab === 'devices' && !showWeb && offline.view === null && !openingSettings && <DevicesScreen detail={detail} select={selectDetail} pair={pair} last={last} report={report}
       busy={busy} ready={ready} status={status} error={error || (detail === 'health' ? '' : visibleIssue)} connections={connections} needsReconnect={needsReconnect}
       connectHealth={connectHealth} sync={() => sync(false, false, false, true)} disconnect={disconnect}
-      connect={connectProvider} act={refreshConnections} settings={openSettings} openConsent={openConsent} />}
+      connect={connectProvider} act={refreshConnections} retry={() => openTab('devices')} openConsent={openConsent} />}
     {webVisible && tab === 'courses' && (offline.busy || offline.notice) && <View style={[styles.syncStatus, night && styles.darkSurface]} accessibilityLiveRegion="polite">
       {offline.busy && <ActivityIndicator size="small" />}<Text style={[styles.syncText, night && styles.darkMuted]}>{offline.busy ? 'Enregistrement du plan sur le téléphone…' : offline.notice}</Text>
     </View>}
@@ -926,7 +968,7 @@ function Companion() {
               return false;
             }
             // Réglages' « Connecter » of an official connection: the app's screen, its sheet signs in.
-            const official = /^\/connect\/(coros|garmin|oura|whoop)$/.exec(path);
+            const official = /^\/connect\/(coros|garmin|oura|whoop|withings)$/.exec(path);
             if (official) { connectFromWeb(official[1] as Provider); return false; }
             return true;
           }
@@ -994,8 +1036,8 @@ const styles = StyleSheet.create({
   heading: { flex: 1 }, settings: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 4 }, settingsText: { color: '#0b5f6e', fontSize: 13, fontWeight: '600' },
   brand: { color: '#0b1a1f', fontSize: 21, fontWeight: '700', letterSpacing: -0.65 },
   syncStatus: { minHeight: 32, paddingHorizontal: 20, paddingVertical: 5, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: '#fff' },
-  syncText: { color: '#62736d', fontSize: 12, lineHeight: 18, flexShrink: 1 },
-  syncNotice: { minHeight: 44, paddingHorizontal: 20, paddingVertical: 8, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, backgroundColor: '#f4f6f8' },
+  syncText: { color: '#63636a', fontSize: 12, lineHeight: 18, flexShrink: 1 },
+  syncNotice: { minHeight: 44, paddingHorizontal: 20, paddingVertical: 8, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, backgroundColor: '#f2f6f7' },
   noticeLink: { color: '#0b5f6e', fontSize: 12, fontWeight: '600' },
   content: { flex: 1 }, web: { flex: 1 }, returning: { flex: 1, alignItems: 'center', justifyContent: 'center' }, hidden: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, opacity: 0 },
   unavailable: { flex: 1, padding: 24, justifyContent: 'center', gap: 16 },

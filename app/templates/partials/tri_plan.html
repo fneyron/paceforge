@@ -5,12 +5,12 @@
 <div id="tri-plan" class="space-y-4">
     <div class="flex items-center gap-2">
         <h1 class="text-lg font-semibold tracking-tight truncate">{{ route.name }}</h1>
-        <span class="text-[10px] px-1.5 py-0.5 rounded-md bg-amber-50 text-amber-700 font-semibold uppercase tracking-wide shrink-0">Triathlon {{ formats[fmt].label.split('·')[0].strip() }}</span>
+        <span class="text-[10px] px-1.5 py-0.5 rounded-md bg-amber-50 text-amber-700 font-semibold shrink-0">Triathlon {{ formats[fmt].label.split('·')[0].strip() }}</span>
     </div>
 
     {# ── Niveau 1 · le plan ── #}
-    <div class="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
-        <p class="text-[10px] text-gray-400 uppercase tracking-wider">Temps total estimé</p>
+    <div class="pf-box p-5">
+        <p class="pf-tile-label">Temps total estimé</p>
         <p class="text-4xl font-bold tabular-nums leading-none mt-1">{{ (total_s // 3600)|int }}h{{ '%02d'|format(((total_s % 3600) // 60)|int) }}</p>
         <p class="text-xs text-gray-500 mt-2 tabular-nums">
             natation <b class="text-gray-700">{{ dur(swim_s) }}</b> · T1 {{ (t1_s // 60)|int }} min · vélo <b class="text-gray-700">{% if bike %}{{ dur(bike_s) }}{% else %}?{% endif %}</b> · T2 {{ (t2_s // 60)|int }} min · course <b class="text-gray-700">{% if run %}{{ dur(run_s) }}{% else %}?{% endif %}</b>
@@ -25,15 +25,13 @@
     </div>
 
     {# ── Niveau 2 · ajuster ── #}
-    <details class="rounded-xl border border-gray-200 bg-white shadow-sm"{% if not route.race_date %} open{% endif %}>
+    <details class="pf-box pf-panel-d"{% if not route.race_date %} open{% endif %}>
         <summary class="list-none cursor-pointer select-none px-5 py-3 flex items-center justify-between gap-3">
             <span class="text-sm text-gray-700 sm:truncate">
                 Départ {% if route.race_date %}{% set rd = route.race_date.split('-') %}{{ rd[2] }}/{{ rd[1] }}/{{ rd[0] }} {% else %}<span class="text-gray-400">date non fixée</span> {% endif %}{{ '%02d:%02d'|format(start_hour, start_minute) }}
                 · nage {{ swim_m|int }} m à {{ swim_pace }}/100 m · T1 {{ (t1_s // 60)|int }} min · T2 {{ (t2_s // 60)|int }} min
             </span>
-            <span class="text-xs font-medium text-gray-500 shrink-0 inline-flex items-center gap-1">Ajuster
-                <svg width="14" height="14" class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
-            </span>
+            <span class="text-xs font-medium text-gray-500 shrink-0 inline-flex items-center gap-1">Ajuster</span>
         </summary>
         <form hx-post="/api/simulator/routes/{{ route.id }}/tri" hx-target="#tri-plan" hx-swap="outerHTML" class="px-5 pb-5 pt-4 border-t border-gray-100 space-y-4">
             <div class="flex flex-wrap items-end gap-4">
@@ -67,11 +65,11 @@
     </details>
 
     {# ── ligne de temps ── #}
-    <div class="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
-        <h3 class="text-xs font-medium text-gray-400 uppercase tracking-wider mb-3">Ligne de temps</h3>
+    <div class="pf-box p-5">
+        <h3 class="pf-box-title mb-3">Ligne de temps</h3>
         <table class="w-full text-sm">
             <thead>
-                <tr class="text-gray-400 text-[10px] uppercase tracking-wider border-b border-gray-100">
+                <tr class="text-gray-500 text-xs border-b border-gray-100">
                     <th class="text-left py-2 pr-3 font-medium">Étape</th>
                     <th class="text-right py-2 px-2 font-medium">Départ</th>
                     <th class="text-right py-2 px-2 font-medium">Durée</th>
@@ -106,8 +104,8 @@
 
     {# ── puissance vélo ── #}
     {% if power %}
-    <div class="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
-        <h3 class="text-xs font-medium text-gray-400 uppercase tracking-wider mb-2">Puissance à viser sur le vélo</h3>
+    <div class="pf-box p-5">
+        <h3 class="pf-box-title mb-2">Puissance à viser sur le vélo</h3>
         <p class="text-sm">Pour un {{ formats[fmt].label.split('·')[0].strip() }} : <b>{{ (power.if_lo * 100)|int }} à {{ (power.if_hi * 100)|int }} % de ta FTP</b> ({{ power.ftp }} W estimés) = <b class="tabular-nums">{{ power.lo }} à {{ power.hi }} W</b>.
             {% if power.bike_target %}Ton plan vélo est réglé à <b>{{ power.bike_target }} W</b> ({{ (power.bike_if * 100)|int }} %){% if power.bike_target < power.lo %} <span class="text-amber-700">— prudent, tu as de la marge</span>{% elif power.bike_target > power.hi %} <span class="text-red-600">— trop haut pour tenir la course derrière</span>{% else %} <span class="text-emerald-700">— dans la zone</span>{% endif %}.{% endif %}
         </p>
@@ -116,7 +114,7 @@
     {% endif %}
 
     {# ── Niveau 3 · avancé ── #}
-    <details class="rounded-xl border border-gray-200 bg-white shadow-sm">
+    <details class="pf-box pf-panel-d">
         <summary class="list-none cursor-pointer select-none px-5 py-3 flex items-center justify-between gap-3">
             <span class="text-sm text-gray-700">Avancé</span>
             <span class="text-xs text-gray-400 truncate">zones de puissance · hypothèses</span>

@@ -9,16 +9,25 @@
   var me = document.currentScript, lib = null;
   var src = (me && me.getAttribute("data-echarts")) || "/static/vendor/echarts-6.1.0-pf.min.js";
 
+  // a load that fails (a deploy restarting the server, a phone between networks: the owner's iPhone, 2026-12-21,
+  // « ça plante le chargement », 30 jours left empty) is tried again after 1, 3 then 8 s before the boxes give up;
+  // coming back online or to the page tries once more
+  var RETRY = [1000, 3000, 8000];
+  function inject(tries, ok, ko) {
+    var s = document.createElement("script");
+    s.src = tries ? src + (src.indexOf("?") < 0 ? "?" : "&") + "r=" + tries : src;
+    s.onload = function () { if (window.echarts) ok(window.echarts); else s.onerror(); };
+    s.onerror = function () {
+      s.remove();
+      if (tries < RETRY.length) setTimeout(function () { inject(tries + 1, ok, ko); }, RETRY[tries]);
+      else { lib = null; ko(new Error("echarts")); }
+    };
+    document.head.appendChild(s);
+  }
   function load() {
     if (window.echarts) return Promise.resolve(window.echarts);
     if (lib) return lib;
-    lib = new Promise(function (ok, ko) {
-      var s = document.createElement("script");
-      s.src = src;
-      s.onload = function () { ok(window.echarts); };
-      s.onerror = function () { lib = null; ko(new Error("echarts")); };
-      document.head.appendChild(s);
-    });
+    lib = new Promise(function (ok, ko) { inject(0, ok, ko); });
     return lib;
   }
 
@@ -319,6 +328,10 @@
         }
         opt.series = opt.series.concat(band(full.lo, full.hi, bandFill, edge, false, 1, d.groups), band(prov.lo, prov.hi, provFill, edge, true, 2, d.groups));
         split(d.mean, d.mgroups).forEach(function (m) {
+          // a mean with no neighbour (its first day after a long gap) draws no segment: mark it with a dash
+          m = m.map(function (v, k) {
+            return v != null && m[k - 1] == null && m[k + 1] == null
+              ? { value: v, symbol: "rect", symbolSize: [10, 2], itemStyle: { color: ink } } : v; });
           opt.series.push({ type: "line", data: m, symbol: "none", smooth: 0.3, silent: true, z: 4,
                             lineStyle: { color: ink, width: 2 }, connectNulls: false });
         });
@@ -460,6 +473,25 @@
                                  data: [{ yAxis: d.mean }] } : undefined },
           { type: "bar", stack: "w", data: d.hard, barWidth: "58%", itemStyle: { color: t.warn, borderRadius: [3, 3, 0, 0] } }
         ]
+      });
+    },
+
+    // Forme de coureur: the critical speed's pace, a point a week; faster is higher (the axis inverted)
+    pace: function (d, t) {
+      function mmss(v) { v = Math.round(v); return Math.floor(v / 60) + ":" + String(v % 60).padStart(2, "0"); }
+      var vals = d.pace.filter(function (v) { return v != null; });
+      var lo = Math.floor((Math.min.apply(null, vals) - 5) / 10) * 10, hi = Math.ceil((Math.max.apply(null, vals) + 5) / 10) * 10;
+      return Object.assign(base(t), {
+        grid: { left: 40, right: 10, top: 12, bottom: 24 },
+        xAxis: { type: "category", data: d.labels, boundaryGap: false, axisTick: { show: false },
+                 axisLine: { lineStyle: { color: t.line } },
+                 axisLabel: { ...axisText(t), interval: function (j) { return j % 5 === 0 || j === d.labels.length - 1; } } },
+        yAxis: { type: "value", inverse: true, min: lo, max: hi, splitNumber: 3,
+                 axisLabel: { ...axisText(t), formatter: mmss }, splitLine: { lineStyle: { color: t.line } } },
+        tooltip: Object.assign(base(t).tooltip, { trigger: "axis", formatter: function (ps) { return d.titles[ps[0].dataIndex]; } }),
+        series: [{ type: "line", data: d.pace, connectNulls: true, smooth: 0.3, symbol: "circle", symbolSize: 6,
+                   lineStyle: { color: t.accent, width: 2.5 }, itemStyle: { color: t.accent },
+                   areaStyle: { color: t.c("--pf-accent", 0.08), origin: "end" } }]
       });
     },
 
@@ -649,6 +681,9 @@
   document.addEventListener("pf:tabchange", all);
   document.addEventListener("pf:tabupdated", all);
   document.addEventListener("htmx:afterSettle", all);
+  window.addEventListener("online", all);
+  window.addEventListener("pageshow", function (e) { if (e.persisted) all(); });
+  document.addEventListener("visibilitychange", function () { if (!document.hidden) all(); });
   // the theme: a class on <html> or <body>, or the system's
   var mo = new MutationObserver(all);
   mo.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
