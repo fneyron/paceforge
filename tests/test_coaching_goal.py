@@ -177,10 +177,15 @@ async def test_the_race_page_links_to_the_plan_or_offers_to_make_one(client, peo
     page = (await client.get(f"/simulator/routes/{goal.id}")).text
     assert f'href="/coaching">Plan de coaching · semaine 1 sur {weeks}</a>' in page
     assert page.count("Plan de coaching") == 1 and "Préparer cette course avec Coaching" not in page
+    # the race after the plan's: the plan will go on to it (follow_goal); one after that: still the offer
+    later = await _race(db_session, athlete, clock.day + timedelta(days=160), name="Encore après")
+    assert 'href="/coaching">Plan de coaching · enchaîne après Trail des Crêtes</a>' in (
+        await client.get(f"/simulator/routes/{other.id}")).text
+    assert "Préparer cette course avec Coaching" in (await client.get(f"/simulator/routes/{later.id}")).text
     plan.start_monday -= timedelta(weeks=4)
     await db_session.flush()
     assert f"Plan de coaching · semaine 5 sur {weeks + 4}" in (await client.get(f"/simulator/routes/{goal.id}")).text
-    assert offer in (await client.get(f"/simulator/routes/{other.id}")).text
+    assert "enchaîne après" in (await client.get(f"/simulator/routes/{other.id}")).text
     assert "Coaching" not in (await client.get(f"/simulator/routes/{past.id}")).text.split('id="rpanel-plan"')[1] \
         .split('id="rpanel-tool"')[0], "a race behind: no line"
     # the link opens the onboarding with that race chosen
@@ -348,3 +353,61 @@ async def test_a_race_behind_leaves_a_plan_without_a_race_from_the_next_week(cli
     clock.day = nxt + timedelta(days=3)
     page = (await client.get("/coaching")).text
     assert "est derrière toi : le plan continue sans course." in page and _phase(page) == "Progression"
+
+
+async def test_a_race_behind_with_another_after_it_goes_on_to_that_race(client, people, db_session, clock):
+    """The plan's race behind, another race on foot dated after it: the plan prepares that one from the next week,
+    a recovery week first (easy running only, RECOVERY_FACTOR of the base: Millet 2011), then the build again."""
+    athlete = people.athlete
+    _as(client, athlete)
+    clock.day = cp.monday_of(clock.day) + timedelta(days=2)  # a Wednesday
+    monday = cp.monday_of(clock.day)
+    race_day = monday + timedelta(days=5)  # this Saturday
+    route = await _race(db_session, athlete, race_day, target=3 * 3600)
+    later = await _race(db_session, athlete, race_day + timedelta(weeks=12), target=5 * 3600, name="Ultra du Lac")
+    farther = await _race(db_session, athlete, race_day + timedelta(weeks=20), name="Plus tard")
+    plan = await _plan(client, db_session, athlete, goal=str(route.id), days=("1", "3", "5", "6"), base="200")
+    assert plan.route_id == route.id and farther.id != later.id
+    clock.day = race_day + timedelta(days=1)  # the Sunday after
+    page = (await client.get("/coaching")).text
+    assert "Ultra du Lac" in _goal_line(page) and PROGRESS not in _goal_line(page)
+    assert "continue sans course" not in page
+    assert "Trail des Crêtes est derrière toi" in page
+    assert "dès lundi, une semaine de récupération, puis le plan" in page
+    await db_session.refresh(plan)
+    nxt = monday + timedelta(weeks=1)
+    assert (plan.route_id, plan.start_monday) == (later.id, nxt)
+    rows = await _rows(db_session, athlete)
+    recovery = [r for r in rows if nxt <= r.day < nxt + timedelta(days=7)]
+    assert recovery and sum(r.minutes for r in recovery) <= round(200 * cp.RECOVERY_FACTOR) + 5
+    assert all(r.kind not in cp.QUALITY for r in recovery), "easy running only"
+    assert [r for r in rows if r.kind == cp.RACE and r.day == rp_day(later)], "the next race's own session"
+    # the recovery week is kept by every reading, then the plan builds again from the base
+    clock.day = nxt + timedelta(days=2)
+    page = (await client.get("/coaching")).text
+    assert "une semaine de récupération, puis le plan prépare" in page
+    await db_session.refresh(plan)
+    assert (plan.adaptations or {}).get(nxt.isoformat(), {}).get("reason") == cp.RECOVERY
+    week1 = [r for r in await _rows(db_session, athlete)
+             if nxt + timedelta(weeks=1) <= r.day < nxt + timedelta(weeks=2)]
+    assert sum(r.minutes for r in week1) > sum(r.minutes for r in recovery)
+    clock.day = nxt + timedelta(weeks=1)
+    assert "une semaine de récupération" not in (await client.get("/coaching")).text
+
+
+def rp_day(route) -> date:
+    return date.fromisoformat(route.race_date)
+
+
+async def test_a_race_behind_without_another_still_leaves_a_plan_without_a_race(client, people, db_session, clock):
+    """Only a race dated after the plan's own counts: one before it (or none) leaves « Progresser »."""
+    athlete = people.athlete
+    _as(client, athlete)
+    clock.day = cp.monday_of(clock.day) + timedelta(days=2)
+    race_day = cp.monday_of(clock.day) + timedelta(days=5)
+    route = await _race(db_session, athlete, race_day, target=3 * 3600)
+    await _race(db_session, athlete, race_day + timedelta(weeks=8), name="À vélo", sport="bike")
+    await _plan(client, db_session, athlete, goal=str(route.id), base="200")
+    clock.day = race_day + timedelta(days=1)
+    page = (await client.get("/coaching")).text
+    assert PROGRESS in _goal_line(page) and "est derrière toi" in page

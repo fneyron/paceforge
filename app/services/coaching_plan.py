@@ -63,6 +63,13 @@ SPIKE = 0.10  # no session more than 10 % longer than the longest run of the 30 
 SPIKE_DAYS = 30  # …the 30 days of that study
 LIGHT_EVERY = 4  # (H) every 4th week lighter: the load varies (Foster 1998); no study fixes the cycle
 LIGHT_FACTOR = 0.75  # (H) −25 % against the last loading week (no study)
+# The plan that goes on to the athlete's next race once its own is behind (services/coaching.follow_goal): its week
+# 0, the week after the race, is a recovery week — easy running only, at RECOVERY_FACTOR of the base. After the
+# 166 km UTMB, most neuromuscular function was back within 9 days and creatine kinase near its baseline by day 9;
+# maximal force took 16 days (Millet 2011, 11 runners followed). The race's own week and this one cover those 9 days;
+# the build then starts again from the base (+10 % a week). (H) 60 %: no study sets the volume of that week.
+RECOVERY = "recuperation"  # the adaptation's reason
+RECOVERY_FACTOR = 0.6
 WEEK_FLOOR = 60  # choix pratique: a training week never under 1 h (two sessions of MIN_SESSION)
 HORIZON_WEEKS = 24  # choix pratique: weeks written at most; a race further away: base weeks first
 BLOCK_WEEKS = 12  # choix pratique: without a race, 12 weeks ahead, extended as the weeks pass
@@ -178,6 +185,7 @@ REASONS = {
     "manquees": "Semaine allégée : plusieurs séances manquées la semaine dernière.",
     "semaine_manquee": "Même volume que la semaine dernière, restée sans séance.",
     "reprise": "Reprise en douceur après deux semaines sans séance.",
+    RECOVERY: "Semaine de récupération après ta course : footings faciles seulement, puis le plan repart.",
     REALISE: "Volume repris de ce que tu as couru la semaine dernière, +10 %.",
     FORM: "Semaine allégée : ta récupération est restée basse plusieurs matins.",
 }
@@ -585,7 +593,7 @@ def week_targets(inp: Inputs, until: date) -> dict[date, dict]:
                 FORME_FLOOR, base * (1 + GROWTH) ** steps)
         else:
             volume = min(top, base * (1 + GROWTH) ** steps) * (LIGHT_FACTOR if light else 1)
-        easy = reason in ("ressenti", "manquees", FORM)
+        easy = reason in ("ressenti", "manquees", FORM, RECOVERY)
         if rd and first_taper and m >= first_taper:
             # Affûtage: race_prep's bands on the base = the median of the 4 weeks before it (its own rule); the
             # ressenti never cuts a taper further, it only turns its reminder into a footing

@@ -214,6 +214,15 @@ async def race_entry(db: AsyncSession, user: User, route) -> dict | None:
             weeks = max(1, (cp.monday_of(rd) - plan.start_monday).days // 7 + 1)
             week = min(weeks, max(1, (cp.monday_of(today) - plan.start_monday).days // 7 + 1))
             return {"href": "/coaching", "label": f"Plan de coaching · semaine {week} sur {weeks}", "planned": True}
+        if plan is not None:  # the plan prepares an earlier race: it goes on to this one after it (follow_goal)
+            custom = plan_custom(plan)
+            current = custom if custom is not None else await plan_route(db, plan)
+            first = rp.race_day(current) if current is not None else None
+            if first is not None and today <= first < rd:
+                nxt = await next_race(db, user.id, first, today)
+                if nxt is not None and nxt.id == route.id:
+                    name = getattr(current, "name", None) or "ta course"
+                    return {"href": "/coaching", "label": f"Plan de coaching · enchaîne après {name}", "planned": True}
         return {"href": f"/coaching?refaire=1&course={route.id}", "label": "Préparer cette course avec Coaching"}
     except Exception:
         logger.exception("Coaching: the race page's line failed for route %s", getattr(route, "id", None))
@@ -310,11 +319,22 @@ def goal_ended(plan: CoachingPlan) -> dict | None:
         return None
 
 
+async def next_race(db: AsyncSession, user_id: int, after: date, today: date):
+    """The athlete's first race on foot dated after `after` and still to come, None without one."""
+    later = [r for r in await goal_options(db, user_id, today) if (rp.race_day(r) or after) > after]
+    if not later:
+        return None
+    first = min(later, key=lambda r: (rp.race_day(r), r.id))
+    return (await db.execute(select(Route).options(load_only(*GOAL_COLUMNS)).where(
+        Route.id == first.id, Route.user_id == user_id))).scalar_one_or_none()
+
+
 async def follow_goal(db: AsyncSession, plan: CoachingPlan, route, rows: list, today: date):
-    """The plan's race, or None once it is deleted (or lost its date) or behind: the plan then goes on as
-    « Progresser, sans course » from the next week — the Monday after the race, or after the week its deletion is
-    seen — which becomes its week 0; this week's sessions stay as they are, the deleted race's own session goes. One
-    line says so (`goal_state`) until that first week is over. Returns (route, rows)."""
+    """The plan's race, or None once it is deleted (or lost its date) or behind. A race behind with another race on
+    foot after it: the plan goes on to that one from the next week, a recovery week first, and returns it. Else
+    the plan goes on as « Progresser, sans course » from the next week — the Monday after the race, or after the
+    week its deletion is seen — which becomes its week 0; this week's sessions stay as they are, the deleted race's
+    own session goes. One line says so (`goal_state`) until that first week is over. Returns (route, rows)."""
     ended = goal_ended(plan)
     if ended is not None:
         if today >= ended["from"] + timedelta(weeks=1):
@@ -337,6 +357,14 @@ async def follow_goal(db: AsyncSession, plan: CoachingPlan, route, rows: list, t
     for r in race_rows:
         rows = [x for x in rows if x is not r]
         await db.delete(r)
+    if kind == PASSED and (nxt := await next_race(db, plan.user_id, rd, today)) is not None:
+        # another race on foot comes after it: the plan goes on to it, from a recovery week (cp.RECOVERY)
+        plan.route_id, plan.start_monday = nxt.id, start
+        clear_custom(plan)
+        plan.goal_state = None
+        plan.adaptations = {start.isoformat(): {"reason": cp.RECOVERY, "factor": cp.RECOVERY_FACTOR, "after": name}}
+        logger.info("Coaching: plan of user %d goes on from its race to route %d", plan.user_id, nxt.id)
+        return nxt, rows
     plan.route_id, plan.start_monday = None, start
     clear_custom(plan)
     plan.goal_state = {"ended": kind, "name": name, "from": start.isoformat()}
@@ -804,6 +832,8 @@ def read_adaptations(plan: CoachingPlan, rows: list, done: dict[date, float], to
         old = kept.get(key)
         if new and old and new["reason"] == old.get("reason") == "reprise":
             new = old
+        if week == plan.start_monday and old and old.get("reason") == cp.RECOVERY:
+            new = old  # the recovery week after the race the plan went on from (follow_goal) stays as given
         if new:
             kept[key] = new
         else:
