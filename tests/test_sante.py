@@ -491,7 +491,7 @@ async def test_the_latest_lactate_thresholds_on_sante(as_user: AsyncClient, db_s
     card = main.split('<section id="seuils"')[1].split("</section>")[0]
     assert "<dt>S1</dt><dd>4:58<small>147 bpm</small>" in card and "<dt>S2</dt><dd>4:13<small>164 bpm</small>" in card
     assert 'class="pf-lactate-spark"' in card and card.count('class="pf-lactate-mark"') == 2
-    assert "min/km · test du 01/10/2026" in card and 'href="/coaching/tests">Seuils lactate ›' in card
+    assert "min/km · test du 01/10/2026" in card and 'href="/coaching/tests">Seuils lactate</a>' in card
     assert "/sante/muscles" not in card and "Mes tests de seuil" not in card
     row = await db_session.scalar(select(LactateTest))
     detail = (await as_user.get(f"/sante/lactate/{row.id}")).text

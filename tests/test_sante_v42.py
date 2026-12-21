@@ -569,7 +569,7 @@ async def test_the_method_folds_and_their_sources(as_user, db_session, test_user
     assert "<summary>Calcul détaillé</summary>" in fold and len(re.findall(r"<li>", fold)) == len(sc.METHOD) == 5
     assert "(H)" not in fold and "pf-method-h" not in fold and "doi.org" not in fold
     assert not re.search(r"\(\w[\w ]* (19|20)\d\d", fold)  # no « (Kellmann 2018) »
-    assert 'href="/sante/sources">Références scientifiques ›</a>' in fold
+    assert 'href="/sante/sources">Références scientifiques</a>' in fold
     r = await as_user.get("/sante/sources")
     assert r.status_code == 200
     page = r.text.split('id="main-content"', 1)[1]
