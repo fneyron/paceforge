@@ -534,11 +534,12 @@ def recent_runs(runs: list[st.Session], rows: list[CoachingSession], day: date) 
     return tuple(sorted(out))
 
 
-def inputs(plan: CoachingPlan, goal: cp.Goal, recent: tuple[tuple[date, int], ...] = ()) -> cp.Inputs:
+def inputs(plan: CoachingPlan, goal: cp.Goal, recent: tuple[tuple[date, int], ...] = (),
+           occasions: tuple[cp.Occasion, ...] = ()) -> cp.Inputs:
     return cp.Inputs(plan.weekdays, plan.long_day, plan.base_minutes, plan.start_monday, goal,
                      dict(plan.adaptations or {}), recent, intent=plan.intent if plan.intent in cp.INTENTS else None,
                      level=plan.level if plan.intent in cp.INTENTS else None, fixed=fixed_of(plan),
-                     peak=plan.peak_minutes, sport=plan_sport(plan))
+                     peak=plan.peak_minutes, sport=plan_sport(plan), occasions=occasions)
 
 
 def own_rows(plan: CoachingPlan, rows: list) -> list:
@@ -886,8 +887,8 @@ def misfit(row, run) -> bool:
     """The run linked to this session does not look like it: its duration is more than FIT away from the planned
     one. It stays linked (the day's run is the day's load) and is said so — « Fait autrement » — with the way out
     (« Ce n’est pas cette séance »). Never for the race: its time is what it is."""
-    if run is None or row.kind == cp.RACE or not row.minutes:
-        return False
+    if run is None or row.kind == cp.RACE or not row.minutes or cp.is_event(row.structure):
+        return False  # an event's time is PaceForge's guess: the run is the event, however long
     return abs(float(run.minutes) - row.minutes) > FIT * row.minutes
 
 
@@ -921,7 +922,7 @@ def outcome(row, did: float | None = None) -> str | None:
         return REMPLACEE
     did = did if did is not None else (row.done_minutes or row.minutes)
     meant = planned_minutes(row)
-    if row.kind != cp.RACE and meant and did < (1 - FIT) * meant:
+    if row.kind != cp.RACE and not cp.is_event(row.structure) and meant and did < (1 - FIT) * meant:
         return RACCOURCIE
     return FAITE
 
@@ -1000,6 +1001,12 @@ def replaceable(row: CoachingSession, today: date) -> bool:
             and not (row.structure or {}).get("ai"))  # … and what the AI adjustment changed (services/plan_ai)
 
 
+def yields(row: CoachingSession, today: date) -> bool:
+    """A session the plan may move, ease or give the place of to another: `replaceable`, and neither the fixed session
+    nor an event (their day is the athlete's)."""
+    return replaceable(row, today) and not cp.is_held(row.structure)
+
+
 def marked(row: CoachingSession) -> bool:
     """A session a run's answer changed (services/coaching_runs): eased, moved, postponed — kept as it is by every
     later reading, until the reading is corrected."""
@@ -1014,6 +1021,12 @@ async def apply(db: AsyncSession, plan: CoachingPlan, rows: list[CoachingSession
     calendar feed's UID). Returns the rows as they now stand."""
     generated = {s.day: s for w in weeks for s in w.sessions if s.day >= today}
     by_auto = {r.auto_day: r for r in rows if r.auto_day is not None}
+    events = {day for day, g in generated.items() if cp.is_event(g.structure)}
+    for r in rows:  # what the agenda had sent elsewhere: an event is on its own day, and has it to itself
+        if (r.auto_day is not None and r.auto_day != r.day and replaceable(r, today)
+                and (r.auto_day in events or r.day in events)):
+            r.day, r.slot_min, r.slot_flag, r.slot_chosen = r.auto_day, None, None, False
+            touch(r, now)
     out = list(rows)
     for day, g in generated.items():
         row = by_auto.get(day)
@@ -1024,6 +1037,8 @@ async def apply(db: AsyncSession, plan: CoachingPlan, rows: list[CoachingSession
             db.add(row)
             out.append(row)
         elif replaceable(row, today) and (row.kind, row.minutes, row.structure) != (g.kind, g.minutes, g.structure):
+            if cp.is_event(row.structure) != cp.is_event(g.structure):  # the hour was the event's, or the session's
+                row.slot_min, row.slot_flag, row.slot_chosen = None, None, False
             row.kind, row.minutes, row.structure = g.kind, g.minutes, g.structure
             touch(row, now)
     for row in rows:
@@ -1086,7 +1101,10 @@ async def sync(db: AsyncSession, plan: CoachingPlan, user: User, now: datetime |
     read_adaptations(plan, mine, done_by_week(runs, mine), c.today, fresh, low, targets)
     # a plan that just lost its race starts again next Monday: until then nothing of this week is rewritten
     since = max(c.today, plan.start_monday)
-    inp = inputs(plan, goal, recent_runs(runs, own_rows(plan, rows), since))
+    from app.services import coaching_events  # the events the athlete comes to: the plan is written around them
+
+    occasions, starts = await coaching_events.occasions(db, user.id, acts, sport, c, since)
+    inp = inputs(plan, goal, recent_runs(runs, own_rows(plan, rows), since), occasions)
     weeks = cp.build(inp, since)
     rows = await apply(db, plan, rows, weeks, since, c.now)
     if c.today in low:
@@ -1098,7 +1116,7 @@ async def sync(db: AsyncSession, plan: CoachingPlan, user: User, now: datetime |
     local = c.now.astimezone(c.zone)
 
     def movable(row: CoachingSession) -> bool:  # the fixed session keeps its day: it is the athlete's
-        return replaceable(row, c.today) and not cp.is_fixed(row.structure)
+        return yields(row, c.today)
 
     def changed(row: CoachingSession) -> None:
         touch(row, c.now)
@@ -1112,6 +1130,12 @@ async def sync(db: AsyncSession, plan: CoachingPlan, user: User, now: datetime |
             ag.unplace(rows, c.today, movable, changed, off)
         if off:
             ag.avoid(rows, off, plan, c.today, movable, changed)
+    for row in rows:  # an event has its own hour, whatever the agenda says
+        if cp.is_event(row.structure) and row.status == PLANNED and row.day >= c.today:
+            start = starts.get(int((row.structure or {}).get("event") or 0))
+            if row.slot_min != start:
+                row.slot_min = start
+                changed(row)
     rows = sorted(rows, key=lambda r: (r.day, r.id or 0))
     match_all(plan, rows, acts, c.today)  # a session made just now for today takes today's run at once
     await db.flush()
@@ -1257,14 +1281,13 @@ def lighten_today(db: AsyncSession, plan: CoachingPlan, rows: list[CoachingSessi
     is left alone (the page offers « Alléger aujourd'hui »); in a taper week only the swap to a footing, its
     duration kept. Both rows are marked (`form`): a regeneration leaves them, a second reading changes nothing."""
     today, out = c.today, list(rows)
-    for row in [r for r in rows if r.day == today and r.kind in HARD_KINDS and replaceable(r, today)
-                and not cp.is_fixed(r.structure)]:  # the fixed session is the athlete's: « Alléger aujourd'hui »
+    for row in [r for r in rows if r.day == today and r.kind in HARD_KINDS and yields(r, today)]:  # the fixed session is the athlete's: « Alléger aujourd'hui »
         taper = _taper(inp, today)
         was = (row.kind, row.minutes, row.structure)
         target = None
         if not taper:
             horizon = cp.monday_of(today) + timedelta(days=7)
-            slots = [cp.Slot(r.day, r.kind, replaceable(r, today)) for r in out
+            slots = [cp.Slot(r.day, r.kind, yields(r, today)) for r in out
                      if r.status != CANCELLED and today <= r.day <= horizon]
             target = cp.move_day(today, plan.weekdays, slots, row.kind, inp.goal.race_day)
         there = next((r for r in out if r.day == target and r.status != CANCELLED), None) if target else None
@@ -1292,7 +1315,7 @@ def lighten_by_hand(plan: CoachingPlan, user: User, row: CoachingSession, inp: c
     coach's) on a low morning. It becomes the same footing; nothing is moved (the session stays theirs to place)."""
     if not form_on(plan, user) or c.today not in low_mornings(plan):
         raise Invalid("Rien à alléger ce matin.")
-    if row.day != c.today or row.status != PLANNED or row.kind not in HARD_KINDS:
+    if row.day != c.today or row.status != PLANNED or row.kind not in HARD_KINDS or cp.is_event(row.structure):
         raise Invalid("Cette séance ne s’allège pas.")
     minutes = cp.form_footing(row.minutes, _taper(inp, c.today))
     row.kind, row.minutes, row.structure = cp.FOOTING, minutes, cp.keep_sport(row.structure, cp.steady(minutes, 2))
@@ -1524,6 +1547,8 @@ def edit(row: CoachingSession, now: datetime, *, kind: str, minutes, origin: str
     """« Modifier »: the duration and the kind; the session is pinned (a regeneration never rewrites it)."""
     if row.kind == cp.RACE:
         raise Invalid("La course se modifie sur sa page.")
+    if cp.is_event(row.structure):
+        raise Invalid("Cette sortie est un événement : elle se modifie sur sa page.")
     if kind not in cp.EDITABLE:
         raise Invalid("Type de séance inconnu.")
     minutes = clean_minutes(minutes)
@@ -1580,7 +1605,7 @@ def read_built(form) -> tuple[str, int, dict]:
 def edit_built(row: CoachingSession, now: datetime, built: tuple[str, int, dict], *, origin: str) -> None:
     """« Construire la séance » on a session still to do: its kind, duration and blocks become the builder's; pinned
     (a regeneration never rewrites it, nor does the AI adjustment)."""
-    if row.kind == cp.RACE or cp.is_fixed(row.structure):
+    if row.kind == cp.RACE or cp.is_held(row.structure):
         raise Invalid("Cette séance ne se construit pas ici.")
     kind, minutes, structure = built
     if "sport" not in structure:  # a builder opened before the sport was asked: the session keeps its own
@@ -1594,7 +1619,7 @@ def edit_built(row: CoachingSession, now: datetime, built: tuple[str, int, dict]
 def movable(row: CoachingSession, today: date) -> bool:
     """What « Déplacer » takes: a session still to do — planned, from today on — or one missed earlier this week
     (the week is the plan's unit: « two sessions this week, on the days that suit me »). Never the race."""
-    if row.kind == cp.RACE:
+    if row.kind == cp.RACE or cp.is_event(row.structure):  # an event's day is the event's
         return False
     if row.status == PLANNED:
         return row.day >= today
@@ -1617,7 +1642,7 @@ def move(rows: list[CoachingSession], row: CoachingSession, target: date, today:
     if target == row.day:
         return
     other = next((r for r in rows if r is not row and r.day == target and r.status == PLANNED
-                  and r.kind != cp.RACE), None)
+                  and r.kind != cp.RACE and not cp.is_event(r.structure)), None)
     if other is not None and row.day >= today:
         other.day, other.pinned = row.day, True
         other.slot_min, other.slot_chosen, other.slot_flag = None, False, None  # its time is found again

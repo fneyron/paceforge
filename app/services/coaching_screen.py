@@ -237,6 +237,10 @@ def plan_lines(row, *, critical=None, reference=None, goal: cp.Goal | None = Non
     bike = cp.is_bike(structure)  # a ride: watts from the FTP, never a pace (docs/coaching.md › « Le vélo »)
     if bike:
         critical = None
+    if cp.is_event(structure):  # the group's own content: what it counts as, nothing to aim at
+        return {"lines": [{"what": cp.title(kind, structure), "dur": f"environ {hm(minutes)}",
+                           "targets": [cp.describe(kind, structure)]}],
+                "total": hm(minutes), "distance": None, "feel": None, "fixed": True}
     if cp.is_fixed(structure) or cp.is_declared(structure):
         return {"lines": [{"what": cp.title(kind, structure), "dur": hm(minutes),
                            "targets": [FIXED_LINE + (f" · {structure['note']}" if structure.get("note") else "")]}],

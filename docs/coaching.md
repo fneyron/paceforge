@@ -492,6 +492,32 @@ récup le samedi, la sortie longue le dimanche ; rien de dur le mardi ni le jeud
 séance club seule, « la moitié des répétitions suffit » ; semaine de la course : le rappel du plan, pas de séance
 club.
 
+### Les événements
+
+Demande du propriétaire, 21 décembre 2026 (« Oui » à : un événement où l’on vient compte comme la séance du jour ;
+s’il ressemble à une sortie longue, il la remplace, et le reste de la semaine se réorganise autour). Le générateur
+écrit d’abord la semaine sans l’événement, puis `coaching_around.arrange` la change le moins possible. **Aucune
+étude** n’a été trouvée sur la façon d’écrire une semaine autour d’une sortie imposée : les règles ci-dessous
+appliquent celles du plan déjà sourcées, ou portent leur marque.
+
+| Règle | Valeur | Source |
+|---|---|---|
+| Ce qui compte | Un événement non annulé, réponse « Je viens ». « Peut-être » ne change rien au plan. | choix pratique |
+| Sa durée | Sa distance et son D+ (ou ceux de la course choisie) à la vitesse médiane de l’athlète sur 8 semaines (4 sorties au moins ; 100 m de D+ comptent pour 1 km à pied, 40 m à vélo), au quart d’heure. Moins de sorties : l’approximation d’une course sans prédiction. Sans distance : la durée de la séance prévue ce jour-là, sinon 1 h. Affichée « environ ». | choix pratique `PACE_WEEKS`, `PACE_MIN_RUNS`, `DEFAULT_MINUTES` |
+| Il remplace la sortie longue | À partir de 80 % de la durée de la sortie longue de la semaine ; dans une semaine sans sortie longue, à partir de 1 h 30. | (H) chiffre `LONG_LIKE`, `LONG_ALONE`, **aucune étude** |
+| Une course | Elle prend la place d’une séance de qualité (la plus proche devient un footing) et compte comme dure d’un bout à l’autre. Longue, elle remplace aussi la sortie longue. | Deux séances de qualité au plus : Seiler & Tønnessen 2009 ; (H) pour le remplacement |
+| Un stage | Le plan n’écrit rien sur ses jours et les compte comme durs (leur contenu n’est pas connu). | choix pratique |
+| Ce qu’il déplace | Une séance dure prévue ce jour-là, ou voisine d’un événement dur, va au jour disponible le plus proche de la semaine, jamais à côté d’un jour dur ; sans jour possible, elle devient un footing (ou disparaît si son jour est pris). Le lendemain d’un jour dur est une récup. | Stanley 2013 ; le footing : `form_footing` |
+| Le volume | Ce que l’événement ajoute est repris sur les footings, jamais sous 30 min. Jamais un jour de course de plus que la semaine n’en avait, tant qu’un footing peut laisser sa place. | (H), **aucune étude** ; 30 min : Garber 2011 ; le repos : Ristolainen 2014 |
+| Plus long que d’habitude | La durée n’est jamais raccourcie. Au-delà de 10 % de plus que la plus longue sortie des 30 jours d’avant, la séance le dit : « … pars tranquillement. » | Frandsen 2025 |
+| Rien avant l’accord | Seuls changent les jours à partir de celui où l’athlète a répondu : la même semaine, quel que soit le jour où on la lit. | choix pratique |
+| Ce qui reste | La course du plan, la séance fixe d’un autre jour, et tout ce qu’une personne a épinglé, déplacé ou modifié. Une sortie vélo dans un plan de course (et l’inverse) prend le jour, sans compter dans le volume ni remplacer la sortie longue. | choix pratique |
+
+L’événement est une séance du plan comme une autre (`structure.key` « evenement ») : la sortie enregistrée s’y lie,
+le ressenti se note. Elle ne se modifie ni ne se déplace dans Coaching : sa ligne mène à la page de l’événement.
+Ni la forme, ni l’agenda, ni l’IA ne la touchent. L’aperçu de « Refaire le plan » ne montre pas les événements.
+Un plan sans événement ne change pas.
+
 ### Le constructeur de séance
 
 Propriétaire, 21 décembre 2026 : « on ne peut pas mettre des séances spécifiques avec un constructeur de séance
@@ -1676,6 +1702,10 @@ qu’elle fait arrive sur la montre par la tournée horaire. `GARMIN_TRAINING_EN
 - `UID` stable (l’identifiant de la séance : une régénération réécrit la ligne en place), `SEQUENCE` son nombre de
   changements, `DTSTAMP` et `LAST-MODIFIED` son dernier changement : une modification arrive dans le calendrier
   abonné à son prochain rafraîchissement. Une séance supprimée ou annulée n’est plus dans le flux.
+- **Les événements** (`docs/evenements.md`) y sont aussi : à leur heure (celle du lieu, lue à l’horloge de l’athlète),
+  avec le lieu, les infos et le lien ; un stage sur ses jours entiers ; « Peut-être : … » en provisoire, sans occuper
+  l’agenda. Celui qui compte comme une séance n’est écrit qu’une fois, avec la durée de la séance
+  (`coaching_ics.event_lines`, `UID` `evenement-<id>`). Annulé ou refusé, il quitte le flux.
 - Lignes CRLF, pliées à 75 octets, texte échappé (RFC 5545).
 - La page propose trois boutons, un toucher chacun, et aucune adresse visible (propriétaire, 24 novembre 2026 : « on
   ne va pas rentrer d'URL à la main ») : **« Calendrier Apple »** (le lien `webcal://`, que l’app remet au

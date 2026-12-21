@@ -162,8 +162,10 @@ def steps(row, *, reference: float | None, critical=None, goal=None, pace_on: bo
 
     if kind == cp.RACE:
         return [_step(nxt(), "ACTIVE", name(row, goal))]
-    if cp.is_fixed(structure) or cp.is_declared(structure):
+    if cp.is_held(structure) or cp.is_declared(structure):
         said = cs_.FIXED_LINE + "." + (f" {structure['note']}" if structure.get("note") else "")
+        if cp.is_event(structure):
+            said = cp.describe(kind, structure)
         return [_step(nxt(), "ACTIVE", said, row.minutes * 60)]
     cible = structure.get("cible") or {}
     aim_pace: tuple[float, float] | None = (float(cible["pace"][0]), float(cible["pace"][1])) if len(
@@ -253,7 +255,7 @@ def description(row, *, reference: float | None, critical=None, goal=None) -> st
 
     from app.services import coaching_plan as cp
 
-    if cp.is_fixed(row.structure) or cp.is_declared(row.structure):  # its content is the athlete's: no feel, no target
+    if cp.is_held(row.structure) or cp.is_declared(row.structure):  # its content is the athlete's: no feel, no target
         return plain((row.structure or {}).get("text") or cp.FIXED_TEXT, DESCRIPTION_MAX)
     parts = [ics.description(row, "").strip(), cv.guidance(row.kind, row.structure, reference, critical, goal)]
     said = []

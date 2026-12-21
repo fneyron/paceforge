@@ -24,6 +24,12 @@ faire ».
   personne qui suit le plan voit le type, le nom et l’heure, sans lien. Sous le calendrier, « Événements » donne les
   trois prochains et le nombre d’invitations à répondre.
 
+- **Le plan s’écrit autour** (21 déc. 2026) : « Je viens » fait de l’événement la séance du jour ; « Peut-être », « Je
+  ne viens pas » ou une annulation rendent la semaine telle qu’elle était. Règles et sources : `docs/coaching.md` ›
+  « Les événements ».
+- **Calendrier du téléphone** : le flux iCalendar de Coaching porte les événements où la personne vient et, marqués
+  « Peut-être », ceux où elle hésite : nom, heure, lieu, infos, lien. Il faut un plan Coaching (le flux est le sien).
+
 ## Le lien
 
 `/coaching/evenements/invitation/<jeton>` : 18 octets aléatoires, gardés chiffrés (l’organisateur relit le lien) et
