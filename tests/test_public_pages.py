@@ -362,18 +362,31 @@ async def test_oura_and_whoop_named_only_with_their_written_agreement(client: As
     limits them (docs/official-connectors.md › « Sur les pages publiques »)."""
     from app.config import settings
 
-    for p in ("OURA", "WHOOP"):
+    for p in ("OURA", "WHOOP", "WITHINGS"):
         monkeypatch.setattr(settings, f"{p}_ENABLED", True)
         monkeypatch.setattr(settings, f"{p}_CLIENT_ID", "id")
         monkeypatch.setattr(settings, f"{p}_CLIENT_SECRET", "secret")
     monkeypatch.setattr(settings, "OFFICIAL_CONNECTORS_PILOT_USERS", "")
     text = _visible_and_meta((await client.get(path)).text)
-    assert "Oura" not in text and "WHOOP" not in text
+    assert "Oura" not in text and "WHOOP" not in text and "Withings" not in text
 
-    monkeypatch.setattr(settings, "PUBLIC_PAGES_NAME", "oura, whoop")
+    monkeypatch.setattr(settings, "PUBLIC_PAGES_NAME", "oura, whoop, withings")
     text = _visible_and_meta((await client.get(path)).text)
-    assert "ta bague Oura" in text and "ton bracelet WHOOP" in text
+    assert "ta bague Oura" in text and "ton bracelet WHOOP" in text and "Withings" in text
 
     monkeypatch.setattr(settings, "OFFICIAL_CONNECTORS_PILOT_USERS", "1")  # a pilot: not open to everyone yet
     text = _visible_and_meta((await client.get(path)).text)
     assert "Oura" not in text and "WHOOP" not in text
+
+
+@pytest.mark.asyncio
+async def test_landing_lists_what_the_app_does(client: AsyncClient):
+    """The landing says what PaceForge does today (owner, 21 Dec. 2026), the plan's parts only while every account
+    has the plan."""
+    text = _visible_and_meta((await client.get("/")).text)
+    for words in ("Ce que tu y trouves", "Ta forme, chaque matin", "Ta course, le jour J", "Tes appareils"):
+        assert words in text
+    from app.features import coaching_for_everyone
+    if coaching_for_everyone():
+        for words in ("Ton plan d’entraînement", "Seuils lactate", "Tests musculaires", "Partage ton plan"):
+            assert words in text

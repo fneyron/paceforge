@@ -78,15 +78,9 @@ export const WebView=forwardRef((props:any,ref:any)=>{
  const [actual,setActual]=useState(props.source.uri);
  useImperativeHandle(ref,()=>({injectJavaScript:(s:string)=>{
   w.scripts.push(s);
-  if(s.includes("type:'offline-account'")) {
+  if(s.includes("type:'page-account'")) {
    const nonce=JSON.parse(s.match(/nonce:("[^"]+")/)[1]);
-   queueMicrotask(()=>w.webMessage({type:'offline-account',nonce,user_id:w.actual.includes('/auth/')?null:(w.accountId||1)}));
-  }
-  if(s.includes("type:'offline-plan'")) {
-   const nonce=JSON.parse(s.match(/nonce:("[^"]+")/)[1]);
-   const routeId=Number(s.match(/routes\/(\d+)\/offline/)[1]);
-   w.offlineReply=()=>w.webMessage({type:'offline-plan',nonce,plan:w.failOffline?null:{version:1,user_id:w.accountId||1,route_id:routeId,name:'Course de montagne',saved_at:'2026-10-12T20:00:00Z',race_date:'2026-10-20',start_s:75600,planned:true,distance_km:30,elevation_m:1100,points:[{name:'Col',km:10,clock_s:86460,kind:'full',crew:true,drop_bag:true,cutoff_clock:'02:00',cutoff_margin_s:7140,pinned:false,passed:false}]}});
-   if(!w.holdOffline)queueMicrotask(()=>w.offlineReply());
+   queueMicrotask(()=>w.webMessage({type:'page-account',nonce,user_id:w.actual.includes('/auth/')?null:(w.accountId||1)}));
   }
   if(s.includes('window.paceforgeTabs?.cancel?.()')) w.softEpoch=(w.softEpoch||0)+1;
   if(s.includes("type:'tab-navigation'")) {

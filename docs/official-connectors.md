@@ -196,8 +196,8 @@ source : un écran qui mêle COROS et Garmin dit les deux.
 La personne qui suit un plan voit le nom, la durée et la distance des sorties de l’athlète : c’est montrer des
 données Garmin à un tiers, attribué comme chez l’athlète (« Fait », la semaine, le mois) ; elle ne voit jamais la
 ligne de récupération. L’ajustement du plan par une IA ne reçoit jamais de donnée Garmin ni rien qui en soit calculé
-(un athlète relié à Garmin a l’option, sans ses données Garmin : docs/coaching.md) : rien à attribuer. Les exports de plan (GPX, TCX, CSV), l’impression et la copie hors connexion
-de l’app portent des temps de passage calculés par le modèle de course, pas une valeur Garmin : rien n’y est écrit
+(un athlète relié à Garmin a l’option, sans ses données Garmin : docs/coaching.md) : rien à attribuer. Les exports de plan (GPX, TCX, CSV) et l’impression
+portent des temps de passage calculés par le modèle de course, pas une valeur Garmin : rien n’y est écrit
 (voir plus bas). Aucun écran natif de l’app n’affiche de valeur Garmin (WebView).
 
 ### CGU (art. 5.3)
@@ -413,8 +413,8 @@ le site. Le lien « Connecter » de Réglages (site) ouvre l’écran de l’app
 
 ### Sur les pages publiques (17 déc. 2026)
 
-L’accueil et /methode nomment Oura et WHOOP quand `PUBLIC_PAGES_NAME` les liste (« oura,whoop », posé en prod le
-17 déc. 2026, décision du propriétaire). Toujours en texte seul, sans logo, sans « partenaire » ni « officiel ».
+L’accueil et /methode nomment Oura, WHOOP et Withings quand `PUBLIC_PAGES_NAME` les liste (« oura,whoop » posé en
+prod le 17 déc. 2026, « withings » ajouté le 21 déc. 2026, décisions du propriétaire). Toujours en texte seul, sans logo, sans « partenaire » ni « officiel ».
 Lecture des conditions : Oura §4(f) interdit ce qui « suggest[s] approval or endorsement by Oura » et les
 « press releases or other announcements » ; WHOOP §5 permet expressément d’« indicate to relevant third parties that
 Company utilizes WHOOP APIs to access applicable data from WHOOP products », et réserve à leur accord les annonces,

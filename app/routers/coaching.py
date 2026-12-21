@@ -40,6 +40,8 @@ from app.services import health_consent
 from app.services import race_prep as rp
 from app.services import watch_targets
 from app.services.viz import d_short, fr_int, fr_num, hm
+from app.routers.settings import TOOL_ANCHORS, tool_url
+from app.routers.settings import render as render_settings
 
 logger = logging.getLogger(__name__)
 templates = Jinja2Templates(directory="app/templates")
@@ -519,6 +521,9 @@ async def _onboarding(request: Request, db: AsyncSession, user: User, *, plan: C
         options.append({"id": OWN_RACE, "name": own[0], "when": d_short(own[1]),
                         "j": rp.j_label(-(own[1] - c.today).days)})
     follower = scope if scope is not None and scope.coach else None
+    if follower:  # « Modifier le plan de <Prénom> »: the lines about the athlete, never to them
+        name = user.firstname or "Athlète"
+        pv, error = cv.first_week_about(pv, name), cv.about_athlete(error, name)
     return templates.TemplateResponse(request, "coaching_onboarding.html", status_code=status_code, context={
         "user": follower.viewer if follower else user, "base": follower.base if follower else "/coaching",
         "athlete_name": (user.firstname or "Athlète") if follower else None, "redo": plan is not None,
@@ -639,9 +644,8 @@ def _queue_agenda(user_id: int) -> None:
 
 
 async def _page(request: Request, db: AsyncSession, scope: Scope, d: str | None, w: str | None, v: str | None,
-                tool: str | None = None, tool_error: str | None = None, tool_note: str | None = None,
                 m: str | None = None, vue: str | None = None):
-    """`tool`: what the options' sheet opens on (« agenda », « forme »…), with the agenda's error or note."""
+    """The calendar; the plan's settings are in Réglages (routers.settings, partials/settings_plan.html)."""
     state = await _state(db, scope)
     await db.commit()
     p = await _view(db, scope, state, d=_day(d), w=_day(w), m=_month(m), vue=_vue(vue))
@@ -651,12 +655,9 @@ async def _page(request: Request, db: AsyncSession, scope: Scope, d: str | None,
     return templates.TemplateResponse(request, "coaching.html", context={
         "user": scope.viewer, "scope": scope, "p": p, "followed": followed,
         "own_plan": not scope.coach or await co.get_plan(db, scope.viewer.id) is not None,
-        "athlete_name": scope.athlete.firstname or "Athlète", "error": None, "open": tool,
-        "agenda_error": tool_error if tool == "agenda" else None, "agenda_note": tool_note,
-        "fixed_error": tool_error if tool == "fixed" else None,
+        "athlete_name": scope.athlete.firstname or "Athlète", "error": None,
         "coros": await _coros(db, scope, state),
-        "events": None if scope.coach else await _events(db, scope.viewer, state.clock.today),
-        "tools": None if scope.coach else await _tools(db, scope, state.plan, runs=state.runs, state=state)})
+        "events": None if scope.coach else await _events(db, scope.viewer, state.clock.today)})
 
 
 async def _events(db: AsyncSession, user: User, today: date) -> dict:
@@ -670,6 +671,7 @@ async def _events(db: AsyncSession, user: User, today: date) -> dict:
 class PushIn(BaseModel):
     token: str
     platform: str
+    morning: bool = False  # the app takes « Séance du jour » by push (services/push_matin); an older build: False
 
 
 @router.post("/coaching/push", include_in_schema=False)
@@ -681,7 +683,7 @@ async def coaching_push(body: PushIn, user: User = Depends(coaching_user), db: A
 
     if not push_ressenti.valid(body.token) or body.platform not in push_ressenti.PLATFORMS:
         raise HTTPException(422)
-    await push_ressenti.register(db, user.id, body.token, body.platform)
+    await push_ressenti.register(db, user.id, body.token, body.platform, morning=body.morning)
     await db.commit()
     return {"ok": True}
 
@@ -734,12 +736,12 @@ async def coaching_page(request: Request, d: str | None = None, w: str | None = 
             return RedirectResponse(f"/coaching/athletes/{first}", status_code=303)
     if plan is None or refaire == "1":
         return await _onboarding(request, db, scope.viewer, plan=plan, course=_int(course))
-    # back from a Google Agenda or Outlook sign-in: its outcome in one line (two codes, never a message)
-    said = accounts.result_line(connexion, resultat) if outil == "agenda" else None
-    return await _page(request, db, scope, jour or d, w, v, tool=TOOLS.get(outil or ""),
-                       tool_error=said[0] if said and not said[1] else None,
-                       tool_note=AGENDA_ASKED if outil == "agenda-lu" else said[0] if said and said[1] else None,
-                       m=m, vue=vue)
+    # an address of the former « Options du plan » (an installed app's agenda sign-in comes back on it): the plan's
+    # settings are in Réglages now (owner, 21 Dec. 2026: « un seul menu settings »)
+    if outil in TOOL_ANCHORS:
+        query = {"connexion": connexion, "resultat": resultat} if outil == "agenda" and connexion and resultat else {}
+        return RedirectResponse(tool_url(outil, **query), status_code=303)
+    return await _page(request, db, scope, jour or d, w, v, m=m, vue=vue)
 
 
 @router.get("/coaching/apercu", response_class=HTMLResponse)
@@ -759,6 +761,8 @@ async def _preview_part(request: Request, db: AsyncSession, scope: Scope) -> Res
                         long_day=q.get("long_day"), base=q.get("base"), fields=_race_fields(q),
                         plan=await co.get_plan(db, user.id), intent=_intent(q.get("intent")), fixed=_fixed_fields(q),
                         peak=q.get("peak"))
+    if scope.coach:  # « Modifier le plan de <Prénom> »: the week drawn again, said about the athlete
+        pv = cv.first_week_about(pv, user.firstname or "Athlète")
     return templates.TemplateResponse(request, "partials/coaching_preview.html", context={"pv": pv, "part": "swap"})
 
 
@@ -838,7 +842,7 @@ async def coaching_form(value: str = Form(default=""), scope: Scope = Depends(ow
     await co.sync(db, plan, scope.athlete)
     await db.commit()
     logger.info("Coaching: form option %s for user %d", "on" if plan.form_on_at else "off", scope.athlete.id)
-    return RedirectResponse("/coaching?outil=forme#coach-form", status_code=303)
+    return RedirectResponse(tool_url("forme"), status_code=303)
 
 
 # ── the plan adjusted by an AI (services/plan_ai, docs/coaching.md › « L’ajustement par une IA ») ──────────
@@ -921,7 +925,7 @@ async def coaching_run(run_id: int, action: str, request: Request, scope: Scope 
 
 # ── « Ma séance fixe » (docs/coaching.md › « La séance fixe ») ──────────────
 
-FIXED = "/coaching?outil=fixe#coach-tool-fixed"
+FIXED = tool_url("fixe")
 
 
 @router.post("/coaching/fixe")
@@ -935,7 +939,7 @@ async def coaching_fixed(request: Request, scope: Scope = Depends(own_scope), db
         fixed = co.clean_fixed(form.get("fixed_day"), form.get("fixed_minutes"), form.get("fixed_name"),
                                plan.weekdays, plan.long_day)
     except co.Invalid as e:
-        return await _page(request, db, scope, None, None, None, tool="fixed", tool_error=str(e))
+        return await render_settings(request, scope.athlete, db, open_row="fixed", fixed_error=str(e))
     co.left_by_hand(plan, fixed)  # moved to another day: the plan never sets one on the day it leaves by itself
     await co.set_fixed(db, plan, scope.athlete, fixed)
     await db.commit()
@@ -956,11 +960,7 @@ async def coaching_fixed_remove(scope: Scope = Depends(own_scope), db: AsyncSess
 # ── « Mon agenda »: the athlete's sources (an address pasted before is never fetched in a request: app.tasks.coaching);
 # since 24 Nov 2026 no address can be added (owner: « on ne va pas rentrer d'URL à la main ») ──
 
-AGENDA = "/coaching?outil=agenda#coach-tool-agenda"
-# ?outil=…: what the options' sheet opens on when the page comes back from one of its forms (without JavaScript: the
-# same section at the end of the page, the fragment on the tool)
-TOOLS = {"agenda": "agenda", "agenda-lu": "agenda", "forme": "form", "options": "options", "fixe": "fixed",
-         "calendrier": "feed", "partage": "share", "methode": "how"}
+AGENDA = tool_url("agenda")
 AGENDA_ASKED = "Lecture demandée : recharge la page dans un instant."
 AGENDA_WAIT = "Une actualisation par minute : réessaie dans un instant."
 
@@ -980,9 +980,9 @@ async def coaching_agenda_refresh(request: Request, scope: Scope = Depends(own_s
 
     await _agenda_plan(db, scope)
     if await over_quota("coaching_agenda", user=scope.athlete.id):
-        return await _page(request, db, scope, None, None, None, tool="agenda", tool_error=AGENDA_WAIT)
+        return await render_settings(request, scope.athlete, db, open_row="agenda", agenda_error=AGENDA_WAIT)
     _queue_agenda(scope.athlete.id)
-    return RedirectResponse("/coaching?outil=agenda-lu#coach-tool-agenda", status_code=303)
+    return RedirectResponse(tool_url("agenda-lu"), status_code=303)
 
 
 PHONE_BODY_MAX = 128 * 1024  # bytes: PHONE_MAX intervals of two epoch seconds fit in about half
@@ -1153,6 +1153,9 @@ async def coaching_agenda_app(provider: str, scope: Scope = Depends(own_scope), 
     return JSONResponse({"link": link}, headers={"Cache-Control": "no-store"})
 
 
+SHARE = tool_url("partage")
+
+
 @router.post("/coaching/share", response_class=HTMLResponse)
 async def coaching_share(request: Request, scope: Scope = Depends(own_scope), db: AsyncSession = Depends(get_db)):
     """« Partager mon plan »: a code shown once, good for 7 days and one person."""
@@ -1162,9 +1165,9 @@ async def coaching_share(request: Request, scope: Scope = Depends(own_scope), db
     edit = form.get("droits") != "voir"
     code = await co.new_invite(db, scope.athlete.id, state.clock.now, can_edit=edit)
     await db.commit()
-    return templates.TemplateResponse(request, "partials/coaching_tools.html", context={
-        "tools": {**await _tools(db, scope, state.plan, code=code, state=state), "code_edit": edit}, "scope": scope,
-        "open": "share"})
+    # shown once, on « Partager mon plan » in Réglages: this answer only, never kept anywhere
+    return await render_settings(request, scope.athlete, db, open_row="share",
+                                 share_code={"code": code, "edit": edit})
 
 
 @router.post("/coaching/coaches/{coach_id}/revoke", response_class=HTMLResponse)
@@ -1176,11 +1179,7 @@ async def coaching_revoke(coach_id: int, request: Request, scope: Scope = Depend
         raise HTTPException(status_code=404)
     await co.unlink(db, scope.athlete.id, coach_id)
     await db.commit()
-    if not _htmx(request):
-        return RedirectResponse("/coaching?outil=partage#coach-tool-share", status_code=303)
-    return templates.TemplateResponse(request, "partials/coaching_tools.html", context={
-        "tools": await _tools(db, scope, plan, state=await co.sync(db, plan, scope.athlete)), "scope": scope,
-        "open": "share"})
+    return RedirectResponse(SHARE, status_code=303)
 
 
 @router.post("/coaching/coaches/{coach_id}/sante", response_class=HTMLResponse)
@@ -1202,11 +1201,9 @@ async def coaching_share_health(coach_id: int, request: Request, value: str = Fo
     if error is None:
         logger.info("Coaching: user %d %s their health data to follower %d", scope.athlete.id,
                     "shows" if value == "on" else "no longer shows", coach_id)
-    if not _htmx(request):
-        return RedirectResponse("/coaching?outil=partage#coach-tool-share", status_code=303)
-    tools = await _tools(db, scope, plan, state=await co.sync(db, plan, scope.athlete))
-    return templates.TemplateResponse(request, "partials/coaching_tools.html", context={
-        "tools": {**tools, "share_error": error}, "scope": scope, "open": "share"})
+    if error is not None:  # said on its row (answered 200: the app's shell replaces a 4xx document)
+        return await render_settings(request, scope.athlete, db, open_row="share", share_error=error)
+    return RedirectResponse(SHARE, status_code=303)
 
 
 @router.post("/coaching/coaches/{coach_id}/droits", response_class=HTMLResponse)
@@ -1221,11 +1218,7 @@ async def coaching_follower_rights(coach_id: int, request: Request, value: str =
     await db.commit()
     logger.info("Coaching: user %d lets follower %d %s", scope.athlete.id, coach_id,
                 "change their plan" if value == "on" else "only look at their plan")
-    if not _htmx(request):
-        return RedirectResponse("/coaching?outil=partage#coach-tool-share", status_code=303)
-    return templates.TemplateResponse(request, "partials/coaching_tools.html", context={
-        "tools": await _tools(db, scope, plan, state=await co.sync(db, plan, scope.athlete)), "scope": scope,
-        "open": "share"})
+    return RedirectResponse(SHARE, status_code=303)
 
 
 @router.post("/coaching/feed/regenerate", response_class=HTMLResponse)
@@ -1237,11 +1230,7 @@ async def coaching_feed_regenerate(request: Request, scope: Scope = Depends(own_
         raise HTTPException(status_code=404)
     co.new_feed_token(plan)
     await db.commit()
-    if not _htmx(request):
-        return RedirectResponse("/coaching?outil=calendrier#coach-tool-feed", status_code=303)
-    return templates.TemplateResponse(request, "partials/coaching_tools.html", context={
-        "tools": await _tools(db, scope, plan, state=await co.sync(db, plan, scope.athlete)), "scope": scope,
-        "open": "feed"})
+    return RedirectResponse(tool_url("calendrier"), status_code=303)
 
 
 # ── the coach's pages ───────────────────────────────────────────────────────

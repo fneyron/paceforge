@@ -811,7 +811,7 @@ def _detail_session(r, ctx: Ctx, base: str) -> dict:
         # the weekly session the plan keeps on this weekday: « Modifier » opens its day, its duration and « Retirer »
         # (« Ma séance fixe »: no line in the options any more, opened from the session itself; owner, 8 Dec 2026)
         if not coach and r.status == co.PLANNED and r.day >= today and cp.is_fixed(r.structure):
-            actions.append({"kind": "link", "href": "/coaching?outil=fixe#coach-tool-fixed", "label": "Modifier"})
+            actions.append({"kind": "link", "href": "/settings?outil=fixe#seance-fixe", "label": "Modifier"})
         elif info["can_edit"]:
             actions.append({"kind": "edit", "label": "Modifier",
                             "build": None if r.kind == cp.RACE else cp.custom_form(r.structure),

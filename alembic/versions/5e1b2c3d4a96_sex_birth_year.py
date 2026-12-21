@@ -5,7 +5,7 @@ année de naissance dans le profil. Aujourd'hui tout le monde est calculé comme
 load constants (sante_training.LOAD_WOMEN) and Tanaka 2001's age-predicted maximum heart rate read them.
 
 Revision ID: 5e1b2c3d4a96
-Revises: b3c4d5e6f7a8
+Revises: e8f9a0b1c2d4
 """
 from typing import Union
 
@@ -13,7 +13,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = '5e1b2c3d4a96'
-down_revision: Union[str, None] = 'b3c4d5e6f7a8'
+down_revision: Union[str, None] = 'e8f9a0b1c2d4'
 branch_labels = None
 depends_on = None
 

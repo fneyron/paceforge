@@ -369,10 +369,10 @@ async def test_no_switch_a_link_that_grants_the_sending_sends_by_itself(db_sessi
     user, plan = await _athlete(db_session, on=False)  # the permission granted, nothing started yet
     await _week(db_session, plan)
     client = web.as_(user)
-    page = (await client.get("/settings")).text
-    assert "garmin-workouts" not in page and "sur ma montre" not in page, "granted: nothing to show, nothing to do"
     await _run(db_session, user)
     assert len(garmin.calendar()) == 3
+    page = (await client.get("/settings")).text
+    assert "garmin-workouts" not in page and "sur ma montre" not in page, "granted: nothing to show, nothing to do"
     conn = await base.connection_for(db_session, user.id, "garmin")
     await db_session.refresh(conn)
     assert conn.workouts_on_at is not None, "since when, remembered"
@@ -661,7 +661,7 @@ async def test_off_nothing_exists(db_session, garmin, client, monkeypatch):
     assert privacy.count("connexion officielle") == 1, "Garmin's paragraph alone, its other states kept"
 
 
-async def test_the_options_line_shows_only_while_garmin_does_not_grant_it_and_leads_to_the_consent(db_session, garmin, client):
+async def test_the_garmin_row_says_it_only_while_garmin_does_not_grant_it_and_leads_to_the_consent(db_session, garmin, client):
     user = User(email="stella@x.fr", email_verified=True, firstname="Stella", timezone="UTC")
     db_session.add(user)
     await db_session.flush()
@@ -670,11 +670,11 @@ async def test_the_options_line_shows_only_while_garmin_does_not_grant_it_and_le
                                       status="active"))
     await db_session.commit()
     await _own_plan(client, db_session, user)
-    page = (await client.get("/coaching")).text
-    assert 'id="coach-opt-watch" href="/connect/garmin?next=workouts"' in page
-    assert "<b>Envoyer mes séances sur ma montre</b>" in page and "À autoriser" not in page
-    assert "coach" not in page.split('id="coach-opt-watch"')[1].split("</a>")[0].replace("coach-opt", "").replace(
-        "pf-coach", "")
+    # one place: Réglages › Connexions › Garmin (Coaching's former options line is gone with the options)
+    assert "/connect/garmin?next=workouts" not in (await client.get("/coaching")).text
+    page = (await client.get("/settings")).text
+    assert 'href="/connect/garmin?next=workouts"' in page and ">Envoyer mes séances sur ma montre</a>" in page
+    assert "À autoriser" not in page
 
 
 async def test_the_account_deleted_takes_the_sessions_sent_with_it(committing_session, garmin):

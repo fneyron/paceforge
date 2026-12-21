@@ -101,12 +101,54 @@ async def _settings_context(request: Request, user: User, db: AsyncSession, **fl
         flags["phones_linked"], flags["phones_last_sync"] = await _phones_linked(db, user.id)
     # Profil › « Source prioritaire »: only with two sources or more to choose from
     flags.setdefault("health_sources", await _health_sources(db, user.id, flags))
+    # Entraînement and Partage: the plan's settings (once Coaching's « Options du plan »), while Coaching exists
+    from app import features
+
+    flags.setdefault("coaching_on", features.coaching_for(user))
+    if "tools" not in flags:
+        flags["tools"] = await _plan_tools(db, user) if flags["coaching_on"] else None
+
     from app.services.heart_rate_reference import AGE_MAX, AGE_MIN
 
     year = datetime.now(timezone.utc).year
     flags.setdefault("birth_year_min", year - AGE_MAX)
     flags.setdefault("birth_year_max", year - AGE_MIN)
     return {"request": request, "user": user, "activity_count": total, **flags}
+
+
+async def _plan_tools(db: AsyncSession, user: User) -> dict | None:
+    """Réglages › Entraînement and Partage (routers.coaching._tools): None without a plan of the athlete's own."""
+    from app.routers import coaching as rc
+    from app.services import coaching as co
+
+    plan = await co.get_plan(db, user.id)
+    if plan is None:
+        return None
+    state = await co.sync(db, plan, user, watch=False)  # reading Réglages sends nothing to a watch
+    await db.commit()
+    return await rc._tools(db, rc.Scope(user, user, False), state.plan, runs=state.runs, state=state)
+
+
+# ?outil=… (the plan's forms come back with it, and the app's agenda sign-in): the row of Réglages that opens
+TOOL_ROWS = {"agenda": "agenda", "agenda-lu": "agenda", "forme": "form", "fixe": "fixed", "calendrier": "feed",
+             "partage": "share", "methode": "how", "suivre": "follow", "options": None}
+# where each row is, for a form's redirect: /settings?outil=<key>#<anchor>
+TOOL_ANCHORS = {"agenda": "agenda", "agenda-lu": "agenda", "forme": "entrainement", "fixe": "seance-fixe",
+                "calendrier": "calendrier", "partage": "partage", "methode": "methode", "suivre": "suivre",
+                "options": "entrainement"}
+
+
+def tool_url(outil: str, **query: str) -> str:
+    """Réglages on one of the plan's rows, open: where its forms come back."""
+    from urllib.parse import urlencode
+
+    return f"/settings?{urlencode({'outil': outil, **query})}#{TOOL_ANCHORS[outil]}"
+
+
+async def render(request: Request, user: User, db: AsyncSession, status_code: int = 200, **flags):
+    """Réglages drawn again with a message on one of its rows (a form refused: answered 200 or its own status)."""
+    ctx = await _settings_context(request, user, db, **flags)
+    return templates.TemplateResponse(request, "settings.html", context=ctx, status_code=status_code)
 
 
 async def _phones_linked(db: AsyncSession, user_id: int) -> tuple[int, str | None]:
@@ -169,12 +211,24 @@ async def _api_rows(db: AsyncSession, user: User) -> list[dict]:
 @router.get("/settings", response_class=HTMLResponse)
 async def settings_page(
     request: Request,
+    outil: str | None = None,
+    connexion: str | None = None,
+    resultat: str | None = None,
     user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
+    """`outil`: the plan's row a form came back to (open); back from a Google Agenda or Outlook sign-in, its outcome
+    in one line (two codes, never a message)."""
+    from app.routers.coaching import AGENDA_ASKED
+    from app.services import coaching_accounts as accounts
+
+    said = accounts.result_line(connexion, resultat) if outil == "agenda" else None
     # one-time flashes from the COROS actions (Post/Redirect/Get)
     ctx = await _settings_context(
         request, user, db,
+        open_row=TOOL_ROWS.get(outil or ""),
+        agenda_error=said[0] if said and not said[1] else None,
+        agenda_note=AGENDA_ASKED if outil == "agenda-lu" else said[0] if said and said[1] else None,
         coros_ok=request.session.pop("coros_ok", None),
         coros_error=request.session.pop("coros_error", None),
         strava_ok=request.session.pop("strava_ok", None),

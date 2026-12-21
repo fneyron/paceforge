@@ -6,8 +6,8 @@ FROM postgres:16-alpine
 RUN apk add --no-cache bash aws-cli && \
     mkdir -p /backups && chown postgres:postgres /backups
 
-COPY backup.sh restore.sh /usr/local/bin/
-RUN chmod 755 /usr/local/bin/backup.sh /usr/local/bin/restore.sh
+COPY backup.sh restore.sh migrate.sh /usr/local/bin/
+RUN chmod 755 /usr/local/bin/backup.sh /usr/local/bin/restore.sh /usr/local/bin/migrate.sh
 
 USER postgres
 

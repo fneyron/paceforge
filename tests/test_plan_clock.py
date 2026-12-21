@@ -24,6 +24,7 @@ from app.services.plan_clock import PlanClock
 from app.services.plan_view import build_plan_data, night_bands_km
 from app.services.race_simulator import build_scenarios, compute_passage_times, plan_total_s, replan_from_passage
 from tests.test_race_plan_services import CPS, _course
+from tests.plan_page import page_plan
 
 PARIS = ZoneInfo("Europe/Paris")
 AUTUMN = "2026-10-24"  # Saturday; 03:00 → 02:00 on the 25th, five hours after a 22:00 start
@@ -298,7 +299,7 @@ async def as_user(client: AsyncClient, test_user: User, db_session, monkeypatch)
 
 
 @pytest.mark.asyncio
-async def test_the_table_and_the_phone_copy_show_the_wall_clock(as_user: AsyncClient, db_session: AsyncSession):
+async def test_the_table_and_the_saved_plan_show_the_wall_clock(as_user: AsyncClient, db_session: AsyncSession):
     """The page's own plan (his profile, the stop model): every row past the change is on the wall clock."""
     course = _course()
     r = await as_user.post("/partials/simulator/passage-times", data={
@@ -315,7 +316,7 @@ async def test_the_table_and_the_phone_copy_show_the_wall_clock(as_user: AsyncCl
     assert data["points"][-1]["clock_s"] == 86400 + 5 * 3600 and data["plan_total_s"] == 8 * 3600
     assert f'data-clock="{village["clock_s"]}"' in r.text and f'data-clock="{START_22 + village["elapsed_s"]}"' not in r.text
     assert ">05:00<" in r.text
-    # the saved route reads the zone its weather carries: the printed band and the phone's copy agree with the table
+    # the saved route reads the zone its weather carries: the printed band and the saved page agree with the table
     r = await as_user.post("/api/simulator/routes", data={
         "course_json": course.model_dump_json(), "checkpoints_json": json.dumps(_cps()), "name": "Nuit d'octobre",
         "target_time_s": 8 * 3600, "race_date": AUTUMN, "start_hour": 22, "start_minute": 0, "sport_type": "trail",
@@ -324,10 +325,10 @@ async def test_the_table_and_the_phone_copy_show_the_wall_clock(as_user: AsyncCl
     route = await db_session.get(Route, r.json()["id"])
     route.weather_json = {"date": AUTUMN, "tz": "Europe/Paris"}
     await db_session.flush()
-    plan = (await as_user.get(f"/api/simulator/routes/{route.id}/offline")).json()
+    plan = await page_plan(as_user, route.id)
     village = next(p for p in plan["points"] if p["name"] == "Village")
     planned_min = CUTOFF_0430_AUTUMN - village["cutoff_margin_s"]  # the passage, to the minute, from the margin
     assert 5 * 3600 < planned_min < 7 * 3600 and village["clock_s"] // 60 * 60 == START_22 + planned_min - 3600
-    assert plan["points"][-1]["clock_s"] == 86400 + 5 * 3600 and plan["start_s"] == START_22
+    assert plan["points"][-1]["clock_s"] == 86400 + 5 * 3600 and plan["start_offset_s"] == START_22
     csv = (await as_user.get(f"/api/simulator/routes/{route.id}/pace-export?format=csv")).text
     assert ";05:00;8h00;" in csv and ";06:00;8h00;" not in csv

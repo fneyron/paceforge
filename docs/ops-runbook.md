@@ -60,7 +60,7 @@ Sur le serveur Coolify, remplacer `docker compose -f docker-compose.prod.yml` pa
 Le volume est sur le même disque que la base : il protège d’une erreur, pas de la perte du serveur. Avec
 `BACKUP_S3_URL` (par exemple `s3://mon-bucket/paceforge`), `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` et,
 pour un stockage compatible S3 (OVH, Scaleway, Hetzner…), `AWS_ENDPOINT_URL` et `AWS_DEFAULT_REGION`, chaque
-sauvegarde quotidienne est copiée dans le bucket après sa vérification. Au démarrage du conteneur, la dernière sauvegarde est aussi copiée si elle n’y est pas encore (bucket tout juste configuré, copie de la veille en échec) ; un fichier `.offsite` à côté du dump marque une copie réussie. La rotation dans le bucket est celle
+sauvegarde quotidienne est copiée dans le bucket après sa vérification. Au démarrage du conteneur et après chaque sauvegarde, tout dump local absent du bucket y est copié, du plus ancien au plus récent (copie de la veille en échec, même si le conteneur redémarre un autre jour ; bucket tout juste configuré) ; un fichier `.offsite` à côté du dump marque une copie réussie, et il est effacé quand le dump du jour est refait à la main. La rotation dans le bucket est celle
 de ses règles de cycle de vie (en garder 30 jours, par exemple). Dans Coolify, *Settings → S3 Storages* sert
 aux sauvegardes des bases que Coolify gère lui-même ; celle de PaceForge étant un service du compose, ce
 sont ces variables, dans l’environnement de l’application, qui font la copie. Une copie en échec se voit
@@ -95,6 +95,35 @@ compare les tables, les colonnes, le nombre de lignes de chacune et la révision
 drill*) ; à la main, contre un PostgreSQL local dont le schéma a été construit par `alembic upgrade head` :
 
     PGHOST=127.0.0.1 PGPORT=5432 PGUSER=postgres PGDATABASE=paceforge_test scripts/backup/drill.sh
+
+## Base gérée par Coolify
+
+Depuis le 21 déc. 2026 la base est `paceforge-db`, un PostgreSQL 16 que Coolify gère (projet PaceForge,
+production), et non plus le service `db` du compose. Coolify la sauvegarde chaque jour à 03:20 UTC vers le
+stockage S3 « sauvegardes-coolify » (Scaleway, 30 jours) et en garde 14 sur le serveur, comme les bases des
+autres projets ; `db-backup` continue en plus ses propres dumps. L’app, les workers et `db-backup` la joignent
+par le réseau `coolify` : la variable `POSTGRES_HOST` (dans Coolify) donne son nom, l’uuid de la base ; vide,
+c’est de nouveau le service `db`.
+
+Le service `db` et son volume `pgdata` restent, en lecture seule, le temps d’être sûr de la nouvelle base ; un
+changement à part les retirera.
+
+### La bascule
+
+`scripts/backup/migrate.sh`, dans le conteneur `db-backup` (sans accès au serveur, une tâche planifiée de
+l’application Coolify, conteneur `db-backup`, lancée par l’API, fait l’affaire) :
+
+1. `migrate.sh rehearse <uuid>` copie la base sans rien arrêter, compare tables, colonnes, révision Alembic et
+   lignes, puis vide la cible.
+2. `migrate.sh cutover <uuid>` met la base actuelle en lecture seule (le site s’affiche, toute écriture
+   échoue), la copie et exige le même nombre de lignes dans chaque table.
+3. `POSTGRES_HOST=<uuid>` dans Coolify, puis « Deploy » : l’app repart sur la nouvelle base. La coupure des
+   écritures dure de l’étape 2 à la fin de ce déploiement.
+
+Revenir en arrière : vider `POSTGRES_HOST`, `PGHOST=db migrate.sh reopen` (la base d’origine accepte de nouveau
+les écritures), puis « Deploy ». Ce qui a été écrit dans la nouvelle base entre-temps n’y est pas : le
+recopier d’abord, par `pg_dump` de la nouvelle et `restore.sh` dans l’ancienne, si la bascule date de
+plus de quelques minutes.
 
 ## Alertes
 

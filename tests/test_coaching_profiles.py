@@ -507,9 +507,9 @@ async def test_two_days_side_by_side_say_why_there_is_no_session_with_rhythm(cli
     rows = await _rows(db_session, people.athlete)
     assert rows and not [r for r in rows if r.kind in (cp.QUALITY, cp.HILLS)]
     page = (await client.get("/coaching")).text
-    main = page[page.index('id="coach-main"'):page.index('id="coach-options"')]
+    main = page[page.index('id="coach-main"'):]
     assert rp_fr(cv.SIDE_BY_SIDE) not in main, "the road carries no note: the start screen said it"
-    assert cv.SIDE_BY_SIDE in page.split('id="coach-tool-how"')[1]
+    assert cv.SIDE_BY_SIDE in (await client.get("/settings")).text.split('id="methode"')[1]
 
 
 def test_the_short_race_cap_is_for_plans_made_with_the_profiles_and_leaves_long_races_alone():

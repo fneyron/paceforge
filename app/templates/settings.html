@@ -4,7 +4,7 @@
 
 {#- Réglages: a settings list, as phones do it (owner, Dec 2026: « la page settings est pourrie », then « mieux, tu
     peux encore simplifier »). The account card, then groups of rows — Connexions first (what people come for),
-    Profil, Plan, Données —, the session's card, the legal links in one quiet line. A row: an icon, the label, the value
+    Profil, Entraînement, Partage, Données —, the session's card, the legal links in one quiet line. A row: an icon, the label, the value
     or control on the right, a chevron when it opens something. A row's detail opens in place (<details>, no script
     needed); a row that came back with a message is open from the server, and the script at the end opens the one
     holding the page's #anchor. The same page in the app's web view: pf-native-only / pf-browser-only decide. -#}
@@ -124,23 +124,8 @@
         </form>
     </section>
 
-    {% if plan_ai %}
-    {#- the plan adjusted by an AI (services/plan_ai): the athlete's explicit consent, off by default; one tap either
-        way. Off, the consent's words stay at the switch (what is sent, to whom, outside the EU), with the detail's
-        link; on, the switch alone (the detail stays in the privacy policy). Shown only while the feature is on and
-        offered to this account. -#}
-    <section class="pf-set-group" id="plan-ia" aria-labelledby="set-plan">
-        <h2 class="pf-set-gh" id="set-plan">Plan</h2>
-        {% if plan_ai_ok is defined and plan_ai_ok %}<p class="pf-note pf-set-flash" role="status">{{ plan_ai_ok }}</p>{% endif %}
-        <div class="pf-set-card">
-            <form method="post" action="/settings/plan-ai" class="pf-srow-form">
-                <input type="hidden" name="value" value="{{ 'off' if plan_ai.on else 'on' }}">
-                <button type="submit" class="pf-srow pf-srow-btn" role="switch" aria-checked="{{ 'true' if plan_ai.on else 'false' }}"{% if not plan_ai.on %} aria-describedby="plan-ia-text"{% endif %}>{{ ic('sparkles') }}<span class="pf-srow-label">{{ plan_ai.title }}</span><span class="pf-switch" aria-hidden="true"></span></button>
-            </form>
-            {% if not plan_ai.on %}<p class="pf-srow-note"><span id="plan-ia-text">{{ plan_ai.text }}</span> <a class="pf-link pf-srow-more" href="/privacy#ia">Ce qui est envoyé, en détail ›</a></p>{% endif %}
-        </div>
-    </section>
-    {% endif %}
+    <!-- Entraînement and Partage: the plan's settings, once Coaching's « Options du plan » (owner, 21 Dec. 2026) -->
+    {% include "partials/settings_plan.html" %}
 
     <!-- Données -->
     {% set health_open = health_ok is defined and health_ok %}
@@ -186,6 +171,17 @@
     <section class="pf-set-group" aria-label="Session et compte">
         <div class="pf-set-card">
             <form method="post" action="/auth/logout" class="pf-logout-form"><button type="submit" class="pf-srow pf-srow-btn">{{ ic('logout') }}<span class="pf-srow-label">Se déconnecter</span></button></form>
+            {% if tools %}
+            <details class="pf-srow-d pf-set-danger" id="arreter">
+                <summary class="pf-srow">{{ ic('stop') }}<span class="pf-srow-label">Arrêter le coaching</span>{{ chev() }}</summary>
+                <div class="pf-srow-body">
+                    <p class="pf-srow-msg">Ton plan et tes séances sont supprimés ; les personnes qui le suivent n’y ont plus accès.</p>
+                    <form method="post" action="/coaching/stop" class="pf-srow-actions" onsubmit="event.preventDefault(); var f = this; var msg = 'Arrêter le coaching ? Ton plan et tes séances seront supprimés.'; if (window.pfConfirm) { pfConfirm(msg, function () { f.submit(); }, 'Arrêter'); } else if (confirm(msg)) { f.submit(); }">
+                        <button type="submit" class="pf-btn pf-btn-sm bg-danger text-white" id="coach-stop">Arrêter le coaching</button>
+                    </form>
+                </div>
+            </details>
+            {% endif %}
             <details class="pf-srow-d pf-set-danger"{% if delete_error is defined and delete_error %} open{% endif %}>
                 <summary class="pf-srow">{{ ic('trash') }}<span class="pf-srow-label">Supprimer mon compte</span>{{ chev() }}</summary>
                 <div class="pf-srow-body">
@@ -213,6 +209,22 @@
     }
     openTarget();
     window.addEventListener('hashchange', openTarget);
+    /* « Copier l’adresse »: the plan's calendar feed for another calendar app, never shown on the page */
+    document.addEventListener("click", function (event) {
+        var copy = event.target.closest && event.target.closest("[data-copy-value]");
+        if (!copy) return;
+        var value = copy.getAttribute("data-copy-value");
+        var done = function () { if (window.pfToast) pfToast("Adresse copiée"); };
+        var fallback = function () {
+            var area = document.createElement("textarea");
+            area.value = value; area.setAttribute("readonly", ""); area.style.position = "fixed"; area.style.opacity = "0";
+            document.body.appendChild(area); area.select();
+            try { if (document.execCommand("copy")) done(); } catch (_) {}
+            document.body.removeChild(area);
+        };
+        if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(value).then(done, fallback);
+        else fallback();
+    });
     /* Profil: « Enregistrer » once a field changes (rendered visible: without JavaScript it stays) */
     var form = document.getElementById('pf-profile-form'), save = form && form.querySelector('.pf-set-save');
     if (save && !save.hasAttribute('data-keep')) {
@@ -223,4 +235,6 @@
     }
 })();
 </script>
+{% if tools %}<script defer src="/static/js/coaching-agenda.js?v={{ request.app.state.asset_v('js/coaching-agenda.js') }}"></script>
+<script defer src="/static/js/coaching-fixed.js?v={{ request.app.state.asset_v('js/coaching-fixed.js') }}"></script>{% endif %}
 {% endblock content %}
