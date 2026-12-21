@@ -443,7 +443,7 @@ async def test_each_connection_is_one_closed_row_and_opens_with_its_message(as_u
 
 async def test_the_health_source_shows_with_two_sources_and_a_form_without_it_keeps_it(as_user: AsyncClient,
                                                                                       db_session, test_user: User):
-    """« Source santé » only when there is something to choose: two sources or more among COROS, Garmin and Apple
+    """« Source prioritaire » only when there is something to choose: two sources or more among COROS, Garmin and Apple
     Santé (linked now, or that wrote a value lately). Without the field, the profile's form leaves the saved choice
     as it is."""
     from datetime import date as day
@@ -469,7 +469,7 @@ async def test_the_health_source_shows_with_two_sources_and_a_form_without_it_ke
     select = page.split('<select id="health_source"')[1].split("</select>")[0]
     assert '<option value="auto">Automatique</option>' in select and '<option value="COROS" selected>COROS</option>' in select
     assert "Apple Santé" in select and 'value="Garmin"' not in select  # only the sources there are
-    assert '<label for="health_source" class="pf-srow-label">Source santé</label>' in page
+    assert '<label for="health_source" class="pf-srow-label">Source prioritaire</label>' in page
     assert (await as_user.post("/settings", data={"weight_kg": "70", "health_source": "auto"})).status_code == 200
     assert test_user.health_source is None
 
