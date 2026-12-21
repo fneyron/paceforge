@@ -349,8 +349,6 @@ async def test_gpx_imports_and_exports_have_a_quota_per_account(as_user: AsyncCl
     assert r.status_code == 429  # the same quota, whichever way a GPX comes in
     assert (await as_user.get(f"/api/simulator/routes/{route_id}/pace-export?format=csv")).status_code == 200
     assert (await as_user.get(f"/api/simulator/routes/{route_id}/gpx")).status_code == 200
-    r = await as_user.get(f"/api/simulator/routes/{route_id}/offline")
-    assert r.status_code == 429 and r.json()["error"].startswith("Trop d’exports")
     assert (await as_user.get(f"/api/simulator/routes/{route_id}/pace-export?format=gpx")).status_code == 429
 
 

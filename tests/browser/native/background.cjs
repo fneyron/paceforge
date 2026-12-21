@@ -112,41 +112,30 @@ const fresh=()=>stored({'paceforge.phone.v1.sync':JSON.stringify({userId:1,check
   assert.equal(await tapped.locator('[data-testid="mock-webview"]').count(),1,'the WebView must mount without a change event');
   assert.deepEqual(tapped.errors,[]);await tapped.close();
 
-  // Locked phone: the keychain cannot be read. Never « not paired », nothing read, and the
-  // offline copies survive until the app is opened and unlocked.
+  // Locked phone: the keychain cannot be read. Never « not paired », nothing read; the copies an
+  // earlier version kept (« Plans hors connexion », removed 2026-12-21) wait until the keychain opens,
+  // then go: their files and their index.
+  const files=p=>p.evaluate(()=>[0,1].filter(i=>sessionStorage.getItem(`file:///documents/paceforge-plans-v1-${i}.json`)!==null).length);
+  const index=p=>p.evaluate(()=>{const d=JSON.parse(sessionStorage.getItem('secure'));return [d['paceforge.offline.index.v1'],d['paceforge.offline.index.v1.migrating']].filter(Boolean).length;});
   const locked=await page('?state=background&locked=1',stored());
   await locked.evaluate(()=>healthChange());await locked.waitForTimeout(2000);
   assert.equal(await locked.evaluate(()=>collects),0);assert.deepEqual(await locked.evaluate(()=>writes),[]);
+  assert.equal(await index(locked),1,'a locked keychain erases nothing');
   await locked.evaluate(()=>{unlock();foreground();});
   await locked.waitForFunction(()=>window.nonce);
   await locked.evaluate(()=>reply());await locked.waitForFunction(()=>collects===1);
-  await locked.evaluate(()=>followLink('paceforge://offline'));
-  await locked.getByRole('button',{name:/Course de montagne/}).waitFor();
+  await locked.waitForFunction(()=>!JSON.parse(sessionStorage.getItem('secure'))['paceforge.offline.index.v1']);
+  assert.equal(await files(locked),0,'the former offline copies are erased once the keychain opens');
   assert.deepEqual(locked.errors,[]);await locked.close();
 
-  // Even if the account answer arrives while the copies are still unreadable, they are kept.
-  const racing=await page('?locked=1',stored());
-  await racing.waitForFunction(()=>window.actual);await racing.waitForTimeout(300);
-  assert.equal(await racing.evaluate(()=>JSON.parse(sessionStorage.getItem('secure'))['paceforge.offline.index.v1']),JSON.stringify({userId:1,slot:0}));
-  assert.ok(await racing.evaluate(()=>sessionStorage.getItem('file:///documents/paceforge-plans-v1-0.json')?.includes('Course de montagne')),'locked load must not wipe the copies');
-  await racing.evaluate(()=>{unlock();background();foreground();});
-  await racing.waitForTimeout(300);
-  await racing.evaluate(()=>followLink('paceforge://offline'));
-  await racing.getByRole('button',{name:/Course de montagne/}).waitFor();
-  await racing.close();
-
-  // An offline index left only as its copy by an interrupted keychain migration is recovered;
-  // on an account change the copy goes too, so it can never bring back the old account's copies.
-  // (Migration already done: only the offline storage itself handles the copy.)
+  // An offline index left only as its copy by an interrupted keychain migration goes too.
   const copy=stored({'paceforge.keychain.v2':'1'});delete copy['paceforge.offline.index.v1'];
   copy['paceforge.offline.index.v1.migrating']=JSON.stringify({userId:1,slot:0});
   const interrupted=await page('',copy);
   await interrupted.waitForFunction(()=>window.actual);
-  await interrupted.evaluate(()=>followLink('paceforge://offline'));
-  await interrupted.getByRole('button',{name:/Course de montagne/}).waitFor();
-  await interrupted.evaluate(()=>{window.accountId=2;fullNavigate('https://paceforge.fr/sante');});
   await interrupted.waitForFunction(()=>{const d=JSON.parse(sessionStorage.getItem('secure'));
-   return !d['paceforge.offline.index.v1.migrating']&&JSON.parse(d['paceforge.offline.index.v1']||'{}').userId===2;});
+   return !d['paceforge.offline.index.v1']&&!d['paceforge.offline.index.v1.migrating'];});
+  assert.equal(await files(interrupted),0);
   await interrupted.close();
 
   // A refused token in the background stops background sync and asks to reconnect.
@@ -176,6 +165,6 @@ const fresh=()=>stored({'paceforge.phone.v1.sync':JSON.stringify({userId:1,check
   await logout.evaluate(()=>reply());
   await logout.waitForFunction(()=>registered.filter(r=>r[0]==='register').length===2);
   await logout.close();
-  console.log('Background sync: cold/warm launches, quiet refresh of changed data, course preservation, cancellation during logout, unchanged data, locked keychain/offline copies and refused token passed (native APIs mocked).');
+  console.log('Background sync: cold/warm launches, quiet refresh of changed data, course preservation, cancellation during logout, unchanged data, locked keychain/former offline copies erased and refused token passed (native APIs mocked).');
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1});

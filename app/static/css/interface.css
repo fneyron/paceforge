@@ -1699,12 +1699,6 @@ a.pf-health-status { min-height: 44px; display: inline-flex; align-items: center
 .pf-large-text .pf-sante4 .pf-viz-svg .pf-viz-today { font-size: 12px; }
 .pf-large-text .pf-sante4 .pf-habits { grid-auto-flow: row; }
 
-/* Only companions with persistent local plans expose these actions. */
-.pf-offline-action { display: none !important; }
-.pf-offline .pf-offline-action { display: inline-flex !important; min-height: 44px; align-items: center; }
-
-.pf-offline #courses-page .pf-head { flex-wrap: wrap; row-gap: 4px; }
-
 /* A measured night, its limits and the race context: no readiness prescription. */
 /* The curves stacked on the same days, under the rings (owner, 2026-10-17) */
 .pf-curves { display: grid; gap: 12px; }

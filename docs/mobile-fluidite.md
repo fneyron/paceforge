@@ -129,7 +129,7 @@ Les corrections visent quatre coûts observés :
 
 - Réglages lit désormais l'état des connexions avec les cookies de la page
   affichée, sans deux navigations aller-retour. Revenir à cette même page ou
-  fermer un plan hors connexion la conserve. Les réponses tardives, sessions
+  fermer une fiche native la conserve. Les réponses tardives, sessions
   expirées et changements de compte sont contrôlés ; une vérification lente
   n'empêche pas de quitter Réglages.
 - Santé réutilise ses références de sommeil dans le seul calcul en cours,
@@ -190,21 +190,14 @@ coordonnées ; leurs valeurs restent accessibles par les contrôles et libellés
 Les boutons et liens principaux ont une cible d’au moins 44 points CSS.
 
 L’export affiche d’abord le GPX conseillé, puis les autres formats sur demande.
-Une page impossible à charger propose une nouvelle tentative sur place. L’accès
-aux plans enregistrés hors connexion reste réservé à Courses, y compris sur
-son écran d’erreur réseau. Dans le menu d’une course, « Garder hors
-connexion » attend la sauvegarde des modifications puis conserve une copie
-native datée des passages, ravitaillements et barrières horaires. La copie reste
-lisible après fermeture et redémarrage sans réseau. Elle ne se met pas à jour
-automatiquement : l’utilisateur répète l’action après ses modifications. Carte,
-édition et génération des exports demandent toujours une connexion.
+Une page impossible à charger propose une nouvelle tentative sur place.
 
-Les copies sont liées au compte web, retirées à la déconnexion explicite ou à un
-changement de compte constaté. Un pointeur dans SecureStore valide un fichier
-complètement écrit, afin de conserver l’ancienne copie si une écriture échoue.
-La bibliothèque est bornée à vingt plans et 1 million de caractères ; chaque
-plan accepte au plus mille passages et 256 ko. Aucune donnée Santé ni aucun
-jeton fournisseur n’y est copié. Le compagnon garde sa seule WebView montée.
+Les plans hors connexion ont été retirés le 21 déc. 2026 (Florent n’en voyait
+pas l’intérêt). Au premier lancement, l’app efface les copies qu’une version
+précédente avait gardées et leur pointeur dans SecureStore, en réessayant tant
+que le trousseau est verrouillé. Le changement de compte reste détecté : la page
+affichée donne son compte (`page-account`). Le compagnon garde sa seule WebView
+montée.
 
 La connexion Strava sans clés personnelles est disponible dans le code derrière
 `STRAVA_SHARED_APP_ENABLED`. Son activation exige les accès serveur de l’app
@@ -371,7 +364,6 @@ node /tmp/pf-browser/node_modules/playwright/cli.js install chromium
 node tests/browser/refresh.cjs
 node tests/browser/native/build.cjs
 node tests/browser/native/check.cjs
-node tests/browser/native/offline.cjs
 node tests/browser/native/background.cjs
 ```
 

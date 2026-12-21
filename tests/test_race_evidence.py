@@ -21,6 +21,7 @@ from app.schemas.simulator import AthleteGradientProfile, GpxPoint
 from app.services import race_calibration as rc
 from app.services import race_simulator as rs
 from tests.test_race_plan_services import CPS, _course
+from tests.plan_page import page_plan
 
 
 def _pt(name, ekm, hours, day=None, **kw):
@@ -814,9 +815,9 @@ def test_the_estimate_is_a_finish_its_heat_and_stops_in_it():
 
 
 @pytest.mark.asyncio
-async def test_without_an_objective_the_page_print_phone_exports_and_debrief_finish_together(as_user: AsyncClient,
+async def test_without_an_objective_the_page_print_exports_and_debrief_finish_together(as_user: AsyncClient,
                                                                                              db_session, test_user):
-    """The page plans its « Estimation » as a finish (stops in it): the printed plan, the phone's copy, the exports
+    """The page plans its « Estimation » as a finish (stops in it): the printed plan, the exports
     and the débrief run the same plan and arrive at the same minute; with an objective, all of them on it."""
     import re
 
@@ -844,8 +845,8 @@ async def test_without_an_objective_the_page_print_phone_exports_and_debrief_fin
         printed = (await as_user.get(f"/simulator/routes/{rid}/print")).text
         assert re.search(r'Arrivée</p>.*?<p class="t">(\d\d:\d\d)', printed, re.S).group(1) == _hhmm(finish)
         assert (f"Estimé {est // 3600}h{est % 3600 // 60:02d}" in printed) == (obj is None)
-        phone = (await as_user.get(f"/api/simulator/routes/{rid}/offline")).json()
-        assert phone["points"][-1]["clock_s"] == finish and phone["planned"] == (obj is not None)
+        saved = await page_plan(as_user, rid)
+        assert saved["points"][-1]["clock_s"] == finish
         b = await sim._plan_bundle(route, db_session, test_user)
         assert sim._plan_finish_s(b) == finish - 6 * 3600 == (obj or est)  # the débrief's and Mes courses' plan
         assert waypoint_rows(b["sections"], b["use_target"], b["start_offset_s"])[-1]["clock"] == _hhmm(finish)
@@ -931,7 +932,7 @@ async def test_after_an_edit_the_page_arrives_with_the_saved_plan(as_user: Async
     """Review: the page kept posting its load-time estimate as the target, so after a station, a stop or a forecast
     its table, hero and field stayed on the old number while the saved plan used the new one (and a pinned plan
     was anchored at it). Without an objective the page now posts none: the table reads the estimate again, sends
-    it back (plan-data), and arrives where the printed plan and the phone's copy do once the edit is saved."""
+    it back (plan-data), and arrives where the printed plan does once the edit is saved."""
     import re
 
     def finish(html):
@@ -965,10 +966,10 @@ async def test_after_an_edit_the_page_arrives_with_the_saved_plan(as_user: Async
         table = r.text
         await as_user.post("/api/simulator/routes", data={
             "route_id": rid, "checkpoints_json": json.dumps(cps), "target_v": "2", **before, **save})
-        phone = (await as_user.get(f"/api/simulator/routes/{rid}/offline")).json()["points"][-1]["clock_s"] - 6 * 3600
+        saved = (await page_plan(as_user, rid))["points"][-1]["clock_s"] - 6 * 3600
         printed = (await as_user.get(f"/simulator/routes/{rid}/print")).text
         arrival = re.search(r'Arrivée</p>.*?<p class="t">(\d\d:\d\d)', printed, re.S).group(1)
-        assert finish(table) == phone and arrival == _hhmm(6 * 3600 + phone), label
+        assert finish(table) == saved and arrival == _hhmm(6 * 3600 + saved), label
         if label != "a time pinned at Eau 1":  # pinned: the plan follows the pins, the estimate stays the hero's
             assert estimate(table) == finish(table), label
         assert estimate(table) != loaded, label  # the page's hero and field move with it
@@ -1125,7 +1126,7 @@ async def test_the_page_reads_its_new_race_date_before_the_save(as_user: AsyncCl
     assert december > window  # dark from ~17:30 in December, not from 21:00: read before the save
     await as_user.post("/api/simulator/routes", data={"route_id": rid, "checkpoints_json": "[]", "race_date": "2026-12-20",
                                                       "target_v": "2"})
-    saved = (await as_user.get(f"/api/simulator/routes/{rid}/offline")).json()["points"][-1]["clock_s"] - 17 * 3600
+    saved = (await page_plan(as_user, rid))["points"][-1]["clock_s"] - 17 * 3600
     assert saved == december
     # the weather fetched for it brings the start's zone (Tokyo's +9 h, not the athlete's): read before its save too
     tokyo = finish((await as_user.post("/partials/simulator/passage-times", data={
@@ -1134,7 +1135,7 @@ async def test_the_page_reads_its_new_race_date_before_the_save(as_user: AsyncCl
     assert tokyo != december
     await as_user.post("/api/simulator/routes", data={"route_id": rid, "checkpoints_json": "[]", "target_v": "2",
                                                       "weather_json": json.dumps({"date": "2026-12-20", "tz": "Asia/Tokyo"})})
-    assert (await as_user.get(f"/api/simulator/routes/{rid}/offline")).json()["points"][-1]["clock_s"] - 17 * 3600 == tokyo
+    assert (await page_plan(as_user, rid))["points"][-1]["clock_s"] - 17 * 3600 == tokyo
     cleared = finish((await as_user.post("/partials/simulator/passage-times", data={
         "route_id": rid, "checkpoints_json": "[]", "start_hour": 17, "start_minute": 0, "race_date": ""})).text)
     assert cleared == window  # the date removed in the page: the fixed window again
