@@ -9,16 +9,25 @@
   var me = document.currentScript, lib = null;
   var src = (me && me.getAttribute("data-echarts")) || "/static/vendor/echarts-6.1.0-pf.min.js";
 
+  // a load that fails (a deploy restarting the server, a phone between networks: the owner's iPhone, 2026-12-21,
+  // « ça plante le chargement », 30 jours left empty) is tried again after 1, 3 then 8 s before the boxes give up;
+  // coming back online or to the page tries once more
+  var RETRY = [1000, 3000, 8000];
+  function inject(tries, ok, ko) {
+    var s = document.createElement("script");
+    s.src = tries ? src + (src.indexOf("?") < 0 ? "?" : "&") + "r=" + tries : src;
+    s.onload = function () { if (window.echarts) ok(window.echarts); else s.onerror(); };
+    s.onerror = function () {
+      s.remove();
+      if (tries < RETRY.length) setTimeout(function () { inject(tries + 1, ok, ko); }, RETRY[tries]);
+      else { lib = null; ko(new Error("echarts")); }
+    };
+    document.head.appendChild(s);
+  }
   function load() {
     if (window.echarts) return Promise.resolve(window.echarts);
     if (lib) return lib;
-    lib = new Promise(function (ok, ko) {
-      var s = document.createElement("script");
-      s.src = src;
-      s.onload = function () { ok(window.echarts); };
-      s.onerror = function () { lib = null; ko(new Error("echarts")); };
-      document.head.appendChild(s);
-    });
+    lib = new Promise(function (ok, ko) { inject(0, ok, ko); });
     return lib;
   }
 
@@ -668,6 +677,9 @@
   document.addEventListener("pf:tabchange", all);
   document.addEventListener("pf:tabupdated", all);
   document.addEventListener("htmx:afterSettle", all);
+  window.addEventListener("online", all);
+  window.addEventListener("pageshow", function (e) { if (e.persisted) all(); });
+  document.addEventListener("visibilitychange", function () { if (!document.hidden) all(); });
   // the theme: a class on <html> or <body>, or the system's
   var mo = new MutationObserver(all);
   mo.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
