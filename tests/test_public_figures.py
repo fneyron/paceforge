@@ -214,7 +214,7 @@ async def test_garmin_appears_only_once_its_official_connection_opens(client: As
 
     monkeypatch.setitem(dashboard.templates.env.globals, "garmin_offered", lambda: True)
     text = _text((await client.get("/")).text)
-    assert "Gratuit · COROS ou Garmin · Strava en option" in text
+    assert "Gratuit · COROS, Garmin · Strava en option" in text
     assert "ta montre COROS ou Garmin, Strava ou ton téléphone" in text
 
 

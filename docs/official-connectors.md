@@ -413,8 +413,8 @@ le site. Le lien « Connecter » de Réglages (site) ouvre l’écran de l’app
 
 ### Sur les pages publiques (17 déc. 2026)
 
-L’accueil et /methode nomment Oura et WHOOP quand `PUBLIC_PAGES_NAME` les liste (« oura,whoop », posé en prod le
-17 déc. 2026, décision du propriétaire). Toujours en texte seul, sans logo, sans « partenaire » ni « officiel ».
+L’accueil et /methode nomment Oura, WHOOP et Withings quand `PUBLIC_PAGES_NAME` les liste (« oura,whoop » posé en
+prod le 17 déc. 2026, « withings » ajouté le 21 déc. 2026, décisions du propriétaire). Toujours en texte seul, sans logo, sans « partenaire » ni « officiel ».
 Lecture des conditions : Oura §4(f) interdit ce qui « suggest[s] approval or endorsement by Oura » et les
 « press releases or other announcements » ; WHOOP §5 permet expressément d’« indicate to relevant third parties that
 Company utilizes WHOOP APIs to access applicable data from WHOOP products », et réserve à leur accord les annonces,
