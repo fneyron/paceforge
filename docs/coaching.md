@@ -725,6 +725,15 @@ L’adaptation de la semaine en cours et de la suivante est relue à chaque sync
 passées est figée. Elle est gardée dans le plan (`coaching_plans.adaptations` : facteur et raison par semaine) :
 le calendrier dit pourquoi une semaine est allégée, même après coup.
 
+### La réponse à chaque bloc
+
+Depuis le 21 décembre 2026 : la semaine qui suit un bloc de 4 semaines, le plan lit s’il a fait progresser l’athlète
+(sa FC en footing à une même allure, `services/block_response.py`) ; un bloc suivi, sans signe de fatigue et sans
+progrès net ajoute un « cran » : un plafond de volume 10 % plus haut et une répétition de plus dans ses séances de
+qualité, deux crans au plus (`DOSE_*`, (H)). La hausse par semaine (`GROWTH`), la règle « une séance », les 20 %
+d’efforts durs et le pic choisi par l’athlète ne bougent pas. Mesure, verdicts, sources et limites :
+docs/progression-par-bloc.md.
+
 ## La forme (VFC, sommeil, FC de repos)
 
 Demande du propriétaire, 21 novembre 2026 : « Prendre en compte aussi la VFC, le repos, ajuster en fonction de la
@@ -1787,6 +1796,18 @@ les 3 heures), « Retirer », et Réglages › PaceForge › Calendriers.
 
 Chaque référence a été ouverte le 22 novembre 2026 (sa fiche PubMed, ou le texte intégral quand c’est dit) et son
 résumé lu : ce qui lui est attribué plus haut est ce qu’elle dit. La phrase qui suit chacune dit sur qui elle porte.
+
+**La réponse à un bloc**
+
+- Montero D., Lundby C. (2017). Refuting the myth of non-response to exercise training: « non-responders » do respond
+  to higher dose of training. *The Journal of Physiology*, 595(11), 3377–3387.
+  [10.1113/JP273480](https://doi.org/10.1113/JP273480). 78 jeunes hommes non entraînés, vélo, 6 semaines : 69 %, 40 %
+  et 29 % sans réponse à 1, 2 et 3 séances d’une heure par semaine, aucun à 4 ou 5 ; tous répondent après 6 semaines de
+  plus avec 2 séances ajoutées.
+- Gaskill S. E., Serfass R. C., Bacharach D. W., Kelly J. M. (1999). Responses to training in cross-country skiers.
+  *Medicine & Science in Sports & Exercise*, 31(8), 1211–1217.
+  [10.1097/00005768-199908000-00020](https://doi.org/10.1097/00005768-199908000-00020). Skieurs de fond : ceux qui
+  n’avaient pas répondu au volume progressent l’année suivante avec plus d’intensité, à volume proche.
 
 **La progression et les blessures**
 
