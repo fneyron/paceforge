@@ -539,7 +539,8 @@ function Companion() {
         if (data?.type === 'coaching-reminders') {
           const sessions = readSessions(data);
           if (sessions) {
-            // with a push token, « C'était comment ? » comes from the server right after the run, not at 20h30
+            // with a push token, the server sends both: « Séance du jour » as the plan reads it that morning, and
+            // « C'était comment ? » right after the run (nothing is scheduled on the phone)
             void (sessions.length ? pushToken() : Promise.resolve(null)).then(token => {
               const script = pushScript(token, Platform.OS);
               if (script) web.current?.injectJavaScript(script);

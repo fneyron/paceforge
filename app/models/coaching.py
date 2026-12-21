@@ -73,6 +73,8 @@ class CoachingPlan(Base):
     form_on_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     # {"low": [day ISO, …], "day": the day last read, "seen": an index was read that day, "checked": when}
     form_state: Mapped[dict | None] = mapped_column(JSONType, nullable=True)
+    # the athlete's day « Séance du jour » was last sent by push (services/push_matin): never twice the same morning
+    morning_push_on: Mapped[date | None] = mapped_column(Date, nullable=True)
     # « Ma séance fixe »: {"day": 0–6, "minutes", "name"} — a session of the athlete's own (a club's) every week,
     # around which the plan is written; None: none
     fixed: Mapped[dict | None] = mapped_column(JSONType, nullable=True)

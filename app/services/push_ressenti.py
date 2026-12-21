@@ -39,14 +39,16 @@ def valid(token: str) -> bool:
     return bool(TOKEN.match(token or ""))
 
 
-async def register(db: AsyncSession, user_id: int, token: str, platform: str, now: datetime | None = None) -> None:
-    """The phone's token for this account (taken back from another account signed in before on the same phone)."""
+async def register(db: AsyncSession, user_id: int, token: str, platform: str, now: datetime | None = None,
+                   morning: bool = False) -> None:
+    """The phone's token for this account (taken back from another account signed in before on the same phone).
+    `morning`: its app takes « Séance du jour » by push (services/push_matin) instead of scheduling it itself."""
     now = now or datetime.now(UTC)
     row = await db.scalar(select(PushToken).where(PushToken.token == token))
     if row is None:
         row = PushToken(user_id=user_id, token=token, platform=platform)
         db.add(row)
-    row.user_id, row.platform, row.last_seen_at = user_id, platform, now
+    row.user_id, row.platform, row.last_seen_at, row.morning = user_id, platform, now, morning
     await db.flush()
     rows = (await db.scalars(select(PushToken).where(PushToken.user_id == user_id)
                              .order_by(PushToken.last_seen_at.desc(), PushToken.id.desc()))).all()
