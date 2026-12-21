@@ -45,6 +45,7 @@ MOVED_TICKET = "Séance déplacée de {home} : journée pleine."
 MOVED_TICKET_COACH = "Séance déplacée de {home}."
 ENDED = {co.PASSED: "{name} est derrière toi : {when}le plan continue sans course.",
          co.GONE: "{name} n’est plus dans tes courses : {when}le plan continue sans course."}
+CHAINED = "{name} est derrière toi : {when}une semaine de récupération, puis le plan prépare {next}."
 # the start screen's three intents (docs/coaching.md › « Les profils »): a word and an icon (what each does is said
 # in « Comment ça marche »)
 INTENT_CARDS = (
@@ -342,11 +343,23 @@ def goal_time(goal: cp.Goal, coach: bool = False) -> dict | None:
             "href": f"/simulator/routes/{goal.route_id}" if goal.route_id and not coach else None}
 
 
+def chained_line(state: co.State) -> str | None:
+    """The plan went on from its race to the next one (services/coaching.follow_goal): said through its recovery
+    week."""
+    start = state.plan.start_monday
+    entry = (state.plan.adaptations or {}).get(start.isoformat()) or {}
+    if entry.get("reason") != cp.RECOVERY or state.clock.today >= start + timedelta(weeks=1):
+        return None
+    when = "dès lundi, " if start > state.clock.today else ""
+    return rp.fr(CHAINED.format(name=entry.get("after") or "Ta course", when=when,
+                                next=state.goal.name or "ta prochaine course"))
+
+
 def ended_line(state: co.State) -> str | None:
     """The one line of a plan that lost its race (deleted, or behind): it goes on without one from next Monday."""
     ended = co.goal_ended(state.plan)
     if ended is None or ended["ended"] not in ENDED:
-        return None
+        return chained_line(state)
     when = "dès lundi, " if ended["from"] > state.clock.today else ""
     return rp.fr(ENDED[ended["ended"]].format(name=ended["name"] or "Ta course", when=when))
 

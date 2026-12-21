@@ -174,8 +174,9 @@ Le plan se règle sur le **temps de course attendu**, lu à **une seule source**
   d’une minute d’un jour à l’autre ne réécrit pas les semaines. La séance « Course » garde le temps exact.
 
 **Sur la page de la course**, une ligne discrète : « Plan de coaching · semaine 5 sur 12 » quand cette course est
-l’objectif du plan (vers `/coaching`) ; sinon, pour une course à pied à venir, « Préparer cette course avec
-Coaching » (vers l’écran de départ, cette course choisie). Rien pour une course passée, un autre sport, ou un
+l’objectif du plan (vers `/coaching`) ; « Plan de coaching · enchaîne après MaXi » pour la course qui suit celle
+du plan, que le plan préparera ensuite (voir « La course passée, une autre après elle ») ; sinon, pour une course à
+pied à venir, « Préparer cette course avec Coaching » (vers l’écran de départ, cette course choisie). Rien pour une course passée, un autre sport, ou un
 compte sans Coaching.
 
 **Le dénivelé d’un trail** (`climb_target`). Le principe : courir en côte est une capacité à part. Chez des
@@ -225,6 +226,19 @@ course, ou après la semaine où la suppression est vue. Ce lundi devient la sem
 progression) ; les séances de la semaine en cours restent telles quelles, la séance « Course » d’une course
 supprimée est retirée. Une ligne le dit jusqu’à la fin de cette première semaine : « Trail des Crêtes est derrière
 toi : dès lundi, le plan continue sans course. » ou « … n’est plus dans tes courses : … ».
+
+**La course passée, une autre après elle : le plan enchaîne.** Demande du propriétaire, 21 décembre 2026 (une
+MaXi fin mai, puis l’UTMB fin août : « comment faire depuis l’application ? »). Quand la course du plan est derrière
+et qu’une autre course à pied datée suit dans « Mes courses », le plan prépare **la première d’entre elles**, sans
+rien demander, à partir du lundi après la course (la semaine 0, comme ci-dessus). Cette semaine 0 est une **semaine
+de récupération** (`coaching_plan.RECOVERY`) : footings faciles seulement, aucune séance de qualité, à
+`RECOVERY_FACTOR` du volume de départ, (H) 60 %. Après l’UTMB (166 km), l’essentiel de la fonction neuromusculaire
+était revenu en 9 jours et la créatine kinase proche de sa valeur de départ au 9e jour ; la force maximale a mis
+16 jours (Millet 2011, 11 coureurs suivis) : la fin de la semaine de course et cette semaine couvrent ces 9 jours ;
+aucune étude ne fixe le volume de cette semaine. Ensuite la progression repart du volume de départ (+10 % par
+semaine), puis le spécifique et l’affûtage de la nouvelle course. La ligne de l’en-tête le dit pendant cette
+semaine : « MaXi est derrière toi : dès lundi, une semaine de récupération, puis le plan prépare UTMB. » Une course
+supprimée ne fait pas enchaîner (le plan continue sans course) ; une course à vélo ou passée ne compte pas.
 
 ## Les profils
 
@@ -1858,6 +1872,11 @@ DOI vérifiés sur Crossref)
 
 **La répartition, la récupération, la périodisation**
 
+- Millet G. Y., Tomazin K., Verges S. et al. (2011). Neuromuscular consequences of an extreme mountain
+  ultra-marathon. *PLoS ONE*, 6(2), e17059.
+  [10.1371/journal.pone.0017059](https://doi.org/10.1371/journal.pone.0017059). 22 coureurs d’ultra expérimentés à
+  l’UTMB 2009 (166 km), dont 11 suivis 16 jours ; la récupération après la course (texte intégral, ouvert le
+  21 décembre 2026).
 - Seiler S. (2010). What is best practice for training intensity and duration distribution in endurance athletes?
   *International Journal of Sports Physiology and Performance*, 5(3), 276–291.
   [10.1123/ijspp.5.3.276](https://doi.org/10.1123/ijspp.5.3.276). Revue ; athlètes de niveau national et
