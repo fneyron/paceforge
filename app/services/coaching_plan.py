@@ -728,6 +728,7 @@ def custom_session(name: str | None, warm: int, blocs: list[Bloc], pause: int, c
     for i, b in enumerate(blocs):
         if i and pause > 0:
             steps.append({"t": "recup", "min": pause / 60, "level": 1})
+            said.append(f"récup {secs(pause)}")
         steps.append({"t": "bloc", "reps": b.reps, "effort": b.effort / 60, "recup": b.recup / 60, "level": b.level})
         line = f"{b.reps} × {secs(b.effort)} {LEVELS[b.level]}" if b.reps > 1 else f"{secs(b.effort)} {LEVELS[b.level]}"
         said.append(line + (f", récup {secs(b.recup)}" if b.reps > 1 and b.recup else ""))
@@ -750,7 +751,9 @@ def custom_form(structure: dict | None) -> dict:
         return {"name": "", "warm": CUSTOM_WARM, "cool": CUSTOM_COOL, "pause": CUSTOM_PAUSE,
                 "blocs": [{"reps": 5, "effort": 180, "recup": 120, "level": 4}]}
     ends = {s.get("t"): int(round(float(s.get("min") or 0))) for s in steps if s.get("t") in ("echauffement", "retour")}
-    pause = next((int(round(float(s.get("min") or 0) * 60)) for s in steps if s.get("t") == "recup"), CUSTOM_PAUSE)
+    # no pause step between two blocks: the pause was « Aucune »; a single block: the form's default
+    pause = next((int(round(float(s.get("min") or 0) * 60)) for s in steps if s.get("t") == "recup"),
+                 0 if len(blocs) > 1 else CUSTOM_PAUSE)
     return {"name": (structure or {}).get("name") or "" if is_custom(structure) else "",
             "warm": ends.get("echauffement", 0), "cool": ends.get("retour", 0), "pause": pause, "blocs": blocs}
 
