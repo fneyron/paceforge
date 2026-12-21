@@ -238,6 +238,12 @@ async def _laps(db: AsyncSession, ids: list[int]) -> dict[int, list]:
     return {i: laps for i, laps in found.all() if isinstance(laps, list)}
 
 
+async def _outing_laps(db: AsyncSession, state: co.State, ids: list[int]) -> dict[int, list]:
+    """`_laps`, an outing recorded in pieces (coaching.outings) drawn with its pieces' laps one after the other."""
+    shown = [run for run in state.runs if run.id in set(ids)]
+    return co.joined_laps(await _laps(db, co.piece_ids(shown)), shown)
+
+
 async def _view(db: AsyncSession, scope: Scope, state: co.State, *, d: date | None, w: date | None,
                 m: date | None, vue: str | None, move: int | None = None) -> dict:
     """The calendar (coaching_screen.page) for the day, week and month asked; with the plan adjusted by an AI
@@ -252,7 +258,7 @@ async def _view(db: AsyncSession, scope: Scope, state: co.State, *, d: date | No
     ids = cs_.run_ids(state, d, w, m)
     page = cs_.page(state, d=d, w=w, m=m, vue=vue, move=move, coach=scope.coach, health=scope.health,
                     **await _targets(db, scope, state),
-                    names=await _names(db, scope), laps=await _laps(db, ids),
+                    names=await _names(db, scope), laps=await _outing_laps(db, state, ids),
                     base=scope.base, ai=ai, adjustments=adjustments, readonly=scope.readonly)
     page["garmin"] = await _garmin(db, scope, state, ids, d, w, m)
     # the events the athlete comes to (Coaching › Événements): on their days, around the day shown (a month on

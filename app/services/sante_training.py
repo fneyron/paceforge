@@ -75,6 +75,7 @@ class Session:
     segs: tuple | None = None  # ((minutes, average HR), …) of its laps or splits, once read (nights.read_segments)
     splits: tuple | None = None  # ((minutes, km, average HR, grade), …) of its km splits, once read (nights.km_splits)
     race_recorded: bool = False  # a provider race tag on this outing, including another imported copy
+    pieces: tuple = ()  # Coaching only (coaching.outings): the activities of one outing recorded in pieces, this first
 
     @property
     def is_race(self) -> bool:

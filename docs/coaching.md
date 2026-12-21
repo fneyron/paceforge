@@ -992,6 +992,17 @@ plus courte quand elle dépassait de plus de 10 % la plus longue sortie réelle 
 semaine qui demande un peu moins), puis des séances qui remontent de 10 % au plus par semaine ; pour une course
 sur route en phase spécifique, « *n* × 3 min vite » à la place de « soutenu ».
 
+### Une sortie enregistrée en plusieurs morceaux
+
+Le propriétaire, 21 décembre 2026 : une course de 27 min puis, 2 min après, 8 min rapides (la montre arrêtée entre
+les deux) donnaient deux séances, dont une « Séance dure 8 min », et deux « C’était comment ? ». À la question « les
+morceaux d’une même sortie regroupés en une seule séance ? » : « oui ». **Même sport, même jour, un morceau qui
+commence au plus 30 min après la fin du précédent : une seule sortie pour Coaching** (`coaching.outings`) — une
+séance, un ressenti, les temps, distances et dénivelés additionnés, le cardio moyen pondéré par le temps, les tours
+à la suite. Les activités restent séparées partout ailleurs (Activités, Santé). Une course n’est jamais regroupée.
+Une lecture faite avant l’arrivée de l’autre morceau est reprise et la sortie entière relue (`coaching_runs._rejoin`).
+Le seuil de 30 min est un choix pratique, sans étude.
+
 ### Une sortie qui n’est pas la séance prévue
 
 Message du propriétaire, 25 novembre 2026 : « Pour la partie coaching je suis dsl mais ce n'est pas user friendly on

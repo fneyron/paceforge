@@ -842,3 +842,67 @@ async def test_the_old_questions_are_gone_and_errors_change_nothing(action, clie
     # without JavaScript: back to the page
     r = await client.post(f"/coaching/runs/{run_id}/fermer", data={"w": "2026-11-16"})
     assert r.status_code == 303 and r.headers["location"] == "/coaching?w=2026-11-16#jour"
+
+
+# ── an outing recorded in pieces (owner, 21 Dec 2026) ───────────────────────
+
+def _piece(user, day: date, n: int, minutes: int, at: tuple[int, int], laps=None) -> Activity:
+    run = _run(user, day, minutes, n)
+    run.start_date = datetime(day.year, day.month, day.day, *at, tzinfo=timezone.utc)
+    run.elapsed_time = minutes * 60
+    run.laps = laps
+    return run
+
+
+def test_the_pieces_of_one_outing_are_joined():
+    """Same sport, the next piece within OUTING_GAP of the previous one's end, the same day: one outing — its first
+    piece's id, the times, distances and climbs added up, the heart rate averaged over the time. Further apart, or a
+    race: apart."""
+    from app.services import sante_training as st
+
+    def s(i, h, m, minutes, km, hr=None, race=False):
+        return st.Session(id=i, start=datetime(2026, 12, 21, h, m, tzinfo=timezone.utc), day=date(2026, 12, 21),
+                          sport="Run", minutes=minutes, dplus=10, km=km, speed=None, hr=hr, hr_peak=hr,
+                          workout_type=1 if race else None, temp=None, elapsed=minutes)
+    # the owner's evening: 27:38 then, 2 min later, 7:58
+    one = co.outings([s(2, 17, 24, 8, 1.87, 157), s(1, 16, 55, 27, 5.98, 138)])
+    assert len(one) == 1 and one[0].id == 1 and one[0].pieces == (1, 2)
+    assert (one[0].minutes, round(one[0].km, 2), one[0].dplus, round(one[0].hr)) == (35, 7.85, 20, 142)
+    assert round(one[0].elapsed) == 8 + 27 + 2
+    assert len(co.outings([s(1, 7, 0, 30, 6), s(2, 8, 1, 30, 6)])) == 2, "31 min apart: two outings"
+    assert len(co.outings([s(1, 7, 0, 30, 6), s(2, 7, 40, 10, 2, race=True)])) == 2, "a race is never joined"
+    assert co.outings([s(1, 7, 0, 30, 6)])[0].pieces == (), "one piece: as it was"
+
+
+async def test_the_second_piece_of_an_outing_is_read_with_the_first(client, people, db_session, clock):
+    """The owner, 21 Dec 2026: a 27-min run on a day with no session, read alone (« hors plan »), then, 2 min after
+    it, 8 fast minutes — read alone they made a « Séance dure 8 min » beside it. Now the outing is one: the first
+    reading is taken back and the whole outing read again (its laps one after the other), one session, 35 min."""
+    athlete = people.athlete
+    _as(client, athlete)
+    await _plan(client, db_session, athlete, days=("1", "2", "4", "5", "6"), base="300")
+    clock.day = TUE + timedelta(weeks=1) - timedelta(days=1)  # the next Monday: no session that day
+    mon = clock.day
+    db_session.add(_piece(athlete, mon, 1, 27, (16, 55)))
+    await db_session.flush()
+    await co.sync(db_session, await co.get_plan(db_session, athlete.id), athlete)
+    first = {r.id: (cr.answer_of(r) or {}).get("run") for r in await _rows(db_session, athlete) if cr.answer_of(r)}
+    assert len(first) == 1, "the 27 min read alone"
+    piece = _piece(athlete, mon, 2, 8, (17, 24), laps=INTERVALS)
+    db_session.add(piece)
+    await db_session.flush()
+    state = await co.sync(db_session, await co.get_plan(db_session, athlete.id), athlete)
+    rows = await _rows(db_session, athlete)
+    day = [r for r in rows if r.day == mon and r.status != co.CANCELLED]
+    assert piece.id not in {r.activity_id for r in rows}, "the 8 min never a session of its own"
+    assert not [r for r in rows if (cr.answer_of(r) or {}).get("run") == piece.id]
+    outing = next(run for run in state.runs if run.day == mon)
+    assert outing.pieces == (outing.id, piece.id) and outing.minutes == 35
+    read = [r for r in rows if cr.answer_of(r)]
+    assert len(read) == 1 and cr.answer_of(read[0])["pieces"] == [outing.id, piece.id]
+    assert cr.answer_of(read[0])["what"] == cr.HARD, "read by the pieces' laps one after the other"
+    assert [(r.activity_id, r.done_minutes) for r in day] == [(outing.id, 35)]
+    # read again: nothing changes
+    after = _state_of(await _rows(db_session, athlete))
+    await co.sync(db_session, await co.get_plan(db_session, athlete.id), athlete)
+    assert _state_of(await _rows(db_session, athlete)) == after
