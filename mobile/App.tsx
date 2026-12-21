@@ -880,7 +880,7 @@ function Companion() {
       onAccessibilityAction={event => { if (event.nativeEvent.actionName !== 'refresh') return; if (reloadable(webLocation.current)) reloadPage(); else refresh(); }}>PaceForge</Text></View>
       <Pressable accessibilityRole="button" accessibilityLabel="Réglages et connexions" accessibilityState={{ disabled: busy || leaving || offline.busy }} disabled={busy || leaving || offline.busy} onPress={() => openTab('devices')} style={styles.settings}><Text style={[styles.settingsText, night && styles.darkAccent]}>Réglages</Text></Pressable></View>
     {webVisible && refreshable(webLocation.current) && userRefreshing && (busy || pageRefreshing) ? <View style={[styles.syncStatus, night && styles.darkSurface]} accessibilityLiveRegion="polite">
-      <ActivityIndicator size="small" color={night ? '#a6a6ad' : '#62736d'} /><Text style={[styles.syncText, night && styles.darkMuted]}>Actualisation…</Text>
+      <ActivityIndicator size="small" color={night ? '#a6a6ad' : '#63636a'} /><Text style={[styles.syncText, night && styles.darkMuted]}>Actualisation…</Text>
     </View> : null}
     {webVisible && visibleIssue && !busy && !leaving && !pageRefreshing ? <Pressable style={[styles.syncNotice, night && styles.darkSurface]} accessibilityRole="button"
       accessibilityLabel={`${visibleIssue} ${retryNavigation.current ? 'Réessayer la sauvegarde.' : consentNotice ? 'Ouvrir Santé.' : 'Ouvrir les connexions.'}`}
@@ -1036,8 +1036,8 @@ const styles = StyleSheet.create({
   heading: { flex: 1 }, settings: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 4 }, settingsText: { color: '#0b5f6e', fontSize: 13, fontWeight: '600' },
   brand: { color: '#0b1a1f', fontSize: 21, fontWeight: '700', letterSpacing: -0.65 },
   syncStatus: { minHeight: 32, paddingHorizontal: 20, paddingVertical: 5, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: '#fff' },
-  syncText: { color: '#62736d', fontSize: 12, lineHeight: 18, flexShrink: 1 },
-  syncNotice: { minHeight: 44, paddingHorizontal: 20, paddingVertical: 8, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, backgroundColor: '#f4f6f8' },
+  syncText: { color: '#63636a', fontSize: 12, lineHeight: 18, flexShrink: 1 },
+  syncNotice: { minHeight: 44, paddingHorizontal: 20, paddingVertical: 8, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, backgroundColor: '#f2f6f7' },
   noticeLink: { color: '#0b5f6e', fontSize: 12, fontWeight: '600' },
   content: { flex: 1 }, web: { flex: 1 }, returning: { flex: 1, alignItems: 'center', justifyContent: 'center' }, hidden: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, opacity: 0 },
   unavailable: { flex: 1, padding: 24, justifyContent: 'center', gap: 16 },

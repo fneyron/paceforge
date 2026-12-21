@@ -27,7 +27,7 @@
 {% if t %}<a class="pf-today-line{{ ' is-done' if t.done }}" href="{{ t.href }}" data-today-line><span>{{ t.text }}</span>{% if t.done %}<span class="pf-today-check" aria-label="faite">✓</span>{% endif %}<span aria-hidden="true">›</span></a>{% endif %}
 {% set has_sleep_detail = s and s.state not in ("never", "old") %}
 
-{% if p.connect and not follower %}<p class="pf-state-links"><a class="pf-native-only" data-phone-connect href="paceforge://devices"><span>Connecter <span data-phone-health>Apple Santé</span> ›</span></a><span class="pf-browser-only"><a href="/settings#coros">Connecter COROS ›</a>{% if garmin_offered is defined and garmin_offered(user) %} <a href="/settings#official-garmin">Connecter Garmin Connect ›</a>{% endif %}</span></p>{% endif %}
+{% if p.connect and not follower %}<p class="pf-state-links"><a class="pf-native-only" data-phone-connect href="paceforge://devices"><span>Connecter <span data-phone-health>Apple Santé</span> ›</span></a><span class="pf-browser-only"><a href="/settings#coros">Connecter COROS</a>{% if garmin_offered is defined and garmin_offered(user) %} <a href="/settings#official-garmin">Connecter Garmin Connect</a>{% endif %}</span></p>{% endif %}
 
 <div class="pf-health-panels">
 {#- 30 jours (owner, 2026-12-18: « un truc révolutionnaire… qui fusionne toutes les données, surtout visuel »): sleep,
@@ -162,7 +162,7 @@
                 <ul class="pf-runner-times">{% for x in rf.times %}<li><small>{{ x.label }}</small><b>{{ x.time }}</b></li>{% endfor %}</ul>
             </section>
     {% endif %}
-        {% if not follower %}<p class="pf-state-links"><a href="/activities">Mes activités ›</a></p>{% endif %}
+        {% if not follower %}<p class="pf-state-links"><a href="/activities">Mes activités</a></p>{% endif %}
     </div>
 </section>
 
@@ -189,7 +189,7 @@
     themselves live in Coaching › Mes tests (owner, 19 Dec 2026), the heading leads there -#}
 {% if lactate_card is defined and lactate_card and lactate_card.levels and lactate_card.levels.lt1 and not follower %}{% set lt = lactate_card.levels %}
 <section id="seuils" class="pf-health-panel" aria-labelledby="h-seuils">
-    <header class="pf-health-panel-heading"><h2 id="h-seuils" class="pf-health-panel-title"><a href="/coaching/tests">Seuils lactate ›</a></h2></header>
+    <header class="pf-health-panel-heading"><h2 id="h-seuils" class="pf-health-panel-title"><a href="/coaching/tests">Seuils lactate</a></h2></header>
     <div class="pf-panel-body">
         {% if lt and lt.lt1 %}{% set ch = lactate_card.chart %}
         <div class="pf-lactate-mini">

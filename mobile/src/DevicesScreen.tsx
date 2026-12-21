@@ -46,7 +46,7 @@ export function DevicesScreen(p: Props) {
   return <ScrollView contentContainerStyle={ui.content}>
     {detail && <Link text="‹ Réglages" onPress={() => p.select(null)} disabled={busy} />}
     <Text accessibilityRole="header" style={ui.title}>{detail === 'health' ? healthName : isProvider(detail) ? providerNames[detail] : 'Réglages'}</Text>
-    {busy && <View style={styles.progress}><ActivityIndicator color="#225649" /><Text accessibilityLiveRegion="polite" style={ui.body}>{p.status || 'Chargement…'}</Text></View>}
+    {busy && <View style={styles.progress}><ActivityIndicator color="#0b5f6e" /><Text accessibilityLiveRegion="polite" style={ui.body}>{p.status || 'Chargement…'}</Text></View>}
     {/* Réglages is the site's page (owner, 2026-12-16 and 2026-12-20: one look, no list of the app's own): here only
         when it could not open, with the way to try again */}
     {!detail && !busy && <Button text="Réessayer" onPress={p.retry} />}

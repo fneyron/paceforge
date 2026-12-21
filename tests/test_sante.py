@@ -412,7 +412,7 @@ async def test_the_entrainement_link_lists_the_7_days_it_counts(as_user: AsyncCl
     recent = html.split('<section id="recent"')[1].split("</section>")[0]
     assert '<h2 id="recent-h" class="pf-h3">7 derniers jours</h2>' in recent and "15h35" in recent  # the dial's
     assert recent.count('class="pf-activity-row') == len(sessions) > 0
-    assert '<a class="pf-sum-link" href="/activities">Toutes tes activités ›</a>' in recent
+    assert '<a class="pf-sum-link" href="/activities">Toutes tes activités</a>' in recent
     assert '<section id="semaines"' not in html and 'id="load-more"' not in html  # the 7 days alone
     assert "7 j :" not in html  # their kilometres printed once, in their own line
     for bad in ("abc", "2026-07-01", "2026-12-01"):

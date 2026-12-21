@@ -108,7 +108,7 @@
       if (!hrefEl) return;
       hrefEl.classList.toggle("is-off", !h);
       if (h) {
-        hrefEl.href = h.href || h; hrefEl.textContent = h.label || "Voir ›";
+        hrefEl.href = h.href || h; hrefEl.textContent = h.label || "Voir";
         hrefEl.removeAttribute("aria-hidden"); hrefEl.removeAttribute("tabindex");
       } else {
         hrefEl.setAttribute("aria-hidden", "true"); hrefEl.setAttribute("tabindex", "-1");
