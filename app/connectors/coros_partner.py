@@ -247,7 +247,7 @@ def _epoch(v) -> float | None:
 
 
 def _sport(rec: dict) -> tuple[str, bool]:
-    from app.services.coros import INDOOR, SPORTS  # the MCP link's codes (sportType), when a record carries them
+    from app.services.coros_parse import INDOOR, SPORTS  # the MCP link's codes (sportType), when a record carries them
 
     code = _num(rec.get("sportType"))
     if code is not None:
