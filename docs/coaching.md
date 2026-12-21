@@ -417,7 +417,9 @@ pour la performance, aucune étude).
 tu les devines… ») : la question de l’écran de départ et la ligne « Ma séance fixe » des options sont retirées. Le
 plan pose la séance fixe tout seul (l’habitude, plus bas) et, en attendant, se met à jour après chaque sortie qui
 n’est pas la séance prévue. Une séance fixe posée s’ouvre **depuis son propre jour** : « Modifier » y mène à son
-jour, sa durée, son nom et « Retirer » (le panneau n’existe que tant qu’une séance fixe est posée). Les routes
+jour, sa durée, son nom et « Retirer », ouverts sur place (21 décembre 2026 : plus de saut vers Réglages ; le
+formulaire renvoie au jour ouvert, champ `retour`). Réglages › Entraînement garde la même ligne (le panneau n’existe
+que tant qu’une séance fixe est posée). Les routes
 `/coaching/fixe`, `/coaching/fixe/retirer` et l’aperçu répondent comme avant ; ce qui suit décrit les règles,
 inchangées.
 
@@ -494,7 +496,13 @@ club.
 
 Propriétaire, 21 décembre 2026 : « on ne peut pas mettre des séances spécifiques avec un constructeur de séance
 aussi ? ». Le jour choisi, « Ajouter une séance » (l’athlète, et la personne qui peut modifier son plan) et, sur une
-séance à venir, « Modifier » › « Construire la séance » écrivent une séance bloc par bloc.
+séance à venir, « Modifier » › « Par blocs » écrivent une séance bloc par bloc.
+
+Propriétaire, 21 décembre 2026 (« l’expérience est pas terrible ») : « Modifier » ouvre un seul panneau, « Simple »
+(type et durée) ou « Par blocs » (le constructeur), un seul affiché à la fois ; pendant qu’il est ouvert, les autres
+boutons de la séance s’effacent et il devient « Fermer ». Chaque libellé est au-dessus de son champ, les champs courts
+côte à côte (répétitions, effort et récup d’un bloc sur une ligne), un seul « Ajouter le bloc N » à la fois. Le
+« + » en haut de Coaching ajoute une séance le jour choisi, un événement ce jour-là, ou ouvre « Mes événements ».
 
 | Ce qui | Comment | D’où |
 |---|---|---|

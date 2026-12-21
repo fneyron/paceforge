@@ -372,5 +372,26 @@
       event.preventDefault(); event.stopPropagation();
     }
   }, true);
+
+  // ── Coaching's « + »: « Une séance » opens the day's « Ajouter une séance » in place when that day can take one
+  // (else the link opens today's); the menu closes on a tap elsewhere or Escape ──
+  var menu = document.getElementById('coach-addmenu');
+  if (menu) {
+    document.addEventListener('click', function (event) {
+      if (menu.open && !menu.contains(event.target)) menu.open = false;
+      var go = event.target.closest && event.target.closest('[data-add-session]');
+      var add = go && document.getElementById('coach-add');
+      if (!add) return;
+      event.preventDefault();
+      menu.open = false;
+      add.open = true;
+      add.scrollIntoView({ block: 'start', behavior: 'smooth' });
+      var summary = add.querySelector('summary');
+      if (summary) summary.focus({ preventScroll: true });
+    });
+    document.addEventListener('keydown', function (event) {
+      if (event.key === 'Escape' && menu.open) { menu.open = false; menu.querySelector('summary').focus(); }
+    });
+  }
 })();
 

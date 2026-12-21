@@ -18,7 +18,19 @@
     {% if not scope.coach %}<a href="/activities" class="pf-back pf-old-shell-only">{{ icon("chev-l", "w-4 h-4") }}Activités</a>{% endif %}
     <div class="pf-head pf-coach-head{{ ' has-plans' if followed }}">
         <h1 class="pf-h1">Coaching</h1>
-        {% if not scope.coach %}<a class="pf-coach-optbtn" id="coach-tests-btn" href="/coaching/tests">{{ icon("chart", "w-5 h-5", "1.9") }}<span>Mes tests</span></a>{% endif %}
+        {% if not scope.coach %}<div class="pf-coach-headbtns">
+            <a class="pf-coach-optbtn" id="coach-tests-btn" href="/coaching/tests">{{ icon("chart", "w-5 h-5", "1.9") }}<span>Mes tests</span></a>
+            {#- « + » (owner, 21 Dec 2026: « Événements en bas c'est un peu caché il faut peut-être un + pour ajouter
+                séances ou événements »): a session on the day open, an event, the events' list -#}
+            <details class="pf-coach-addmenu" id="coach-addmenu">
+                <summary class="pf-coach-optbtn pf-coach-plus" aria-label="Ajouter">{{ icon("plus", "w-5 h-5", "2.2") }}{% if events and events.pending %}<i class="pf-coach-dot" aria-hidden="true"></i>{% endif %}</summary>
+                <div class="pf-coach-menu">
+                    <a id="coach-add-session" data-add-session href="/coaching?jour={{ p.selected if p.detail.can_add else p.today }}&amp;ajout=1#coach-add">{{ icon("plus", "w-5 h-5", "2") }}<span>Une séance<small>Le jour choisi dans le calendrier</small></span></a>
+                    <a id="coach-add-event" data-add-event href="/coaching/evenements/nouveau?jour={{ p.selected }}">{{ icon("flag", "w-5 h-5", "1.9") }}<span>Un événement<small>Sortie de groupe, stage, course à plusieurs</small></span></a>
+                    <a id="coach-events-list" href="/coaching/evenements">{{ icon("calendar", "w-5 h-5", "1.9") }}<span>Mes événements{% if events and events.pending %}<small class="is-pending">{{ events.pending }} {{ "invitation" if events.pending == 1 else "invitations" }} à répondre</small>{% endif %}</span></a>
+                </div>
+            </details>
+        </div>{% endif %}
     </div>
     {#- whose plan is on screen, and the others one touch away: « Mon plan » (to make, for a person who has none),
         each plan followed, and « + » for one more code (only for a person who follows someone) -#}

@@ -75,41 +75,48 @@
 {% macro durations(first, chosen) %}{% for m in range(first, 365, 5) %}<option value="{{ m }}"{% if m == chosen %} selected{% endif %}>{% if m >= 60 %}{{ "%dh%02d"|format(m // 60, m % 60) }}{% else %}{{ m }} min{% endif %}</option>{% endfor %}{% endmacro %}
 {#- « Fait »: the run's figures, its laps drawn, the link to the activity -#}
 {#- « Construire la séance »: a warm-up, up to four blocks (repetitions, effort, recovery, intensity), the pause between
-    blocks, a cool-down. Blocks 2 to 4 fold away until opened; a block left at « — » is not part of the session. -#}
+    blocks, a cool-down. Blocks 2 to 4 fold away until opened; a block left at « — » is not part of the session.
+    Owner, 21 Dec 2026 (« l'expérience est pas terrible »): each label over its field, the short fields side by side
+    (sport and type, warm-up, a block's repetitions, effort and recovery), so the phone reads it in one screen. -#}
+{% macro field(id, label, wide=false) %}<div class="pf-f{{ ' is-wide' if wide }}"><label for="{{ id }}">{{ label }}</label>{{ caller() }}</div>{% endmacro %}
 {% macro builder(action, b, idp, kind, day=none) %}
 <form method="post" action="{{ action }}" hx-post="{{ action }}" {{ swap|safe }} class="pf-coach-form pf-build" id="{{ idp }}">
     {{ keep() }}{% if day %}<input type="hidden" name="day" value="{{ day }}">{% endif %}
-    <label for="{{ idp }}-name">Nom</label>
-    <input id="{{ idp }}-name" name="name" class="pf-coach-select" maxlength="40" value="{{ b.name }}" placeholder="Séance construite">
-    <label for="{{ idp }}-sport">Sport</label>
-    <select id="{{ idp }}-sport" name="sport" class="pf-coach-select" data-sport-select>{% for k, word in p.sports %}<option value="{{ k }}"{% if k == (b.sport or p.sport) %} selected{% endif %}>{{ word }}</option>{% endfor %}</select>
-    <label for="{{ idp }}-kind">Type</label>
-    <select id="{{ idp }}-kind" name="kind" class="pf-coach-select">{% set bk = (b.sport or p.sport) == "velo" %}{% for k, word in p.build.kinds %}<option value="{{ k }}"{% if k == kind %} selected{% endif %} data-run="{{ word }}" data-bike="{{ p.kinds_bike[k] }}">{{ p.kinds_bike[k] if bk else word }}</option>{% endfor %}</select>
-    <label for="{{ idp }}-warm">Échauffement</label>
-    <select id="{{ idp }}-warm" name="warm" class="pf-coach-select">{% for x, word in p.build.ends %}<option value="{{ x }}"{% if x == b.warm %} selected{% endif %}>{{ word }}</option>{% endfor %}</select>
+    <div class="pf-fgrid">
+    {% call field(idp ~ "-sport", "Sport") %}<select id="{{ idp }}-sport" name="sport" class="pf-coach-select" data-sport-select>{% for k, word in p.sports %}<option value="{{ k }}"{% if k == (b.sport or p.sport) %} selected{% endif %}>{{ word }}</option>{% endfor %}</select>{% endcall %}
+    {% call field(idp ~ "-kind", "Type") %}<select id="{{ idp }}-kind" name="kind" class="pf-coach-select">{% set bk = (b.sport or p.sport) == "velo" %}{% for k, word in p.build.kinds %}<option value="{{ k }}"{% if k == kind %} selected{% endif %} data-run="{{ word }}" data-bike="{{ p.kinds_bike[k] }}">{{ p.kinds_bike[k] if bk else word }}</option>{% endfor %}</select>{% endcall %}
+    {% call field(idp ~ "-name", "Nom (facultatif)", true) %}<input id="{{ idp }}-name" name="name" class="pf-coach-select" maxlength="40" value="{{ b.name }}" placeholder="Séance construite">{% endcall %}
+    {% call field(idp ~ "-warm", "Échauffement", true) %}<select id="{{ idp }}-warm" name="warm" class="pf-coach-select">{% for x, word in p.build.ends %}<option value="{{ x }}"{% if x == b.warm %} selected{% endif %}>{{ word }}</option>{% endfor %}</select>{% endcall %}
+    </div>
     {% for i in p.build.blocs %}{% set bl = b.blocs[i - 1] if b.blocs|length >= i else none %}
-    {% if i > 1 %}<details class="pf-build-more"{% if bl %} open{% endif %}><summary>{{ icon("plus", "w-4 h-4") }}Bloc {{ i }}</summary>{% endif %}
+    {% if i > 1 %}<details class="pf-build-more"{% if bl %} open{% endif %}><summary>{{ icon("plus", "w-4 h-4") }}Ajouter le bloc {{ i }}</summary>{% endif %}
     <fieldset class="pf-build-bloc">
         <legend>Bloc {{ i }}</legend>
-        <label for="{{ idp }}-reps-{{ i }}">Répétitions</label>
-        <select id="{{ idp }}-reps-{{ i }}" name="reps_{{ i }}" class="pf-coach-select">{% if i > 1 %}<option value="0">—</option>{% endif %}{% for n in p.build.reps %}<option value="{{ n }}"{% if bl and n == bl.reps %} selected{% endif %}>{{ n }} ×</option>{% endfor %}</select>
-        <label for="{{ idp }}-effort-{{ i }}">Effort</label>
-        <select id="{{ idp }}-effort-{{ i }}" name="effort_{{ i }}" class="pf-coach-select">{% for x, word in p.build.efforts %}<option value="{{ x }}"{% if (bl and x == bl.effort) or (not bl and x == 60) %} selected{% endif %}>{{ word }}</option>{% endfor %}</select>
-        <label for="{{ idp }}-level-{{ i }}">Intensité</label>
-        <select id="{{ idp }}-level-{{ i }}" name="level_{{ i }}" class="pf-coach-select">{% for n, word in p.build.levels %}<option value="{{ n }}"{% if (bl and n == bl.level) or (not bl and n == 4) %} selected{% endif %}>{{ word }}</option>{% endfor %}</select>
-        <label for="{{ idp }}-recup-{{ i }}">Récup</label>
-        <select id="{{ idp }}-recup-{{ i }}" name="recup_{{ i }}" class="pf-coach-select">{% for x, word in p.build.recups %}<option value="{{ x }}"{% if (bl and x == bl.recup) or (not bl and x == 60) %} selected{% endif %}>{{ word }}</option>{% endfor %}</select>
+        <div class="pf-fgrid is-3">
+        {% call field(idp ~ "-reps-" ~ i, "Répétitions") %}<select id="{{ idp }}-reps-{{ i }}" name="reps_{{ i }}" class="pf-coach-select">{% if i > 1 %}<option value="0">—</option>{% endif %}{% for n in p.build.reps %}<option value="{{ n }}"{% if bl and n == bl.reps %} selected{% endif %}>{{ n }} ×</option>{% endfor %}</select>{% endcall %}
+        {% call field(idp ~ "-effort-" ~ i, "Effort") %}<select id="{{ idp }}-effort-{{ i }}" name="effort_{{ i }}" class="pf-coach-select">{% for x, word in p.build.efforts %}<option value="{{ x }}"{% if (bl and x == bl.effort) or (not bl and x == 60) %} selected{% endif %}>{{ word }}</option>{% endfor %}</select>{% endcall %}
+        {% call field(idp ~ "-recup-" ~ i, "Récup") %}<select id="{{ idp }}-recup-{{ i }}" name="recup_{{ i }}" class="pf-coach-select">{% for x, word in p.build.recups %}<option value="{{ x }}"{% if (bl and x == bl.recup) or (not bl and x == 60) %} selected{% endif %}>{{ word }}</option>{% endfor %}</select>{% endcall %}
+        {% call field(idp ~ "-level-" ~ i, "Intensité", true) %}<select id="{{ idp }}-level-{{ i }}" name="level_{{ i }}" class="pf-coach-select">{% for n, word in p.build.levels %}<option value="{{ n }}"{% if (bl and n == bl.level) or (not bl and n == 4) %} selected{% endif %}>{{ word }}</option>{% endfor %}</select>{% endcall %}
+        </div>
     </fieldset>
     {% if i > 1 %}</details>{% endif %}
     {% endfor %}
-    <label for="{{ idp }}-pause">Entre les blocs</label>
-    <select id="{{ idp }}-pause" name="pause" class="pf-coach-select">{% for x, word in p.build.recups %}<option value="{{ x }}"{% if x == b.pause %} selected{% endif %}>{{ word }}</option>{% endfor %}</select>
-    <label for="{{ idp }}-cool">Retour au calme</label>
-    <select id="{{ idp }}-cool" name="cool" class="pf-coach-select">{% for x, word in p.build.ends %}<option value="{{ x }}"{% if x == b.cool %} selected{% endif %}>{{ word }}</option>{% endfor %}</select>
+    <div class="pf-fgrid pf-build-end">
+    {% call field(idp ~ "-pause", "Entre les blocs") %}<select id="{{ idp }}-pause" name="pause" class="pf-coach-select">{% for x, word in p.build.recups %}<option value="{{ x }}"{% if x == b.pause %} selected{% endif %}>{{ word }}</option>{% endfor %}</select>{% endcall %}
+    {% call field(idp ~ "-cool", "Retour au calme") %}<select id="{{ idp }}-cool" name="cool" class="pf-coach-select">{% for x, word in p.build.ends %}<option value="{{ x }}"{% if x == b.cool %} selected{% endif %}>{{ word }}</option>{% endfor %}</select>{% endcall %}
+    </div>
     <p class="pf-build-total" aria-live="polite"></p>
     <p class="pf-build-note">Les allures et le cardio de chaque intensité se calculent sur {{ "ses" if scope.coach else "tes" }} données, comme pour les séances du plan.</p>
     <button type="submit" id="{{ idp }}-ok" class="pf-btn pf-btn-primary pf-btn-sm">Enregistrer la séance</button>
 </form>
+{% endmacro %}
+{#- one editor, two ways (owner, 21 Dec 2026: « Modifier » and « Construire la séance » opened one under the other,
+    with two « Type » fields): « Simple » (type and duration) or « Par blocs » (the builder), one shown at a time —
+    two radios before them, no script; `blocs`: the way open first -#}
+{% macro modes(idp, blocs=false) %}
+<input type="radio" class="pf-edit-r" name="{{ idp }}-mode" id="{{ idp }}-simple"{% if not blocs %} checked{% endif %}>
+<input type="radio" class="pf-edit-r" name="{{ idp }}-mode" id="{{ idp }}-blocs"{% if blocs %} checked{% endif %}>
+<div class="pf-edit-tabs" role="group" aria-label="Façon de l’écrire"><label for="{{ idp }}-simple">Simple</label><label for="{{ idp }}-blocs">Par blocs</label></div>
 {% endmacro %}
 
 {% macro done_run(r) %}
@@ -341,29 +348,53 @@
                 {% elif a.kind == "link" %}
                 <a id="coach-weekly-{{ s.id }}" class="pf-btn pf-btn-secondary pf-btn-sm" href="{{ a.href }}">{{ a.label }}</a>
                 {% elif a.kind == "edit" %}
-                <details class="pf-cal-fold" id="coach-edit-{{ s.id }}">
-                    <summary class="pf-btn pf-btn-secondary pf-btn-sm">{{ a.label }}</summary>
+                {#- « Modifier »: while open, the other buttons step aside and it reads « Fermer » -#}
+                <details class="pf-cal-fold pf-cal-editfold" id="coach-edit-{{ s.id }}">
+                    <summary class="pf-btn pf-btn-secondary pf-btn-sm"><span class="pf-fold-shut">{{ a.label }}</span><span class="pf-fold-open">{{ icon("close", "w-4 h-4") }}Fermer</span></summary>
+                    <div class="pf-edit">
+                    {% if not a.built and a.build %}{{ modes("coach-mode-" ~ s.id) }}{% endif %}
                     {% if not a.built %}
-                    <form method="post" action="{{ base }}/sessions/{{ s.id }}/edit" hx-post="{{ base }}/sessions/{{ s.id }}/edit" {{ swap|safe }} class="pf-coach-form">
+                    <form method="post" action="{{ base }}/sessions/{{ s.id }}/edit" hx-post="{{ base }}/sessions/{{ s.id }}/edit" {{ swap|safe }} class="pf-coach-form pf-edit-simple">
                         {{ keep() }}
-                        <label for="coach-kind-{{ s.id }}">Type</label>
-                        <select id="coach-kind-{{ s.id }}" name="kind" class="pf-coach-select">{% for k, word in p.kinds %}<option value="{{ k }}"{% if k == s.kind %} selected{% endif %}>{{ word }}</option>{% endfor %}</select>
-                        <label for="coach-dur-{{ s.id }}">Durée</label>
-                        <select id="coach-dur-{{ s.id }}" name="minutes" class="pf-coach-select">{{ durations(20, s.minutes) }}</select>
+                        <div class="pf-fgrid">
+                        {% call field("coach-kind-" ~ s.id, "Type") %}<select id="coach-kind-{{ s.id }}" name="kind" class="pf-coach-select">{% for k, word in p.kinds %}<option value="{{ k }}"{% if k == s.kind %} selected{% endif %}>{{ word }}</option>{% endfor %}</select>{% endcall %}
+                        {% call field("coach-dur-" ~ s.id, "Durée") %}<select id="coach-dur-{{ s.id }}" name="minutes" class="pf-coach-select">{{ durations(20, s.minutes) }}</select>{% endcall %}
+                        </div>
                         <button type="submit" id="coach-save-{{ s.id }}" class="pf-btn pf-btn-primary pf-btn-sm">Enregistrer</button>
                     </form>
                     {% endif %}
                     {% if a.build %}
-                    <details class="pf-cal-fold pf-build-fold" id="coach-buildfold-{{ s.id }}"{% if a.built %} open{% endif %}>
-                        <summary class="pf-btn pf-btn-secondary pf-btn-sm">{{ "Modifier les blocs" if a.built else "Construire la séance" }}</summary>
+                    <div class="pf-edit-blocs" id="coach-buildfold-{{ s.id }}">
                         {{ builder(base ~ "/sessions/" ~ s.id ~ "/build", a.build, "coach-build-" ~ s.id, s.kind if s.kind in ("seance", "cotes", "sortie_longue", "footing") else "seance") }}
-                    </details>
+                    </div>
                     {% endif %}
                     {% if scope.coach %}
-                    <form method="post" action="{{ base }}/sessions/{{ s.id }}/delete" hx-post="{{ base }}/sessions/{{ s.id }}/delete" {{ swap|safe }} hx-confirm="Supprimer cette séance du plan ?">
+                    <form method="post" action="{{ base }}/sessions/{{ s.id }}/delete" hx-post="{{ base }}/sessions/{{ s.id }}/delete" {{ swap|safe }} hx-confirm="Supprimer cette séance du plan ?" class="pf-edit-del">
                         {{ keep() }}<button type="submit" id="coach-del-{{ s.id }}" class="pf-btn pf-btn-ghost pf-btn-sm text-danger">Supprimer la séance</button>
                     </form>
                     {% endif %}
+                    </div>
+                </details>
+                {% elif a.kind == "fixed" %}
+                {#- the weekly session (owner, 21 Dec 2026: « Pour la séance fixe tu trouves ça bien dans Réglages ? »):
+                    changed where it is seen, for every week to come; Réglages › Entraînement keeps the same row -#}
+                <details class="pf-cal-fold pf-cal-editfold" id="coach-fixedfold-{{ s.id }}">
+                    <summary class="pf-btn pf-btn-secondary pf-btn-sm"><span class="pf-fold-shut">{{ a.label }}</span><span class="pf-fold-open">{{ icon("close", "w-4 h-4") }}Fermer</span></summary>
+                    <div class="pf-edit pf-coach-fixed" data-fixed>
+                        <p class="pf-edit-lead">Ta séance fixe revient chaque semaine : ce que tu changes ici vaut pour toutes les semaines à venir. Pour cette semaine seulement, ferme et choisis «&nbsp;Déplacer&nbsp;».</p>
+                        {% if p.fixed and p.fixed.warning %}<p class="pf-srow-msg">{{ p.fixed.warning }}</p>{% endif %}
+                        {% if p.fixed %}{% set fixed = p.fixed %}
+                        <form method="post" action="/coaching/fixe" class="pf-coach-fixed-form">
+                            <input type="hidden" name="retour" value="{{ p.selected }}">
+                            {% include "partials/coaching_fixed_fields.html" %}
+                            <button type="submit" id="coach-fixed-save" class="pf-btn pf-btn-primary pf-btn-sm">Enregistrer pour chaque semaine</button>
+                        </form>
+                        <form method="post" action="/coaching/fixe/retirer" class="pf-edit-del">
+                            <input type="hidden" name="retour" value="{{ p.selected }}">
+                            <button type="submit" id="coach-fixed-remove" class="pf-btn pf-btn-ghost pf-btn-sm text-danger">Retirer la séance fixe</button>
+                        </form>
+                        {% endif %}
+                    </div>
                 </details>
                 {% elif a.kind == "note" %}
                 <details class="pf-cal-fold" id="coach-notefold-{{ s.id }}">
@@ -428,26 +459,27 @@
         {% endif %}
 
         {% if dt.can_add and not p.moving %}
-        <details class="pf-cal-fold" id="coach-add">
+        <details class="pf-cal-fold" id="coach-add"{% if p.add_open %} open{% endif %}>
             <summary class="pf-btn pf-btn-secondary pf-btn-sm">{{ icon("plus", "w-4 h-4") }}Ajouter une séance</summary>
+            <div class="pf-edit">
             {% if dt.add_simple %}
-            <form method="post" action="{{ base }}/sessions" hx-post="{{ base }}/sessions" {{ swap|safe }} class="pf-coach-form">
+            {{ modes("coach-add-mode") }}
+            <form method="post" action="{{ base }}/sessions" hx-post="{{ base }}/sessions" {{ swap|safe }} class="pf-coach-form pf-edit-simple">
                 {{ keep() }}<input type="hidden" name="day" value="{{ p.selected }}">
-                <label for="coach-add-sport">Sport</label>
-                <select id="coach-add-sport" name="sport" class="pf-coach-select" data-sport-select>{% for k, word in p.sports %}<option value="{{ k }}"{% if k == p.sport %} selected{% endif %}>{{ word }}</option>{% endfor %}</select>
-                <label for="coach-add-kind">Type</label>
-                <select id="coach-add-kind" name="kind" class="pf-coach-select">{% for k, word in p.kinds %}<option value="{{ k }}" data-run="{{ p.kinds_run[k] }}" data-bike="{{ p.kinds_bike[k] }}">{{ word }}</option>{% endfor %}</select>
-                <label for="coach-add-dur">Durée</label>
-                <select id="coach-add-dur" name="minutes" class="pf-coach-select">{{ durations(20, 45) }}</select>
+                <div class="pf-fgrid">
+                {% call field("coach-add-sport", "Sport") %}<select id="coach-add-sport" name="sport" class="pf-coach-select" data-sport-select>{% for k, word in p.sports %}<option value="{{ k }}"{% if k == p.sport %} selected{% endif %}>{{ word }}</option>{% endfor %}</select>{% endcall %}
+                {% call field("coach-add-kind", "Type") %}<select id="coach-add-kind" name="kind" class="pf-coach-select">{% for k, word in p.kinds %}<option value="{{ k }}" data-run="{{ p.kinds_run[k] }}" data-bike="{{ p.kinds_bike[k] }}">{{ word }}</option>{% endfor %}</select>{% endcall %}
+                {% call field("coach-add-dur", "Durée", true) %}<select id="coach-add-dur" name="minutes" class="pf-coach-select">{{ durations(20, 45) }}</select>{% endcall %}
+                </div>
                 <button type="submit" id="coach-add-ok" class="pf-btn pf-btn-primary pf-btn-sm">Ajouter</button>
             </form>
-            <details class="pf-cal-fold pf-build-fold" id="coach-add-buildfold">
-                <summary class="pf-btn pf-btn-secondary pf-btn-sm">Construire la séance</summary>
+            <div class="pf-edit-blocs" id="coach-add-buildfold">
                 {{ builder(base ~ "/sessions/build", dt.build_new, "coach-add-build", "seance", p.selected) }}
-            </details>
+            </div>
             {% else %}
             {{ builder(base ~ "/sessions/build", dt.build_new, "coach-add-build", "seance", p.selected) }}
             {% endif %}
+            </div>
         </details>
         {% endif %}
     </section>

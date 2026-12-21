@@ -256,10 +256,17 @@ async def test_the_option_is_set_changed_and_removed_through_its_row(client, peo
     assert '<details class="pf-srow-d" id="seance-fixe" open>' in page
     card = (await client.get(f"/coaching?d={club[0].day.isoformat()}")).text
     assert '<p class="pf-cal-one"><span>1h15</span></p>' in card and '<p class="pf-cal-one-t">Son contenu est le tien</p>' in card
-    # one set: opened from its own day, « Modifier » (its day, its duration, « Retirer »), never from the options
-    assert (f'<a id="coach-weekly-{club[0].id}" class="pf-btn pf-btn-secondary pf-btn-sm" '
-            'href="/settings?outil=fixe#seance-fixe">Modifier</a>') in card
+    # one set: « Modifier » opens, in place on its own day, its day, its duration and « Retirer » (owner, 21 Dec
+    # 2026: no more a jump to Réglages); never the one-day editor
+    assert f'id="coach-fixedfold-{club[0].id}"' in card and 'action="/coaching/fixe"' in card
+    assert f'<input type="hidden" name="retour" value="{club[0].day.isoformat()}">' in card
+    assert 'id="coach-fixed-day-1" aria-label="mardi"' in card and 'id="coach-fixed-remove"' in card
+    assert "/settings?outil=fixe" not in card
     assert f'id="coach-edit-{club[0].id}"' not in card and "coach-opt-fixed" not in card
+    # saved from there: back to that day in Coaching, not to Réglages
+    r = await client.post("/coaching/fixe", data={"fixed_day": "1", "fixed_minutes": "75", "fixed_name": "",
+                                                  "retour": club[0].day.isoformat()})
+    assert r.status_code == 303 and r.headers["location"] == f"/coaching?jour={club[0].day.isoformat()}#jour"
 
     # changed: a new duration and a name
     await client.post("/coaching/fixe", data={"fixed_day": "1", "fixed_minutes": "65", "fixed_name": "Piste"})

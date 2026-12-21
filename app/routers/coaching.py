@@ -266,6 +266,9 @@ async def _view(db: AsyncSession, scope: Scope, state: co.State, *, d: date | No
     from app.services import events as ev
 
     page["events"] = await ev.for_calendar(db, scope.athlete.id, day - timedelta(days=45), day + timedelta(days=45))
+    # the weekly session shown that day: its form, opened from the session itself (« Modifier »)
+    fixed = any(a["kind"] == "fixed" for s in page["detail"]["sessions"] for a in s["actions"])
+    page["fixed"] = await _fixed_tool(db, state.plan, state.clock, None) if fixed else None
     return page
 
 
@@ -681,6 +684,7 @@ async def _page(request: Request, db: AsyncSession, scope: Scope, d: str | None,
     state = await _state(db, scope)
     await db.commit()
     p = await _view(db, scope, state, d=_day(d), w=_day(w), m=_month(m), vue=_vue(vue))
+    p["add_open"] = request.query_params.get("ajout") == "1"  # Coaching's « + » › « Une séance »
     # the plans this person follows, one touch away at the top of Coaching (owner, 8 Dec 2026: « Pourquoi je vois pas
     # son plan ? » — the list was only behind Options › « Suivre un plan »); nothing for who follows nobody
     followed = [{"id": u.id, "name": u.firstname or "Athlète"} for u in await co.athletes_of(db, scope.viewer.id)]
@@ -979,17 +983,23 @@ async def coaching_fixed(request: Request, scope: Scope = Depends(own_scope), db
     await co.set_fixed(db, plan, scope.athlete, fixed)
     await db.commit()
     logger.info("Coaching: fixed session set for user %d", scope.athlete.id)
-    return RedirectResponse(FIXED, status_code=303)
+    return RedirectResponse(_fixed_back(form) or FIXED, status_code=303)
 
 
 @router.post("/coaching/fixe/retirer")
-async def coaching_fixed_remove(scope: Scope = Depends(own_scope), db: AsyncSession = Depends(get_db)):
+async def coaching_fixed_remove(request: Request, scope: Scope = Depends(own_scope), db: AsyncSession = Depends(get_db)):
     """« Retirer »: no fixed session any more; the plan places its own quality sessions again from today, and never
     sets one on that weekday by itself again (coaching_runs.drop_fixed)."""
     await cr.drop_fixed(db, await _state(db, scope), scope.athlete)
     await db.commit()
     logger.info("Coaching: fixed session removed for user %d", scope.athlete.id)
-    return RedirectResponse(FIXED, status_code=303)
+    return RedirectResponse(_fixed_back(await request.form()) or FIXED, status_code=303)
+
+
+def _fixed_back(form) -> str | None:
+    """Changed from the session itself in Coaching (`retour`: the day open): back to that day, not to Réglages."""
+    day = _day(str(form.get("retour") or ""))
+    return f"/coaching?jour={day.isoformat()}#jour" if day else None
 
 
 # ── « Mon agenda »: the athlete's sources (an address pasted before is never fetched in a request: app.tasks.coaching);
