@@ -1,0 +1,261 @@
+"""The week written around the events the athlete comes to (docs/coaching.md › « Les événements »): the rules
+(coaching_around, pure), then the plan and the calendar feed of a real account."""
+import itertools
+import re
+from datetime import date, datetime, timedelta, timezone
+
+import pytest
+from sqlalchemy import select
+
+from app.models.coaching import CoachingSession
+from app.models.event import Event, EventMember
+from app.models.user import User
+from app.services import coaching as co
+from app.services import coaching_around as around
+from app.services import coaching_events as ce
+from app.services import coaching_ics as ics
+from app.services import coaching_plan as cp
+from app.services import events as ev
+from tests.test_mobile import login
+
+MON = date(2026, 12, 28)
+TUE, WED, THU, FRI, SAT, SUN = (MON + timedelta(days=i) for i in range(1, 7))
+DAYS = (1, 2, 4, 5, 6)  # Tuesday, Wednesday, Friday, Saturday, Sunday
+
+
+def inputs(*occasions, **more):
+    values = {"days": DAYS, "long_day": 6, "base": 300, "start_monday": MON - timedelta(weeks=4),
+              "recent": ((MON - timedelta(days=1), 120),), "intent": cp.PROGRESSER, "level": "regulier",
+              "occasions": occasions}
+    return cp.Inputs(**{**values, **more})
+
+
+def outing(day, minutes=None, kind="sortie", known=MON, event=1, **more):
+    return cp.Occasion(event, kind, day, known, minutes, **more)
+
+
+def week(inp, monday=MON):
+    return {s.day: s for w in cp.build(inp, MON) if w.monday == monday for s in w.sessions}
+
+
+def total(days):
+    return sum(s.minutes for s in days.values() if s.kind != cp.RACE)
+
+
+def test_without_an_event_the_plan_is_the_same():
+    assert cp.build(inputs(), MON) == cp.build(inputs(outing(MON + timedelta(days=400), 90)), MON)
+
+
+def test_a_long_outing_replaces_the_long_run():
+    before, after = week(inputs()), week(inputs(outing(SAT, 120)))
+    assert before[SUN].kind == cp.LONG and before[SAT].kind in (cp.RECUP, cp.FOOTING)
+    assert after[SAT].kind == cp.LONG and cp.is_event(after[SAT].structure) and after[SAT].minutes == 120
+    assert "sortie longue" in after[SAT].structure["text"]
+    assert after[SUN].kind == cp.RECUP, "Saturday's easy session takes Sunday, after the long outing"
+    assert [s.kind for s in after.values()].count(cp.LONG) == 1
+    assert total(after) <= max(total(before), total(before) - before[SUN].minutes + 120)
+    assert len(after) == len(before)
+
+
+def test_a_short_outing_on_the_long_run_s_day_sends_the_long_run_to_another_day():
+    before, after = week(inputs()), week(inputs(outing(SUN, 45)))
+    assert after[SUN].kind == cp.FOOTING and after[SUN].minutes == 45
+    longs = [d for d, s in after.items() if s.kind == cp.LONG]
+    assert longs == [SAT] and after[SAT].minutes == before[SUN].minutes
+
+
+def test_an_outing_without_a_distance_takes_the_day_s_session():
+    before = week(inputs())
+    after = week(inputs(outing(SUN)))
+    assert after[SUN].kind == cp.LONG and after[SUN].minutes == before[SUN].minutes
+    assert {d: s for d, s in after.items() if d != SUN} == {d: s for d, s in before.items() if d != SUN}
+
+
+def test_a_race_is_the_quality_session():
+    after = week(inputs(outing(SAT, 60, kind="course")))
+    assert after[SAT].kind == cp.QUALITY and cp.title(after[SAT].kind, after[SAT].structure) == "Course"
+    assert cp.hard_minutes(after[SAT].structure) == 60
+    assert [d for d, s in after.items() if s.kind in (cp.QUALITY, cp.HILLS)] == [SAT]
+    assert after.get(SUN) is None or after[SUN].kind not in cp.HARD
+
+
+def test_a_camp_keeps_its_days():
+    after = week(inputs(outing(FRI, kind="stage", end=SUN)))
+    assert not {FRI, SAT, SUN} & set(after)
+    assert after and all(s.kind not in cp.HARD for d, s in after.items() if d == THU)
+
+
+def test_a_day_off_stays_a_day_off():
+    before, after = week(inputs()), week(inputs(outing(THU, 45)))
+    assert THU not in before and THU in after and len(after) == len(before)
+
+
+def test_nothing_changes_before_the_day_it_was_accepted():
+    before, after = week(inputs()), week(inputs(outing(SAT, 120, known=FRI)))
+    assert {d: s for d, s in after.items() if d < FRI} == {d: s for d, s in before.items() if d < FRI}
+    late = week(inputs(outing(WED, 120, known=THU)))
+    assert late == before, "accepted after the day: lived already"
+
+
+def test_the_race_and_the_fixed_session_stay():
+    goal = cp.Goal(SUN, 120, trail=False, time_kind="objectif")
+    after = week(inputs(outing(SUN, 120, kind="course"), goal=goal))
+    assert after[SUN].kind == cp.RACE
+    fixed = cp.Fixed(2, 75)
+    after = week(inputs(outing(TUE, 120), fixed=fixed))
+    assert cp.is_fixed(after[WED].structure)
+
+
+def test_a_ride_in_a_running_plan_is_no_long_run():
+    before, after = week(inputs()), week(inputs(outing(SAT, 180, sport=cp.BIKE)))
+    assert after[SAT].structure["sport"] == cp.BIKE and after[SAT].kind == cp.FOOTING
+    assert after[SUN].kind == cp.LONG and after[SUN].minutes == before[SUN].minutes
+
+
+def test_an_outing_longer_than_usual_says_so():
+    after = week(inputs(outing(SAT, 240)))
+    assert around.SPIKE_NOTE in after[SAT].structure["text"] and after[SAT].minutes == 240
+    assert around.SPIKE_NOTE not in week(inputs(outing(SAT, 100)))[SAT].structure["text"]
+
+
+@pytest.mark.parametrize("days", [(1, 6), (1, 3, 6), DAYS, (0, 1, 2, 3, 4, 5)])
+def test_never_a_hard_session_of_the_plan_beside_an_event(days):
+    """Every weekday, length, kind and day of acceptance: no crash, one event session, the hard days apart, never
+    more days than the week had (but the event's own), no session under 30 min."""
+    long_day = days[-1]
+    base_inp = inputs(days=days, long_day=long_day)
+    for weeks, i, minutes, kind, k in itertools.product((0, 1, 2), range(7), (None, 45, 90, 150, 300),
+                                                        ("sortie", "course", "stage"), (-3, 0, 2)):
+        monday = MON + timedelta(weeks=weeks)
+        day = monday + timedelta(days=i)
+        known = monday + timedelta(days=k)
+        o = outing(day, minutes, kind, known)
+        before = week(base_inp, monday)
+        after = week(inputs(o, days=days, long_day=long_day), monday)
+        assert all(s.minutes >= cp.MIN_SESSION for s in after.values())
+        assert {d: s for d, s in after.items() if d < known} == {d: s for d, s in before.items() if d < known}
+        if day < known:
+            continue
+        if kind == "stage":
+            assert day not in after
+            hard = {day}
+        else:
+            assert cp.is_event(after[day].structure)
+            left = [s for d, s in after.items() if d >= known and d != day and s.kind in (cp.FOOTING, cp.RECUP)]
+            assert len(after) <= len(before) or (len(after) == len(before) + 1 and not left)
+            hard = {day} if after[day].kind in cp.HARD else set()
+        for d, s in after.items():
+            if s.kind in cp.HARD and d >= known and d != day:
+                assert not {d - timedelta(days=1), d + timedelta(days=1)} & hard, (days, o, after)
+
+
+def test_expected_minutes():
+    assert ce.expected_minutes(None, 300, cp.RUN, 9) is None
+    assert ce.expected_minutes(18, 0, cp.RUN, 9) == 120
+    assert ce.expected_minutes(16, 200, cp.RUN, 9) == 120, "100 m of climb: one km more"
+    assert ce.expected_minutes(22, 0, cp.RUN, None) == 120
+    assert ce.expected_minutes(50, 0, cp.BIKE, None) == 120
+
+
+# ── a real account ──────────────────────────────────────────────────────────
+
+async def _account(db):
+    user = User(email="e@x.fr", email_verified=True, firstname="Eva", lastname="Martin")
+    db.add(user)
+    await db.flush()
+    c = await co.clock(db, user)
+    plan, state = await _plan(db, user, c)
+    return user, c, plan, state
+
+
+async def _plan(db, user, c):
+    await co.save_plan(db, user, c, route_id=None, days=list(DAYS), long_day=6, base=300, intent=cp.PROGRESSER)
+    plan = await co.get_plan(db, user.id)
+    return plan, await co.sync(db, plan, user)
+
+
+async def _event(db, user, day, **more):
+    values = {"kind": "sortie", "title": "Crêtes, à plusieurs; Annecy", "starts_on": day, "start_min": 540,
+              "ends_on": None, "place": "Parking du lac", "details": "Café après", "distance_km": 22.0, "climb_m": 0,
+              "pace": "", "capacity": None, "route_id": None, **more}
+    return await ev.create(db, user, values, datetime.now(timezone.utc))
+
+
+async def _rows(db, day):
+    return (await db.scalars(select(CoachingSession).where(CoachingSession.day == day,
+                                                           CoachingSession.status != co.CANCELLED))).all()
+
+
+async def test_the_plan_and_the_feed_follow_the_answer(client, db_session, monkeypatch):
+    monkeypatch.setattr(db_session, "commit", db_session.flush)
+    user, c, plan, state = await _account(db_session)
+    saturday = cp.monday_of(c.today) + timedelta(days=12)  # next week's
+    sunday = saturday + timedelta(days=1)
+    planned = {r.day: (r.kind, r.minutes) for r in state.rows}
+    assert planned[sunday][0] == cp.LONG
+    event = await _event(db_session, user, saturday)
+    await co.sync(db_session, plan, user)
+    row, = await _rows(db_session, saturday)
+    assert row.kind == cp.LONG and row.minutes == 120 and row.slot_min == 540 and cp.is_event(row.structure)
+    assert all(r.kind != cp.LONG for r in await _rows(db_session, sunday))
+    seq = row.seq
+    await co.sync(db_session, plan, user)
+    assert row.seq == seq, "a second reading writes nothing"
+    for change in (lambda: co.edit(row, c.now, kind=cp.FOOTING, minutes=30, origin="athlete"),
+                   lambda: co.move(state.rows, row, sunday, c.today, c.now, "athlete")):
+        with pytest.raises(co.Invalid):
+            change()
+
+    login(client, user)
+    page = (await client.get(f"/coaching?jour={saturday.isoformat()}")).text
+    assert "Compte comme ta sortie longue de la semaine." in page and f'id="coach-event-{event.id}"' in page
+    assert f'id="coach-move-{row.id}"' not in page and f'id="coach-edit-{row.id}"' not in page
+
+    token = co.new_feed_token(plan)
+    await db_session.flush()
+    raw = (await client.get(f"/coaching/cal/{token}.ics")).text
+    feed = raw.replace("\r\n ", "")
+    assert all(len(line.encode()) <= 75 for line in raw.split("\r\n"))
+    block = re.search(rf"BEGIN:VEVENT\r\nUID:evenement-{event.id}@.*?END:VEVENT", feed, re.S)[0]
+    assert "SUMMARY:Crêtes\\, à plusieurs\\; Annecy" in block and "LOCATION:Parking du lac" in block
+    assert "STATUS:CONFIRMED" in block and "TRANSP" not in block
+    start, end = (datetime.strptime(re.search(rf"{k}:(\w+)Z", block)[1], "%Y%m%dT%H%M%S") for k in ("DTSTART", "DTEND"))
+    assert end - start == timedelta(minutes=120)
+    assert start.replace(tzinfo=timezone.utc).astimezone(c.zone).hour == 9
+    assert f"UID:coaching-{row.id}@" not in feed, "the outing is written once"
+
+    member = await db_session.scalar(select(EventMember).where(EventMember.event_id == event.id))
+    await ev.answer(db_session, event, member, "peutetre", c.now)
+    await co.sync(db_session, plan, user)
+    back = {r.day: (r.kind, r.minutes) for r in await co.sessions_of(db_session, plan)}
+    assert back == planned, "« Peut-être »: the plan is what it was"
+    assert (await _rows(db_session, saturday))[0].slot_min is None
+    feed = (await client.get(f"/coaching/cal/{token}.ics")).text.replace("\r\n ", "")
+    assert "SUMMARY:Peut-être : Crêtes" in feed and "STATUS:TENTATIVE" in feed
+
+    await ev.answer(db_session, event, member, "non", c.now)
+    assert "evenement-" not in (await client.get(f"/coaching/cal/{token}.ics")).text
+    await ev.answer(db_session, event, member, "oui", c.now)
+    event.cancelled_at = c.now
+    await db_session.flush()
+    await co.sync(db_session, plan, user)
+    assert {r.day: (r.kind, r.minutes) for r in await co.sessions_of(db_session, plan)} == planned
+    assert "evenement-" not in (await client.get(f"/coaching/cal/{token}.ics")).text
+
+
+async def test_a_camp_in_the_feed_and_the_page(client, db_session, monkeypatch):
+    monkeypatch.setattr(db_session, "commit", db_session.flush)
+    user, c, plan, _ = await _account(db_session)
+    friday = cp.monday_of(c.today) + timedelta(days=11)
+    event = await _event(db_session, user, friday, kind="stage", ends_on=friday + timedelta(days=2), distance_km=None)
+    await co.sync(db_session, plan, user)
+    for i in range(3):
+        assert not await _rows(db_session, friday + timedelta(days=i))
+    login(client, user)
+    page = (await client.get(f"/coaching?jour={friday.isoformat()}")).text
+    assert "Rien de prévu ce jour" not in page and "Crêtes" in page
+    items = await ce.for_feed(db_session, user.id, c.today)
+    text = ics.render([], c.today, host="h", zone=c.zone, events=items)
+    assert f"DTSTART;VALUE=DATE:{friday:%Y%m%d}" in text
+    assert f"DTEND;VALUE=DATE:{friday + timedelta(days=3):%Y%m%d}" in text and "TRANSP:TRANSPARENT" in text
+    assert event.id and (await db_session.scalar(select(Event.id))) == event.id

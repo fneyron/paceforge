@@ -100,7 +100,7 @@ def candidates(state: co.State) -> list[Card]:
         if row is not None:
             if co.misfit(row, run):
                 out.append(Card(run, MISFIT, row))
-            elif row.kind in EASY_KINDS and not cp.is_fixed(row.structure):
+            elif row.kind in EASY_KINDS and not cp.is_held(row.structure):
                 out.append(Card(run, BRISK, row))  # read: only a hard reading changes anything
             continue
         day = [r for r in live if r.day == run.day]
@@ -392,7 +392,7 @@ def _note_row(db: AsyncSession, plan: CoachingPlan, rows: list, run, now: dateti
 def _held(state: co.State, holder: CoachingSession) -> list[cp.Held]:
     today = state.clock.today
     return [cp.Held(r.id, r.day, r.kind, int(r.done_minutes or r.minutes) if r.status == co.DONE else r.minutes,
-                    r.structure, r.status, co.replaceable(r, today) and not cp.is_fixed(r.structure))
+                    r.structure, r.status, co.yields(r, today))
             for r in state.rows if r is not holder and r.status != co.CANCELLED and r.id is not None]
 
 
@@ -479,13 +479,13 @@ def report_day(state: co.State, row: CoachingSession, origin: date) -> date | No
     a day behind) of that week that the move rules allow (coaching_plan.move_day: an available day, empty or holding
     one easy session the plan may change, never beside a hard day; Stanley 2013)."""
     today = state.clock.today
-    slots = [cp.Slot(r.day, r.kind, co.replaceable(r, today) and not co.marked(r)) for r in state.rows
+    slots = [cp.Slot(r.day, r.kind, co.yields(r, today) and not co.marked(r)) for r in state.rows
              if r is not row and r.status in (co.PLANNED, co.DONE) and r.day > origin]
     return cp.move_day(origin, state.plan.weekdays, slots, row.kind, state.goal.race_day, first=today)
 
 
 def _quality(row: CoachingSession | None) -> bool:
-    return (row is not None and row.kind in (cp.QUALITY, cp.HILLS) and not cp.is_fixed(row.structure)
+    return (row is not None and row.kind in (cp.QUALITY, cp.HILLS) and not cp.is_held(row.structure)
             and not cp.is_declared(row.structure))
 
 

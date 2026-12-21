@@ -42,6 +42,8 @@ The plan is in TIME (minutes, to 5), week by week, Monday to Sunday on the athle
   phases, the +10 %, the lighter weeks, the hard share, never two hard days in a row, the ressenti — with the
   cycling sessions (BIKE_TEMPLATES: Seiler 2013, Stepto 1999, all on cyclists) and its own volumes (BIKE_*: (H), a
   ride is longer than a run for the same effort); its sessions say so (`structure["sport"]`).
+- the events (docs/coaching.md › « Les événements »): one the athlete comes to is that day's session, and the week is
+  written around it (`Occasion`, coaching_around.arrange).
 tests/test_coaching_plan.py pins each value and its mark.
 """
 import math
@@ -303,6 +305,27 @@ class Fixed:
     name: str = FIXED_NAME
 
 
+# ── the events the athlete comes to (docs/coaching.md › « Les événements ») ──
+EVENT_KEY = "evenement"  # its session's structure's key
+OCCASION_OUTING, OCCASION_RACE, OCCASION_STAY = "sortie", "course", "stage"  # the event's kind (events.KINDS)
+
+
+@dataclass(frozen=True)
+class Occasion:
+    """An event the athlete said « Je viens » to: the plan is written around it (coaching_around.arrange)."""
+    event: int
+    kind: str  # OCCASION_*
+    day: date
+    known: date  # the day the athlete accepted: nothing before it is changed
+    minutes: int | None = None  # its expected time; None: not known
+    end: date | None = None  # a stay of several days
+    sport: str | None = None  # RUN or BIKE when the event says it; None: the plan's
+
+    @property
+    def last(self) -> date:
+        return self.end or self.day
+
+
 @dataclass(frozen=True)
 class Inputs:
     days: tuple[int, ...]  # weekdays available (0 = Monday)
@@ -324,6 +347,8 @@ class Inputs:
     peak: int | None = None
     # the sport the plan trains: RUN, or BIKE (docs/coaching.md › « Le vélo »)
     sport: str = RUN
+    # the events the athlete comes to; none: the plan is byte for byte what it was before them
+    occasions: tuple[Occasion, ...] = ()
     # the Mondays from which one more « dose » applies: the weeks after a block that changed nothing (block_response)
     doses: tuple[date, ...] = ()
 
@@ -738,7 +763,7 @@ def quality_session(key: str, reps: int) -> tuple[str, int, dict]:
 def hard_minutes(structure: dict | None) -> float:
     """Minutes of hard effort (level 3 or more) in a session's structure; the fixed session's and a run declared
     « une séance dure »: their estimate."""
-    if is_fixed(structure) or is_declared(structure):
+    if is_held(structure) or is_declared(structure):
         return float((structure or {}).get("hard") or 0)
     total = 0.0
     for step in (structure or {}).get("steps", []):
@@ -750,6 +775,16 @@ def hard_minutes(structure: dict | None) -> float:
 def is_fixed(structure: dict | None) -> bool:
     """The athlete's fixed session (its content is the athlete's), from a session's structure."""
     return (structure or {}).get("key") == FIXED_KEY
+
+
+def is_event(structure: dict | None) -> bool:
+    """An event the athlete comes to, counted as the day's session (coaching_around)."""
+    return (structure or {}).get("key") == EVENT_KEY
+
+
+def is_held(structure: dict | None) -> bool:
+    """A session whose day and content are not the plan's: the fixed session, or an event."""
+    return is_fixed(structure) or is_event(structure)
 
 
 def is_declared(structure: dict | None) -> bool:
@@ -864,6 +899,10 @@ def title(kind: str, structure: dict | None) -> str:
     """A session's name: the fixed session's own (and a run declared « une séance dure »), else its kind's."""
     if is_declared(structure):
         return DECLARED_NAME
+    if is_event(structure) and (structure or {}).get("race"):
+        return KINDS[RACE]
+    if is_event(structure) and kind == FOOTING:
+        return "Sortie vélo" if is_bike(structure) else "Sortie"
     if is_fixed(structure):
         name = str((structure or {}).get("name") or FIXED_NAME)
         return FIXED_NAME if name == FIXED_NAME_BEFORE else name
@@ -1218,7 +1257,12 @@ def build(inp: Inputs, today: date) -> list[Week]:
                                   + [minutes for d, minutes in ahead if first <= d < start], default=None),
                               taper=phase == "affutage")
         sessions = week_sessions(m, inp, info, phase, index, counts.get(m, 0), limit)
-        ahead += [(s.day, s.minutes) for s in sessions if s.kind != RACE and (not real or s.day >= today)]
+        if inp.occasions and phase != "apres":
+            from app.services import coaching_around  # it reads this module
+
+            sessions = coaching_around.arrange(m, sessions, inp, limit)
+        ahead += [(s.day, s.minutes) for s in sessions if s.kind != RACE and (not real or s.day >= today)
+                  and sport_of(s.structure, inp.sport) == inp.sport]
         if m >= mondays[0]:
             out.append(Week(m, index, phase, info["target"], sessions, light=info["light"], reason=info["reason"],
                             limit=limit))

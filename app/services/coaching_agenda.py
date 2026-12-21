@@ -348,7 +348,7 @@ def _item(row: CoachingSession, today: date, movable) -> cs.Item:
     return cs.Item(key=id(row), day=row.day, kind=row.kind, minutes=row.minutes, home=row.auto_day,
                    movable=bool(planned and row.auto_day is not None and not row.slot_chosen and movable(row)),
                    start=row.slot_min, chosen=bool(row.slot_chosen),
-                   fixed=not planned or row.kind == cp.RACE)
+                   fixed=not planned or row.kind == cp.RACE or cp.is_event(row.structure))
 
 
 def place(rows: list[CoachingSession], agenda: cs.Agenda, plan: CoachingPlan, today: date, now_min: int,
@@ -380,7 +380,7 @@ def unplace(rows: list[CoachingSession], today: date, movable, touch, off: froze
     changed = False
     taken = {r.day for r in rows if r.status != "cancelled"}
     for row in rows:
-        if row.day < today or row.status != "planned":
+        if row.day < today or row.status != "planned" or cp.is_event(row.structure):  # an event keeps its hour
             continue
         if row.slot_min is not None or row.slot_flag or row.slot_chosen:
             had_time = row.slot_min is not None

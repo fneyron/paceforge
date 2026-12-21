@@ -80,6 +80,9 @@ METHOD = (
     "autour. « Pas tous les … », sur ce jour, l’annule.",
     "Ta séance fixe (un club, un groupe) : le plan écrit ses séances autour, sans toucher à son jour ni à sa durée, "
     "et elle compte comme ta séance de qualité de la semaine.",
+    "Un événement où tu as répondu « Je viens » compte comme ta séance du jour. S’il est assez long, il remplace ta "
+    "sortie longue ; une course remplace ta séance de qualité ; les jours d’un stage restent au stage. Le reste de "
+    "la semaine se réorganise autour. Sa durée est estimée d’après ta vitesse habituelle.",
     "Le plan se recalcule tout seul, à chaque ouverture de la page et chaque nuit : il relie tes sorties aux séances, "
     "allège la semaine suivante quand il le faut et réécrit les séances à venir que personne n’a touchées. Ce que tu "
     "as fait, modifié ou déplacé, il n’y touche jamais.",
@@ -129,6 +132,10 @@ def short_title(kind: str, structure: dict | None) -> str:
     « Séance » for the name given by default)."""
     if cp.is_fixed(structure):
         return cp.title(kind, structure).split()[0]
+    if cp.is_event(structure) and kind != cp.LONG:
+        return cp.title(kind, structure)
+    if cp.is_event(structure) and (structure or {}).get("race"):
+        return KIND_SHORT[cp.RACE]
     return (KIND_SHORT_BIKE if cp.is_bike(structure) else KIND_SHORT).get(kind, kind)
 
 
@@ -215,7 +222,7 @@ def hr_range(kind: str, structure: dict | None, reference: float | None) -> str 
     """The heart-rate range of a session, « 160–172 » (bpm), from a known maximum: the app's zones for the levels 1
     to 3 (cp.HR_ZONES), 90–95 % for « vite » efforts of LAG_MIN or more (cp.HR_FAST); None for shorter efforts, the
     fixed session, the race, or without a maximum."""
-    if not reference or cp.is_fixed(structure) or kind == cp.RACE:
+    if not reference or cp.is_held(structure) or kind == cp.RACE:
         return None
     bloc = _bloc(structure)
     if bloc is not None and bloc[0] < cp.LAG_MIN:
@@ -267,7 +274,7 @@ def target(kind: str, structure: dict | None, *, reference: float | None = None,
       to aim at, « sur le plat »; efforts under LAG_MIN keep the pace of their level and no heart rate;
     - the race: a road race with an objective, its average pace (plain arithmetic), no heart rate (its intensity
       depends on its length)."""
-    if cp.is_fixed(structure):
+    if cp.is_held(structure):
         return None
     bike = cp.is_bike(structure)
     if bike:  # a ride: no pace (a run's), a power from the FTP when one is known
@@ -456,7 +463,7 @@ def slot_label(row) -> str | None:
 def _other_slot(row, state: co.State) -> bool:
     """Whether « Autre créneau » has another free time to offer for this session."""
     if (state.agenda is None or row.status != co.PLANNED or row.day < state.clock.today or row.kind == cp.RACE
-            or cp.is_fixed(row.structure)):  # the fixed session's hour is the athlete's
+            or cp.is_held(row.structure)):  # the fixed session's hour is the athlete's, an event's its own
         return False
     local = state.clock.now.astimezone(state.clock.zone)
     return ag.next_slot(row, state.agenda, state.plan, state.clock.today, local.hour * 60 + local.minute,
@@ -758,7 +765,8 @@ def _session(row, state: co.State, reference, runs_by_id: dict, coach: bool, nam
         # a low morning and a hard session the plan does not change by itself (pinned, or a coach's): the athlete
         # is offered to lighten it — never shown to a coach
         "suggest": FORM_SUGGEST if (sees and planned and row.day == today and today in state.low
-                                    and row.kind in co.HARD_KINDS and not row.form) else None,
+                                    and row.kind in co.HARD_KINDS and not row.form
+                                    and not cp.is_event(row.structure)) else None,
         # one main action, « C’est fait »; the rest is quiet: « Pas faite » while it is still to do, and the way
         # back from a tick made by hand
         "can_tick": can_tick, "can_done": can_tick and row.status != co.DONE,
@@ -767,7 +775,7 @@ def _session(row, state: co.State, reference, runs_by_id: dict, coach: bool, nam
             row.status == co.MISSED and row.manual)) else None,
         # « Déplacer »: any session still to do; one missed earlier this week is « reportée »
         "can_move": co.movable(row, today), "move_word": "Reporter" if row.status == co.MISSED else "Déplacer",
-        "can_edit": planned and row.kind != cp.RACE and (coach or row.day >= today),
+        "can_edit": planned and row.kind != cp.RACE and not cp.is_event(row.structure) and (coach or row.day >= today),
         "race_href": f"/simulator/routes/{state.goal.route_id}" if row.kind == cp.RACE and state.goal.route_id
         and not coach else None,
     }

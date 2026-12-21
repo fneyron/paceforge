@@ -404,10 +404,14 @@ async def calendar_feed(token: str, request: Request, db: AsyncSession = Depends
     reference = owner.max_heart_rate
     critical = await _critical(db, owner, c, streams=False)
     goal = await co.goal_light(db, plan)
+    from app.services import coaching_events
+
+    events = await coaching_events.for_feed(db, owner.id, c.today - timedelta(days=ics.PAST_DAYS))
     body = ics.render(rows, c.today, host=urlsplit(settings.BASE_URL).hostname or "paceforge.fr",
                       guidance=lambda row: cv.guidance(row.kind, row.structure, reference, critical, goal,
                                                        owner.ftp_watts)
-                      if row.status in (co.PLANNED, co.MISSED) else cv.feel(row.kind, row.structure), zone=c.zone)
+                      if row.status in (co.PLANNED, co.MISSED) else cv.feel(row.kind, row.structure), zone=c.zone,
+                      events=events, base=settings.BASE_URL)
     return Response(body, media_type="text/calendar; charset=utf-8", headers={
         "Content-Disposition": 'inline; filename="paceforge-coaching.ics"',
         "Cache-Control": "private, max-age=300", "Referrer-Policy": "no-referrer", "X-Robots-Tag": "noindex"})
