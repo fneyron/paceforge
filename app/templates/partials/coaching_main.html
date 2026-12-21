@@ -81,8 +81,10 @@
     {{ keep() }}{% if day %}<input type="hidden" name="day" value="{{ day }}">{% endif %}
     <label for="{{ idp }}-name">Nom</label>
     <input id="{{ idp }}-name" name="name" class="pf-coach-select" maxlength="40" value="{{ b.name }}" placeholder="Séance construite">
+    <label for="{{ idp }}-sport">Sport</label>
+    <select id="{{ idp }}-sport" name="sport" class="pf-coach-select" data-sport-select>{% for k, word in p.sports %}<option value="{{ k }}"{% if k == (b.sport or p.sport) %} selected{% endif %}>{{ word }}</option>{% endfor %}</select>
     <label for="{{ idp }}-kind">Type</label>
-    <select id="{{ idp }}-kind" name="kind" class="pf-coach-select">{% for k, word in p.build.kinds %}<option value="{{ k }}"{% if k == kind %} selected{% endif %}>{{ word }}</option>{% endfor %}</select>
+    <select id="{{ idp }}-kind" name="kind" class="pf-coach-select">{% set bk = (b.sport or p.sport) == "velo" %}{% for k, word in p.build.kinds %}<option value="{{ k }}"{% if k == kind %} selected{% endif %} data-run="{{ word }}" data-bike="{{ p.kinds_bike[k] }}">{{ p.kinds_bike[k] if bk else word }}</option>{% endfor %}</select>
     <label for="{{ idp }}-warm">Échauffement</label>
     <select id="{{ idp }}-warm" name="warm" class="pf-coach-select">{% for x, word in p.build.ends %}<option value="{{ x }}"{% if x == b.warm %} selected{% endif %}>{{ word }}</option>{% endfor %}</select>
     {% for i in p.build.blocs %}{% set bl = b.blocs[i - 1] if b.blocs|length >= i else none %}
@@ -405,8 +407,10 @@
             {% if dt.add_simple %}
             <form method="post" action="{{ base }}/sessions" hx-post="{{ base }}/sessions" {{ swap|safe }} class="pf-coach-form">
                 {{ keep() }}<input type="hidden" name="day" value="{{ p.selected }}">
+                <label for="coach-add-sport">Sport</label>
+                <select id="coach-add-sport" name="sport" class="pf-coach-select" data-sport-select>{% for k, word in p.sports %}<option value="{{ k }}"{% if k == p.sport %} selected{% endif %}>{{ word }}</option>{% endfor %}</select>
                 <label for="coach-add-kind">Type</label>
-                <select id="coach-add-kind" name="kind" class="pf-coach-select">{% for k, word in p.kinds %}<option value="{{ k }}">{{ word }}</option>{% endfor %}</select>
+                <select id="coach-add-kind" name="kind" class="pf-coach-select">{% for k, word in p.kinds %}<option value="{{ k }}" data-run="{{ p.kinds_run[k] }}" data-bike="{{ p.kinds_bike[k] }}">{{ word }}</option>{% endfor %}</select>
                 <label for="coach-add-dur">Durée</label>
                 <select id="coach-add-dur" name="minutes" class="pf-coach-select">{{ durations(20, 45) }}</select>
                 <button type="submit" id="coach-add-ok" class="pf-btn pf-btn-primary pf-btn-sm">Ajouter</button>

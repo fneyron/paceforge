@@ -507,6 +507,40 @@ séance à venir, « Modifier » › « Construire la séance » écrivent une s
 Sans JavaScript, tout fonctionne (des listes et des volets repliés) ; avec, la durée totale s’affiche en direct.
 Structure : `{"key": "perso", "name", "text", "steps"}`, un pas `recup` entre deux blocs ; aucune migration.
 
+### Le vélo
+
+Propriétaire, 21 décembre 2026 : « il faut aussi pouvoir faire des séances à vélo dans l’application et objectifs
+vélo ». Deux choses :
+
+- **Un plan vélo.** L’écran de départ demande d’abord le sport, « Course à pied » ou « Vélo »
+  (`coaching_plans.sport`, « velo » ; vide pour tous les plans faits avant : la course à pied). Un plan vélo garde
+  **toutes les règles du plan** (phases, +10 %, semaine légère, 20 % d’effort dur au plus, jamais deux jours durs de
+  suite, aucune séance plus longue de 10 % que la plus longue des 30 derniers jours, ressenti, forme, agenda), avec
+  ses propres séances et ses propres volumes, et il lit **les sorties vélo** (route, gravel, VTT, home trainer,
+  vélo électrique) au lieu des courses : volume de départ, niveau, séances cochées.
+- **Un objectif vélo.** « Préparer une course » propose les courses vélo de l’athlète (un parcours importé de type
+  vélo, quand le vélo est ouvert sur le site : `CYCLING_ENABLED`) ou « Ajouter une course » : nom, date, distance,
+  temps visé. Sans temps visé, le plan prend 25 km/h et une heure de plus par 1 000 m de dénivelé (`BIKE_KMH`,
+  `BIKE_CLIMB_H`, (H) aucune étude : une estimation grossière, la page du parcours a son propre modèle de puissance).
+- **Une séance d’un autre sport.** « Ajouter une séance » et le constructeur demandent le sport : une séance vélo
+  dans un plan de course à pied (ou l’inverse) se coche avec la sortie de son sport ce jour-là, se lit avec sa
+  cible, mais **ne compte pas** dans les semaines du plan (son volume, son adaptation, la lecture des sorties) : les
+  semaines d’un plan de course à pied restent des minutes de course. Le sport est écrit dans la structure de la
+  séance (`structure["sport"]`, aucune migration) ; une séance sans sport est du sport de son plan.
+
+| Ce qui | Comment | D’où |
+|---|---|---|
+| Les séances | Endurance vélo, Sortie longue vélo, Récup vélo ; **Seuil** 2 à 4 × 8 min, récup 2 min ; **PMA** 4 à 8 × 4 min, récup 2 min ; **Montées** 3 à 6 × 5 min au seuil en côte ; **Rappels** 3 à 5 × 2 min à l’affûtage. Base : montées et PMA ; Spécifique : seuil et PMA. | `BIKE_TEMPLATES` : Seiler 2013 (4 × 8 min, 35 cyclistes) ; Stepto 1999 (8 × 4 min à 85 % de la puissance maximale : le meilleur gain sur 40 km parmi cinq formats, 20 cyclistes) ; montées et rappels (H) chiffre, Bosquet 2007 pour l’intensité gardée à l’affûtage |
+| La répartition | Surtout du facile autour d’une ou deux séances dures : les 20 % de `HARD_SHARE`. | Neal 2013 (12 cyclistes entraînés : 80 % facile, 20 % dur a fait mieux qu’un modèle au seuil) ; Seiler 2010 |
+| Les volumes | Plafond de la semaine : 3 h + 80 % du temps de course, entre 4 h et 15 h (sans course : 1,5 × le départ, de 4 h à 10 h) ; sortie longue : 80 % du temps de course au plus, entre 2 h et 6 h (sans course : 3 h). | (H) chiffre `BIKE_*` : aucune étude ; plus haut qu’à pied parce qu’une sortie vélo ne porte pas d’impact et qu’une cyclosportive dure plus longtemps qu’une course à pied du même effort |
+| La cible | **En watts** quand la FTP est connue (saisie dans Réglages, sinon estimée sur les sorties avec capteur de puissance) : endurance 56–75 %, seuil 91–105 %, PMA 106–120 % de la FTP, récup sous 55 % ; le cardio des zones de l’app comme à pied ; jamais d’allure. | Zones de Coggan (une convention de terrain, pas une étude) ; la FTP vaut l’état stable maximal de lactate chez des cyclistes entraînés (Borszcz 2019, 15 cyclistes) |
+| Une sortie qui n’est pas la séance | Lue à son cardio seul : ses tours et sa vitesse suivent la route (une descente est un tour rapide), et la vitesse critique est celle d’un coureur. | — |
+
+Ce qui n’a pas d’étude : les volumes `BIKE_*`, les 25 km/h, la montée au seuil, la récup de 2 min de la PMA
+(Stepto : 1 min 30). La règle des 10 % sur la plus longue sortie vient d’une étude sur des coureurs (Frandsen 2025)
+et reste appliquée au vélo par prudence ; le cardio vient des zones de course, alors qu’à vélo la FC max est en
+général un peu plus basse : la cible en watts passe d’abord.
+
 ### Les plans faits avant les profils
 
 Un plan créé avant le 22 novembre 2026 n’a ni intention ni niveau (`coaching_plans.intent`, `level` vides). **Il
@@ -1952,6 +1986,20 @@ DOI vérifiés sur Crossref)
   psychophysiological effects and the effects on performance, injuries and the long-term adaptive response.
   *Sports Medicine*, 48(7), 1575–1595. [10.1007/s40279-018-0916-2](https://doi.org/10.1007/s40279-018-0916-2).
   Revue narrative.
+
+**Le vélo** (ouvertes le 21 décembre 2026 sur PubMed, résumé lu)
+
+- Stepto N. K., Hawley J. A., Dennis S. C., Hopkins W. G. (1999). Effects of different interval-training programs
+  on cycling time-trial performance. *Medicine & Science in Sports & Exercise*, 31(5), 736–741.
+  [10.1097/00005768-199905000-00018](https://doi.org/10.1097/00005768-199905000-00018). 20 cyclistes d’endurance ;
+  8 × 4 min à 85 % de la puissance maximale : +2,8 % sur 40 km, le meilleur des cinq formats.
+- Neal C. M., Hunter A. M., Brennan L. et al. (2013). Six weeks of a polarized training-intensity distribution leads
+  to greater physiological and performance adaptations than a threshold model in trained cyclists. *Journal of
+  Applied Physiology*, 114(4), 461–471. [10.1152/japplphysiol.00652.2012](https://doi.org/10.1152/japplphysiol.00652.2012).
+  Essai croisé, 12 cyclistes entraînés.
+- Borszcz F. K., Tramontin A. F., Costa V. P. (2019). Is the Functional Threshold Power Interchangeable With the
+  Maximal Lactate Steady State in Trained Cyclists? *International Journal of Sports Physiology and Performance*,
+  14(8), 1029–1035. [10.1123/ijspp.2018-0572](https://doi.org/10.1123/ijspp.2018-0572). 15 cyclistes entraînés.
 
 **L’intensité et le ressenti**
 
