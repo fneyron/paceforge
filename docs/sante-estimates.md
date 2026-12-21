@@ -132,6 +132,9 @@ Détails et raisons du retrait de `cumulative-1` : [recovery-cumulative.md](reco
   jours, avec 180 jours de chauffe avant les 90 jours tracés. Démarrée à 0, la courbe
   « habituelle » lisait 24 % trop bas au 56e jour. Ce sont des constantes de lissage, pas des
   délais de récupération (Imbach 2022).
+- **Après l’effort** (21 décembre 2026). Le délai propre à l’athlète : une seule décroissance de la charge, ajustée
+  sur sa VFC de nuit et affichée seulement si elle prédit des nuits non vues (`services/fatigue_decay.py`,
+  [recuperation-apres-effort.md](recuperation-apres-effort.md)). Elle ne change ni l’indice ni le plan.
 - **Entraînement %.** Σ D des 7 jours ÷ Σ D moyenne par semaine des 11 semaines précédentes. Le
   ratio est découplé : la semaine en cours reste hors de sa référence (Lolli 2019 ; Impellizzeri
   2020). « Comme d'habitude » de la plus légère à la plus chargée des semaines actives parmi ces 11
@@ -388,10 +391,12 @@ donc pas la présentation actuelle. Scripts hors dépôt, mêmes générateurs a
 - Morton, Fitz-Clarke et Banister 1990 — [Modeling human performance in running](https://pubmed.ncbi.nlm.nih.gov/2246166/), J Appl Physiol.
 - Busso 2003 — [Variable dose-response relationship between exercise training and performance](https://doi.org/10.1249/01.MSS.0000074465.13621.37), MSSE.
 - Williams 2017 — [Better way to determine the acute:chronic workload ratio?](https://doi.org/10.1136/bjsports-2016-096589), BJSM.
+- Hellard 2006 — [Assessing the limitations of the Banister model in monitoring training](https://doi.org/10.1080/02640410500244697), J Sports Sci 24:509–520.
 - Imbach 2022 — [The use of fitness-fatigue models for sport performance modelling](https://doi.org/10.1186/s40798-022-00426-x), Sports Med Open.
 - Lolli 2019 — [Mathematical coupling causes spurious correlation within the ACWR](https://doi.org/10.1136/bjsports-2017-098110), BJSM.
 - Impellizzeri 2019 — [Internal and external training load: 15 years on](https://doi.org/10.1123/ijspp.2018-0935), IJSPP.
 - Impellizzeri 2020 — [Acute:chronic workload ratio: conceptual issues and fundamental pitfalls](https://doi.org/10.1123/ijspp.2019-0864), IJSPP 15:907–913.
+- Marchal 2025 — [Statistical flaws of the fitness-fatigue sports performance prediction model](https://doi.org/10.1038/s41598-025-88153-7), Sci Rep 15.
 - Petersen 2007 — [Muscle mechanical characteristics in fatigue and recovery from a marathon](https://doi.org/10.1007/s00421-007-0504-x), Eur J Appl Physiol.
 - Fazackerley 2019 — [The effect of an ultra-endurance running race on HRV](https://pubmed.ncbi.nlm.nih.gov/31321510/), Eur J Appl Physiol 119:2001–2009.
 - Hoffman 2017 — [Determinants of recovery from a 161-km ultramarathon](https://doi.org/10.1080/02640414.2016.1183808), J Sports Sci.
