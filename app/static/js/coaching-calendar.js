@@ -4,7 +4,10 @@
      both views are in the page. The links are the addresses without JavaScript.
    - The keyboard in the grid: one day in the tab order; the arrow keys move between the days (a row is a week in
      the month), Home / End go to the first and last day, Enter opens the day (the days are links).
-   - A day opened on a phone: its detail, under the calendar, comes into view.
+   - A day opened on a phone: its detail, under the calendar, comes into view; each session there is a short card
+     whose tap opens its whole detail over the page (owner, 21 Dec 2026: « Carte courte, détail au toucher »);
+     « Retour » or the phone's back closes it; it stays open through the swaps of its own actions; a notification's
+     « C'était comment ? » (#ressenti) opens the session to rate.
    - By hand: a session is held (a finger HOLD ms, a mouse MOUSE px) and dropped on another day — the move
      « Déplacer » posts, to the same address. The days that take it and those that would put two hard days side by
      side are the server's (data-to, data-warn, coaching_view.drops). A run outside the plan dropped on a session of
@@ -72,7 +75,71 @@
   document.addEventListener('htmx:beforeRequest', function (event) {
     opened = !!(event.target.closest && event.target.closest('a.pf-cal-day'));
   });
+  // ── a session on a phone: the short card opens its whole detail over the page ──
+  var PHONE = matchMedia('(max-width: 899px)'), sheet = null;
+  function articleOf(id) { return id && document.querySelector('.pf-cal-session[data-sid="' + id + '"]'); }
+  function show(art, push) {
+    if (!art) return;
+    var open = document.querySelector('.pf-cal-session.is-open');
+    if (open && open !== art) open.classList.remove('is-open');
+    art.classList.add('is-open');
+    var opener = art.querySelector('[data-sopen]');
+    if (opener) opener.setAttribute('aria-expanded', 'true');
+    document.documentElement.classList.add('pf-sheet-open');
+    sheet = art.dataset.sid;
+    if (push && history.pushState) history.pushState({ pfSheet: sheet }, '', location.href);
+  }
+  function hide() {
+    var art = articleOf(sheet);
+    sheet = null;
+    document.documentElement.classList.remove('pf-sheet-open');
+    if (!art) return;
+    art.classList.remove('is-open');
+    var opener = art.querySelector('[data-sopen]');
+    if (opener) { opener.setAttribute('aria-expanded', 'false'); opener.focus({ preventScroll: true }); }
+  }
+  document.addEventListener('click', function (event) {
+    var opener = event.target.closest && event.target.closest('[data-sopen]');
+    if (opener) {
+      var art = opener.closest('.pf-cal-session');
+      show(art, true);
+      var back = art.querySelector('[data-sclose]');
+      if (back) back.focus({ preventScroll: true });
+      art.querySelector('.pf-cal-sbody').scrollTop = 0;
+      return;
+    }
+    var close = event.target.closest && event.target.closest('[data-sclose]');
+    if (!close) return;
+    event.preventDefault();
+    if (history.state && history.state.pfSheet) history.back(); else hide();
+  });
+  window.addEventListener('popstate', function () { if (sheet && !(history.state && history.state.pfSheet)) hide(); });
+  document.addEventListener('keydown', function (event) {
+    if (event.key === 'Escape' && sheet) { if (history.state && history.state.pfSheet) history.back(); else hide(); }
+  });
+  (PHONE.addEventListener ? PHONE.addEventListener.bind(PHONE, 'change') : PHONE.addListener.bind(PHONE))(function () {
+    if (!PHONE.matches && sheet) hide();
+  });
+  function rateFromNotification() {
+    if (location.hash !== '#ressenti' || !PHONE.matches) return;
+    var target = document.getElementById('ressenti');
+    var art = target && target.closest('.pf-cal-session');
+    if (!art) return;
+    show(art, true);
+    target.scrollIntoView({ block: 'start' });
+  }
+  rateFromNotification();
+  window.addEventListener('hashchange', rateFromNotification);
+
   document.addEventListener('htmx:afterSettle', function () {
+    if (sheet) {  // the swap of an action inside the open session: it stays open, as it is now
+      var art = articleOf(sheet);
+      if (art && PHONE.matches) { var id = sheet; show(art, false); sheet = id; }
+      else {
+        sheet = null; document.documentElement.classList.remove('pf-sheet-open');
+        if (history.state && history.state.pfSheet && history.replaceState) history.replaceState(null, '', location.href);
+      }
+    }
     mark();
     var moving = document.getElementById('coach-moving');
     if (moving && !moving.dataset.seen) {
