@@ -670,6 +670,7 @@ async def _events(db: AsyncSession, user: User, today: date) -> dict:
 class PushIn(BaseModel):
     token: str
     platform: str
+    morning: bool = False  # the app takes « Séance du jour » by push (services/push_matin); an older build: False
 
 
 @router.post("/coaching/push", include_in_schema=False)
@@ -681,7 +682,7 @@ async def coaching_push(body: PushIn, user: User = Depends(coaching_user), db: A
 
     if not push_ressenti.valid(body.token) or body.platform not in push_ressenti.PLATFORMS:
         raise HTTPException(422)
-    await push_ressenti.register(db, user.id, body.token, body.platform)
+    await push_ressenti.register(db, user.id, body.token, body.platform, morning=body.morning)
     await db.commit()
     return {"ok": True}
 
