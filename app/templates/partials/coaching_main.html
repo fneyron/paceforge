@@ -38,7 +38,7 @@
 {%- endmacro %}
 {#- one session (or a run outside the plan) inside a day: its word, its duration, its graph, its state in words -#}
 {% macro item(it, full=false) -%}
-<span class="pf-cal-item is-{{ it.cls }} is-{{ it.status }}{{ ' is-' ~ it.outcome if it.outcome }}{{ ' is-run' if it.type == 'run' }}"{% if it.ratio %} style="--r: {{ it.ratio }}"{% endif %}{% if it.hand %} data-move="{{ base }}/sessions/{{ it.id }}/move" data-to="{{ it.hand.to }}" data-warn="{{ it.hand.warn }}" data-what="{{ it.hand.what }}"{% elif it.drag %} data-run="{{ it.drag }}"{% endif %}>
+<span class="pf-cal-item is-{{ it.cls }} is-{{ it.status }}{{ ' is-' ~ it.outcome if it.outcome }}{{ ' is-run' if it.type == 'run' }}"{% if it.ratio %} style="--r: {{ it.ratio }}"{% endif %} data-open="{{ 'x' if it.type == 'run' else 's' }}{{ it.id }}"{% if it.hand %} data-move="{{ base }}/sessions/{{ it.id }}/move" data-to="{{ it.hand.to }}" data-warn="{{ it.hand.warn }}" data-what="{{ it.hand.what }}"{% elif it.drag %} data-run="{{ it.drag }}"{% endif %}>
     <span class="pf-cal-line"><b class="pf-cal-word">{% if it.race %}{{ icon("flag", "w-3.5 h-3.5", "2.2") }}{% elif it.outcome == "remplacee" %}{{ icon("repeat", "w-3.5 h-3.5", "2.2") }}{% endif %}{{ (it.name or it.word) if full else it.word }}</b>{% if it.dur %}<span class="pf-cal-dur">{{ it.dur }}</span>{% endif %}</span>
     {{ graph(it.graph, it.status == "done") }}
     {% if it.ratio %}<span class="pf-cal-ratio" aria-hidden="true"><i></i></span>{% endif %}

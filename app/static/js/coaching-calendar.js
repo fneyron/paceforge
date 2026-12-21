@@ -71,9 +71,20 @@
   });
 
   // ── after a swap: the view's switch, the move's instruction, the day's detail on a phone ──
-  var opened = false;
+  var opened = false, wanted = null;
+  // the session touched in the calendar (owner, 21 Dec 2026: « Et quand on clique sur une séance dans le
+  // calendrier ?! »): on a phone its detail opens over the page, as a tap on its card does; a day touched beside its
+  // sessions, or holding several, shows the day's cards
+  document.addEventListener('click', function (event) {
+    var cell = event.target.closest && event.target.closest('a.pf-cal-day');
+    if (!cell) return;
+    var item = event.target.closest('[data-open]');
+    var all = cell.querySelectorAll('[data-open]');
+    wanted = item ? item.dataset.open : all.length === 1 ? all[0].dataset.open : null;
+  }, true);
   document.addEventListener('htmx:beforeRequest', function (event) {
     opened = !!(event.target.closest && event.target.closest('a.pf-cal-day'));
+    if (!opened) wanted = null;
   });
   // ── a session on a phone: the short card opens its whole detail over the page ──
   var PHONE = matchMedia('(max-width: 899px)'), sheet = null;
@@ -148,6 +159,9 @@
       if (!document.activeElement || document.activeElement === document.body) moving.focus({ preventScroll: true });
       return;
     }
+    var pick = opened && PHONE.matches && wanted ? articleOf(wanted) : null;
+    wanted = null;
+    if (pick) { opened = false; show(pick, true); var back = pick.querySelector('[data-sclose]'); if (back) back.focus({ preventScroll: true }); return; }
     if (opened && innerWidth < 900) {
       var detail = document.getElementById('jour');
       if (detail) detail.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
