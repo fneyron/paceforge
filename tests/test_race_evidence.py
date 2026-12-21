@@ -19,6 +19,7 @@ from app.models.activity import Activity
 from app.models.user import User
 from app.schemas.simulator import AthleteGradientProfile, GpxPoint
 from app.services import race_calibration as rc
+from app.services import race_plan
 from app.services import race_simulator as rs
 from tests.test_race_plan_services import CPS, _course
 from tests.plan_page import page_plan
@@ -884,7 +885,7 @@ async def test_no_phantom_objective_once_the_date_and_its_weather_are_saved(as_u
             "weather_json": json.dumps(weather), **later})
         return rid
 
-    sim._LEGACY.clear()
+    race_plan._LEGACY.clear()
     for label, first, later in (
         ("this page: nothing saved", {"target_v": "2"}, {"target_v": "2"}),
         ("an older tab: its estimate saved", {"target_time_s": shown}, {"target_time_s": shown}),
@@ -1007,12 +1008,11 @@ def test_the_pacing_guide_runs_the_plans_own_legs_on_a_hot_day():
 async def test_mes_courses_reads_the_objective_by_the_same_rule(as_user: AsyncClient, db_session, test_user):
     """« Mes courses » shows an objective only when it is his: an older page's estimate (unmarked, within 2 % of
     the moving time at his level from the route's start) is none there either."""
-    from app.routers import simulator as sim
 
     profile = await rs.build_athlete_gradient_profile(db_session, test_user.id)
     shown = int((rs.predict_course(_course(), profile, start_hour=6).predicted_total_time_s + 30) // 60 * 60)
     soon = (date.today() + timedelta(days=30)).isoformat()
-    sim._LEGACY.clear()
+    race_plan._LEGACY.clear()
     ids = {}
     for name, target in (("Estimée", shown), ("Visée", 5 * 3600)):
         response = await as_user.post("/api/simulator/routes", data={
