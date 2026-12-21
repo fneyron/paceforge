@@ -67,7 +67,6 @@ app/services/checkpoints.py: error: Unsupported operand types for <= ("str" and 
 app/services/coros.py: error: "Result[*tuple[Any, ...]]" has no attribute "rowcount"  [attr-defined]
 app/services/coros.py: error: "Result[*tuple[Any, ...]]" has no attribute "rowcount"  [attr-defined]
 app/services/coros.py: error: "Result[*tuple[Any, ...]]" has no attribute "rowcount"  [attr-defined]
-app/services/coros.py: error: Incompatible return value type (got "tuple[dict[Any, Any], list[tuple[int | None, Any | int, bool, bool]]]", expected "tuple[dict[Any, Any], list[tuple[int, int]]]")  [return-value]
 app/services/coros.py: error: Item "None" of "datetime | None" has no attribute "date"  [union-attr]
 app/services/coros.py: error: Item "None" of "datetime | None" has no attribute "isoformat"  [union-attr]
 app/services/coros.py: error: Need type annotation for "records" (hint: "records: dict[<type>, <type>] = ...")  [var-annotated]
