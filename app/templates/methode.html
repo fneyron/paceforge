@@ -10,6 +10,7 @@
 {% set plan = plan_for_all is defined and plan_for_all %}
 {% set garmin = garmin_offered is defined and garmin_offered() %}
 {% set oura = named_publicly is defined and named_publicly('oura') %}{% set whoop = named_publicly is defined and named_publicly('whoop') %}
+{% set withings = named_publicly is defined and named_publicly('withings') %}
 
 {% block meta_title %}Les données et la méthode · PaceForge{% endblock meta_title %}
 {% block title %}{{ self.meta_title() }}{% endblock title %}
@@ -101,7 +102,7 @@
                 </div>
                 <div class="rounded-2xl bg-white p-5">
                     <h3 class="font-semibold text-gray-900">La chaleur</h3>
-                    <p class="mt-1.5 text-sm text-gray-500 leading-relaxed">Prévision météo à chaque point, à ton heure de passage. Au-delà de 15 jours, les normales de saison.</p>
+                    <p class="mt-1.5 text-sm text-gray-500 leading-relaxed">Prévision météo à chaque point, à ton heure de passage. Au-delà de 15 jours, les normales climatiques (1991-2020) des jours autour de ta date.</p>
                 </div>
                 <div class="rounded-2xl bg-white p-5">
                     <h3 class="font-semibold text-gray-900">Tes arrêts {{ tag() }}</h3>
@@ -164,7 +165,7 @@
     <section class="py-12 sm:py-14" aria-labelledby="tes-donnees">
         <div class="max-w-3xl mx-auto px-5 sm:px-6">
             <h2 id="tes-donnees" class="text-xl sm:text-2xl font-bold tracking-tight text-gray-900">Tes données</h2>
-            <p class="mt-4 text-sm sm:text-base text-gray-600 leading-relaxed">Ce que ta montre COROS{% if garmin %} ou Garmin{% endif %}{% if oura %}, ta bague Oura{% endif %}{% if whoop %}, ton bracelet WHOOP{% endif %}, Strava ou ton téléphone (Apple Santé, Health Connect) envoient, avec ton accord. Chaque mesure sert à une chose précise.</p>
+            <p class="mt-4 text-sm sm:text-base text-gray-600 leading-relaxed">Ce que ta montre COROS{% if garmin %} ou Garmin{% endif %}{% if oura %}, ta bague Oura{% endif %}{% if whoop %}, ton bracelet WHOOP{% endif %}{% if withings %}, ta balance ou ton capteur de sommeil Withings{% endif %}, Strava ou ton téléphone (Apple Santé, Health Connect) envoient, avec ton accord. Chaque mesure sert à une chose précise.</p>
             <dl class="pf-luses mt-6">
                 <div><dt>Tes sorties : distance, temps, dénivelé, fréquence cardiaque, tours</dt><dd>Ta charge d'entraînement&nbsp;: les minutes de chaque séance, pondérées par ta fréquence cardiaque.{% if plan and ath.pace_weeks %} Tes allures cibles&nbsp;: ta vitesse critique, tirée de tes meilleurs efforts de 400&nbsp;m à 5&nbsp;km des {{ ath.pace_weeks }} dernières semaines, avec au moins {{ ath.pace_runs }} sorties. Ton plan d'entraînement suit ce que tu fais vraiment.{% endif %}</dd></div>
                 <div><dt>Tes nuits : sommeil et phases, VFC et FC de nuit</dt><dd>Ta récupération{% if ath.usual_nights %}&nbsp;: la semaine passée, comparée à tes propres valeurs habituelles, lues sur {{ ath.usual_nights }} nuits (complètes dès {{ ath.usual_full }} nuits mesurées){% endif %}. Ton sommeil, comparé à un repère de 8&nbsp;h. Tes nuits n'entrent pas dans le calcul du temps de course.</dd></div>
@@ -216,11 +217,11 @@
             <div>
                 <details class="group border-t border-line">
                     <summary class="list-none cursor-pointer select-none flex items-center justify-between gap-3 py-4 font-semibold text-gray-900">Il me faut Strava ?<span class="text-gray-400 group-open:rotate-45 transition-transform text-lg leading-none">+</span></summary>
-                    <p class="pb-4 text-[15px] text-gray-500 leading-relaxed">Non. Ta montre COROS{% if garmin_offered is defined and garmin_offered() %} ou Garmin{% endif %} suffit&nbsp;: le plan se cale sur tes longues sorties, d'où qu'elles viennent. Strava ajoute tes courses marquées «&nbsp;Course&nbsp;», qui comptent davantage. Sans aucune activité, tu as une estimation générique. La connexion Strava passe par ta propre app Strava, créée en quelques minutes avec notre guide.</p>
+                    <p class="pb-4 text-[15px] text-gray-500 leading-relaxed">Non. Ta montre COROS{% if garmin_offered is defined and garmin_offered() %} ou Garmin{% endif %} suffit&nbsp;: le plan se cale sur tes longues sorties, d'où qu'elles viennent. Strava ajoute tes courses marquées «&nbsp;Course&nbsp;», qui comptent davantage. Sans aucune activité, tu as une estimation générique. La connexion Strava se fait en un clic, depuis Réglages.</p>
                 </details>
                 <details class="group border-t border-line">
                     <summary class="list-none cursor-pointer select-none flex items-center justify-between gap-3 py-4 font-semibold text-gray-900">Et ma montre ?<span class="text-gray-400 group-open:rotate-45 transition-transform text-lg leading-none">+</span></summary>
-                    <p class="pb-4 text-[15px] text-gray-500 leading-relaxed">{% if garmin_offered is defined and garmin_offered() %}COROS et Garmin envoient{% else %}COROS envoie{% endif %} tes nuits et tes sorties plusieurs fois par jour. Tu vois chaque matin ta récupération, ton sommeil et ton entraînement. {% if oura or whoop %} {% if oura and whoop %}Une bague Oura ou un bracelet WHOOP envoie{% elif oura %}Une bague Oura envoie{% else %}Un bracelet WHOOP envoie{% endif %} tes nuits seulement&nbsp;: sommeil, VFC, respiration.{% endif %} Tes nuits n'entrent pas dans le calcul du temps de course.</p>
+                    <p class="pb-4 text-[15px] text-gray-500 leading-relaxed">{% if garmin_offered is defined and garmin_offered() %}COROS et Garmin envoient{% else %}COROS envoie{% endif %} tes nuits et tes sorties plusieurs fois par jour. Tu vois chaque matin ta récupération, ton sommeil et ton entraînement. {% if oura or whoop %} {% if oura and whoop %}Une bague Oura ou un bracelet WHOOP envoie{% elif oura %}Une bague Oura envoie{% else %}Un bracelet WHOOP envoie{% endif %} tes nuits seulement&nbsp;: sommeil, VFC, respiration.{% endif %}{% if withings %} Withings envoie tes pesées et, avec son capteur de sommeil, tes nuits.{% endif %} Tes nuits n'entrent pas dans le calcul du temps de course.</p>
                 </details>
                 <details class="group border-t border-line">
                     <summary class="list-none cursor-pointer select-none flex items-center justify-between gap-3 py-4 font-semibold text-gray-900">Et mes données ?<span class="text-gray-400 group-open:rotate-45 transition-transform text-lg leading-none">+</span></summary>

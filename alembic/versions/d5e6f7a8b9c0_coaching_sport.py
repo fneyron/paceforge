@@ -5,7 +5,7 @@ a cycling plan (its sessions are rides, its race a cycling one); None, every pla
 to a running plan (or a run to a cycling one) says its sport in its structure: no column for the sessions.
 
 Revision ID: d5e6f7a8b9c0
-Revises: b3c4d5e6f7a8
+Revises: e8f9a0b1c2d4
 """
 from typing import Union
 
@@ -13,7 +13,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = 'd5e6f7a8b9c0'
-down_revision: Union[str, None] = 'b3c4d5e6f7a8'
+down_revision: Union[str, None] = 'e8f9a0b1c2d4'
 branch_labels = None
 depends_on = None
 

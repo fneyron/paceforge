@@ -1,0 +1,188 @@
+{#- Réglages › Entraînement and Partage: the plan's settings, in the one settings page (owner, 21 Dec. 2026: « entre
+    réglages et les options coaching tout est séparé ce n'est pas clair, pas mieux un seul menu settings bien
+    fait ? »). They were Coaching's « Options du plan » sheet; Coaching keeps only the plan itself, and « Mes tests ».
+    Same rows as the rest of Réglages: a switch, or a row that unfolds in place (<details>); a page of its own is a
+    button inside. Every form posts and comes back here on its row (?outil=…#row: routers.settings.TOOL_ROWS).
+    Expects `tools` (routers.coaching._tools) when the athlete has a plan, `coaching_on` when Coaching exists for the
+    account, `plan_ai` (the IA switch), `share_code` (the code just made, once) and `open_row` (the row to open). -#}
+{% from "partials/_settings_ui.html" import ic, chev %}
+{% set open_row = open_row if open_row is defined else None %}
+{% macro opened(row) %}{% if open_row == row %} open{% endif %}{% endmacro %}
+{% if tools or plan_ai %}
+<section class="pf-set-group" id="entrainement" aria-labelledby="set-entrainement">
+    <h2 class="pf-set-gh" id="set-entrainement">Entraînement</h2>
+    {% if plan_ai_ok is defined and plan_ai_ok %}<p class="pf-note pf-set-flash" role="status">{{ plan_ai_ok }}</p>{% endif %}
+    <div class="pf-set-card">
+        {#- « Adapter à ma forme »: an explicit, separate choice (health data), off by default; offered only with the
+            health consent and an index in Santé. Today's session may change at once. -#}
+        {% if tools and tools.form %}
+        <form method="post" action="/coaching/form" class="pf-srow-form" id="coach-form">
+            <button type="submit" name="value" value="{{ 'off' if tools.form.on else 'on' }}" id="coach-form-switch" class="pf-srow pf-srow-btn" role="switch" aria-checked="{{ 'true' if tools.form.on else 'false' }}">{{ ic('heart') }}<span class="pf-srow-label">Adapter à ma forme<small>Allège la séance quand ta récupération est basse.</small></span><span class="pf-switch" aria-hidden="true"></span></button>
+        </form>
+        {% endif %}
+        {#- the plan adjusted by an AI (services/plan_ai): the athlete's explicit consent, off by default. Off, the
+            consent's words stay at the switch (what is sent, to whom, outside the EU), with the detail's link. -#}
+        {% if plan_ai %}
+        <form method="post" action="/settings/plan-ai" class="pf-srow-form" id="plan-ia">
+            <input type="hidden" name="value" value="{{ 'off' if plan_ai.on else 'on' }}">
+            <button type="submit" class="pf-srow pf-srow-btn" role="switch" aria-checked="{{ 'true' if plan_ai.on else 'false' }}"{% if not plan_ai.on %} aria-describedby="plan-ia-text"{% endif %}>{{ ic('sparkles') }}<span class="pf-srow-label">{{ plan_ai.title }}</span><span class="pf-switch" aria-hidden="true"></span></button>
+        </form>
+        {% if not plan_ai.on %}<p class="pf-srow-note"><span id="plan-ia-text">{{ plan_ai.text }}</span> <a class="pf-link pf-srow-more" href="/privacy#ia">Ce qui est envoyé, en détail</a></p>{% endif %}
+        {% endif %}
+        {% if tools %}
+        {#- the start screen's answers (goal, days, volume, peak weeks): a page of its own, the plan written again -#}
+        <details class="pf-srow-d" id="plan-jours">
+            <summary class="pf-srow">{{ ic('days') }}<span class="pf-srow-label">Objectif et jours de course</span>{{ chev() }}</summary>
+            <div class="pf-srow-body">
+                <p class="pf-srow-msg">Tes séances faites restent.</p>
+                <div class="pf-srow-actions"><a class="pf-btn pf-btn-secondary pf-btn-sm" id="coach-redo" href="/coaching?refaire=1">Modifier</a></div>
+            </div>
+        </details>
+        {#- « Ma séance fixe »: only while one is set (the plan guesses it from a habit) -#}
+        {% set fixed = tools.fixed %}
+        {% if fixed and fixed.set %}
+        <details class="pf-srow-d" id="seance-fixe"{{ opened('fixed') }}>
+            <summary class="pf-srow">{{ ic('repeat') }}<span class="pf-srow-label">Séance fixe<small>{{ fixed.said }}</small></span>{{ chev() }}</summary>
+            <div class="pf-srow-body pf-coach-fixed" data-fixed>
+                {% if fixed_error is defined and fixed_error %}<p class="pf-coach-error" role="alert">{{ fixed_error }}</p>{% endif %}
+                {% if fixed.warning %}<p class="pf-srow-msg">{{ fixed.warning }}</p>{% endif %}
+                <form method="post" action="/coaching/fixe" class="pf-coach-fixed-form">
+                    {% include "partials/coaching_fixed_fields.html" %}
+                    <div class="pf-srow-actions"><button type="submit" id="coach-fixed-save" class="pf-btn pf-btn-primary pf-btn-sm">Enregistrer</button></div>
+                </form>
+                <form method="post" action="/coaching/fixe/retirer">
+                    <button type="submit" id="coach-fixed-remove" class="pf-coach-textbtn text-danger">Retirer</button>
+                </form>
+            </div>
+        </details>
+        {% endif %}
+        {#- « Éviter mes rendez-vous »: direct connections only (owner, 24 Nov 2026: « on ne va pas rentrer d'URL à la
+            main »). Google Agenda and Outlook by OAuth (in the app, the system's sign-in sheet: coaching-agenda.js;
+            an older app hides them); the iPhone's calendar read on the phone (.pf-native-calendar). The addresses
+            pasted before stay listed, masked, and keep being read. -#}
+        {% set a = tools.agenda %}
+        {% set phone_state = "refused" if a.phone.refused else "stale" if a.phone.stale else "fresh" if a.phone.id else "none" %}
+        <details class="pf-srow-d" id="agenda"{{ opened('agenda') }}>
+            <summary class="pf-srow">{{ ic('clock') }}<span class="pf-srow-label">Éviter mes rendez-vous</span>{% if a.calendars %}<span class="pf-srow-val">{{ a.calendars|length }} agenda{{ 's' if a.calendars|length > 1 }}</span>{% endif %}{{ chev() }}</summary>
+            <div class="pf-srow-body pf-coach-agenda" data-phone-calendar-state="{{ phone_state }}">
+                {% if agenda_error is defined and agenda_error %}<p class="pf-coach-error" role="alert">{{ agenda_error }}</p>{% endif %}
+                {% if agenda_note is defined and agenda_note %}<p class="pf-srow-msg" role="status">{{ agenda_note }}</p>{% endif %}
+                <p class="pf-srow-msg">Le plan place tes séances hors de ton agenda.</p>
+                {% if a.connect or not a.phone.id %}
+                <div class="pf-coach-connect" data-agenda-connect-row>
+                    {% for p in a.connect %}<a class="pf-btn pf-btn-secondary pf-btn-sm" id="coach-cal-connect-{{ p.key }}" href="/coaching/agenda/{{ p.key }}/connect" data-agenda-connect="{{ p.key }}">Connecter {{ p.name }}</a>{% endfor %}
+                    {% if not a.phone.id %}<button type="button" class="pf-btn pf-btn-secondary pf-btn-sm pf-phone-calendar" id="coach-cal-connect-iphone" data-phone-calendar="connect">Calendrier de l’iPhone</button>{% endif %}
+                </div>
+                {% endif %}
+                <p class="pf-srow-msg pf-coach-connect-note{% if not a.accounts %} is-phone-only{% endif %}">PaceForge lit seulement quand tu es occupé. Jamais les titres.</p>
+                {% if not a.phone.id %}<p class="pf-srow-msg pf-coach-icloud-note"><span class="pf-icloud-web">iCloud se relie depuis l’app iPhone.</span><span class="pf-icloud-old">iCloud se relie depuis la dernière version de l’app iPhone.</span></p>{% endif %}
+                {% for c in a.calendars %}
+                <form class="pf-coach-calrow" method="post" action="/coaching/agenda/{{ c.id }}/remove" onsubmit="event.preventDefault(); var f = this; var msg = 'Retirer {{ 'cette connexion' if c.account else 'cette adresse' }} ? Tes séances n’en tiendront plus compte.'; if (window.pfConfirm) { pfConfirm(msg, function () { f.submit(); }, 'Retirer'); } else if (confirm(msg)) { f.submit(); }">
+                    <span><b>{{ c.masked }}</b><small{% if not c.ok %} class="text-danger"{% endif %}>{{ c.word }}</small>{% if c.reconnect %}<a class="pf-coach-textbtn" id="coach-cal-reconnect-{{ c.id }}" href="/coaching/agenda/{{ c.reconnect }}/connect" data-agenda-connect="{{ c.reconnect }}">Reconnecter</a>{% endif %}{% if c.settings %}<button type="button" class="pf-coach-textbtn pf-phone-calendar" id="coach-cal-settings-{{ c.id }}" data-phone-calendar="settings">Ouvrir les réglages</button>{% endif %}</span>
+                    <button type="submit" id="coach-cal-remove-{{ c.id }}" class="pf-coach-textbtn text-danger">Retirer</button>
+                </form>
+                {% endfor %}
+                {% if a.calendars %}
+                <form method="post" action="/coaching/agenda/refresh">
+                    <button type="submit" id="coach-cal-refresh" class="pf-coach-textbtn">Actualiser</button>
+                </form>
+                {% endif %}
+                <form class="pf-coach-moments" method="post" action="/coaching/agenda/moments">
+                    <p class="pf-coach-q" id="coach-moments-h">Quand peux-tu courir&nbsp;?</p>
+                    <div class="pf-coach-chips is-three" role="group" aria-labelledby="coach-moments-h">
+                        {% for key, word, on in a.moments %}<label class="pf-coach-chip"><input type="checkbox" name="moments" value="{{ key }}"{% if on %} checked{% endif %} onchange="this.form.submit()"><span>{{ word }}</span></label>{% endfor %}
+                    </div>
+                    <noscript><button type="submit" class="pf-btn pf-btn-secondary pf-btn-sm">Enregistrer</button></noscript>
+                </form>
+            </div>
+        </details>
+        {#- the plan's sessions in another calendar app: one tap each, no address to type (owner, 24 Nov 2026). Apple's
+            Calendar takes the webcal:// link (hidden in an app older than its native Coaching tab); Google Agenda and
+            Outlook their own « add by URL » page, opened outside the app. « Copier l’adresse » for any other app. -#}
+        <details class="pf-srow-d" id="calendrier"{{ opened('feed') }}>
+            <summary class="pf-srow">{{ ic('calendar-out') }}<span class="pf-srow-label">Séances dans mon calendrier</span>{{ chev() }}</summary>
+            <div class="pf-srow-body">
+                {% if tools.feed %}
+                <div class="pf-coach-subscribe">
+                    <a class="pf-btn pf-btn-primary pf-btn-sm pf-webcal" id="coach-feed-apple" href="{{ tools.feed.webcal }}">Calendrier Apple</a>
+                    <a class="pf-btn pf-btn-secondary pf-btn-sm" id="coach-feed-google" href="{{ tools.feed.google }}" rel="noopener noreferrer" data-feed-provider>Google Agenda</a>
+                    <a class="pf-btn pf-btn-secondary pf-btn-sm" id="coach-feed-outlook" href="{{ tools.feed.outlook }}" rel="noopener noreferrer" data-feed-provider>Outlook</a>
+                </div>
+                <button type="button" id="coach-feed-copy" class="pf-coach-textbtn" data-copy-value="{{ tools.feed.https }}">Copier l’adresse</button>
+                {% endif %}
+                <form method="post" action="/coaching/feed/regenerate" onsubmit="event.preventDefault(); var f = this; var msg = 'Régénérer le lien ? L’ancien ne fonctionnera plus.'; if (window.pfConfirm) { pfConfirm(msg, function () { f.submit(); }, 'Régénérer'); } else if (confirm(msg)) { f.submit(); }">
+                    <button type="submit" id="coach-feed-new" class="pf-coach-textbtn">Régénérer le lien</button>
+                </form>
+            </div>
+        </details>
+        {#- « Comment ça marche »: this plan first (its phases with their dates, its volume and its cap), then the rules -#}
+        <details class="pf-srow-d pf-method" id="methode"{{ opened('how') }}>
+            <summary class="pf-srow">{{ ic('info') }}<span class="pf-srow-label">Comment ton plan est écrit</span>{{ chev() }}</summary>
+            <div class="pf-srow-body"><ul>{% for line in tools.method %}<li>{{ line }}</li>{% endfor %}</ul></div>
+        </details>
+        {% endif %}
+    </div>
+</section>
+{% endif %}
+
+{#- Partage: who sees the athlete's plan (a code per person, their rights, their health data), and the plans the
+    athlete follows (a code typed here; each followed plan is then one touch away at the top of Coaching) -#}
+{% if coaching_on %}
+<section class="pf-set-group" id="partage-plans" aria-labelledby="set-partage">
+    <h2 class="pf-set-gh" id="set-partage">Partage</h2>
+    <div class="pf-set-card">
+        {% if tools %}
+        <details class="pf-srow-d" id="partage"{{ opened('share') }}>
+            <summary class="pf-srow">{{ ic('share') }}<span class="pf-srow-label">Partager mon plan</span>{% if tools.coaches %}<span class="pf-srow-val">{{ tools.coaches|length }} personne{{ 's' if tools.coaches|length > 1 }}</span>{% endif %}{{ chev() }}</summary>
+            <div class="pf-srow-body">
+                <p class="pf-srow-msg">La personne à qui tu donnes le code voit ton plan. Tu choisis si elle peut aussi le modifier, ou seulement le voir. Tes données de santé&nbsp;: seulement si tu le décides, pour chaque personne.</p>
+                {% if share_error is defined and share_error %}<p class="pf-coach-error" role="alert">{{ share_error }}</p>{% endif %}
+                {% for c in tools.coaches %}
+                {% set who = c.first or "cette personne" %}
+                <div class="pf-coach-follower">
+                    <form class="pf-coach-coachrow" method="post" action="/coaching/coaches/{{ c.id }}/revoke" onsubmit="event.preventDefault(); var f = this; var msg = 'Retirer l’accès de {{ c.name|e }} ?'; if (window.pfConfirm) { pfConfirm(msg, function () { f.submit(); }, 'Retirer'); } else if (confirm(msg)) { f.submit(); }">
+                        <span><b>{{ c.name }}</b> suit ton plan</span>
+                        <button type="submit" id="coach-revoke-{{ c.id }}" class="pf-coach-textbtn text-danger">Retirer l’accès</button>
+                    </form>
+                    <form class="pf-coach-healthopt" method="post" action="/coaching/coaches/{{ c.id }}/droits">
+                        <button type="submit" name="value" value="{{ 'off' if c.edit else 'on' }}" id="coach-edit-{{ c.id }}" class="pf-coach-switch" role="switch" aria-checked="{{ 'true' if c.edit else 'false' }}" aria-describedby="coach-edit-said-{{ c.id }}">
+                            <span><b>{{ (c.first or "Cette personne") }} peut modifier mon plan</b><small id="coach-edit-said-{{ c.id }}">Ajouter, modifier, déplacer ou supprimer des séances, et changer ton objectif, tes jours et ton volume. Éteint&nbsp;: {{ who }} voit seulement.</small></span>
+                            <span class="pf-coach-switch-track" aria-hidden="true"><i></i></span>
+                        </button>
+                    </form>
+                    {% if tools.health_consent %}
+                    <form class="pf-coach-healthopt" method="post" action="/coaching/coaches/{{ c.id }}/sante">
+                        <button type="submit" name="value" value="{{ 'off' if c.health else 'on' }}" id="coach-health-{{ c.id }}" class="pf-coach-switch" role="switch" aria-checked="{{ 'true' if c.health else 'false' }}" aria-describedby="coach-health-said-{{ c.id }}">
+                            <span><b>Montrer aussi mon cardio et ma récupération à {{ who }}</b><small id="coach-health-said-{{ c.id }}">{{ (c.first or "Cette personne") }} verra aussi ton cardio, ta récupération, ta page Santé et la raison des ajustements. Tu peux l’arrêter à tout moment.</small></span>
+                            <span class="pf-coach-switch-track" aria-hidden="true"><i></i></span>
+                        </button>
+                    </form>
+                    {% elif loop.first %}
+                    <p class="pf-srow-msg pf-coach-healthnote">Pour montrer ton cardio et ta récupération, donne d’abord ton accord sur tes <a class="pf-link" href="#sante-donnees">données de santé</a>.</p>
+                    {% endif %}
+                </div>
+                {% endfor %}
+                {% if share_code is defined and share_code %}
+                <p class="pf-coach-code" aria-label="Ton code">{{ share_code.code }}</p>
+                <p class="pf-srow-msg">Valable 7 jours, une seule fois. {{ "La personne pourra modifier ton plan." if share_code.edit else "La personne pourra seulement voir ton plan." }}</p>
+                {% endif %}
+                <form class="pf-coach-sharebtns pf-srow-actions" method="post" action="/coaching/share">
+                    <button type="submit" name="droits" value="modifier" id="coach-share-new" class="pf-btn pf-btn-secondary pf-btn-sm">Code pour modifier</button>
+                    <button type="submit" name="droits" value="voir" id="coach-share-view" class="pf-btn pf-btn-secondary pf-btn-sm">Code pour voir</button>
+                </form>
+            </div>
+        </details>
+        {% endif %}
+        <details class="pf-srow-d" id="suivre"{{ opened('follow') }}>
+            <summary class="pf-srow">{{ ic('eye') }}<span class="pf-srow-label">Suivre un plan</span>{{ chev() }}</summary>
+            <div class="pf-srow-body">
+                <form method="post" action="/coaching/athletes/join" class="pf-srow-actions">
+                    <label for="coach-code" class="sr-only">Le code de la personne</label>
+                    <input id="coach-code" name="code" class="pf-input pf-set-confirm" placeholder="Son code" maxlength="12" autocomplete="off" autocapitalize="characters" spellcheck="false" required>
+                    <button type="submit" class="pf-btn pf-btn-primary pf-btn-sm">Suivre</button>
+                </form>
+            </div>
+        </details>
+    </div>
+</section>
+{% endif %}

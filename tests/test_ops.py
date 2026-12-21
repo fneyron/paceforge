@@ -255,6 +255,12 @@ def test_the_production_compose_wires_every_setting_with_one_beat_and_bounded_se
         assert service["mem_limit"], name
     assert services["celery-worker"]["stop_grace_period"] == "12m" and services["app"]["stop_grace_period"] == "30s"
     assert "pgbackups" in compose["volumes"] and services["db-backup"]["volumes"] == ["pgbackups:/backups"]
+    # the managed PostgreSQL: every service that connects to it is on Coolify's network, and one host serves both
+    assert compose["networks"] == {"coolify": {"external": True}}
+    for name in ("app", "celery-worker", "celery-worker-default", "db-backup"):
+        assert services[name]["networks"] == ["coolify"], name
+    assert "@${POSTGRES_HOST:-db}:5432/" in env["DATABASE_URL"]
+    assert services["db-backup"]["environment"]["PGHOST"] == "${POSTGRES_HOST:-db}"
     for weak in ("POSTGRES_PASSWORD:-", "STRAVA_WEBHOOK_VERIFY_TOKEN:-"):
         assert weak not in (ROOT / "docker-compose.prod.yml").read_text(), weak
     # the plan's AI: dark by default, no key and no model id written anywhere (both from the deployment only)
@@ -267,7 +273,7 @@ def test_env_example_documents_every_setting_and_nothing_stale():
     keys = {line.split("=", 1)[0] for line in lines if re.match(r"[A-Z][A-Z0-9_]*=", line)}
     fields = _settings_fields()
     assert fields <= keys, fields - keys
-    compose_only = {"POSTGRES_PASSWORD", "BACKUP_S3_URL", "AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY",
+    compose_only = {"POSTGRES_PASSWORD", "POSTGRES_HOST", "BACKUP_S3_URL", "AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY",
                     "AWS_ENDPOINT_URL", "AWS_DEFAULT_REGION"}
     assert keys - fields <= compose_only, keys - fields - compose_only
     assert not keys & DELETED_SETTINGS

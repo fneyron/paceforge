@@ -96,16 +96,18 @@ async def test_the_options_and_the_method_name_it_only_while_it_exists(client, d
     from app.config import settings
 
     await _plan(client, db_session, athlete)
-    page = (await _as(client, athlete).get("/coaching?outil=options")).text
-    line = re.search(r'<a class="pf-coach-opt is-one" id="coach-opt-ai" href="/settings#plan-ia">.*?</a>', page,
-                     re.S).group(0)
-    assert "<b>Ajustement par une IA</b>" in line and ">Désactivé<" in line and line.count("<small") == 1, "one line"
-    assert plan_ai.METHOD_LINE in page
+    # Réglages › Entraînement: its switch among the plan's rows (once Coaching's options), and its line in the method
+    page = (await _as(client, athlete).get("/settings")).text
+    group = page.split('id="entrainement"')[1].split('id="partage-plans"')[0]
+    switch = re.search(r'<form method="post" action="/settings/plan-ai" class="pf-srow-form" id="plan-ia">.*?</form>',
+                       group, re.S).group(0)
+    assert "Ajustement par une IA" in switch and 'aria-checked="false"' in switch, "off by default"
+    assert plan_ai.METHOD_LINE in group
     athlete.plan_ai_consent_at = NOW
-    assert ">Activé<" in (await client.get("/coaching?outil=options")).text
+    assert 'role="switch" aria-checked="true"' in (await client.get("/settings")).text.split('id="plan-ia"')[1]
     monkeypatch.setattr(settings, "PLAN_AI_ENABLED", False)
-    page = (await client.get("/coaching?outil=options")).text
-    assert 'id="coach-opt-ai"' not in page and plan_ai.METHOD_LINE not in page
+    page = (await client.get("/settings")).text
+    assert 'id="plan-ia"' not in page and plan_ai.METHOD_LINE not in page
 
 
 async def test_with_the_feature_off_no_trace_at_all(client, db_session, athlete, ai_on, same_today, monkeypatch):
@@ -114,7 +116,7 @@ async def test_with_the_feature_off_no_trace_at_all(client, db_session, athlete,
 
     _plan_, row, _adj = await _adjusted(client, db_session, athlete, same_today)
     monkeypatch.setattr(settings, "PLAN_AI_ENABLED", False)
-    for url in (f"/coaching?jour={row.day}", f"/coaching?jour={row.day}&vue=mois", "/coaching?outil=options"):
+    for url in (f"/coaching?jour={row.day}", f"/coaching?jour={row.day}&vue=mois", "/settings"):
         page = (await _as(client, athlete).get(url)).text
         main = page.split('id="main-content"')[1]
         words = re.sub(r"<(script|style)\b.*?</\1>", " ", main, flags=re.S)

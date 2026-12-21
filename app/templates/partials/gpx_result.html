@@ -48,7 +48,6 @@
                 <button type="button" data-sim="sharePlan">{{ ic.icon('share') }}Partager le plan</button>
                 <button type="button" data-sim="printPlan">{{ ic.icon('printer') }}Bande imprimable</button>
                 {% if saved_route_id %}
-                <a class="pf-offline-action" href="paceforge://offline/save/{{ saved_route_id }}">{{ ic.icon('download') }}Garder hors connexion</a>
                 {% if dmode == 'menu' %}<button type="button" id="rtab-realise" data-sim="routeTab" data-sim-arg="realise">{{ ic.icon('chart') }}Débrief</button>{% endif %}
                 {% endif %}
                 <hr class="pf-menu-sep">

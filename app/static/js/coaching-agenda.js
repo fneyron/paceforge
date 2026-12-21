@@ -56,9 +56,9 @@
                     if (!r.ok) throw new Error(String(r.status));
                     if (!reload) return;
                     // back on « Mon agenda », read again (the same address with another fragment would not reload)
-                    var agenda = "/coaching?outil=agenda";
-                    if (location.pathname + location.search === agenda) { location.hash = "coach-tool-agenda"; location.reload(); }
-                    else location.replace(agenda + "#coach-tool-agenda");
+                    var agenda = "/settings?outil=agenda";
+                    if (location.pathname + location.search === agenda) { location.hash = "agenda"; location.reload(); }
+                    else location.replace(agenda + "#agenda");
                 })
                 .catch(function () { if (reload) say("Le calendrier de l’iPhone n’a pas pu être lu. Réessaie dans un instant."); })
                 .finally(function () {

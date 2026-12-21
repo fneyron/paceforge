@@ -3,10 +3,9 @@
     (scope.coach). One way between the plans, the row under the title: « Mon plan », each plan followed, « + » (owner,
     8 Dec 2026: no list of followed plans to go through, no way back to it). « ‹ Activités » is the way back of an installed app older
     than the native Coaching tab only. The part swapped in place on every tap is partials/coaching_main.html: the plan
-    at a glance, the week or the month, the day chosen. « Options » opens the options (the athlete's only): with
-    JavaScript a bottom sheet (coaching-sheet.js), without it the same section at the end of the page, which the
-    button and every ?outil=…#… address reach. `open`: the tool the page comes back on from one of their forms.
-    Addresses: ?jour=YYYY-MM-DD (#ressenti: its ressenti), ?w=Monday, ?m=YYYY-MM, ?vue=semaine|mois. -#}
+    at a glance, the week or the month, the day chosen. The plan's settings are in Réglages › Entraînement and
+    Partage (owner, 21 Dec. 2026: « un seul menu settings »; the former « Options » sheet and its ?outil=… addresses
+    lead there); the button at the top is « Mes tests ». Addresses: ?jour=YYYY-MM-DD (#ressenti: its ressenti), ?w=Monday, ?m=YYYY-MM, ?vue=semaine|mois. -#}
 {% from "partials/_icons.html" import icon %}
 
 {% block title %}{{ athlete_name ~ " · " if scope.coach }}Coaching — PaceForge{% endblock title %}
@@ -18,7 +17,7 @@
     {% if not scope.coach %}<a href="/activities" class="pf-back pf-old-shell-only">{{ icon("chev-l", "w-4 h-4") }}Activités</a>{% endif %}
     <div class="pf-head pf-coach-head{{ ' has-plans' if followed }}">
         <h1 class="pf-h1">Coaching</h1>
-        {% if not scope.coach %}<a class="pf-coach-optbtn" id="coach-options-btn" href="/coaching?outil=options#coach-options" aria-controls="coach-options" aria-haspopup="dialog">{{ icon("sliders", "w-5 h-5", "1.9") }}<span>Options</span></a>{% endif %}
+        {% if not scope.coach %}<a class="pf-coach-optbtn" id="coach-tests-btn" href="/coaching/tests">{{ icon("chart", "w-5 h-5", "1.9") }}<span>Mes tests</span></a>{% endif %}
     </div>
     {#- whose plan is on screen, and the others one touch away: « Mon plan » (to make, for a person who has none),
         each plan followed, and « + » for one more code (only for a person who follows someone) -#}
@@ -47,17 +46,7 @@
     </section>
     {% endif %}
 
-    {% if not scope.coach %}
-    <section id="coach-options" class="pf-coach-sheet" aria-labelledby="coach-options-h">
-        <div class="pf-coach-sheet-grab" aria-hidden="true"></div>
-        <div class="pf-coach-sheet-head">
-            <button type="button" class="pf-coach-sheet-back" id="coach-sheet-back" hidden>{{ icon("chev-l", "w-5 h-5", "2.2") }}<span>Options</span></button>
-            <h2 id="coach-options-h" class="pf-coach-sheet-title">Options du plan</h2>
-            <button type="button" class="pf-coach-sheet-close" id="coach-sheet-close" hidden aria-label="Fermer les options">{{ icon("close", "w-5 h-5", "2.2") }}</button>
-        </div>
-        {% include "partials/coaching_tools.html" %}
-    </section>
-    {% else %}
+    {% if scope.coach %}
     <form method="post" action="{{ scope.base }}/leave" class="pf-coach-leave" onsubmit="event.preventDefault(); var f = this; var msg = 'Ne plus suivre {{ athlete_name|e }} ? Tu ne verras plus son plan.'; if (window.pfConfirm) { pfConfirm(msg, function () { f.submit(); }, 'Ne plus suivre'); } else if (confirm(msg)) { f.submit(); }">
         <button type="submit" class="pf-btn pf-btn-ghost pf-btn-sm text-danger">Ne plus suivre {{ athlete_name }}</button>
     </form>
@@ -67,12 +56,7 @@
 
 {% block scripts %}
 <script defer src="/static/js/coaching-calendar.js?v={{ request.app.state.asset_v('js/coaching-calendar.js') }}"></script>
-{% if not scope.coach %}<script defer src="/static/js/coaching-sheet.js?v={{ request.app.state.asset_v('js/coaching-sheet.js') }}"></script>
-<script defer src="/static/js/coaching-fixed.js?v={{ request.app.state.asset_v('js/coaching-fixed.js') }}"></script>{% endif %}
-{% if not scope.coach and tools %}<script defer src="/static/js/coaching-agenda.js?v={{ request.app.state.asset_v('js/coaching-agenda.js') }}"></script>{% endif %}
 <script>
-// Instant feedback before the server answers: the ressenti tapped is shown as chosen at once; « Copier l’adresse »
-// copies the calendar address. The server's answer then replaces the swapped part (htmx).
 // « Sport » in « Ajouter une séance » and the builder: the kinds' words follow it (« Footing » / « Endurance vélo »)
 document.addEventListener("change", function (event) {
     var sel = event.target;
@@ -82,24 +66,11 @@ document.addEventListener("change", function (event) {
         o.textContent = o.getAttribute(bike ? "data-bike" : "data-run");
     });
 });
+// Instant feedback before the server answers: the ressenti tapped is shown as chosen at once. The server's answer
+// then replaces the swapped part (htmx).
 document.addEventListener("click", function (event) {
     var feel = event.target.closest && event.target.closest("[data-feel]");
     if (feel) feel.parentNode.querySelectorAll("[data-feel]").forEach(function (b) { b.setAttribute("aria-pressed", String(b === feel)); });
-    // « Copier l’adresse »: the feed's address for another calendar app, never shown on the page
-    var copy = event.target.closest && event.target.closest("[data-copy-value]");
-    if (copy) {
-        var value = copy.getAttribute("data-copy-value");
-        var done = function () { if (window.pfToast) pfToast("Adresse copiée"); };
-        var fallback = function () {
-            var area = document.createElement("textarea");
-            area.value = value; area.setAttribute("readonly", ""); area.style.position = "fixed"; area.style.opacity = "0";
-            document.body.appendChild(area); area.select();
-            try { if (document.execCommand("copy")) done(); } catch (_) {}
-            document.body.removeChild(area);
-        };
-        if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(value).then(done, fallback);
-        else fallback();
-    }
 });
 </script>
 {% endblock scripts %}

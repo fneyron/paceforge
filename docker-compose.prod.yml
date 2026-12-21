@@ -4,7 +4,9 @@
 # to start without them. Operations: docs/ops-runbook.md.
 
 x-env: &env
-  DATABASE_URL: postgresql+asyncpg://paceforge:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD, the database password}@db:5432/paceforge
+  # POSTGRES_HOST: the PostgreSQL Coolify manages (paceforge-db, its uuid), reached over the `coolify` network;
+  # unset, the db service below, the base until 21 Dec. 2026 kept for the rollback (docs/ops-runbook.md)
+  DATABASE_URL: postgresql+asyncpg://paceforge:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD, the database password}@${POSTGRES_HOST:-db}:5432/paceforge
   REDIS_URL: redis://redis:6379/0
   CELERY_BROKER_URL: redis://redis:6379/1
   # the connection budget (app/config.py): raise them together with max_connections below
@@ -139,6 +141,7 @@ services:
     stop_grace_period: 30s  # uvicorn finishes the requests in flight (Dockerfile) before Docker kills it
     mem_limit: 3g
     logging: *logging
+    networks: [coolify]  # the managed database; Coolify adds the stack's own network
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
       interval: 30s
@@ -166,6 +169,7 @@ services:
     stop_grace_period: 12m
     mem_limit: 1536m
     logging: *logging
+    networks: [coolify]  # the managed database; Coolify adds the stack's own network
     healthcheck:
       test: ["CMD-SHELL", "celery -A app.celery_app inspect ping -d long@$$HOSTNAME --timeout 10 2>/dev/null | grep -q pong || exit 1"]
       interval: 30s
@@ -189,6 +193,7 @@ services:
     stop_grace_period: 12m
     mem_limit: 1536m
     logging: *logging
+    networks: [coolify]  # the managed database; Coolify adds the stack's own network
     healthcheck:
       test: ["CMD-SHELL", "celery -A app.celery_app inspect ping -d celery@$$HOSTNAME --timeout 10 2>/dev/null | grep -q pong || exit 1"]
       interval: 30s
@@ -222,7 +227,7 @@ services:
   db-backup:
     build: scripts/backup
     environment:
-      PGHOST: db
+      PGHOST: ${POSTGRES_HOST:-db}
       PGUSER: paceforge
       PGPASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD, the database password}
       PGDATABASE: paceforge
@@ -241,6 +246,7 @@ services:
     stop_grace_period: 2m  # a dump in progress finishes
     mem_limit: 256m
     logging: *logging
+    networks: [coolify]  # the managed database; Coolify adds the stack's own network
     healthcheck:
       test: ["CMD", "backup.sh", "check"]
       interval: 10m
@@ -266,3 +272,8 @@ volumes:
   pgdata:
   redisdata:
   pgbackups:
+
+# Coolify's own network, where the databases it manages live (the managed PostgreSQL, POSTGRES_HOST)
+networks:
+  coolify:
+    external: true

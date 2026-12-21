@@ -12,7 +12,7 @@ const out = process.env.PF_UX_SCREENSHOTS || '/tmp/paceforge-ux';
   try {
     const page = await browser.newPage({ viewport: { width: 393, height: 680 }, isMobile: true, hasTouch: true });
     const errors = []; page.on('pageerror', e => errors.push(e.message));
-    await page.addInitScript(() => { window.ReactNativeWebView = { postMessage() {} }; window.paceforgeNativeRefresh = 2; document.addEventListener('DOMContentLoaded', () => document.documentElement.classList.add('pf-offline'));  });
+    await page.addInitScript(() => { window.ReactNativeWebView = { postMessage() {} }; window.paceforgeNativeRefresh = 2; });
     await page.addInitScript(coachingTab);
     await page.goto(base + '/simulator/routes/1', { waitUntil: 'networkidle' });
     await page.waitForFunction(() => window._sim?.setTarget);
@@ -48,7 +48,7 @@ const out = process.env.PF_UX_SCREENSHOTS || '/tmp/paceforge-ux';
     await page.waitForFunction(() => document.querySelector('#save-status').dataset.state === 'saved');
     await page.locator('#plan-more > summary').click();
     // a plain disclosure: its items are links and buttons (no menu roles without arrow keys)
-    assert.equal(await page.getByRole('link', { name: 'Garder hors connexion' }).isVisible(), true);
+    assert.equal(await page.getByRole('button', { name: 'Bande imprimable' }).isVisible(), true);
     assert.equal(await page.locator('#plan-more [role="menu"], #plan-more [role="menuitem"]').count(), 0);
     // « Nom, date et départ » closed with Escape gives the focus back to « … », not to the page
     await page.getByRole('button', { name: 'Nom, date et départ' }).click();
