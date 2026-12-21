@@ -6,7 +6,7 @@ in for someone who is not on the list yet; signed out, its page says only that t
 sign in (the token waits in a cookie of this path through the sign-in, auth.AFTER_LOGIN « evenement »).
 """
 import logging
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
@@ -105,6 +105,13 @@ async def _form_page(request: Request, db: AsyncSession, user: User, event: Even
 
 @router.get("/nouveau", response_class=HTMLResponse)
 async def new(request: Request, user: User = Depends(events_user), db: AsyncSession = Depends(get_db)):
+    # ?jour=: the day open in Coaching (its « + » › « Un événement »), the event's date filled in when to come
+    try:
+        day = date.fromisoformat(request.query_params.get("jour") or "")
+    except ValueError:
+        day = None
+    if day is not None and day >= _today(user):
+        return await _form_page(request, db, user, form={**ev.form_values(), "starts_on": day.isoformat()})
     return await _form_page(request, db, user)
 
 

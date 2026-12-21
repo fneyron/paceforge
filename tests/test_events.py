@@ -253,3 +253,18 @@ def test_the_invitation_token_is_masked_in_the_logs():
     from app.log_redaction import redact
     line = '1.2.3.4 - "GET /coaching/evenements/invitation/ld3B8jrhBvPUWb4a1NBJ8UtA HTTP/1.1" 200'
     assert "ld3B8" not in redact(line) and "/coaching/evenements/invitation/*** HTTP" in redact(line)
+
+
+async def test_coachings_plus_fills_in_the_day_open(client, db_session):
+    """Coaching's « + » › « Un événement » (owner, 21 Dec 2026): the form opens on the day chosen in the calendar —
+    a day to come only; a past or odd one leaves the date empty."""
+    org = User(email="plus@x.fr", email_verified=True, firstname="Plus")
+    db_session.add(org)
+    await db_session.flush()
+    day = (datetime.now(timezone.utc).date() + timedelta(days=4)).isoformat()
+    page, _ = await _as(client, org, f"/coaching/evenements/nouveau?jour={day}")
+    assert page.status_code == 200 and f'name="starts_on" required value="{day}"' in page.text
+    assert 'value="sortie" checked' in page.text or 'value="sortie" selected' in page.text
+    for odd in ("2020-01-01", "demain"):
+        page, _ = await _as(client, org, f"/coaching/evenements/nouveau?jour={odd}")
+        assert page.status_code == 200 and 'name="starts_on" required value=""' in page.text
