@@ -357,7 +357,7 @@ async def follow_goal(db: AsyncSession, plan: CoachingPlan, route, rows: list, t
     for r in race_rows:
         rows = [x for x in rows if x is not r]
         await db.delete(r)
-    if kind == PASSED and (nxt := await next_race(db, plan.user_id, rd, today)) is not None:
+    if kind == PASSED and rd is not None and (nxt := await next_race(db, plan.user_id, rd, today)) is not None:
         # another race on foot comes after it: the plan goes on to it, from a recovery week (cp.RECOVERY)
         plan.route_id, plan.start_monday = nxt.id, start
         clear_custom(plan)
