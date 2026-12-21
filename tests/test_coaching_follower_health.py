@@ -47,7 +47,7 @@ def _no_health(html: str) -> None:
         assert word not in main, word
     text = re.sub(r"<[^>]+>", " ", main)
     for value in (RUN_HR, LAP_HR, MAX_HR, str(WEIGHT), str(WEIGHT).replace(".", ",")):
-        assert not re.search(rf"(?<![\d.,]){value}(?![\d.,])", text), value
+        assert not re.search(rf"(?<![\d.,]){re.escape(str(value))}(?![\d.,])", text), value
 
 
 def _switch(html: str, coach_id: int) -> str:
@@ -109,27 +109,29 @@ async def test_the_athlete_turns_it_on_and_off_per_person_with_its_date(client, 
     await _scene(client, db_session, people, clock)
     db_session.add(CoachingLink(athlete_id=athlete.id, coach_id=other.id))
     await db_session.flush()
-    page = (await _as(client, athlete).get("/coaching?outil=partage")).text
-    panel = page.split('id="coach-tool-share"')[1].split("</section>")[0]
+    page = (await _as(client, athlete).get("/settings?outil=partage")).text
+    panel = page.split('id="partage"')[1].split("</details>")[0]
     assert LEAD in panel and "jamais tes données de santé" not in panel
     assert SWITCH_LABEL in panel and SWITCH_SAID in panel and "Montrer aussi mon cardio et ma récupération à Autre" in panel
     assert 'aria-checked="false"' in _switch(panel, coach.id) and 'value="on"' in _switch(panel, coach.id)
-    r = await client.post(f"/coaching/coaches/{coach.id}/sante", data={"value": "on"}, headers=HTMX)
-    assert r.status_code == 200 and 'aria-checked="true"' in _switch(r.text, coach.id)
-    assert 'aria-checked="false"' in _switch(r.text, other.id), "per person"
+    r = await client.post(f"/coaching/coaches/{coach.id}/sante", data={"value": "on"})
+    assert r.status_code == 303 and r.headers["location"] == "/settings?outil=partage#partage"
+    page = (await client.get(r.headers["location"])).text
+    assert 'aria-checked="true"' in _switch(page, coach.id)
+    assert 'aria-checked="false"' in _switch(page, other.id), "per person"
     link = await co.link_of(db_session, athlete.id, coach.id)
     await db_session.refresh(link)
     assert link.health_shared_at is not None, "the consent's date"
     assert (await co.link_of(db_session, athlete.id, other.id)).health_shared_at is None
     # « Comment ça marche » no longer says « ne voit jamais pourquoi »
-    how = (await client.get("/coaching?outil=partage")).text.split('id="coach-tool-how"')[1]
+    how = (await client.get("/settings?outil=partage")).text.split('id="methode"')[1]
     assert cv.NEVER_WHY not in how and cv.SHARED_WHY in how
     # off in one tap, without JavaScript too
     r = await client.post(f"/coaching/coaches/{coach.id}/sante", data={"value": "off"})
-    assert r.status_code == 303 and r.headers["location"] == "/coaching?outil=partage#coach-tool-share"
+    assert r.status_code == 303 and r.headers["location"] == "/settings?outil=partage#partage"
     await db_session.refresh(link)
     assert link.health_shared_at is None
-    how = (await client.get("/coaching?outil=partage")).text.split('id="coach-tool-how"')[1]
+    how = (await client.get("/settings?outil=partage")).text.split('id="methode"')[1]
     assert cv.NEVER_WHY in how
 
 
@@ -156,11 +158,11 @@ async def test_without_the_athletes_health_consent_there_is_no_switch(client, pe
     await _scene(client, db_session, people, clock)
     athlete.health_consent_at = athlete.health_consent_version = None
     await db_session.flush()
-    page = (await _as(client, athlete).get("/coaching?outil=partage")).text
-    panel = page.split('id="coach-tool-share"')[1].split("</section>")[0]
+    page = (await _as(client, athlete).get("/settings?outil=partage")).text
+    panel = page.split('id="partage"')[1].split("</details>")[0]
     assert f'id="coach-health-{coach.id}"' not in panel and "donne d’abord ton accord" in panel and LEAD in panel
-    r = await client.post(f"/coaching/coaches/{coach.id}/sante", data={"value": "on"}, headers=HTMX)
-    assert co.HEALTH_REFUSED in r.text
+    r = await client.post(f"/coaching/coaches/{coach.id}/sante", data={"value": "on"})
+    assert r.status_code == 200 and co.HEALTH_REFUSED in r.text
     assert (await co.link_of(db_session, athlete.id, coach.id)).health_shared_at is None
 
 

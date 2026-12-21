@@ -701,7 +701,7 @@ function Companion() {
   async function signInAgenda(provider: string, link: string) {
     try {
       const outcome = await WebBrowser.openAuthSessionAsync(link, agendaScheme, { preferEphemeralSession: true });
-      loadScreen(agendaReturnUrl(provider, outcome.type === 'success' ? outcome.url : null));
+      openSettings(agendaReturnUrl(provider, outcome.type === 'success' ? outcome.url : null));
     } catch (e) { fail(e); }
   }
   /** « Mon agenda » › « Calendrier de l’iPhone » (iPhone only): the page asks (connect, refresh, settings); the app

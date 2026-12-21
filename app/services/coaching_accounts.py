@@ -399,10 +399,10 @@ def result_line(provider: str | None, result: str | None) -> tuple[str, bool] | 
 
 
 def back_to(provider: str, result: str, app: bool) -> str:
-    """Where a sign-in ends: « Mon agenda » with its line, or the app's sign-in sheet, which closes on its scheme."""
+    """Where a sign-in ends: Réglages › « Éviter mes rendez-vous » with its line, or the app's sign-in sheet, which closes on its scheme."""
     assert result in RESULTS, result
     query = urlencode({"connexion": provider, "resultat": result})
-    return f"{APP_RETURN}?{query}" if app else f"/coaching?outil=agenda&{query}#coach-tool-agenda"
+    return f"{APP_RETURN}?{query}" if app else f"/settings?outil=agenda&{query}#agenda"
 
 
 def refusal(error: str, description: str | None) -> str:

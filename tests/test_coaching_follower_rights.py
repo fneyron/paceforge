@@ -19,9 +19,11 @@ from tests.test_coaching_start import _read
 
 async def _code(client, athlete, droits: str | None) -> str:
     data = {"droits": droits} if droits else {}
-    r = await _as(client, athlete).post("/coaching/share", data=data, headers=HTMX)
-    assert r.status_code == 200
-    return re.search(r'class="pf-coach-code"[^>]*>([A-Z0-9]{4}-[A-Z0-9]{4})<', r.text).group(1), r.text
+    r = await _as(client, athlete).post("/coaching/share", data=data)
+    assert r.status_code == 200  # Réglages, « Partager mon plan » open with the code, shown this once
+    html = r.text
+    assert "pf-coach-code" not in (await client.get("/settings")).text
+    return re.search(r'class="pf-coach-code"[^>]*>([A-Z0-9]{4}-[A-Z0-9]{4})<', html).group(1), html
 
 
 async def test_a_link_made_before_and_a_code_by_default_may_change_the_plan(client, people, db_session, same_today):
@@ -75,9 +77,11 @@ async def test_the_athlete_switches_a_person_between_looking_and_changing(client
     await _as(client, coach).post("/coaching/athletes/join", data={"code": code})
     base = f"/coaching/athletes/{athlete.id}"
     assert f'href="{base}/reglages"' in (await client.get(base)).text
-    r = await _as(client, athlete).post(f"/coaching/coaches/{coach.id}/droits", data={"value": "off"}, headers=HTMX)
-    assert r.status_code == 200 and "Florent</b> suit ton plan" in r.text
-    assert re.search(rf'id="coach-edit-{coach.id}"[^>]*aria-checked="false"', r.text)
+    r = await _as(client, athlete).post(f"/coaching/coaches/{coach.id}/droits", data={"value": "off"})
+    assert r.status_code == 303 and r.headers["location"] == "/settings?outil=partage#partage"
+    page = (await client.get(r.headers["location"])).text
+    assert "Florent</b> suit ton plan" in page
+    assert re.search(rf'id="coach-edit-{coach.id}"[^>]*aria-checked="false"', page)
     assert (await _as(client, coach).get(f"{base}/reglages")).status_code == 404, "at once"
     r = await _as(client, athlete).post(f"/coaching/coaches/{coach.id}/droits", data={"value": "on"})
     assert r.status_code == 303

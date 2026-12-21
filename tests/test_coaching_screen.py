@@ -130,9 +130,10 @@ async def test_the_page_is_the_plan_at_a_glance_and_a_calendar(client, people, d
     assert plan.index('id="coach-road"') < plan.index('class="pf-cal-nowline"') < plan.index('class="pf-cal-legend"')
     assert '<li class="is-base"><i aria-hidden="true"></i>Progression</li>' in plan
     assert "pf-cal-sentence" not in page and "par semaine" not in plan and "nov." not in plan.split("pf-cal-legend")[1]
-    # … they are in Options › « Comment ça marche », with the plan's own numbers
-    how = full[full.index('id="coach-tool-how"'):]
-    how = how[:how.index("</section>")]
+    # … they are in Réglages › « Comment ton plan est écrit », with the plan's own numbers
+    settings = (await client.get("/settings")).text  # Réglages › « Comment ton plan est écrit »
+    how = settings[settings.index('id="methode"'):]
+    how = how[:how.index("</details>")]
     assert re.search(r"<li>Ton plan\u00a0: Progression du \d+\u00a0[a-zéû]+\.? au \d+\u00a0[a-zéû]+\.?", how)
     assert re.search(r"<li>De \dh\d\d à \dh\d\d par semaine", how)
     # « Semaine | Mois » and ‹ › on one row, the week's title under it, short; the week's line in words

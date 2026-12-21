@@ -42,7 +42,7 @@ async def _busy(db, row) -> list:
 
 
 def _fold(page: str) -> str:
-    return page.split('id="coach-tool-agenda"')[1].split('id="coach-tool-share"')[0]
+    return page.split('id="agenda"')[1].split('id="partage"')[0]
 
 
 # ── the screen ──────────────────────────────────────────────────────────────
@@ -50,7 +50,7 @@ def _fold(page: str) -> str:
 async def test_the_button_is_the_apps_and_elsewhere_one_quiet_line(client, people, db_session, clock):
     athlete = people.athlete
     await _plan(client, db_session, athlete)
-    page = (await _as(client, athlete).get("/coaching?outil=agenda")).text
+    page = (await _as(client, athlete).get("/settings?outil=agenda")).text
     fold = _fold(page)
     assert '<button type="button" class="pf-btn pf-btn-secondary pf-btn-sm pf-phone-calendar" id="coach-cal-connect-iphone" ' \
            'data-phone-calendar="connect">Calendrier de l’iPhone</button>' in fold
@@ -90,7 +90,7 @@ async def test_busy_intervals_are_kept_and_the_sessions_placed_around_them(clien
     placed = next(x for x in await _rows(db_session, athlete) if x.id == target.id)
     assert placed.slot_min is not None and placed.slot_min >= 17 * 60
     assert cs.is_free(placed.slot_min, placed.minutes, [(300, 1020)])
-    page = (await client.get("/coaching?outil=agenda")).text
+    page = (await client.get("/settings?outil=agenda")).text
     fold = _fold(page)
     assert "<b>Calendrier de l’iPhone</b>" in fold and "Lu aujourd’hui à" in fold
     assert 'id="coach-cal-connect-iphone"' not in fold and "pf-coach-icloud-note" not in fold
@@ -100,7 +100,7 @@ async def test_busy_intervals_are_kept_and_the_sessions_placed_around_them(clien
     # older than PHONE_STALE: the page asks the app for a silent reading
     row.fetched_at = now - ag.PHONE_STALE - timedelta(minutes=1)
     await db_session.flush()
-    assert 'data-phone-calendar-state="stale"' in (await client.get("/coaching")).text
+    assert 'data-phone-calendar-state="stale"' in (await client.get("/settings")).text
     # read again: replaced, never piled up
     r = await client.post(PHONE, json={"intervals": []})
     assert r.status_code == 200 and await _busy(db_session, row) == []
@@ -205,7 +205,7 @@ async def test_a_refusal_reads_reconnect_with_the_settings_and_never_blocks_the_
     assert r.status_code == 200 and r.json() == {"ok": True, "state": "refused"}
     row = await _source(db_session, athlete)
     assert row.status == "phone" and row.fetched_at is None
-    fold = _fold((await client.get("/coaching?outil=agenda")).text)
+    fold = _fold((await client.get("/settings?outil=agenda")).text)
     assert "À reconnecter : l’iPhone ne donne plus accès à son calendrier." in fold
     assert f'id="coach-cal-settings-{row.id}" data-phone-calendar="settings">Ouvrir les réglages</button>' in fold
     assert 'data-phone-calendar-state="refused"' in fold
@@ -273,8 +273,8 @@ async def test_the_feed_is_added_in_one_tap_to_apple_google_and_outlook(client, 
     monkeypatch.setattr(settings, "BASE_URL", "https://paceforge.example")
     athlete = people.athlete
     plan = await _plan(client, db_session, athlete)
-    page = (await _as(client, athlete).get("/coaching?outil=calendrier")).text
-    feed = page.split('id="coach-tool-feed"')[1].split("</section>")[0]
+    page = (await _as(client, athlete).get("/settings?outil=calendrier")).text
+    feed = page.split('id="calendrier"')[1].split("</details>")[0]
     webcal = f"webcal://paceforge.example/coaching/cal/{plan.feed_token}.ics"
     https = f"https://paceforge.example/coaching/cal/{plan.feed_token}.ics"
     assert f'id="coach-feed-apple" href="{webcal}">Calendrier Apple</a>' in feed
