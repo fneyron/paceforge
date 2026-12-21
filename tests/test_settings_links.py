@@ -459,13 +459,17 @@ async def test_the_health_source_shows_with_two_sources_and_a_form_without_it_ke
     assert (await as_user.post("/settings", data={"weight_kg": "70"})).status_code == 200
     assert test_user.health_source == "COROS", "a form without the field changes nothing"
     # Apple Santé: a phone linked — the row says it, and two sources make the choice
-    assert 'id="apple-sante" class="pf-srow" href="/mobile/devices"' in page and "Non connecté" in page.split(
-        'id="apple-sante"')[1].split("</a>")[0]
+    # it unfolds in place like the other connections (« des fois ça déroule, des fois ça ouvre une autre page »)
+    row = page.split('id="apple-sante"')[1].split("</details>")[0]
+    assert page.split('id="apple-sante"')[0].endswith('<details ') and "Non connecté" in row
+    assert "/mobile/devices" not in row
     db_session.add(MobileDevice(user_id=test_user.id, platform="ios", token_hash="t" * 64,
                                 expires_at=datetime.now(timezone.utc)))
     await db_session.flush()
     page = (await as_user.get("/settings")).text
-    assert '<span class="pf-dot"></span>Connecté' in page.split('id="apple-sante"')[1].split("</a>")[0]
+    row = page.split('id="apple-sante"')[1].split("</details>")[0]
+    assert '<span class="pf-dot"></span>Connecté' in row and 'href="/mobile/devices"' in row
+    assert "<b>aucune</b>" in row  # nothing sent yet
     select = page.split('<select id="health_source"')[1].split("</select>")[0]
     assert '<option value="auto">Automatique</option>' in select and '<option value="COROS" selected>COROS</option>' in select
     assert "Apple Santé" in select and 'value="Garmin"' not in select  # only the sources there are

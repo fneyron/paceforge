@@ -1121,6 +1121,7 @@ a.pf-ring:active { background: rgb(var(--pf-soft)); }
 .pf-consent-withdraw > summary::-webkit-details-marker { display: none; }
 .pf-consent-withdraw > summary::before { content: ""; flex: none; border-left: 6px solid currentColor; border-top: 4.5px solid transparent; border-bottom: 4.5px solid transparent; transition: transform .15s; }
 .pf-consent-withdraw[open] > summary::before { transform: rotate(90deg); }
+.pf-erase-fold > summary::before { content: none; }
 .pf-consent-withdraw form { margin-top: 10px; display: grid; gap: 10px; justify-items: start; }
 /* Réglages › Accès API: the key just made (shown once, whole, selectable), the live keys, the form */
 .pf-api-new { display: grid; gap: 8px; padding: 14px 16px; border-radius: 16px; background: rgb(var(--pf-soft)); }
