@@ -1,6 +1,6 @@
 /* Coaching › the calendar (partials/coaching_main.html; docs/coaching.md › « Les écrans »).
    - « Semaine | Mois »: the choice is remembered on this device (localStorage, read before the page is drawn by
-     coaching.html; without it the month, on every screen) and applied at once —
+     coaching.html; without it the month on a wide screen, the week on a phone) and applied at once —
      both views are in the page. The links are the addresses without JavaScript.
    - The keyboard in the grid: one day in the tab order; the arrow keys move between the days (a row is a week in
      the month), Home / End go to the first and last day, Enter opens the day (the days are links).
@@ -16,7 +16,7 @@
   var root = document.querySelector('.pf-coach');
   if (!root || root.dataset.calendar) return;
   root.dataset.calendar = '1';
-  var KEY = 'pf-coach-vue-2', HOLD = 250, SLOP = 8, MOUSE = 5, SWIPE = 56;
+  var KEY = 'pf-coach-vue-3', HOLD = 250, SLOP = 8, MOUSE = 5, SWIPE = 56;
 
   // ── « Semaine | Mois » ──
   function page() { return document.querySelector('.pf-cal-page'); }
