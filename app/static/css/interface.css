@@ -2418,6 +2418,25 @@ html[data-pf-pointer] .pf-cal-weeklink:focus-visible { outline: none; }
 .pf-cal-offform { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-top: 14px; padding-top: 10px; border-top: 1px solid rgb(var(--pf-line)); }
 .pf-cal-detail .pf-coach-said { margin: 8px 0 0; font-size: 0.875rem; }
 
+/* a session on a phone (owner, 21 Dec 2026: « Carte courte, détail au toucher »): the day lists its sessions as short
+   cards, a tap opens the whole detail over the page (coaching-calendar.js); without the script, or on a wide screen,
+   the detail as before */
+.pf-cal-sopen, .pf-cal-sclose, .pf-cal-sday { display: none; }
+@media (max-width: 899px) {
+    html.pf-cal-js .pf-cal-sopen { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 2px 8px; width: 100%; min-height: 56px; padding: 8px 4px 8px 10px; border: 0; border-left: 4px solid rgb(var(--c)); background: none; font: inherit; text-align: left; color: rgb(var(--pf-ink)); cursor: pointer; }
+    html.pf-cal-js .pf-cal-sopen > .pf-chev { grid-column: 2; grid-row: 1 / span 3; width: 18px; height: 18px; color: rgb(var(--pf-gray-500)); }
+    html.pf-cal-js .pf-cal-sopen:focus-visible { outline: 2px solid rgb(var(--pf-accent)); outline-offset: 2px; border-radius: 4px; }
+    .pf-cal-sopen-t { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; font-family: var(--pf-font-display); font-size: 1.0625rem; font-weight: 650; }
+    .pf-cal-sopen-l { font-size: 0.9375rem; font-weight: 600; font-variant-numeric: tabular-nums; color: rgb(var(--pf-gray-700)); }
+    .pf-cal-sopen-ask { justify-self: start; margin-top: 4px; padding: 2px 8px; border-radius: 999px; background: rgb(var(--pf-accent-soft)); font-size: 0.8125rem; font-weight: 600; color: rgb(var(--pf-ink)); }
+    html.pf-cal-js .pf-cal-session:not(.is-open) > .pf-cal-sbody { display: none; }
+    html.pf-cal-js .pf-cal-session.is-open > .pf-cal-sopen { display: none; }
+    html.pf-cal-js .pf-cal-session.is-open > .pf-cal-sbody { position: fixed; inset: 0; z-index: 70; overflow-y: auto; overscroll-behavior: contain; padding: max(16px, env(safe-area-inset-top)) 16px max(24px, env(safe-area-inset-bottom)); background: rgb(var(--pf-surface)); }
+    html.pf-cal-js .pf-cal-session.is-open .pf-cal-sclose { display: inline-flex; }
+    html.pf-cal-js .pf-cal-session.is-open .pf-cal-sday { display: block; margin: 0 0 6px; font-size: 0.875rem; font-weight: 600; color: rgb(var(--pf-gray-600)); }
+    html.pf-sheet-open, html.pf-sheet-open body { overflow: hidden; }
+}
+
 /* a wide screen: the month's week line in a gutter on the left, the cells as cards with their graphs, the day
    beside the month; the week chosen takes the width (its days as columns with their targets), the day under it */
 @media (min-width: 900px) {
