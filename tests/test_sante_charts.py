@@ -227,3 +227,14 @@ def test_every_santé_card_gives_echarts_its_values_and_the_template_draws_them(
     macro = (root / "app/templates/partials/_viz.html").read_text()
     assert 'data-ec="viz"' in macro and "{% if card and c.ec %}" in macro  # Santé's cards only (Activités: card=False)
     assert "pfviz:selected" in (root / "app/static/js/pf-viz.js").read_text()
+
+
+def test_a_chart_left_empty_says_so_and_offers_to_try_again():
+    """Owner, 2026-12-21 evening: « de nouveau bug affichage », 30 jours blank under its legend. ECharts is tried
+    again for about a minute, and a box still without a drawing shows « Réessayer » rather than a blank card."""
+    from pathlib import Path
+    root = Path(__file__).resolve().parents[1] / "app/static"
+    js = (root / "js/sante-charts.js").read_text()
+    assert "var RETRY = [1000, 3000, 8000, 15000, 30000];" in js
+    assert '"Graphique non chargé · Réessayer"' in js and "failed(boxes[i], true)" in js
+    assert ".pf-ec-retry {" in (root / "css/interface.css").read_text()
