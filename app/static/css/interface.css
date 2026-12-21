@@ -924,6 +924,14 @@ a.pf-ring:active { background: rgb(var(--pf-soft)); }
 .pf-srow-account { min-height: 64px; }
 .pf-srow-account .pf-srow-label small { overflow-wrap: anywhere; }
 .pf-set-danger > summary .pf-srow-label { color: rgb(var(--pf-danger)); }
+/* Réglages › Entraînement and Partage (the plan's settings, once Coaching's « Options »): a switch inside a row's
+   detail has no icon, its words take the room left by the track; the code's buttons side by side */
+.pf-srow-body .pf-coach-switch > span:first-child { flex: 1; min-width: 0; }
+.pf-srow-body .pf-coach-switch > .pf-coach-switch-track { flex: none; }
+.pf-srow-body .pf-coach-switch small { margin-top: 2px; }
+.pf-srow-body .pf-coach-follower, .pf-srow-body .pf-coach-coachrow { max-width: none; }
+.pf-srow-body .pf-coach-follower:last-of-type { border-bottom: 0; }
+.pf-srow-body .pf-method ul, .pf-srow-d.pf-method ul { margin: 0; }
 /* the legal pages: one quiet centred line at the bottom, each link a 44 px target */
 .pf-set-legal { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; column-gap: 6px; margin-top: 14px; font-size: 0.8125rem; color: rgb(var(--pf-gray-500)); }
 .pf-set-legal a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 4px; color: rgb(var(--pf-gray-600)); }
@@ -1704,12 +1712,6 @@ a.pf-health-status { min-height: 44px; display: inline-flex; align-items: center
 .pf-large-text .pf-sante4 .pf-viz-date-tick:not(.pf-viz-major-tick) { display: none; }
 .pf-large-text .pf-sante4 .pf-viz-svg .pf-viz-today { font-size: 12px; }
 .pf-large-text .pf-sante4 .pf-habits { grid-auto-flow: row; }
-
-/* Only companions with persistent local plans expose these actions. */
-.pf-offline-action { display: none !important; }
-.pf-offline .pf-offline-action { display: inline-flex !important; min-height: 44px; align-items: center; }
-
-.pf-offline #courses-page .pf-head { flex-wrap: wrap; row-gap: 4px; }
 
 /* A measured night, its limits and the race context: no readiness prescription. */
 /* The curves stacked on the same days, under the rings (owner, 2026-10-17) */

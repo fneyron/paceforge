@@ -99,7 +99,7 @@ QUOTAS = {  # action: (window in seconds, {scope: allowed in the window})
     "exchange": (60 * 60, {"ip": 100}),  # phone pairing code exchanges (each a guess at a 32-byte code)
     "weather": (60 * 60, {"user": 60, "ip": 600}),  # forecasts (an Open-Meteo call each, when not cached)
     "gpx": (60 * 60, {"user": 20}),  # GPX imports (parsed on the web worker)
-    "export": (60 * 60, {"user": 60}),  # plan exports: GPX, TCX, CSV, the phone's offline copy
+    "export": (60 * 60, {"user": 60}),  # plan exports: GPX, TCX, CSV
     # Strava's events all come from its few egress addresses: a ceiling on the flood only, never on its traffic
     "webhook": (10 * 60, {"ip": 3000}),
     "resend": (60, {"user": 1}),  # verification emails: one a minute per account

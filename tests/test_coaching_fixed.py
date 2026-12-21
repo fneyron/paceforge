@@ -230,10 +230,10 @@ async def test_the_option_is_set_changed_and_removed_through_its_row(client, peo
     athlete = people.athlete
     plan = await _plan(client, db_session, athlete)  # Tuesday, Thursday, Saturday, Sunday; a plan made before
     before = [(r.day, r.kind, r.minutes, r.structure) for r in await _rows(db_session, athlete)]
-    page = (await client.get("/coaching")).text
+    page = (await client.get("/coaching")).text + (await client.get("/settings")).text
     # nothing to define (owner, 8 Dec 2026: « pas besoin de définir les séances fixes vu que tu les devines »): no
     # line in the options, no panel while none is set — the address and the form's route still answer
-    assert 'id="coach-tool-fixed"' not in page and "coach-opt-fixed" not in page and "Ma séance fixe" not in page
+    assert 'id="seance-fixe"' not in page and "coach-opt-fixed" not in page and "Ma séance fixe" not in page
     assert [(r.day, r.kind, r.minutes, r.structure) for r in await _rows(db_session, athlete)] == before, \
         "a plan without a fixed session: nothing moves at its next reading"
     # a Tuesday to come that the athlete edited stays as it is
@@ -241,7 +241,7 @@ async def test_the_option_is_set_changed_and_removed_through_its_row(client, peo
     edited = [r for r in _on(await _rows(db_session, athlete), same_today, 1) if r.day >= ahead][0]
     await client.post(f"/coaching/sessions/{edited.id}/edit", data={"kind": cp.FOOTING, "minutes": "40"})
     r = await client.post("/coaching/fixe", data={"fixed_day": "1", "fixed_minutes": "75", "fixed_name": ""})
-    assert r.status_code == 303 and r.headers["location"] == "/coaching?outil=fixe#coach-tool-fixed"
+    assert r.status_code == 303 and r.headers["location"] == "/settings?outil=fixe#seance-fixe"
     await db_session.refresh(plan)
     assert plan.fixed == {"day": 1, "minutes": 75, "name": "Séance fixe"}
     rows = await _rows(db_session, athlete)
@@ -251,14 +251,14 @@ async def test_the_option_is_set_changed_and_removed_through_its_row(client, peo
     assert (edited.kind, edited.minutes, edited.pinned) == (cp.FOOTING, 40, True), "a person's edit stays"
     assert {r.day for r in tuesdays if not cp.is_fixed(r.structure)} == {edited.day}, "every other Tuesday to come"
     assert all(r.day >= same_today for r in rows if cp.is_fixed(r.structure)), "written from today on"
-    page = (await client.get("/coaching?outil=fixe")).text
+    page = (await client.get("/settings?outil=fixe")).text
     assert "Mardi · 1h15 · Séance fixe" in page and 'id="coach-fixed-remove"' in page
-    assert '<section class="pf-coach-panel is-asked" id="coach-tool-fixed"' in page and 'data-open="fixed"' in page
+    assert '<details class="pf-srow-d" id="seance-fixe" open>' in page
     card = (await client.get(f"/coaching?d={club[0].day.isoformat()}")).text
     assert '<p class="pf-cal-one"><span>1h15</span></p>' in card and '<p class="pf-cal-one-t">Son contenu est le tien</p>' in card
     # one set: opened from its own day, « Modifier » (its day, its duration, « Retirer »), never from the options
     assert (f'<a id="coach-weekly-{club[0].id}" class="pf-btn pf-btn-secondary pf-btn-sm" '
-            'href="/coaching?outil=fixe#coach-tool-fixed">Modifier</a>') in card
+            'href="/settings?outil=fixe#seance-fixe">Modifier</a>') in card
     assert f'id="coach-edit-{club[0].id}"' not in card and "coach-opt-fixed" not in card
 
     # changed: a new duration and a name
@@ -272,7 +272,7 @@ async def test_the_option_is_set_changed_and_removed_through_its_row(client, peo
     assert plan.fixed["day"] == 1
     # the long run's eve: kept, and said where the option is set
     await client.post("/coaching/fixe", data={"fixed_day": "5", "fixed_minutes": "65"})
-    page = (await client.get("/coaching?outil=fixe")).text
+    page = (await client.get("/settings?outil=fixe")).text
     assert "Ta séance fixe est la veille de ta sortie longue : deux jours durs de suite." in page
     # removed: the plan places its own sessions again
     r = await client.post("/coaching/fixe/retirer")
@@ -280,7 +280,7 @@ async def test_the_option_is_set_changed_and_removed_through_its_row(client, peo
     await db_session.refresh(plan)
     assert plan.fixed == {"declined": [1, 5]}, "moved off Tuesday, removed from Saturday: never set again by itself"
     assert co.fixed_of(plan) is None
-    assert 'id="coach-tool-fixed"' not in (await client.get("/coaching")).text
+    assert 'id="seance-fixe"' not in (await client.get("/settings")).text
     assert not [r for r in await _rows(db_session, athlete) if cp.is_fixed(r.structure) and r.day >= same_today]
 
 
@@ -405,7 +405,7 @@ def test_its_words_assume_no_club():
     plan.fixed["name"] = "Piste du mercredi"
     assert co.fixed_of(plan).name == "Piste du mercredi" and cv.short_title(
         cp.QUALITY, cp.fixed_structure(co.fixed_of(plan))) == "Piste"
-    for path in ("app/templates/partials/coaching_tools.html", "app/templates/coaching_onboarding.html",
+    for path in ("app/templates/partials/settings_plan.html", "app/templates/coaching_onboarding.html",
                  "app/templates/partials/coaching_fixed_fields.html"):
         text = (Path(__file__).resolve().parents[1] / path).read_text(encoding="utf-8")
         assert "ton club" not in text and "(club)" not in text, path

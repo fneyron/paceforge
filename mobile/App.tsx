@@ -18,8 +18,8 @@ import { ConnectionAction, Connections, Provider, providerNames, signInResult } 
 import { acknowledge, inlineConnectionsScript, inlineSessionScript, Pending, retryBridgeScript, takeReply } from './src/bridge';
 import { DeviceDetail, DevicesScreen } from './src/DevicesScreen';
 import { Button, DeviceTheme } from './src/device-ui';
-import { useOfflinePlans } from './src/useOfflinePlans';
-import { OfflinePlansScreen } from './src/OfflinePlansScreen';
+import { purgeOfflinePlans } from './src/offline-storage';
+import { AccountRequest, accountScript, readAccount } from './src/page-account';
 import { busyIntervals, phoneCalendarShellScript, PhoneRequest, phoneRequest, phoneSendScript } from './src/phone-calendar';
 import { calendarAccess, openPhoneSettings, readPhoneEvents } from './src/phone-calendar-native';
 import { openedUrl, pushScript, readSessions } from './src/reminders';
@@ -80,7 +80,18 @@ function Companion() {
   const seenReceipt = useRef<{ userId: number; at: string } | null>(null);
   const backgroundRefresh = useRef<{ userId: number; at: string } | null>(null);
   const web = useRef<WebView>(null);
-  const offline = useOfflinePlans(script => web.current?.injectJavaScript(script), random);
+  // Who is signed in on the page shown (src/page-account): Settings replaces a page of another account.
+  const pageAccount = useRef<number | null>(null);
+  const accountAsked = useRef<AccountRequest | null>(null);
+  // « Plans hors connexion » is gone (owner, 2026-12-21): the copies an earlier version kept are erased, once
+  // the keychain can be read (a locked phone: again when the app is next active).
+  useEffect(() => {
+    let done = false;
+    const purge = () => { if (!done) purgeOfflinePlans().then(() => { done = true; }, () => {}); };
+    purge();
+    const subscription = AppState.addEventListener('change', state => { if (state === 'active') purge(); });
+    return () => subscription.remove();
+  }, []);
   const pending = useRef<Pending | null>(null);
   const lock = useRef(false);
   const lastAttempt = useRef(0);
@@ -174,7 +185,7 @@ function Companion() {
     if (!change) return;
     if (!pair || block || change.userId !== pair.user_id) { backgroundRefresh.current = null; return; }
     if (AppState.currentState !== 'active' || lock.current || softNavigation.current || cloudRefresh.current || !documentReady.current ||
-      !webVisible || offline.view !== null || !refreshable(documentUrl.current)) return;
+      !webVisible || !refreshable(documentUrl.current)) return;
     backgroundRefresh.current = null;
     // Reuse the page's deferred DOM replacement: no provider sync, navigation,
     // spinner or reset of its scroll/selected dates after a background import.
@@ -211,9 +222,8 @@ function Companion() {
   // Coaching's local reminders (src/reminders.ts): a tap opens Coaching at that day, also from a cold start
   const openReminder = useEffectEvent((data: unknown) => {
     const target = openedUrl(data);
-    if (!target || lock.current || offline.busy) return;
+    if (!target || lock.current) return;
     afterSave(() => {
-      offline.setView(null);
       setTab('coaching'); setShowWeb(false); setDetail(null); setError(''); setStatus('');
       tabLocations.current.coaching = target;
       loadScreen(target);
@@ -314,7 +324,7 @@ function Companion() {
     if (watchdog.current) clearTimeout(watchdog.current);
     watchdog.current = setTimeout(() => { if (pending.current) fail(new Error('La connexion au compte prend trop de temps. Vérifie le réseau ou connecte-toi, puis réessaie.')); }, 60000);
   }
-  // An explicit web logout: nothing of the account may finish, the offline copies go, and
+  // An explicit web logout: nothing of the account may finish, and
   // background sync stops until the account is confirmed again. The logout is a POST form
   // (Android never asks onShouldStartLoadWithRequest for a POST), so the navigation itself
   // is watched; the request hook stays as a fallback. Once per logout document.
@@ -322,7 +332,7 @@ function Companion() {
   function leaveSession() {
     if (logoutSeen.current) return;
     logoutSeen.current = true;
-    cancelAccountWork(true); offline.forget(); setBlock('logout'); void blockBackgroundSync('logout').catch(() => {});
+    cancelAccountWork(true); pageAccount.current = null; accountAsked.current = null; setBlock('logout'); void blockBackgroundSync('logout').catch(() => {});
     // the reminders and the widget belong to the account that left
     void scheduleReminders([]).catch(() => {}); try { clearWidget(); } catch { /* no widget in this build */ }
   }
@@ -460,7 +470,12 @@ function Companion() {
       const mapped = messagePageUrl(event.nativeEvent.url, logical, frameUrl.current, data);
       if (mapped !== event.nativeEvent.url) event = { ...event, nativeEvent: { ...event.nativeEvent, url: mapped } };
     } catch { /* Unrecognized payloads keep their original strict URL guards. */ }
-    if (offline.receive(event.nativeEvent.data, event.nativeEvent.url)) return;
+    const account = readAccount(accountAsked.current, event.nativeEvent.data, event.nativeEvent.url);
+    if (account !== undefined) {
+      accountAsked.current = null;
+      if (account !== null) pageAccount.current = account;  // a sign-in page keeps the last account known
+      return;
+    }
     if (trusted(event.nativeEvent.url)) {
       try {
         const data = JSON.parse(event.nativeEvent.data);
@@ -580,11 +595,11 @@ function Companion() {
         // interrompue ») is stale and would contradict this answer. A provider's error stays (« Détails › »).
         if (refreshUnreached.current) { refreshUnreached.current = false; setRefreshIssue(''); }
         if (pair) confirmAccount(reply.snapshot.user_id === pair.user_id);
-        const replaced = !!reply.task.pageUrl && offline.library.userId !== reply.snapshot.user_id;
+        const replaced = !!reply.task.pageUrl && pageAccount.current !== reply.snapshot.user_id;
         if (replaced) {
           // A session may have changed while Settings covered the document.
-          // Clear the old account's copies and replace its still-mounted page.
-          offline.forget(); tabLocations.current = {}; webLocation.current = ORIGIN + '/sante';
+          // Replace the old account's still-mounted page.
+          pageAccount.current = null; accountAsked.current = null; tabLocations.current = {}; webLocation.current = ORIGIN + '/sante';
           documentReady.current = false; loadScreen(webLocation.current);
         }
         restoreSync(); finish();
@@ -701,7 +716,7 @@ function Companion() {
   async function signInAgenda(provider: string, link: string) {
     try {
       const outcome = await WebBrowser.openAuthSessionAsync(link, agendaScheme, { preferEphemeralSession: true });
-      loadScreen(agendaReturnUrl(provider, outcome.type === 'success' ? outcome.url : null));
+      openSettings(agendaReturnUrl(provider, outcome.type === 'success' ? outcome.url : null));
     } catch (e) { fail(e); }
   }
   /** « Mon agenda » › « Calendrier de l’iPhone » (iPhone only): the page asks (connect, refresh, settings); the app
@@ -755,7 +770,7 @@ function Companion() {
   }
   const onForeground = useEffectEvent(() => {
     // Never during a background launch: the screen is not shown, nothing to verify.
-    if (AppState.currentState !== 'active' || lock.current || softNavigation.current || !ready || offline.view !== null) return;
+    if (AppState.currentState !== 'active' || lock.current || softNavigation.current || !ready) return;
     flushBackgroundRefresh();
     if (tab !== 'devices' && pair && !needsReconnect && documentReady.current && refreshable(documentUrl.current) &&
       (due(report, lastAttempt.current) || (backgroundPending() && Date.now() - lastAttempt.current >= 60000) ||
@@ -785,7 +800,7 @@ function Companion() {
     return () => subscription.remove();
   }, []);
   useEffect(() => { reconcile(); }, [ready, wantBackground]);
-  useEffect(() => { flushBackgroundRefresh(); }, [tab, showWeb, offline.view, busy, pageRefreshing, ready, block]);
+  useEffect(() => { flushBackgroundRefresh(); }, [tab, showWeb, busy, pageRefreshing, ready, block]);
   useEffect(() => {
     if (ready) onForeground();
   }, [ready, tab]);
@@ -797,10 +812,8 @@ function Companion() {
       finish();
     }
     if (lock.current && (!inlineSync.current || pending.current || next === 'devices')) return;
-    if (offline.busy) return;
-    if (next === tab && next !== 'devices' && !isBridgeUrl(documentUrl.current) && offline.view === null) return;
+    if (next === tab && next !== 'devices' && !isBridgeUrl(documentUrl.current)) return;
     afterSave(() => {
-      offline.setView(null);
       setTab(next); setShowWeb(false); setDetail(null); setError(''); setStatus('');
       if (next !== 'devices') loadScreen(tabLocations.current[next] || ORIGIN + destinations[next]);
       else refreshConnections();
@@ -854,16 +867,16 @@ function Companion() {
     if (pending.current) fail(new Error(message));
     else setLoadError(message);
   }
-  const webVisible = (tab !== 'devices' || showWeb) && offline.view === null;
+  const webVisible = tab !== 'devices' || showWeb;
   const onSettings = pagePath === '/settings';  // Réglages' own page: no way « back » to it
   // Réglages before its page (/settings) is shown: a loader while the account is checked, never a list of the
   // app's own (owner, 2026-12-20); a check that failed says so, with « Réessayer ».
-  const settingsPending = tab === 'devices' && !showWeb && detail === null && offline.view === null;
+  const settingsPending = tab === 'devices' && !showWeb && detail === null;
   const openingSettings = settingsPending && busy;
   const concealBridge = bridgeDocument && pending.current?.kind !== 'pair';
   const concealLoading = pageLoading && pending.current === null;
   const checkingConnectionsInline = pending.current?.kind === 'connections' && !!pending.current.pageUrl;
-  const navigationLocked = leaving || offline.busy || (busy && !checkingConnectionsInline && (!inlineSync.current || pending.current !== null));
+  const navigationLocked = leaving || (busy && !checkingConnectionsInline && (!inlineSync.current || pending.current !== null));
   // Refused without the consent to health data: a state kept with the receipt (background runs included) until a
   // run is not refused. Santé asks for the consent itself (its card, the consent page); elsewhere one way there.
   const consentNeeded = !!pair && !needsReconnect && report?.userId === pair.user_id && !!report.consent;
@@ -878,7 +891,7 @@ function Companion() {
     <View style={[styles.header, night && styles.darkSurface]}><View style={styles.heading}><Text style={[styles.brand, night && styles.darkInk]}
       accessibilityActions={webVisible && (refreshable(webLocation.current) || reloadable(webLocation.current)) ? [{ name: 'refresh', label: 'Actualiser les données' }] : []}
       onAccessibilityAction={event => { if (event.nativeEvent.actionName !== 'refresh') return; if (reloadable(webLocation.current)) reloadPage(); else refresh(); }}>PaceForge</Text></View>
-      <Pressable accessibilityRole="button" accessibilityLabel="Réglages et connexions" accessibilityState={{ disabled: busy || leaving || offline.busy }} disabled={busy || leaving || offline.busy} onPress={() => openTab('devices')} style={styles.settings}><Text style={[styles.settingsText, night && styles.darkAccent]}>Réglages</Text></Pressable></View>
+      <Pressable accessibilityRole="button" accessibilityLabel="Réglages et connexions" accessibilityState={{ disabled: busy || leaving }} disabled={busy || leaving} onPress={() => openTab('devices')} style={styles.settings}><Text style={[styles.settingsText, night && styles.darkAccent]}>Réglages</Text></Pressable></View>
     {webVisible && refreshable(webLocation.current) && userRefreshing && (busy || pageRefreshing) ? <View style={[styles.syncStatus, night && styles.darkSurface]} accessibilityLiveRegion="polite">
       <ActivityIndicator size="small" color={night ? '#a6a6ad' : '#63636a'} /><Text style={[styles.syncText, night && styles.darkMuted]}>Actualisation…</Text>
     </View> : null}
@@ -886,20 +899,14 @@ function Companion() {
       accessibilityLabel={`${visibleIssue} ${retryNavigation.current ? 'Réessayer la sauvegarde.' : consentNotice ? 'Ouvrir Santé.' : 'Ouvrir les connexions.'}`}
       onPress={() => retryNavigation.current ? afterSave(retryNavigation.current) : consentNotice ? openConsent() : openSyncDetails()}><Text style={[styles.syncText, night && styles.darkMuted]}>{visibleIssue}</Text><Text style={[styles.noticeLink, night && styles.darkAccent]}>{retryNavigation.current ? 'Réessayer' : consentNotice ? 'Ouvrir Santé' : 'Détails ›'}</Text></Pressable> : null}
     <View style={styles.content}>
-    {offline.view !== null && <OfflinePlansScreen plans={offline.library.plans} selected={offline.view} select={offline.setView}
-      notice={offline.notice} remove={offline.remove} close={() => { offline.setView(null); setTab('courses'); loadScreen(tabLocations.current.courses || ORIGIN + '/simulator'); }} />}
     {openingSettings && <View style={styles.returning} accessibilityLabel="Chargement des réglages"><ActivityIndicator color={night ? '#a6a6ad' : '#0b5f6e'} /></View>}
-    {tab === 'devices' && !showWeb && offline.view === null && !openingSettings && <DevicesScreen detail={detail} select={selectDetail} pair={pair} last={last} report={report}
+    {tab === 'devices' && !showWeb && !openingSettings && <DevicesScreen detail={detail} select={selectDetail} pair={pair} last={last} report={report}
       busy={busy} ready={ready} status={status} error={error || (detail === 'health' ? '' : visibleIssue)} connections={connections} needsReconnect={needsReconnect}
       connectHealth={connectHealth} sync={() => sync(false, false, false, true)} disconnect={disconnect}
       connect={connectProvider} act={refreshConnections} retry={() => openTab('devices')} openConsent={openConsent} />}
-    {webVisible && tab === 'courses' && (offline.busy || offline.notice) && <View style={[styles.syncStatus, night && styles.darkSurface]} accessibilityLiveRegion="polite">
-      {offline.busy && <ActivityIndicator size="small" />}<Text style={[styles.syncText, night && styles.darkMuted]}>{offline.busy ? 'Enregistrement du plan sur le téléphone…' : offline.notice}</Text>
-    </View>}
     {webVisible && loadError ? <View style={styles.unavailable}>
       <Text accessibilityRole="header" style={[styles.brand, night && styles.darkInk]}>Écran indisponible</Text>
       <Text style={[styles.syncText, night && styles.darkMuted]}>{loadError}</Text>
-      {tab === 'courses' && <Button text="Plans hors connexion" secondary onPress={() => offline.setView('list')} />}
       <Button text="Réessayer" onPress={() => { setLoadError(''); recoveringProcess.current = true; web.current?.reload(); }} />
     </View> : webVisible && (concealBridge || concealLoading) ? <View style={styles.returning} accessibilityLabel="Chargement de PaceForge"><ActivityIndicator color="#0b5f6e" /></View> : null}
     <View style={[styles.web, (!webVisible || concealBridge || concealLoading || !!loadError) && styles.hidden]} pointerEvents={webVisible && !concealBridge && !concealLoading && !loadError ? 'auto' : 'none'} accessibilityElementsHidden={!webVisible || concealBridge || concealLoading || !!loadError} importantForAccessibility={webVisible && !concealBridge && !concealLoading && !loadError ? 'auto' : 'no-hide-descendants'}>
@@ -921,7 +928,10 @@ function Companion() {
           try { setPagePath(new URL(event.nativeEvent.url).pathname); } catch { setPagePath(''); }
           if (frameLoading.current) { frameUrl.current = event.nativeEvent.url; frameLoading.current = false; }
           if (pageLoadFailed.current) return;
-          if (!isBridgeUrl(event.nativeEvent.url)) offline.loaded(event.nativeEvent.url);
+          if (!isBridgeUrl(event.nativeEvent.url) && trusted(event.nativeEvent.url)) {
+            accountAsked.current = { nonce: random(), url: event.nativeEvent.url };
+            web.current?.injectJavaScript(accountScript(accountAsked.current.nonce));
+          }
           if (isBridgeUrl(event.nativeEvent.url)) {
             documentUrl.current = event.nativeEvent.url; documentReady.current = false; setBridgeDocument(true);
             if (pending.current) web.current?.injectJavaScript(retryBridgeScript);
@@ -972,9 +982,8 @@ function Companion() {
             if (official) { connectFromWeb(official[1] as Provider); return false; }
             return true;
           }
-          const saveOffline = /^paceforge:\/\/offline\/save\/(\d+)$/.exec(request.url);
-          if (saveOffline) { afterSave(() => offline.save(Number(saveOffline[1]), documentUrl.current)); return false; }
-          if (request.url === 'paceforge://offline') { afterSave(() => { setTab('courses'); offline.setView('list'); }); return false; }
+          // « Plans hors connexion » is gone: a page cached before its links left opens nothing
+          if (request.url.startsWith('paceforge://offline')) return false;
           if (request.url === 'paceforge://devices') { openTab('devices'); return false; }
           if (request.url === 'paceforge://health') { openHealth(); return false; }
           // Coaching › « S’abonner au calendrier »: the system's calendar app takes the feed and offers the subscription.

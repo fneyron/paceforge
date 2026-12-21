@@ -93,7 +93,8 @@ export function agendaReturnUrl(provider: string, returned: string | null): stri
     if (code && agendaResults.includes(code) && u!.searchParams.get('connexion') === provider) result = code;
   } catch { /* cancelled */ }
   const name = agendaProviders.includes(provider) ? provider : 'google';
-  return `${ORIGIN}/coaching?outil=agenda&connexion=${name}&resultat=${result}#coach-tool-agenda`;
+  // Réglages › « Éviter mes rendez-vous » (owner, 2026-12-21: « un seul menu settings »), a path for openSettings
+  return `/settings?outil=agenda&connexion=${name}&resultat=${result}#agenda`;
 }
 export function tabForUrl(url: string): Tab | null {
   if (!trusted(url)) return null;

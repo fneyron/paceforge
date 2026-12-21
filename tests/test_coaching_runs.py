@@ -599,7 +599,7 @@ async def test_a_hard_session_most_tuesdays_is_kept_there_by_itself(client, peop
     assert await task.run(db_session) == 1
     assert _state_of(await _rows(db_session, athlete)) == first and (await _plan_of(db_session, athlete)).fixed == fixed
     # « Ma séance fixe » shows it as any fixed session
-    tools = (await client.get("/coaching?outil=fixe")).text
+    tools = (await client.get("/settings?outil=fixe")).text
     assert "Mardi · 1h35 · Séance fixe" in tools and 'id="coach-fixed-remove"' in tools
 
 

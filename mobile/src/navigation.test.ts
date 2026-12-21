@@ -164,13 +164,13 @@ test('« Mon agenda »: only the site\'s agenda sheet with a ticket opens the sy
     `https://accounts.google.com/mobile/oauth/agenda/google#${ticket}`,
     'https://paceforge.fr/mobile/oauth/agenda/google#<script>alert(1)</script>',
   ]) assert.equal(agendaSheetUrl(url), null, url);
-  const base = 'https://paceforge.fr/coaching?outil=agenda&connexion=google&resultat=';
-  assert.equal(agendaReturnUrl('google', `${agendaScheme}?connexion=google&resultat=ok`), `${base}ok#coach-tool-agenda`);
-  assert.equal(agendaReturnUrl('google', `${agendaScheme}?connexion=google&resultat=organisation`), `${base}organisation#coach-tool-agenda`);
-  assert.equal(agendaReturnUrl('google', null), `${base}annule#coach-tool-agenda`, 'the sheet closed by hand');
-  assert.equal(agendaReturnUrl('google', `${agendaScheme}?connexion=google&resultat=<b>`), `${base}annule#coach-tool-agenda`);
-  assert.equal(agendaReturnUrl('google', `${agendaScheme}?connexion=microsoft&resultat=ok`), `${base}annule#coach-tool-agenda`);
-  assert.equal(agendaReturnUrl('google', 'paceforge://devices?connexion=google&resultat=ok'), `${base}annule#coach-tool-agenda`);
+  const base = '/settings?outil=agenda&connexion=google&resultat=';
+  assert.equal(agendaReturnUrl('google', `${agendaScheme}?connexion=google&resultat=ok`), `${base}ok#agenda`);
+  assert.equal(agendaReturnUrl('google', `${agendaScheme}?connexion=google&resultat=organisation`), `${base}organisation#agenda`);
+  assert.equal(agendaReturnUrl('google', null), `${base}annule#agenda`, 'the sheet closed by hand');
+  assert.equal(agendaReturnUrl('google', `${agendaScheme}?connexion=google&resultat=<b>`), `${base}annule#agenda`);
+  assert.equal(agendaReturnUrl('google', `${agendaScheme}?connexion=microsoft&resultat=ok`), `${base}annule#agenda`);
+  assert.equal(agendaReturnUrl('google', 'paceforge://devices?connexion=google&resultat=ok'), `${base}annule#agenda`);
   assert.equal(agendaReturnUrl('microsoft', `${agendaScheme}?connexion=microsoft&resultat=panne`),
-    'https://paceforge.fr/coaching?outil=agenda&connexion=microsoft&resultat=panne#coach-tool-agenda');
+    '/settings?outil=agenda&connexion=microsoft&resultat=panne#agenda');
 });

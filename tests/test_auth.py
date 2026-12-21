@@ -321,8 +321,8 @@ async def test_api_404s_are_json_pages_stay_html(client, test_user):
     from app.dependencies import get_current_user
 
     client._transport.app.dependency_overrides[get_current_user] = lambda: test_user
-    r = await client.get("/api/simulator/routes/987654/offline")  # the phone app's offline plan, gone
-    assert r.status_code == 404 and r.json() == {"detail": "Not Found"}
+    r = await client.get("/api/simulator/routes/987654/gpx")  # a plan that is not there
+    assert r.status_code == 404 and r.json() == {"error": "Parcours non trouvé"}
     r = await client.get("/api/nothing-here")
     assert r.status_code == 404 and r.headers["content-type"].startswith("application/json")
     assert r.json() == {"detail": "Not Found"}
