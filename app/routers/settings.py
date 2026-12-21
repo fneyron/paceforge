@@ -101,6 +101,11 @@ async def _settings_context(request: Request, user: User, db: AsyncSession, **fl
         flags["phones_linked"], flags["phones_last_sync"] = await _phones_linked(db, user.id)
     # Profil › « Source prioritaire »: only with two sources or more to choose from
     flags.setdefault("health_sources", await _health_sources(db, user.id, flags))
+    from app.services.heart_rate_reference import AGE_MAX, AGE_MIN
+
+    year = datetime.now(timezone.utc).year
+    flags.setdefault("birth_year_min", year - AGE_MAX)
+    flags.setdefault("birth_year_max", year - AGE_MIN)
     return {"request": request, "user": user, "activity_count": total, **flags}
 
 
@@ -267,8 +272,28 @@ async def save_settings(
     if max_hr_submitted and max_heart_rate.strip() and not valid_max_hr(max_hr):
         ctx = await _settings_context(request, user, db, max_hr_bad=True)
         return templates.TemplateResponse(request, "settings.html", context=ctx, status_code=422)
+    # sex and birth year: each only when the form sent it (a form without them leaves the saved values); read from the
+    # form itself, as FastAPI turns an empty field (« Non précisé », a cleared year) into its default
+    form = await request.form()
+    sex = form.get("sex") if "sex" in form else None
+    birth_year = form.get("birth_year") if "birth_year" in form else None
+    sex = sex if isinstance(sex, str) else None
+    birth_year = birth_year if isinstance(birth_year, str) else None
+    if sex is not None and sex not in ("", "F", "M"):
+        ctx = await _settings_context(request, user, db, sex_bad=True)
+        return templates.TemplateResponse(request, "settings.html", context=ctx, status_code=422)
+    from app.services.heart_rate_reference import valid_birth_year
+
+    year = _to_float(birth_year or "")
+    if birth_year is not None and birth_year.strip() and not valid_birth_year(year, datetime.now(timezone.utc).date()):
+        ctx = await _settings_context(request, user, db, birth_year_bad=True)
+        return templates.TemplateResponse(request, "settings.html", context=ctx, status_code=422)
     if max_hr_submitted:
         user.max_heart_rate = int(max_hr) if max_hr is not None else None
+    if sex is not None:
+        user.sex = sex or None
+    if birth_year is not None:
+        user.birth_year = int(year) if year is not None and birth_year.strip() else None
     if weight != user.weight_kg:  # typed now: dated, so the most recent of it and the weigh-ins wins (athlete_weight)
         user.weight_kg = weight
         user.weight_set_at = datetime.now(timezone.utc) if weight is not None else None

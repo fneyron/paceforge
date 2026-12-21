@@ -102,3 +102,59 @@ async def test_historical_reference_keeps_its_full_evidence_window_when_read_lat
     assert retrospective == direct
     assert retrospective["reference"] == 179
     assert len(retrospective["evidence"]) == 2
+
+
+# ── sex and birth year (Réglages › Profil, 2026-12-21) ──────────────────────
+
+def test_age_predicted_maximum_is_tanaka_and_ranks_last():
+    """208 − 0.7 × age (Tanaka, Monahan & Seals 2001), only when neither a typed nor an observed maximum exists."""
+    year = D.year
+    assert reference.age_predicted(year - 40, D) == 180  # 208 − 28
+    assert reference.age_predicted(year - 25, D) == 191  # 208 − 17.5 = 190.5, rounded half up
+    assert reference.age_predicted(None, D) is None
+    assert reference.age_predicted(year - 5, D) is None and reference.age_predicted(year - 120, D) is None
+    alone = reference.resolve([], D, reference.Profile(None, year - 40))
+    assert alone == {"reference": 180, "source": "age", "estimated": True, "evidence": []}
+    runs = [supported_run(12, 178), supported_run(10, 179)]
+    assert reference.resolve(runs, D, reference.Profile(None, year - 40))["source"] == "observed"
+    assert reference.resolve(runs, D, reference.Profile(183, year - 40))["reference"] == 183
+    assert reference.resolve([], D, reference.Profile(None, None))["source"] == "unavailable"
+    assert st.hr_max([], D, reference.Profile(None, year - 40)) == 180
+    assert reference.label(alone) == "FC maximale estimée par l’âge"
+    assert reference.label({"source": "confirmed"}) == "FC maximale renseignée"
+
+
+def test_profile_reads_the_user_fields():
+    user = User(max_heart_rate=None, birth_year=1990, sex="F")
+    assert reference.profile(user) == reference.Profile(None, 1990)
+    assert reference.profile(object()) == reference.Profile()
+
+
+def test_women_load_uses_banister_women_constants():
+    """Banister 1991: 0.86·x·e^(1.67x) for women, 0.64·x·e^(1.92x) for men (and when the sex is unsaid)."""
+    import math
+
+    x = (160 - 50) / (190 - 50)
+    assert st.minute_load(160, 50, 190, "F") == pytest.approx(x * 0.86 * math.exp(1.67 * x))
+    assert st.minute_load(160, 50, 190, "M") == pytest.approx(x * 0.64 * math.exp(1.92 * x))
+    assert st.minute_load(160, 50, 190, None) == st.minute_load(160, 50, 190, "M")
+    run = supported_run(1)
+    assert st.loads([run], D, 50, 190, "F")[run.id] != st.loads([run], D, 50, 190)[run.id]
+
+
+async def test_training_load_reads_the_athlete_sex_and_birth_year(db_session, test_user):
+    """Without a typed or an observed maximum, the birth year gives the reference; « F » the women's constants."""
+    test_user.max_heart_rate, test_user.birth_year = None, D.year - 40
+    s = supported_run(1, 170)
+    db_session.add(Activity(user_id=test_user.id, sport_type="Run", name="Course", start_date=s.start,
+                            distance=7500, moving_time=2700, elapsed_time=2700, average_heartrate=150,
+                            max_heartrate=170, raw_data={}))
+    await db_session.flush()
+    st._CACHE.clear()
+    now = datetime.combine(D, time(23), tzinfo=UTC)
+    men = await calculate_training_load(db_session, test_user.id, now, zone=UTC)
+    assert men.hr_reference["reference"] == 180 and men.hr_reference["source"] == "age"
+    test_user.sex = "F"
+    st._CACHE.clear()
+    women = await calculate_training_load(db_session, test_user.id, now, zone=UTC)
+    assert women.load_7d != men.load_7d

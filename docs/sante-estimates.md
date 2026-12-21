@@ -112,12 +112,13 @@ Détails et raisons du retrait de `cumulative-1` : [recovery-cumulative.md](reco
 
 - **Charge d'une séance L.** Ses minutes, tour par tour (sinon par kilomètre), pondérées par
   x·0,64·e^(1,92·x), x étant la part de la réserve cardiaque (Morton, Fitz-Clarke et Banister
-  1990). Constantes féminines 0,86 et 1,67 dès que le sexe sera connu. Il n'y a pas encore de
-  champ : les constantes masculines s'appliquent par défaut.
+  1990). Constantes féminines 0,86 et 1,67 (Banister 1991) quand l'athlète a choisi « Femme » dans
+  Réglages › Profil ; les constantes masculines pour « Homme » et quand le sexe n'est pas précisé.
 - **Bornes.** Les mêmes pour toutes les séances de toutes les vues, celles du jour. FC de repos :
   médiane des FC de nuit sur 60 jours, sinon 50 ; les minima de journée ne remplacent plus les nuits.
   Référence haute : même résolution que les zones et les plans, FC maximale confirmée du profil puis
-  repère corroboré des activités détaillées (section suivante). Aucune valeur 190 par défaut.
+  repère corroboré des activités détaillées, puis FC maximale estimée par l'âge si l'année de naissance
+  est connue (section suivante). Aucune valeur 190 par défaut.
   Sans référence haute, la charge reste une estimation fondée sur la durée, pas une charge cardiaque mesurée.
 - **Séance estimée.** Sans FC lisible, et toujours pour la musculation : sa durée × la charge par
   minute médiane de sa famille de sports sur 12 mois (5 séances lues au moins), sinon de toutes les
@@ -185,7 +186,17 @@ Les affichages et anciens calculs de charge peuvent donc évoluer après un chan
 Un plafond cardio de course saisi explicitement reste prioritaire. Sinon, les plans et leurs exports
 utilisent la référence partagée ; sans elle, aucun plafond n'est inventé. Le débrief lit les plafonds
 de chaque tronçon du même guide (terrain et décroissance compris), au lieu d'un plafond global.
-Les explications distinguent toujours maximum confirmé, repère observé provisoire et absence de référence.
+Les explications distinguent toujours maximum confirmé, repère observé provisoire, estimation par l'âge
+et absence de référence.
+
+**Estimation par l'âge (21 déc. 2026).** Sans maximum confirmé ni repère observé, et si l'athlète a
+renseigné son année de naissance dans Réglages › Profil, la référence est 208 − 0,7 × âge
+([Tanaka, Monahan et Seals 2001](https://pubmed.ncbi.nlm.nih.gov/11153730/) : méta-analyse de 351 études,
+18 712 personnes, confirmée sur 514 sujets testés en laboratoire ; pas d'écart entre femmes et hommes ni
+selon le niveau d'activité, d'où une seule formule). L'âge est celui de l'année en cours. L'erreur
+individuelle est d'environ ± 10 bpm : la carte le dit (« FC maximale estimée par l'âge ») et toute
+mesure la remplace. Elle sert à la charge, aux zones et aux plafonds de course comme les autres
+références, mais n'est jamais envoyée au réglage du plan par IA (l'âge s'en déduirait).
 
 ## C7 — Contexte après un effort enregistré
 

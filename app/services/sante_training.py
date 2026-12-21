@@ -356,8 +356,9 @@ async def athlete_today(db: AsyncSession, user_id: int, now: datetime | None = N
 
 # ── heart-rate bounds ───────────────────────────────────────────────────────
 
-def hr_max(sessions: list[Session], today: date, maximum: float | None = None) -> float | None:
-    """The shared confirmed or corroborated reference, never an invented default."""
+def hr_max(sessions: list[Session], today: date, maximum=None) -> float | None:
+    """The shared reference (heart_rate_reference.resolve: confirmed, else corroborated, else predicted from the
+    birth year when `maximum` is the athlete's Profile), never an invented default."""
     from app.services.heart_rate_reference import resolve
 
     return resolve(sessions, today, maximum)["reference"]
@@ -381,8 +382,8 @@ def hr_rest(night_rhr: dict[date, float], day_min: dict[date, float], today: dat
 # TRIMP, no points). No brand load is read. One set of bounds a day (rest: the median sleeping HR of 60 days, else
 # 50; max: the shared confirmed or corroborated reference) weighs every session of every view
 # that day: the Entraînement dial, the Charge cumulée curves and Activités' 7 / 28 days (sante_load).
-LOAD_A, LOAD_B = 0.64, 1.92  # (H) Banister 1991's men's constants: no sex is known to the app (women's: LOAD_WOMEN)
-LOAD_WOMEN = (0.86, 1.67)  # Banister 1991's women's constants, read once the athlete's sex is known
+LOAD_A, LOAD_B = 0.64, 1.92  # Banister 1991's men's constants, also when the athlete left their sex unsaid (H)
+LOAD_WOMEN = (0.86, 1.67)  # Banister 1991's women's constants, for an athlete who said « Femme » (Réglages › Profil)
 SEG_COVER = 0.8  # (H) laps (else km splits) with HR over 80 % of the moving time: their load, scaled to it
 HR_FLOOR, HR_OVER_MAX = 40, 10  # (H) an average under 40 bpm or over max + 10 bpm: a glitch, no HR
 RUN_MIN_HRR = 0.3  # (H) a run under 30 % of the heart-rate reserve: an optical dropout, no HR
@@ -394,8 +395,8 @@ RATE_DEFAULT = 1.2  # (H) else an easy minute's (60 % of the reserve)
 
 
 def load_constants(sex: str | None = None) -> tuple[float, float]:
-    """Banister's (a, b): the women's (0.86, 1.67) for « F », else the men's (0.64, 1.92), the app's default (no
-    sex field)."""
+    """Banister's (a, b): the women's (0.86, 1.67) for « F », else the men's (0.64, 1.92), also the default when the
+    athlete left Réglages' « Sexe » unsaid."""
     return LOAD_WOMEN if sex == "F" else (LOAD_A, LOAD_B)
 
 
@@ -902,7 +903,7 @@ class _Unit:
         return sum(m * hr for m, hr in timed) / sum(m for m, _ in timed) >= rest + VIGOROUS_HRR * (peak - rest)
 
 
-def hr_bounds(sessions: list[Session], rest_of, maximum: float | None = None):
+def hr_bounds(sessions: list[Session], rest_of, maximum=None):
     """`bounds(day)` → (rest, peak) as of that day: `rest_of(day)` (nights.rest_hr on the nights: the median
     nightly HR of the 60 days up to it, else 50) and hr_max of the sessions up to it; each day computed once.
     The same whichever later day reads it: a past day of the score's history sees what today sees."""
@@ -963,7 +964,7 @@ def _chains(sessions: list[Session]) -> list[tuple[list[Session], datetime, date
     return out
 
 
-def efforts(sessions: list[Session], rest_of=None, maximum: float | None = None) -> list[Effort]:
+def efforts(sessions: list[Session], rest_of=None, maximum=None) -> list[Effort]:
     """The big efforts among the sessions, by end: each activity, or chain of
     activities without a real stop (< 30 min apart, H), is its own effort,
     sized from its first start to its last end (stops included), named and
