@@ -204,7 +204,7 @@ async def test_settings_show_the_consent_and_its_withdrawal(client, db_session, 
     async with _as(client, test_user) as c:
         page = (await c.get("/settings")).text
         assert "<span>Consentement donné le</span><b>25 octobre 2026</b>" in page and ">Autorisées<" in page
-        fold = page[page.index('<details class="pf-consent-withdraw"'):page.index("</details>",
+        fold = page[page.index('<details class="pf-consent-withdraw pf-erase-fold"'):page.index("</details>",
                                                                                    page.index("pf-consent-withdraw"))]
         assert 'action="/settings/health-consent/withdraw"' in fold and "Retirer mon consentement" in fold
         assert ERASE_CONFIRM in fold  # confirmed before anything is erased
@@ -219,8 +219,8 @@ async def test_settings_show_the_consent_and_its_withdrawal(client, db_session, 
                                    metric="steps", value=8000, sources=["iPhone"]))
         await db_session.flush()
         page = (await c.get("/settings")).text
-        fold = page[page.index('<details class="pf-consent-withdraw"'):]
-        assert "<summary class=\"pf-link\">Refuser et effacer</summary>" in fold and ERASE_CONFIRM in fold
+        fold = page[page.index('<details class="pf-consent-withdraw pf-erase-fold"'):]
+        assert '<summary class="pf-btn pf-btn-secondary pf-btn-sm pf-btn-off">Refuser et effacer</summary>' in fold and ERASE_CONFIRM in fold
 
 
 async def test_settings_link_the_legal_pages_and_say_where_the_export_is_in_the_app(client, test_user, no_commit):
@@ -232,10 +232,13 @@ async def test_settings_link_the_legal_pages_and_say_where_the_export_is_in_the_
     assert page.index("Supprimer mon compte") < page.index('class="pf-set-legal"')
     for href, label in (("/privacy", "Confidentialité"), ("/cgu", "CGU"), ("/mentions-legales", "Mentions légales")):
         assert f'<a href="{href}">{label}</a>' in legal, href
-    # the app's web view has no downloads: its export row says where, without a link
-    native = page[page.index('<div class="pf-srow pf-native-only">'):]
-    native = native[:native.index("</div>")]
-    assert "Télécharger mes données" in native and "sur paceforge.fr" in native and "href" not in native
+    # the export row unfolds like the others; the app's web view has no downloads: it says where, without a link
+    row = page[page.index('<details class="pf-srow-d" id="export">'):]
+    row = row[:row.index("</details>")]
+    assert "Télécharger mes données" in row and 'class="pf-srow-chev"' in row
+    native = row[row.index('pf-native-only">'):]
+    native = native[:native.index("</p>")]
+    assert "sur paceforge.fr" in native and "href" not in native
 
 
 async def test_refusing_erases_the_health_data_of_an_account_that_never_consented(client, db_session, newcomer,
