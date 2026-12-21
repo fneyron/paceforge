@@ -224,7 +224,8 @@ async def test_the_card_and_the_way_back_are_for_an_app_older_than_its_coaching_
     assert activities.count('<a href="/coaching" class="pf-coach-entry pf-old-shell-only">') == 1
     onboarding = (await client.get("/coaching")).text
     athletes = (await client.get("/coaching/athletes")).text
-    assert back in onboarding and back in athletes
+    assert back in onboarding
+    assert '<a href="/coaching" class="pf-back">' in athletes  # « Suivre un plan » is a page of Coaching, on every screen
     await _plan(client, db_session, people.athlete)
     page = (await client.get("/coaching")).text
     assert back in page

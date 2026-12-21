@@ -170,16 +170,16 @@ async def test_the_race_page_links_to_the_plan_or_offers_to_make_one(client, peo
     goal = await _race(db_session, athlete, clock.day + timedelta(days=75))
     other = await _race(db_session, athlete, clock.day + timedelta(days=120), name="Autre course")
     past = await _race(db_session, athlete, clock.day - timedelta(days=5), name="Passée")
-    offer = f'href="/coaching?refaire=1&amp;course={other.id}">Préparer cette course avec Coaching ›</a>'
+    offer = f'href="/coaching?refaire=1&amp;course={other.id}">Préparer cette course avec Coaching</a>'
     assert offer in (await client.get(f"/simulator/routes/{other.id}")).text, "no plan yet: the way to make one"
     plan = await _plan(client, db_session, athlete, goal=str(goal.id))
     weeks = (cp.monday_of(clock.day + timedelta(days=75)) - cp.monday_of(clock.day)).days // 7 + 1
     page = (await client.get(f"/simulator/routes/{goal.id}")).text
-    assert f'href="/coaching">Plan de coaching · semaine 1 sur {weeks} ›</a>' in page
+    assert f'href="/coaching">Plan de coaching · semaine 1 sur {weeks}</a>' in page
     assert page.count("Plan de coaching") == 1 and "Préparer cette course avec Coaching" not in page
     plan.start_monday -= timedelta(weeks=4)
     await db_session.flush()
-    assert f"Plan de coaching · semaine 5 sur {weeks + 4} ›" in (await client.get(f"/simulator/routes/{goal.id}")).text
+    assert f"Plan de coaching · semaine 5 sur {weeks + 4}" in (await client.get(f"/simulator/routes/{goal.id}")).text
     assert offer in (await client.get(f"/simulator/routes/{other.id}")).text
     assert "Coaching" not in (await client.get(f"/simulator/routes/{past.id}")).text.split('id="rpanel-plan"')[1] \
         .split('id="rpanel-tool"')[0], "a race behind: no line"

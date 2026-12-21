@@ -99,6 +99,14 @@ async def test_deep_health_is_rate_limited_per_address_the_plain_one_never(clien
 
     monkeypatch.setattr(database, "engine", engine)
     _fake_redis(monkeypatch)
+    # the count is under test, not the database: a SQLite SELECT 1 past the probe's 2 s on a loaded CI runner gave a 503
+    # among the 30 (21 Dec 2026, on main and on PR 78); the probe itself is covered by the tests above
+    import app.main as main_module
+
+    async def answers() -> bool:
+        return True
+
+    monkeypatch.setattr(main_module, "_db_answers", answers)
     codes = [(await client.get("/health?deep=1", headers={"X-Forwarded-For": "203.0.113.5"})).status_code
              for _ in range(31)]
     assert codes == [200] * 30 + [429]

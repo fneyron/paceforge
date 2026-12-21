@@ -21,7 +21,7 @@
 {#- a step at either end is aria-disabled, never disabled: it keeps its focus (a disabled button drops it to <body>);
     the link row is reserved whenever a slot has a link (visibility, never display: the plot never moves) -#}
 {% set top = (c.n or 0) - 1 + (1 if c.rest else 0) %}{% set ln = c.link_now %}
-{% set link %}{% if c.links %}<a class="pf-viz-link{% if not ln %} is-off{% endif %}" data-r-href href="{{ ln.href if ln else '#' }}"{% if not ln %} aria-hidden="true" tabindex="-1"{% endif %}>{{ ln.label if ln else 'Voir ›' }}</a>{% endif %}{% endset %}
+{% set link %}{% if c.links %}<a class="pf-viz-link{% if not ln %} is-off{% endif %}" data-r-href href="{{ ln.href if ln else '#' }}"{% if not ln %} aria-hidden="true" tabindex="-1"{% endif %}>{{ ln.label if ln else 'Voir' }}</a>{% endif %}{% endset %}
 <figure class="pf-viz {{ cls }}{% if quiet %} pf-viz-quiet{% endif %}" data-viz data-viz-key="{{ key }}"{% if group %} data-viz-group="{{ group }}"{% endif %}{% if card %} data-tone="{{ c.tone_now }}"{% endif %}>
     <figcaption class="sr-only">{{ c.summary or title }}</figcaption>
     {% if card %}

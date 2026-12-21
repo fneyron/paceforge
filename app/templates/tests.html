@@ -27,7 +27,7 @@
         {% endif %}
         {% elif lac %}<p class="pf-viz-cap">Dernier test : seuils non calculés. {{ levels.missing }}</p>
         {% else %}<p class="pf-viz-cap">Avec un lecteur de lactate : des paliers de 4 minutes, du facile au très dur, donnent tes deux seuils.</p>{% endif %}
-        <p class="pf-state-links">{% if lac %}<a href="/sante/lactate/{{ lac.id }}">Voir le test ›</a> {% endif %}<a href="/sante/lactate#nouveau-test">{{ 'Nouveau test' if lac else 'Faire un test' }} ›</a></p>
+        <p class="pf-state-links">{% if lac %}<a href="/sante/lactate/{{ lac.id }}">Voir le test</a> {% endif %}<a href="/sante/lactate#nouveau-test">{{ 'Nouveau test' if lac else 'Faire un test' }}</a></p>
     </section>
 
     <section id="test-muscles" class="pf-health-panel pf-test-card" aria-labelledby="h-test-muscles">
@@ -36,7 +36,7 @@
         {% if to_work %}<p class="pf-viz-cap">À travailler :</p><ul class="pf-test-work">{% for line in to_work %}<li>{{ line }}</li>{% endfor %}</ul>
         {% else %}<p class="pf-viz-cap">Rien ne ressort : tes deux côtés sont proches et au niveau des repères publiés.</p>{% endif %}
         {% else %}<p class="pf-viz-cap">Mollets, ischios, saut et gainage, une jambe à la fois, face aux repères publiés.</p>{% endif %}
-        <p class="pf-state-links">{% if mus %}<a href="/sante/muscles/{{ mus.id }}">Voir les résultats ›</a> {% endif %}<a href="/sante/muscles#nouveau-test">{{ 'Nouveaux tests' if mus else 'Faire les tests' }} ›</a></p>
+        <p class="pf-state-links">{% if mus %}<a href="/sante/muscles/{{ mus.id }}">Voir les résultats</a> {% endif %}<a href="/sante/muscles#nouveau-test">{{ 'Nouveaux tests' if mus else 'Faire les tests' }}</a></p>
     </section>
 </div>
 {% endblock %}

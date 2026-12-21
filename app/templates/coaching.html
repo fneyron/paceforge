@@ -41,7 +41,7 @@
     {% if events %}
     <section class="pf-ev-strip" aria-labelledby="coach-events-h">
         <div class="pf-ev-strip-head"><h2 class="pf-sec-h" id="coach-events-h">Événements</h2>
-            <a class="pf-sum-link" id="coach-events-all" href="/coaching/evenements">{% if events.pending %}<span class="pf-ev-pending">{{ events.pending }} {{ "invitation" if events.pending == 1 else "invitations" }}</span> · {% endif %}Tout voir ›</a></div>
+            <a class="pf-sum-link" id="coach-events-all" href="/coaching/evenements">{% if events.pending %}<span class="pf-ev-pending">{{ events.pending }} {{ "invitation" if events.pending == 1 else "invitations" }}</span> · {% endif %}Tout voir</a></div>
         {% if events.next %}<ul class="pf-ev-list">{% for l in events.next %}<li><a class="pf-ev-row" href="/coaching/evenements/{{ l.event.id }}" id="coach-event-row-{{ l.event.id }}"><span class="pf-ev-kind is-{{ l.event.kind }}">{{ {"sortie": "Sortie de groupe", "stage": "Stage", "course": "Course"}[l.event.kind] }}</span><b class="pf-ev-title">{{ l.event.title }}</b><span class="pf-ev-when">{{ l.when }}{% if l.member.answer == "peutetre" %} · peut-être{% endif %}</span>{{ icon("chev-r", "pf-chev") }}</a></li>{% endfor %}</ul>
         {% else %}<p class="pf-ev-empty">Organise une sortie de groupe, un stage ou une course à plusieurs. <a class="pf-link" href="/coaching/evenements/nouveau" id="coach-event-new">Créer un événement</a></p>{% endif %}
     </section>

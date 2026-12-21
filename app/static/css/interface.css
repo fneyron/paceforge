@@ -256,8 +256,6 @@ hr.pf-hr, .pf-hr { border: 0; border-top: 1px solid rgb(var(--pf-line)); }
 .pf-viz-avg { stroke: rgb(var(--pf-ink)); stroke-width: 1.25; stroke-dasharray: 5 4; shape-rendering: crispEdges; }   /* the average of the complete weeks, labelled « moy. » */
 .pf-train-fold > summary { display: flex; align-items: center; gap: 6px; min-height: 52px; cursor: pointer; list-style: none; font-family: var(--pf-font-display); font-size: 1.0625rem; font-weight: 650; letter-spacing: -.01em; color: rgb(var(--pf-ink)); }
 .pf-train-fold > summary::-webkit-details-marker { display: none; }
-.pf-train-fold > summary::after { content: "›"; content: "›" / ""; display: inline-block; margin-left: auto; font-size: 1.375rem; line-height: 1; color: rgb(var(--pf-gray-400)); }
-.pf-train-fold[open] > summary::after { transform: rotate(90deg); }
 .pf-train-fold > summary:focus-visible { outline: 2px solid rgb(var(--pf-accent)); outline-offset: 2px; }
 .pf-train-fold[open] { padding-bottom: 14px; }
 .pf-train-warn { font-family: var(--pf-font-text); font-size: 0.9375rem; font-weight: 600; color: rgb(var(--pf-warn)); }
@@ -622,8 +620,6 @@ a.pf-ring:active { background: rgb(var(--pf-soft)); }
 .pf-health-panels > .pf-health-panel { background: rgb(var(--pf-surface)); border: 1px solid rgb(var(--pf-line)); border-radius: 22px; overflow: clip; min-width: 0; }   /* Coaching's card */
 .pf-health-panel > summary { display: flex; align-items: center; gap: 12px; min-height: 72px; padding: 18px 20px; cursor: pointer; list-style: none; color: rgb(var(--pf-ink)); font-weight: 650; font-size: 1.0625rem; letter-spacing: -.015em; }
 .pf-health-panel > summary::-webkit-details-marker { display: none; }
-.pf-health-panel > summary::after { content: ''; flex: none; width: 7px; height: 7px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: rotate(45deg); margin-left: auto; color: rgb(var(--pf-gray-500)); }
-.pf-health-panel[open] > summary::after { transform: rotate(225deg); }
 .pf-health-panel > summary small { display: block; margin-top: 2px; font-size: 0.75rem; line-height: 1.4; font-weight: 400; color: rgb(var(--pf-gray-500)); }
 .pf-health-panel > summary:focus-visible { outline: 2px solid rgb(var(--pf-accent)); outline-offset: -3px; border-radius: 10px; }
 .pf-panel-value { margin-left: auto; text-align: right; font-size: 1.25rem; font-weight: 650; font-variant-numeric: tabular-nums; letter-spacing: -.035em; }
@@ -702,8 +698,6 @@ a.pf-ring:active { background: rgb(var(--pf-soft)); }
 .pf-chart-details { margin-top: 6px; }
 .pf-chart-details > summary { display: flex; align-items: center; gap: 6px; min-height: 44px; width: fit-content; cursor: pointer; list-style: none; color: rgb(var(--pf-gray-600)); font-size: 0.8125rem; font-weight: 500; }
 .pf-chart-details > summary::-webkit-details-marker { display: none; }
-.pf-chart-details > summary::after { content: '›'; font-size: 1.125rem; line-height: 1; }
-.pf-chart-details[open] > summary::after { transform: rotate(90deg); }
 .pf-chart-details > summary:focus-visible { outline: 2px solid rgb(var(--pf-accent)); outline-offset: 2px; border-radius: 4px; }
 .pf-chart-details > .pf-card-meaning { margin: 0 0 8px; }
 /* v4.4 (owner: « comment matérialiser que c'est en cours de construction dans le graphique ? »): the provisional
@@ -795,8 +789,6 @@ a.pf-ring:active { background: rgb(var(--pf-soft)); }
 .pf-fold { margin-top: 4px; }
 .pf-fold > summary { cursor: pointer; font-size: 0.875rem; font-weight: 600; color: rgb(var(--pf-gray-600)); min-height: 44px; display: flex; align-items: center; list-style: none; }
 .pf-fold > summary::-webkit-details-marker { display: none; }
-.pf-fold > summary::after { content: " ›"; content: " ›" / ""; margin-left: 4px; color: rgb(var(--pf-gray-400)); }
-.pf-fold[open] > summary::after { content: " ⌄"; content: " ⌄" / ""; }
 .pf-ntable-wrap { overflow-x: auto; margin-top: 4px; border-radius: 6px; }
 .pf-ntable-wrap:focus-visible { outline: 2px solid rgb(var(--pf-accent)); outline-offset: 2px; }
 .pf-ntable { border-collapse: collapse; font-size: 0.8125rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -1165,6 +1157,37 @@ a.pf-ring:active { background: rgb(var(--pf-soft)); }
 @keyframes pf-refresh-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .pf-refresh-status.is-loading::before { animation: none; } }
 
+/* ── One look everywhere (owner, 21 Dec 2026: « Uniformise tout… c'est trop hétérogène ») ─────────────────────
+   1. A page that reads down (one column) is centred on a computer, 720 px wide, as Santé (owner, 19 Dec 2026: « une
+      seule colonne centrée ») and Réglages; never pinned to the left with an empty right half. The pages built in panes
+      keep the full width: Activités (the weeks beside their rows), Mes courses, a race's plan, Coaching's calendar.
+   2. One disclosure chevron: › when closed, turned a quarter down when open, as Réglages' rows (.pf-srow-chev).
+      A chevron never points up, no ⌄ glyph, no triangle. A link that opens a page carries no chevron in its text. */
+.pf-health, .pf-coach:not(:has(.pf-cal-page)), .pf-settings, .pf-activity-page { max-width: 720px; margin-inline: auto; }
+.pf-coach:not(:has(.pf-cal-page)) :is(.pf-coach-onb, .pf-coach-join) { max-width: none; }
+:is(.pf-train-fold, .pf-health-panel, .pf-chart-details, .pf-fold, .pf-trend-row, .pf-panel-d) > summary::after {
+    content: ""; content: "" / ""; flex: none; display: inline-block; width: 18px; height: 18px; margin-left: auto;
+    border: 0; transform: none; background: currentColor; color: rgb(var(--pf-gray-400));
+    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 6l6 6-6 6'/%3E%3C/svg%3E") center / 18px 18px no-repeat;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 6l6 6-6 6'/%3E%3C/svg%3E") center / 18px 18px no-repeat;
+}
+:is(.pf-train-fold, .pf-health-panel, .pf-chart-details, .pf-fold, .pf-trend-row, .pf-panel-d)[open] > summary::after { content: ""; content: "" / ""; transform: rotate(90deg); }
+.pf-fold > summary::after, .pf-chart-details > summary::after { margin-left: 4px; }
+.pf-chev { color: rgb(var(--pf-gray-400)); }
+@media (prefers-reduced-motion: no-preference) { :is(.pf-train-fold, .pf-health-panel, .pf-chart-details, .pf-fold, .pf-trend-row, .pf-panel-d) > summary::after { transition: transform .15s; } }
+@media (forced-colors: active) { :is(.pf-train-fold, .pf-health-panel, .pf-chart-details, .pf-fold, .pf-trend-row, .pf-panel-d) > summary::after { background: CanvasText; } }
+/* 3. One card: the surface, a hairline, 22 px corners (Santé, Coaching). Its title is a sentence, never in capitals;
+      a figure's label too (Activité › Distance, as Santé's tiles). */
+.pf-box { background: rgb(var(--pf-surface)); border: 1px solid rgb(var(--pf-line)); border-radius: 22px; min-width: 0; }
+.pf-box.overflow-hidden { overflow: clip; }
+.pf-box-title { font-family: var(--pf-font-display); font-size: 1.0625rem; line-height: 1.3; font-weight: 650; letter-spacing: -.015em; color: rgb(var(--pf-ink)); text-transform: none; }
+.pf-tile-label { font-size: 0.8125rem; line-height: 1.35; font-weight: 500; color: rgb(var(--pf-gray-500)); text-transform: none; letter-spacing: 0; }
+.pf-panel-d > summary { list-style: none; }
+.pf-panel-d > summary::-webkit-details-marker { display: none; }
+/* 4. A title is never cut inside a word: a button beside it goes under it when both do not fit (Événements). */
+.pf-head { flex-wrap: wrap; row-gap: 10px; }
+.pf-head > .pf-h1 { overflow-wrap: normal; word-break: normal; min-width: 0; }
+.pf-head > .pf-btn { white-space: nowrap; flex: none; }
 /* ── viz: the chart kit (app/services/viz.py, partials/_viz.html, js/pf-viz.js) ─────────────────────
    --pf-* tokens only. Marks are --pf-viz-mark: ≥ 3:1 on the page AND ≥ 3:1 against the selected ink,
    in both themes (light 4.8:1 / 3.7:1, dark 4.5:1 / 3.9:1: tests/test_viz.py checks them). Status is
@@ -1394,7 +1417,7 @@ a.pf-ring:active { background: rgb(var(--pf-soft)); }
 /* @desk-pages */
 @media (min-width: 1024px) {
     /* Réglages: the same list, one centred column (a settings list reads down, never in two panes) */
-    .pf-settings { max-width: 40rem; }
+    .pf-settings { max-width: 720px; }
     .pf-coros-connect p a { white-space: nowrap; }  /* « serveur Europe » is never split */
 
     /* Activités: the week on the left (its totals under it), its rows on the right; one line of values, units inline */
@@ -1487,10 +1510,11 @@ body:has(.pf-sante4) { background: rgb(var(--pf-bg)); }
 .pf-lactate-form { display: grid; gap: 20px; }
 .pf-lactate-fields, .pf-lactate-stage { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 16px; }
 .pf-lactate label { display: grid; gap: 6px; font-size: 0.8125rem; min-width: 0; }
-.pf-lactate .pf-input { width: 100%; min-width: 0; min-height: 44px; font-size: 1rem; padding: 10px; border: 1px solid rgb(var(--pf-gray-400)); border-radius: 10px; background: rgb(var(--pf-bg)); color: rgb(var(--pf-ink)); }
-.pf-lactate .pf-input:focus, .pf-lactate .pf-input:focus-visible { border-radius: 10px; }
-.pf-lactate-stage { padding: 16px; margin-bottom: 16px; border: 1px solid rgb(var(--pf-line)); border-radius: 14px; }
-.pf-lactate-stage legend { padding-inline: 6px; font-weight: 650; }
+.pf-lactate .pf-input { width: 100%; min-width: 0; min-height: 44px; font-size: 1rem; padding: 10px 14px; border: 1px solid rgb(var(--pf-gray-400)); border-radius: 14px; background: rgb(var(--pf-surface)); color: rgb(var(--pf-ink)); }
+.pf-lactate .pf-input:focus, .pf-lactate .pf-input:focus-visible { border-radius: 14px; }
+/* a group of fields in a card: a section under a hairline, never a card in the card (owner, 21 Dec 2026) */
+.pf-lactate-stage { margin: 0; padding: 14px 0 0; border: 0; border-top: 1px solid rgb(var(--pf-line)); }
+.pf-lactate-stage > legend { float: left; grid-column: 1 / -1; width: 100%; margin: 0 0 2px; padding: 0; font-size: 0.9375rem; font-weight: 650; color: rgb(var(--pf-ink)); }
 .pf-lactate-actions, .pf-lactate-compare { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
 .pf-lactate-compare { margin: 16px 0; }
 .pf-lactate-compare select { flex: 1; width: auto !important; }
@@ -1850,14 +1874,14 @@ a.pf-coach-step:hover { background: rgb(var(--pf-line)); }
 .pf-coach-form { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 10px 12px; margin: 8px 0 0; padding: 14px; border-radius: 16px; background: rgb(var(--pf-soft)); }
 .pf-coach-form label, .pf-coach-manual label { font-size: 0.875rem; font-weight: 600; color: rgb(var(--pf-gray-700)); }
 .pf-coach-form .pf-btn { grid-column: 1 / -1; }
-.pf-coach-select { min-height: 44px; width: 100%; padding: 0 12px; border-radius: 12px; border: 1px solid rgb(var(--pf-gray-400)); background: rgb(var(--pf-surface)); color: rgb(var(--pf-ink)); font: inherit; font-size: 1rem; }
+.pf-coach-select { min-height: 44px; width: 100%; padding: 0 12px; border-radius: 14px; border: 1px solid rgb(var(--pf-gray-400)); background: rgb(var(--pf-surface)); color: rgb(var(--pf-ink)); font: inherit; font-size: 1rem; }
 .pf-coach-select:focus-visible { outline: 2px solid rgb(var(--pf-accent)); outline-offset: 1px; }
-/* « Construire la séance »: the blocks as cards inside the form, blocks 2 to 4 folded until opened */
+/* « Construire la séance »: the blocks as sections inside the form, blocks 2 to 4 folded until opened */
 .pf-build .pf-build-bloc, .pf-build .pf-build-more, .pf-build .pf-build-note, .pf-build .pf-build-total { grid-column: 1 / -1; }
 .pf-build-total { margin: 0; font-weight: 650; color: rgb(var(--pf-ink)); }
 .pf-build-total:empty { display: none; }
-.pf-build-bloc { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 8px 12px; margin: 0; padding: 12px; border: 1px solid rgb(var(--pf-line)); border-radius: 14px; background: rgb(var(--pf-surface)); min-width: 0; }
-.pf-build-bloc legend { padding: 0 4px; font-size: 0.8125rem; font-weight: 650; color: rgb(var(--pf-ink)); }
+.pf-build-bloc { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 8px 12px; margin: 0; padding: 14px 0 0; border: 0; border-top: 1px solid rgb(var(--pf-line)); min-width: 0; }
+.pf-build-bloc > legend { float: left; grid-column: 1 / -1; width: 100%; margin: 0 0 2px; padding: 0; font-size: 0.9375rem; font-weight: 650; color: rgb(var(--pf-ink)); }
 .pf-build-more > summary { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; cursor: pointer; font-size: 0.875rem; font-weight: 600; color: rgb(var(--pf-accent-strong)); list-style: none; }
 .pf-build-more > summary::-webkit-details-marker { display: none; }
 .pf-build-more[open] > summary { display: none; }
@@ -2497,11 +2521,9 @@ html[data-pf-pointer] .pf-cal-weeklink:focus-visible { outline: none; }
 .pf-trend-rows { gap: 0; }
 .pf-trend-row { border-top: 1px solid rgb(var(--pf-gray-200)); }
 .pf-trend-row:first-of-type { border-top: 0; }
-.pf-trend-row > summary { list-style: none; cursor: pointer; display: grid; grid-template-columns: minmax(0, 1fr) 140px 14px; gap: 10px;
+.pf-trend-row > summary { list-style: none; cursor: pointer; display: grid; grid-template-columns: minmax(0, 1fr) 140px 18px; gap: 10px;
   align-items: center; min-height: 44px; padding: 10px 0; }
 .pf-trend-row > summary::-webkit-details-marker { display: none; }
-.pf-trend-row > summary::after { content: "›"; color: rgb(var(--pf-gray-600)); justify-self: end; }
-.pf-trend-row[open] > summary::after { transform: rotate(90deg); }
 .pf-trend-row[open] > summary .pf-spark, .pf-trend-row[open] > summary .pf-trend-name :is(b, small) { display: none; }
 .pf-trend-row .pf-spark { width: 140px; height: 34px; }
 .pf-trend-name { display: flex; flex-direction: column; font-size: .8125rem; color: rgb(var(--pf-gray-600)); }
@@ -2534,7 +2556,7 @@ html[data-pf-pointer] .pf-cal-weeklink:focus-visible { outline: none; }
 .pf-large-text .pf-night-row { grid-template-columns: minmax(0, 1fr) 10px; }
 .pf-large-text .pf-night-row .pf-spark { grid-column: 1; grid-row: auto; width: 100%; margin-top: 6px; }
 .pf-large-text .pf-night-row .pf-dot { grid-column: 2; grid-row: 1; }
-.pf-large-text .pf-trend-row > summary { grid-template-columns: minmax(0, 1fr) 14px; }
+.pf-large-text .pf-trend-row > summary { grid-template-columns: minmax(0, 1fr) 18px; }
 .pf-large-text .pf-trend-row .pf-spark { grid-row: 2; width: 100%; }
 .pf-large-text .pf-lactate-mini, .pf-large-text .pf-lactate-levels { flex-wrap: wrap; }
 .pf-large-text .pf-hr-zone-bar b { display: none; }

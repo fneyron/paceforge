@@ -209,7 +209,7 @@ async def test_settings_source_label_weight_and_status_dot(as_user):
     assert "Automatique · COROS" not in page and "Automatique : COROS, puis Garmin, puis Apple Santé." not in page
     assert 'placeholder="72"' not in page
     desk = CSS.split("/* @desk-pages */", 1)[1]
-    assert ".pf-settings { max-width: 40rem; }" in desk  # one centred column on a desktop, never two panes
+    assert ".pf-settings { max-width: 720px; }" in desk  # one centred column on a desktop, never two panes
     assert ".pf-pill-soft .pf-dot { background: rgb(var(--pf-gray-400)); }" in CSS
 
 
