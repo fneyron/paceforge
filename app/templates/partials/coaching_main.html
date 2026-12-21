@@ -484,6 +484,20 @@
         {% endif %}
     </section>
     </div>
+    {#- « Progression par bloc » (services/block_response): the heart rate at one same pace, block after block, and the
+        one sentence that says what the plan does of it; the athlete's own page only -#}
+    {% if p.blocks and not p.moving %}
+    <section class="pf-box pf-blocks" id="progression-blocs" aria-labelledby="h-progression-blocs">
+        <h2 class="pf-box-title" id="h-progression-blocs">Progression par bloc</h2>
+        <p class="pf-blocks-sub">Ton cardio (bpm) en footing à {{ p.blocks.pace }}/km sur le plat. Plus il baisse, plus tu progresses.</p>
+        <ol class="pf-blocks-row">{% for t in p.blocks.tiles %}
+            <li class="{{ 'is-running' if t.running }}"><small>{{ 'En cours' if t.running else t.name }}</small>{% if t.bpm %}<b>{{ t.bpm }}<span class="sr-only"> bpm</span></b>{% if t.change %}<em class="is-{{ t.tone }}">{{ t.change }}</em>{% endif %}{% else %}<b class="is-none">—</b><em class="is-flat">{{ t.missing }}</em>{% endif %}</li>{% endfor %}
+        </ol>
+        {% if p.blocks.text %}<p class="pf-blocks-text">{{ p.blocks.text }}</p>{% endif %}
+        {% if p.blocks.garmin %}{{ data_src.line(p.blocks.garmin) }}{% endif %}
+        {% if p.blocks.coros and not coros_said.done %}{% set coros_said.done = true %}{{ coros_src.line() }}{% endif %}
+    </section>
+    {% endif %}
     {#- the COROS contract (art. 7.5): once per screen that reads something from it, at its bottom -#}
     {% if coros_said.done %}{{ coros_src.fitness_only("pf-cal-fitness") }}{% endif %}
 </div>

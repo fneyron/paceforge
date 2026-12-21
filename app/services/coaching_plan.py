@@ -106,6 +106,13 @@ QUALITY_FROM_DAYS = 2  # (H) one quality session from 2 sessions a week (the rac
 QUALITY_MIN_WEEK = 75  # (H) …in a week of 75 min or more (a 45-min session and a 30-min run; the race's own minutes count in its week)
 QUALITY_FROM_DAYS_BEFORE = 3  # (H) a plan made before the profiles: one quality session from 3 available days, as it was made
 TWO_QUALITY = (5, 240)  # (H) two — never more (Seiler & Tønnessen 2009) — from 5 available days and a base of 4 h, a race « pour performer » or « Progresser » entraîné only
+# a block that changed nothing (services/block_response, docs/progression-par-bloc.md): each « dose » after it. All 21
+# who had not answered to 6 weeks of cycling answered once 2 sessions of 60 min a week were added (Montero & Lundby
+# 2017, 78 untrained young men); skiers who had not answered to volume answered to more intensity (Gaskill 1999).
+# Adding whole sessions is not done here: the weekly rise stays GROWTH's, the hard share and SPIKE hold as before
+DOSE_CEILING = 0.10  # (H) the weekly ceiling 10 % higher: one more GROWTH step (Montero 2017 for the principle)
+DOSE_REPS = 1  # (H) one more repetition in the plan's own quality sessions, within HARD_SHARE (Gaskill 1999)
+DOSE_MAX = 2  # (H) two doses at most in a plan (no study)
 WARM_UP, COOL_DOWN = 15, 10  # (H) around the efforts: a warm-up helps (Fradkin 2010); a cool-down, not shown to
 REP_EVERY = 2  # (H) one more repetition every 2 weeks of a phase (no study)
 ADAPT_FACTOR = 0.8  # (H) a lighter week after the ressenti: −20 % (the principle: Saw 2016; Meeusen 2013)
@@ -342,6 +349,8 @@ class Inputs:
     sport: str = RUN
     # the events the athlete comes to; none: the plan is byte for byte what it was before them
     occasions: tuple[Occasion, ...] = ()
+    # the Mondays from which one more « dose » applies: the weeks after a block that changed nothing (block_response)
+    doses: tuple[date, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -529,11 +538,30 @@ def long_cap(goal: Goal, sport: str = RUN) -> int:
     return BIKE_FREE_LONG_CAP if bike else FREE_LONG_CAP
 
 
-def ceiling_of(inp: Inputs, base: int) -> int:
+def may_add(inp: Inputs, monday: date) -> bool:
+    """Whether a dose may be added from the week of `monday`: never for « Garder la forme » (its volume is held), a
+    « débutant » (twice the injuries per hour: Videbæk 2015), a plan made before the profiles, nor from the taper on;
+    nor when it would change nothing (the peak chosen by the athlete is kept, the fixed session is theirs)."""
+    if inp.intent is None or rule_set(inp) == HOLD or novice(inp) or (inp.peak and inp.fixed is not None):
+        return False
+    rd = inp.goal.race_day
+    return (rd is None or monday < taper_start(rd)) and doses_at(inp, monday) < DOSE_MAX
+
+
+def doses_at(inp: Inputs, monday: date) -> int:
+    """The doses that apply to the week of `monday`: those of this plan's own weeks, DOSE_MAX at most."""
+    return min(DOSE_MAX, sum(1 for d in inp.doses if inp.start_monday < d <= monday))
+
+
+def ceiling_of(inp: Inputs, base: int, doses: int = 0) -> int:
     """The weekly ceiling for this plan: `ceiling` (or the peak the athlete chose, never under the base), and for a plan made with the profiles that writes on two days,
     no more than its two sessions can hold (the long run at its cap and a session of TWO_DAYS_QUALITY — or the
     fixed session, at its own duration)."""
+    # a dose raises the plan's own ceiling, never past the highest one of its kind, nor the peak the athlete chose
     top = max(inp.peak, base) if inp.peak else ceiling(inp.goal, base, inp.sport)
+    if doses and not inp.peak:
+        most = CEILING_RANGE[1] if inp.goal.race_day is not None else FREE_CEILING[2]
+        top = max(top, min(most, round5(top * (1 + DOSE_CEILING * doses))))
     if inp.intent is not None and rule_set(inp) != HOLD and len(days_used(inp)) == 2:
         top = min(top, long_cap_of(inp) + (inp.fixed.minutes if inp.fixed is not None else TWO_DAYS_QUALITY))
     return top
@@ -670,7 +698,9 @@ def week_targets(inp: Inputs, until: date) -> dict[date, dict]:
             volume = base * (1 + FORME_GROWTH) ** steps if base >= FORME_FLOOR else min(
                 FORME_FLOOR, base * (1 + GROWTH) ** steps)
         else:
-            volume = min(top, base * (1 + GROWTH) ** steps) * (LIGHT_FACTOR if light else 1)
+            more = doses_at(inp, m)
+            volume = (min(ceiling_of(inp, base, more) if more else top, base * (1 + GROWTH) ** steps)
+                      * (LIGHT_FACTOR if light else 1))
         easy = reason in ("ressenti", "manquees", FORM, RECOVERY)
         if rd and first_taper and m >= first_taper:
             # Affûtage: race_prep's bands on the base = the median of the 4 weeks before it (its own rule); the
@@ -695,9 +725,20 @@ def week_targets(inp: Inputs, until: date) -> dict[date, dict]:
         if reason == REALISE and not capped:
             reason = None
         out[m] = {"target": round5(volume), "light": light, "reason": reason if reason in REASONS else None,
-                  "easy": easy, "planned": round5(planned), "capped": capped}
+                  "easy": easy, "planned": round5(planned), "capped": capped, "rel": rel}
         k, m = k + 1, m + timedelta(weeks=1)
     return out
+
+
+def blocks(inp: Inputs, until: date) -> list[tuple[date, date]]:
+    """[(first Monday, the Monday after)] of the plan's blocks ended by `until`: LIGHT_EVERY weeks each, counted as
+    `week_targets` counts them (a restart starts a block again), before the race week."""
+    targets, rd = week_targets(inp, until), inp.goal.race_day
+    size = timedelta(weeks=LIGHT_EVERY)
+    return [(m - size, m) for m in sorted(targets) if m - size in targets
+            and targets[m - timedelta(weeks=1)]["rel"] % LIGHT_EVERY == LIGHT_EVERY - 1
+            and targets[m - size]["rel"] == targets[m - timedelta(weeks=1)]["rel"] - LIGHT_EVERY + 1
+            and (rd is None or m <= monday_of(rd))]
 
 
 # ── one session's structure ─────────────────────────────────────────────────
@@ -1074,6 +1115,7 @@ def week_sessions(monday: date, inp: Inputs, info: dict, phase: str, index: int,
     keys = _quality_keys(phase, index, goal.trail, inp.sport)
     cap = long_cap_of(inp) if limit is None else min(long_cap_of(inp), limit)
     least = bool(info.get("light")) or phase == "affutage" or rules == HOLD or beginner
+    weeks_in_phase += REP_EVERY * DOSE_REPS * doses_at(inp, monday)  # a dose: one more repetition (`_reps`)
     note = None
     if fixed is not None:
         # the fixed session is the week's first quality session; a week the plan would write its fewest repetitions

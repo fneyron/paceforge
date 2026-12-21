@@ -534,12 +534,18 @@ def recent_runs(runs: list[st.Session], rows: list[CoachingSession], day: date) 
     return tuple(sorted(out))
 
 
+def doses_of(plan: CoachingPlan) -> tuple[date, ...]:
+    """The Mondays a « dose » applies from (services/block_response.settle)."""
+    return tuple(sorted(date.fromisoformat(k) for k, v in (plan.block_responses or {}).items() if (v or {}).get("dose")))
+
+
 def inputs(plan: CoachingPlan, goal: cp.Goal, recent: tuple[tuple[date, int], ...] = (),
            occasions: tuple[cp.Occasion, ...] = ()) -> cp.Inputs:
     return cp.Inputs(plan.weekdays, plan.long_day, plan.base_minutes, plan.start_monday, goal,
                      dict(plan.adaptations or {}), recent, intent=plan.intent if plan.intent in cp.INTENTS else None,
                      level=plan.level if plan.intent in cp.INTENTS else None, fixed=fixed_of(plan),
-                     peak=plan.peak_minutes, sport=plan_sport(plan), occasions=occasions)
+                     peak=plan.peak_minutes, sport=plan_sport(plan), doses=doses_of(plan),
+                     occasions=occasions)
 
 
 def own_rows(plan: CoachingPlan, rows: list) -> list:
@@ -805,6 +811,7 @@ async def save_plan(db: AsyncSession, user: User, c: Clock, *, route_id: int | N
     plan.sport = cp.BIKE if sport == cp.BIKE else None
     plan.level, plan.level_read = (level.level, level_state(level, c.today)) if level is not None else (None, None)
     plan.start_monday, plan.adaptations, plan.generated_at = cp.monday_of(c.today), None, c.now
+    plan.block_responses = None  # its blocks start again
     plan.goal_state = None  # the race's times are read again; a lost race's line goes
     if moments is not None:  # when the athlete can run (the onboarding's chips; None: left as it was)
         ag.set_moments(plan, moments)
@@ -1096,9 +1103,17 @@ async def sync(db: AsyncSession, plan: CoachingPlan, user: User, now: datetime |
     low = await read_form(db, plan, user, c)  # nothing is read of Santé unless the athlete turned the option on
     if had_form and plan.form_on_at is None:  # the consent is no longer given: the form's marks were just cleared
         rows = await sessions_of(db, plan)
-    targets = cp.week_targets(inputs(plan, goal), cp.monday_of(c.today) + timedelta(weeks=1))
     mine = own_rows(plan, rows)
-    read_adaptations(plan, mine, done_by_week(runs, mine), c.today, fresh, low, targets)
+    done_minutes = done_by_week(runs, mine)
+    # a block just ended: what it changed for the athlete, and whether the plan adds to the next (block_response)
+    from app.services import block_response
+
+    await block_response.settle(
+        db, plan, user, inputs(plan, goal),
+        [cp.Fact(r.day, r.kind, r.status, r.ressenti) for r in mine if r.status != CANCELLED],
+        done_minutes, planned_by_week(mine), low, c)
+    targets = cp.week_targets(inputs(plan, goal), cp.monday_of(c.today) + timedelta(weeks=1))
+    read_adaptations(plan, mine, done_minutes, c.today, fresh, low, targets)
     # a plan that just lost its race starts again next Monday: until then nothing of this week is rewritten
     since = max(c.today, plan.start_monday)
     from app.services import coaching_events  # the events the athlete comes to: the plan is written around them

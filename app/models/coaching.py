@@ -72,6 +72,9 @@ class CoachingPlan(Base):
     start_monday: Mapped[date] = mapped_column(Date, nullable=False)  # week 0 of the progression
     generated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     adaptations: Mapped[dict | None] = mapped_column(JSONType, nullable=True)
+    # what each block of the plan changed (services/block_response): {the Monday after it: {"verdict": progres | stable |
+    # hausse | flou, "dose": the plan adds from that week, "why": else}}; never a heart rate
+    block_responses: Mapped[dict | None] = mapped_column(JSONType, nullable=True)
     # the race's times as its page reads them, kept for the day: {"route", "sig", "day", "objective_s", "estimate_s"};
     # or, the race deleted or behind: {"ended": "passee" | "supprimee", "name", "from": Monday ISO}
     goal_state: Mapped[dict | None] = mapped_column(JSONType, nullable=True)
