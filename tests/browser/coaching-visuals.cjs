@@ -496,6 +496,10 @@ async function sheet(page) {
       const ctx = await browser.newContext({ javaScriptEnabled: false, viewport: { width: 393, height: 852 } });
       const page = await ctx.newPage();
       await page.goto(athlete + '/coaching', { waitUntil: 'load' });
+      assert.equal(await page.locator('.pf-cal-week-view').isVisible(), true, 'a phone: the week by default');
+      await page.locator('#coach-vue-mois').click();
+      await page.waitForLoadState('load');
+      assert.match(page.url(), /vue=mois/);
       assert.equal(await page.locator('.pf-cal-month-view').isVisible(), true);
       await page.locator('#coach-vue-semaine').click();
       await page.waitForLoadState('load');
