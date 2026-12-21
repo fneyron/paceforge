@@ -476,6 +476,23 @@ récup le samedi, la sortie longue le dimanche ; rien de dur le mardi ni le jeud
 séance club seule, « la moitié des répétitions suffit » ; semaine de la course : le rappel du plan, pas de séance
 club.
 
+### Le constructeur de séance
+
+Propriétaire, 21 décembre 2026 : « on ne peut pas mettre des séances spécifiques avec un constructeur de séance
+aussi ? ». Le jour choisi, « Ajouter une séance » (l’athlète, et la personne qui peut modifier son plan) et, sur une
+séance à venir, « Modifier » › « Construire la séance » écrivent une séance bloc par bloc.
+
+| Ce qui | Comment | D’où |
+|---|---|---|
+| Ce qu’elle contient | Un nom (40 caractères ; sinon « Séance construite »), un type (Séance, Côtes, Sortie longue, Footing), un échauffement, **jusqu’à 4 blocs** (répétitions de 1 à 40, effort de 15 s à 1 h, récup de 0 à 10 min, intensité), une récup entre les blocs, un retour au calme. Les blocs 2 à 4 restent repliés ; un bloc laissé à « — » n’en fait pas partie. | choix pratique `CUSTOM_*` |
+| Les intensités | Celles du plan : Facile (endurance), Soutenu (seuil), Vite (VMA) — les niveaux 2, 3, 4 et leurs cibles (allure tirée de la vitesse critique, zones cardio, cardio « trop court » sous 3 min), comme pour les séances écrites par le plan. | « L’intensité » (Persinger 2004 ; Helgerud 2007 ; Seiler 2013) |
+| Sa durée | La somme exacte de ses pas, à la minute au-dessus (jamais arrondie à 5 min : l’athlète l’a écrite), de 10 min à 10 h. | `custom_session` |
+| Ses minutes dures | Les efforts de niveau 3 et plus comptent dans les 20 % de la semaine, comme ceux du plan (`hard_minutes`). | Seiler 2010 |
+| Le plan | Elle est épinglée : aucune régénération, ni l’ajustement par IA, ne la réécrit. Elle part sur la montre (Garmin : blocs répétés, récup entre les blocs en RECOVERY) et dans le calendrier comme les autres. | — |
+
+Sans JavaScript, tout fonctionne (des listes et des volets repliés) ; avec, la durée totale s’affiche en direct.
+Structure : `{"key": "perso", "name", "text", "steps"}`, un pas `recup` entre deux blocs ; aucune migration.
+
 ### Les plans faits avant les profils
 
 Un plan créé avant le 22 novembre 2026 n’a ni intention ni niveau (`coaching_plans.intent`, `level` vides). **Il

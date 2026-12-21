@@ -1851,6 +1851,18 @@ a.pf-coach-step:hover { background: rgb(var(--pf-line)); }
 .pf-coach-form .pf-btn { grid-column: 1 / -1; }
 .pf-coach-select { min-height: 44px; width: 100%; padding: 0 12px; border-radius: 12px; border: 1px solid rgb(var(--pf-gray-400)); background: rgb(var(--pf-surface)); color: rgb(var(--pf-ink)); font: inherit; font-size: 1rem; }
 .pf-coach-select:focus-visible { outline: 2px solid rgb(var(--pf-accent)); outline-offset: 1px; }
+/* « Construire la séance »: the blocks as cards inside the form, blocks 2 to 4 folded until opened */
+.pf-build .pf-build-bloc, .pf-build .pf-build-more, .pf-build .pf-build-note, .pf-build .pf-build-total { grid-column: 1 / -1; }
+.pf-build-total { margin: 0; font-weight: 650; color: rgb(var(--pf-ink)); }
+.pf-build-total:empty { display: none; }
+.pf-build-bloc { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 8px 12px; margin: 0; padding: 12px; border: 1px solid rgb(var(--pf-line)); border-radius: 14px; background: rgb(var(--pf-surface)); min-width: 0; }
+.pf-build-bloc legend { padding: 0 4px; font-size: 0.8125rem; font-weight: 650; color: rgb(var(--pf-ink)); }
+.pf-build-more > summary { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; cursor: pointer; font-size: 0.875rem; font-weight: 600; color: rgb(var(--pf-accent-strong)); list-style: none; }
+.pf-build-more > summary::-webkit-details-marker { display: none; }
+.pf-build-more[open] > summary { display: none; }
+.dark .pf-build-more > summary { color: rgb(var(--pf-accent)); }
+.pf-build-note { margin: 0; font-size: 0.8125rem; color: rgb(var(--pf-gray-600)); }
+.pf-build-fold { margin-top: 8px; }
 .pf-coach-manual { display: flex; align-items: center; gap: 10px; margin-top: 12px; }
 .pf-coach-manual .pf-coach-select { width: auto; }
 

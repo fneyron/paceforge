@@ -45,7 +45,25 @@ PHASE_WORD = {"base": "Base", "progression": "Progression", "entretien": "Entret
               "affutage": "Affûtage"}
 KIND_WORD = {cp.FOOTING: "Footing", cp.LONG: "Sortie longue", cp.QUALITY: "Séance", cp.HILLS: "Côtes",
              cp.RECUP: "Récup", cp.RACE: "Course"}
-STEP_WORD = {"echauffement": "Échauffement", "retour": "Retour au calme"}
+STEP_WORD = {"echauffement": "Échauffement", "retour": "Retour au calme", "recup": "Récup entre les blocs"}
+# « Construire la séance »: what its selects offer (services/coaching_plan › CUSTOM_*)
+
+
+def short_dur(minutes: float) -> str:
+    """A step's duration: 8 → « 8 min », 0.5 → « 30 s », 1.5 → « 1 min 30 » (non-breaking)."""
+    return cp.secs(minutes * 60).replace(" ", NBSP)
+
+
+BUILD_LEVELS = {2: "Facile (endurance)", 3: "Soutenu (seuil)", 4: "Vite (VMA)"}
+BUILD_OPTIONS = {
+    "kinds": [(k, cp.KINDS[k]) for k in co.BUILT_KINDS],
+    "levels": [(n, BUILD_LEVELS[n]) for n in cp.CUSTOM_LEVELS],
+    "reps": list(range(cp.CUSTOM_REPS[0], cp.CUSTOM_REPS[1] + 1)),
+    "efforts": [(x, cp.secs(x)) for x in cp.CUSTOM_EFFORTS],
+    "recups": [(x, cp.secs(x) if x else "Aucune") for x in cp.CUSTOM_RECUPS],
+    "ends": [(x, hm(x) if x else "Aucun") for x in cp.CUSTOM_ENDS],
+    "blocs": list(range(1, cp.CUSTOM_BLOCS + 1)),
+}
 WORD_BY_KEY = {"seuil": "Seuil", "fartlek": "Fartlek", "intervalles": "Intervalles", "cotes_courtes": "Côtes",
                "cotes_longues": "Côtes", "rappels": "Rappels"}  # a quality session in one word (a day's cell)
 session_name = cv.session_name
@@ -263,7 +281,7 @@ def plan_lines(row, *, critical=None, reference=None, goal: cp.Goal | None = Non
                     hr = f"{aim_hr[0]}–{aim_hr[1]}{NNBSP}bpm"
                 if hr:
                     targets.append(f"{hr} en fin d’effort" if fast else hr)
-            lines.append({"what": f"{reps} × {viz.num(effort)}{NBSP}min", "dur": "", "targets": targets,
+            lines.append({"what": f"{reps} × {short_dur(effort)}", "dur": "", "targets": targets,
                           "effort": True})
             if seconds:
                 km += reps * effort * 60 / seconds
@@ -271,7 +289,7 @@ def plan_lines(row, *, critical=None, reference=None, goal: cp.Goal | None = Non
                 timed = False
             if reps > 1 and recov > 0:
                 way = "en descente" if kind == cp.HILLS else "trot"
-                lines.append({"what": "Récup", "dur": f"{viz.num(recov)}{NBSP}min", "targets": [way]})
+                lines.append({"what": "Récup", "dur": short_dur(recov), "targets": [way]})
                 easy_s = pace.easy_cap(critical) + 60 if critical is not None else None  # (H) a trot: a minute slower
                 if easy_s:
                     km += (reps - 1) * recov * 60 / easy_s
@@ -296,7 +314,7 @@ def plan_lines(row, *, critical=None, reference=None, goal: cp.Goal | None = Non
             if not targets:
                 targets.append(WARM_FEEL if t == "echauffement" else COOL_FEEL if t == "retour" else
                                cv.feel(kind, structure))
-            lines.append({"what": word, "dur": hm(m), "targets": targets})
+            lines.append({"what": word, "dur": hm(m) if m == int(m) else short_dur(m), "targets": targets})
             if easy:
                 km += m * 60 / pace.easy_cap(critical)
             elif main and aim_pace:
@@ -795,7 +813,9 @@ def _detail_session(r, ctx: Ctx, base: str) -> dict:
         if not coach and r.status == co.PLANNED and r.day >= today and cp.is_fixed(r.structure):
             actions.append({"kind": "link", "href": "/coaching?outil=fixe#coach-tool-fixed", "label": "Modifier"})
         elif info["can_edit"]:
-            actions.append({"kind": "edit", "label": "Modifier"})
+            actions.append({"kind": "edit", "label": "Modifier",
+                            "build": None if r.kind == cp.RACE else cp.custom_form(r.structure),
+                            "built": cp.is_custom(r.structure)})
         if info["can_unlink"]:
             actions.append({"kind": "status", "value": "missed", "label": "Ce n’est pas cette séance", "unlink": True})
         if info["undo"]:
@@ -853,7 +873,9 @@ def detail(day: date, ctx: Ctx, base: str) -> dict:
             "off_label": ON_ACTION if off else OFF_ACTION,
             "rate_id": rate["id"] if rate else None,
             "rest": not sessions and not extras and not went,
-            "can_add": ctx.coach and not ctx.readonly and day >= today}
+            # « Ajouter une séance »: a kind and a duration (a follower's), or built block by block (both)
+            "can_add": not ctx.readonly and day >= today, "add_simple": ctx.coach,
+            "build_new": cp.custom_form(None)}
 
 
 # ── the page ────────────────────────────────────────────────────────────────
@@ -939,6 +961,7 @@ def page(state: co.State, *, d: date | None = None, w: date | None = None, m: da
                    "hard": moving.kind in cp.HARD} if moving else None,
         "ressenti": list(enumerate(cp.RESSENTI, start=1)),
         "kinds": [(k, cp.KINDS[k]) for k in cp.EDITABLE],
+        "build": BUILD_OPTIONS,
         "weekdays": list(JOURS),
         # the AI's adjustments of the day shown (plan_ai.adjustments: empty for a follower and while it is off)
         "adjustments": adjustments or [], "ai": ctx.ai,

@@ -263,6 +263,42 @@
   }
   root.addEventListener('pointerup', end);
   root.addEventListener('pointercancel', end);
+  // ── « Construire la séance » ──
+  // A block opened starts at one repetition (left at « — » it is not part of the session); the duration is summed as
+  // the server sums it (services/coaching_plan.custom_session), to the minute above.
+  function num(form, name) { var f = form.elements[name]; return f ? parseInt(f.value, 10) || 0 : 0; }
+  function total(form) {
+    var s = 60 * (num(form, 'warm') + num(form, 'cool')), blocs = 0;
+    for (var i = 1; i <= 4; i++) {
+      var reps = num(form, 'reps_' + i);
+      if (!reps) continue;
+      blocs += 1;
+      s += reps * num(form, 'effort_' + i) + (reps - 1) * num(form, 'recup_' + i);
+    }
+    if (blocs > 1) s += (blocs - 1) * num(form, 'pause');
+    var out = form.querySelector('.pf-build-total');
+    if (!out) return;
+    var m = Math.ceil(s / 60);
+    out.textContent = blocs ? 'Durée totale : ' + (m >= 60 ? Math.floor(m / 60) + 'h' + String(m % 60).padStart(2, '0') : m + ' min') : 'Ajoute au moins un bloc.';
+  }
+  root.addEventListener('toggle', function (event) {
+    var more = event.target;
+    if (!more.classList || !more.classList.contains('pf-build-more') || !more.open) return;
+    var reps = more.querySelector('select[name^="reps_"]');
+    if (reps && reps.value === '0') reps.value = '1';
+    total(more.closest('form'));
+  }, true);
+  root.addEventListener('change', function (event) {
+    var form = event.target.closest && event.target.closest('.pf-build');
+    if (form) total(form);
+  });
+  root.addEventListener('toggle', function (event) {
+    var fold = event.target;
+    if (fold.open && fold.querySelector) fold.querySelectorAll('.pf-build').forEach(total);
+  }, true);
+  document.querySelectorAll('.pf-build').forEach(total);
+  document.body.addEventListener('htmx:afterSwap', function () { document.querySelectorAll('.pf-build').forEach(total); });
+
   // the tap's own click (on whatever bar or gap was under the finger) is the one already followed
   root.addEventListener('click', function (event) {
     if (event.isTrusted && Date.now() < quietUntil && event.target.closest && event.target.closest('.pf-cal-strip')) {
