@@ -62,12 +62,13 @@ export function plan(sessions: Session[], now: Date, push = false): Reminder[] {
   return out.sort((a, b) => a.at.getTime() - b.at.getTime());
 }
 
-/** The page a tapped reminder opens: PaceForge's own Coaching only. */
+/** The page a tapped reminder opens: PaceForge's own Coaching only (a bare path, as the server's pushes sent before
+ * 21 Dec 2026, is read on PaceForge). */
 export function openedUrl(data: unknown): string | null {
   const url = (data as { url?: unknown } | null)?.url;
   if (typeof url !== 'string') return null;
   try {
-    const u = new URL(url);
+    const u = new URL(url, ORIGIN);
     return u.origin === ORIGIN && u.pathname === '/coaching' ? u.toString() : null;
   } catch { return null; }
 }

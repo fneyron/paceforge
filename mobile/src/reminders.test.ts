@@ -38,6 +38,9 @@ test('a tapped reminder opens PaceForge Coaching only', () => {
   assert.equal(openedUrl({ url: 'https://paceforge.fr/settings' }), null);
   assert.equal(openedUrl({ url: 'https://evil.test/coaching' }), null);
   assert.equal(openedUrl(null), null);
+  // the server's pushes sent a bare path until 21 Dec 2026: read on PaceForge
+  assert.equal(openedUrl({ url: '/coaching?d=2026-12-21#ressenti' }), 'https://paceforge.fr/coaching?d=2026-12-21#ressenti');
+  assert.equal(openedUrl({ url: '//evil.test/coaching' }), null);
 });
 
 test('with a push token, nothing scheduled on the phone: the server sends the morning and the question', () => {

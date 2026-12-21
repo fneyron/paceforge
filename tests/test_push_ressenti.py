@@ -50,9 +50,31 @@ async def test_a_run_detected_asks_once(client, people, db_session, clock, monke
     assert await pr.ask_after_run(db_session, athlete.id, now) == 1
     msg = sent[0][0]
     assert msg["to"] == TOKEN and msg["title"] == "C’était comment ?"
-    assert msg["data"]["url"] == f"/coaching?d={first.day.isoformat()}#ressenti"
+    assert msg["data"]["url"] == pr.link(f"/coaching?d={first.day.isoformat()}#ressenti")
+    assert msg["data"]["url"].startswith(("http://", "https://")), "a bare path opened nothing on the phone"
     assert await pr.ask_after_run(db_session, athlete.id, now + timedelta(minutes=5)) == 0, "never twice"
     assert len(sent) == 1
+
+
+async def test_only_the_run_just_arrived_is_asked_about(client, people, db_session, clock, monkeypatch):
+    """Owner, 21 Dec 2026: two « C'était comment ? » after one evening run, the second about the day before's run,
+    still unanswered. A push asks only about a session whose run just arrived."""
+    athlete = people.athlete
+    await _plan(client, db_session, athlete)
+    first = next(r for r in await _rows(db_session, athlete) if r.status == "planned" and r.day >= clock.day)
+    clock.day = first.day + timedelta(days=1)
+    await pr.register(db_session, athlete.id, TOKEN, "ios")
+    db_session.add(_run(athlete, first.day, first.minutes, 3))  # yesterday's run, its ressenti never said
+    await db_session.flush()
+    sent: list[list[dict]] = []
+
+    async def fake_send(messages):
+        sent.append(messages)
+        return []
+    monkeypatch.setattr(pr, "send", fake_send)
+    evening = datetime.combine(clock.day, time(18), UTC)
+    assert await pr.ask_after_run(db_session, athlete.id, evening) == 0, "yesterday's run is no news"
+    assert sent == []
 
 
 async def test_no_phone_or_no_run_no_push(client, people, db_session, clock, monkeypatch):
