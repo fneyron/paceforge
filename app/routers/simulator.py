@@ -3,8 +3,8 @@ import json
 import logging
 from typing import Any
 
-from fastapi import APIRouter, Depends, Form, Query, Request, UploadFile
-from fastapi.responses import HTMLResponse, JSONResponse, Response
+from fastapi import APIRouter, Depends, Form, Request, UploadFile
+from fastapi.responses import HTMLResponse, JSONResponse
 from sqlalchemy import inspect, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -15,7 +15,6 @@ from app.models.route import Route, RouteCheckpoint
 from app.models.user import User
 from app.routers.simulator_bike import _bike_plan_context, _tri_plan_context
 from app.routers.simulator_shared import (
-    _attachment,
     _clock_to_s,
     _commit,
     _file_title,
@@ -25,7 +24,6 @@ from app.routers.simulator_shared import (
     _iso_date,
     _read_gpx_upload,
     _room_for_a_route,
-    _too_many_exports,
     _too_many_imports,
     _visible,
     templates,
@@ -1093,71 +1091,6 @@ async def rename_route(
     return JSONResponse({"id": route.id, "name": route.name})
 
 
-@router.get("/api/simulator/routes/{route_id}/gpx")
-async def export_route_gpx(
-    route_id: int,
-    user: User = Depends(get_current_user),
-    db: AsyncSession = Depends(get_db),
-):
-    """Export a saved route as a GPX file with checkpoints as waypoints."""
-    import gpxpy
-    import gpxpy.gpx
-
-    if await over_quota("export", user=user.id):
-        return _too_many_exports()
-    result = await db.execute(
-        select(Route).where(Route.id == route_id, Route.user_id == user.id)
-    )
-    route = _visible(result.scalar_one_or_none())
-    if not route or not route.course_json:
-        return JSONResponse({"error": "Parcours non trouvé"}, status_code=404)
-
-    # route_coords entries are [lat, lon, cumulative_km, elevation]
-    coords = route.course_json.get("route_coords", []) or []
-    if not coords:
-        return JSONResponse({"error": "Trace GPS indisponible"}, status_code=400)
-
-    cp_result = await db.execute(
-        select(RouteCheckpoint)
-        .where(RouteCheckpoint.route_id == route_id)
-        .order_by(RouteCheckpoint.distance_km)
-    )
-    checkpoints = cp_result.scalars().all()
-
-    gpx = gpxpy.gpx.GPX()
-    gpx.name = route.name
-    gpx.creator = "PaceForge"
-
-    track = gpxpy.gpx.GPXTrack(name=route.name)
-    gpx.tracks.append(track)
-    seg = gpxpy.gpx.GPXTrackSegment()
-    track.segments.append(seg)
-    for c in coords:
-        lat, lon = c[0], c[1]
-        elev = c[3] if len(c) > 3 else None
-        seg.points.append(gpxpy.gpx.GPXTrackPoint(lat, lon, elevation=elev))
-
-    def _coord_at_km(km: float):
-        best, best_d = coords[0], float("inf")
-        for c in coords:
-            d = abs((c[2] if len(c) > 2 else 0) - km)
-            if d < best_d:
-                best_d, best = d, c
-        return best
-
-    for i, cp in enumerate(checkpoints, start=1):
-        c = _coord_at_km(cp.distance_km)
-        gpx.waypoints.append(gpxpy.gpx.GPXWaypoint(
-            latitude=c[0],
-            longitude=c[1],
-            elevation=cp.elevation if cp.elevation is not None else (c[3] if len(c) > 3 else None),
-            name=f"CP{i} — {cp.name}" if cp.name else f"CP{i}",
-            description=f"km {cp.distance_km}",
-        ))
-
-    return Response(content=gpx.to_xml(), media_type="application/gpx+xml", headers=_attachment(route.name, ".gpx"))
-
-
 @router.post("/api/simulator/routes/{route_id}/live")
 async def set_live_passage(
     route_id: int,
@@ -1182,22 +1115,6 @@ async def set_live_passage(
         }
     await db.flush()
     return JSONResponse({"ok": True, "live": route.live_json})
-
-
-# ── Bike plan (road book with wind at time of passage) ──
-
-
-# ── Triathlon: swim + T1 + bike + T2 + run, one timeline, one fuel plan ──
-
-
-@router.get("/simulator/routes/{route_id}/print", response_class=HTMLResponse)
-async def print_route_plan(
-    route_id: int, request: Request, user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db),
-):
-    route = await _get_owned_route(route_id, user, db)
-    if not route or not route.course_json:
-        raise RouteNotFoundError(route_id)
-    return templates.TemplateResponse(request, "simulator_print.html", context=await _print_plan_context(route, db, user))
 
 
 async def _plan_snapshot(route: Route, db: AsyncSession, user: User) -> dict:
@@ -1236,54 +1153,6 @@ async def _plan_snapshot(route: Route, db: AsyncSession, user: User) -> dict:
     return {"bundle": b, "sections": sections, "scenarios": scenarios, "live_applied": live_applied}
 
 
-async def _print_plan_context(route: Route, db: AsyncSession, user: User) -> dict:
-    """One saved plan calculation for print."""
-    snap = await _plan_snapshot(route, db, user)
-    b, sections, scenarios, live_applied = snap["bundle"], snap["sections"], snap["scenarios"], snap["live_applied"]
-    course = b["course"]
-    start_offset_s = b["start_offset_s"]
-
-    guide = (await _pacing_guide_for(route, db, user, b)) if b["sport"] != "bike" else None
-    legs_guide = None
-    if guide:
-        from app.services.pacing_guide import leg_instructions
-
-        legs_guide = leg_instructions(guide, sections)
-    est = int(b["estimate_s"])  # « Estimé »: the page's « Estimation », the finish with its stops
-    total_fmt = f"{est // 3600}h{(est % 3600) // 60:02d}"
-    # « Consignes »: per leg, the passage row's own words (cardio ceiling + what to do);
-    # the pace is the cell's, so no second one here. Consecutive legs with the same
-    # instruction print as one row (« → A, B, C »).
-    from app.services.pacing_guide import effort_sentence
-
-    walk_grade = int(round(float(((guide or {}).get("caps") or {}).get("walk_grade") or 18)))
-    legs_rows: list[dict] = []
-    for lg in legs_guide or []:
-        bl = lg.get("block") or {}
-        # the leg's own ceiling (the one the row and the watch show): legs merge only when it is equal
-        key = (bl.get("cls"), lg.get("hr_cap"), bl.get("hr_free"), bool(lg.get("steep")))
-        if legs_rows and legs_rows[-1]["key"] == key and not lg.get("steep"):
-            legs_rows[-1]["to_names"].append(lg["to_name"])
-        else:
-            legs_rows.append({"key": key, "to_names": [lg["to_name"]], "block": lg.get("block"), "steep": lg.get("steep"), "hr_cap": lg.get("hr_cap"),
-                              "effort": effort_sentence(bl.get("cls"), None, walk_grade) if bl else None})
-    return {
-        "day_labels": _day_labels(route.race_date),
-        "legs_rows": legs_rows,
-        "route": route,
-        "course": course,
-        "predicted_total_formatted": total_fmt,
-        "sections": sections,
-        # a plan he set (an objective, pinned times) or a race-day replan; the times are the plan's either way
-        "has_target": b["has_objective"] or live_applied,
-        "objective_s": b["objective_s"],
-        "pinned": b["pinned"],
-        "plan_total_s": b["plan_total_s"],
-        "start_offset_s": start_offset_s,
-        "scenarios": scenarios,
-    }
-
-
 @router.delete("/api/simulator/routes/{route_id}")
 async def delete_route(
     route_id: int,
@@ -1298,19 +1167,6 @@ async def delete_route(
         await db.delete(route)
         await _commit(db)  # gone for good before the page drops its card
     return JSONResponse({"ok": True})
-
-
-def _day_labels(race_date: str | None, n: int = 5) -> list[str]:
-    """Weekday names for day 0..n-1 of the race (« ven. », « sam. »…), or « jour 2 »… without a date."""
-    from datetime import date as _d
-    from datetime import timedelta
-
-    names = ["lun.", "mar.", "mer.", "jeu.", "ven.", "sam.", "dim."]
-    try:
-        d0 = _d.fromisoformat((race_date or "")[:10])
-        return [names[(d0 + timedelta(days=i)).weekday()] for i in range(n)]
-    except ValueError:
-        return [f"jour {i + 1}" for i in range(n)]
 
 
 # ── Weather ──
@@ -1348,173 +1204,6 @@ async def get_weather(
         # 503, not 500: the upstream is unreachable, nothing is broken here — the client reads the error field
         return JSONResponse({"error": "météo indisponible"}, status_code=503)
     return JSONResponse(weather)
-
-
-# ── Débrief: the race's activity over the plan ──
-
-async def _result_compare_context(request: Request, route: Route, db: AsyncSession, user: User, auto: bool = True) -> dict:
-    """The débrief card. Nothing linked yet: the race's activity is found by itself once the start
-    has come (app.services.race_match) and linked with the request; else the card says why not — no
-    date, a race ahead, nothing on race day. ``auto`` False: this request refused an activity chosen
-    on purpose, the card carries that alone (no other one linked unasked under it)."""
-    from datetime import datetime as _dt
-    from datetime import timedelta as _td
-    from datetime import timezone as _tz
-
-    from app.models.activity import Activity
-    from app.services.race_match import (
-        athlete_offset,
-        auto_link,
-        excluded_ids,
-        local_start,
-        not_run_yet,
-        race_day,
-    )
-
-    ctx = {"request": request, "route_id": route.id, "result": None, "lead": None, "debrief": None, "basis": "plan", "state": None}
-    if not route.result_json:
-        day = race_day(route)
-        if day is None:
-            ctx["state"] = "nodate"
-        else:
-            now, offset = _dt.now(_tz.utc), await athlete_offset(db, user.id, route)
-            if not_run_yet(route, now, offset):
-                ctx["state"] = "future"
-            elif auto and await auto_link(db, user.id, route, now=now, offset=offset) is None:
-                ctx.update(state="none", day=_date_fr(day), race_km=int(round(route.total_distance_km or 0)), excluded=len(excluded_ids(route)))
-    result = route.result_json
-    if not result:
-        return ctx
-
-    b = await _plan_bundle(route, db, user)
-    # Leg-by-leg debrief against the PLAN the athlete actually ran with (target
-    # + aid stops) — or the prediction when no target was set.
-    from app.services.debrief import close_to_plan, leg_debrief
-
-    debrief = None
-    act = None
-    if result.get("activity_id"):
-        act = (await db.execute(select(Activity).where(Activity.id == result["activity_id"], Activity.user_id == user.id))).scalar_one_or_none()
-    if act and act.splits_metric:
-        from app.services.pacing_guide import leg_instructions
-
-        hr_caps = [None] * len(b["sections"])
-        if b["sport"] != "bike":
-            guide = await _pacing_guide_for(route, db, user, b)
-            hr_caps = [row["hr_cap"] for row in leg_instructions(guide, b["sections"])]
-        debrief = leg_debrief(
-            act.splits_metric, b["sections"], route.total_distance_km,
-            use_target=b["use_target"], stop_s_per_aid=b["stop_min"] * 60,
-            hr_caps=hr_caps, named_plan=b["has_objective"],
-        )
-        if not debrief.get("legs"):
-            debrief = None
-    # ONE gap, on one basis, the one « Mes courses » shows: the real time (stops included) vs the
-    # plan's finish (stops included), between times rounded to the minute as they are shown;
-    # neutral exactly when the verdict would call the race « proche du plan »
-    actual_s, plan_s = _real_elapsed_s(result, act), _plan_finish_s(b)
-    delta_min = _min(actual_s) - _min(plan_s) if (actual_s and plan_s) else None
-    lead = {
-        "actual_s": actual_s, "plan_s": plan_s, "delta_min": delta_min,
-        "tone": None if delta_min is None or close_to_plan(delta_min * 60, plan_s) else ("bad" if delta_min > 0 else "ok"),
-    }
-    # the activity's day in words, as the app writes dates (on its own clock when its source kept it)
-    day = local_start(act, _td(0)).date() if act and act.start_date else None
-    if day is None and result.get("activity_date"):
-        from datetime import datetime as _dt
-
-        try:
-            day = _dt.strptime(result["activity_date"], "%d/%m/%Y").date()
-        except ValueError:
-            day = None
-    lead["day"] = _date_fr(day) if day else None
-    ctx.update(result=result, lead=lead, debrief=debrief, basis="plan" if b["has_objective"] else "prediction")
-    # the Garmin contract (services/garmin_data): the real time and the legs read from a Garmin session say so
-    from app.services import garmin_data
-
-    aid = result.get("activity_id")
-    ctx["garmin_source"] = (await garmin_data.sources_of(db, [aid])).get(aid) if isinstance(aid, int) else None
-    return ctx
-
-
-async def _link_chosen(route: Route, activity_id: int, db: AsyncSession, user: User) -> str | None:
-    """« Comparer à un parcours » from an activity page: link that activity, whatever the rule would
-    find — unless its distance is off (the message comes back inside the card). Already linked: nothing."""
-    from app.models.activity import Activity
-    from app.services.race_match import distance_mismatch, excluded_ids, link_result
-
-    if (route.result_json or {}).get("activity_id") == activity_id:
-        return None
-    activity = (await db.execute(select(Activity).where(Activity.id == activity_id, Activity.user_id == user.id))).scalar_one_or_none()
-    if not activity:
-        return "Activité introuvable."
-    if error := distance_mismatch(route, activity):
-        return error
-    if activity_id in excluded_ids(route):  # chosen on purpose: no longer set aside
-        route.params_json = {**route.params_json, "result_excluded": sorted(excluded_ids(route) - {activity_id})}
-    await link_result(db, route, activity, user.id)
-    return None
-
-
-@router.get("/api/simulator/routes/{route_id}/result", response_class=HTMLResponse)
-async def result_compare_card(
-    route_id: int,
-    request: Request,
-    preselect: int | None = None,
-    user: User = Depends(get_current_user),
-    db: AsyncSession = Depends(get_db),
-):
-    route = await _get_owned_route(route_id, user, db)
-    if not route or not route.course_json:
-        return HTMLResponse("", status_code=404)
-    error = await _link_chosen(route, preselect, db, user) if preselect else None
-    ctx = await _result_compare_context(request, route, db, user, auto=error is None)
-    ctx["error"] = error
-    return templates.TemplateResponse(
-        request, "partials/result_compare.html", context=ctx,
-        headers={"Cache-Control": "no-store"},
-    )
-
-
-@router.post("/api/simulator/routes/{route_id}/result", response_class=HTMLResponse)
-async def save_route_result(
-    route_id: int,
-    request: Request,
-    user: User = Depends(get_current_user),
-    db: AsyncSession = Depends(get_db),
-    activity_id: int = Form(...),
-):
-    """Link a chosen activity to this route (the explicit flow); the card comes back."""
-    route = await _get_owned_route(route_id, user, db)
-    if not route or not route.course_json:
-        return HTMLResponse("", status_code=404)
-    error = await _link_chosen(route, activity_id, db, user)
-    ctx = await _result_compare_context(request, route, db, user, auto=error is None)
-    ctx["error"] = error
-    return templates.TemplateResponse(request, "partials/result_compare.html", context=ctx)
-
-
-@router.post("/api/simulator/routes/{route_id}/result/clear", response_class=HTMLResponse)
-async def clear_route_result(
-    route_id: int,
-    request: Request,
-    user: User = Depends(get_current_user),
-    db: AsyncSession = Depends(get_db),
-):
-    """« Ce n'est pas la bonne activité »: set it aside for good, then look again without it."""
-    from app.services.race_match import excluded_ids
-
-    route = await _get_owned_route(route_id, user, db)
-    if not route:
-        return HTMLResponse("", status_code=404)
-    act_id = (route.result_json or {}).get("activity_id") or route.result_activity_id
-    if act_id:
-        route.params_json = {**(route.params_json or {}), "result_excluded": sorted(excluded_ids(route) | {int(act_id)})}
-    route.result_activity_id = None
-    route.result_json = None
-    await db.flush()
-    ctx = await _result_compare_context(request, route, db, user)
-    return templates.TemplateResponse(request, "partials/result_compare.html", context=ctx)
 
 
 async def _plan_bundle(route: Route, db: AsyncSession, user: User, profile=None) -> dict:
@@ -1825,52 +1514,3 @@ async def reset_route_to_estimates(
     from fastapi.responses import RedirectResponse
 
     return RedirectResponse(f"/simulator/routes/{route.id}", status_code=303)
-
-
-# ── Pace strategy export (COROS / Garmin) ──
-
-@router.get("/api/simulator/routes/{route_id}/pace-export")
-async def export_pace_strategy(
-    route_id: int,
-    fmt: str = Query("gpx", alias="format"),
-    user: User = Depends(get_current_user),
-    db: AsyncSession = Depends(get_db),
-):
-    """Target passage times per waypoint, for the watch: timed GPX, TCX course
-    (Garmin Virtual Partner) or CSV (COROS pace strategy / spreadsheet)."""
-    from app.services.pace_export import build_pace_csv, build_pace_gpx, build_pace_tcx
-
-    if await over_quota("export", user=user.id):
-        return _too_many_exports()
-    route = await _get_owned_route(route_id, user, db)
-    if not route or not route.course_json:
-        return JSONResponse({"error": "Parcours non trouvé"}, status_code=404)
-    coords = route.course_json.get("route_coords") or []
-    if not coords:
-        return JSONResponse({"error": "Trace GPS indisponible"}, status_code=400)
-    b = await _plan_bundle(route, db, user)
-    segs = [g.model_dump() for g in (b["cycling"].segments if b["sport"] == "bike" else b["course"].segments)]
-    leg_codes: list[str] = []
-    if b["sport"] != "bike":
-        from app.services.pacing_guide import leg_instructions
-
-        leg_codes = [li["code"] for li in leg_instructions(await _pacing_guide_for(route, db, user, b), b["sections"])]
-    fmt = (fmt or "gpx").lower()
-    if fmt == "csv":
-        body = build_pace_csv(route.name, b["sections"], b["use_target"], b["start_offset_s"], leg_codes=leg_codes, clock=b["clock"])
-        # the BOM: Excel reads a CSV as UTF-8 only with it (« Départ », not « DÃ©part »)
-        return Response(content="﻿" + body, media_type="text/csv; charset=utf-8",
-                        headers=_attachment(route.name, "-plan.csv"))
-    if fmt == "tcx":
-        body = build_pace_tcx(route.name, coords, segs, b["sections"], b["use_target"], route.race_date, b["start_offset_s"], leg_codes=leg_codes,
-                              clock=b["clock"])
-        return Response(content=body, media_type="application/vnd.garmin.tcx+xml",
-                        headers=_attachment(route.name, "-plan.tcx"))
-    body = build_pace_gpx(route.name, coords, segs, b["sections"], b["use_target"], route.race_date, b["start_offset_s"], leg_codes=leg_codes,
-                          clock=b["clock"])
-    return Response(content=body, media_type="application/gpx+xml", headers=_attachment(route.name, "-plan.gpx"))
-
-
-# ── Bike checkpoints (aid stations): server-side editing, plan re-rendered ──
-
-

@@ -136,7 +136,7 @@ async def test_plan_page_guide_print_and_watch_export_share_the_reference(
 async def test_bike_debrief_never_borrows_running_hr_ceilings(
         as_user, db_session, test_user, monkeypatch, cycling_on):
     from app.models.route import Route
-    from app.routers import simulator
+    from app.routers import simulator_result
 
     test_user.max_heart_rate = 183
     route_id = await _create_bike_route(as_user)
@@ -154,7 +154,7 @@ async def test_bike_debrief_never_borrows_running_hr_ceilings(
     async def no_running_guide(*args, **kwargs):
         raise AssertionError("Bike guidance must not use running HR ceilings")
 
-    monkeypatch.setattr(simulator, "_pacing_guide_for", no_running_guide)
+    monkeypatch.setattr(simulator_result, "_pacing_guide_for", no_running_guide)
     result = await as_user.get(f"/api/simulator/routes/{route_id}/result")
     assert result.status_code == 200 and "Tronçon par tronçon" in result.text
     assert "FC au-dessus du plafond" not in result.text
