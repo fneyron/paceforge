@@ -380,7 +380,8 @@ def volume_line(state: co.State) -> str | None:
     text += "."
     top = [m for m in loading if planned[m] >= hi - cp.STEP]
     if len(top) >= 3:  # it stops rising: why
-        ceiling = cp.ceiling_of(state.inputs, state.inputs.base)
+        more = cp.doses_at(state.inputs, top[-1])
+        ceiling = cp.ceiling_of(state.inputs, state.inputs.base, more)
         days = len(cp.days_used(state.inputs))
         cap = cp.long_cap_of(state.inputs)
         if hi >= ceiling - cp.STEP:
@@ -389,6 +390,8 @@ def volume_line(state: co.State) -> str | None:
                 why = f"le plafond pour une course de {hm(race.race_minutes)}"
             else:
                 why = "le plafond sans course, une fois et demie ton volume de départ"
+            if more and not state.inputs.peak:
+                why += ", relevé après un bloc sans progrès net"
         else:
             longest = max((s.minutes for m in top if m in gen for s in gen[m].sessions if s.kind == cp.LONG),
                           default=0)

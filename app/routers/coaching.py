@@ -261,6 +261,7 @@ async def _view(db: AsyncSession, scope: Scope, state: co.State, *, d: date | No
                     names=await _names(db, scope), laps=await _outing_laps(db, state, ids),
                     base=scope.base, ai=ai, adjustments=adjustments, readonly=scope.readonly)
     page["garmin"] = await _garmin(db, scope, state, ids, d, w, m)
+    page["blocks"] = await _blocks(db, scope, state)
     # the events the athlete comes to (Coaching › Événements): on their days, around the day shown (a month on
     # either side covers the month drawn and its week rows)
     from app.services import events as ev
@@ -270,6 +271,26 @@ async def _view(db: AsyncSession, scope: Scope, state: co.State, *, d: date | No
     fixed = any(a["kind"] == "fixed" for s in page["detail"]["sessions"] for a in s["actions"])
     page["fixed"] = await _fixed_tool(db, state.plan, state.clock, None) if fixed else None
     return page
+
+
+async def _blocks(db: AsyncSession, scope: Scope, state: co.State) -> dict | None:
+    """« Progression par bloc » (services/block_response), on the athlete's own page only: a heart rate, so never a
+    follower's; with its contracts' lines when Garmin's or COROS's runs are among those read."""
+    if scope.coach:
+        return None
+    from sqlalchemy import select
+
+    from app.models.activity import Activity
+    from app.services import block_response, garmin_data
+
+    found = await block_response.card(db, state, scope.athlete)
+    if found is None:
+        return None
+    ids = found.pop("ids")
+    found["garmin"] = garmin_data.derived() if await garmin_data.sources_of(db, ids) else None
+    found["coros"] = (await db.scalar(select(Activity.id).where(
+        Activity.id.in_(ids), Activity.coros_activity_id.is_not(None)).limit(1))) is not None
+    return found
 
 
 async def _garmin(db: AsyncSession, scope: Scope, state: co.State, ids: list[int], d: date | None, w: date | None,
