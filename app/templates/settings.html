@@ -69,6 +69,23 @@
                     <span class="pf-srow-field"><input type="number" id="weight_kg" name="weight_kg" inputmode="decimal" value="{{ user.weight_kg or '' }}" step="0.1" min="30" max="200" class="pf-input pf-set-num tabular-nums"><span class="pf-srow-unit">kg</span></span>
                 </div>
                 {% if weight_bad %}<p role="alert" class="pf-srow-err">Poids non enregistré : entre 30 et 200 kg.</p>{% endif %}
+                {#- sex and birth year (owner, 2026-12-21): the women's load constants (Banister 1991) and, without a typed or an
+                    observed maximum, the one predicted from the age (Tanaka 2001); both optional -#}
+                <div id="sex" class="pf-srow pf-srow-fieldrow">{{ ic('user') }}<label for="sex_field" class="pf-srow-label">Sexe</label>
+                    <span class="pf-srow-field">
+                        <select id="sex_field" name="sex" class="pf-input pf-set-select">
+                            {% for value, label in (('', 'Non précisé'), ('F', 'Femme'), ('M', 'Homme')) %}
+                            <option value="{{ value }}"{% if (user.sex or '') == value %} selected{% endif %}>{{ label }}</option>
+                            {% endfor %}
+                        </select>
+                    </span>
+                </div>
+                {% if sex_bad %}<p role="alert" class="pf-srow-err">Choisis Femme, Homme ou Non précisé.</p>{% endif %}
+                <div id="birth-year" class="pf-srow pf-srow-fieldrow">{{ ic('calendar') }}<label for="birth_year" class="pf-srow-label">Année de naissance</label>
+                    <span class="pf-srow-field"><input type="number" id="birth_year" name="birth_year" inputmode="numeric" value="{{ user.birth_year or '' }}" step="1" min="{{ birth_year_min }}" max="{{ birth_year_max }}" class="pf-input pf-set-num tabular-nums"></span>
+                </div>
+                {% if birth_year_bad %}<p role="alert" class="pf-srow-err">Année de naissance non enregistrée : entre {{ birth_year_min }} et {{ birth_year_max }}.</p>{% endif %}
+                <p class="pf-srow-note">Facultatifs. Le sexe ajuste le calcul de ta charge ; l’année de naissance estime ta FC maximale tant que tes sorties ne la donnent pas.</p>
                 <div id="max-heart-rate" class="pf-srow pf-srow-fieldrow">{{ ic('heart') }}<label for="max_heart_rate" class="pf-srow-label">FC maximale</label>
                     <span class="pf-srow-field"><input type="number" id="max_heart_rate" name="max_heart_rate" inputmode="numeric" value="{{ user.max_heart_rate or '' }}" placeholder="auto" step="1" min="100" max="230" class="pf-input pf-set-num tabular-nums"><span class="pf-srow-unit">bpm</span></span>
                 </div>
@@ -99,7 +116,7 @@
                 {#- the app has no header: its dark mode here (the browser's is the header's moon) -#}
                 <button type="button" data-theme-toggle class="pf-srow pf-srow-btn pf-native-only" role="switch" aria-checked="false" onclick="toggleDarkMode()">{{ ic('moon') }}<span class="pf-srow-label">Mode sombre</span><span class="pf-switch" aria-hidden="true"></span></button>
             </div>
-            {% set profile_said = (saved is defined and saved) or weight_bad or max_hr_bad or health_source_bad or ftp_bad %}
+            {% set profile_said = (saved is defined and saved) or weight_bad or sex_bad or birth_year_bad or max_hr_bad or health_source_bad or ftp_bad %}
             <div class="pf-set-save"{% if profile_said %} data-keep{% endif %}>
                 <button type="submit" class="pf-btn pf-btn-primary pf-btn-sm" data-profile-save>Enregistrer</button>
                 {% if saved is defined and saved %}<p class="pf-note !text-ok" role="status">Réglages enregistrés.</p>{% endif %}

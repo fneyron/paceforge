@@ -128,3 +128,12 @@ async def test_the_first_address_leads_to_the_santé_panel(client, test_user):
     login(client, test_user)
     r = await client.get("/sante/profil", follow_redirects=False)
     assert r.status_code == 302 and r.headers["location"] == "/sante"
+
+
+def test_speed_reserve_reads_the_athlete_sex():
+    """Smyth & Muniz-Pumares 2020, ± 1 SD of the athlete's own sex: men 133 ± 37 m, women 144 ± 41 m."""
+    assert ap.speed_reserve(critical(175), "M").verdict == ap.FORCE  # above 170 m
+    assert ap.speed_reserve(critical(175), "F").verdict == ap.MOYENNE  # under 185 m
+    assert ap.speed_reserve(critical(100), "F").verdict == ap.FAIBLESSE  # under 103 m
+    assert ap.speed_reserve(critical(100), "M").verdict == ap.MOYENNE  # above 96 m
+    assert ap.speed_reserve(critical(175), None).verdict == ap.MOYENNE  # unsaid: both bounds

@@ -103,7 +103,9 @@ def build(page):
     if page.get("training"):
         reference = page.get("hr_reference") or {}
         if reference.get("reference") is not None:
-            label = "FC maximale renseignée" if reference.get("source") == "confirmed" else "Repère observé provisoire"
+            from app.services.heart_rate_reference import label as reference_label
+
+            label = reference_label(reference)
             reference_text = (f"{label} : {reference['reference']} bpm. La charge, les zones et les plafonds automatiques "
                               "de course utilisent cette même référence.")
         else:

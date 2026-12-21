@@ -56,7 +56,7 @@ BATCH, ACTIVITY_BATCH, ROUTE_BATCH = 500, 25, 10
 
 # the account's own fields; every other users column is a secret, a token or internal bookkeeping
 ACCOUNT_FIELDS = ("id", "email", "email_verified", "firstname", "lastname", "profile_picture_url", "created_at",
-                  "updated_at", "timezone", "weight_kg", "weight_set_at", "max_heart_rate", "ftp_watts",
+                  "updated_at", "timezone", "weight_kg", "weight_set_at", "sex", "birth_year", "max_heart_rate", "ftp_watts",
                   "health_source", "preferred_sports", "weekly_volume_target_km", "auto_post_comments", "race_name",
                   "race_date", "race_distance_km", "initial_sync_done", "health_consent_at", "health_consent_version")
 LINK_FIELDS = ("connected_at", "last_sync_at", "last_error", "needs_reauth")

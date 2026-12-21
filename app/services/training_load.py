@@ -60,7 +60,10 @@ async def calculate_training_load(
     rows = await nt.read_rows(db, user_id, today - timedelta(days=nt.BAND_DAYS), today, ("sleep", "hr_night"))
     rest = nt.rest_hr(nt.build_nights(rows, today), today)
     peak = reference["reference"]
-    load = st.loads(sessions, today, rest, peak)
+    from app.models.user import User
+
+    user = await db.get(User, user_id)  # already read by for_athlete: the session's identity map holds it
+    load = st.loads(sessions, today, rest, peak, getattr(user, "sex", None))
     week, month = (sante_load.totals(sessions, load, today, n) for n in (7, 28))
     return TrainingLoad(
         volume_7d_km=round(week["km"], 2),
