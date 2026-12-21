@@ -23,6 +23,9 @@
   not, for the next 21 days; never a title, a description, a place or an attendee. `moments` on the plan: when the
   athlete can run (matin, midi, soir). A session's `slot_min` is the time it was given (minutes after midnight on
   the athlete's clock), `slot_chosen` that the athlete picked it, `slot_flag` that its day has no room.
+- the sport (docs/coaching.md › « Le vélo »): `sport` on the plan, « velo » for a cycling plan, None for running; a
+  session of the other sport (a ride in a running plan, a run in a cycling one) carries its own in its structure
+  (`structure["sport"]`, coaching_plan.sport_of).
 - the fixed session (docs/coaching.md › « La séance fixe »): `fixed` on the plan, the one weekly session the athlete
   brings (a club's) — its weekday, its duration, its name; None: none. Its sessions are ordinary rows.
 No pain, injury or illness field anywhere: the ressenti is how hard the session felt (1–5), nothing else.
@@ -54,6 +57,9 @@ class CoachingPlan(Base):
     # the intent chosen on the start screen (docs/coaching.md › « Les profils »): « entretien » (Garder la forme),
     # « progresser », « course »; None: a plan made before the profiles, which keeps the rules it was made with
     intent: Mapped[str | None] = mapped_column(String(12), nullable=True)
+    # the sport the plan trains (docs/coaching.md › « Le vélo »): « velo » for a cycling plan — its sessions are
+    # rides, its race a cycling one, its history the athlete's rides —; None (every plan made before): running
+    sport: Mapped[str | None] = mapped_column(String(8), nullable=True)
     # the level read from the athlete's history when the plan was made or made again (« debutant », « regulier »,
     # « entraine »; never asked) and what it read: {"weeks", "busy", "median", "longest", "history", "base", "day"}
     level: Mapped[str | None] = mapped_column(String(12), nullable=True)

@@ -28,6 +28,12 @@
 
         <fieldset class="pf-coach-card pf-coach-q-card">
             <legend class="pf-coach-h">Ce que tu veux</legend>
+            {#- the sport (docs/coaching.md › « Le vélo »): running or cycling; the races below are the sport's own -#}
+            <div class="pf-coach-sports" role="radiogroup" aria-label="Ton sport">
+                {% for key, word in sports %}
+                <label class="pf-coach-sport"><input type="radio" name="sport" value="{{ key }}"{% if chosen.sport == key %} checked{% endif %}{% if computed_by[key] %} data-base="{{ computed_by[key] }}"{% endif %}><span>{{ word }}</span></label>
+                {% endfor %}
+            </div>
             <div class="pf-coach-intents">
                 {% for key, title, ic in intents %}
                 <label class="pf-coach-intent"><input type="radio" name="intent" value="{{ key }}"{% if chosen.intent == key %} checked{% endif %}><span>{{ icon(ic, "w-6 h-6") }}<b>{{ title }}</b></span></label>
@@ -36,7 +42,7 @@
             {#- « Préparer une course »: which one (open only for it, always shown without JavaScript) -#}
             <div class="pf-coach-options pf-coach-races" id="coach-races" role="radiogroup" aria-label="Ta course">
                 {% for r in races %}
-                <label class="pf-coach-option"><input type="radio" name="goal" value="{{ r.id }}"{% if chosen.goal == r.id %} checked{% endif %}><span><b>{{ r.name }}</b><small>{{ r.when }} · {{ r.j }}</small></span></label>
+                <label class="pf-coach-option" data-sport="{{ r.sport }}"{% if r.sport != chosen.sport %} hidden{% endif %}><input type="radio" name="goal" value="{{ r.id }}"{% if chosen.goal == r.id %} checked{% endif %}{% if r.sport != chosen.sport %} disabled{% endif %}><span><b>{{ r.name }}</b><small>{{ r.when }} · {{ r.j }}</small></span></label>
                 {% endfor %}
                 {% include "partials/coaching_newrace.html" %}
             </div>
@@ -65,12 +71,12 @@
             {% with part = "more" %}{% include "partials/coaching_preview.html" %}{% endwith %}
             {% if computed or redo %}
             <div class="pf-coach-row">
-                <label for="coach-base">Tu cours aujourd’hui</label>
+                <label for="coach-base" data-run="Tu cours aujourd’hui" data-bike="Tu roules aujourd’hui">{{ "Tu roules aujourd’hui" if chosen.sport == "velo" else "Tu cours aujourd’hui" }}</label>
                 <select id="coach-base" name="base" class="pf-coach-select">{% for m, word in volumes %}<option value="{{ m }}"{% if m == chosen.base %} selected{% endif %}>{{ word }}</option>{% endfor %}</select>
             </div>
             {% else %}
             <fieldset class="pf-coach-volume">
-                <legend>Ce que tu cours par semaine</legend>
+                <legend data-run="Ce que tu cours par semaine" data-bike="Ce que tu roules par semaine">{{ "Ce que tu roules par semaine" if chosen.sport == "velo" else "Ce que tu cours par semaine" }}</legend>
                 <div class="pf-coach-chips">
                     {% for m, word in choices %}<label class="pf-coach-chip is-wide"><input type="radio" name="base" value="{{ m }}" id="coach-base-{{ m }}"{% if chosen.base == m %} checked{% endif %}><span>{{ word }}</span></label>{% endfor %}
                 </div>
@@ -129,6 +135,34 @@
             }
         });
     });
+    // « Course à pied » / « Vélo »: only that sport's races are offered (one of the other sport chosen is let go),
+    // the volume's words follow, and the volume read from that sport's history is proposed (htmx draws the week
+    // again after: this listener runs on the input itself, before the form's)
+    function sport() { var s = form.querySelector('input[name="sport"]:checked'); return s ? s.value : "course"; }
+    function showSport() {
+        var s = sport();
+        [].forEach.call(form.querySelectorAll("[data-sport]"), function (label) {
+            var mine = label.getAttribute("data-sport") === s, input = label.querySelector("input");
+            label.hidden = !mine;
+            if (input) { input.disabled = !mine; if (!mine && input.checked) input.checked = false; }
+        });
+        [].forEach.call(form.querySelectorAll("[data-run]"), function (el) {
+            el.textContent = el.getAttribute(s === "velo" ? "data-bike" : "data-run");
+        });
+    }
+    [].forEach.call(form.querySelectorAll('input[name="sport"]'), function (i) {
+        i.addEventListener("change", function () {
+            showSport();
+            var i2 = intent();
+            if (i2 && i2.value === "course" && !form.querySelector('input[name="goal"]:checked')) {
+                var first = form.querySelector('input[name="goal"]:not(:disabled)');
+                if (first) first.checked = true;
+            }
+            var base = i.getAttribute("data-base"), select = form.elements.base;
+            if (base && select && select.tagName === "SELECT" && select.querySelector('option[value="' + base + '"]')) select.value = base;
+        });
+    });
+    showSport();
     form.addEventListener("change", sync);
     form.addEventListener("input", sync);
     if (block && fresh) block.addEventListener("focusin", function () { if (!fresh.checked) { fresh.checked = true; sync(); } });

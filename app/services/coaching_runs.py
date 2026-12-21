@@ -254,7 +254,11 @@ async def facts(db: AsyncSession, state: co.State, user: User, runs: list) -> di
         return {}
     ids = [run.id for run in runs]
     laps = {i: v for i, v in (await db.execute(select(Activity.id, Activity.laps).where(Activity.id.in_(ids)))).all()}
-    out = {run.id: {"laps": laps.get(run.id), "hr": run.hr, "speed": _speed(run), "km": run.km, "dplus": run.dplus}
+    # a cycling plan (docs/coaching.md › « Le vélo »): a ride is read by its heart rate alone — its laps' speed follows
+    # the road (a descent is a fast lap), and the critical speed is a runner's
+    bike = co.plan_sport(state.plan) == cp.BIKE
+    out = {run.id: {"laps": None if bike else laps.get(run.id), "hr": run.hr, "speed": None if bike else _speed(run),
+                    "km": run.km, "dplus": run.dplus}
            for run in runs}
     left = [i for i, f in out.items() if not looks_like_intervals(f["laps"])]
     if any(out[i]["hr"] for i in left):
@@ -396,7 +400,7 @@ async def _apply(db: AsyncSession, state: co.State, changes: list[cp.Change], de
             keep(row)
             if c.what != "reps":
                 row.kind = cp.RECUP if c.what == "recup" else cp.FOOTING
-            row.structure = _why(c.structure, {"what": c.what, "decl": decl.isoformat()})
+            row.structure = _why(cp.keep_sport(row.structure, c.structure), {"what": c.what, "decl": decl.isoformat()})
             co.touch(row, now)
             said.append({"what": c.what, "day": row.day.isoformat(), "minutes": row.minutes})
         elif c.what == "moved" and c.to is not None:
@@ -408,7 +412,8 @@ async def _apply(db: AsyncSession, state: co.State, changes: list[cp.Change], de
                 there = by_id[c.swap]
                 keep(there)
                 row.kind, row.minutes = cp.RECUP, there.minutes
-                row.structure = _why(cp.steady(there.minutes, 1), {"what": "swapped", "from": to.isoformat()})
+                row.structure = _why(cp.keep_sport(row.structure, cp.steady(there.minutes, 1)),
+                                     {"what": "swapped", "from": to.isoformat()})
                 there.kind, there.minutes, there.structure = content[0], content[1], _why(content[2], moved)
                 for r in (row, there):
                     r.slot_min, r.slot_chosen, r.slot_flag = None, False, None
@@ -513,7 +518,7 @@ async def _hard(db: AsyncSession, state: co.State, user: User, card: Card, corre
     structure = cp.declared_structure(minutes)
     if card.row is not None:  # the day's session — linked, or ticked « Pas faite »: it was this run
         holder, was, created = card.row, snapshot(card.row), False
-        holder.kind, holder.minutes, holder.structure = cp.QUALITY, minutes, structure
+        holder.kind, holder.minutes, holder.structure = cp.QUALITY, minutes, cp.keep_sport(holder.structure, structure)
         holder.status, holder.activity_id, holder.done_minutes, holder.manual = co.DONE, run.id, minutes, False
         holder.pinned, holder.origin = True, "athlete"
         co.touch(holder, now)
@@ -565,7 +570,7 @@ async def _postpone(db: AsyncSession, state: co.State, row: CoachingSession, to:
     if row.status == co.DONE:  # the run kept the session: it becomes the day's easy run, the session goes
         records[row.id] = {"id": row.id, "was": snapshot(row)}
         minutes = int(round(row.done_minutes or row.minutes))
-        row.kind, row.minutes, row.structure = cp.FOOTING, minutes, cp.steady(minutes, 2)
+        row.kind, row.minutes, row.structure = cp.FOOTING, minutes, cp.keep_sport(row.structure, cp.steady(minutes, 2))
     else:  # ticked « Pas faite »: it leaves its day (kept, cancelled, until corrected)
         records[row.id] = {"id": row.id, "was": snapshot(row)}
         row.status, row.structure = co.CANCELLED, _why(row.structure, {"what": "gone", "to": to.isoformat()})

@@ -269,9 +269,12 @@ def workout(row, *, reference: float | None, critical=None, goal=None, pace_on: 
     from app.services import coaching_plan as cp
 
     minutes = (goal.race_minutes if row.kind == cp.RACE and goal is not None and goal.race_minutes else row.minutes)
+    bike = cp.is_bike(row.structure)  # a ride (docs/coaching.md › « Le vélo »): a cycling workout, never a pace
+    if bike:
+        critical, pace_on = None, False
     return {"workoutName": name(row, goal),
             "description": description(row, reference=reference, critical=critical, goal=goal),
-            "sport": "RUNNING", "estimatedDurationInSecs": int(round(float(minutes) * 60)),
+            "sport": "CYCLING" if bike else "RUNNING", "estimatedDurationInSecs": int(round(float(minutes) * 60)),
             "workoutProvider": PROVIDER_NAME, "workoutSourceId": PROVIDER_NAME,
             "steps": steps(row, reference=reference, critical=critical, goal=goal, pace_on=pace_on)}
 
