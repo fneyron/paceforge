@@ -5,6 +5,7 @@ is coaching_screen's, built on these (docs/coaching.md › « Les écrans »).
 """
 import dataclasses
 import math
+import re
 from datetime import date, timedelta
 
 from app.services import coaching as co
@@ -893,6 +894,34 @@ def peak_view(inp: cp.Inputs, weeks: list) -> dict:
     else:
         line = f"Tes semaines resteront autour de {hm(inp.base)}."
     return {"peaks": peaks, "peak": str(inp.peak) if inp.peak else "", "peak_line": line}
+
+
+# « Modifier le plan de <Prénom> » (owner, 21 Dec 2026): the start screen's lines are written to the athlete (« ta
+# course », « tu monteras »); a follower who changes the plan reads them about the athlete. The verbs first (the
+# few the screen's lines use, the name in place of « tu »), then the possessives (sa, ses, son: never a gender).
+FOLLOWER_VERBS = (("Choisis ce que tu veux", "Choisis ce que veut {name}"), ("tu monteras", "ses semaines monteront"),
+                  ("Tu cours", "{name} court"), ("tu cours", "{name} court"))
+FOLLOWER_WORDS = re.compile(r"\b([Tt])(a|es|on)\b")
+
+
+def about_athlete(text: str | None, name: str) -> str | None:
+    """A line of the start screen, said to a follower about the athlete: « Choisis ta course » → « Choisis sa
+    course », « tu monteras » → « ses semaines monteront »."""
+    if not text:
+        return text
+    for said, about in FOLLOWER_VERBS:
+        text = text.replace(said, about.format(name=name))
+    return FOLLOWER_WORDS.sub(lambda m: ("S" if m.group(1) == "T" else "s") + m.group(2), text)
+
+
+def first_week_about(pv: dict, name: str) -> dict:
+    """The start screen's week (`first_week`, or the router's {"error"}) as a follower reads it: its lines about
+    the athlete."""
+    out = dict(pv)
+    for key in ("error", "aria", "empty", "peak_line"):
+        out[key] = about_athlete(out.get(key), name)
+    out["lines"] = [about_athlete(line, name) for line in out.get("lines") or []]
+    return out
 
 
 def first_week(days: tuple[int, ...], long_day: int, base: int, goal: cp.Goal, today: date,

@@ -115,3 +115,33 @@ async def test_the_coach_changes_the_plans_settings(client, people, db_session, 
     # the coach has no plan of their own: none was made
     from app.services import coaching as co
     assert await co.get_plan(db_session, coach.id) is None
+
+
+SECOND_PERSON = re.compile(r"\b(tu|ta|tes|ton|toi|te)\b", re.I)
+
+
+async def test_the_plans_screen_speaks_about_the_athlete_to_the_coach(client, people, db_session, same_today):
+    """« Modifier le plan de <Prénom> » (owner, 21 Dec 2026): written to the athlete (« Ce que tu veux », « Ta
+    première semaine », « Tu cours aujourd’hui »), it said « tu » to the person who changes the plan. Now every line
+    is about the athlete: their name in place of « tu », « sa, ses, son » in place of « ta, tes, ton »."""
+    athlete, coach = people.athlete, people.coach
+    await _plan(client, db_session, athlete)
+    code, _ = await _code(client, athlete, "modifier")
+    await _as(client, coach).post("/coaching/athletes/join", data={"code": code})
+    base = f"/coaching/athletes/{athlete.id}"
+    screen = _read((await client.get(f"{base}/reglages")).text)
+    assert "Ce que veut Stella" in screen and "Sa première semaine" in screen and "Stella court aujourd’hui" in screen
+    assert not SECOND_PERSON.search(screen), SECOND_PERSON.search(screen)
+    # the week drawn again, its peak line included
+    part = (await client.get(f"{base}/apercu?intent=progresser&days=1&days=3&days=6&long_day=6&base=120",
+                             headers=HTMX)).text
+    part = " ".join([re.sub(r"<[^>]+>", " ", part), *re.findall(r'aria-label="([^"]*)"', part)])
+    assert "semaines" in part and not SECOND_PERSON.search(part), part
+    # a refusal, said on the same screen
+    r = await client.post(f"{base}/plan", data={"intent": "course", "goal": "none", "days": ["1", "3", "6"],
+                                                "long_day": "6", "base": "120"})
+    refused = _read(r.text)
+    assert "Choisis sa course" in refused and not SECOND_PERSON.search(refused), refused
+    # the athlete's own screen still says « tu »
+    own = _read((await _as(client, athlete).get("/coaching?refaire=1")).text)
+    assert "Ce que tu veux" in own and "Ta première semaine" in own and "Tu cours aujourd’hui" in own
