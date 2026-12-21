@@ -70,10 +70,10 @@ async def morning(db: AsyncSession, plan: CoachingPlan, user: User, now: datetim
     if row is None:
         return 0
     body = ct._name(row)
-    url = f"/coaching?d={c.today.isoformat()}"
+    from app.services import push_ressenti
+    url = push_ressenti.link(f"/coaching?d={c.today.isoformat()}")
     messages = [{"to": t.token, "title": TITLE, "body": body, "data": {"url": url}, "sound": "default"}
                 for t in tokens]
-    from app.services import push_ressenti
 
     dead = await push_ressenti.send(messages)
     if dead:

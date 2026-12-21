@@ -35,6 +35,14 @@ WITHIN = timedelta(hours=6)  # a run that ended longer ago is not asked about by
 TITLE = "C’était comment ?"
 
 
+def link(path: str) -> str:
+    """The page a tap opens, as a full address: the app opens only PaceForge's own (mobile/src/reminders.openedUrl),
+    and a bare path opened nothing (owner, 21 Dec 2026: « quand j'ai cliqué sur les notifs il ne s'est rien passé »)."""
+    from app.config import settings
+
+    return settings.BASE_URL.rstrip("/") + path
+
+
 def valid(token: str) -> bool:
     return bool(TOKEN.match(token or ""))
 
@@ -129,6 +137,13 @@ async def ask_after_run(db: AsyncSession, user_id: int, now: datetime | None = N
     today = (await co.clock(db, user, now)).today
     waiting = [r for r in co.awaiting_debrief(await co.sessions_of(db, plan), today)
                if r.activity_id is not None and r.ressenti_asked_at is None and r.day >= today - timedelta(days=1)]
+    # only a session whose run just arrived (owner, 21 Dec 2026: two « C'était comment ? » after one evening run, the
+    # second about the day before's run): an older session still waiting is the calendar's to ask, never a push's
+    from app.services import new_activity
+
+    runs = {a.id: a for a in (await db.scalars(select(Activity).where(
+        Activity.id.in_([r.activity_id for r in waiting])))).all()} if waiting else {}
+    waiting = [r for r in waiting if r.activity_id in runs and new_activity.recent(runs[r.activity_id], now, WITHIN)]
     if not waiting:
         await db.commit()
         return 0
@@ -139,7 +154,7 @@ async def ask_after_run(db: AsyncSession, user_id: int, now: datetime | None = N
     from app.services.viz import hm
 
     name = f"{cp.title(row.kind, row.structure)} {hm(row.done_minutes or row.minutes)}"
-    url = f"/coaching?d={row.day.isoformat()}#ressenti"
+    url = link(f"/coaching?d={row.day.isoformat()}#ressenti")
     messages = [{"to": t.token, "title": TITLE, "body": f"{name} : dis comment tu l’as sentie, en un toucher.",
                  "data": {"url": url}, "sound": "default"} for t in tokens]
     dead = await send(messages)

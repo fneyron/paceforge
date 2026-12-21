@@ -43,7 +43,7 @@ async def test_the_morning_sends_todays_session_once(client, people, db_session,
     assert await pm.morning(db_session, plan, athlete, _at(first.day, 7, 34)) == 1
     today = next(r for r in await _rows(db_session, athlete) if r.day == first.day and r.status == "planned")
     assert sent == [{"to": TOKEN, "title": "Séance du jour", "body": ct._name(today),
-                     "data": {"url": f"/coaching?d={first.day.isoformat()}"}, "sound": "default"}]
+                     "data": {"url": pr.link(f"/coaching?d={first.day.isoformat()}")}, "sound": "default"}]
     assert await pm.morning(db_session, plan, athlete, _at(first.day, 7, 44)) == 0, "never twice the same morning"
     assert plan.morning_push_on == first.day
     assert len(sent) == 1
