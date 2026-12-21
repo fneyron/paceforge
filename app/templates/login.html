@@ -9,11 +9,14 @@
 {% set has_validation = stats is defined and stats and stats.has_validation %}
 {% set garmin = garmin_offered is defined and garmin_offered() %}
 {% set oura = named_publicly is defined and named_publicly('oura') %}{% set whoop = named_publicly is defined and named_publicly('whoop') %}
+{% set withings = named_publicly is defined and named_publicly('withings') %}
+{#- the brands named on this page, in text only (docs/official-connectors.md › « Sur les pages publiques ») -#}
+{% set devices = ['COROS'] + (['Garmin'] if garmin else []) + (['Oura'] if oura else []) + (['WHOOP'] if whoop else []) + (['Withings'] if withings else []) %}
 {% set plan = plan_for_all is defined and plan_for_all %}
 
 {% block meta_title %}Plans de course trail et récupération · PaceForge{% endblock meta_title %}
 {% block title %}{{ self.meta_title() }}{% endblock title %}
-{% block meta_description %}Tes temps de passage calés sur de vraies courses de trail, ta récupération lue sur tes nuits, des règles tirées d’études publiées.{% endblock meta_description %}
+{% block meta_description %}Tes temps de passage calés sur de vraies courses de trail, {% if plan_for_all is defined and plan_for_all %}ton plan d’entraînement, {% endif %}ta récupération lue sur tes nuits, des études publiées.{% endblock meta_description %}
 
 {% block content_public %}
 <div class="pf-landing overflow-x-hidden">
@@ -24,13 +27,13 @@
             <div>
                 <p class="pf-eyebrow">Trail et ultra</p>
                 <h1 class="pf-lh1">Ta forme et tes courses, calées sur <em>des données réelles.</em></h1>
-                <p class="pf-llead">Chaque matin, ton sommeil, ta récupération et ton entraînement. Pour tes courses, tes temps de passage. Le tout calculé à partir de trois sources&nbsp;: des résultats de courses, tes mesures et des études publiées.</p>
+                <p class="pf-llead">Chaque matin, ton sommeil, ta récupération et ton entraînement. {% if plan %}Ton plan jusqu’à ta course, puis tes temps de passage{% else %}Pour tes courses, tes temps de passage{% endif %}. Le tout calculé à partir de trois sources&nbsp;: des résultats de courses, tes mesures et des études publiées.</p>
                 <div class="pf-lctas">
                     <a href="/auth/register" class="pf-btn pf-btn-primary">Créer mon compte
                         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
                     <a href="/methode" class="pf-btn pf-btn-secondary">Voir la méthode</a>
                 </div>
-                <p class="pf-fine"><svg width="16" height="16" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg>Gratuit · COROS{% if garmin %} ou Garmin{% endif %} · Strava en option</p>
+                <p class="pf-fine"><svg width="16" height="16" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg>Gratuit · {{ devices|join(', ') }} · Strava en option</p>
                 {% if error %}
                 <div class="pf-note !text-danger mt-4" role="alert">La connexion a échoué. Réessaie.</div>
                 {% endif %}
@@ -60,6 +63,69 @@
                     <div><span>Arrivée <span class="pf-label">km 42</span></span><b class="tabular-nums text-accent">11:30</b></div>
                 </div>
             </div>
+            </div>
+        </section>
+
+        {#- What PaceForge does today (owner, 21 Dec. 2026: « La page marketing est à jour ? »): one card per part of the
+            app, each saying only what the app does for every account. No AI and no bike here (tests/test_public_pages). -#}
+        <section class="pf-lfeat" aria-labelledby="ce-que-tu-as">
+            <h2 id="ce-que-tu-as" class="pf-ldata-h2">Ce que tu y trouves</h2>
+            <p class="pf-ldata-lead">Ta forme le matin, ton entraînement dans la semaine, ta course le jour J.</p>
+            <div class="pf-lfeats">
+                <article class="pf-lfeat-card" aria-labelledby="f-sante">
+                    <h3 id="f-sante" class="pf-lfeat-h3">Ta forme, chaque matin</h3>
+                    <ul>
+                        <li>Ton sommeil et ses phases, nuit après nuit</li>
+                        <li>Ta VFC et ta FC de nuit, comparées à tes propres habitudes</li>
+                        <li>Ta charge d’entraînement et ta vitesse critique, semaine après semaine</li>
+                        <li>Tes courbes sur 30 jours et tes tendances sur 3 mois</li>
+                    </ul>
+                </article>
+                {% if plan %}
+                <article class="pf-lfeat-card" aria-labelledby="f-plan">
+                    <h3 id="f-plan" class="pf-lfeat-h3">Ton plan d’entraînement</h3>
+                    <ul>
+                        <li>Un calendrier jusqu’à ta course, calé sur tes jours disponibles</li>
+                        <li>Des séances construites bloc par bloc, avec leurs allures et leurs récupérations</li>
+                        <li>Le prévu face au réalisé, séance par séance</li>
+                        <li>Un plan qui suit ce que tu fais vraiment</li>
+                    </ul>
+                </article>
+                {% endif %}
+                <article class="pf-lfeat-card" aria-labelledby="f-course">
+                    <h3 id="f-course" class="pf-lfeat-h3">Ta course, le jour J</h3>
+                    <ul>
+                        <li>Tes temps de passage depuis le GPX, calés sur ton niveau</li>
+                        <li>La pente, la fatigue, la nuit, le terrain et tes arrêts</li>
+                        <li>La météo à ton heure de passage, ou les normales climatiques pour une course lointaine</li>
+                        <li>Sur ta montre, imprimé ou sur ton téléphone</li>
+                    </ul>
+                </article>
+                {% if plan %}
+                <article class="pf-lfeat-card" aria-labelledby="f-tests">
+                    <h3 id="f-tests" class="pf-lfeat-h3">Tes tests</h3>
+                    <ul>
+                        <li>Seuils lactate&nbsp;: S1 et S2 calculés sur tes paliers</li>
+                        <li>Tests musculaires&nbsp;: mollets, ischios, saut et gainage, une jambe à la fois</li>
+                        <li>Face aux repères publiés, et d’un test à l’autre</li>
+                    </ul>
+                </article>
+                <article class="pf-lfeat-card" aria-labelledby="f-ensemble">
+                    <h3 id="f-ensemble" class="pf-lfeat-h3">À plusieurs</h3>
+                    <ul>
+                        <li>Partage ton plan avec ton entraîneur pour qu’il le modifie, ou avec tes proches pour qu’ils le suivent</li>
+                        <li>Sorties de groupe, stages et courses à plusieurs</li>
+                    </ul>
+                </article>
+                {% endif %}
+                <article class="pf-lfeat-card" aria-labelledby="f-sources">
+                    <h3 id="f-sources" class="pf-lfeat-h3">Tes appareils</h3>
+                    <ul class="pf-lfeat-chips">
+                        {% for d in devices %}<li>{{ d }}</li>{% endfor %}
+                        <li>Strava</li>
+                    </ul>
+                    <p class="pf-lfeat-p">Tu relies ce que tu as déjà. Rien n’est obligatoire&nbsp;: sans appareil, tu saisis tes mesures toi-même.</p>
+                </article>
             </div>
         </section>
 
@@ -95,7 +161,7 @@
                 <div class="pf-lsrc-head">
                 <p class="pf-lsrc-i" aria-hidden="true">2</p>
                 <h3 id="donnees-toi" class="pf-lsrc-h3">Tes propres mesures</h3>
-                <p class="pf-lsrc-p">Ce que ta montre COROS{% if garmin %} ou Garmin{% endif %}{% if oura %}, ta bague Oura{% endif %}{% if whoop %}, ton bracelet WHOOP{% endif %}, Strava ou ton téléphone envoient, avec ton accord.</p>
+                <p class="pf-lsrc-p">Ce que ta montre COROS{% if garmin %} ou Garmin{% endif %}{% if oura %}, ta bague Oura{% endif %}{% if whoop %}, ton bracelet WHOOP{% endif %}{% if withings %}, ta balance ou ton capteur de sommeil Withings{% endif %}, Strava ou ton téléphone envoient, avec ton accord.</p>
                 </div>
                 <div class="pf-lsrc-body">
                 {% if ath.usual_nights %}
@@ -144,8 +210,8 @@
 
         <section class="pf-lsteps" aria-label="En 3 étapes">
             <div><p class="pf-lstep-i">01</p><h2 class="pf-h2">Crée ton compte</h2><p>Inscris-toi avec ton email. Tu peux utiliser PaceForge sans Strava et sans montre connectée.</p></div>
-            <div><p class="pf-lstep-i">02</p><h2 class="pf-h2">Suis ta forme</h2><p>Relie ta montre COROS{% if garmin %} ou Garmin{% endif %}{% if oura or whoop %}, {% if oura %}ta bague Oura{% endif %}{% if oura and whoop %} ou {% endif %}{% if whoop %}ton bracelet WHOOP{% endif %}{% endif %}&nbsp;: chaque matin tes anneaux, tes courbes sur 30 jours et tes tendances sur 3 mois. Strava importe aussi tes sorties.</p></div>
-            <div><p class="pf-lstep-i">03</p><h2 class="pf-h2">Prépare ta course</h2><p>Importe le GPX&nbsp;: tes temps de passage calés sur tes courses et tes longues sorties. Sur ta montre, imprimé ou sur ton téléphone.</p></div>
+            <div><p class="pf-lstep-i">02</p><h2 class="pf-h2">Relie tes appareils</h2><p>{{ devices|join(", ") }} ou Strava&nbsp;: chaque matin, ta forme et tes courbes. Tes séances arrivent seules dans ton plan.</p></div>
+            <div><p class="pf-lstep-i">03</p><h2 class="pf-h2">Prépare ta course</h2><p>{% if plan %}Ton plan d’entraînement jusqu’au jour J, puis {% endif %}tes temps de passage depuis le GPX. Sur ta montre, imprimé ou sur ton téléphone.</p></div>
         </section>
 
     </main>

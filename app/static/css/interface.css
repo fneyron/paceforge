@@ -1045,6 +1045,20 @@ a.pf-ring:active { background: rgb(var(--pf-soft)); }
     .pf-lsrc-body { margin-top: 0; }
     .pf-ltile-n { font-size: 2.25rem; }
 }
+/* landing › « Ce que tu y trouves » (owner, 21 Dec. 2026): one soft card per part of the app; one column on a phone,
+   two from 640 px, three from 900 px */
+.pf-lfeat { border-top: 1px solid rgb(var(--pf-line)); padding: 44px 0 40px; }
+.pf-lfeats { margin-top: 24px; display: grid; grid-template-columns: 1fr; gap: 12px; }
+.pf-lfeat-card { background: rgb(var(--pf-soft)); border-radius: 22px; padding: 20px; min-width: 0; }
+.pf-lfeat-h3 { font-family: var(--pf-font-display); font-size: 1.25rem; line-height: 1.2; font-weight: 700; letter-spacing: -.02em; color: rgb(var(--pf-ink)); }
+.pf-lfeat-card > ul:not(.pf-lfeat-chips) { margin-top: 10px; display: grid; gap: 8px; }
+.pf-lfeat-card > ul:not(.pf-lfeat-chips) li { position: relative; padding-left: 16px; font-size: 0.9375rem; line-height: 1.45; color: rgb(var(--pf-gray-600)); }
+.pf-lfeat-card > ul:not(.pf-lfeat-chips) li::before { content: ""; position: absolute; left: 0; top: .6em; width: 6px; height: 6px; border-radius: 999px; background: rgb(var(--pf-accent)); }
+.pf-lfeat-chips { margin-top: 12px; display: flex; flex-wrap: wrap; gap: 8px; }
+.pf-lfeat-chips li { padding: 6px 12px; border-radius: 999px; background: rgb(var(--pf-surface)); border: 1px solid rgb(var(--pf-line)); font-size: 0.875rem; font-weight: 600; color: rgb(var(--pf-ink)); }
+.pf-lfeat-p { margin-top: 12px; font-size: 0.875rem; line-height: 1.5; color: rgb(var(--pf-gray-600)); }
+@media (min-width: 640px) { .pf-lfeats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 900px) { .pf-lfeat { padding: 72px 0 56px; } .pf-lfeats { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; } .pf-lfeat-card { padding: 24px; } }
 /* /methode: the corpus by distance band, drawn here (a list whose counts are its text; the bars are aria-hidden) */
 .pf-mbands { display: grid; gap: 10px; }
 .pf-mbands li { display: grid; grid-template-columns: 7.5rem minmax(0, 1fr) 3rem; align-items: center; gap: 10px; font-size: 0.875rem; color: rgb(var(--pf-gray-600)); }
