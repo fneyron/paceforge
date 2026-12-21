@@ -1349,6 +1349,59 @@ def edit(row: CoachingSession, now: datetime, *, kind: str, minutes, origin: str
     row.pinned, row.origin = True, origin
 
 
+BUILT_KINDS = (cp.QUALITY, cp.HILLS, cp.LONG, cp.FOOTING)  # what a built session may be (a « Récup » has no block)
+
+
+def _pick(value, allowed: tuple[int, ...], what: str) -> int:
+    try:
+        n = int(str(value).strip())
+    except (TypeError, ValueError) as e:
+        raise Invalid(what) from e
+    if n not in allowed:
+        raise Invalid(what)
+    return n
+
+
+def read_built(form) -> tuple[str, int, dict]:
+    """« Construire la séance »: (kind, minutes, structure) from the builder's fields — `kind`, `name`, `warm`,
+    `cool`, `pause`, and for each block i from 1 to cp.CUSTOM_BLOCS `reps_i`, `effort_i`, `recup_i`, `level_i` (a
+    block without repetitions is left out). Every value is one the form offers; anything else is refused."""
+    kind = str(form.get("kind") or cp.QUALITY)
+    if kind not in BUILT_KINDS:
+        raise Invalid("Type de séance inconnu.")
+    warm = _pick(form.get("warm", 0), cp.CUSTOM_ENDS, "Échauffement inconnu.")
+    cool = _pick(form.get("cool", 0), cp.CUSTOM_ENDS, "Retour au calme inconnu.")
+    pause = _pick(form.get("pause", 0), cp.CUSTOM_RECUPS, "Récup entre les blocs inconnue.")
+    blocs = []
+    for i in range(1, cp.CUSTOM_BLOCS + 1):
+        raw = str(form.get(f"reps_{i}") or "").strip()
+        if raw in ("", "0"):
+            continue
+        reps = _pick(raw, tuple(range(cp.CUSTOM_REPS[0], cp.CUSTOM_REPS[1] + 1)), "Nombre de répétitions inconnu.")
+        blocs.append(cp.Bloc(reps=reps,
+                             effort=_pick(form.get(f"effort_{i}"), cp.CUSTOM_EFFORTS, "Durée d’effort inconnue."),
+                             recup=_pick(form.get(f"recup_{i}", 0), cp.CUSTOM_RECUPS, "Récup inconnue."),
+                             level=_pick(form.get(f"level_{i}"), cp.CUSTOM_LEVELS, "Intensité inconnue.")))
+    if not blocs:
+        raise Invalid("Ajoute au moins un bloc.")
+    minutes, structure = cp.custom_session(form.get("name"), warm, blocs, pause, cool)
+    if not MINUTES_RANGE[0] <= minutes <= MINUTES_RANGE[1]:
+        raise Invalid(f"Une séance dure de {MINUTES_RANGE[0]} min à {MINUTES_RANGE[1] // 60} h.")
+    return kind, minutes, structure
+
+
+def edit_built(row: CoachingSession, now: datetime, built: tuple[str, int, dict], *, origin: str) -> None:
+    """« Construire la séance » on a session still to do: its kind, duration and blocks become the builder's; pinned
+    (a regeneration never rewrites it, nor does the AI adjustment)."""
+    if row.kind == cp.RACE or cp.is_fixed(row.structure):
+        raise Invalid("Cette séance ne se construit pas ici.")
+    kind, minutes, structure = built
+    if (kind, minutes, structure) != (row.kind, row.minutes, row.structure):
+        row.kind, row.minutes, row.structure = kind, minutes, structure
+        touch(row, now)
+    row.pinned, row.origin = True, origin
+
+
 def movable(row: CoachingSession, today: date) -> bool:
     """What « Déplacer » takes: a session still to do — planned, from today on — or one missed earlier this week
     (the week is the plan's unit: « two sessions this week, on the days that suit me »). Never the race."""
@@ -1413,14 +1466,19 @@ def choose_slot(state: "State", row: CoachingSession) -> None:
 
 
 def add(db: AsyncSession, plan: CoachingPlan, day: date, today: date, now: datetime, *, kind: str, minutes,
-        origin: str) -> CoachingSession:
+        origin: str, built: tuple[str, int, dict] | None = None) -> CoachingSession:
+    """A session added on a day from today on: a kind and a duration, or a built one (`built`: read_built's)."""
     if day < today:
         raise Invalid("Choisis un jour à partir d’aujourd’hui.")
-    if kind not in cp.EDITABLE:
-        raise Invalid("Type de séance inconnu.")
-    minutes = clean_minutes(minutes)
+    if built is not None:
+        kind, minutes, structure = built
+    else:
+        if kind not in cp.EDITABLE:
+            raise Invalid("Type de séance inconnu.")
+        minutes = clean_minutes(minutes)
+        structure = cp.default_structure(kind, minutes)
     row = CoachingSession(plan_id=plan.id, user_id=plan.user_id, day=day, auto_day=None, kind=kind, minutes=minutes,
-                          structure=cp.default_structure(kind, minutes), status=PLANNED, origin=origin, pinned=True,
+                          structure=structure, status=PLANNED, origin=origin, pinned=True,
                           manual=False, seq=0, updated_at=now)
     db.add(row)
     return row

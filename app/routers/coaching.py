@@ -1477,6 +1477,42 @@ def _session_routes(prefix: str, scope_of) -> APIRouter:
             error = str(e)
         return await _after(request, db, scope, d=row.day, v=v, error=error)
 
+    @r.post(prefix + "/sessions/{session_id}/build", response_class=HTMLResponse)
+    async def session_build(session_id: int, request: Request, v: str = Form(default=""),
+                            scope: Scope = Depends(scope_of), db: AsyncSession = Depends(get_db)):
+        """« Construire la séance » on a session still to do: its blocks become the builder's (services/coaching
+        .read_built). The athlete's, or a follower's who may change the plan."""
+        _writable(scope)
+        _plan, row = await _row(db, scope, session_id)
+        c = await co.clock(db, scope.athlete)
+        error = None
+        try:
+            if row.status != co.PLANNED:
+                raise co.Invalid("Cette séance ne se modifie plus.")
+            co.edit_built(row, c.now, co.read_built(await request.form()), origin=scope.origin)
+        except co.Invalid as e:
+            error = str(e)
+        return await _after(request, db, scope, d=row.day, v=v, error=error)
+
+    @r.post(prefix + "/sessions/build", response_class=HTMLResponse)
+    async def session_add_built(request: Request, day: str = Form(...), v: str = Form(default=""),
+                                scope: Scope = Depends(scope_of), db: AsyncSession = Depends(get_db)):
+        """« Ajouter une séance » built block by block, on a day from today on: the athlete's, or a follower's who
+        may change the plan."""
+        _writable(scope)
+        plan = await co.get_plan(db, scope.athlete.id)
+        target = _day(day)
+        if plan is None or target is None:
+            raise HTTPException(status_code=404)
+        c = await co.clock(db, scope.athlete)
+        error = None
+        try:
+            co.add(db, plan, target, c.today, c.now, kind="", minutes=0, origin=scope.origin,
+                   built=co.read_built(await request.form()))
+        except co.Invalid as e:
+            error = str(e)
+        return await _after(request, db, scope, d=target, v=v, error=error)
+
     @r.post(prefix + "/sessions/{session_id}/slot", response_class=HTMLResponse)
     async def session_slot(session_id: int, request: Request, v: str = Form(default=""),
                            scope: Scope = Depends(scope_of), db: AsyncSession = Depends(get_db)):
