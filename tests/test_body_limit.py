@@ -121,16 +121,16 @@ async def test_a_gpx_import_still_goes_through(as_user: AsyncClient):  # noqa: F
 
 
 def test_each_route_that_takes_a_file_or_a_plan_has_room_for_it():
-    """The table and the routes' own caps agree: a GPX at simulator.MAX_GPX_BYTES reaches its route (which explains
+    """The table and the routes' own caps agree: a GPX at simulator_shared.MAX_GPX_BYTES reaches its route (which explains
     a heavier one itself), the phone's caps are its routes', everything else 1 MB. The GPX and plan caps are for a
     signed-in session only; the phone's routes (a bearer token, no session) keep theirs."""
-    from app.routers import mobile, simulator
+    from app.routers import mobile, simulator_shared
 
     gpx_forms = ("/partials/simulator/gpx-upload", "/partials/simulator/bike-gpx-upload",
                  "/api/simulator/routes/12/reimport")
     for path in gpx_forms:
-        assert simulator.MAX_GPX_BYTES < body_limit(path) <= simulator.MAX_GPX_BYTES + 2 * MiB, path
-    assert body_limit("/api/simulator/triathlon") > 2 * simulator.MAX_GPX_BYTES
+        assert simulator_shared.MAX_GPX_BYTES < body_limit(path) <= simulator_shared.MAX_GPX_BYTES + 2 * MiB, path
+    assert body_limit("/api/simulator/triathlon") > 2 * simulator_shared.MAX_GPX_BYTES
     assert body_limit("/api/mobile/nights") == body_limit("/api/mobile/nights", False) == mobile.MAX_NIGHT_BYTES
     assert body_limit("/api/mobile/daily") == body_limit("/api/mobile/daily", False) == mobile.MAX_DAILY_BYTES
     # a plan not saved yet: its course URL-encoded in one form field, which Starlette caps at FORM_FIELD

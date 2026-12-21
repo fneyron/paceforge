@@ -7,7 +7,7 @@ without one (chunked) is counted as it streams, and cut with a 413 as soon as it
 route answers then gives way to the 413).
 
 The caps, one table: each route that takes a file or a plan gets what it needs plus a margin, everything else
-DEFAULT_LIMIT. The routes keep their own, finer checks (a GPX past simulator.MAX_GPX_BYTES gets its message from the
+DEFAULT_LIMIT. The routes keep their own, finer checks (a GPX past simulator_shared.MAX_GPX_BYTES has its message from
 route); tests/test_body_limit checks the two stay consistent. A route that needs a signed-in session (a GPX, a plan)
 gets its cap only from a request that carries one (SessionMiddleware runs before this one, app.main): a request
 without one gets DEFAULT_LIMIT, so no one reaches the sign-in redirect with a 13 MB body.
@@ -23,7 +23,7 @@ logger = logging.getLogger(__name__)
 
 KiB = 1024
 MiB = 1024 * KiB
-GPX = 12 * MiB  # app.routers.simulator.MAX_GPX_BYTES
+GPX = 12 * MiB  # app.routers.simulator_shared.MAX_GPX_BYTES
 MULTIPART_MARGIN = 1 * MiB  # the form's framing and its other fields
 
 FORM_FIELD = 1 * MiB  # Starlette's own cap on one form field (Request.form's max_part_size): a 400 past it
