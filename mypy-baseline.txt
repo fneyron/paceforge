@@ -53,7 +53,6 @@ app/routers/simulator.py: error: Item "None" of "Any | None" has no attribute "g
 app/routers/simulator.py: error: Item "None" of "Route | None" has no attribute "total_distance_km"  [union-attr]
 app/routers/simulator.py: error: Item "None" of "dict[Any, Any] | None" has no attribute "get"  [union-attr]
 app/routers/simulator.py: error: Item "None" of "dict[Any, Any] | None" has no attribute "get"  [union-attr]
-app/routers/simulator.py: error: Need type annotation for "stops" (hint: "stops: dict[<type>, <type>] = ...")  [var-annotated]
 app/routers/simulator.py: error: Unpacked dict entry 0 has incompatible type "dict[Any, Any] | None"; expected "SupportsKeysAndGetItem[Any, Any]"  [dict-item]
 app/routers/simulator.py: error: Value of type "dict[Any, Any] | None" is not indexable  [index]
 app/schemas/activity.py: error: Decorators on top of @property are not supported  [prop-decorator]
