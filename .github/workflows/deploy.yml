@@ -8,10 +8,13 @@ on:
 permissions:
   contents: read
 
-# one run per branch at a time, the newest wins: a push to main while its predecessor still deploys cancels it
+# one run per branch at a time. A pull request's newest push cancels its older run; main's never does: it waits for
+# the running one to finish, and GitHub keeps only the newest waiting run (an older waiting one is dropped). Merges a
+# few minutes apart once cancelled each other's deploy until none reached paceforge.fr (21 Dec 2026); now the last
+# merge always goes live, after the deploy already running.
 concurrency:
   group: deploy-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 env:
   PIP_DISABLE_PIP_VERSION_CHECK: "1"

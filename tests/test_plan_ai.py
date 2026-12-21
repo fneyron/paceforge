@@ -998,7 +998,8 @@ async def test_with_the_garmin_setting_on_garmin_sessions_reach_the_dossier_of_a
     assert athlete.plan_ai_consent_at is None and not plan_ai.garmin_allowed(athlete)
     state = await co.sync(db_session, plan, athlete)
     _f, _s, d = await plan_ai.dossier(db_session, state, athlete)
-    text = pac.dossier_text(d)
+    # without its random id: a uuid's hex can hold « 177 » by chance (CI, 10 and 20 Dec 2026)
+    text = pac.dossier_text({k: v for k, v in d.items() if k != "dossier_id"})
     assert "177" not in text and "12.35" not in text and plan_ai.NOT_TOLD in text
     # consent on: the Garmin run is a session like any other — its values, its status, no « non communiqué »
     athlete.plan_ai_consent_at = NOW

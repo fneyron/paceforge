@@ -312,6 +312,22 @@ async def committing_client(committing_session: AsyncSession):
 
 
 @pytest.fixture(autouse=True)
+def _forget_fastapi_s_dependency_cache():
+    """FastAPI remembers, per dependency function, whether it is a coroutine or a generator, 4096 of them (its
+    lru_caches keyed on the function): each test's override (override_get_db, a lambda returning test_user) is a new
+    function holding its session, so every test's session, engine and rows stayed alive (3.5 million objects at the
+    end of the suite). The garbage collector then paused for 2 to 3.6 s on the last few hundred tests, past the deep
+    /health's 2 s probe (a 503 among the 30 of test_ops, CI, 21 Dec 2026). Forgotten after each test."""
+    yield
+    from fastapi.dependencies import models
+
+    for name in ("_is_gen_callable_cached", "_is_async_gen_callable_cached", "_is_coroutine_callable_cached"):
+        cached = getattr(models, name, None)
+        if cached is not None:
+            cached.cache_clear()
+
+
+@pytest.fixture(autouse=True)
 def _fresh_race_models():
     """The race model per athlete (race_calibration) is kept per worker: never across tests, whose ids repeat."""
     from app.services import race_calibration
