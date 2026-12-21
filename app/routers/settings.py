@@ -97,17 +97,21 @@ async def _settings_context(request: Request, user: User, db: AsyncSession, **fl
 
     flags.setdefault("watch", await watch_targets.block(db, user))
     # Réglages › Connexions › Apple Santé: the phones linked (the same rows /mobile/devices lists)
-    flags.setdefault("phones_linked", await _phones_linked(db, user.id))
+    if "phones_linked" not in flags:
+        flags["phones_linked"], flags["phones_last_sync"] = await _phones_linked(db, user.id)
     # Profil › « Source santé »: only with two sources or more to choose from
     flags.setdefault("health_sources", await _health_sources(db, user.id, flags))
     return {"request": request, "user": user, "activity_count": total, **flags}
 
 
-async def _phones_linked(db: AsyncSession, user_id: int) -> int:
+async def _phones_linked(db: AsyncSession, user_id: int) -> tuple[int, str | None]:
+    """The phones linked to the account, and when the last of them sent something (« il y a 2 h »)."""
     from app.models.mobile import MobileDevice
+    from app.services.health import _ago
 
-    return await db.scalar(select(func.count()).select_from(MobileDevice).where(
-        MobileDevice.user_id == user_id, MobileDevice.token_hash.is_not(None))) or 0
+    count, latest = (await db.execute(select(func.count(), func.max(MobileDevice.last_sync_at)).where(
+        MobileDevice.user_id == user_id, MobileDevice.token_hash.is_not(None)))).one()
+    return count or 0, _ago(latest) if latest else None
 
 
 SOURCES_DAYS = 60  # a source that wrote a health value within this many days still competes for a day
