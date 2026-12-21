@@ -235,11 +235,21 @@ def hourly_at(hourly: dict, hour: int, km: float | None = None) -> dict:
 
 
 # Climate normals: the daily series of the 1991-2020 reference period, kept on the days around the race's
-# own date in every year. The Climate API has no monthly aggregation: the former « monthly » request was
-# refused (HTTP 400) for every race, which then fell to the rough latitude estimate below (23 °C in
-# Chamonix at the end of August, +4 % on the time, against 17 °C and +1 % in the normals).
-CLIMATE_YEARS = (1991, 2020)
-CLIMATE_WINDOW_DAYS = 7  # ± days around the race's date, every year: 450 days of the 30 years
+# own date. The Climate API has no monthly aggregation: the former « monthly » request was refused (HTTP 400)
+# for every race, which then fell to the rough latitude estimate below (23 °C in Chamonix at the end of
+# August, +4 % on the time, against 17 °C and +1 % in the normals).
+# Open-Meteo counts a request of more than two weeks as several calls, pro rata (30 years of days in one
+# request ≈ 780 calls of the free 10 000 a day, shared with the forecasts): one request per sampled year,
+# each of 15 days (≈ 1 call), so ~10 calls per place and date, and the answer is kept for days.
+CLIMATE_YEARS = tuple(range(1992, 2021, 3))  # 10 years spread over 1991-2020
+CLIMATE_WINDOW_DAYS = 7  # ± days around the race's date
+CLIMATE_MIN_YEARS = 5  # fewer years answered: no normals (rough estimate, not cached)
+CLIMATE_TTL_S = 7 * 24 * 3600  # normals do not move
+CLIMATE_CACHE_SIZE = 256
+_CLIMATE_CACHE: dict[tuple, tuple[float, dict]] = {}
+CLIMATE_DAILY = (
+    "temperature_2m_mean,temperature_2m_max,temperature_2m_min,relative_humidity_2m_mean,wind_speed_10m_mean"
+)
 
 
 def _on_year(day, year: int):
@@ -250,69 +260,88 @@ def _on_year(day, year: int):
         return day.replace(year=year, day=28)
 
 
-def _climate_window(times: list, race_date) -> list[int]:
-    """Indices of the days within CLIMATE_WINDOW_DAYS of the race's calendar date, whatever the year
-    (across New Year too)."""
-    out = []
-    for i, t in enumerate(times):
-        try:
-            d = date.fromisoformat(t)
-        except (TypeError, ValueError):
-            continue
-        gap = min(abs((d - _on_year(race_date, y)).days) for y in (d.year - 1, d.year, d.year + 1))
-        if gap <= CLIMATE_WINDOW_DAYS:
-            out.append(i)
-    return out
+def _log_upstream_failure(what: str, exc: BaseException) -> None:
+    """An outage on Open-Meteo's side (429, 5xx, timeout, network) is a warning: nothing to fix here, and
+    an error sends the owner an e-mail. A refused request (other 4xx) or a broken answer is an error."""
+    if isinstance(exc, httpx.HTTPStatusError):
+        code = exc.response.status_code
+        if code == 429 or code >= 500:
+            logger.warning("%s: Open-Meteo answered %s", what, code)
+            return
+    elif isinstance(exc, httpx.TransportError):
+        logger.warning("%s: Open-Meteo unreachable (%s)", what, type(exc).__name__)
+        return
+    logger.error("%s failed", what, exc_info=exc)
 
 
-def _mean_at(values: list, indices: list[int]) -> float | None:
-    vals = [values[i] for i in indices if i < len(values) and values[i] is not None]
+async def _climate_year(client: httpx.AsyncClient, lat: float, lon: float, race_date, year: int) -> dict:
+    """The CLIMATE_WINDOW_DAYS days on each side of the race's date in ``year``."""
+    mid = _on_year(race_date, year)
+    response = await client.get(CLIMATE_URL, params={
+        "latitude": lat, "longitude": lon, "daily": CLIMATE_DAILY,
+        "start_date": (mid - timedelta(days=CLIMATE_WINDOW_DAYS)).isoformat(),
+        "end_date": (mid + timedelta(days=CLIMATE_WINDOW_DAYS)).isoformat(),
+        "models": "EC_Earth3P_HR",
+    })
+    response.raise_for_status()
+    return response.json().get("daily") or {}
+
+
+def _mean(values: list) -> float | None:
+    vals = [v for v in values if v is not None]
     return sum(vals) / len(vals) if vals else None
 
 
 async def _fetch_climate(lat: float, lon: float, race_date) -> dict | None:
     """Climate normals for dates beyond forecast range: the 1991-2020 days around the race's date."""
-    try:
-        async with httpx.AsyncClient(transport=_transport, timeout=15) as client:
-            response = await client.get(CLIMATE_URL, params={
-                "latitude": lat, "longitude": lon,
-                "daily": "temperature_2m_mean,temperature_2m_max,temperature_2m_min,"
-                         "relative_humidity_2m_mean,wind_speed_10m_mean",
-                "start_date": f"{CLIMATE_YEARS[0]}-01-01", "end_date": f"{CLIMATE_YEARS[1]}-12-31",
-                "models": "EC_Earth3P_HR",
-            })
-            response.raise_for_status()
-            data = response.json()
+    import asyncio
 
-        daily = data.get("daily", {})
-        days = _climate_window(daily.get("time", []), race_date)
-        avg_temp = _mean_at(daily.get("temperature_2m_mean", []), days)
-        if avg_temp is None:
-            raise ValueError("climate normals: no temperature around the race's date")
-        t_max = _mean_at(daily.get("temperature_2m_max", []), days)
-        t_min = _mean_at(daily.get("temperature_2m_min", []), days)
-        avg_humidity = _mean_at(daily.get("relative_humidity_2m_mean", []), days)
-        avg_humidity = 60.0 if avg_humidity is None else avg_humidity
-        avg_wind = _mean_at(daily.get("wind_speed_10m_mean", []), days)
-        avg_wind = 10.0 if avg_wind is None else avg_wind
-        amplitude = (t_max - t_min) / 2 if t_max is not None and t_min is not None and t_max > t_min else 5.0
-        heat_factor = compute_heat_factor(avg_temp, avg_humidity)
-
-        return {
-            "temperature_c": round(avg_temp, 1),
-            "humidity_pct": round(avg_humidity, 0),
-            "wind_speed_kmh": round(avg_wind, 1),
-            "wind_direction_deg": None,
-            "heat_factor": round(heat_factor, 3),
-            "weather_code": None,  # climate averages carry no condition code
-            "source": "moyennes climatiques",
-            "date": race_date.isoformat(),
-            "hourly": _diurnal_profile(avg_temp, avg_humidity, amplitude=round(amplitude, 1)),
-        }
-    except Exception:
-        logger.exception("Climate API failed, using rough estimate")
-        # Rough estimate based on latitude and month
+    key = (round(lat, 2), round(lon, 2), race_date.month, race_date.day)
+    hit = _CLIMATE_CACHE.get(key)
+    if hit and time.time() - hit[0] < CLIMATE_TTL_S:
+        return {**hit[1], "date": race_date.isoformat()}
+    async with httpx.AsyncClient(transport=_transport, timeout=15) as client:
+        answers = await asyncio.gather(*(_climate_year(client, lat, lon, race_date, y) for y in CLIMATE_YEARS),
+                                       return_exceptions=True)
+    series: dict[str, list] = {}
+    failures = [a for a in answers if isinstance(a, BaseException)]
+    for daily in answers:
+        if isinstance(daily, dict):
+            for name in CLIMATE_DAILY.split(","):
+                series.setdefault(name, []).extend(daily.get(name) or [])
+    years = len(answers) - len(failures)
+    avg_temp = _mean(series.get("temperature_2m_mean", []))
+    if years < CLIMATE_MIN_YEARS or avg_temp is None:
+        if failures:
+            _log_upstream_failure("Climate normals", failures[0])
+        else:
+            logger.error("Climate normals: no temperature around %s", race_date)
         return _estimate_climate(lat, race_date.month, race_date)
+
+    t_max, t_min = _mean(series.get("temperature_2m_max", [])), _mean(series.get("temperature_2m_min", []))
+    avg_humidity = _mean(series.get("relative_humidity_2m_mean", []))
+    avg_humidity = 60.0 if avg_humidity is None else avg_humidity
+    avg_wind = _mean(series.get("wind_speed_10m_mean", []))
+    avg_wind = 10.0 if avg_wind is None else avg_wind
+    amplitude = (t_max - t_min) / 2 if t_max is not None and t_min is not None and t_max > t_min else 5.0
+    out = {
+        "temperature_c": round(avg_temp, 1),
+        "humidity_pct": round(avg_humidity, 0),
+        "wind_speed_kmh": round(avg_wind, 1),
+        "wind_direction_deg": None,
+        "heat_factor": round(compute_heat_factor(avg_temp, avg_humidity), 3),
+        "weather_code": None,  # climate averages carry no condition code
+        "source": "moyennes climatiques",
+        "date": race_date.isoformat(),
+        "hourly": _diurnal_profile(avg_temp, avg_humidity, amplitude=round(amplitude, 1)),
+    }
+    now = time.time()
+    for k in [k for k, (t, _) in _CLIMATE_CACHE.items() if now - t >= CLIMATE_TTL_S]:
+        del _CLIMATE_CACHE[k]
+    if len(_CLIMATE_CACHE) >= CLIMATE_CACHE_SIZE:
+        del _CLIMATE_CACHE[min(_CLIMATE_CACHE, key=lambda k: _CLIMATE_CACHE[k][0])]
+    _CLIMATE_CACHE[key] = (now, out)
+    return {**out}
 
 
 def _estimate_climate(lat: float, month: int, race_date) -> dict:
