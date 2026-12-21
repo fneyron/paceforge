@@ -1578,7 +1578,7 @@ les proches, et les réglages du plan pour la personne qui l’entraîne. Plusie
 |---|---|---|
 | Le code | « Code pour modifier mon plan » | « Code pour voir seulement » |
 | Les séances | Ajouter, modifier, déplacer, supprimer, commenter | Les voir, toutes ; aucun bouton, rien à glisser |
-| Les réponses du plan | « Modifier le plan de <Prénom> » → `/coaching/athletes/<id>/reglages` : l’écran de « Refaire le plan » (objectif, jours, sortie longue, volume, semaines de pic), le plan de l’athlète refait à partir d’aujourd’hui, ses séances faites gardées | Rien (une ligne : « <Prénom> te montre son plan : tu le vois, sans le modifier. ») |
+| Les réponses du plan | « Modifier le plan de <Prénom> » → `/coaching/athletes/<id>/reglages` : l’écran de « Refaire le plan » (objectif, jours, sortie longue, volume, semaines de pic), le plan de l’athlète refait à partir d’aujourd’hui, ses séances faites gardées ; chaque ligne parle de l’athlète (« Ce que veut <Prénom> », « Sa première semaine », « sa course »), jamais à lui | Rien (une ligne : « <Prénom> te montre son plan : tu le vois, sans le modifier. ») |
 
 **Restent à l’athlète, quel que soit le rôle** : créer ou arrêter le plan, le ressenti, « C’est fait » / « Pas
 faite », « Indispo », l’agenda, la séance fixe, l’option « forme », les corrections d’une lecture, le partage.

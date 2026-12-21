@@ -4,7 +4,8 @@
     computed volume) and the week these answers make is drawn (partials/coaching_preview.html). The days sit under
     their bars: a tap adds or removes one and the week is drawn again by the real generator (htmx, GET
     /coaching/apercu: nothing is written). Without JavaScript the form posts as it is. The same screen makes the
-    plan again (« Refaire le plan »). « Ma séance fixe » is not asked (the plan reads a weekly hard session by
+    plan again (« Refaire le plan »), and changes it for a follower the athlete lets do so (`athlete_name`: every
+    line then speaks about the athlete, never to them). « Ma séance fixe » is not asked (the plan reads a weekly hard session by
     itself); one already set is carried in hidden fields, so the week drawn follows it. -#}
 {% from "partials/_icons.html" import icon %}
 {#- `base`: /coaching, or /coaching/athletes/<id> for a person the athlete lets change their plan (`athlete_name`) -#}
@@ -27,14 +28,14 @@
         {% if error %}<p class="pf-coach-error" role="alert">{{ error }}</p>{% endif %}
 
         <fieldset class="pf-coach-card pf-coach-q-card">
-            <legend class="pf-coach-h">Ce que tu veux</legend>
+            <legend class="pf-coach-h">{{ "Ce que veut " ~ athlete_name if athlete_name else "Ce que tu veux" }}</legend>
             <div class="pf-coach-intents">
                 {% for key, title, ic in intents %}
                 <label class="pf-coach-intent"><input type="radio" name="intent" value="{{ key }}"{% if chosen.intent == key %} checked{% endif %}><span>{{ icon(ic, "w-6 h-6") }}<b>{{ title }}</b></span></label>
                 {% endfor %}
             </div>
             {#- « Préparer une course »: which one (open only for it, always shown without JavaScript) -#}
-            <div class="pf-coach-options pf-coach-races" id="coach-races" role="radiogroup" aria-label="Ta course">
+            <div class="pf-coach-options pf-coach-races" id="coach-races" role="radiogroup" aria-label="{{ "Sa course" if athlete_name else "Ta course" }}">
                 {% for r in races %}
                 <label class="pf-coach-option"><input type="radio" name="goal" value="{{ r.id }}"{% if chosen.goal == r.id %} checked{% endif %}><span><b>{{ r.name }}</b><small>{{ r.when }} · {{ r.j }}</small></span></label>
                 {% endfor %}
@@ -44,13 +45,13 @@
 
         <section class="pf-coach-card pf-coach-first" aria-labelledby="coach-first-h">
             <div class="pf-coach-first-head">
-                <h2 id="coach-first-h" class="pf-coach-h">Ta première semaine</h2>
+                <h2 id="coach-first-h" class="pf-coach-h">{{ "Sa" if athlete_name else "Ta" }} première semaine</h2>
                 {% if pv.label %}<span class="pf-coach-first-when">{{ pv.label }}</span>{% endif %}
             </div>
             {% with part = "chart" %}{% include "partials/coaching_preview.html" %}{% endwith %}
             {#- the days, under their bars: the same seven columns -#}
             <fieldset class="pf-coach-days">
-                <legend class="sr-only">Tes jours disponibles</legend>
+                <legend class="sr-only">{{ "Ses" if athlete_name else "Tes" }} jours disponibles</legend>
                 <div class="pf-coach-chips" data-days>
                     {% for i, (word, long) in weekdays %}<label class="pf-coach-chip"><input type="checkbox" name="days" value="{{ i }}" id="coach-day-{{ i }}" aria-label="{{ long }}"{% if i in chosen.days %} checked{% endif %}><span aria-hidden="true">{{ word }}</span></label>{% endfor %}
                 </div>
@@ -65,12 +66,12 @@
             {% with part = "more" %}{% include "partials/coaching_preview.html" %}{% endwith %}
             {% if computed or redo %}
             <div class="pf-coach-row">
-                <label for="coach-base">Tu cours aujourd’hui</label>
+                <label for="coach-base">{{ athlete_name ~ " court" if athlete_name else "Tu cours" }} aujourd’hui</label>
                 <select id="coach-base" name="base" class="pf-coach-select">{% for m, word in volumes %}<option value="{{ m }}"{% if m == chosen.base %} selected{% endif %}>{{ word }}</option>{% endfor %}</select>
             </div>
             {% else %}
             <fieldset class="pf-coach-volume">
-                <legend>Ce que tu cours par semaine</legend>
+                <legend>{{ "Ce que " ~ athlete_name ~ " court" if athlete_name else "Ce que tu cours" }} par semaine</legend>
                 <div class="pf-coach-chips">
                     {% for m, word in choices %}<label class="pf-coach-chip is-wide"><input type="radio" name="base" value="{{ m }}" id="coach-base-{{ m }}"{% if chosen.base == m %} checked{% endif %}><span>{{ word }}</span></label>{% endfor %}
                 </div>

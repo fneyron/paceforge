@@ -519,6 +519,9 @@ async def _onboarding(request: Request, db: AsyncSession, user: User, *, plan: C
         options.append({"id": OWN_RACE, "name": own[0], "when": d_short(own[1]),
                         "j": rp.j_label(-(own[1] - c.today).days)})
     follower = scope if scope is not None and scope.coach else None
+    if follower:  # « Modifier le plan de <Prénom> »: the lines about the athlete, never to them
+        name = user.firstname or "Athlète"
+        pv, error = cv.first_week_about(pv, name), cv.about_athlete(error, name)
     return templates.TemplateResponse(request, "coaching_onboarding.html", status_code=status_code, context={
         "user": follower.viewer if follower else user, "base": follower.base if follower else "/coaching",
         "athlete_name": (user.firstname or "Athlète") if follower else None, "redo": plan is not None,
@@ -759,6 +762,8 @@ async def _preview_part(request: Request, db: AsyncSession, scope: Scope) -> Res
                         long_day=q.get("long_day"), base=q.get("base"), fields=_race_fields(q),
                         plan=await co.get_plan(db, user.id), intent=_intent(q.get("intent")), fixed=_fixed_fields(q),
                         peak=q.get("peak"))
+    if scope.coach:  # « Modifier le plan de <Prénom> »: the week drawn again, said about the athlete
+        pv = cv.first_week_about(pv, user.firstname or "Athlète")
     return templates.TemplateResponse(request, "partials/coaching_preview.html", context={"pv": pv, "part": "swap"})
 
 
