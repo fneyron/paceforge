@@ -122,10 +122,7 @@ def _joined(a: st.Session, b: st.Session) -> st.Session:
     climbs added up, the heart rate averaged over the time."""
     minutes = float(a.minutes) + float(b.minutes)
     km = float(a.km or 0) + float(b.km or 0)
-    if a.hr and b.hr and minutes:
-        hr = (a.hr * a.minutes + b.hr * b.minutes) / minutes
-    else:
-        hr = a.hr or b.hr
+    hr: float | None = (a.hr * a.minutes + b.hr * b.minutes) / minutes if a.hr and b.hr and minutes else a.hr or b.hr
     peaks = [p for p in (a.hr_peak, b.hr_peak) if p]
     return replace(a, minutes=minutes, km=km, dplus=float(a.dplus or 0) + float(b.dplus or 0),
                    speed=km * 1000 / (minutes * 60) if km and minutes else None, hr=hr,

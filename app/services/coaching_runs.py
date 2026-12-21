@@ -288,7 +288,7 @@ async def _rejoin(db: AsyncSession, state: co.State) -> None:
         a = answer_of(row)
         if a is None or row not in state.rows:
             continue
-        run = now.get(a.get("run"))
+        run = now.get(a["run"]) if isinstance(a.get("run"), int) else None
         if run is None:
             continue  # its run is no longer read (deleted, or older than the runs read): left as it is
         if run.id != a.get("run") or _pieces(run) != list(a.get("pieces") or [a.get("run")]):
