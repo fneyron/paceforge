@@ -319,6 +319,10 @@
         }
         opt.series = opt.series.concat(band(full.lo, full.hi, bandFill, edge, false, 1, d.groups), band(prov.lo, prov.hi, provFill, edge, true, 2, d.groups));
         split(d.mean, d.mgroups).forEach(function (m) {
+          // a mean with no neighbour (its first day after a long gap) draws no segment: mark it with a dash
+          m = m.map(function (v, k) {
+            return v != null && m[k - 1] == null && m[k + 1] == null
+              ? { value: v, symbol: "rect", symbolSize: [10, 2], itemStyle: { color: ink } } : v; });
           opt.series.push({ type: "line", data: m, symbol: "none", smooth: 0.3, silent: true, z: 4,
                             lineStyle: { color: ink, width: 2 }, connectNulls: false });
         });
