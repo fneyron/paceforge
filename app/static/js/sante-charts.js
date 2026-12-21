@@ -511,6 +511,25 @@
       });
     },
 
+    // Après l'effort: what is left of a load in the VFC, day after day, and the range of the fit
+    decay: function (d, t) {
+      return Object.assign(base(t), {
+        grid: { left: 40, right: 10, top: 12, bottom: 24 },
+        xAxis: { type: "category", data: d.left.map(function (_, k) { return k ? "J+" + k : "J"; }), boundaryGap: false,
+                 axisTick: { show: false }, axisLine: { lineStyle: { color: t.line } }, axisLabel: { ...axisText(t), interval: 1 } },
+        yAxis: { type: "value", min: 0, max: 100, interval: 50, axisLabel: { ...axisText(t), formatter: "{value} %" },
+                 splitLine: { lineStyle: { color: t.line } } },
+        tooltip: Object.assign(base(t).tooltip, { trigger: "axis", formatter: function (ps) { return d.titles[ps[0].dataIndex]; } }),
+        series: [
+          { type: "line", data: d.low, stack: "range", symbol: "none", silent: true, smooth: 0.2, lineStyle: { opacity: 0 } },
+          { type: "line", data: d.high.map(function (v, k) { return v - d.low[k]; }), stack: "range", symbol: "none",
+            silent: true, smooth: 0.2, lineStyle: { opacity: 0 }, areaStyle: { color: t.c("--pf-accent", 0.16) } },
+          { type: "line", data: d.left, symbol: "none", smooth: 0.2, lineStyle: { color: t.accent, width: 2.5 },
+            itemStyle: { color: t.accent } }
+        ]
+      });
+    },
+
     // Calendrier: 12 weeks, a square a day, its shade its minutes
     calendar: function (d, t) {
       // a rest day neutral grey, never a shade of the accent (owner, 2026-12-21: « les jours de repos dans la matrice

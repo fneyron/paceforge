@@ -114,6 +114,21 @@
             {{ ch.scatter(p.sleep_hrv) }}
         </section>
     {% endif %}
+    {#- Récupération après l'effort (owner, 2026-12-21): how long a load shows in the athlete's own nights
+        (services/fatigue_decay, docs/recuperation-apres-effort.md); the athlete's own page only -#}
+    {% if decay is defined and decay and not follower %}
+        <section id="apres-effort" class="pf-card pf-runner" aria-labelledby="h-apres-effort">
+            <div class="pf-measurement-head"><h3 id="h-apres-effort" class="pf-card-h">Après l’effort</h3><span class="pf-head-end">{{ viz.help('apres-effort', 'Le temps que ta charge d’entraînement met à s’effacer de ta VFC de nuit, calculé sur tes 12 derniers mois et sur toi seul. Il ne s’affiche que s’il prédit des nuits que le calcul n’a pas vues (Marchal 2025 ; Imbach 2022). La zone montre l’incertitude. La VFC ne dit rien des muscles ni des tendons : ce n’est pas un feu vert.', 'de la récupération après l’effort') }}</span></div>
+            {% if decay.ready %}
+            <p class="pf-runner-head is-late"><b>{{ decay.days }} jour{{ 's' if decay.days > 1 }}</b><span>pour effacer 80 % d’une charge{% if decay.low != decay.high %} · entre {{ decay.low }} et {{ decay.high }}{% endif %}</span></p>
+            {{ ch.ec("decay", decay.chart, "Part d’une charge encore visible dans ta VFC, jour après jour", 140) }}
+            {% elif decay.nights is not none %}
+            <p class="pf-measurement-meta">{{ decay.nights }} nuits sur {{ decay.need }} pour le calculer.</p>
+            {% else %}
+            <p class="pf-measurement-meta">Ta VFC ne suit pas assez ta charge pour donner un délai fiable.</p>
+            {% endif %}
+        </section>
+    {% endif %}
     </div>
 </section>
 {% endif %}
