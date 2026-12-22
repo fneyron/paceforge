@@ -175,7 +175,10 @@ async def _ftp(db: AsyncSession, athlete: User) -> float | None:
 async def _targets(db: AsyncSession, scope: Scope, state: co.State) -> dict:
     """What the tickets' « Cible » reads, once per page: the critical speed, and the maximum heart rate for the
     athlete's own page — and a follower's only when the athlete shows them their heart rate (docs/coaching.md)."""
-    return {"critical": await _critical(db, scope.athlete, state.clock), "ftp": await _ftp(db, scope.athlete),
+    # the FTP reads the power of up to 20 rides: only for a plan that holds a ride (its watts are said nowhere else)
+    rides = any(co.row_sport(r, state.plan) == cp.BIKE for r in state.rows)
+    return {"critical": await _critical(db, scope.athlete, state.clock),
+            "ftp": await _ftp(db, scope.athlete) if rides else None,
             "hr_reference": await _hr_reference(db, scope.athlete, state.clock) if scope.sees_health else None}
 
 

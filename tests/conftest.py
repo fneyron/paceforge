@@ -347,10 +347,11 @@ def _fresh_health_pages():
 
 
 @pytest.fixture(autouse=True)
-def _fresh_critical_speeds():
+def _fresh_critical_speeds(monkeypatch):
     """The critical speed per athlete (coaching_pace) is kept per worker: never across tests, whose ids repeat."""
     from app.services import block_response, coaching_pace, d_prime
 
+    monkeypatch.setattr(coaching_pace, "SHARED", False)  # no test reaches a real Redis
     block_response.forget()
     coaching_pace.forget()
     d_prime.forget()
