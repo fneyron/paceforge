@@ -530,6 +530,24 @@
       });
     },
 
+    // Réserve D′: the reserve left above critical speed, % of D′, along the last hard run (minutes)
+    reserve: function (d, t) {
+      var lo = Math.min(0, Math.floor(Math.min.apply(null, d.share) / 25) * 25);
+      return Object.assign(base(t), {
+        grid: { left: 40, right: 10, top: 12, bottom: 24 },
+        xAxis: { type: "value", min: 0, max: Math.ceil(d.minutes[d.minutes.length - 1]), splitNumber: 4,
+                 axisLine: { lineStyle: { color: t.line } }, splitLine: { show: false },
+                 axisLabel: { ...axisText(t), formatter: "{value} min" } },
+        yAxis: { type: "value", min: lo, max: 100, interval: 25,
+                 axisLabel: { ...axisText(t), formatter: "{value} %" }, splitLine: { lineStyle: { color: t.line } } },
+        tooltip: Object.assign(base(t).tooltip, { trigger: "axis", formatter: function (ps) { return d.titles[ps[0].dataIndex]; } }),
+        series: [{ type: "line", data: d.minutes.map(function (m, i) { return [m, d.share[i]]; }), showSymbol: false,
+                   lineStyle: { color: t.accent, width: 2 }, areaStyle: { color: t.c("--pf-accent", 0.12) },
+                   markLine: { silent: true, symbol: "none", data: [{ yAxis: 0 }],
+                               lineStyle: { color: t.line, type: "dashed" }, label: { show: false } } }]
+      });
+    },
+
     // Calendrier: 12 weeks, a square a day, its shade its minutes
     calendar: function (d, t) {
       // a rest day neutral grey, never a shade of the accent (owner, 2026-12-21: « les jours de repos dans la matrice

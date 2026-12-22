@@ -349,9 +349,10 @@ def _fresh_health_pages():
 @pytest.fixture(autouse=True)
 def _fresh_critical_speeds():
     """The critical speed per athlete (coaching_pace) is kept per worker: never across tests, whose ids repeat."""
-    from app.services import coaching_pace
+    from app.services import coaching_pace, d_prime
 
     coaching_pace.forget()
+    d_prime.forget()
     yield
 
 

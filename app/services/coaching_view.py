@@ -428,9 +428,16 @@ def climb_of(row) -> int | None:
     return value if value > 0 else None
 
 
+DESCENT_WORDS = {cp.DESCENT_RUN: "descentes courues", cp.DESCENT_EASY: "descentes en souplesse"}
+
+
 def climb_line(row) -> str | None:
+    """« vise 800 m D+ », and how to run the descents when the plan says it (cp.with_climb)."""
     target = climb_of(row)
-    return f"vise {viz.dplus(target)}" if target else None
+    if not target:
+        return None
+    how = DESCENT_WORDS.get(str((row.structure or {}).get("descent")))
+    return f"vise {viz.dplus(target)}, {how}" if how else f"vise {viz.dplus(target)}"
 
 
 def _activity(run, link: bool, climb: int | None = None) -> dict:

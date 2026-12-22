@@ -153,6 +153,8 @@ def test_an_eased_week_keeps_the_club_session_with_its_line():
 # volumes, no race, a road race, a trail race, with and without real runs and a week eased): the same, byte for byte
 # — but for the weeks that lost a footing past their long run's cap (test_coaching_plan's
 # test_a_week_past_its_long_runs_cap_keeps_its_footings: 1 228 weeks of 317 plans, each only gaining that footing back)
+# and for the « descent » a climbing session says (cp.with_climb, 22 Dec 2026: test_coaching_plan's
+# test_a_trail_sessions_descents), left out of the hash
 BEFORE_FIXED = (3840, "a7dfecb78d9e765ffac04928151d5f6bf782ecb3bc835269e62811d8b32fea8e")
 
 
@@ -178,7 +180,8 @@ def test_plans_without_a_fixed_session_write_exactly_what_they_wrote_before():
                                             intent=intent, level=level)
                             for w in cp.build(inp, today):
                                 h.update(repr((w.monday, w.index, w.phase, w.target, w.light, w.reason, w.limit,
-                                               [(s.day, s.kind, s.minutes, json.dumps(s.structure, sort_keys=True))
+                                               [(s.day, s.kind, s.minutes, json.dumps({k: v for k, v in s.structure.items() if k != "descent"},
+                                                           sort_keys=True))
                                                 for s in w.sessions])).encode())
                             n += 1
     assert (n, h.hexdigest()) == BEFORE_FIXED
