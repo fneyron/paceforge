@@ -371,7 +371,7 @@ async function sheet(page) {
       assert.match(table, /\/km|à l’effort/);
       assert.match(table, /bpm/);
       assert.match(table, /Retour au calme/);
-      assert.match(await page.locator('#jour .pf-cal-total').innerText(), /Total \d/);
+      assert.match(await page.locator('#jour .pf-cal-total').innerText(), /Total\s+\d/);
       const noBar = () => page.addStyleTag({ content: '.pf-tabbar, .pf-top { visibility: hidden !important; }' });
       await noBar();
       await page.locator('#jour').screenshot({ path: `${out}/detail-planned-393.png` });

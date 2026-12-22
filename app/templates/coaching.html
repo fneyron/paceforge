@@ -48,17 +48,15 @@
     {% if scope.coach and scope.edit %}<a class="pf-coach-health" id="coach-settings-link" href="{{ scope.base }}/reglages">{{ icon("sliders", "w-5 h-5", "1.9") }}<span>Modifier le plan de {{ athlete_name }}</span>{{ icon("chev-r", "pf-chev") }}</a>
     {% elif scope.readonly %}<p class="pf-cal-text" id="coach-readonly">{{ athlete_name }} te montre son plan : tu le vois, sans le modifier.</p>{% endif %}
 
-    {% include "partials/coaching_main.html" %}
-
-    {#- Coaching › Événements: group runs, camps, races together (docs/evenements.md); the athlete's own page only -#}
-    {% if events %}
-    <section class="pf-ev-strip" aria-labelledby="coach-events-h">
-        <div class="pf-ev-strip-head"><h2 class="pf-sec-h" id="coach-events-h">Événements</h2>
-            <a class="pf-sum-link" id="coach-events-all" href="/coaching/evenements">{% if events.pending %}<span class="pf-ev-pending">{{ events.pending }} {{ "invitation" if events.pending == 1 else "invitations" }}</span> · {% endif %}Tout voir</a></div>
-        {% if events.next %}<ul class="pf-ev-list">{% for l in events.next %}<li><a class="pf-ev-row" href="/coaching/evenements/{{ l.event.id }}" id="coach-event-row-{{ l.event.id }}"><span class="pf-ev-kind is-{{ l.event.kind }}">{{ {"sortie": "Sortie de groupe", "stage": "Stage", "course": "Course"}[l.event.kind] }}</span><b class="pf-ev-title">{{ l.event.title }}</b><span class="pf-ev-when">{{ l.when }}{% if l.member.answer == "peutetre" %} · peut-être{% endif %}</span>{{ icon("chev-r", "pf-chev") }}</a></li>{% endfor %}</ul>
-        {% else %}<p class="pf-ev-empty">Organise une sortie de groupe, un stage ou une course à plusieurs. <a class="pf-link" href="/coaching/evenements/nouveau" id="coach-event-new">Créer un événement</a></p>{% endif %}
-    </section>
+    {#- Coaching › Événements (docs/evenements.md), above the calendar (owner, 22 Dec 2026: at the bottom « on ne sais
+        même pas qu’il existe »): one line, only when something waits — an invitation to answer, else the next event.
+        Creating one: the day's « Événement » and « + »; the whole list: « + » › « Mes événements » -#}
+    {% if events and (events.pending or events.next) %}
+    {% set e = none if events.pending else events.next[0] %}
+    <a class="pf-ev-next{{ ' is-pending' if events.pending }}" id="coach-events-all" href="/coaching/evenements{% if e %}/{{ e.event.id }}{% endif %}">{{ icon("flag", "w-5 h-5", "1.9") }}<span>{% if e %}<b>{{ e.event.title }}</b><small>{{ e.when }}{% if e.member.answer == "peutetre" %} · peut-être{% endif %}</small>{% else %}<b>{{ events.pending }} {{ "invitation" if events.pending == 1 else "invitations" }} à répondre</b><small>Mes événements</small>{% endif %}</span>{{ icon("chev-r", "pf-chev") }}</a>
     {% endif %}
+
+    {% include "partials/coaching_main.html" %}
 
     {% if scope.coach %}
     <form method="post" action="{{ scope.base }}/leave" class="pf-coach-leave" onsubmit="event.preventDefault(); var f = this; var msg = 'Ne plus suivre {{ athlete_name|e }} ? Tu ne verras plus son plan.'; if (window.pfConfirm) { pfConfirm(msg, function () { f.submit(); }, 'Ne plus suivre'); } else if (confirm(msg)) { f.submit(); }">
