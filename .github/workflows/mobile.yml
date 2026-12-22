@@ -34,6 +34,7 @@ jobs:
           node tests/browser/native/build.cjs
           node tests/browser/native/check.cjs
           node tests/browser/native/background.cjs
+          node tests/browser/native/interrupted.cjs
       - name: Check the project with expo-doctor
         # The dependency version check follows Expo's patch releases, not this repository:
         # it is reported by the next step without failing the check.
