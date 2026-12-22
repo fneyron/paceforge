@@ -58,7 +58,7 @@ async def test_invalid_email_never_creates_an_account(client, db_session, monkey
     sent = []
     monkeypatch.setattr("app.routers.auth.send_verification_email", lambda *args: sent.append(args))
     for address in ("not-an-email", "me@@example.com", "me@-example.com", ".me@example.com"):
-        response = await client.post("/auth/register", data={"email": address, "password": "password-123"})
+        response = await client.post("/auth/register", data={"birth_date": "1990-05-17", "email": address, "password": "password-123"})
         assert response.status_code == 200 and "Vérifie ton adresse" in response.text
     assert (await db_session.execute(select(User))).scalars().all() == []
     assert sent == []
@@ -68,7 +68,7 @@ async def test_unverified_registration_and_login_cannot_access_private_pages(cli
     sent = []
     monkeypatch.setattr("app.routers.auth.send_verification_email", lambda *args: sent.append(args) or True)
     async with AsyncClient(transport=client._transport, base_url="https://test") as c:
-        response = await c.post("/auth/register", data={"email": "new@example.com", "password": "é" * 80})
+        response = await c.post("/auth/register", data={"birth_date": "1990-05-17", "email": "new@example.com", "password": "é" * 80})
         assert response.headers["location"] == "/auth/check-email"
         assert (await c.get("/settings")).status_code == 303
         response = await c.post("/auth/login", data={"email": "new@example.com", "password": "é" * 80})

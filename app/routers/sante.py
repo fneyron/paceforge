@@ -78,8 +78,8 @@ async def sante_page(
 # top level goes out, so a caller's own keys (the follower's view drops the trends) never reach the kept one.
 PAGE_TTL_S = 600
 PAGE_CACHE_SIZE = 256
-_PROFILE = ("timezone", "max_heart_rate", "sex", "birth_year", "health_source", "weight_kg", "ftp_watts",
-            "preferred_sports", "race_name", "race_date", "race_distance_km")
+_PROFILE = ("timezone", "max_heart_rate", "sex", "birth_date", "birth_year", "health_source", "weight_kg",
+            "ftp_watts", "preferred_sports", "race_name", "race_date", "race_distance_km")
 _pages: dict[tuple, tuple[tuple, dict]] = {}
 
 
@@ -273,8 +273,8 @@ async def data_version(db: AsyncSession, user_id: int) -> str:
     from app.services.activity_identity import revision_sum
     from app.services.sante_training import int_sum as whole  # a NaN or ±∞ (PostgreSQL cannot cast it) counts as 0
 
-    profile = (await db.execute(select(User.max_heart_rate, User.sex, User.birth_year, User.health_source).where(
-        User.id == user_id))).one_or_none()
+    profile = (await db.execute(select(User.max_heart_rate, User.sex, User.birth_date, User.birth_year,
+                                        User.health_source).where(User.id == user_id))).one_or_none()
     n, last = (await db.execute(select(func.count(HealthMetric.id), func.max(HealthMetric.updated_at)).where(
         HealthMetric.user_id == user_id))).one()
     version = f"{tuple(profile) if profile else None}-{n}-{last.isoformat() if last else ''}"

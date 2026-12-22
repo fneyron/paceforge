@@ -112,11 +112,9 @@ async def _settings_context(request: Request, user: User, db: AsyncSession, **fl
     if "tools" not in flags:
         flags["tools"] = await _plan_tools(db, user) if flags["coaching_on"] else None
 
-    from app.services.heart_rate_reference import AGE_MAX, AGE_MIN
+    from app.services.heart_rate_reference import birth_date_bounds
 
-    year = datetime.now(timezone.utc).year
-    flags.setdefault("birth_year_min", year - AGE_MAX)
-    flags.setdefault("birth_year_max", year - AGE_MIN)
+    flags["birth_date_min"], flags["birth_date_max"] = birth_date_bounds(datetime.now(timezone.utc).date())
     return {"request": request, "user": user, "activity_count": total, **flags}
 
 
@@ -330,28 +328,30 @@ async def save_settings(
     if max_hr_submitted and max_heart_rate.strip() and not valid_max_hr(max_hr):
         ctx = await _settings_context(request, user, db, max_hr_bad=True)
         return templates.TemplateResponse(request, "settings.html", context=ctx, status_code=422)
-    # sex and birth year: each only when the form sent it (a form without them leaves the saved values); read from the
-    # form itself, as FastAPI turns an empty field (« Non précisé », a cleared year) into its default
+    # sex and birth date: each only when the form sent it (a form without them leaves the saved values); read from the
+    # form itself, as FastAPI turns an empty field (« Non précisé », a cleared date) into its default
     form = await request.form()
     sex = form.get("sex") if "sex" in form else None
-    birth_year = form.get("birth_year") if "birth_year" in form else None
+    birth_date = form.get("birth_date") if "birth_date" in form else None
     sex = sex if isinstance(sex, str) else None
-    birth_year = birth_year if isinstance(birth_year, str) else None
+    birth_date = birth_date.strip() if isinstance(birth_date, str) else None
     if sex is not None and sex not in ("", "F", "M"):
         ctx = await _settings_context(request, user, db, sex_bad=True)
         return templates.TemplateResponse(request, "settings.html", context=ctx, status_code=422)
-    from app.services.heart_rate_reference import valid_birth_year
+    from app.services.heart_rate_reference import read_birth_date, valid_birth_date
 
-    year = _to_float(birth_year or "")
-    if birth_year is not None and birth_year.strip() and not valid_birth_year(year, datetime.now(timezone.utc).date()):
-        ctx = await _settings_context(request, user, db, birth_year_bad=True)
+    born = read_birth_date(birth_date or "")
+    if birth_date and not valid_birth_date(born, datetime.now(timezone.utc).date()):
+        ctx = await _settings_context(request, user, db, birth_date_bad=True)
         return templates.TemplateResponse(request, "settings.html", context=ctx, status_code=422)
     if max_hr_submitted:
         user.max_heart_rate = int(max_hr) if max_hr is not None else None
     if sex is not None:
         user.sex = sex or None
-    if birth_year is not None:
-        user.birth_year = int(year) if year is not None and birth_year.strip() else None
+    # an empty date with only a year known (typed before the whole date was asked) leaves that year: the form shows
+    # the date missing, not a value the athlete cleared
+    if birth_date is not None and (born is not None or user.birth_date is not None):
+        user.birth_date, user.birth_year = born, None
     if weight != user.weight_kg:  # typed now: dated, so the most recent of it and the weigh-ins wins (athlete_weight)
         user.weight_kg = weight
         user.weight_set_at = datetime.now(timezone.utc) if weight is not None else None
