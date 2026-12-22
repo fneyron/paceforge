@@ -1,5 +1,7 @@
 // Actual App + background engine; HealthKit, the task scheduler, the keychain and files are mocked.
 const {chromium}=require('playwright');
+// Réglages is a link of the page (the end of a tab's title line), which the shell opens itself
+const openSettings=async p=>{await p.waitForFunction(()=>window.followLink);await p.evaluate(()=>{followLink('paceforge://devices');});};
 const assert=require('node:assert/strict'),fs=require('node:fs');
 const bundle=fs.readFileSync(process.env.NATIVE_PREVIEW_BUNDLE||'/tmp/paceforge-native-preview.js','utf8');
 const pair=JSON.stringify({token:'fixture',user_id:1,name:'Athlete'});
@@ -144,7 +146,7 @@ const fresh=()=>stored({'paceforge.phone.v1.sync':JSON.stringify({userId:1,check
   await refused.waitForFunction(()=>registered.some(r=>r[0]==='unregister'),null,{timeout:5000});
   assert.deepEqual(await refused.evaluate(()=>registered.map(r=>r[0])),['healthkit off','unregister']);
   await refused.evaluate(()=>{window.failStatus=0;foreground();});
-  await refused.getByRole('button',{name:'Réglages et connexions',exact:true}).click();
+  await openSettings(refused);
   await refused.waitForFunction(()=>window.connectionNonce);
   await refused.evaluate(()=>reply({type:'connections',name:'Athlete',providers:{coros:'disconnected',garmin:'disconnected',strava:'disconnected'}}));
   await refused.getByText('Compte à confirmer',{exact:true}).waitFor();

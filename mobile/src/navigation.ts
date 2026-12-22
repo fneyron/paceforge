@@ -111,7 +111,7 @@ export function tabForUrl(url: string): Tab | null {
 }
 
 // The same website retains its complete navigation in Safari. Inside the app,
-// native navigation owns the header and tabs; account/theme controls live in Settings.
+// native navigation owns the tabs (no site header or tab bar); account/theme controls live in Settings.
 export const appShellScript = `
   if (location.origin === ${JSON.stringify(ORIGIN)}) {
     window.paceforgeNativeRefresh = 2;
@@ -128,6 +128,8 @@ export const appShellScript = `
     // open the app's screens (an older shell lists them on its own screen and keeps « Gérer mes connexions »).
     window.paceforgeNativeSettings = 1;
     document.documentElement.classList.add('pf-native-settings');
+    // It has no header of its own (owner, 2026-12-22): the tabs' pages show Réglages at the end of their title line.
+    document.documentElement.classList.add('pf-native-compact');
     if (!window.paceforgeAppearanceObserver) {
       const reportAppearance = () => window.ReactNativeWebView?.postMessage(JSON.stringify({ type: 'appearance', dark: document.documentElement.classList.contains('dark') }));
       window.paceforgeAppearanceObserver = new MutationObserver(reportAppearance);

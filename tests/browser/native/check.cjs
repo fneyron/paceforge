@@ -1,4 +1,6 @@
 const {chromium}=require('playwright');
+// Réglages is a link of the page (the end of a tab's title line), which the shell opens itself
+const openSettings=async p=>{await p.waitForFunction(()=>window.followLink);await p.evaluate(()=>{followLink('paceforge://devices');});};
 const assert=require('node:assert/strict'),fs=require('node:fs');
 const bundle=fs.readFileSync(process.env.NATIVE_PREVIEW_BUNDLE||'/tmp/paceforge-native-preview.js','utf8');
 (async()=>{
@@ -44,10 +46,17 @@ const bundle=fs.readFileSync(process.env.NATIVE_PREVIEW_BUNDLE||'/tmp/paceforge-
   assert.deepEqual(await checking.evaluate(()=>writes),[]);
   assert.equal(JSON.parse(await checking.evaluate(()=>JSON.parse(sessionStorage.getItem('secure'))['paceforge.phone.v1.bg'])).blocked,'logout');
   await checking.close();
+  // Réglages tapped while the first sync runs: it opens by itself once the sync is over; another tab forgets it
+  const asked=await page();await asked.waitForFunction(()=>window.nonce);
+  await asked.evaluate(()=>{window.holdHealth=true;void reply();});await asked.waitForFunction(()=>window.releaseHealth);
+  await openSettings(asked);await asked.waitForTimeout(100);
+  assert.equal(await asked.evaluate(()=>window.connectionNonce),undefined,'Réglages waits for the sync');
+  await asked.evaluate(()=>releaseHealth());await asked.waitForFunction(()=>window.connectionNonce);
+  await asked.close();
   const superseded=await page();await superseded.waitForFunction(()=>window.nonce);
   await superseded.evaluate(()=>{window.holdHealth=true;void reply();});await superseded.waitForFunction(()=>window.releaseHealth);
   await superseded.evaluate(()=>followLink('https://paceforge.fr/auth/logout'));
-  await superseded.getByRole('button',{name:'Réglages et connexions',exact:true}).click();
+  await openSettings(superseded);
   await superseded.waitForFunction(()=>window.connectionNonce);
   await superseded.evaluate(()=>releaseHealth());await superseded.waitForTimeout(100);
   await superseded.evaluate(()=>reply({type:'connections',name:'Athlete',providers:{coros:'connected',garmin:'disconnected',strava:'disconnected'}}));
@@ -103,7 +112,7 @@ const bundle=fs.readFileSync(process.env.NATIVE_PREVIEW_BUNDLE||'/tmp/paceforge-
   await partial.evaluate(()=>reply());await partial.waitForFunction(()=>refreshes.length===3);
   assert.equal(await partial.getByRole('button',{name:/Apple Santé.*Lecture du sommeil/}).count(),0,'successful phone retry clears its warning');
   await partial.evaluate(()=>webMessage({type:'appearance',dark:true}));
-  assert.equal(await partial.getByText('PaceForge',{exact:true}).evaluate(el=>getComputedStyle(el).color),'rgb(244, 244, 246)');
+  assert.equal(await partial.getByRole('tab',{name:'Santé',exact:true}).locator('..').evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(14, 14, 16)');
   await partial.close();
   // A refresh that did not reach the server leaves « Connexion interrompue »: once the server answers about the
   // connections, that notice is stale and goes (a provider's error, above, stays for « Détails › »).
@@ -143,7 +152,7 @@ const bundle=fs.readFileSync(process.env.NATIVE_PREVIEW_BUNDLE||'/tmp/paceforge-
   assert.equal(await delayed.evaluate(()=>collects),2);
   await delayed.close();
   const pairing=await page(true);
-  await pairing.getByRole('button',{name:'Réglages et connexions',exact:true}).click();
+  await openSettings(pairing);
   await pairing.waitForFunction(()=>window.connectionNonce);
   await pairing.evaluate(()=>reply({type:'connections',name:'Athlete',providers:{coros:'disconnected',garmin:'disconnected',strava:'disconnected'}}));
   await pairing.waitForFunction(()=>new URL(actual).pathname==='/settings');
@@ -182,7 +191,7 @@ const bundle=fs.readFileSync(process.env.NATIVE_PREVIEW_BUNDLE||'/tmp/paceforge-
   assert.equal(await soft.evaluate(()=>navigations.length),softLoads,'returning to a main tab must not use source navigation');
   await soft.getByRole('tab',{name:'Activités',exact:true}).click();
   await soft.waitForFunction(()=>new URL(actual).pathname==='/activities');
-  await soft.getByRole('button',{name:'Réglages et connexions',exact:true}).click();
+  await openSettings(soft);
   await soft.waitForFunction(()=>window.connectionNonce);
   // while the account is checked, a loader: never the app's own list, then the site's page over it (owner, 2026-12-20)
   assert.equal(await soft.getByRole('heading',{name:'Réglages',exact:true}).count(),0,'no native list before Réglages\' page');
@@ -201,7 +210,7 @@ const bundle=fs.readFileSync(process.env.NATIVE_PREVIEW_BUNDLE||'/tmp/paceforge-
   await interruptedSoft.getByRole('tab',{name:'Activités',exact:true}).click();
   await interruptedSoft.waitForFunction(()=>window.softTasks?.length===1);
   await interruptedSoft.evaluate(()=>{window.obsoleteSoft=finishSoft;window.obsoleteSoftTask=softTasks[0];});
-  await interruptedSoft.getByRole('button',{name:'Réglages et connexions',exact:true}).click();
+  await openSettings(interruptedSoft);
   await interruptedSoft.waitForFunction(()=>new URL(actual).pathname==='/mobile/connections');
   await interruptedSoft.evaluate(()=>obsoleteSoft());
   await interruptedSoft.waitForTimeout(80);
@@ -217,7 +226,7 @@ const bundle=fs.readFileSync(process.env.NATIVE_PREVIEW_BUNDLE||'/tmp/paceforge-
   await savingSoft.getByRole('tab',{name:'Activités',exact:true}).click();
   await savingSoft.waitForFunction(()=>window.softTasks?.length===1);
   await savingSoft.evaluate(()=>{window.holdLeave=true;});
-  await savingSoft.getByRole('button',{name:'Réglages et connexions',exact:true}).click();
+  await openSettings(savingSoft);
   await savingSoft.waitForFunction(()=>window.finishLeave);
   assert.equal(await savingSoft.evaluate(()=>new URL(actual).pathname),'/sante','a pending reading save must complete before routed Settings leaves the document');
   assert.equal(await savingSoft.evaluate(()=>scripts.some(s=>s.includes('window.paceforgeTabs?.beforeLeave?.()'))),true,'cancelled reading navigation must still run the save barrier');
@@ -238,7 +247,7 @@ const bundle=fs.readFileSync(process.env.NATIVE_PREVIEW_BUNDLE||'/tmp/paceforge-
     return original(callback,ms,...args);
    };
   });
-  await retrySoft.getByRole('button',{name:'Réglages et connexions',exact:true}).click();
+  await openSettings(retrySoft);
   await retrySoft.waitForFunction(()=>window.expireLeave&&window.finishLeave);
   const firstRetryNonce=await retrySoft.evaluate(()=>JSON.parse(scripts.filter(s=>s.includes("type:'navigation-ready'")).at(-1).match(/nonce:("[^\"]+")/)[1]));
   await retrySoft.evaluate(()=>expireLeave());
@@ -259,7 +268,7 @@ const bundle=fs.readFileSync(process.env.NATIVE_PREVIEW_BUNDLE||'/tmp/paceforge-
   await committedSoft.evaluate(()=>{window.softTabs=true;window.staleFrame=true;window.holdSoft=true;window.commitSoftBeforeReady=true;});
   await committedSoft.getByRole('tab',{name:'Activités',exact:true}).click();
   await committedSoft.waitForFunction(()=>window.oldHistory);
-  await committedSoft.getByRole('button',{name:'Réglages et connexions',exact:true}).click();
+  await openSettings(committedSoft);
   await committedSoft.waitForFunction(()=>new URL(actual).pathname==='/mobile/connections');
   await committedSoft.evaluate(()=>{oldHistory();finishSoft();});
   await committedSoft.evaluate(()=>reply({type:'connections',name:'Athlete',providers:{coros:'connected',garmin:'disconnected',strava:'disconnected'}}));
@@ -277,7 +286,7 @@ const bundle=fs.readFileSync(process.env.NATIVE_PREVIEW_BUNDLE||'/tmp/paceforge-
   await activitiesFrame.evaluate(()=>{window.holdSoft=true;window.commitSoftBeforeReady=true;});
   await activitiesFrame.getByRole('tab',{name:'Activités',exact:true}).click();
   await activitiesFrame.waitForFunction(()=>window.oldHistory);
-  await activitiesFrame.getByRole('button',{name:'Réglages et connexions',exact:true}).click();
+  await openSettings(activitiesFrame);
   await activitiesFrame.waitForFunction(()=>new URL(actual).pathname==='/mobile/connections');
   await activitiesFrame.evaluate(()=>{oldHistory();finishSoft();});
   await activitiesFrame.evaluate(()=>reply({type:'connections',name:'Athlete',providers:{coros:'connected',garmin:'disconnected',strava:'disconnected'}}));
@@ -289,7 +298,7 @@ const bundle=fs.readFileSync(process.env.NATIVE_PREVIEW_BUNDLE||'/tmp/paceforge-
   await webLink.getByRole('tab',{name:'Santé',exact:true}).click();
   await webLink.waitForFunction(()=>new URL(actual).pathname==='/sante');
   await webLink.evaluate(()=>softWebNavigate('https://paceforge.fr/activities?sport=bike'));
-  await webLink.getByRole('button',{name:'Réglages et connexions',exact:true}).click();
+  await openSettings(webLink);
   await webLink.waitForFunction(()=>window.connectionNonce);
   await webLink.evaluate(()=>oldHistory());
   await webLink.evaluate(()=>reply({type:'connections',name:'Athlete',providers:{coros:'connected',garmin:'disconnected',strava:'disconnected'}}));
@@ -334,7 +343,7 @@ const bundle=fs.readFileSync(process.env.NATIVE_PREVIEW_BUNDLE||'/tmp/paceforge-
   await navigation.waitForFunction(()=>actual.includes('/activity/7'));
   await navigation.evaluate(()=>webMessage({type:'appearance',dark:true}));
   const beforeSettings=await navigation.evaluate(()=>navigations.length);
-  await navigation.getByRole('button',{name:'Réglages et connexions',exact:true}).click();
+  await openSettings(navigation);
   await navigation.waitForFunction(()=>window.connectionNonce);
   await navigation.evaluate(()=>reply({type:'connections',name:'Athlete',providers:{coros:'disconnected',garmin:'disconnected',strava:'disconnected'}}));
   // Réglages: the site's page (its theme is the site's), one load; Activités takes back the detail it showed
@@ -344,7 +353,7 @@ const bundle=fs.readFileSync(process.env.NATIVE_PREVIEW_BUNDLE||'/tmp/paceforge-
   await navigation.waitForFunction(()=>actual.includes('/activity/7'));
   const afterSettings=await navigation.evaluate(()=>navigations.length);
   const oldConnectionNonce=await navigation.evaluate(()=>window.connectionNonce);
-  await navigation.getByRole('button',{name:'Réglages et connexions',exact:true}).click();
+  await openSettings(navigation);
   await navigation.waitForFunction(n=>window.connectionNonce!==n,oldConnectionNonce);
   const cancelledNonce=await navigation.evaluate(()=>window.connectionNonce);
   await navigation.getByRole('tab',{name:'Activités',exact:true}).click();
@@ -353,7 +362,7 @@ const bundle=fs.readFileSync(process.env.NATIVE_PREVIEW_BUNDLE||'/tmp/paceforge-
   assert.equal(await navigation.evaluate(()=>navigations.length),afterSettings,'leaving a slow Settings check must be immediate');
   await navigation.close();
   const settingsLogin=await page(true);
-  await settingsLogin.getByRole('button',{name:'Réglages et connexions',exact:true}).click();
+  await openSettings(settingsLogin);
   await settingsLogin.waitForFunction(()=>window.connectionNonce);
   await settingsLogin.evaluate(()=>reply({type:'connections-login'}));
   await settingsLogin.waitForFunction(()=>actual.includes('/mobile/connections'));
@@ -366,7 +375,7 @@ const bundle=fs.readFileSync(process.env.NATIVE_PREVIEW_BUNDLE||'/tmp/paceforge-
   await settingsLogin.close();
   const changedAccount=await page(true);
   await changedAccount.evaluate(()=>navigate('https://paceforge.fr/activity/7'));
-  await changedAccount.getByRole('button',{name:'Réglages et connexions',exact:true}).click();
+  await openSettings(changedAccount);
   await changedAccount.waitForFunction(()=>window.connectionNonce);
   await changedAccount.evaluate(()=>{window.accountId=2;return reply({type:'connections',user_id:2,name:'Second athlete',providers:{coros:'disconnected',garmin:'disconnected',strava:'disconnected'}});});
   // the old account's page is replaced: Réglages, the site's page, of the account now signed in
@@ -379,7 +388,7 @@ const bundle=fs.readFileSync(process.env.NATIVE_PREVIEW_BUNDLE||'/tmp/paceforge-
   // a sign-in sheet in the app, no « Autres marques » nor « Actualiser ».
   const screens=await page();await screens.waitForFunction(()=>window.nonce);await screens.evaluate(()=>reply());
   await screens.waitForFunction(()=>collects===1);
-  await screens.getByRole('button',{name:'Réglages et connexions',exact:true}).click();
+  await openSettings(screens);
   await screens.waitForFunction(()=>window.connectionNonce);
   const linked={coros:'connected',garmin:'disconnected',strava:'disconnected'};
   await screens.evaluate(p=>reply({type:'connections',name:'Athlete',providers:p,details:{coros:{last_sync:'2026-10-17T05:58:43+00:00',notice:null}}}),linked);
@@ -432,7 +441,7 @@ const bundle=fs.readFileSync(process.env.NATIVE_PREVIEW_BUNDLE||'/tmp/paceforge-
   // in full on its screen, its buttons and its message; its tile, unaltered, at 88 pt above its card
   const gc=await page();await gc.waitForFunction(()=>window.nonce);await gc.evaluate(()=>reply());
   await gc.waitForFunction(()=>collects===1);
-  await gc.getByRole('button',{name:'Réglages et connexions',exact:true}).click();
+  await openSettings(gc);
   await gc.waitForFunction(()=>window.connectionNonce);
   await gc.evaluate(p=>reply({type:'connections',name:'Athlete',providers:p,official:{garmin:true}}),linked);
   await gc.waitForFunction(()=>new URL(actual).pathname==='/settings');
@@ -475,7 +484,7 @@ const bundle=fs.readFileSync(process.env.NATIVE_PREVIEW_BUNDLE||'/tmp/paceforge-
   assert.equal(await consent.evaluate(()=>collects),1,'a refusal is not retried at once');
   assert.equal(await consent.evaluate(()=>JSON.parse(JSON.parse(sessionStorage.getItem('secure'))['paceforge.phone.v1']).token),'fixture','still paired');
   await consentNotice.click();await consent.waitForFunction(()=>new URL(actual).pathname==='/sante');
-  await consent.getByRole('button',{name:'Réglages et connexions',exact:true}).click();
+  await openSettings(consent);
   await consent.waitForFunction(()=>window.connectionNonce);
   await consent.evaluate(()=>reply({type:'connections',name:'Athlete',providers:{coros:'disconnected',garmin:'disconnected',strava:'disconnected'}}));
   await consent.waitForFunction(()=>new URL(actual).pathname==='/settings');

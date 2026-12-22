@@ -11,6 +11,7 @@
     <div class="pf-sante-head">
         <h1 class="pf-sante-h1"><span class="sr-only">Santé · </span>{{ 'Dernier bilan' if page and page.cycle_pending else "Aujourd'hui" }}</h1>
         {% if page and page.day_label %}<p class="pf-sante-lines"><span>{{ page.day_label }}</span></p>{% endif %}
+        {% include "partials/_app_settings.html" %}
         {% if watches and auto_sync %}{% include "partials/sante_sync.html" %}{% endif %}
     </div>
 
