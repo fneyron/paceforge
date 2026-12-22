@@ -1,7 +1,6 @@
 import React, { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { ActivityIndicator, AppState, BackHandler, Linking, Platform, Pressable, StyleSheet, Text, useColorScheme, useWindowDimensions, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
-import { StatusBar } from 'expo-status-bar';
 import * as Crypto from 'expo-crypto';
 import * as WebBrowser from 'expo-web-browser';
 import { WebView, WebViewMessageEvent } from 'react-native-webview';
@@ -26,6 +25,7 @@ import { openedUrl, pushScript, readSessions } from './src/reminders';
 import { launchUrl, onTap, pushToken, scheduleReminders } from './src/reminders-native';
 import { readWidget } from './src/widget';
 import { clearWidget, writeWidget } from './src/widget-native';
+import { PageStatusBar } from './src/status-bar';
 
 const random = () => Array.from(Crypto.getRandomBytes(32), b => b.toString(16).padStart(2, '0')).join('');
 
@@ -60,6 +60,7 @@ function Companion() {
   const [report, setReport] = useState<SyncReport | null>(null);
   const [detail, setDetail] = useState<DeviceDetail>(null);
   const [pagePath, setPagePath] = useState('');
+  const [settingsAsked, setSettingsAsked] = useState(false);
   const detailRef = useRef<DeviceDetail>(null);
   const connectAfterCheck = useRef<Provider | null>(null);  // a web connect link, its state not read yet  // « Détails › » of a notice: the connections' list, where its cause is said
   detailRef.current = detail;
@@ -806,7 +807,12 @@ function Companion() {
     if (ready) onForeground();
   }, [ready, tab]);
 
+  // The page's Réglages icon tapped during a sync (a few seconds after opening): it opens once the sync is over
+  const openAskedSettings = useEffectEvent(() => { if (settingsAsked) openTab('devices'); });
+  useEffect(() => { if (settingsAsked && !busy && !leaving) openAskedSettings(); }, [settingsAsked, busy, leaving]);
+
   function openTab(next: Tab) {
+    setSettingsAsked(false);
     if (pending.current?.kind === 'connections' && pending.current.pageUrl) {
       // This read has no side effects. A slow connection must not trap the user
       // in Settings, and a late reply must not navigate them back to it.
@@ -888,11 +894,7 @@ function Companion() {
   // What the shell can do, said to the pages; the iPhone's calendar only where EventKit reads it (iPhone)
   const shellScript = appShellScript + (Platform.OS === 'ios' ? phoneCalendarShellScript : '');
   return <DeviceTheme.Provider value={dark}><SafeAreaView style={[styles.root, night && styles.darkSurface]}>
-    <StatusBar style={night ? 'light' : 'dark'} />
-    <View style={[styles.header, night && styles.darkSurface]}><View style={styles.heading}><Text style={[styles.brand, night && styles.darkInk]}
-      accessibilityActions={webVisible && (refreshable(webLocation.current) || reloadable(webLocation.current)) ? [{ name: 'refresh', label: 'Actualiser les données' }] : []}
-      onAccessibilityAction={event => { if (event.nativeEvent.actionName !== 'refresh') return; if (reloadable(webLocation.current)) reloadPage(); else refresh(); }}>PaceForge</Text></View>
-      <Pressable accessibilityRole="button" accessibilityLabel="Réglages et connexions" accessibilityState={{ disabled: busy || leaving }} disabled={busy || leaving} onPress={() => openTab('devices')} style={styles.settings}><Text style={[styles.settingsText, night && styles.darkAccent]}>Réglages</Text></Pressable></View>
+    <PageStatusBar dark={night} />
     {webVisible && refreshable(webLocation.current) && userRefreshing && (busy || pageRefreshing) ? <View style={[styles.syncStatus, night && styles.darkSurface]} accessibilityLiveRegion="polite">
       <ActivityIndicator size="small" color={night ? '#a6a6ad' : '#63636a'} /><Text style={[styles.syncText, night && styles.darkMuted]}>Actualisation…</Text>
     </View> : null}
@@ -909,6 +911,7 @@ function Companion() {
       <Text accessibilityRole="header" style={[styles.brand, night && styles.darkInk]}>Écran indisponible</Text>
       <Text style={[styles.syncText, night && styles.darkMuted]}>{loadError}</Text>
       <Button text="Réessayer" onPress={() => { setLoadError(''); recoveringProcess.current = true; web.current?.reload(); }} />
+      <Button text="Réglages" onPress={() => openTab('devices')} secondary />
     </View> : webVisible && (concealBridge || concealLoading) ? <View style={styles.returning} accessibilityLabel="Chargement de PaceForge"><ActivityIndicator color="#0b5f6e" /></View> : null}
     <View style={[styles.web, (!webVisible || concealBridge || concealLoading || !!loadError) && styles.hidden]} pointerEvents={webVisible && !concealBridge && !concealLoading && !loadError ? 'auto' : 'none'} accessibilityElementsHidden={!webVisible || concealBridge || concealLoading || !!loadError} importantForAccessibility={webVisible && !concealBridge && !concealLoading && !loadError ? 'auto' : 'no-hide-descendants'}>
       {showWeb && !onSettings && <Button text="Retour aux réglages" disabled={busy && !pending.current} onPress={() => { if (pending.current) { web.current?.stopLoading(); restoreSync(); finish(); setShowWeb(false); setTab('devices'); setDetail(null); setStatus(''); } else openTab('devices'); }} secondary />}
@@ -985,7 +988,7 @@ function Companion() {
           }
           // « Plans hors connexion » is gone: a page cached before its links left opens nothing
           if (request.url.startsWith('paceforge://offline')) return false;
-          if (request.url === 'paceforge://devices') { openTab('devices'); return false; }
+          if (request.url === 'paceforge://devices') { if (busy || leaving) setSettingsAsked(true); else openTab('devices'); return false; }
           if (request.url === 'paceforge://health') { openHealth(); return false; }
           // Coaching › « S’abonner au calendrier »: the system's calendar app takes the feed and offers the subscription.
           const feed = calendarFeedUrl(request.url);
@@ -1036,14 +1039,16 @@ function Companion() {
     </View>
     </View>
     <View style={[styles.tabs, night && styles.darkSurface]}>
-      {tabs.map(([key, label]) => <Pressable key={key} accessibilityRole="tab" accessibilityState={{ selected: tab === key, disabled: navigationLocked }} disabled={navigationLocked} onPress={() => openTab(key)} style={[styles.tab, tab === key && styles.active, night && tab === key && styles.darkActive]}><Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={[styles.tabText, night && styles.darkMuted, tab === key && styles.activeText, night && tab === key && styles.darkAccent]}>{label}</Text></Pressable>)}
+      {tabs.map(([key, label]) => <Pressable key={key} accessibilityRole="tab" accessibilityState={{ selected: tab === key, disabled: navigationLocked }} disabled={navigationLocked}
+        accessibilityActions={tab === key && (refreshable(webLocation.current) || reloadable(webLocation.current)) ? [{ name: 'refresh', label: 'Actualiser les données' }] : []}
+        onAccessibilityAction={event => { if (event.nativeEvent.actionName !== 'refresh') return; if (reloadable(webLocation.current)) reloadPage(); else refresh(); }}
+        onPress={() => openTab(key)} style={[styles.tab, tab === key && styles.active, night && tab === key && styles.darkActive]}><Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={[styles.tabText, night && styles.darkMuted, tab === key && styles.activeText, night && tab === key && styles.darkAccent]}>{label}</Text></Pressable>)}
     </View>
   </SafeAreaView></DeviceTheme.Provider>;
 }
 export default function App() { return <SafeAreaProvider><Companion /></SafeAreaProvider>; }
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: '#fff' }, header: { paddingHorizontal: 20, paddingVertical: 4, backgroundColor: '#fff', flexDirection: 'row', alignItems: 'center', gap: 8 },
-  heading: { flex: 1 }, settings: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 4 }, settingsText: { color: '#0b5f6e', fontSize: 13, fontWeight: '600' },
+  root: { flex: 1, backgroundColor: '#fff' },
   brand: { color: '#0b1a1f', fontSize: 21, fontWeight: '700', letterSpacing: -0.65 },
   syncStatus: { minHeight: 32, paddingHorizontal: 20, paddingVertical: 5, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: '#fff' },
   syncText: { color: '#63636a', fontSize: 12, lineHeight: 18, flexShrink: 1 },
@@ -1054,6 +1059,6 @@ const styles = StyleSheet.create({
   tabs: { flexDirection: 'row', paddingHorizontal: 8, gap: 4, backgroundColor: '#fff', borderTopWidth: StyleSheet.hairlineWidth, borderColor: '#e4ebed' },
   tab: { flex: 1, paddingVertical: 18, borderTopWidth: 2, borderTopColor: 'transparent' }, active: { borderTopColor: '#0b5f6e' },
   tabText: { fontSize: 12, textAlign: 'center', color: '#63636a', fontWeight: '500' }, activeText: { color: '#0b5f6e', fontWeight: '700' },
-  darkSurface: { backgroundColor: '#18181b', borderColor: '#2c2c31' }, darkInk: { color: '#f4f4f6' },
+  darkSurface: { backgroundColor: '#0e0e10', borderColor: '#2c2c31' }, darkInk: { color: '#f4f4f6' },
   darkMuted: { color: '#a6a6ad' }, darkAccent: { color: '#5cc3d1' }, darkActive: { borderTopColor: '#5cc3d1' },
 });

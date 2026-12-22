@@ -3007,6 +3007,34 @@ html[data-pf-pointer] .pf-cal-weeklink:focus-visible { outline: none; }
 .pf-lactate > .pf-test-card { padding: 18px 20px; }
 .pf-lactate > .pf-test-card .pf-state-links { margin-top: 10px; }
 
+/* ── the top of a page in the app (owner, 22 Dec. 2026: « les header prennent beaucoup de place ») ─────────────
+   One line of 44 px on every tab: the title at a normal size, then the page's buttons and Réglages. The title of a page
+   opened from a tab takes the same size. Browsers keep the large titles under their top bar. */
+.pf-app-settings { display: none; }
+.pf-native-compact .pf-app-settings { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 44px; height: 44px; margin-right: -10px; border-radius: 999px; color: rgb(var(--pf-gray-600)); }
+.pf-app-settings:active { background: rgb(var(--pf-soft)); }
+.pf-app-settings:focus-visible { outline: 3px solid rgb(var(--pf-accent)); outline-offset: -3px; }
+.pf-native .pf-page { padding-top: 4px; }
+.pf-native .pf-h1, .pf-native .pf-h1.pf-h1-sub, .pf-native .pf-h1-plan, .pf-native .pf-sante-h1, .pf-native .pf-sante4 .pf-sante-head .pf-sante-h1, .pf-native .pf-ev-headline .pf-h1 { font-size: 1.375rem; line-height: 1.2; letter-spacing: -.025em; }
+.pf-native .pf-head, .pf-native .pf-activities .pf-head, .pf-native .pf-sante4 .pf-sante-head { align-items: center; min-height: 44px; padding: 0 0 8px; gap: 4px 8px; }
+.pf-native .pf-sante4 .pf-sante-head { padding: 0; }
+.pf-native .pf-sante-head + * { margin-top: 8px; }
+.pf-native .pf-sante4 .pf-dials { margin-top: 8px; }
+.pf-native .pf-head > :first-child, .pf-native .pf-sante4 .pf-sante-head .pf-sante-lines { margin-right: auto; }
+/* Coaching with plans to switch between: its buttons stand on the plans' row, Réglages at their end */
+@media (max-width: 639.98px) {
+    .pf-native .pf-coach-head.has-plans { min-height: 0; padding: 0; }
+    .pf-native-compact .pf-coach-head.has-plans .pf-app-settings { position: absolute; top: 0; right: 0; z-index: 2; }
+    .pf-native-compact .pf-coach-head.has-plans .pf-coach-headbtns { right: 38px; }
+    .pf-native-compact .pf-coach-head.has-plans + .pf-coach-plans { margin-right: 142px; }
+    .pf-native-compact .pf-coach-head.has-plans:not(:has(.pf-coach-headbtns)) + .pf-coach-plans { margin-right: 46px; }   /* a followed plan: Réglages alone */
+}
+/* the narrowest phones: « Mes tests » by its icon, the line stays one */
+@media (max-width: 374px) {
+    .pf-native-compact #coach-tests-btn { width: 44px; padding: 0; justify-content: center; }
+    .pf-native-compact #coach-tests-btn span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+}
+
 /* ── Coaching › the plan adjusted by an AI: partials/coaching_adjustments.html (services/plan_ai) ─────────────
    One self-contained block: a card listing each adjustment — when (one line), before → after, why, the undo.
    The tones are the shared ones (theme.css): the « after » value in the accent, the undo a quiet outlined button. */

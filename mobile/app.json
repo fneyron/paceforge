@@ -19,6 +19,7 @@
       "infoPlist": {
         "CFBundleDevelopmentRegion": "fr",
         "CFBundleLocalizations": ["fr"],
+        "UIViewControllerBasedStatusBarAppearance": true,
         "NSLocalNetworkUsageDescription": "Pendant le développement, PaceForge se connecte au serveur local de l’ordinateur du développeur."
       },
       "privacyManifests": {

@@ -99,6 +99,8 @@ def check_info(info: dict, config: dict, built: bool) -> list[str]:
         errors.append("CFBundleDevelopmentRegion must be fr.")
     if info.get("UIUserInterfaceStyle") != "Automatic":
         errors.append("UIUserInterfaceStyle must be Automatic (the WebView reports the system scheme).")
+    if info.get("UIViewControllerBasedStatusBarAppearance") is not True:
+        errors.append("UIViewControllerBasedStatusBarAppearance must be true (mobile/modules/status-bar sets the clock's colour).")
     if info.get("ITSAppUsesNonExemptEncryption") is not False:
         errors.append("Missing the configured encryption declaration.")
     # Background sync: weigh-ins and nights wake the app (HealthKit background delivery),
