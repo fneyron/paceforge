@@ -191,6 +191,20 @@
                 {% endif %}
             </section>
     {% endif %}
+    {#- Réserve D′ (owner, 2026-12-22): how much of the reserve above critical speed the last hard run emptied
+        (services/d_prime, docs/reserve-d-prime.md); with Forme de coureur, the athlete's own page only -#}
+    {% set rv = reserve if rf and reserve is defined and reserve else none %}{% if rv %}
+            <section id="reserve-d-prime" class="pf-card pf-runner" aria-labelledby="h-reserve-d-prime">
+                <div class="pf-measurement-head"><h3 id="h-reserve-d-prime" class="pf-card-h">Réserve au-dessus de ta vitesse critique</h3><span class="pf-head-end">{{ viz.help('reserve-d-prime', 'Au-dessus de ta vitesse critique, tu dépenses une réserve limitée, D′ (pour toi environ ' ~ (rv.d0 if rv.ready else '…') ~ ' m) ; en dessous, elle revient. La courbe la suit seconde après seconde sur ta dernière sortie dure sur terrain plat (modèle de Skiba 2015, validé en course à pied par Vassallo 2020). À 0 %, le modèle dit que l’effort ne pouvait plus être tenu.', 'de la réserve D′') }}</span></div>
+                {% if rv.ready %}
+                <p class="pf-runner-head is-late"><b>{{ rv.lowest }} %</b><span>au plus bas · sortie du {{ rv.day }}, {{ rv.km }} km{% if rv.dips %} · {{ rv.dips }} effort{{ 's' if rv.dips > 1 }}{% endif %}</span></p>
+                {{ ch.ec("reserve", rv.chart, "Réserve D′ restante en %, minute par minute de la sortie", 140) }}
+                <p class="pf-measurement-meta">{{ rv.verdict }}</p>
+                {% else %}
+                <p class="pf-measurement-meta">Pas de sortie dure sur terrain plat ces 14 derniers jours : la courbe apparaîtra après ton prochain fractionné.</p>
+                {% endif %}
+            </section>
+    {% endif %}
         {% if not follower %}<p class="pf-state-links"><a href="/activities">Mes activités</a></p>{% endif %}
     </div>
 </section>

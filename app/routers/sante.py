@@ -25,7 +25,8 @@ from app.features import coaching_for, plan_ai_enabled
 from app.dependencies import get_current_user, get_db
 from app.models.lactate import LactateTest
 from app.models.user import User
-from app.services import coaching, coaching_today, coros, fatigue_decay, health_consent, lactate, late_speed, runner_form
+from app.services import (coaching, coaching_today, coros, d_prime, fatigue_decay, health_consent, lactate,
+                          late_speed, runner_form)
 from app.services.sante import health_page
 from app.services.watch_sync_status import sync_notice
 from app.routers.garmin import garmin_offered
@@ -146,6 +147,13 @@ async def _health_context(db: AsyncSession, user: User, r: str | None = None) ->
     except Exception:
         logger.exception("Santé's late speed card failed for user %d", user.id)
         late = None
+    # Réserve D′: how much of the reserve above critical speed the last hard run emptied (owner, 2026-12-22)
+    try:
+        day = (await coaching.clock(db, user)).today
+        reserve = await d_prime.for_athlete(db, user, day, version) if runner else None
+    except Exception:
+        logger.exception("Santé's D′ reserve card failed for user %d", user.id)
+        reserve = None
     # Récupération après l'effort: how long a load shows in this athlete's own nights (owner, 2026-12-21)
     try:
         decay = await fatigue_decay.for_athlete(db, user, (await coaching.clock(db, user)).today, version) if page else None
@@ -153,7 +161,7 @@ async def _health_context(db: AsyncSession, user: User, r: str | None = None) ->
         logger.exception("Santé's decay card failed for user %d", user.id)
         decay = None
     return {"user": user, "coros": status, "page": page, "auto_sync": auto_sync, "lactate_card": lactate_card,
-            "today_session": today, "runner": runner, "late": late, "decay": decay,
+            "today_session": today, "runner": runner, "late": late, "reserve": reserve, "decay": decay,
             "consent_card": health_consent.texts() if consent_card else None,
             "sync_v": version if auto_sync else None, "sync_n": 0}
 
