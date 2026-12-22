@@ -1267,6 +1267,9 @@ async def disconnect(db: AsyncSession, conn: CorosConnection) -> None:
                             logger.info("COROS revocation answered %s", r.status_code)
         except (httpx.HTTPError, ValueError, InvalidToken) as e:  # unreadable tokens: nothing to revoke with
             logger.info("COROS revocation failed: %r", e)
+    from app.services import coros_watch
+
+    await coros_watch.forget(db, conn.user_id)
     await db.delete(conn)
     await db.flush()
     logger.info("COROS disconnected for user %d", conn.user_id)

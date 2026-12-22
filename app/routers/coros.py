@@ -17,7 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.crypto import decrypt_secret, encrypt_secret
 from app.dependencies import get_current_user, get_db
 from app.models.user import User
-from app.services import coros, coros_data, health_consent
+from app.services import coros, coros_data, coros_watch, health_consent
 from app.services.app_return import app_return, is_app_return, with_result
 
 logger = logging.getLogger(__name__)
@@ -139,6 +139,20 @@ async def coros_callback(
     coros.schedule_sync(user.id)
     return _back(request, ok="COROS connecté. Tes 60 derniers jours arrivent : compte une minute.")
 
+
+
+@router.post("/settings/coros/workouts")
+async def coros_workouts(value: str = Form(""), user: User = Depends(get_current_user),
+                         db: AsyncSession = Depends(get_db)):
+    """« Séance du jour sur ma COROS » (services/coros_watch): the athlete's switch, off by default. On, today's
+    session leaves at once."""
+    from app.routers.settings import tool_url
+
+    started = await coros_watch.turn(db, user, value == "on")
+    await db.commit()
+    if started:
+        coros_watch.queue(user.id)
+    return RedirectResponse(tool_url("montre"), status_code=303)
 
 
 @router.post("/settings/coros/disconnect")

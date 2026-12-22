@@ -522,7 +522,8 @@ class Ctx:
 
     def __init__(self, state: co.State, *, coach: bool, critical, reference, laps: dict, moving=None,
                  names: dict | None = None, ai: bool = False, health: bool = False, readonly: bool = False,
-                 ftp: float | None = None):
+                 ftp: float | None = None, on_watch: set[int] | None = None):
+        self.on_watch = on_watch or set()  # the sessions on the athlete's COROS watch (services/coros_watch)
         self.state, self.coach, self.critical, self.reference, self.laps = state, coach, critical, reference, laps
         self.ftp = ftp  # the athlete's FTP: a ride's watts (docs/coaching.md › « Le vélo »)
         # a person the athlete showed the plan to in read-only (« Voir seulement », owner, 20 Dec 2026): every
@@ -868,7 +869,8 @@ def _detail_session(r, ctx: Ctx, base: str) -> dict:
             "note": r.note, "coach_comment": r.coach_comment, "comment_by": info["comment_by"],
             "ressenti": r.ressenti, "rate": not coach and r.status == co.DONE, "actions": actions,
             "done_manual": info["done_manual"], "done_min": r.done_minutes, "text": info["text"],
-            "can_tick": info["can_tick"], "ai": ctx.ai and adjusted(r)}
+            "can_tick": info["can_tick"], "ai": ctx.ai and adjusted(r),
+            "on_watch": r.status == co.PLANNED and r.id in ctx.on_watch}
 
 
 def detail(day: date, ctx: Ctx, base: str) -> dict:
@@ -953,7 +955,8 @@ def page(state: co.State, *, d: date | None = None, w: date | None = None, m: da
          vue: str | None = None, move: int | None = None, coach: bool = False, health: bool = False,
          hr_reference: float | None = None,
          critical=None, names: dict | None = None, laps: dict | None = None, base: str = "/coaching",
-         ai: bool = False, adjustments: list | None = None, readonly: bool = False, ftp: float | None = None) -> dict:
+         ai: bool = False, adjustments: list | None = None, readonly: bool = False, ftp: float | None = None,
+         on_watch: set[int] | None = None) -> dict:
     """Everything the swapped part draws (see the module's docstring). `laps`: {activity id: laps} of the runs of
     the days shown (one query, coaching_screen.run_ids: no stream is read). `health`: a follower the athlete shows
     their heart rate and recovery to (routers/coaching.Scope.health). `readonly`: a follower who may only look
@@ -964,7 +967,7 @@ def page(state: co.State, *, d: date | None = None, w: date | None = None, m: da
     moving = next((r for r in live if r.id == move and co.movable(r, today)), None) if move and not (
         coach and readonly) else None
     ctx = Ctx(state, coach=coach, critical=critical, reference=hr_reference, laps=laps or {}, moving=moving,
-              names=names, ai=ai, health=health, readonly=readonly, ftp=ftp)
+              names=names, ai=ai, health=health, readonly=readonly, ftp=ftp, on_watch=on_watch)
     done = co.done_by_week(getattr(state, "runs", None) or [], co.own_rows(state.plan, state.rows))
     week_days = [monday + timedelta(days=i) for i in range(7)]
     week_cells: list[dict] = []

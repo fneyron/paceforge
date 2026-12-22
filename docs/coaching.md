@@ -1756,8 +1756,17 @@ prend le lien (Android sans application de calendrier qui s’y abonne), l’app
 Une app plus ancienne n’affiche pas « Calendrier Apple » : Google Agenda, Outlook et « Copier l’adresse » restent
 (Réglages iOS › Calendrier › Comptes › Ajouter un calendrier avec abonnement).
 
-**L’envoi des séances à la montre n’est pas construit.** Il demande un accès en écriture chez les marques (Garmin
-Training API, écriture COROS côté partenaire) que PaceForge n’a pas. Aucun écran ne le propose.
+**La séance du jour sur la montre COROS** (propriétaire, 22 déc. 2026 ; `services/coros_watch.py`). Réglages ›
+Entraînement › « Séance du jour sur ma COROS », éteint par défaut, proposé avec un plan et un lien COROS. Toutes les dix
+minutes (`paceforge.coros_workouts`), de 5 h à 22 h à l’heure de l’athlète, la séance prévue aujourd’hui part dans son
+calendrier COROS : ses blocs en durée, l’allure cible des efforts au seuil et « vite », sinon la fréquence cardiaque
+cible, les mêmes que « Prévu » (la correspondance de Garmin, `garmin_training.steps`). Aujourd’hui seulement : le serveur
+MCP de COROS sait créer et réécrire une séance sur son jour, ni la déplacer ni la supprimer, et un plan qui bouge
+laisserait des séances fausses. Modifiée dans la journée, elle est réécrite ; déplacée, elle cède sa place à celle qui la
+remplace, sinon elle reste. Jamais deux fois : la ligne `watch_workouts` (`coros`) est écrite avant l’appel et le
+calendrier du jour relu avant toute création. Une séance supprimée dans l’app COROS n’est pas remise. Une course n’est
+pas envoyée. Le détail de la séance dit « Envoyée sur ta COROS » tant que COROS a la séance telle que le plan la voit.
+L’envoi à Garmin est décrit dans docs/official-connectors.md.
 
 ## Les données
 
