@@ -107,7 +107,7 @@ jobs:
     needs: check
     # The current macOS image and the newest release Xcode of the project's major, as the release workflow.
     runs-on: macos-latest
-    timeout-minutes: 55
+    timeout-minutes: 40
     env:
       XCODE_MIN: '26'
     defaults:
@@ -168,32 +168,19 @@ jobs:
           if-no-files-found: error
           retention-days: 14
       - name: Launch app in iPhone Simulator
-        timeout-minutes: 20
+        timeout-minutes: 12
         run: |
           exec > >(tee ios-smoke.log) 2>&1
-          xcrun simctl list runtimes; xcodebuild -version
-          mkdir -p shots; app=build/ios/Build/Products/Release-iphonesimulator/PaceForge.app; id=Fr.paceforge.mobile
-          cp -R $app old.app; plutil -replace UIViewControllerBasedStatusBarAppearance -bool NO old.app/Info.plist; codesign -f -s - old.app
-          other=$(xcrun simctl list runtimes --json | python3 -c 'import json,sys; r=[x for x in json.load(sys.stdin)["runtimes"] if x["isAvailable"] and ".iOS-27" in x["identifier"]]; print(r[-1]["identifier"] if r else "")')
-          sims="$PF_SIMULATOR_ID"
-          if [ -n "$other" ]; then sims="$sims $(xcrun simctl create PF27 com.apple.CoreSimulator.SimDeviceType.iPhone-16 "$other")"; fi
-          n=0
-          for sim in $sims; do n=$((n+1))
-            xcrun simctl boot $sim || true; xcrun simctl bootstatus $sim -b > /dev/null
-            shot() { xcrun simctl io $sim screenshot shots/$n-$1.png; }
-            for kind in new old; do
-              xcrun simctl uninstall $sim $id || true
-              if [ $kind = new ]; then xcrun simctl install $sim $app; else xcrun simctl install $sim old.app; fi
-              xcrun simctl ui $sim appearance dark
-              xcrun simctl launch $sim $id -AppleLanguages '(fr)' -pfCase $kind; sleep 12; shot $kind-1-darkphone-whitepage
-              xcrun simctl launch $sim com.apple.Preferences; sleep 3; xcrun simctl ui $sim appearance light; sleep 2; xcrun simctl ui $sim appearance dark; sleep 2
-              xcrun simctl launch $sim $id; sleep 4; shot $kind-2-after-background
-            done
-            xcrun simctl uninstall $sim $id; xcrun simctl install $sim $app
-            xcrun simctl launch $sim $id -AppleLanguages '(fr)'; sleep 12; shot real-dark
-            xcrun simctl ui $sim appearance light; sleep 4; shot real-light
-          done
-          cp shots/1-real-light.png ios-simulator.png; sips -Z 900 shots/*.png > /dev/null
+          simulator_id="$PF_SIMULATOR_ID"
+          xcrun simctl bootstatus "$simulator_id" -b
+          xcrun simctl install "$simulator_id" build/ios/Build/Products/Release-iphonesimulator/PaceForge.app
+          xcrun simctl launch "$simulator_id" Fr.paceforge.mobile -AppleLanguages '(fr)' -AppleLocale fr_FR
+          sleep 15
+          xcrun simctl spawn "$simulator_id" launchctl list | python3 -c '
+          import sys
+          rows = [line.split() for line in sys.stdin if "Fr.paceforge.mobile" in line]
+          assert any(row[0].isdigit() and int(row[0]) > 0 for row in rows), "PaceForge exited after launch"'
+          xcrun simctl io "$simulator_id" screenshot ios-simulator.png
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -206,8 +193,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: paceforge-ios-simulator-screenshot
-          path: |
-            mobile/ios-simulator.png
-            mobile/shots/*.png
+          path: mobile/ios-simulator.png
           if-no-files-found: error
           retention-days: 14
