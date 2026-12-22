@@ -19,11 +19,9 @@ def test_an_easy_run_is_one_block_with_its_pace_and_its_heart_rate_on_their_scal
     pic, planned = _draw(cp.FOOTING, 70, [{"t": "continu", "min": 70, "level": 2}])
     assert [(b["x"], b["w"], b["level"]) for b in pic["blocks"]] == [(0, 100, 2)] and pic["marks"] == []
     speed, heart = pic["gauges"]
-    assert speed["value"] == "Pas plus vite que 5:10" and [c["on"] for c in speed["cells"]] == [True, False, False]
-    # zones 2 and 3 exactly, from the edge of one to the edge of the other: the numbers of « Prévu »
+    assert (speed["label"], speed["value"], speed["word"], speed["on"]) == ("Allure max", "5:10", "Facile", [1])
+    assert (heart["word"], heart["on"], heart["steps"]) == ("Zones 2–3", [2, 3], 5)
     assert heart["value"].replace("–", "\u2060–\u2060") + "\u202fbpm" == planned["lines"][0]["targets"][1]
-    assert heart["at"] == heart["ticks"][1]["at"] and round(heart["at"] + heart["w"], 1) == round(heart["ticks"][3]["at"], 1)
-    assert pic["ticks"][0]["label"] == "0" and pic["ticks"][-1] == {"at": 100, "label": "1h10"}
 
 
 def test_repetitions_are_drawn_one_by_one_and_each_line_has_its_zones():
