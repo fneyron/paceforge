@@ -4,19 +4,20 @@
     signed in: connecting is a browser's. -#}
 {% if oc.ok %}<p class="pf-note !text-ok" role="status">{{ oc.ok }}</p>{% endif %}
 {% if oc.error %}<p class="pf-note !text-danger" role="alert">{{ oc.error }}</p>{% endif %}
-{% set whoosh_link %}<a class="pf-link" href="https://event.mywhoosh.com" target="_blank" rel="noopener">event.mywhoosh.com</a>{% endset %}
+{% set whoosh_link %}<a class="pf-link" href="https://event.mywhoosh.com" target="_blank" rel="noopener">Ouvrir event.mywhoosh.com</a>{% endset %}
 {% if not oc.connected or oc.needs_reauth %}
 <p class="pf-srow-msg">MyWhoosh lit les séances de ton compte Intervals.icu (gratuit). PaceForge y envoie les séances vélo de ton plan, 7 jours à l’avance.</p>
-<p class="pf-srow-msg">1. Relie Intervals.icu à PaceForge ici.<br>2. Relie Intervals.icu à MyWhoosh sur {{ whoosh_link }} › Profile › Connections.</p>
+<p class="pf-srow-msg">1. Relie Intervals.icu à PaceForge ici.<br>2. Relie Intervals.icu à MyWhoosh, sur leur site&nbsp;: Profile › Connections.</p>
 {% if oc.needs_reauth and oc.last_error %}<p class="pf-srow-msg">{{ oc.last_error }}</p>{% endif %}
-<div class="pf-srow-actions pf-browser-only"><a href="/connect/mywhoosh" class="pf-btn pf-btn-primary pf-btn-sm">{{ 'Reconnecter' if oc.needs_reauth else 'Connecter' }} Intervals.icu</a></div>
+<div class="pf-srow-actions pf-browser-only"><a href="/connect/mywhoosh" class="pf-btn pf-btn-primary pf-btn-sm">{{ 'Reconnecter' if oc.needs_reauth else 'Connecter' }} Intervals.icu</a>{{ whoosh_link }}</div>
 <p class="pf-srow-msg pf-native-only">Depuis un navigateur, sur paceforge.fr › Réglages.</p>
 {% else %}
-{% if oc.missing %}<p class="pf-srow-msg">Intervals.icu n’autorise pas PaceForge à écrire dans ton calendrier : déconnecte, puis reconnecte en l’acceptant.</p>
+{% if oc.missing %}<p class="pf-srow-msg">Intervals.icu n’autorise pas PaceForge à écrire dans ton calendrier&nbsp;: déconnecte, puis reconnecte en l’acceptant.</p>
 {% else %}<p class="pf-srow-kv"><span>Séances vélo à venir envoyées</span><b>{{ oc.sent }}</b></p>{% endif %}
-<p class="pf-srow-msg">Elles arrivent dans le calendrier de MyWhoosh si Intervals.icu y est relié : {{ whoosh_link }} › Profile › Connections.</p>
+<p class="pf-srow-msg">Elles arrivent dans le calendrier de MyWhoosh si Intervals.icu y est relié, sur leur site&nbsp;: Profile › Connections.</p>
+<div class="pf-srow-actions">{{ whoosh_link }}</div>
 {% endif %}
-<p class="pf-srow-msg">Tes sorties MyWhoosh reviennent par Strava : relie Strava dans MyWhoosh et dans PaceForge.</p>
+<p class="pf-srow-msg">Tes sorties MyWhoosh reviennent par Strava&nbsp;: relie Strava dans MyWhoosh et dans PaceForge.</p>
 {% if oc.connected %}
 <form method="post" action="/connect/mywhoosh/disconnect" class="pf-srow-actions"
       onsubmit="event.preventDefault(); var f = this; var msg = 'Déconnecter MyWhoosh ? Tes séances à venir seront retirées d’Intervals.icu.'; if (window.pfConfirm) { pfConfirm(msg, function () { f.submit(); }, 'Déconnecter'); } else if (confirm(msg)) { f.submit(); }">
