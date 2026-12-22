@@ -3037,40 +3037,6 @@ html[data-pf-pointer] .pf-cal-weeklink:focus-visible { outline: none; }
     .pf-native-compact #coach-tests-btn span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 }
 
-/* ── Coaching › the plan adjusted by an AI: partials/coaching_adjustments.html (services/plan_ai) ─────────────
-   One self-contained block: a card listing each adjustment — when (one line), before → after, why, the undo.
-   The tones are the shared ones (theme.css): the « after » value in the accent, the undo a quiet outlined button. */
-.pf-adjust { min-width: 0; margin: 12px 0; padding: 2px 0 2px 12px; border-left: 3px solid rgb(var(--pf-tone-easy)); }
-.pf-adjust-list { margin: 0; padding: 0; list-style: none; }
-.pf-adjust-item { padding: 0; }
-.pf-adjust-item + .pf-adjust-item { margin-top: 10px; padding-top: 10px; border-top: 1px solid rgb(var(--pf-line)); }
-.pf-adjust-when { margin: 0; font-size: 0.875rem; font-weight: 650; color: rgb(var(--pf-ink)); }
-.pf-adjust-changes { margin: 2px 0 0; display: grid; gap: 2px; }
-.pf-adjust-change { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; }
-.pf-adjust-change dt { font-size: 0.8125rem; color: rgb(var(--pf-gray-600)); }
-.pf-adjust-change dd { margin: 0; font-variant-numeric: tabular-nums; font-size: 0.9375rem; color: rgb(var(--pf-ink)); }
-.pf-adjust-before { color: rgb(var(--pf-gray-600)); }
-.pf-adjust-arrow { color: rgb(var(--pf-gray-500)); }
-.pf-adjust-after { font-weight: 700; color: rgb(var(--pf-accent-strong)); }
-.pf-adjust-foot { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 0 16px; }
-.pf-adjust-more { flex: 0 0 auto; }
-.pf-adjust-more[open] { flex-basis: 100%; }
-.pf-adjust-reason { margin: 0; font-size: 0.875rem; line-height: 1.45; color: rgb(var(--pf-gray-700)); }
-.pf-adjust-why { display: inline-flex; align-items: center; min-height: 44px; font-size: 0.875rem; font-weight: 600; color: rgb(var(--pf-accent-strong)); cursor: pointer; list-style: none; }
-.pf-adjust-why::-webkit-details-marker { display: none; }
-.pf-adjust-form { margin: 0; }
-.pf-adjust-undo { min-height: 44px; padding: 0; border: 0; background: transparent; color: rgb(var(--pf-gray-600)); font-weight: 600; font-size: 0.875rem; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
-.pf-adjust-undo:hover { color: rgb(var(--pf-ink)); }
-.pf-adjust-undo:focus-visible { outline: 3px solid rgb(var(--pf-accent)); outline-offset: 2px; }
-.pf-adjust-note { margin: 0 0 6px; font-size: 0.875rem; color: rgb(var(--pf-state-ok)); }
-.pf-adjust-error { margin: 0 0 6px; font-size: 0.875rem; color: rgb(var(--pf-state-warn-text)); }
-.dark .pf-adjust-after { color: rgb(var(--pf-accent)); }
-@media (forced-colors: active) {
-    .pf-adjust { border-left-color: CanvasText; }
-    .pf-adjust-undo { color: ButtonText; }
-}
-/* ── end of the plan's AI adjustments ─────────────────────────────────────────────────────────────────────── */
-
 /* ── drop-down lists (owner, 22 Dec 2026: « les listes déroulantes ne s'affichent pas très bien ») ──────────────
    One look for every select: the app's own chevron, set in from the edge (the browser's was glued to it), in the
    two themes' gray-400 (an image cannot read a variable). With a mouse, where the browser can style it (Chrome,
@@ -3108,3 +3074,37 @@ select:is(.pf-input, .pf-coach-select):focus-visible { border-radius: 14px; }
     }
 }
 /* ── end of the drop-down lists ── */
+
+/* ── Coaching › the plan adjusted by an AI: partials/coaching_adjustments.html (services/plan_ai) ─────────────
+   One self-contained block: a card listing each adjustment — when (one line), before → after, why, the undo.
+   The tones are the shared ones (theme.css): the « after » value in the accent, the undo a quiet outlined button. */
+.pf-adjust { min-width: 0; margin: 12px 0; padding: 2px 0 2px 12px; border-left: 3px solid rgb(var(--pf-tone-easy)); }
+.pf-adjust-list { margin: 0; padding: 0; list-style: none; }
+.pf-adjust-item { padding: 0; }
+.pf-adjust-item + .pf-adjust-item { margin-top: 10px; padding-top: 10px; border-top: 1px solid rgb(var(--pf-line)); }
+.pf-adjust-when { margin: 0; font-size: 0.875rem; font-weight: 650; color: rgb(var(--pf-ink)); }
+.pf-adjust-changes { margin: 2px 0 0; display: grid; gap: 2px; }
+.pf-adjust-change { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; }
+.pf-adjust-change dt { font-size: 0.8125rem; color: rgb(var(--pf-gray-600)); }
+.pf-adjust-change dd { margin: 0; font-variant-numeric: tabular-nums; font-size: 0.9375rem; color: rgb(var(--pf-ink)); }
+.pf-adjust-before { color: rgb(var(--pf-gray-600)); }
+.pf-adjust-arrow { color: rgb(var(--pf-gray-500)); }
+.pf-adjust-after { font-weight: 700; color: rgb(var(--pf-accent-strong)); }
+.pf-adjust-foot { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 0 16px; }
+.pf-adjust-more { flex: 0 0 auto; }
+.pf-adjust-more[open] { flex-basis: 100%; }
+.pf-adjust-reason { margin: 0; font-size: 0.875rem; line-height: 1.45; color: rgb(var(--pf-gray-700)); }
+.pf-adjust-why { display: inline-flex; align-items: center; min-height: 44px; font-size: 0.875rem; font-weight: 600; color: rgb(var(--pf-accent-strong)); cursor: pointer; list-style: none; }
+.pf-adjust-why::-webkit-details-marker { display: none; }
+.pf-adjust-form { margin: 0; }
+.pf-adjust-undo { min-height: 44px; padding: 0; border: 0; background: transparent; color: rgb(var(--pf-gray-600)); font-weight: 600; font-size: 0.875rem; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.pf-adjust-undo:hover { color: rgb(var(--pf-ink)); }
+.pf-adjust-undo:focus-visible { outline: 3px solid rgb(var(--pf-accent)); outline-offset: 2px; }
+.pf-adjust-note { margin: 0 0 6px; font-size: 0.875rem; color: rgb(var(--pf-state-ok)); }
+.pf-adjust-error { margin: 0 0 6px; font-size: 0.875rem; color: rgb(var(--pf-state-warn-text)); }
+.dark .pf-adjust-after { color: rgb(var(--pf-accent)); }
+@media (forced-colors: active) {
+    .pf-adjust { border-left-color: CanvasText; }
+    .pf-adjust-undo { color: ButtonText; }
+}
+/* ── end of the plan's AI adjustments ─────────────────────────────────────────────────────────────────────── */
