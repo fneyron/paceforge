@@ -1482,6 +1482,11 @@ d’état qu’il faut expliquer est un défaut. Aucune règle du plan n’a cha
      place.
 4. **Le jour choisi** (`#jour` : à côté du mois sur un écran large, sous le calendrier sinon, et sur la page même
    sans JavaScript), en blocs titrés :
+   - **La séance dessinée** (propriétaire, 22 décembre 2026 : « Un peu basique non ? Il faut que ce soit visuel avec les
+     cibles ») : `services/coaching_picture`. Ses blocs dans le temps, hauts comme leur intensité (les quatre niveaux du
+     plan) ; pour une séance d’un seul bloc, l’allure parmi les trois de l’athlète et le cardio sur ses cinq zones ;
+     pour les autres, les zones visées sous chaque ligne du tableau. Aucun nombre nouveau. Rien n’est dessiné pour une
+     course, ni pour une séance dont le contenu n’est pas celui du plan (séance fixe, événement).
    - **« Prévu »** : la séance en petit tableau, une ligne par bloc avec ses cibles concrètes, chaque nombre étiqueté
      (`coaching_screen.plan_lines`) : « Échauffement · 15 min · pas plus vite que 5:40 /km · 112–148 bpm »,
      « 6 × 3 min · 4:05–4:15 /km · 171–181 bpm en fin d’effort », « Récup · 2 min · trot », « Retour au calme ·

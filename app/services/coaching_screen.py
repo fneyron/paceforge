@@ -27,6 +27,7 @@ from datetime import date, timedelta
 from app.services import activity_laps
 from app.services import coaching as co
 from app.services import coaching_pace as pace
+from app.services import coaching_picture
 from app.services import coaching_plan as cp
 from app.services import coaching_runs as runs_
 from app.services import coaching_view as cv
@@ -205,18 +206,22 @@ def block_graph() -> dict:
 
 # ── « Prévu »: one line per block, with its concrete targets ────────────────
 
-def _hr_level(level: int, reference: float | None, fast_bloc: bool = False) -> str | None:
+def _hr_level(level: int, reference: float | None, fast_bloc: bool = False) -> tuple[int, int] | None:
     """A level's heart-rate range in bpm (the app's zones; « vite » efforts of 3 min or more: 90–95 % of the
     maximum), None without a known maximum."""
     if not reference:
         return None
     if fast_bloc:
         lo, hi = (int(-(-reference * p // 100)) for p in cp.HR_FAST)
-        return f"{lo}–{hi}{NNBSP}bpm"
+        return lo, hi
     rows, zones = cv.hr_rows(reference), cp.HR_ZONES.get(level)
     if not rows or not zones:
         return None
-    return f"{rows[zones[0] - 1]['low']}–{rows[zones[1] - 1]['high']}{NNBSP}bpm"
+    return rows[zones[0] - 1]["low"], rows[zones[1] - 1]["high"]
+
+
+def _bpm(hr: tuple[int, int]) -> str:
+    return f"{hr[0]}–{hr[1]}{NNBSP}bpm"
 
 
 def _easy_pace(critical, climb: bool) -> str | None:
@@ -229,7 +234,7 @@ def plan_lines(row, *, critical=None, reference=None, goal: cp.Goal | None = Non
     """« Prévu » as a small table: {lines: [{what, dur, targets: [str]}], total, distance, feel, fixed}.
     Each line one block of the session — « Échauffement · 15 min · pas plus vite que 5:40 /km · 120–150 bpm »,
     « 6 × 3 min · 4:05–4:15 /km · 171–181 bpm en fin d'effort », « Récup · 2 min · trot », « Retour au calme ·
-    10 min » —; every number labelled; the feel only when no number exists. The paces from the athlete's critical
+    10 min » —; every number labelled; `level` and `hr` (its bpm range) for the drawing (coaching_picture); the feel only when no number exists. The paces from the athlete's critical
     speed (coaching_pace), never on a climb (« à l'effort »); the heart rate from their maximum (None: a follower's
     page, or no known maximum). `distance`: the time at the target paces, when every block has one (on the flat)."""
     structure = row.structure or {}
@@ -268,6 +273,7 @@ def plan_lines(row, *, critical=None, reference=None, goal: cp.Goal | None = Non
     for step in structure.get("steps") or []:
         t = step.get("t")
         level = int(step.get("level") or 2)
+        hr = None
         if t == "bloc":
             reps, effort, recov = int(step.get("reps") or 0), float(step.get("effort") or 0), float(step.get("recup") or 0)
             targets = []
@@ -290,18 +296,18 @@ def plan_lines(row, *, critical=None, reference=None, goal: cp.Goal | None = Non
             else:
                 hr = _hr_level(3, reference) if level == 3 else _hr_level(4, reference, fast_bloc=True)
                 if aim_hr and reference:
-                    hr = f"{aim_hr[0]}–{aim_hr[1]}{NNBSP}bpm"
+                    hr = (aim_hr[0], aim_hr[1])
                 if hr:
-                    targets.append(f"{hr} en fin d’effort" if fast else hr)
+                    targets.append(f"{_bpm(hr)} en fin d’effort" if fast else _bpm(hr))
             lines.append({"what": f"{reps} × {short_dur(effort)}", "dur": "", "targets": targets,
-                          "effort": True})
+                          "effort": True, "level": level, "hr": hr})
             if seconds:
                 km += reps * effort * 60 / seconds
             else:
                 timed = False
             if reps > 1 and recov > 0:
                 way = "en descente" if kind == cp.HILLS else "en roue libre ou souple" if bike else "trot"
-                lines.append({"what": "Récup", "dur": short_dur(recov), "targets": [way]})
+                lines.append({"what": "Récup", "dur": short_dur(recov), "targets": [way], "level": 1})
                 easy_s = pace.easy_cap(critical) + 60 if critical is not None else None  # (H) a trot: a minute slower
                 if easy_s:
                     km += (reps - 1) * recov * 60 / easy_s
@@ -324,13 +330,14 @@ def plan_lines(row, *, critical=None, reference=None, goal: cp.Goal | None = Non
                 targets.append(f"à l’effort, vise {viz.dplus(climb)}")
             hr = _hr_level(min(level, 3), reference)
             if main and aim_hr and reference:
-                hr = f"{aim_hr[0]}–{aim_hr[1]}{NNBSP}bpm"
+                hr = (aim_hr[0], aim_hr[1])
             if hr:
-                targets.append(hr)
+                targets.append(_bpm(hr))
             if not targets:
                 targets.append(WARM_FEEL if t == "echauffement" else COOL_FEEL if t == "retour" else
                                cv.feel(kind, structure))
-            lines.append({"what": word, "dur": hm(m) if m == int(m) else short_dur(m), "targets": targets})
+            lines.append({"what": word, "dur": hm(m) if m == int(m) else short_dur(m), "targets": targets,
+                          "level": level, "hr": hr})
             if easy:
                 km += m * 60 / pace.easy_cap(critical)
             elif main and aim_pace:
@@ -781,6 +788,7 @@ def _detail_session(r, ctx: Ctx, base: str) -> dict:
     title = session_name(r)
     planned = plan_lines(r, critical=ctx.critical, ftp=ctx.ftp, reference=ctx.reference if ctx.sees else None,
                          goal=state.goal)
+    picture = coaching_picture.of(r, planned, critical=ctx.critical, reference=ctx.reference if ctx.sees else None)
     done = None
     status_line = None
     if r.status == co.DONE:
@@ -853,7 +861,8 @@ def _detail_session(r, ctx: Ctx, base: str) -> dict:
     aim = info["target"] or {}
     return {"id": r.id, "title": title, "cls": cv.KIND_CLASS.get(r.kind, "easy"), "status": r.status,
             "hr_missing": aim.get("missing"), "hr_href": aim.get("href"),
-            "kind": r.kind, "minutes": r.minutes, "planned": planned, "status_line": status_line, "done": done,
+            "kind": r.kind, "minutes": r.minutes, "planned": planned, "picture": picture,
+            "status_line": status_line, "done": done,
             "changed": changed, "fixes": fixes, "came": came, "slot": info["slot"], "can_slot": info["can_slot"],
             "suggest": info["suggest"], "form": info["form"], "race_href": info["race_href"],
             "note": r.note, "coach_comment": r.coach_comment, "comment_by": info["comment_by"],
