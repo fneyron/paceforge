@@ -436,7 +436,7 @@ def climb_line(row) -> str | None:
     target = climb_of(row)
     if not target:
         return None
-    how = DESCENT_WORDS.get((row.structure or {}).get("descent"))
+    how = DESCENT_WORDS.get(str((row.structure or {}).get("descent")))
     return f"vise {viz.dplus(target)}, {how}" if how else f"vise {viz.dplus(target)}"
 
 

@@ -71,10 +71,12 @@ def speeds(times, distances) -> list[tuple[float, float]] | None:
     """[(dt s, speed m/s)] along a run, each step's speed that of the SMOOTH_S seconds before it; a gap longer than
     MAX_GAP_S is spent at rest. None for a stream that is not usable (too short, going back, a GPS jump)."""
     n = min(len(times or []), len(distances or []))
-    t = [_num(x) for x in (times or [])[:n]]
-    d = [_num(x) for x in (distances or [])[:n]]
-    if n < 2 or None in t or None in d:
+    raw_t = [_num(x) for x in (times or [])[:n]]
+    raw_d = [_num(x) for x in (distances or [])[:n]]
+    if n < 2 or None in raw_t or None in raw_d:
         return None
+    t = [x for x in raw_t if x is not None]
+    d = [x for x in raw_d if x is not None]
     out, j = [], 0
     for i in range(1, n):
         dt = t[i] - t[i - 1]
@@ -199,7 +201,9 @@ async def _build(db, user, today: date) -> dict | None:
             continue
         crit = await cpace.for_athlete(db, user.id, s.day)
         steps = speeds(stream.get("time"), stream.get("distance"))
-        found = balance(steps, crit.cs, crit.d_prime) if crit and steps else None
+        if crit is None or not steps:
+            continue
+        found = balance(steps, crit.cs, crit.d_prime)
         if found and found.lowest <= 100 * HARD_SHARE:
             return card(Run(s.day, s.id, s.km, found, crit.cs, crit.d_prime))
     return card(None)
