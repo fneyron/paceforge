@@ -195,7 +195,9 @@ const bundle=fs.readFileSync(process.env.NATIVE_PREVIEW_BUNDLE||'/tmp/paceforge-
   await soft.waitForFunction(()=>window.connectionNonce);
   // while the account is checked, a loader: never the app's own list, then the site's page over it (owner, 2026-12-20)
   assert.equal(await soft.getByRole('heading',{name:'Réglages',exact:true}).count(),0,'no native list before Réglages\' page');
-  assert.equal(await soft.getByLabel('Chargement des réglages',{exact:true}).count(),1,'a loader while the account is checked');
+  // the check is asked in the tap itself, before React draws the screen: wait for the loader, which stays until the reply
+  await soft.getByLabel('Chargement des réglages',{exact:true}).waitFor({timeout:5000});
+  assert.equal(await soft.getByRole('heading',{name:'Réglages',exact:true}).count(),0,'no native list beside the loader');
   await soft.evaluate(()=>reply({type:'connections',name:'Athlete',providers:{coros:'connected',garmin:'disconnected',strava:'disconnected'}}));
   // the account check ran inline, in the original WK frame (no navigation); then Réglages is the site's own page
   await soft.waitForFunction(()=>new URL(actual).pathname==='/settings');

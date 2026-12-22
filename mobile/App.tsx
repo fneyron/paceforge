@@ -100,6 +100,8 @@ function Companion() {
   const documentReady = useRef(false);
   const pageLoadFailed = useRef(false);
   const inlineSync = useRef(false);
+  // The app was put away during an account check asked inside the page: iOS stops the page's request and the timers.
+  const checkPaused = useRef(false);
   const refreshSources = useRef(false);
   const recoveringProcess = useRef(false);
   const cloudRefresh = useRef(false);
@@ -321,9 +323,24 @@ function Companion() {
     setError(message); if (!connectionCheck) setHealthIssue(message); setUserRefreshing(false); finish();
   }
   function start() { if (lock.current || cloudRefresh.current || !ready) return false; lock.current = true; setBusy(true); setError(''); return true; }
+  /** An account check asked inside the page shown, whose answer cannot come any more (the page was left, or the app put
+   * away): dropped without a notice, since nothing failed. The next reading screen or return asks again at once. */
+  function dropInlineCheck() {
+    const task = pending.current;
+    if (task?.kind !== 'check' || !task.pageUrl) return false;
+    lastAttempt.current = 0; checkPaused.current = false;
+    restoreSync(); setStatus(''); setUserRefreshing(false); finish();
+    return true;
+  }
   function guard() {
     if (watchdog.current) clearTimeout(watchdog.current);
-    watchdog.current = setTimeout(() => { if (pending.current) fail(new Error('La connexion au compte prend trop de temps. Vérifie le réseau ou connecte-toi, puis réessaie.')); }, 60000);
+    // Inside the page, the request gives up by itself after 25 s (src/bridge.ts) and the tabs wait for it.
+    const inlineCheck = pending.current?.kind === 'check' && !!pending.current.pageUrl;
+    watchdog.current = setTimeout(() => {
+      // Back in the app, an overdue timer can run before the app is said active again.
+      if ((checkPaused.current || AppState.currentState !== 'active') && dropInlineCheck()) return;
+      if (pending.current) fail(new Error('La connexion au compte prend trop de temps. Vérifie le réseau ou connecte-toi, puis réessaie.'));
+    }, inlineCheck ? 30000 : 60000);
   }
   // An explicit web logout: nothing of the account may finish, and
   // background sync stops until the account is confirmed again. The logout is a POST form
@@ -376,7 +393,7 @@ function Companion() {
       ...(inlineSync.current ? { pageUrl: webLocation.current } : {}) };
     // A pull or a manual sync reads the 7-day overlap; the history only when its reread is due.
     syncFull.current = fullDue(report);
-    lastAttempt.current = Date.now(); setStatus('Vérification du compte…');
+    lastAttempt.current = Date.now(); checkPaused.current = false; setStatus('Vérification du compte…');
     if (inlineSync.current) web.current?.injectJavaScript(inlineSessionScript(pending.current));
     else { setTab('devices'); setDetail('health'); setShowWeb(false); setUrl(target); }
     guard();
@@ -569,8 +586,15 @@ function Companion() {
         }
       } catch { /* The nonce-bound account bridge validates its own messages. */ }
     }
+    const asked = pending.current;
     const reply = takeReply(pending, event.nativeEvent.data, event.nativeEvent.url);
     if (!reply) return;
+    // The request cut while the app was away says « unavailable »: not a failure either.
+    if (reply.kind === 'unavailable' && checkPaused.current) {
+      pending.current = asked;
+      if (dropInlineCheck()) { onForeground(); return; }
+      pending.current = null;
+    }
     const epoch = accountEpoch.current;
     const current = () => { if (epoch !== accountEpoch.current) throw stoppedSync.current; };
     if (watchdog.current) clearTimeout(watchdog.current);
@@ -792,10 +816,14 @@ function Companion() {
       if (!stored.current) void loadStored();
       else void rereadReceipt();
       if (!reconciled.current) reconcile();
+      if (checkPaused.current) dropInlineCheck();
       onForeground();
       phoneSettingsReturn();
     };
-    const subscription = AppState.addEventListener('change', state => { if (state === 'active') active(); });
+    const subscription = AppState.addEventListener('change', state => {
+      if (state === 'active') active();
+      else if (state === 'background' && pending.current?.kind === 'check') checkPaused.current = true;
+    });
     // Already active before this listener existed (a tap during a HealthKit cold launch):
     // no change event will come, and the WebView would stay unmounted.
     if (AppState.currentState === 'active') active();
@@ -922,6 +950,7 @@ function Companion() {
         originWhitelist={['https://*', 'paceforge://*', calendarOrigin]} mixedContentMode="never" allowFileAccess={false} setSupportMultipleWindows
         onMessage={message} onError={() => pageFailed('Cet écran nécessite une connexion. Tes données déjà enregistrées restent conservées. Réessaie lorsque le réseau revient.')}
         onLoadStart={() => {
+          dropInlineCheck();  // the script that asked goes with its page
           frameLoading.current = true; cancelledReadingContext.current = null; softNavigation.current = null; setPageLoading(true); documentReady.current = false; pageLoadFailed.current = false; setLoadError('');
           if (nextNavigation.current) { clearTimeout(nextNavigation.current.timer); nextNavigation.current = null; setLeaving(false); }
           if (retryNavigation.current) { retryNavigation.current = null; setError(''); }
@@ -955,6 +984,8 @@ function Companion() {
           }
         }}
         onContentProcessDidTerminate={() => {
+          // iOS often ends the page of an app put away: the page comes back, and its check is asked again
+          dropInlineCheck();
           if (pending.current) fail(new Error('La vérification a été interrompue. Réessaie la synchronisation.'));
           else { recoveringProcess.current = true; web.current?.reload(); }
         }}
