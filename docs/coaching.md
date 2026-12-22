@@ -192,6 +192,13 @@ ensuite. Arrondi à 50 m ; rien sous 100 m (`CLIMB_MIN`). Affiché « Vise +600 
 +600 m de dénivelé. » dans la description du flux calendrier, et, une fois la sortie enregistrée, contre son propre
 dénivelé (« +470 m sur +600 m visés »). Une course sur route, ou un plan sans course : aucun.
 
+**Les descentes d’un trail** (`with_climb`, 22 décembre 2026, issu de l’inventaire scientifique). Les descentes
+abîment les cuisses (travail excentrique : perte de force qui dure 4 à 5 jours, courbatures à 24–48 h) ; la
+protection la plus efficace est d’avoir déjà couru en descente avant la course (Bontemps 2020, revue). Chaque séance
+qui porte un dénivelé à viser dit donc « descentes courues » ; dans les 5 jours avant la course
+(`DESCENT_EASE_DAYS`, la durée de la perte de force), elle dit « descentes en souplesse ». Affiché après le
+dénivelé : « vise +600 m, descentes courues ». Un plan écrit avant reste tel quel jusqu’à sa régénération.
+
 **Une course sans fichier** (22 novembre 2026). Le propriétaire, pour sa compagne : « prépare aussi le plan pour
 stella qui veut s’entrainer deux jours par semaines … pour le 10km brook marathon annecy comme moi ». Elle n’a pas
 le tracé : l’écran de départ propose « Ajouter une course » — **un nom, une date, une distance en km, et, si elle
@@ -2166,6 +2173,9 @@ descriptive, pas une autorisation de s’entraîner : la règle ne fait qu’enl
 - Ehrström S., Tartaruga M. P., Easthope C. S. et al. (2018). Short trail running race: beyond the classic model for
   endurance running performance. *Medicine & Science in Sports & Exercise*, 50(3), 580–588.
   [10.1249/MSS.0000000000001467](https://doi.org/10.1249/MSS.0000000000001467). 9 traileurs très entraînés.
+- Bontemps B., Vercruyssen F., Gruet M., Louis J. (2020). Downhill running: what are the effects and how can we
+  adapt? A narrative review. *Sports Medicine*, 50(12), 2083–2110.
+  [10.1007/s40279-020-01355-z](https://doi.org/10.1007/s40279-020-01355-z). Revue narrative.
 - Chtourou H., Souissi N. (2012). The effect of training at a specific time of day: a review. *Journal of Strength
   and Conditioning Research*, 26(7), 1984–2005.
   [10.1519/JSC.0b013e31825770a7](https://doi.org/10.1519/JSC.0b013e31825770a7). Revue.

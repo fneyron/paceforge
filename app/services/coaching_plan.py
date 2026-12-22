@@ -23,7 +23,10 @@ The plan is in TIME (minutes, to 5), week by week, Monday to Sunday on the athle
   row (Stanley 2013); no session under 30 min (Garber 2011); sessions on the available days only;
 - a trail race: the long run and the long-hill session carry a climb to aim at, the race's D+ per hour scaled to
   the session, growing across the plan and capped (H, `climb_target`; uphill running is its own ability: Balducci
-  2016; Ehrström 2018); a road race, or no race: none;
+  2016; Ehrström 2018); a road race, or no race: none. Those sessions also say how to run their descents
+  (`descent`): « courues » to prepare the thighs — prior downhill running is the best protection against the
+  eccentric damage of a race's descents (Bontemps 2020) —, « en souplesse » from DESCENT_EASE_DAYS before the
+  race, the 4 to 5 days the force lost after a downhill run takes to come back (Bontemps 2020);
 - the ressenti (`adaptation`): a lighter week, a repeated week or a restart, each kept with its reason (what the
   athlete reports follows the load better than what is measured: Saw 2016; the figures are ours, H);
 - the form, for an athlete who turned the option on (docs/coaching.md › « La forme »): on a morning Santé's index
@@ -136,6 +139,8 @@ CLIMB_START = 0.6  # (H) the climb aimed at starts at 60 % of the race's D+ per 
 CLIMB_RATE_CAP = 500  # (H) never more than 500 m of climb per hour of session
 CLIMB_MIN = 100  # (H) no climb target under 100 m
 CLIMB_STEP = 50  # metres: a climb target is rounded to it (choix pratique)
+DESCENT_EASE_DAYS = 5  # the force lost after downhill running: back in 4 to 5 days (Bontemps 2020)
+DESCENT_RUN, DESCENT_EASY = "courues", "souples"  # the structure's « descent »: run them, or take them easy
 CLIMB_KEYS = ("cotes_longues",)  # the quality sessions that carry one, with the long run
 FORM_FOOTING_SHARE = 0.6  # (H) the footing that replaces a hard session on a low morning: 60 % of its duration…
 FORM_FOOTING_CAP = 45  # (H) …and 45 min at most (never under MIN_SESSION): Kiviniemi 2007's easy session lasts 40 min
@@ -622,11 +627,14 @@ def climb_target(goal: Goal, minutes: int, share: float = 1.0) -> int | None:
 
 
 def with_climb(session: "Planned", goal: Goal, share: float) -> "Planned":
-    """The long run and the long-hill session with their climb target (in the structure: {"climb": metres})."""
+    """The long run and the long-hill session with their climb target (in the structure: {"climb": metres}) and how
+    to run its descents ({"descent": DESCENT_RUN or DESCENT_EASY})."""
     if session.kind == LONG or (session.structure or {}).get("key") in CLIMB_KEYS:
         target = climb_target(goal, session.minutes, share)
         if target:
-            session.structure = {**session.structure, "climb": target}
+            easy = goal.race_day is not None and 0 <= (goal.race_day - session.day).days <= DESCENT_EASE_DAYS
+            session.structure = {**session.structure, "climb": target,
+                                 "descent": DESCENT_EASY if easy else DESCENT_RUN}
     return session
 
 

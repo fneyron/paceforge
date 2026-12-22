@@ -10,6 +10,7 @@ from pathlib import Path
 import pytest
 
 from app.services import coaching_plan as cp
+from app.services import coaching_view as cv
 from app.services import race_prep as rp
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -456,6 +457,28 @@ def test_only_the_long_run_and_the_long_hills_carry_a_climb(rate):
     assert seen == {cp.LONG, "cotes_longues"}
     for inp in (_trail(rate, trail=False), _trail(None)):
         assert not [s for w in cp.build(inp, TODAY) for s in w.sessions if "climb" in s.structure]
+
+
+def test_a_trail_sessions_descents():
+    """A climbing session says to run its descents (prior downhill running protects the thighs: Bontemps 2020), and
+    to take them easy from DESCENT_EASE_DAYS before the race (the force lost comes back in 4 to 5 days)."""
+    inp = _trail(400, days=(0, 1, 2, 3, 4, 5, 6))
+    climbing = [s for w in cp.build(inp, TODAY) for s in w.sessions if s.structure.get("climb")]
+    assert climbing
+    for s in climbing:
+        close = (inp.goal.race_day - s.day).days <= cp.DESCENT_EASE_DAYS
+        assert s.structure["descent"] == (cp.DESCENT_EASY if close else cp.DESCENT_RUN), s.day
+    goal = inp.goal
+    near = cp.with_climb(cp.Planned(goal.race_day - timedelta(days=4), cp.LONG, 120, {}), goal, 1.0)
+    far = cp.with_climb(cp.Planned(goal.race_day - timedelta(days=6), cp.LONG, 120, {}), goal, 1.0)
+    assert (near.structure["descent"], far.structure["descent"]) == (cp.DESCENT_EASY, cp.DESCENT_RUN)
+    row = type("Row", (), {"structure": {"climb": 800, "descent": cp.DESCENT_RUN}})()
+    assert cv.climb_line(row).startswith("vise ") and cv.climb_line(row).endswith(", descentes courues")
+    row.structure = {"climb": 800, "descent": cp.DESCENT_EASY}
+    assert cv.climb_line(row).endswith(", descentes en souplesse")
+    row.structure = {"climb": 800}  # a plan written before: as it was
+    assert "descente" not in cv.climb_line(row)
+    assert not [s for w in cp.build(_trail(400, trail=False), TODAY) for s in w.sessions if "descent" in s.structure]
 
 
 # ── the ressenti's adaptation ───────────────────────────────────────────────
