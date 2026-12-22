@@ -1,4 +1,4 @@
-"""Coaching › « Progression par bloc » (owner, 2026-12-21: the science inventory's second track, « Oui vas y »; nothing
+"""Santé › « Progression par bloc » (owner, 2026-12-21: the science inventory's second track, « Oui vas y »; nothing
 asked of the athlete): after each block of the plan (four weeks, the last one lighter: coaching_plan.LIGHT_EVERY), did
 the athlete answer to it? Sources and choices: docs/progression-par-bloc.md.
 
@@ -273,17 +273,50 @@ def build_card(reader: Reader, inp: cp.Inputs, today: date, kept: dict | None) -
             "name": name, "running": running, "bpm": round(block.bpm) if block.bpm else None,
             "change": None if change is None else "=" if change == 0 else f"{'+' if change > 0 else '−'}{abs(change)}",
             "tone": {PROGRES: "up", HAUSSE: "down"}.get(v or "", "flat"),
-            "missing": None if block.ready else f"{len(block.values)}/{MIN_RUNS} footings"})
+            "runs": None if block.ready else len(block.values)})
         previous = block
     if reader.pace is None or not any(t["bpm"] for t in tiles):
         return None
-    return {"pace": pace_label(reader.pace), "tiles": tiles[-SHOWN:],
+    while not tiles[0]["bpm"] and not tiles[0]["running"]:  # nothing to compare with before the first block measured
+        tiles.pop(0)
+    return {"pace": pace_label(reader.pace), "need": MIN_RUNS, "tiles": tiles[-SHOWN:],
             "text": sentence(stored), "ids": [p.id for p in reader.found]}
 
 
-async def card(db, state, user) -> dict | None:
-    """The athlete's card for a running plan, from the same reading as `settle`."""
-    if state.inputs.sport != cp.RUN or state.plan.start_monday > state.clock.today:
+CACHE_MAX = 256
+_kept: dict[tuple, dict | None] = {}
+
+
+def forget() -> None:
+    _kept.clear()
+
+
+async def for_athlete(db, user, clock, version: str | None = None) -> dict | None:
+    """Santé's card for the athlete's running plan, from the same reading as `settle`; None without one. Read only:
+    the verdicts are the ones the plan kept. Kept per athlete, day, state of their data (`version`) and of the plan."""
+    from app.services import coaching
+
+    plan = await coaching.get_plan(db, user.id)
+    if plan is None or plan.start_monday > clock.today or coaching.plan_sport(plan) != cp.RUN:
         return None
-    reader = await _reader(db, user, state.clock.today, state.clock.zone)
-    return build_card(reader, state.inputs, state.clock.today, state.plan.block_responses)
+    inp = coaching.inputs(plan, await coaching.goal_light(db, plan))
+    key = (user.id, clock.today, version, repr(inp), repr(plan.block_responses))
+    if version is not None and key in _kept:
+        return _kept[key]
+    result = build_card(await _reader(db, user, clock.today, clock.zone), inp, clock.today, plan.block_responses)
+    if result is not None:
+        result["coros"] = await _from_coros(db, result.pop("ids"))
+    if version is not None:
+        if len(_kept) >= CACHE_MAX:
+            _kept.pop(next(iter(_kept)))
+        _kept[key] = result
+    return result
+
+
+async def _from_coros(db, ids: list[int]) -> bool:
+    from sqlalchemy import select
+
+    from app.models.activity import Activity
+
+    return (await db.scalar(select(Activity.id).where(
+        Activity.id.in_(ids), Activity.coros_activity_id.is_not(None)).limit(1))) is not None

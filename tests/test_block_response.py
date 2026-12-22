@@ -205,7 +205,10 @@ def test_the_card():
     assert [t["name"] for t in c["tiles"]] == ["Avant", "Bloc 1", "Bloc 2"]
     assert [t["bpm"] for t in c["tiles"]] == [140, 134, None]
     assert c["tiles"][1]["change"] == "−6" and c["tiles"][1]["tone"] == "up"
-    assert c["tiles"][2]["running"] and c["tiles"][2]["missing"] == "0/4 footings"
+    assert c["tiles"][2]["running"] and c["tiles"][2]["runs"] == 0 and c["need"] == br.MIN_RUNS
+    # « Avant » without enough runs has nothing to say: the card starts at the first block measured
+    late = br.Reader([p for p in reader.found if p.day >= inputs().start_monday])
+    assert [t["name"] for t in br.build_card(late, inputs(), AFTER, None)["tiles"]] == ["Bloc 1", "Bloc 2"]
     assert br.build_card(br.Reader([]), inputs(), AFTER, None) is None
 
 
@@ -235,6 +238,7 @@ async def test_the_page_shows_it_to_the_athlete_and_the_plan_adds(client, db_ses
                                        structure=cp.steady(150, 2), status="done", ressenti=2))
     await db_session.flush()
     page = await _as(client, user).get("/coaching")
-    assert page.status_code == 200 and 'id="progression-blocs"' in page.text
+    assert page.status_code == 200 and "progression-blocs" not in page.text  # it is Santé's (owner, 22 Dec 2026)
     assert plan.block_responses == {monday.isoformat(): {"verdict": br.STABLE, "dose": True}}
-    assert br.STABLE_SAID[None] in page.text
+    sante = (await _as(client, user).get("/sante")).text
+    assert 'id="progression-blocs"' in sante and br.STABLE_SAID[None] in sante

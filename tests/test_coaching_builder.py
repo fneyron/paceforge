@@ -90,15 +90,16 @@ async def test_the_athlete_builds_a_session_on_a_coming_day_and_the_plan_keeps_i
     await _plan(client, db_session, athlete)
     target = same_today + timedelta(days=3)
     page = (await client.get(f"/coaching?jour={target.isoformat()}")).text
-    assert 'action="/coaching/sessions/build"' in page and 'name="reps_4"' in page and "Ajouter une séance" in page
+    assert 'action="/coaching/sessions/build"' in page and 'name="reps_4"' in page and "Ajouter une </span>Séance" in page
+    assert 'id="coach-day-event"' in page  # and an event on that day (owner, 22 Dec 2026)
     # Coaching's « + » (owner, 21 Dec 2026): a session on the day open, an event on that day, the events' list;
     # « Une séance » from another page opens « Ajouter une séance » already unfolded
     assert 'id="coach-addmenu"' in page
     assert f'href="/coaching?jour={target.isoformat()}&amp;ajout=1#coach-add"' in page
     assert f'href="/coaching/evenements/nouveau?jour={target.isoformat()}"' in page
-    assert '<details class="pf-cal-fold" id="coach-add">' in page
+    assert '<details class="pf-cal-fold pf-cal-editfold" id="coach-add">' in page
     opened = (await client.get(f"/coaching?jour={target.isoformat()}&ajout=1")).text
-    assert '<details class="pf-cal-fold" id="coach-add" open>' in opened
+    assert '<details class="pf-cal-fold pf-cal-editfold" id="coach-add" open>' in opened
     r = await client.post("/coaching/sessions/build", data={**VMA, "day": target.isoformat()}, headers=HTMX)
     assert r.status_code == 200, r.text
     built = next(x for x in await _rows(db_session, athlete) if cp.is_custom(x.structure))
