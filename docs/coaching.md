@@ -1502,7 +1502,8 @@ d’état qu’il faut expliquer est un défaut. Aucune règle du plan n’a cha
      45 min » et « Distance prévue ≈ 8,3 km » (le temps aux allures visées, quand chaque bloc en a une). La séance fixe
      dit que son contenu est celui de l’athlète, à sa durée habituelle. Le créneau de l’agenda et « Autre créneau ».
    - **« Fait »** : la sortie réelle — distance, temps, allure moyenne, cardio moyen (l’athlète seul), dénivelé (et le
-     dénivelé visé) —, le graphique de ses tours (celui de la page de l’activité), le lien de l’activité ; puis la
+     dénivelé visé) —, le graphique de ses tours (celui de la page de l’activité ; aucun quand la montre les a coupés
+     toute seule à chaque kilomètre, `activity_laps.auto_laps` : personne n’a appuyé sur « lap »), le lien de l’activité ; puis la
      comparaison en **une phrase** (« 19 min de moins que prévu. », « Durée prévue tenue. ») et ce que le plan a
      changé tout seul à cause d’elle (« Le plan l’a comptée comme une séance dure. », « Mercredi devient une récup. »,
      « Ton fartlek passe à vendredi. »). Le titre dit « Fait · 1h03 (prévu 1h35) » : « Fait autrement » n’existe plus.

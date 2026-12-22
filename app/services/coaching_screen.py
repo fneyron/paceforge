@@ -774,7 +774,10 @@ def _done_block(run, ctx: Ctx, row=None) -> dict:
     laps = ctx.laps.get(run.id)
     if not ctx.sees and isinstance(laps, list):
         laps = [{k: v for k, v in lap.items() if k != "average_heartrate"} for lap in laps if isinstance(lap, dict)]
-    chart = activity_laps.lap_chart(laps, "bike" if ride else "run") if isinstance(laps, list) and len(laps) >= 2 else None
+    # the watch's own kilometre laps are not the run's: no chart (activity_laps.auto_laps)
+    shown = (isinstance(laps, list) and len(laps) >= 2
+             and not activity_laps.auto_laps(laps, len(getattr(run, "pieces", ()) or (run.id,))))
+    chart = activity_laps.lap_chart(laps, "bike" if ride else "run") if shown else None
     if chart is not None:
         chart["data"] = chart["data"].replace('"rows":"#laps-rows"', '"rows":null')
     return {"id": run.id, "name": run.name or "Sortie", "facts": facts, "chart": chart,

@@ -23,7 +23,7 @@ from app.models.user import User
 from app.schemas.activity import ActivityDetail
 from app.services.activity_dedupe import sport_group
 from app.services import coros_data, garmin_data
-from app.services.activity_laps import lap_chart
+from app.services.activity_laps import auto_laps, lap_chart
 from app.services.viz import fr_int, fr_num
 
 logger = logging.getLogger(__name__)
@@ -85,10 +85,10 @@ async def activity_detail(
         candidates.sort(key=lambda r: abs(r.total_distance_km - dist_km))
         compare_routes = candidates[:_COMPARE_MAX]
 
-    # « Intervalles » (the table and its chart): more than two laps, unless they are the watch's auto-laps, one per
-    # kilometre (then « Par kilomètre » says it)
+    # « Intervalles » (the table and its chart): more than two laps, unless the watch cut them by itself at each
+    # kilometre (activity_laps.auto_laps; then « Par kilomètre » says it)
     laps = detail.laps or []
-    show_laps = len(laps) > 2 and len(laps) != round(detail.distance / 1000)
+    show_laps = len(laps) > 2 and not auto_laps(laps)
 
     return templates.TemplateResponse(
         request, "activity_detail.html",
