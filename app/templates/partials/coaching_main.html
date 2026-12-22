@@ -185,7 +185,7 @@
     <section class="pf-cal-plan" aria-labelledby="coach-road-h">
         <h2 class="pf-coach-goal" id="coach-road-h"><b class="pf-coach-lead">{{ head.lead }}</b>{% if head.race %} · <span class="pf-coach-race">{{ head.race }}</span>{% endif %}{% if head.time %} · {% if head.time.href %}<a class="pf-coach-goal-time" href="{{ head.time.href }}"><span class="sr-only">{{ head.time.word }} </span>{{ head.time.label }}</a>{% else %}<span class="pf-coach-goal-time"><span class="sr-only">{{ head.time.word }} </span>{{ head.time.label }}</span>{% endif %}{% endif %}</h2>
         {% if p.strip %}{% set s = p.strip %}
-        <nav class="pf-cal-strip" id="coach-road" aria-label="{{ s.aria }}">
+        <nav class="pf-cal-strip" id="coach-road" hx-sync="#coach-main:replace" aria-label="{{ s.aria }}">
             {% for b in s.bars %}<a class="pf-cal-bar is-{{ b.cls }}{{ ' is-current' if b.current }}{{ ' is-selected' if b.selected }}{{ ' is-ran' if b.done is not none }}{{ ' is-short' if b.short }}" style="--h: {{ b.h }}{% if b.done is not none %}; --d: {{ b.done }}{% endif %}" href="{{ base }}?w={{ b.monday }}{{ vq }}" hx-get="{{ base }}/calendar?w={{ b.monday }}{{ vq }}" {{ swap|safe }} id="coach-bar-{{ b.monday }}" aria-label="{{ b.aria }}"{% if b.current %} aria-current="date"{% elif b.selected %} aria-current="true"{% endif %}><i></i>{% if b.done is not none %}<b></b>{% endif %}<span class="pf-cal-tip{{ ' is-start' if loop.index0 * 3 < loop.length else (' is-end' if loop.revindex0 * 3 < loop.length else '') }}" aria-hidden="true">{{ b.tip }}</span></a>{% endfor %}
         </nav>
         {#- the week open in the calendar is outlined (owner, 17 Dec 2026: a tap on a bar showed nothing); the current
@@ -204,7 +204,7 @@
         {#- « Semaine | Mois »: links (without JavaScript the address chooses), remembered on the device by the script;
             on the same row, ‹ › of the view shown (each view's own: the stylesheet shows the one of the view shown) -#}
         {% set wk, mo = p.week, p.month %}
-        <div class="pf-cal-bar-top">
+        <div class="pf-cal-bar-top" hx-sync="#coach-main:replace">
             <div class="pf-cal-switch" role="group" aria-label="Affichage">
                 <a id="coach-vue-semaine" data-vue-link="semaine" href="{{ base }}?jour={{ p.selected }}&vue=semaine" {% if p.vue == "semaine" %}aria-current="true"{% endif %}>Semaine</a>
                 <a id="coach-vue-mois" data-vue-link="mois" href="{{ base }}?jour={{ p.selected }}&vue=mois" {% if p.vue == "mois" %}aria-current="true"{% endif %}>Mois</a>

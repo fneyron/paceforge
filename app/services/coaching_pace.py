@@ -16,8 +16,12 @@ Where PaceForge departs from it (each marked (H) on its constant):
 - efforts faster than the world record of their distance, a stream with a gap or a jump inside the effort, a fit
   whose D′ is not positive or beyond D_PRIME_MAX, a CS outside CS_RANGE: nothing (never a default pace).
 """
+import json
+import logging
 from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta, timezone
+
+logger = logging.getLogger(__name__)
 
 # ── Smyth & Muniz-Pumares 2020 ───────────────────────────────────────────────
 WINDOW_DAYS = 16 * 7  # the 16 weeks before (Smyth & Muniz-Pumares 2020)
@@ -160,10 +164,11 @@ def stream_efforts(times, distances, altitudes=None, targets=TARGETS) -> list[Ef
                 continue
             covered = d[j] - d[i]
             seconds = (t[j] - t[i]) * target / covered  # the window's pace over the target distance
+            if best is not None and seconds >= best:  # first: few windows are faster, a year of samples is long
+                continue
             if alt and downhill(alt[i], alt[j], covered):
                 continue
-            if best is None or seconds < best:
-                best = seconds
+            best = seconds
         if best is not None:
             effort = Effort(float(target), best)
             if plausible(effort):
@@ -255,11 +260,70 @@ def race_pace(km: float | None, minutes: float | None) -> float | None:
 STREAM_BATCH = 12  # choix pratique: the streams are read a few runs at a time (each is a large JSON)
 CACHE_MAX = 512  # choix pratique: the estimates kept in this process, one per athlete and state of their runs
 _seen: dict[tuple, "Critical | None"] = {}
+RUNS_MAX = 20_000  # choix pratique: the runs whose efforts are kept in this process (a few numbers each)
+_efforts: dict[tuple, list[Effort]] = {}  # (run, its last change, how it was read) → its efforts
 
 
 def forget() -> None:
     """Empties the estimates kept in this process (the tests)."""
     _seen.clear()
+    _efforts.clear()
+
+
+def _keep(key: tuple, efforts: list[Effort]) -> None:
+    while len(_efforts) >= RUNS_MAX:
+        _efforts.pop(next(iter(_efforts)))
+    _efforts[key] = efforts
+
+
+SHARED = True  # the efforts shared by the web workers through Redis (the tests: off, their ids repeat)
+SHARED_DAYS = 7  # choix pratique: a run's efforts kept a week there (a few distances and times, no athlete's id)
+VERSION = 1  # to raise when stream_efforts or strava_efforts reads a run otherwise
+
+
+def _name(key: tuple) -> str:
+    run_id, changed, how = key
+    return f"pf:efforts:{VERSION}:{how}:{run_id}:{changed.timestamp() if changed is not None else 0}"
+
+
+def _redis():
+    import redis.asyncio as aioredis
+
+    from app.config import settings
+
+    # a client per call: the worker's tasks each run on their own event loop
+    return aioredis.Redis.from_url(settings.REDIS_URL, socket_timeout=0.5, socket_connect_timeout=0.5)
+
+
+async def _recall(keys: list[tuple]) -> dict[int, list[Effort]]:
+    """{run: its efforts} of the runs already read: by this process, else by another one (Redis: four web workers,
+    and a deploy, each started from nothing). Redis silent: those of this process alone."""
+    missing = [k for k in keys if k not in _efforts]
+    if missing and SHARED:
+        try:
+            async with _redis() as r:
+                found = await r.mget([_name(k) for k in missing])
+            for key, text in zip(missing, found):
+                if text is not None:
+                    _keep(key, [Effort(float(m), float(s)) for m, s in json.loads(text)])
+        except Exception:
+            logger.warning("Critical speed: the shared efforts could not be read")
+    return {k[0]: _efforts[k] for k in keys if k in _efforts}
+
+
+async def _share(found: dict[tuple, list[Effort]]) -> None:
+    """The efforts just read, kept here and for the other processes."""
+    for key, efforts in found.items():
+        _keep(key, efforts)
+    if not found or not SHARED:
+        return
+    try:
+        async with _redis() as r, r.pipeline(transaction=False) as pipe:
+            for key, efforts in found.items():
+                pipe.set(_name(key), json.dumps([[e.distance, e.seconds] for e in efforts]), ex=SHARED_DAYS * 86400)
+            await pipe.execute()
+    except Exception:
+        logger.warning("Critical speed: the efforts could not be shared")
 
 
 def _winners(efforts: dict[int, list[Effort]]) -> set[int]:
@@ -278,7 +342,12 @@ async def for_athlete(db, user_id: int, today: date, *, streams: bool = True) ->
     stored streams (a run without best efforts, a best effort's descent); the public calendar feed does not.
     A stream is a large JSON: only those the estimate needs are read — the runs without best efforts, and the runs
     that hold a fastest effort (to leave out one run downhill, then the next fastest is checked in turn) — and the
-    result is kept in this process for as long as the athlete's runs of the window do not change."""
+    result is kept in this process for as long as the athlete's runs of the window do not change. The efforts read
+    from a stream are kept run by run too, in this process and in Redis, until that run changes: one more run reads one stream, not the 16 weeks
+    again (a COROS or Garmin run has no best efforts: every one of its streams is read; owner, 22 Dec 2026: a week
+    chosen in Coaching took seconds). The computing leaves the event loop (a thread)."""
+    import asyncio
+
     from sqlalchemy import select
 
     from app.models.activity import Activity
@@ -310,8 +379,17 @@ async def for_athlete(db, user_id: int, today: date, *, streams: bool = True) ->
         with_stream = {r.id for r in rows if r.stream}
         # a run without best efforts: its fastest rolling efforts
         bare = [r.id for r in rows if not efforts[r.id] and r.id in with_stream]
-        for run_id, stream in (await read(bare)).items():
-            efforts[run_id] = stream_efforts(stream.get("time"), stream.get("distance"), stream.get("altitude"))
+        stamp = {r.id: r.updated_at for r in rows}
+        known = await _recall([(i, stamp[i], "bare") for i in bare])
+        efforts.update(known)
+        todo = [i for i in bare if i not in known]
+        for at in range(0, len(todo), STREAM_BATCH):  # a batch computed, then let go: never 16 weeks in memory
+            streams_of = await read(todo[at:at + STREAM_BATCH])
+            found = await asyncio.to_thread(lambda batch: {
+                i: stream_efforts(s.get("time"), s.get("distance"), s.get("altitude"))
+                for i, s in batch.items()}, streams_of)
+            efforts.update(found)
+            await _share({(i, stamp[i], "bare"): e for i, e in found.items()})
         # Strava's best efforts: the altitude of the runs that hold a fastest one says whether it was run downhill
         raw = {r.id: r.best_efforts for r in rows}
         checked = set(bare)
@@ -320,8 +398,12 @@ async def for_athlete(db, user_id: int, today: date, *, streams: bool = True) ->
             if not todo:
                 break
             checked.update(todo)
-            for run_id, stream in (await read(todo)).items():
-                efforts[run_id] = strava_efforts(raw[run_id], stream)
+            seen = await _recall([(i, stamp[i], "best") for i in todo])
+            efforts.update(seen)
+            fresh = {i: strava_efforts(raw[i], stream)
+                     for i, stream in (await read([i for i in todo if i not in seen])).items()}
+            efforts.update(fresh)
+            await _share({(i, stamp[i], "best"): e for i, e in fresh.items()})
     result = estimate([Run(r.sport_type, tuple(efforts[r.id])) for r in rows])
     if len(_seen) >= CACHE_MAX:
         _seen.pop(next(iter(_seen)))

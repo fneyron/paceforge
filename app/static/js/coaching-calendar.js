@@ -85,6 +85,20 @@
   document.addEventListener('htmx:beforeRequest', function (event) {
     opened = !!(event.target.closest && event.target.closest('a.pf-cal-day'));
     if (!opened) wanted = null;
+    // another week or month asked: said at once, before the answer (owner, 22 Dec 2026: « un temps fou à charger »):
+    // its bar taken, the calendar of before pale until the new one replaces it
+    var go = event.target.closest && event.target.closest('.pf-cal-bar, .pf-cal-bar-top a[hx-get], .pf-cal-weeklink');
+    var p = go && page();
+    if (!p) return;
+    if (go.classList.contains('pf-cal-bar')) {
+      p.querySelectorAll('.pf-cal-bar.is-selected').forEach(function (bar) { bar.classList.remove('is-selected'); });
+      go.classList.add('is-selected');
+    }
+    p.classList.add('is-loading');
+  });
+  // no answer (the network, an error): the calendar shown stays, no longer pale
+  ['htmx:responseError', 'htmx:sendError', 'htmx:timeout'].forEach(function (name) {
+    document.addEventListener(name, function () { var p = page(); if (p) p.classList.remove('is-loading'); });
   });
   // ── a session on a phone: the short card opens its whole detail over the page ──
   var PHONE = matchMedia('(max-width: 899px)'), sheet = null;
