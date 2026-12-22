@@ -908,7 +908,7 @@ a.pf-ring:active { background: rgb(var(--pf-soft)); }
 .pf-srow-brand { display: flex; align-items: center; gap: 14px; }
 .pf-srow-brand p { font-size: 0.8125rem; line-height: 1.4; color: rgb(var(--pf-gray-600)); }
 .pf-srow .pf-set-num { width: 4.75rem; padding: 0 .625rem; text-align: right; }   /* « 186 » whole, the text at 200 % too */
-.pf-srow .pf-set-select { width: auto; max-width: 100%; min-width: 0; padding: 0 20px 0 8px; background-position: right 4px center; }   /* « Automatique » whole, on the label's line at 320 px */
+.pf-srow .pf-set-select { width: auto; max-width: 100%; min-width: 0; padding: 0 32px 0 12px; }   /* « Automatique » whole, on the label's line at 320 px */
 .pf-srow .pf-set-date { width: auto; min-width: 8.5rem; max-width: 100%; padding: 0 .625rem; }   /* its width while empty too: iOS draws nothing in it */
 #birth-date .pf-srow-label { flex-basis: 4.75rem; }   /* « naissance » whole at 320 px */
 .pf-set-confirm { width: 11rem; }
@@ -1547,7 +1547,8 @@ body:has(.pf-sante4) { background: rgb(var(--pf-bg)); }
 .pf-lactate-form { display: grid; gap: 20px; }
 .pf-lactate-fields, .pf-lactate-stage { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 16px; }
 .pf-lactate label { display: grid; gap: 6px; font-size: 0.8125rem; min-width: 0; }
-.pf-lactate .pf-input { width: 100%; min-width: 0; min-height: 44px; font-size: 1rem; padding: 10px 14px; border: 1px solid rgb(var(--pf-gray-400)); border-radius: 14px; background: rgb(var(--pf-surface)); color: rgb(var(--pf-ink)); }
+.pf-lactate .pf-input { width: 100%; min-width: 0; min-height: 44px; font-size: 1rem; padding: 10px 14px; border: 1px solid rgb(var(--pf-gray-400)); border-radius: 14px; background-color: rgb(var(--pf-surface)); color: rgb(var(--pf-ink)); }
+.pf-lactate select.pf-input { padding: 10px 26px 10px 10px; background-position: right 7px center; }
 .pf-lactate .pf-input:focus, .pf-lactate .pf-input:focus-visible { border-radius: 14px; }
 /* a group of fields in a card: a section under a hairline, never a card in the card (owner, 21 Dec 2026) */
 .pf-lactate-stage { margin: 0; padding: 14px 0 0; border: 0; border-top: 1px solid rgb(var(--pf-line)); }
@@ -1945,6 +1946,7 @@ a.pf-coach-step:hover { background: rgb(var(--pf-line)); }
 .pf-f.is-wide { grid-column: 1 / -1; }
 .pf-f > label { font-size: 0.8125rem; font-weight: 600; color: rgb(var(--pf-gray-700)); }
 .pf-f .pf-coach-select { padding: 0 10px; text-overflow: ellipsis; }
+.pf-f select.pf-coach-select { padding-right: 26px; background-position: right 7px center; }
 .pf-edit { container-type: inline-size; }
 @container (max-width: 279.98px) { /* the computer's narrow day column: one field a row, a block's three in two */
     .pf-fgrid { grid-template-columns: minmax(0, 1fr); }
@@ -3036,6 +3038,44 @@ html[data-pf-pointer] .pf-cal-weeklink:focus-visible { outline: none; }
     .pf-native-compact #coach-tests-btn { width: 44px; padding: 0; justify-content: center; }
     .pf-native-compact #coach-tests-btn span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 }
+
+/* ── drop-down lists (owner, 22 Dec 2026: « les listes déroulantes ne s'affichent pas très bien ») ──────────────
+   One look for every select: the app's own chevron, set in from the edge (the browser's was glued to it), in the
+   two themes' gray-400 (an image cannot read a variable). With a mouse, where the browser can style it (Chrome,
+   Edge), the open list too: a card under the field, a tick on the choice made. Elsewhere, and on a phone, the
+   system's own list, which its users know. */
+select:not([multiple], [size]) {
+    -webkit-appearance: none; appearance: none; cursor: pointer; padding-right: 36px; text-overflow: ellipsis;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23727279' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 11px center; background-size: 16px 16px;
+}
+.dark select:not([multiple], [size]) { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2396969e' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E"); }
+/* a focused field keeps its corners (the common focus ring rounds them at 6 px) */
+select:is(.pf-input, .pf-coach-select):focus-visible { border-radius: 14px; }
+@media (forced-colors: active) { select:not([multiple], [size]) { -webkit-appearance: auto; appearance: auto; background-image: none; } }
+@supports (appearance:base-select) { /* no space: the browser keeps the condition as written (css-minified.cjs) */
+    @media (hover: hover) and (pointer: fine) and (forced-colors: none) {
+        select:not([multiple], [size]), select:not([multiple], [size])::picker(select) { appearance: base-select; }
+        select:not([multiple], [size]) { align-items: center; white-space: nowrap; overflow: hidden; }
+        select::picker-icon { display: none; }
+        select::picker(select) {
+            position-try-order: normal; /* under the field whenever it fits there */
+            box-sizing: border-box; margin: 6px 0; padding: 6px; max-height: min(20rem, 60vh); overflow-y: auto;
+            border: 1px solid rgb(var(--pf-line)); border-radius: 16px; background: rgb(var(--pf-surface)); color: rgb(var(--pf-ink));
+            box-shadow: 0 12px 32px rgb(0 0 0 / .14), 0 2px 6px rgb(0 0 0 / .06);
+        }
+        .pf-srow select::picker(select) { position-area: block-end span-inline-start; position-try-fallbacks: block-start span-inline-start; } /* Réglages: fields end the row */
+        .dark select::picker(select) { box-shadow: 0 12px 32px rgb(0 0 0 / .5); }
+        select option { display: flex; align-items: center; gap: 12px; min-height: 40px; padding: 6px 12px; border-radius: 10px; font-size: 0.9375rem; font-weight: 500; white-space: nowrap; cursor: pointer; }
+        select option:is(:hover, :focus-visible) { background: rgb(var(--pf-soft)); }
+        select option:focus-visible { outline: 2px solid rgb(var(--pf-accent)); outline-offset: -2px; border-radius: 10px; }
+        select option:checked { color: rgb(var(--pf-accent)); font-weight: 650; }
+        select option::checkmark {
+            content: ""; content: "" / ""; order: 1; flex: none; width: 16px; height: 16px; margin-left: auto; background: currentColor;
+            -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E") center / 16px 16px no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E") center / 16px 16px no-repeat;
+        }
+    }
+}
+/* ── end of the drop-down lists ── */
 
 /* ── Coaching › the plan adjusted by an AI: partials/coaching_adjustments.html (services/plan_ai) ─────────────
    One self-contained block: a card listing each adjustment — when (one line), before → after, why, the undo.
