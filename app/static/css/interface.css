@@ -2233,23 +2233,29 @@ html.pf-coach-locked, html.pf-coach-locked body { overflow: hidden; }
    kind's colour, missed is dashed and says « pas faite »; an unavailable day is hatched and says « Indispo ». Every
    state is said in words; colour only repeats it. 44 px targets. */
 .pf-cal-plan { min-width: 0; }
-.pf-cal-strip { display: flex; align-items: flex-end; height: 62px; margin-top: 8px; padding: 4px 0; touch-action: pan-y pinch-zoom; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.pf-cal-strip { display: flex; align-items: flex-end; height: 65px; margin-top: 8px; padding: 4px 0 7px; touch-action: pan-y pinch-zoom; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 .pf-cal-nowline { margin: 3px 0 0; line-height: 1.2; }
 .pf-cal-nowline span { display: inline-block; width: 6rem; margin-left: clamp(0px, calc(var(--pos) * 1% - 3rem), calc(100% - 6rem)); text-align: center; font-size: 0.6875rem; font-weight: 700; color: rgb(var(--pf-ink)); white-space: nowrap; }
 .pf-cal-bar { --p: var(--pf-gray-300); position: relative; flex: 1; min-width: 0; height: 100%; display: flex; align-items: flex-end; padding: 0 1.5px; border-radius: 3px; -webkit-tap-highlight-color: transparent; }  /* the space between two bars is theirs too: no dead gap */
-.pf-cal-bar i { display: block; width: 100%; height: calc(var(--h) * 1%); min-height: 3px; border-radius: 3px 3px 1px 1px; background: rgb(var(--p)); }
+.pf-cal-bar i { position: relative; display: block; width: 100%; height: calc(var(--h) * 1%); min-height: 3px; border-radius: 3px 3px 1px 1px; background: rgb(var(--p)); }
 .pf-cal-bar.is-base { --p: var(--pf-coach-easy); }
 .pf-cal-bar.is-specifique { --p: var(--pf-coach-hard); }
 .pf-cal-bar.is-affutage { --p: var(--pf-coach-long); }
 .pf-cal-bar.is-race { --p: var(--pf-coach-race); }
-/* the week open in the calendar outlined (a tap on a bar says which week it opened, owner 17 Dec 2026); the
-   current week, when another is open, keeps a thin grey ring and its « cette semaine » under the strip */
+/* the week open in the calendar: its column tinted and underlined (a tap on a bar says which week it opened, owner
+   17 Dec 2026); the current week, when another is open, keeps a grey underline over its « cette semaine », grey too.
+   Nothing leaves the bar's own column (owner, 22 Dec 2026, iPhone: on a plan of 28 weeks the outlines of two
+   neighbouring weeks ran over each other) */
+.pf-cal-bar.is-selected::before, .pf-cal-bar.is-touched::before { content: ""; position: absolute; inset: -4px 0 -4px; border-radius: 4px 4px 0 0; background: rgb(var(--pf-ink) / .14); }
+.pf-cal-bar:is(.is-current, .is-selected, .is-touched)::after { content: ""; position: absolute; left: 1px; right: 1px; bottom: -7px; height: 3px; border-radius: 2px; background: rgb(var(--pf-gray-400)); }
+.pf-cal-bar.is-selected::after { background: rgb(var(--pf-ink)); }
+.pf-cal-bar.is-touched::before { background: rgb(var(--pf-accent) / .2); }
+.pf-cal-bar.is-touched::after { background: rgb(var(--pf-accent)); }
+.pf-cal-strip:has(.is-selected:not(.is-current)) + .pf-cal-nowline span { font-weight: 600; color: rgb(var(--pf-gray-600)); }
 /* planned against done (owner, 20 Dec 2026): a week behind (and this one) shows its planned bar pale, the time run
    solid inside it from the bottom, on the same scale (a week run over its plan rises above the pale bar) */
 .pf-cal-bar.is-ran i { background: color-mix(in srgb, rgb(var(--p)) 30%, rgb(var(--pf-surface))); }
 .pf-cal-bar b { position: absolute; left: 1.5px; right: 1.5px; bottom: 0; height: calc(var(--d) * 1%); border-radius: 3px 3px 1px 1px; background: rgb(var(--p)); pointer-events: none; }
-.pf-cal-bar.is-current i { box-shadow: 0 0 0 2px rgb(var(--pf-bg)), 0 0 0 3px rgb(var(--pf-gray-400)); }
-.pf-cal-bar.is-selected i { box-shadow: 0 0 0 2px rgb(var(--pf-bg)), 0 0 0 4px rgb(var(--pf-ink)); }
 /* the keyboard's ring hugs the bar (owner, 19 Dec 2026: a frame as tall as the strip stood over the bar after a click —
    the link's own ring, drawn again when the swap put the focus back): none after a tap or a click */
 .pf-cal-bar:focus-visible { outline: none; }
@@ -2265,7 +2271,6 @@ html[data-pf-pointer] .pf-cal-bar:focus-visible i { outline: none; }
    inside the screen by coaching-calendar.js (--pf-tip-shift) when its alignment is not enough */
 @media (hover: hover) { .pf-cal-bar:hover .pf-cal-tip { display: block; } }
 .pf-cal-bar.is-touched .pf-cal-tip { display: block; }
-.pf-cal-bar.is-touched i { box-shadow: 0 0 0 2px rgb(var(--pf-bg)), 0 0 0 4px rgb(var(--pf-accent)); }
 html:not([data-pf-pointer]) .pf-cal-bar:focus-visible .pf-cal-tip { display: block; }
 @media (prefers-reduced-motion: no-preference) {
 }
@@ -2280,7 +2285,7 @@ html:not([data-pf-pointer]) .pf-cal-bar:focus-visible .pf-cal-tip { display: blo
 /* a phone: the strip lower and no legend, the calendar higher (owner, 19 Dec 2026, « Garder et compacter le haut »);
    a bar's bubble names its phase */
 @media (max-width: 639.98px) {
-    .pf-cal-strip { height: 46px; }
+    .pf-cal-strip { height: 49px; }
     .pf-cal-legend { display: none; }
 }
 
@@ -2296,6 +2301,14 @@ html:not([data-pf-pointer]) .pf-cal-bar:focus-visible .pf-cal-tip { display: blo
 .pf-cal-switch a:focus-visible { outline: 2px solid rgb(var(--pf-accent)); outline-offset: 2px; }
 .pf-cal-title { margin: 0; font-family: var(--pf-font-display); font-size: 1.125rem; font-weight: 650; letter-spacing: -.01em; color: rgb(var(--pf-ink)); }
 .pf-cal-nav { display: flex; align-items: center; gap: 6px; }
+/* a phone: « Aujourd’hui » stands at the end of the title's line, whose height never changes — beside ‹ › it wrapped
+   the row and pushed the calendar down as soon as another week was opened (owner, 22 Dec 2026) */
+@media (max-width: 639.98px) {
+    .pf-cal-page:not(.is-moving) .pf-cal-bar-top { position: relative; }
+    .pf-cal-page:not(.is-moving) .pf-cal-title { display: flex; align-items: center; min-height: 36px; padding-right: 7.5rem; }
+    .pf-cal-page:not(.is-moving) .pf-coach-todaybtn { position: absolute; top: calc(100% + 6px); right: 0; height: 36px; padding: 0 14px; border-radius: 18px; }
+    .pf-cal-page:not(.is-moving) .pf-coach-todaybtn::after { content: ""; position: absolute; inset: -4px 0; }  /* 44 px to the finger */
+}
 
 /* which view: the month on a wide screen (owner, 18 Dec 2026: « Met la vue mois par défaut »), the week on a phone
    (owner, 21 Dec 2026: « Pour le coaching prévu réalisé peut être la vue semaine est mieux sur téléphone ? »: each
