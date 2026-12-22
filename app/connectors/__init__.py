@@ -1,5 +1,6 @@
 """Official connectors: the COROS Partner API, the Garmin Connect Developer Program, the Wahoo Cloud API, Polar
-AccessLink v3, the Oura API v2, the WHOOP API v2 and the Withings Public API (docs/official-connectors.md).
+AccessLink v3, the Oura API v2, the WHOOP API v2, the Withings Public API, and MyWhoosh through Intervals.icu
+(docs/official-connectors.md).
 
 Off until the provider's credentials arrive. A connector is ACTIVE only when its *_ENABLED flag is on and its client
 id and secret are set (config.Settings.coros_partner_ready, garmin_connect_ready, wahoo_cloud_ready,
@@ -13,6 +14,7 @@ sees and can start them (a first try on the owner's own account); links already 
   it maps into PaceForge. Wahoo and Polar bring activities only (no health data: no consent to health data asked for them);
   Oura and WHOOP bring nights only (health data: the consent first, their data erased when the link goes); Withings
   brings nights and weigh-ins (health data: the consent first; its data stays when the link goes, as Garmin's).
+- mywhoosh: brings nothing, sends the plan's coming rides (a target of services/watch_targets).
 - fit: the laps and session of a FIT file (a COROS, Wahoo or Polar workout's detail).
 This module stays light (no database, no HTTP): config, the schedule and the templates read it.
 """
@@ -20,11 +22,11 @@ from celery.schedules import crontab
 
 from app.config import settings
 
-PROVIDERS = ("coros", "garmin", "wahoo", "polar", "oura", "whoop", "withings")
+PROVIDERS = ("coros", "garmin", "wahoo", "polar", "oura", "whoop", "withings", "mywhoosh")
 # the connection's name on screen: Garmin's is its app's full name (its brand guidelines, « Authenticating
 # applications »: « Garmin Connect », never abbreviated); the data stays « Garmin »'s (garmin_connect.SOURCE)
 NAMES = {"coros": "COROS", "garmin": "Garmin Connect", "wahoo": "Wahoo", "polar": "Polar", "oura": "Oura",
-         "whoop": "WHOOP", "withings": "Withings"}
+         "whoop": "WHOOP", "withings": "Withings", "mywhoosh": "MyWhoosh"}
 # the ones that bring health data (nights, HRV, daily data): the consent to health data before connecting, and
 # withdrawing it lets them go; Wahoo and Polar bring activities only, as Strava; Oura and WHOOP bring nights only;
 # Withings nights and weigh-ins
@@ -49,6 +51,8 @@ def ready(provider: str) -> bool:
         return settings.whoop_ready
     if provider == "withings":
         return settings.withings_ready
+    if provider == "mywhoosh":
+        return settings.intervals_ready
     return False
 
 

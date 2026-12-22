@@ -3,7 +3,9 @@ maintenant »): the plan's coming sessions as structured workouts on the athlete
 day, kept in step with the plan (docs/official-connectors.md › « Contrat Garmin », docs/coaching.md).
 
 The watch targets: Garmin's Training API first (app/connectors/garmin_training); another platform is one more entry
-in TARGETS, a module with the same names (PROVIDER, granted, workout, digest, Api and its errors).
+in TARGETS, a module with the same names (PROVIDER, granted, workout, digest, Api and its errors), and, when it takes
+less than Garmin, `sends` (which sessions) and WINDOW_DAYS: MyWhoosh through Intervals.icu (app/connectors/mywhoosh),
+the rides of the next 7 days.
 
 Who: an athlete whose official link is active, grants the platform's permission (Garmin: WORKOUT_IMPORT) and who
 turned the switch on in Réglages (official_connections.workouts_on_at; off by default, kept by a re-authorisation,
@@ -33,12 +35,12 @@ from sqlalchemy import delete, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
-from app.connectors import base, garmin_training, ready
+from app.connectors import base, garmin_training, mywhoosh, ready
 from app.models.official_connection import OfficialConnection, WatchWorkout
 
 logger = logging.getLogger(__name__)
 
-TARGETS = {"garmin": garmin_training}
+TARGETS = {"garmin": garmin_training, "mywhoosh": mywhoosh}
 WINDOW_DAYS = 14  # choix pratique: two weeks ahead, what a watch's calendar shows usefully; extended each day
 DELAY_S = 60  # choix pratique: the task a minute after a change (several changes, one run)
 RETRY_S = 10 * 60  # a run Garmin stopped (429, 5xx, timeout): tried again 10, 20, 30 min later…
@@ -50,7 +52,7 @@ LET_GO_S = 5  # disconnecting: the sessions sent are deleted within 5 s at most,
 def enabled(provider: str = "garmin") -> bool:
     if provider == "garmin":
         return bool(settings.GARMIN_TRAINING_ENABLED) and ready("garmin")
-    return False
+    return provider in TARGETS and ready(provider)
 
 
 def any_enabled() -> bool:
@@ -64,15 +66,16 @@ def source_hash(row) -> str:
                           ).hexdigest()
 
 
-def eligible(rows, plan, today: date) -> list:
+def eligible(rows, plan, today: date, spec=None) -> list:
     """The sessions sent: still planned, from today to the window's last day, not on a day the athlete said they
-    are not available."""
+    are not available; those the target (`spec`) takes, when it does not take them all."""
     from app.services import coaching as co
 
     off = co.off_days(plan) if plan is not None else frozenset()
-    last = today + timedelta(days=WINDOW_DAYS - 1)
+    last = today + timedelta(days=getattr(spec, "WINDOW_DAYS", WINDOW_DAYS) - 1)
+    sends = getattr(spec, "sends", None)
     return [r for r in rows if r.status == co.PLANNED and today <= r.day <= last and r.day not in off
-            and r.id is not None]
+            and r.id is not None and (sends is None or sends(r))]
 
 
 async def links(db: AsyncSession, user_id: int) -> list[OfficialConnection]:
@@ -97,8 +100,8 @@ async def stale(db: AsyncSession, user_id: int, rows, plan, today: date) -> bool
     conns = await links(db, user_id)
     if not conns:
         return False
-    want = {r.id: source_hash(r) for r in eligible(rows, plan, today)}
     for conn in conns:
+        want = {r.id: source_hash(r) for r in eligible(rows, plan, today, TARGETS[conn.provider])}
         have = {w.session_id: w.source_hash for w in await _records(db, user_id, conn.provider)}
         if have != want:
             return True
@@ -198,7 +201,7 @@ async def wanted(db: AsyncSession, user, spec, now: datetime | None = None) -> t
     if plan is None:
         return {}, {}, c.today
     rows = await co.sessions_of(db, plan)
-    chosen = eligible(rows, plan, c.today)
+    chosen = eligible(rows, plan, c.today, spec)
     out: dict = {}
     if chosen:
         goal = await co.goal_light(db, plan)
@@ -383,6 +386,11 @@ async def let_go(db: AsyncSession, conn: OfficialConnection, tell_provider: bool
                         conn.provider, e)
     await db.execute(delete(WatchWorkout).where(WatchWorkout.user_id == conn.user_id,
                                                 WatchWorkout.provider == conn.provider))
+
+
+async def coming(db: AsyncSession, user_id: int, provider: str) -> int:
+    """How many sessions still to come the provider holds."""
+    return sum(w.schedule_id is not None and w.day >= _today() for w in await _records(db, user_id, provider))
 
 
 # ── what the pages show ─────────────────────────────────────────────────────
