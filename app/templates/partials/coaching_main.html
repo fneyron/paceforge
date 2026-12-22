@@ -482,17 +482,15 @@
         <p class="pf-cal-text">{{ "Rien de prévu ce jour." if not dt.off else "Pas de séance ce jour." }}{% if dt.coming and not p.moving %} Prochaine séance : <a id="coach-next-session" href="{{ base }}?jour={{ dt.coming.iso }}{{ vq }}#jour" hx-get="{{ base }}/calendar?jour={{ dt.coming.iso }}{{ vq }}" {{ swap|safe }}>{{ dt.coming.what }}, {{ dt.coming.when }}</a>.{% endif %}</p>
         {% endif %}
 
-        {#- « Je ne suis pas disponible ce jour »: the plan moves that day's session by itself -#}
-        {% if dt.can_off and not p.moving %}
-        <form class="pf-cal-offform" method="post" action="{{ base }}/days/{{ dt.iso }}/indispo" hx-post="{{ base }}/days/{{ dt.iso }}/indispo" {{ swap|safe }}>
-            {{ keep() }}<input type="hidden" name="value" value="{{ 'off' if dt.off else 'on' }}">
-            <button type="submit" id="coach-off-{{ dt.iso }}" class="pf-btn pf-btn-secondary pf-btn-sm">{{ dt.off_label }}</button>
-        </form>
-        {% endif %}
-
-        {% if dt.can_add and not p.moving %}
-        <details class="pf-cal-fold" id="coach-add"{% if p.add_open %} open{% endif %}>
-            <summary class="pf-btn pf-btn-secondary pf-btn-sm">{{ icon("plus", "w-4 h-4") }}Ajouter une séance</summary>
+        {#- what can be done with the day, side by side (owner, 22 Dec 2026: « Je trouve ça moche », then « événements en
+            bas on ne sais même pas qu’il existe »): a session, an event on that day, the day off (the plan moves that
+            day's session by itself). « Séance » open takes the width, the others step aside, it reads « Fermer » -#}
+        {% set can_event = dt.can_add and not scope.coach %}
+        {% if (dt.can_off or dt.can_add) and not p.moving %}
+        <div class="pf-cal-dayacts">
+        {% if dt.can_add %}
+        <details class="pf-cal-fold pf-cal-editfold" id="coach-add"{% if p.add_open %} open{% endif %}>
+            <summary class="pf-cal-dayact"><span class="pf-fold-shut">{{ icon("plus", "w-5 h-5") }}<span><span class="sr-only">Ajouter une </span>Séance</span></span><span class="pf-fold-open">{{ icon("close", "w-4 h-4") }}Fermer</span></summary>
             <div class="pf-edit">
             {% if dt.add_simple %}
             {{ modes("coach-add-mode") }}
@@ -514,22 +512,17 @@
             </div>
         </details>
         {% endif %}
+        {% if can_event %}<a class="pf-cal-dayact" id="coach-day-event" href="/coaching/evenements/nouveau?jour={{ dt.iso }}">{{ icon("flag", "w-5 h-5") }}<span><span class="sr-only">Créer un </span>Événement</span></a>{% endif %}
+        {% if dt.can_off %}
+        <form method="post" action="{{ base }}/days/{{ dt.iso }}/indispo" hx-post="{{ base }}/days/{{ dt.iso }}/indispo" {{ swap|safe }}>
+            {{ keep() }}<input type="hidden" name="value" value="{{ 'off' if dt.off else 'on' }}">
+            <button type="submit" id="coach-off-{{ dt.iso }}" class="pf-cal-dayact">{{ icon("days" if dt.off else "day-off", "w-5 h-5") }}<span>{{ "Disponible" if dt.off else "Indispo" }}<span class="sr-only"> : {{ dt.off_label }}</span></span></button>
+        </form>
+        {% endif %}
+        </div>
+        {% endif %}
     </section>
     </div>
-    {#- « Progression par bloc » (services/block_response): the heart rate at one same pace, block after block, and the
-        one sentence that says what the plan does of it; the athlete's own page only -#}
-    {% if p.blocks and not p.moving %}
-    <section class="pf-box pf-blocks" id="progression-blocs" aria-labelledby="h-progression-blocs">
-        <h2 class="pf-box-title" id="h-progression-blocs">Progression par bloc</h2>
-        <p class="pf-blocks-sub">Ton cardio (bpm) en footing à {{ p.blocks.pace }}/km sur le plat. Plus il baisse, plus tu progresses.</p>
-        <ol class="pf-blocks-row">{% for t in p.blocks.tiles %}
-            <li class="{{ 'is-running' if t.running }}"><small>{{ 'En cours' if t.running else t.name }}</small>{% if t.bpm %}<b>{{ t.bpm }}<span class="sr-only"> bpm</span></b>{% if t.change %}<em class="is-{{ t.tone }}">{{ t.change }}</em>{% endif %}{% else %}<b class="is-none">—</b><em class="is-flat">{{ t.missing }}</em>{% endif %}</li>{% endfor %}
-        </ol>
-        {% if p.blocks.text %}<p class="pf-blocks-text">{{ p.blocks.text }}</p>{% endif %}
-        {% if p.blocks.garmin %}{{ data_src.line(p.blocks.garmin) }}{% endif %}
-        {% if p.blocks.coros and not coros_said.done %}{% set coros_said.done = true %}{{ coros_src.line() }}{% endif %}
-    </section>
-    {% endif %}
     {#- the COROS contract (art. 7.5): once per screen that reads something from it, at its bottom -#}
     {% if coros_said.done %}{{ coros_src.fitness_only("pf-cal-fitness") }}{% endif %}
 </div>

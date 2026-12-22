@@ -528,7 +528,7 @@ Un plan sans événement ne change pas.
 ### Le constructeur de séance
 
 Propriétaire, 21 décembre 2026 : « on ne peut pas mettre des séances spécifiques avec un constructeur de séance
-aussi ? ». Le jour choisi, « Ajouter une séance » (l’athlète, et la personne qui peut modifier son plan) et, sur une
+aussi ? ». Le jour choisi, « Séance » (« Ajouter une séance » jusqu’au 22 déc. 2026 ; l’athlète, et la personne qui peut modifier son plan) et, sur une
 séance à venir, « Modifier » › « Par blocs » écrivent une séance bloc par bloc.
 
 Propriétaire, 21 décembre 2026 (« l’expérience est pas terrible ») : « Modifier » ouvre un seul panneau, « Simple »
@@ -1516,7 +1516,8 @@ d’état qu’il faut expliquer est un défaut. Aucune règle du plan n’a cha
      « Pas faite », « Déplacer » (« Reporter » pour une séance manquée), « Modifier », « Ce n’est pas cette séance »
      (une sortie liée), « Ajouter une note », « Corriger : c’était une séance dure » (la lecture d’une sortie), « Pas
      tous les mercredis » (la séance fixe posée par l’habitude), « C’est ma séance de mardi » (une sortie hors plan).
-   - **« Je ne suis pas disponible ce jour »** (et « Finalement, je suis disponible ») sur chaque jour à venir : la date
+   - **« Je ne suis pas disponible ce jour »** (et « Finalement, je suis disponible » ; à l’écran « Indispo » et « Disponible » depuis le
+     22 déc. 2026, la phrase entière pour un lecteur d’écran) sur chaque jour à venir : la date
      est gardée avec le plan (`coaching_plans.fixed`, sous « off », à côté des jours refusés à la séance fixe —
      `coaching.set_off`) et le plan déplace la séance de ce jour **par le chemin d’un jour plein de l’agenda**
      (`coaching_slots.place` : un autre jour libre de la même semaine, jamais deux jours durs de suite, seulement une

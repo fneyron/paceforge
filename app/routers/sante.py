@@ -25,7 +25,7 @@ from app.features import coaching_for, plan_ai_enabled
 from app.dependencies import get_current_user, get_db
 from app.models.lactate import LactateTest
 from app.models.user import User
-from app.services import (coaching, coaching_today, coros, d_prime, fatigue_decay, health_consent, lactate,
+from app.services import (block_response, coaching, coaching_today, coros, d_prime, fatigue_decay, health_consent, lactate,
                           late_speed, runner_form)
 from app.services.sante import health_page
 from app.services.watch_sync_status import sync_notice
@@ -154,6 +154,14 @@ async def _health_context(db: AsyncSession, user: User, r: str | None = None) ->
     except Exception:
         logger.exception("Santé's D′ reserve card failed for user %d", user.id)
         reserve = None
+    # Progression par bloc: the heart rate at one same easy pace, block after block of the plan (owner, 2026-12-22:
+    # moved from under Coaching's calendar, « C’est normal d’avoir progression par bloc ici ? »)
+    try:
+        blocks = (await block_response.for_athlete(db, user, await coaching.clock(db, user), version)
+                  if page and coaching_for(user) else None)
+    except Exception:
+        logger.exception("Santé's blocks card failed for user %d", user.id)
+        blocks = None
     # Récupération après l'effort: how long a load shows in this athlete's own nights (owner, 2026-12-21)
     try:
         decay = await fatigue_decay.for_athlete(db, user, (await coaching.clock(db, user)).today, version) if page else None
@@ -162,6 +170,7 @@ async def _health_context(db: AsyncSession, user: User, r: str | None = None) ->
         decay = None
     return {"user": user, "coros": status, "page": page, "auto_sync": auto_sync, "lactate_card": lactate_card,
             "today_session": today, "runner": runner, "late": late, "reserve": reserve, "decay": decay,
+            "blocks": blocks,
             "consent_card": health_consent.texts() if consent_card else None,
             "sync_v": version if auto_sync else None, "sync_n": 0}
 

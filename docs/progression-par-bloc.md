@@ -1,9 +1,10 @@
-# Progression par bloc (Coaching)
+# Progression par bloc (Santé)
 
 Demandé par le propriétaire le 21 décembre 2026 (« Oui vas y »), deuxième piste de l’inventaire scientifique : après
 chaque bloc du plan, mesurer si l’athlète a progressé et adapter la suite, **sans rien lui demander**. Code :
 `app/services/block_response.py` (mesure et verdict), `coaching_plan.DOSE_*`, `may_add`, `doses_at`, `blocks` (ce que
-le plan en fait), carte `#progression-blocs` de `partials/coaching_main.html`, sur la page de l’athlète seulement (une
+le plan en fait), carte `#progression-blocs` de `partials/sante_page.html` (Santé › Entraînement, sous
+« FC en footing » ; sous le calendrier de Coaching jusqu’au 22 déc. 2026, déplacée sur une remarque du propriétaire), sur la page de l’athlète seulement (une
 fréquence cardiaque : jamais chez un suiveur).
 
 ## Les études
