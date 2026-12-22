@@ -238,3 +238,12 @@ def test_a_chart_left_empty_says_so_and_offers_to_try_again():
     assert "var RETRY = [1000, 3000, 8000, 15000, 30000];" in js
     assert '"Graphique non chargé · Réessayer"' in js and "failed(boxes[i], true)" in js
     assert ".pf-ec-retry {" in (root / "css/interface.css").read_text()
+
+
+def test_the_charts_are_drawn_again_after_the_apps_refresh():
+    """Owner, 2026-12-22, « Pas les graphs »: the app's refresh (refresh.js) puts a new page in and says so with
+    pf:refreshed; the charts listened only to the tab events, so 30 jours stayed blank, without « Réessayer »."""
+    from pathlib import Path
+    root = Path(__file__).resolve().parents[1] / "app/static/js"
+    assert "new CustomEvent('pf:refreshed')" in (root / "refresh.js").read_text()
+    assert 'document.addEventListener("pf:refreshed", all);' in (root / "sante-charts.js").read_text()

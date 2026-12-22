@@ -765,6 +765,9 @@
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", all); else all();
   document.addEventListener("pf:tabchange", all);
   document.addEventListener("pf:tabupdated", all);
+  // the app's refresh (refresh.js applyDocument: opening the app, pulling down) puts a new page in, its boxes empty:
+  // without this, « 30 jours » stayed blank on the owner's iPhone, under its legend (2026-12-22, « Pas les graphs »)
+  document.addEventListener("pf:refreshed", all);
   document.addEventListener("htmx:afterSettle", all);
   window.addEventListener("online", all);
   window.addEventListener("pageshow", function (e) { if (e.persisted) all(); });
