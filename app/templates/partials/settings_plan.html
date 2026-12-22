@@ -20,6 +20,12 @@
             <button type="submit" name="value" value="{{ 'off' if tools.form.on else 'on' }}" id="coach-form-switch" class="pf-srow pf-srow-btn" role="switch" aria-checked="{{ 'true' if tools.form.on else 'false' }}">{{ ic('heart') }}<span class="pf-srow-label">Adapter à ma forme<small>Allège la séance quand ta récupération est basse.</small></span><span class="pf-switch" aria-hidden="true"></span></button>
         </form>
         {% endif %}
+        {#- today's session in the athlete's COROS calendar (services/coros_watch): off until they turn it on -#}
+        {% if tools and coros_watch %}
+        <form method="post" action="/settings/coros/workouts" class="pf-srow-form" id="coros-seances">
+            <button type="submit" name="value" value="{{ 'off' if coros_watch.on else 'on' }}" class="pf-srow pf-srow-btn" role="switch" aria-checked="{{ 'true' if coros_watch.on else 'false' }}">{{ ic('watch') }}<span class="pf-srow-label">Séance du jour sur ma COROS<small>Envoyée chaque matin, avec ses blocs et ses cibles.</small></span><span class="pf-switch" aria-hidden="true"></span></button>
+        </form>
+        {% endif %}
         {#- the plan adjusted by an AI (services/plan_ai): the athlete's explicit consent, off by default. Off, the
             consent's words stay at the switch (what is sent, to whom, outside the EU), with the detail's link. -#}
         {% if plan_ai %}

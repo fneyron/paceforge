@@ -96,6 +96,10 @@ async def _settings_context(request: Request, user: User, db: AsyncSession, **fl
     from app.services import watch_targets
 
     flags.setdefault("watch", await watch_targets.block(db, user))
+    # today's session on the COROS watch (services/coros_watch): its switch, with a usable COROS link and a plan
+    from app.services import coros_watch
+
+    flags.setdefault("coros_watch", await coros_watch.offer(db, user))
     # Réglages › Connexions › Apple Santé: the phones linked (the same rows /mobile/devices lists)
     if "phones_linked" not in flags:
         flags["phones_linked"], flags["phones_last_sync"] = await _phones_linked(db, user.id)
@@ -131,11 +135,11 @@ async def _plan_tools(db: AsyncSession, user: User) -> dict | None:
 
 # ?outil=… (the plan's forms come back with it, and the app's agenda sign-in): the row of Réglages that opens
 TOOL_ROWS = {"agenda": "agenda", "agenda-lu": "agenda", "forme": "form", "fixe": "fixed", "calendrier": "feed",
-             "partage": "share", "methode": "how", "suivre": "follow", "options": None}
+             "partage": "share", "methode": "how", "suivre": "follow", "montre": None, "options": None}
 # where each row is, for a form's redirect: /settings?outil=<key>#<anchor>
 TOOL_ANCHORS = {"agenda": "agenda", "agenda-lu": "agenda", "forme": "entrainement", "fixe": "seance-fixe",
                 "calendrier": "calendrier", "partage": "partage", "methode": "methode", "suivre": "suivre",
-                "options": "entrainement"}
+                "montre": "entrainement", "options": "entrainement"}
 
 
 def tool_url(outil: str, **query: str) -> str:

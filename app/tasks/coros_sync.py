@@ -116,3 +116,25 @@ async def _retention() -> dict:
     if out["erased"]:
         logger.info("COROS retention sweep: %s", out)
     return out
+
+
+@celery_app.task(name="paceforge.coros_workouts", ignore_result=True)
+def coros_workouts(user_id: int | None = None) -> int:
+    """Today's planned session on the COROS watches (services/coros_watch): every ten minutes, each athlete with the
+    switch on; one athlete right after they turn it on."""
+    return asyncio.run(_workouts(user_id))
+
+
+async def _workouts(user_id: int | None) -> int:
+    from app import features
+    from app.database import get_task_session
+    from app.models.user import User
+    from app.services import coros_watch
+
+    if not features.coaching_enabled():
+        return 0
+    async with get_task_session() as db:
+        if user_id is None:
+            return await coros_watch.run(db)
+        user = await db.get(User, user_id)
+        return await coros_watch.send(db, user) if user is not None else 0
