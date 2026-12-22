@@ -119,6 +119,41 @@
 <div class="pf-edit-tabs" role="group" aria-label="Façon de l’écrire"><label for="{{ idp }}-simple">Simple</label><label for="{{ idp }}-blocs">Par blocs</label></div>
 {% endmacro %}
 
+{#- the session drawn (owner, 22 Dec 2026: « Un peu basique non ? Il faut que ce soit visuel avec les cibles »): its
+    blocks across the time, as high as their intensity; then each target on its own scale — the pace among the
+    athlete's three, the heart rate on their five zones. The words stay in the text (read by a screen reader). -#}
+{% macro shape(pic) -%}
+{% if pic %}
+<div class="pf-shape" aria-hidden="true">
+    <div class="pf-shape-y">{% for w in pic.lanes %}<span>{{ w }}</span>{% endfor %}</div>
+    <div class="pf-shape-plot">
+        {% if pic.marks %}<div class="pf-shape-marks">{% for m in pic.marks %}<span style="left: {{ m.at }}%">{{ m.label }}</span>{% endfor %}</div>{% endif %}
+        <div class="pf-shape-box">{% for b in pic.blocks %}<i class="is-l{{ b.level }}" style="left: {{ b.x }}%; width: {{ b.w }}%"></i>{% endfor %}</div>
+        <div class="pf-shape-x">{% for t in pic.ticks %}<span style="left: {{ t.at }}%">{{ t.label }}</span>{% endfor %}</div>
+    </div>
+</div>
+{% endif %}
+{%- endmacro %}
+{% macro zones(on) -%}
+{% if on %}<span class="pf-zones" aria-hidden="true">{% for n in range(1, 6) %}<i{% if n in on %} class="is-on"{% endif %}></i>{% endfor %}<small>{{ "Zone" if on|length == 1 else "Zones" }} {{ on|join("–") if on|length < 3 else on[0] ~ "–" ~ on[-1] }}</small></span>{% endif %}
+{%- endmacro %}
+{% macro gauge_rows(gauges, notes) -%}
+{% if gauges %}
+<div class="pf-aims" aria-hidden="true">
+    {% for g in gauges %}
+    <div class="pf-aim">
+        <p class="pf-aim-h"><span class="pf-tile-label">{{ g.label }}</span><b>{{ g.value }}<small>{{ g.unit }}</small></b></p>
+        {% if g.cells %}<div class="pf-aim-cells">{% for c in g.cells %}<span class="is-{{ c.tone }}{{ ' is-on' if c.on }}"><b>{{ c.word }}</b>{{ c.value }}</span>{% endfor %}</div>
+        {% elif g.zones %}
+        <div class="pf-aim-zones">{% for z in g.zones %}<i style="flex-grow: {{ z.w }}">{{ z.n }}</i>{% endfor %}<em style="left: {{ g.at }}%; width: {{ g.w }}%"></em></div>
+        <div class="pf-aim-x">{% for t in g.ticks %}<span style="left: {{ t.at }}%">{{ t.label }}</span>{% endfor %}</div>
+        {% endif %}
+    </div>
+    {% endfor %}
+    {% for n in notes %}<p class="pf-cal-text">{{ n }}</p>{% endfor %}
+</div>
+{% endif %}
+{%- endmacro %}
 {% macro done_run(r) %}
 {% if gar.runs and r.id in gar.runs and gar.runs[r.id].line not in day_said.lines %}{% set day_said.lines = day_said.lines + [gar.runs[r.id].line] %}{{ data_src.line(gar.runs[r.id], "pf-cal-source") }}{% endif %}
 <dl class="pf-cal-facts">{% for f in r.facts %}<div><dt>{{ f.label }}</dt><dd>{{ f.value }}</dd></div>{% endfor %}</dl>
@@ -260,21 +295,24 @@
                 block in two lines — its duration and distance, then its targets — not its title again nor a « Total »
                 equal to its one line -#}
             {% set one = s.planned.lines|length == 1 %}
-            <div class="pf-cal-block">
+            {% set pic = s.picture %}{% set gauges = pic.gauges if pic and one and not s.done else [] %}
+            <div class="pf-cal-block{{ ' has-gauges' if gauges }}">
                 <h4 class="pf-cal-bh{{ '' if s.done else ' sr-only' }}">Prévu</h4>
                 {% if one %}{% set l = s.planned.lines[0] %}
                 <p class="pf-cal-one">{% if l.what != s.title %}<span>{{ l.what }}</span>{% endif %}{% if l.dur or s.planned.total %}<span>{{ l.dur or s.planned.total }}</span>{% endif %}{% if s.planned.distance %}<span>{{ s.planned.distance }}</span>{% endif %}</p>
                 {% if l.targets %}<p class="pf-cal-one-t">{{ l.targets|join(" · ") }}</p>{% endif %}
+                {{ shape(pic) }}{{ gauge_rows(gauges, pic.notes if pic else []) }}
                 {% else %}
+                {% if s.planned.total or s.planned.distance %}<p class="pf-cal-total">{% if s.planned.total %}<span>Total {{ s.planned.total }}</span>{% endif %}{% if s.planned.distance %}<span>Distance prévue {{ s.planned.distance }}</span>{% endif %}</p>{% endif %}
+                {{ shape(pic) }}
                 <table class="pf-cal-plan-t">
                     <caption class="sr-only">Prévu : {{ s.title }}, {{ s.planned.total }}</caption>
                     <tbody>
-                    {% for l in s.planned.lines %}<tr{% if l.effort %} class="is-effort"{% endif %}><th scope="row">{{ l.what }}</th><td class="pf-cal-tdur">{{ l.dur }}</td><td>{{ l.targets|join(" · ") }}</td></tr>{% endfor %}
+                    {% for l in s.planned.lines %}<tr class="is-l{{ l.level or 2 }}{{ ' is-effort' if l.effort }}"><th scope="row">{{ l.what }}</th><td class="pf-cal-tdur">{{ l.dur }}</td><td>{{ l.targets|join(" · ") }}{% if pic %}{{ zones(l.zones) }}{% endif %}</td></tr>{% endfor %}
                     </tbody>
                 </table>
                 {% endif %}
                 {% if s.hr_missing %}<p class="pf-cal-text"><a class="pf-cal-link" href="{{ s.hr_href }}">Confirme ta FC max</a> pour voir tes zones de cardio.</p>{% endif %}
-                {% if not one and (s.planned.total or s.planned.distance) %}<p class="pf-cal-total">{% if s.planned.total %}<span>Total {{ s.planned.total }}</span>{% endif %}{% if s.planned.distance %}<span>Distance prévue {{ s.planned.distance }}</span>{% endif %}</p>{% endif %}
                 {#- the session is on the athlete's Garmin watch as the plan has it now (services/watch_targets): the athlete's
                     own page only, one muted line -#}
                 {% if s.slot and s.can_slot and not p.moving %}
