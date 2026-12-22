@@ -1446,7 +1446,7 @@ d’état qu’il faut expliquer est un défaut. Aucune règle du plan n’a cha
 1. **L’en-tête** : une ligne, « J‑54 · Trail des Crêtes · 5h00 » (le temps est le lien de la page de course ; sans
    course, le mot de l’intention), et « Options » (un bouton qui dit son nom).
 2. **Le plan d’un coup d’œil** : une barre par semaine, haute comme son temps prévu, colorée par sa phase ; la
-   semaine en cours entourée et marquée « cette semaine » ; la plus haute et la semaine en cours portent leurs heures.
+   semaine en cours soulignée et marquée « cette semaine », la semaine ouverte teintée et soulignée (22 déc. 2026) ; la plus haute et la semaine en cours portent leurs heures.
    **Juste dessous, la légende des phases présentes, sur une ligne** : leur couleur et leur nom seulement (« Base »,
    « Spécifique », « Affûtage », « Course »). Toucher une barre ouvre sa semaine (et son mois). Les dates des phases
    et **la phrase tirée du plan** sur son volume (`coaching_screen.volume_line`) — « De 3h00 à 8h15 par semaine ; une
