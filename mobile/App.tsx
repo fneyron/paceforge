@@ -1,5 +1,5 @@
 import React, { useEffect, useEffectEvent, useRef, useState } from 'react';
-import { ActivityIndicator, AppState, BackHandler, Linking, Platform, Pressable, StyleSheet, Text, useColorScheme, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, AppState, BackHandler, Linking, Platform, Pressable, Settings, StatusBar as RNStatusBar, StyleSheet, Text, useColorScheme, useWindowDimensions, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import * as Crypto from 'expo-crypto';
 import * as WebBrowser from 'expo-web-browser';
@@ -889,12 +889,12 @@ function Companion() {
   const consentNeeded = !!pair && !needsReconnect && report?.userId === pair.user_id && !!report.consent;
   const consentNotice = consentNeeded && tab !== 'health' && !retryNavigation.current ? consentIssue(report) : '';
   const visibleIssue = retryNavigation.current ? error : [consentNeeded ? consentNotice : healthIssue, refreshIssue].filter(Boolean).join('\n') || error;
-  const night = dark;
+  const night = Settings?.get('pfCase') ? false : dark;
   const textScaleScript = presentationScript(fontScale, Platform.OS === 'ios' ? 'Apple Santé' : 'Health Connect');
   // What the shell can do, said to the pages; the iPhone's calendar only where EventKit reads it (iPhone)
   const shellScript = appShellScript + (Platform.OS === 'ios' ? phoneCalendarShellScript : '');
   return <DeviceTheme.Provider value={dark}><SafeAreaView style={[styles.root, night && styles.darkSurface]}>
-    <PageStatusBar dark={night} />
+    {Settings?.get('pfCase') === 'old' ? <RNStatusBar barStyle={night ? 'light-content' : 'dark-content'} /> : <PageStatusBar dark={night} />}
     {webVisible && refreshable(webLocation.current) && userRefreshing && (busy || pageRefreshing) ? <View style={[styles.syncStatus, night && styles.darkSurface]} accessibilityLiveRegion="polite">
       <ActivityIndicator size="small" color={night ? '#a6a6ad' : '#63636a'} /><Text style={[styles.syncText, night && styles.darkMuted]}>Actualisation…</Text>
     </View> : null}
