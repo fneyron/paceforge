@@ -4,7 +4,7 @@ An observed reference is a transparent data-quality heuristic, not a validated
 physiological HRmax estimate. Nothing is persisted as a confirmed maximum.
 
 Order: the maximum the athlete typed (« confirmed »), else the one corroborated by their runs (« observed »),
-else, when they gave their birth year, the age-predicted maximum of Tanaka, Monahan & Seals 2001
+else, when they gave their birth date, the age-predicted maximum of Tanaka, Monahan & Seals 2001
 (208 − 0.7 × age; meta-analysis of 351 studies, 18,712 subjects, confirmed in 514 tested in the laboratory; no
 difference between men and women nor with the activity level, hence one formula). An individual's maximum lies
 about ± 10 bpm around it: it is said as an estimate, and any measure wins over it.
@@ -12,7 +12,7 @@ about ± 10 bpm around it: it is said as an estimate, and any measure wins over 
 import math
 from collections.abc import Sequence
 from dataclasses import dataclass
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from statistics import median
 from typing import Any
 
@@ -24,32 +24,64 @@ def valid_max_hr(value: float | None) -> bool:
 
 # Tanaka, Monahan & Seals 2001, J Am Coll Cardiol 37:153 (https://pubmed.ncbi.nlm.nih.gov/11153730/)
 TANAKA_A, TANAKA_B = 208.0, 0.7
-AGE_MIN, AGE_MAX = 10, 100  # the birth years Réglages accepts: an age between these, as of the current year
+AGE_MIN, AGE_MAX = 15, 100  # the ages accepted at sign-up and in Réglages (15: the terms' minimum age)
 
 
 @dataclass(frozen=True)
 class Profile:
-    """What the athlete's profile says of their maximum: the value they typed, and their birth year (Réglages)."""
+    """What the athlete's profile says of their maximum: the value they typed, their birth date, and the birth
+    year of an account that gave no more than it (Réglages)."""
     maximum: float | None = None
     birth_year: int | None = None
+    birth_date: date | None = None
 
 
 def profile(user) -> Profile:
     """The athlete's Profile, from their User (any object: a missing field reads None)."""
-    return Profile(getattr(user, "max_heart_rate", None), getattr(user, "birth_year", None))
+    return Profile(getattr(user, "max_heart_rate", None), getattr(user, "birth_year", None),
+                   getattr(user, "birth_date", None))
 
 
-def valid_birth_year(value: float | None, today: date) -> bool:
-    """A whole year giving an age of AGE_MIN to AGE_MAX this year."""
-    return bool(value is not None and math.isfinite(value) and value == int(value)
-                and today.year - AGE_MAX <= value <= today.year - AGE_MIN)
+def age_on(born: date, today: date) -> int:
+    """The age in completed years on `today` (born on 29 February: a year older on 1 March of a common year)."""
+    return today.year - born.year - ((today.month, today.day) < (born.month, born.day))
 
 
-def age_predicted(birth_year: int | None, today: date | None) -> int | None:
-    """Tanaka 2001's 208 − 0.7 × age, the age as of `today`'s year (a birth year alone: ± 6 months, ± 0.4 bpm)."""
-    if birth_year is None or today is None or not valid_birth_year(birth_year, today):
+def read_birth_date(text: str) -> date | None:
+    """The date a form sent (« 1988-05-17 », what a date field sends), or None when it is not one."""
+    try:
+        return datetime.strptime(text.strip(), "%Y-%m-%d").date()
+    except ValueError:
         return None
-    return math.floor(TANAKA_A - TANAKA_B * (today.year - birth_year) + .5)
+
+
+def valid_birth_date(born: date | None, today: date) -> bool:
+    """A date giving an age of AGE_MIN to AGE_MAX today."""
+    return born is not None and born <= today and AGE_MIN <= age_on(born, today) <= AGE_MAX
+
+
+def birth_date_bounds(today: date) -> tuple[date, date]:
+    """The earliest and the latest birth dates the forms offer (valid_birth_date decides)."""
+    def back(years: int) -> date:
+        try:
+            return today.replace(year=today.year - years)
+        except ValueError:  # 29 February
+            return date(today.year - years, 2, 28)
+    return back(AGE_MAX), back(AGE_MIN)
+
+
+def age_predicted(known: Profile, today: date | None) -> int | None:
+    """Tanaka 2001's 208 − 0.7 × age: the age on `today` from the birth date, else that of `today`'s year from the
+    birth year alone (± 6 months, ± 0.4 bpm)."""
+    if today is None:
+        return None
+    if known.birth_date is not None:
+        age = age_on(known.birth_date, today)
+    elif known.birth_year is not None:
+        age = today.year - known.birth_year
+    else:
+        return None
+    return math.floor(TANAKA_A - TANAKA_B * age + .5) if AGE_MIN <= age <= AGE_MAX else None
 
 
 def observed_reference(sessions: Sequence[Any], today: date) -> dict | None:
@@ -88,7 +120,7 @@ def observed_reference(sessions: Sequence[Any], today: date) -> dict | None:
 
 def resolve(sessions: Sequence[Any], today: date | None, maximum: "float | Profile | None" = None) -> dict:
     """Confirmed profile value first, else corroborated completed runs as of the day, else the age-predicted one.
-    `maximum`: the typed value, or the athlete's whole Profile (which also brings the birth year)."""
+    `maximum`: the typed value, or the athlete's whole Profile (which also brings the birth date)."""
     known = maximum if isinstance(maximum, Profile) else Profile(maximum)
     result: dict[str, Any] = {"reference": None, "source": "unavailable", "estimated": False, "evidence": []}
     if known.maximum is not None and valid_max_hr(known.maximum):
@@ -96,7 +128,7 @@ def resolve(sessions: Sequence[Any], today: date | None, maximum: "float | Profi
     observed = observed_reference(sessions, today) if today is not None else None
     if observed:
         return {**result, **observed, "source": "observed", "estimated": True}
-    predicted = age_predicted(known.birth_year, today)
+    predicted = age_predicted(known, today)
     if predicted is not None:
         return {**result, "reference": predicted, "source": "age", "estimated": True}
     return result

@@ -2,14 +2,14 @@
 {% block title %}Inscription — PaceForge{% endblock %}
 {% block head %}<meta name="robots" content="noindex">{% endblock %}
 {% block content_public %}
-{% set bad_email = error and error_field == 'email' %}{% set bad_password = error and error_field == 'password' %}
+{% set bad_email = error and error_field == 'email' %}{% set bad_birth = error and error_field == 'birth_date' %}{% set bad_password = error and error_field == 'password' %}
 <div class="pf-auth-page">
 <main id="main-content" tabindex="-1" class="pf-auth">
     <div class="w-full max-w-sm">
         <div class="text-center mb-8">
             <a href="/" class="pf-logo pf-auth-logo" aria-label="PaceForge, accueil">{% include "partials/_logo_mark.html" %}<span>PaceForge</span></a>
             <h1 class="pf-h1 pf-auth-h1">Crée ton compte</h1>
-            <p class="mt-2 text-sm text-gray-500">Un email suffit. Strava et les connexions aux montres sont facultatifs.</p>
+            <p class="mt-2 text-sm text-gray-500">Strava et les connexions aux montres sont facultatifs.</p>
         </div>
 
         {% if error %}
@@ -29,6 +29,11 @@
                     <input type="text" name="lastname" id="lastname" value="{{ lastname or '' }}" autocomplete="family-name"
                            class="pf-input">
                 </div>
+            </div>
+            <div>
+                <label for="birth_date" class="pf-field-label">Date de naissance</label>
+                <input type="date" name="birth_date" id="birth_date" required value="{{ birth_date or '' }}" max="{{ today().isoformat() }}" autocomplete="bday"{% if bad_birth %} aria-invalid="true" aria-describedby="form-error"{% endif %}
+                       class="pf-input">
             </div>
             <div>
                 <label for="email" class="pf-field-label">Email</label>

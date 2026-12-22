@@ -909,6 +909,8 @@ a.pf-ring:active { background: rgb(var(--pf-soft)); }
 .pf-srow-brand p { font-size: 0.8125rem; line-height: 1.4; color: rgb(var(--pf-gray-600)); }
 .pf-srow .pf-set-num { width: 4.75rem; padding: 0 .625rem; text-align: right; }   /* « 186 » whole, the text at 200 % too */
 .pf-srow .pf-set-select { width: auto; max-width: 100%; min-width: 0; padding: 0 20px 0 8px; background-position: right 4px center; }   /* « Automatique » whole, on the label's line at 320 px */
+.pf-srow .pf-set-date { width: auto; min-width: 8.5rem; max-width: 100%; padding: 0 .625rem; }   /* its width while empty too: iOS draws nothing in it */
+#birth-date .pf-srow-label { flex-basis: 4.75rem; }   /* « naissance » whole at 320 px */
 .pf-set-confirm { width: 11rem; }
 .pf-srow-err { padding: 0 0 10px 38px; font-size: 0.875rem; color: rgb(var(--pf-danger)); background-image: none !important; }
 .pf-srow-note { padding: 0 0 12px 38px; font-size: 0.8125rem; line-height: 1.45; color: rgb(var(--pf-gray-600)); }

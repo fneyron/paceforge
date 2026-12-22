@@ -22,7 +22,7 @@ def running_zones(max_heart_rate: float | None, sessions: Sequence[Any] = (), to
     reference = reference_data["reference"]
     if reference is None:
         return {**result, "message": "Les passages détaillés de tes sorties ne suffisent pas encore à établir "
-                "un repère automatique. Tu peux aussi renseigner une FC maximale confirmée, ou ton année de naissance "
+                "un repère automatique. Tu peux aussi renseigner une FC maximale confirmée, ou ta date de naissance "
                 "pour une estimation par l’âge."}
     bounds = [math.ceil(reference * percent / 100) for percent in (50, 60, 70, 80, 90, 100)]
     rows = [{"number": i + 1, "label": label, "low": bounds[i],

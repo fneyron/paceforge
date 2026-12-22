@@ -34,7 +34,7 @@ async def test_register_plan_export_and_login_without_any_provider(client, db_se
     sync = Mock(side_effect=AssertionError("No Strava sync for an independent account"))
     monkeypatch.setattr("app.tasks.initial_sync.initial_sync.delay", sync)
     async with AsyncClient(transport=client._transport, base_url="https://test") as c:
-        credentials = {"email": "independent@example.com", "password": "account-password"}
+        credentials = {"birth_date": "1990-05-17", "email": "independent@example.com", "password": "account-password"}
         response = await c.post("/auth/register", data=credentials)
         assert response.headers["location"] == "/auth/check-email"
         response = await c.get("/auth/verify-email", params={"token": sent[0][1]})
