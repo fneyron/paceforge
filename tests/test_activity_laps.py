@@ -232,3 +232,35 @@ def test_a_steady_run_s_laps_are_tours_and_repetitions_are_intervals():
     reps = lap_chart([{"distance": 2000, "moving_time": 720}] + [{"distance": 300, "moving_time": 60},
                                                                  {"distance": 200, "moving_time": 75}] * 4, "run")
     assert reps["title"] == "Intervalles" and json.loads(reps["data"])["rest"][0].startswith("9 intervalles")
+
+
+def test_the_watch_s_own_kilometre_laps_are_not_the_athlete_s():
+    """Owner, 22 Dec 2026, an 8.5 km run shown as « 9 intervalles »: « Je n'ai jamais appuyé sur lap et pourtant tu as
+    split par km »."""
+    def laps(*dists):
+        return [{"distance": d, "moving_time": 300} for d in dists]
+
+    assert al.auto_laps(laps(*[1000] * 8, 499.11))  # his run
+    assert al.auto_laps(laps(1003.2, 996, 1000)) and al.auto_laps(laps(1609.3, 1609.4, 700))
+    assert al.auto_laps(laps(5000, 5000, 1200))  # a ride
+    # pressed, or set by a session
+    assert not al.auto_laps(laps_fixture.track_session()) and not al.auto_laps(laps_fixture.thirty_thirty())
+    assert not al.auto_laps(laps(2000, 1000, 200, 1000, 200, 1000, 1500))
+    assert not al.auto_laps(laps(1000, 400, 1000, 400)) and not al.auto_laps(laps(1000, 1000, 1500))
+    assert not al.auto_laps([]) and not al.auto_laps(None) and not al.auto_laps([{"moving_time": 60}, "x"])
+    # an outing in two pieces: each one ends on a shorter lap
+    joined = laps(*[1000] * 5, 980.6, 1000, 867.55)
+    assert al.auto_laps(laps(*[1000] * 5, 600, 1000, 867), pieces=2)
+    assert not al.auto_laps(laps(*[1000] * 5, 600, 1000, 867)) and al.auto_laps(joined, pieces=2)
+
+
+async def test_the_page_hides_auto_laps_whatever_their_count_and_keeps_real_ones(as_user, db_session, test_user):
+    auto = [{"distance": 1000, "moving_time": 282 + 14 * (i % 8)} for i in range(8)] + [
+        {"distance": 499.11, "moving_time": 173}]  # nine laps for 8.5 km
+    real = [{"distance": 2000, "moving_time": 660}] + [{"distance": 800, "moving_time": 170},
+                                                       {"distance": 200, "moving_time": 90}] * 3
+    a, b = _activity(test_user, 9961, auto, 8499.1, 2809), _activity(test_user, 9962, real, 7000, 1440)
+    db_session.add_all([a, b])
+    await db_session.flush()
+    assert "Intervalles <span" not in (await as_user.get(f"/activity/{a.id}")).text
+    assert "Intervalles <span" in (await as_user.get(f"/activity/{b.id}")).text  # as many laps as kilometres

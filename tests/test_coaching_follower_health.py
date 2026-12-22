@@ -13,6 +13,7 @@ from datetime import datetime, timedelta, timezone
 
 from sqlalchemy import select
 
+from app.models.activity import Activity
 from app.models.coaching import CoachingLink
 from app.models.health import HealthMetric
 from app.services import coaching as co
@@ -393,3 +394,17 @@ async def test_the_followed_plans_are_one_touch_away_at_the_top_of_coaching(clie
     assert f'<a href="/coaching/athletes/{athlete.id}" aria-current="page">Stella</a>' in nav
     # the athlete follows nobody: no row on her own page
     assert "pf-coach-plans" not in (await _as(client, athlete).get("/coaching")).text
+
+
+async def test_a_run_s_automatic_kilometre_laps_draw_no_chart(client, people, db_session, clock):
+    """Owner, 22 Dec 2026: « Je n'ai jamais appuyé sur lap et pourtant tu as split par km »."""
+    _plan, tue = await _scene(client, db_session, people, clock)
+    url = f"/coaching?jour={tue}"
+    assert "pf-cal-laps" in (await _as(client, people.athlete).get(url)).text  # pressed laps: drawn
+    run = (await db_session.execute(select(Activity).where(Activity.user_id == people.athlete.id,
+                                                           Activity.average_heartrate == RUN_HR))).scalars().one()
+    run.laps = [{"distance": 1000, "moving_time": 282 + 30 * (i % 3)} for i in range(8)] + [
+        {"distance": 499.11, "moving_time": 173}]
+    await db_session.flush()
+    page = (await client.get(url)).text
+    assert "Allure moyenne" in page and "pf-cal-laps" not in page
