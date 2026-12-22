@@ -3,7 +3,7 @@ on the page), the way back to Réglages after connecting, disconnect, a
 refused refresh asking to reconnect; the caffeine cap shown with its value."""
 
 from contextlib import asynccontextmanager
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from unittest.mock import AsyncMock, patch
 from urllib.parse import parse_qs, urlsplit
 
@@ -491,24 +491,34 @@ async def test_strava_not_linked_is_a_row_like_the_others(as_user: AsyncClient, 
     assert 'data-profile-save>Enregistrer</button>' in page and "save.hidden = true" in page
 
 
-async def test_sex_and_birth_year_can_be_saved_kept_and_cleared(as_user, db_session, test_user):
-    """Réglages › Profil (owner, 2026-12-21): both optional; a form without them keeps them."""
+async def test_sex_and_birth_date_can_be_saved_kept_and_cleared(as_user, db_session, test_user):
+    """Réglages › Profil (owner, 2026-12-21 and 22): the whole birth date; a form without them keeps them."""
     page = (await as_user.get('/settings')).text
-    assert 'id="sex"' in page and 'name="sex"' in page and 'name="birth_year"' in page
-    assert (await as_user.post('/settings', data={'weight_kg': '60', 'sex': 'F', 'birth_year': '1990'})).status_code == 200
-    assert (test_user.sex, test_user.birth_year) == ('F', 1990)
+    assert 'id="sex"' in page and 'name="sex"' in page and 'type="date" id="birth_date" name="birth_date" value=""' in page
+    assert 'birth_year' not in page and 'Facultatifs.' not in page
+    form = {'weight_kg': '60', 'sex': 'F', 'birth_date': '1990-05-17'}
+    assert (await as_user.post('/settings', data=form)).status_code == 200
+    assert (test_user.sex, test_user.birth_date) == ('F', date(1990, 5, 17))
     await as_user.post('/settings', data={'weight_kg': '60'})
-    assert (test_user.sex, test_user.birth_year) == ('F', 1990)
+    assert (test_user.sex, test_user.birth_date) == ('F', date(1990, 5, 17))
     page = (await as_user.get('/settings')).text
-    assert '<option value="F" selected>Femme</option>' in page and 'value="1990"' in page
-    await as_user.post('/settings', data={'weight_kg': '60', 'sex': '', 'birth_year': ''})
-    assert (test_user.sex, test_user.birth_year) == (None, None)
+    assert '<option value="F" selected>Femme</option>' in page and 'value="1990-05-17"' in page
+    await as_user.post('/settings', data={'weight_kg': '60', 'sex': '', 'birth_date': ''})
+    assert (test_user.sex, test_user.birth_date) == (None, None)
 
 
-@pytest.mark.parametrize('data', [{'sex': 'X'}, {'birth_year': '1800'}, {'birth_year': '2025'},
-                                  {'birth_year': '1990.5'}, {'birth_year': 'nan'}])
-async def test_invalid_sex_or_birth_year_does_not_change_the_profile(as_user, test_user, data):
-    test_user.sex, test_user.birth_year = 'M', 1985
+async def test_a_birth_year_typed_before_lasts_until_the_whole_date(as_user, test_user):
+    test_user.birth_year = 1988
+    await as_user.post('/settings', data={'weight_kg': '60', 'birth_date': ''})
+    assert (test_user.birth_year, test_user.birth_date) == (1988, None)
+    await as_user.post('/settings', data={'weight_kg': '60', 'birth_date': '1988-02-29'})
+    assert (test_user.birth_year, test_user.birth_date) == (None, date(1988, 2, 29))
+
+
+@pytest.mark.parametrize('data', [{'sex': 'X'}, {'birth_date': '1800-01-01'}, {'birth_date': '2025-01-01'},
+                                  {'birth_date': '1990'}, {'birth_date': '1990-02-30'}])
+async def test_invalid_sex_or_birth_date_does_not_change_the_profile(as_user, test_user, data):
+    test_user.sex, test_user.birth_date = 'M', date(1985, 3, 2)
     response = await as_user.post('/settings', data={'weight_kg': '72', **data})
     assert response.status_code == 422 and 'role="alert"' in response.text
-    assert (test_user.sex, test_user.birth_year) == ('M', 1985)
+    assert (test_user.sex, test_user.birth_date) == ('M', date(1985, 3, 2))

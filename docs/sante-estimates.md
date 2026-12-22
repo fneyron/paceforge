@@ -117,7 +117,7 @@ Détails et raisons du retrait de `cumulative-1` : [recovery-cumulative.md](reco
 - **Bornes.** Les mêmes pour toutes les séances de toutes les vues, celles du jour. FC de repos :
   médiane des FC de nuit sur 60 jours, sinon 50 ; les minima de journée ne remplacent plus les nuits.
   Référence haute : même résolution que les zones et les plans, FC maximale confirmée du profil puis
-  repère corroboré des activités détaillées, puis FC maximale estimée par l'âge si l'année de naissance
+  repère corroboré des activités détaillées, puis FC maximale estimée par l'âge si la date de naissance
   est connue (section suivante). Aucune valeur 190 par défaut.
   Sans référence haute, la charge reste une estimation fondée sur la durée, pas une charge cardiaque mesurée.
 - **Séance estimée.** Sans FC lisible, et toujours pour la musculation : sa durée × la charge par
@@ -193,10 +193,10 @@ Les explications distinguent toujours maximum confirmé, repère observé provis
 et absence de référence.
 
 **Estimation par l'âge (21 déc. 2026).** Sans maximum confirmé ni repère observé, et si l'athlète a
-renseigné son année de naissance dans Réglages › Profil, la référence est 208 − 0,7 × âge
+renseigné sa date de naissance (à l'inscription ou dans Réglages › Profil), la référence est 208 − 0,7 × âge
 ([Tanaka, Monahan et Seals 2001](https://pubmed.ncbi.nlm.nih.gov/11153730/) : méta-analyse de 351 études,
 18 712 personnes, confirmée sur 514 sujets testés en laboratoire ; pas d'écart entre femmes et hommes ni
-selon le niveau d'activité, d'où une seule formule). L'âge est celui de l'année en cours. L'erreur
+selon le niveau d'activité, d'où une seule formule). L'âge est celui du jour, en années révolues (celui de l'année en cours pour un compte qui n'a donné que son année, avant le 22 déc. 2026). L'erreur
 individuelle est d'environ ± 10 bpm : la carte le dit (« FC maximale estimée par l'âge ») et toute
 mesure la remplace. Elle sert à la charge, aux zones et aux plafonds de course comme les autres
 références, mais n'est jamais envoyée au réglage du plan par IA (l'âge s'en déduirait).

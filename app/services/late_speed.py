@@ -166,7 +166,8 @@ def forget() -> None:
 async def for_athlete(db, user, today: date, version: str | None = None) -> dict | None:
     """The card, or None while the athlete has no critical speed today (then nothing to compare with). Kept per
     athlete, day and state of their data (`version`), as runner_form."""
-    key = (user.id, today.toordinal(), version, getattr(user, "max_heart_rate", None), getattr(user, "birth_year", None))
+    key = (user.id, today.toordinal(), version, getattr(user, "max_heart_rate", None), getattr(user, "birth_year", None),
+           getattr(user, "birth_date", None))
     if version is not None and key in _kept:
         return _kept[key]
     result = await _build(db, user, today)

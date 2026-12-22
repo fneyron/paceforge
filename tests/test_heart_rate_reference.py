@@ -1,6 +1,6 @@
 """Every consumer uses the same reference, provenance and missing-data behavior."""
 from dataclasses import replace
-from datetime import UTC, datetime, time, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 
 import pytest
 
@@ -109,10 +109,16 @@ async def test_historical_reference_keeps_its_full_evidence_window_when_read_lat
 def test_age_predicted_maximum_is_tanaka_and_ranks_last():
     """208 − 0.7 × age (Tanaka, Monahan & Seals 2001), only when neither a typed nor an observed maximum exists."""
     year = D.year
-    assert reference.age_predicted(year - 40, D) == 180  # 208 − 28
-    assert reference.age_predicted(year - 25, D) == 191  # 208 − 17.5 = 190.5, rounded half up
-    assert reference.age_predicted(None, D) is None
-    assert reference.age_predicted(year - 5, D) is None and reference.age_predicted(year - 120, D) is None
+    def predicted(birth_year=None, birth_date=None):
+        return reference.age_predicted(reference.Profile(None, birth_year, birth_date), D)
+
+    assert predicted(year - 40) == 180  # 208 − 28
+    assert predicted(year - 25) == 191  # 208 − 17.5 = 190.5, rounded half up
+    assert predicted() is None
+    assert predicted(year - 5) is None and predicted(year - 120) is None
+    # the whole date: completed years, the birthday included, and it wins over the year alone
+    assert predicted(year - 60, D.replace(year=year - 40)) == 180
+    assert predicted(None, D.replace(year=year - 40) + timedelta(days=1)) == 181  # still 39: 208 − 27.3 = 180.7
     alone = reference.resolve([], D, reference.Profile(None, year - 40))
     assert alone == {"reference": 180, "source": "age", "estimated": True, "evidence": []}
     runs = [supported_run(12, 178), supported_run(10, 179)]
@@ -127,7 +133,19 @@ def test_age_predicted_maximum_is_tanaka_and_ranks_last():
 def test_profile_reads_the_user_fields():
     user = User(max_heart_rate=None, birth_year=1990, sex="F")
     assert reference.profile(user) == reference.Profile(None, 1990)
+    born = date(1990, 5, 17)
+    assert reference.profile(User(birth_date=born)) == reference.Profile(None, None, born)
     assert reference.profile(object()) == reference.Profile()
+
+
+def test_birth_dates_accepted_from_15_to_100_years():
+    today = date(2028, 2, 29)
+    earliest, latest = reference.birth_date_bounds(today)
+    assert (earliest, latest) == (date(1928, 2, 29), date(2013, 2, 28))
+    assert reference.valid_birth_date(latest, today) and not reference.valid_birth_date(date(2013, 3, 1), today)
+    assert reference.valid_birth_date(earliest, today) and not reference.valid_birth_date(date(1927, 2, 28), today)
+    assert not reference.valid_birth_date(None, today) and not reference.valid_birth_date(date(2030, 1, 1), today)
+    assert reference.read_birth_date("17/05/1990") is None and reference.read_birth_date("") is None
 
 
 def test_women_load_uses_banister_women_constants():

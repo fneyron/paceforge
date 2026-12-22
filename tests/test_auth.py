@@ -1,4 +1,6 @@
 
+from datetime import datetime, timezone
+
 import pytest
 from httpx import AsyncClient
 
@@ -63,7 +65,7 @@ async def test_register_and_login_log_the_account_id_never_the_email(client, db_
     monkeypatch.setattr("app.routers.auth.send_verification_email", lambda *args: True)
     caplog.set_level(logging.INFO)
     async with AsyncClient(transport=client._transport, base_url="https://test") as c:
-        await c.post("/auth/register", data={"email": "private@x.fr", "password": "password-123"})
+        await c.post("/auth/register", data={"birth_date": "1990-05-17", "email": "private@x.fr", "password": "password-123"})
         user = (await db_session.execute(select(User).where(User.email == "private@x.fr"))).scalar_one()
         user.email_verified = True
         await db_session.flush()
@@ -162,9 +164,9 @@ async def test_sign_ups_and_reset_emails_are_limited(client, db_session, no_comm
     monkeypatch.setitem(auth_service.LIMITS, "register", (5, 2, 3600))
     async with AsyncClient(transport=client._transport, base_url="https://test") as c:
         for i in range(2):
-            assert (await c.post("/auth/register", data={"email": f"r{i}@x.fr", "password": "pw-12345678"})
+            assert (await c.post("/auth/register", data={"birth_date": "1990-05-17", "email": f"r{i}@x.fr", "password": "pw-12345678"})
                     ).status_code == 302
-        r = await c.post("/auth/register", data={"email": "r9@x.fr", "password": "pw-12345678"})
+        r = await c.post("/auth/register", data={"birth_date": "1990-05-17", "email": "r9@x.fr", "password": "pw-12345678"})
         assert r.status_code == 429 and TOO_MANY in r.text
         assert len(sent) == 2 and (await db_session.execute(select(User).where(User.email == "r9@x.fr"))).first() is None
         user = await _member(db_session, "reset@x.fr")
@@ -208,7 +210,7 @@ async def test_a_verification_link_verifies_but_never_signs_the_browser_in(clien
     sent = []
     monkeypatch.setattr("app.routers.auth.send_verification_email", lambda *args: sent.append(args) or True)
     async with AsyncClient(transport=client._transport, base_url="https://test") as attacker:
-        await attacker.post("/auth/register", data={"email": "attacker@x.fr", "password": "pw-12345678"})
+        await attacker.post("/auth/register", data={"birth_date": "1990-05-17", "email": "attacker@x.fr", "password": "pw-12345678"})
     async with AsyncClient(transport=client._transport, base_url="https://test") as victim:
         r = await victim.get("/auth/verify-email", params={"token": sent[0][1]})
         assert r.status_code == 200 and "Email vérifié" in r.text
@@ -337,7 +339,7 @@ async def test_sending_the_emails_never_logs_the_address(client, db_session, no_
 
     caplog.set_level(logging.INFO)
     async with AsyncClient(transport=client._transport, base_url="https://test") as c:  # SMTP unset in tests
-        await c.post("/auth/register", data={"email": "private@x.fr", "password": "password-123"})
+        await c.post("/auth/register", data={"birth_date": "1990-05-17", "email": "private@x.fr", "password": "password-123"})
         await c.post("/auth/forgot-password", data={"email": "private@x.fr"})
     assert "SMTP" in caplog.text and "private@x.fr" not in caplog.text
 
@@ -417,7 +419,7 @@ async def test_parallel_sign_ups_never_pass_the_limit(engine, committed, monkeyp
     monkeypatch.setattr("app.routers.auth.send_verification_email", lambda *args: True)
     monkeypatch.setitem(auth_service.LIMITS, "register", (5, 3, 3600))
     codes, _ = await _burst(engine, monkeypatch, "/auth/register",
-                            [{"email": f"burst-{i}@x.fr", "password": "pw-12345678"} for i in range(12)])
+                            [{"birth_date": "1990-05-17", "email": f"burst-{i}@x.fr", "password": "pw-12345678"} for i in range(12)])
     assert codes.count(302) == 3 and codes.count(429) == 9
 
 
@@ -506,7 +508,7 @@ async def test_an_auth_form_posted_from_another_site_is_refused(client, db_sessi
     async with AsyncClient(transport=client._transport, base_url="https://test", headers=headers) as c:
         for path, form in (("/auth/login", {"email": user.email, "password": "pw-12345678"}),
                            ("/auth/reset-password", {"token": "reset-1", "password": "pw-attacker-1"}),
-                           ("/auth/register", {"email": "new@x.fr", "password": "pw-12345678"}),
+                           ("/auth/register", {"birth_date": "1990-05-17", "email": "new@x.fr", "password": "pw-12345678"}),
                            ("/auth/forgot-password", {"email": user.email})):
             assert (await c.post(path, data=form)).status_code == 403, path
         assert (await c.get("/settings")).headers["location"] == "/auth/login"  # not signed in
@@ -523,3 +525,22 @@ async def test_an_auth_form_from_paceforge_itself_goes_through(client, db_sessio
     async with AsyncClient(transport=client._transport, base_url="https://test", headers=headers) as c:
         assert (await _login(c, user.email, "pw-12345678")).status_code == 302
         assert (await c.get("/settings")).status_code == 200
+
+
+async def test_sign_up_asks_the_whole_birth_date(client, db_session, no_commit, monkeypatch):
+    """Owner, 2026-12-22: required at sign-up; under the terms' 15 years, no account."""
+    monkeypatch.setattr("app.routers.auth.send_verification_email", lambda *args: True)
+    today = datetime.now(timezone.utc).date()
+    async with AsyncClient(transport=client._transport, base_url="https://test") as c:
+        page = (await c.get("/auth/register")).text
+        assert 'type="date" name="birth_date" id="birth_date" required' in page
+        form = {"email": "born@x.fr", "password": "pw-12345678"}
+        for typed, said in (("", "Vérifie ta date de naissance."), ("1990-02-30", "Vérifie ta date de naissance."),
+                            (f"{today.year + 1}-01-01", "Vérifie ta date de naissance."),
+                            (f"{today.year - 14}-01-01", "Il faut avoir au moins 15 ans")):
+            r = await c.post("/auth/register", data={**form, "birth_date": typed})
+            assert r.status_code == 200 and said in r.text and 'value="born@x.fr"' in r.text, typed
+        assert (await db_session.execute(select(User).where(User.email == "born@x.fr"))).first() is None
+        assert (await c.post("/auth/register", data={**form, "birth_date": "1988-02-29"})).status_code == 302
+    user = (await db_session.execute(select(User).where(User.email == "born@x.fr"))).scalar_one()
+    assert user.birth_date.isoformat() == "1988-02-29"

@@ -32,7 +32,7 @@ async def test_a_double_sign_up_lands_on_the_existing_account_page(client, db_se
     """Two submits of « Créer mon compte » at once: both pass the email check, the second insert hits the unique
     index — the normal « un compte existe déjà » page, not a 500."""
     monkeypatch.setattr("app.routers.auth.send_verification_email", lambda *args: True)
-    form = {"email": "twice@x.fr", "password": "pw-12345678"}
+    form = {"birth_date": "1990-05-17", "email": "twice@x.fr", "password": "pw-12345678"}
     assert (await client.post("/auth/register", data=form)).status_code == 302
     real_execute = db_session.execute
 

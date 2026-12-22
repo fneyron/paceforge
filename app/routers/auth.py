@@ -45,6 +45,7 @@ from app.services.auth import (
 )
 from app.features import coaching_enabled
 from app.services.email import send_login_alert_email, send_password_reset_email, send_verification_email
+from app.services.heart_rate_reference import AGE_MIN, age_on, read_birth_date, valid_birth_date
 from app.services.oauth_attempts import begin_strava, consume_strava
 from app.services.strava import StravaService
 
@@ -82,6 +83,7 @@ def agenda_accounts_active() -> list[str]:
 
 
 templates.env.globals["agenda_accounts_active"] = agenda_accounts_active
+templates.env.globals["today"] = lambda: datetime.now(timezone.utc).date()  # the latest birth date the sign-up offers
 HOME = "/sante"  # Santé is the main dashboard
 # Where a sign-in may lead instead of Santé: a connection page asked for before the login, or the race plans (the
 # method page's « Créer mon plan », carried through sign-up and the email check in the session) or an event's
@@ -129,13 +131,15 @@ async def register(
     password: str = Form(...),
     firstname: str = Form(default=""),
     lastname: str = Form(default=""),
+    birth_date: str = Form(default=""),
     next: str = Form(default=""),
 ):
     email = email.strip().lower()
     firstname = firstname.strip()
     lastname = lastname.strip()
     next = _next(next)
-    typed = {"email": email, "firstname": firstname, "lastname": lastname, "next": next}
+    typed = {"email": email, "firstname": firstname, "lastname": lastname, "birth_date": birth_date,
+             "next": next}
 
     if not valid_email(email) or not password or len(firstname) > 100 or len(lastname) > 100:
         return templates.TemplateResponse(
@@ -149,6 +153,16 @@ async def register(
             request, "auth/register.html",
             context={"error": "Le mot de passe doit contenir entre 8 et 1 024 caractères.", "error_field": "password",
                      **typed},
+        )
+
+    # the whole birth date (owner, 2026-12-22): the age behind the maximum heart rate, and the terms' minimum age
+    today, born = datetime.now(timezone.utc).date(), read_birth_date(birth_date)
+    if not valid_birth_date(born, today):
+        young = born is not None and born <= today and age_on(born, today) < AGE_MIN
+        return templates.TemplateResponse(
+            request, "auth/register.html",
+            context={"error": f"Il faut avoir au moins {AGE_MIN} ans pour créer un compte." if young
+                     else "Vérifie ta date de naissance.", "error_field": "birth_date", **typed},
         )
 
     if await count_attempt("register", client_ip(request), email):
@@ -171,6 +185,7 @@ async def register(
         password_hash=await hash_password_async(password),
         firstname=firstname or None,
         lastname=lastname or None,
+        birth_date=born,
         email_verify_token=hash_token(verify_token),  # the email gets the token, the table its hash
     )
     db.add(user)
