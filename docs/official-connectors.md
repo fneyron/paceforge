@@ -569,6 +569,44 @@ logo ni de « partenaire » sans accord (§4 iii : ne pas retirer les mentions d
 3. Connecter son compte depuis Réglages › Connexions › Withings et vérifier une vraie nuit (les points SUPPOSÉ du
    module : RMSSD en ms sur une fenêtre courte, fenêtre de la nuit, date des pesées en UTC).
 
+## MyWhoosh, par Intervals.icu (22 déc. 2026)
+
+Demandé par le propriétaire (« Fait les connecteurs my woosh », 22 déc. 2026). Code : `app/connectors/mywhoosh.py`, une
+cible de plus de `services/watch_targets.py` ; tests `tests/test_mywhoosh.py`. Éteint par défaut
+(`INTERVALS_ENABLED=false`).
+
+### Pourquoi Intervals.icu
+
+MyWhoosh ne publie aucune API. Ce qu’il offre à ses cyclistes, c’est de relier leur compte Intervals.icu (gratuit) :
+les séances prévues des 7 prochains jours y sont lues et paraissent dans le calendrier de MyWhoosh. Les outils qui
+écrivent directement chez MyWhoosh se connectent avec l’e-mail et le mot de passe de la personne : écarté.
+
+- **Aller** : les séances vélo du plan des 7 prochains jours, écrites dans le calendrier Intervals.icu de l’athlète.
+  Jamais une course, un événement, une séance fixe ou déclarée (leur contenu n’est pas celui du plan). Modifiée ou
+  déplacée, la séance est réécrite ; annulée, elle est supprimée ; faite, elle reste.
+- **Retour** : rien à construire, MyWhoosh envoie ses sorties à Strava, que PaceForge lit déjà (`VirtualRide`).
+
+### La séance envoyée
+
+Un fichier `.zwo` : des blocs à puissance constante en part de la FTP (le milieu de la zone que dit « Prévu » : 66 %
+en endurance, 98 % au seuil, 113 % en PMA, 50 % en récup). MyWhoosh applique la FTP de son propre profil. Ni
+répétition, ni rampe, ni texte libre : des utilisateurs signalent sur le forum d’Intervals.icu des séries multipliées
+et des rampes mal lues. Aucune donnée de santé ne part.
+
+### Conditions qui nous lient
+
+« Intervals.icu API Terms » (lues le 22 déc. 2026) : une app à plusieurs athlètes passe par OAuth, jamais par leurs
+clés personnelles (3.1, 8.2) ; usage commercial permis (4.1) ; dire ce qui est fait avant de demander l’accès (5.2) ;
+respecter les 429 (9.2) ; ne pas laisser croire à une affiliation (11.2).
+
+### À faire pour la production
+
+1. Déposer l’application sur intervals.icu/oauth/apply avec un compte Intervals.icu : nom PaceForge, redirection
+   `https://paceforge.fr/connect/mywhoosh/callback`, portée `CALENDAR:WRITE`. Elle reste « Pending » jusqu’à leur accord.
+2. Dans Coolify : `INTERVALS_CLIENT_ID`, `INTERVALS_CLIENT_SECRET`, `INTERVALS_ENABLED=true`, puis redéployer.
+3. Relier un compte depuis Réglages › Connexions › MyWhoosh et vérifier une vraie séance dans MyWhoosh (SUPPOSÉ : la
+   lecture de notre `.zwo` par Intervals.icu puis par MyWhoosh, un 403 = accès retiré).
+
 ## Architecture
 
 | Élément | Rôle |
@@ -632,6 +670,10 @@ relié à un seul compte PaceForge (sinon refus explicite).
 | `WHOOP_CLIENT_ID` / `WHOOP_CLIENT_SECRET` | vide | Fournis par WHOOP ; le secret signe aussi ses pushes. |
 | `WHOOP_AUTHORIZE_URL` / `WHOOP_TOKEN_URL` / `WHOOP_API_BASE_URL` | `https://api.prod.whoop.com/oauth/oauth2/auth`, `…/oauth/oauth2/token`, `https://api.prod.whoop.com/developer` | Hôtes WHOOP. |
 | `WHOOP_URLS` | vide | JSON : clés `authorize`, `token`, `profile`, `sleep`, `recovery`, `body`, `access`. |
+| `INTERVALS_ENABLED` | `false` | Interrupteur MyWhoosh (par Intervals.icu). |
+| `INTERVALS_CLIENT_ID` / `INTERVALS_CLIENT_SECRET` | vide | Fournis par Intervals.icu (Settings › Apps › Manage App). |
+| `INTERVALS_BASE_URL` | `https://intervals.icu` | Hôte OAuth et API. |
+| `INTERVALS_URLS` | vide | JSON : clés `authorize`, `token`, `upsert`, `events`, `disconnect`. |
 | `OFFICIAL_CONNECTORS_PILOT_USERS` | vide | Ids ou e-mails de comptes PaceForge (séparés par des virgules ; un e-mail est lu en base au démarrage du site) : eux seuls voient et lancent les connexions officielles. Vide : tout le monde. |
 
 Toutes sont dans `docker-compose.prod.yml` et `.env.example`.

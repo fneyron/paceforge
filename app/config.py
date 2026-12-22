@@ -144,6 +144,13 @@ class Settings(BaseSettings):
     WITHINGS_AUTHORIZE_URL: str = "https://account.withings.com/oauth2_user/authorize2"
     WITHINGS_API_BASE_URL: str = "https://wbsapi.withings.net"
     WITHINGS_URLS: str = ""
+    # MyWhoosh, through Intervals.icu (app/connectors/mywhoosh): the plan's coming rides sent to the athlete's
+    # Intervals.icu calendar, which MyWhoosh reads. The application registered at intervals.icu/oauth/apply
+    INTERVALS_ENABLED: bool = False
+    INTERVALS_CLIENT_ID: str = ""
+    INTERVALS_CLIENT_SECRET: str = ""
+    INTERVALS_BASE_URL: str = "https://intervals.icu"
+    INTERVALS_URLS: str = ""
     # while set (PaceForge account ids, comma-separated), only those accounts see and can start the official
     # connections: a first try in production on the owner's own account. Empty: every account.
     OFFICIAL_CONNECTORS_PILOT_USERS: str = ""
@@ -244,6 +251,11 @@ class Settings(BaseSettings):
     @property
     def withings_ready(self) -> bool:
         return bool(self.WITHINGS_ENABLED and self.WITHINGS_CLIENT_ID.strip() and self.WITHINGS_CLIENT_SECRET.strip())
+
+    @property
+    def intervals_ready(self) -> bool:
+        return bool(self.INTERVALS_ENABLED and self.INTERVALS_CLIENT_ID.strip()
+                    and self.INTERVALS_CLIENT_SECRET.strip())
 
     @property
     def google_calendar_ready(self) -> bool:

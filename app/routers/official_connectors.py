@@ -2,7 +2,7 @@
 the providers' pushes. Every route answers 404 while its connector is not active (enabled, with its credentials).
 
 URLs registered with the providers (docs/official-connectors.md):
-https://paceforge.fr/connect/{coros,garmin,wahoo,polar,oura,whoop,withings}/callback for OAuth, https://paceforge.fr/webhook/coros,
+https://paceforge.fr/connect/{coros,garmin,wahoo,polar,oura,whoop,withings,mywhoosh}/callback for OAuth, https://paceforge.fr/webhook/coros,
 https://paceforge.fr/webhook/garmin[/{summary type}], https://paceforge.fr/webhook/wahoo,
 https://paceforge.fr/webhook/polar, https://paceforge.fr/webhook/oura, https://paceforge.fr/webhook/whoop and
 https://paceforge.fr/webhook/withings?token=… (subscribed per athlete by PaceForge) for the pushes. They never collide with the former links' (/coros/callback,
@@ -189,6 +189,8 @@ async def disconnect(provider: str, request: Request, next: str = Form(""), user
     if conn is not None:
         await base.disconnect(db, conn)
     ok = f"{NAMES[provider]} déconnecté. Les données déjà reçues restent."
+    if provider == "mywhoosh":  # it brought nothing
+        ok = "MyWhoosh déconnecté. PaceForge n’envoie plus tes séances vélo à Intervals.icu."
     if provider == "coros":  # the COROS contract (art. 9.5): its data goes with the link (services.coros_data)
         from app.services import coros_data
 
