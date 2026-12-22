@@ -29,9 +29,10 @@ EFFORT = 1.10
 REF_GAP = 26  # the reference lines: three at most, this far apart (viewBox units)
 
 
-# A watch cuts these laps by itself, at each kilometre, mile or multiple of them (m). Choix pratique: within 2 % (a lap
-# measured from the samples is a few metres off).
-AUTO_STEPS = (1000.0, 1609.344, 2000.0, 5000.0, 8046.72, 10000.0)
+# A watch cuts these laps by itself, at each kilometre or mile (m). Choix pratique: within 2 % (a lap measured from
+# the samples is a few metres off). Longer automatic laps (a ride's 5 or 10 km) stay: they carry a power that the
+# kilometre table does not.
+AUTO_STEPS = (1000.0, 1609.344)
 AUTO_TOL = 0.02
 
 
@@ -43,7 +44,7 @@ def _n(v) -> float:
 
 
 def auto_laps(laps, pieces: int = 1) -> bool:
-    """The laps the watch cut by itself: all of one round distance (AUTO_STEPS), the last one shorter. Nobody pressed
+    """The laps the watch cut by itself: all of a kilometre or a mile (AUTO_STEPS), the last one shorter. Nobody pressed
     « lap »: the run has no intervals to show (owner, 22 Dec 2026: « Je n'ai jamais appuyé sur lap et pourtant tu as
     split par km »). A shorter lap elsewhere was pressed, or set by a session, so the laps are real — except where one
     of an outing's `pieces` ended (coaching.outings), once per join."""

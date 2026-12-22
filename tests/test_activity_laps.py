@@ -242,7 +242,7 @@ def test_the_watch_s_own_kilometre_laps_are_not_the_athlete_s():
 
     assert al.auto_laps(laps(*[1000] * 8, 499.11))  # his run
     assert al.auto_laps(laps(1003.2, 996, 1000)) and al.auto_laps(laps(1609.3, 1609.4, 700))
-    assert al.auto_laps(laps(5000, 5000, 1200))  # a ride
+    assert not al.auto_laps(laps(10000, 10000, 10000))  # a ride's, with its power: kept
     # pressed, or set by a session
     assert not al.auto_laps(laps_fixture.track_session()) and not al.auto_laps(laps_fixture.thirty_thirty())
     assert not al.auto_laps(laps(2000, 1000, 200, 1000, 200, 1000, 1500))
