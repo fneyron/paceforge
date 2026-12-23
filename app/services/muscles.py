@@ -51,7 +51,8 @@ TESTS = (
          ref='Les deux côtés à 5 % près (McGill 1999).'),
     dict(key='extensor', name='Dos', how='Buste tenu dans le vide', unit='s', hi=900, sides=False,
          low=None, mid=None,
-         count='secondes', goal='Chronomètre combien de temps tu tiens le buste à l’horizontale, dans le vide. À faire à deux.',
+         count='secondes', goal='Chronomètre combien de temps tu tiens le buste à l’horizontale, dans le vide. '
+              'À faire à deux.',
          steps=('Allongé sur le ventre au bord d’un banc ou d’un lit ferme, le bassin sur le bord et le buste dans le '
                 'vide. Quelqu’un tient tes jambes.',
                 'Croise les bras sur la poitrine et place le buste à l’horizontale.',
@@ -59,7 +60,8 @@ TESTS = (
          ref='Lu avec les deux autres tenues du tronc (ratios de McGill).'),
     dict(key='flexor', name='Abdominaux', how='Buste tenu incliné, sans dossier', unit='s', hi=900, sides=False,
          low=None, mid=None,
-         count='secondes', goal='Chronomètre combien de temps tu tiens le buste incliné en arrière, sans dossier. À faire à deux.',
+         count='secondes', goal='Chronomètre combien de temps tu tiens le buste incliné en arrière, sans dossier. '
+              'À faire à deux.',
          steps=('Assis au sol, genoux pliés à angle droit, bras croisés, le dos contre un support incliné à 60°. '
                 'Quelqu’un tient tes pieds.',
                 'Quelqu’un recule le support de 10 cm : garde la même position.',
