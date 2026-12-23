@@ -513,3 +513,37 @@ async def test_the_peak_is_offered_kept_with_the_plan_and_made_again(client, peo
                                               "long_day": "6", "base": "120", "peak": ""})
     await db_session.refresh(plan)
     assert plan.peak_minutes is None
+
+
+# ── « En semaine, par jour » (owner, 23 Dec 2026) ───────────────────────────
+
+def test_the_choices_stop_at_what_the_sport_and_the_days_hold():
+    today, days = MONDAY + timedelta(days=5), (1, 2, 3, 4, 5, 6)
+    run = cv.first_week(days, 5, 430, ULTRA, today, intent=cp.COURSE)
+    assert run["peaks"][-1] == ("1500", "25h00") and run["weekday"] == ""
+    assert run["weekdays"][:2] == [("", "Sans limite"), ("45", "45 min au plus")]
+    held = cv.first_week(days, 5, 430, ULTRA, today, intent=cp.COURSE, peak=1200, weekday=60)
+    assert held["weekday"] == "60" and held["peak_line"].startswith("Tes semaines iront jusqu’à ")
+    assert "1h00 au plus du lundi au vendredi, pas 20h00." in held["peak_line"]
+    assert int(cv.first_week(days, 5, 430, ULTRA, today, intent=cp.COURSE, weekday=60)["peaks"][-1][0]) < 1000
+    assert co.clean_peak("3000", 430, cp.BIKE) == 2100
+    assert co.clean_weekday("") is None and co.clean_weekday("70") == 60 and co.clean_weekday("5") == 45
+    assert co.clean_weekday("45", cp.BIKE) == 60, "a quality ride lasts 50 min at least"
+
+
+async def test_the_weekday_limit_is_kept_with_the_plan(client, people, db_session, clock):
+    clock.day = MONDAY + timedelta(days=3)
+    page = (await _as(client, people.athlete).get("/coaching")).text
+    assert "En semaine, par jour" in page and 'name="weekday"' in page
+    data = {"intent": "progresser", "goal": "none", "days": ["1", "3", "6"], "long_day": "6", "base": "240", "peak": ""}
+    await client.post("/coaching/plan", data={**data, "weekday": "60"})
+    plan = (await db_session.execute(select(CoachingPlan))).scalar_one()
+    assert plan.weekday_minutes == 60 and co.inputs(plan, cp.Goal()).weekday == 60
+    page = (await client.get("/coaching?refaire=1")).text
+    assert re.search(r'<option value="60" selected>1h00 au plus', page)
+    await client.post("/coaching/plan", data=data)  # a screen opened before it: left as it was
+    await db_session.refresh(plan)
+    assert plan.weekday_minutes == 60
+    await client.post("/coaching/plan", data={**data, "weekday": ""})
+    await db_session.refresh(plan)
+    assert plan.weekday_minutes is None

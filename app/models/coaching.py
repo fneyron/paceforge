@@ -69,6 +69,8 @@ class CoachingPlan(Base):
     base_minutes: Mapped[int] = mapped_column(Integer, nullable=False)  # the starting weekly minutes
     # « Semaines de pic »: the peak weeks' minutes the athlete chose; None: the plan's own, scaled to the race
     peak_minutes: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    # « En semaine, par jour »: the most a session from Monday to Friday may last (minutes); None: no limit
+    weekday_minutes: Mapped[int | None] = mapped_column(Integer, nullable=True)
     start_monday: Mapped[date] = mapped_column(Date, nullable=False)  # week 0 of the progression
     generated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     adaptations: Mapped[dict | None] = mapped_column(JSONType, nullable=True)

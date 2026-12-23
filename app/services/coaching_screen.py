@@ -413,7 +413,14 @@ def volume_line(state: co.State) -> str | None:
         cap = cp.long_cap_of(state.inputs)
         if hi >= ceiling - cp.STEP:
             race = state.goal
-            if race.race_day is not None and race.race_minutes:
+            holds = cp.week_holds(state.inputs)
+            if holds is not None and holds <= ceiling and (state.inputs.peak or state.inputs.weekday):
+                why = "ce que tes jours de course tiennent"
+                if state.inputs.weekday:
+                    why += f", {hm(state.inputs.weekday)} au plus du lundi au vendredi"
+            elif state.inputs.peak:
+                why = "le pic que tu as choisi"
+            elif race.race_day is not None and race.race_minutes:
                 why = f"le plafond pour une course de {hm(race.race_minutes)}"
             else:
                 why = "le plafond sans course, une fois et demie ton volume de départ"
