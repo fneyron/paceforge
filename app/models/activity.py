@@ -83,6 +83,9 @@ class Activity(Base):
     raw_data: Mapped[dict] = mapped_column(JSONType, nullable=False)
     streams_data: Mapped[dict | None] = mapped_column(JSONType, nullable=True)
     computed_metrics: Mapped[dict | None] = mapped_column(JSONType, nullable=True)
+    # the watch's own reading of an outing Strava also has (activity_sources.watch_copy): on such a row the columns
+    # above are Strava's, which may not go to an AI (services/mcp_tools)
+    watch_json: Mapped[dict | None] = mapped_column(JSONType, nullable=True)
 
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False

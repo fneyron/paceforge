@@ -5,7 +5,7 @@
     <div class="pf-srow-body">
         {% if mcp_ok is defined and mcp_ok %}<p class="pf-note !text-ok" role="status">{{ mcp_ok }}</p>{% endif %}
         {% for a in assistants %}
-        <p class="pf-srow-kv"><span>{{ a.name }}{% if a.health %} · avec tes données de santé{% endif %}</span><b>{% if a.last_used %}utilisé le {{ a.last_used }}{% else %}relié le {{ a.created }}{% endif %}</b></p>
+        <p class="pf-srow-kv"><span>{{ a.name }}{% if a.health %} · avec tes données de santé{% endif %}{% if not a.wide %} · sans Garmin, WHOOP ni Withings (déconnecte puis relie pour les ajouter){% endif %}</span><b>{% if a.last_used %}utilisé le {{ a.last_used }}{% else %}relié le {{ a.created }}{% endif %}</b></p>
         <form method="post" action="/settings/assistants/{{ a.id }}/disconnect" class="pf-srow-actions">
             <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
             <button type="submit" class="pf-btn pf-btn-secondary pf-btn-sm pf-btn-off">Déconnecter</button>

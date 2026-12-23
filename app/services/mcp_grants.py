@@ -17,7 +17,7 @@ from datetime import datetime, timedelta, timezone
 from urllib.parse import urlsplit
 
 from itsdangerous import BadData, URLSafeSerializer
-from sqlalchemy import delete, or_, select, update
+from sqlalchemy import delete, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
@@ -124,7 +124,7 @@ async def approve(db: AsyncSession, user_id: int, *, client_id: str, name: str, 
     """The athlete's yes: a grant waiting for its code, and the code. Not committed."""
     code = secrets.token_urlsafe(32)
     db.add(McpGrant(user_id=user_id, client_name=name[:NAME_MAX], client_hash=digest(client_id),
-                    scopes="plan health" if health else "plan", redirect_uri=redirect_uri, code_hash=digest(code),
+                    scopes="plan all health" if health else "plan all", redirect_uri=redirect_uri, code_hash=digest(code),
                     code_challenge=challenge, code_expires_at=_now() + CODE_TTL))
     await db.flush()
     return code
@@ -218,7 +218,8 @@ async def disconnect(db: AsyncSession, user_id: int, grant_id: int | None = None
 
 async def drop_health(db: AsyncSession, user_id: int) -> None:
     """The consent to health data withdrawn: no assistant reads them, even after a new consent."""
-    await db.execute(update(McpGrant).where(McpGrant.user_id == user_id).values(scopes="plan")
+    await db.execute(update(McpGrant).where(McpGrant.user_id == user_id).values(
+        scopes=func.replace(McpGrant.scopes, " health", ""))
                      .execution_options(synchronize_session=False))
 
 

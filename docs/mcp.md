@@ -21,20 +21,35 @@ et autorise. Claude lit alors son plan et y écrit des séances. Une séance éc
 | --- | --- |
 | `get_training_plan` | course visée, jours disponibles, séances (7 jours passés, 21 à venir par défaut) |
 | `list_activities`, `get_activity` | les activités de la montre, leurs kilomètres |
-| `get_health` | mesures COROS, si l’athlète a coché la case à part |
+| `get_health`, `get_recovery` | mesures par source et forme du jour, si l’athlète a coché la case à part |
+| `get_running_form` | vitesse critique, temps possibles |
+| `list_races`, `get_race` | courses, points de passage, prévisions |
 | `add_session`, `update_session`, `move_session` | par les fonctions de Coaching (`services/coaching`), mêmes règles et mêmes refus |
 | `delete_session` | seulement une séance ajoutée par l’athlète, encore à faire |
 
 60 changements par heure et par compte, 60 appels par minute, 2 000 par jour.
 
-## Ce qui ne part jamais
+## Ce qui part, source par source
 
-Ce que lit Claude part à une IA : les mêmes exclusions que l’ajustement par une IA (`services/plan_ai`), et Strava en plus.
+Propriétaire, 23 déc. 2026 : « Non il faut tout car tout est fusionne dans paceforge non ? ». Conditions relues ce jour-là :
 
-- **Garmin** : aucune activité reliée à Garmin ; une séance faite avec l’une d’elles est « non_communique ».
-- **Strava** (API Policy 5.3) : aucune activité que Strava a, même enregistrée aussi par la montre : les valeurs de
-  Strava remplacent alors celles de la montre sur la ligne. Une séance faite avec l’une d’elles est « non_communique ».
-- **Santé** : COROS seulement. Oura et WHOOP interdisent l’IA ; Withings et le téléphone n’ont pas été étudiés.
+| Source | Vers Claude | Pourquoi |
+| --- | --- | --- |
+| COROS, Wahoo, Polar | oui | rien ne l’interdit |
+| Garmin | oui | contrat, art. 15.10 : déclaration dans la politique et accord explicite (la page d’autorisation) ; 15.11 : jamais pour entraîner un modèle (la page le dit) |
+| WHOOP | oui | conditions du 6 oct. 2026, §4 : un tiers avec l’accord explicite de l’athlète ; interdit de créer, tester ou entraîner une IA, pas d’en consulter une. L’ajustement du plan par une IA garde sa lecture stricte |
+| Withings | oui | accord développeur du 24 avril 2023 : rien sur l’IA |
+| Apple Santé, Health Connect | oui | App Review 5.1.2(i) et règles de Google Play : accord explicite, IA tierce nommée |
+| Strava | **non** | API Policy 5.3 : ni ses données ni ce qui en dérive dans le contexte d’une IA, sauf par le MCP de Strava (3.5) |
+| Oura | **non** | accord du 8 juin 2026, §4(d) : une IA ne lit Oura que par le MCP d’Oura |
+
+- **Une sortie que Strava a aussi** : ses valeurs remplacent celles de la montre sur la ligne. Ce que la montre a dit est
+  gardé à part (`activities.watch_json`, écrit à chaque synchronisation : `activity_sources.watch_copy`) et part seul. Sans
+  copie, rien ne part, et une séance faite avec elle est « non_communique ».
+- **Ce que PaceForge calcule** : la forme du jour est calculée sans les lignes de Strava ni d’Oura
+  (`mcp_tools._only_shared`). La charge de la semaine, la vitesse critique et les prévisions de course ne partent que si aucune
+  activité de Strava n’est dans leur fenêtre (`_hidden_since`).
+- **Les liens d’avant** (`McpGrant.wide` faux) gardent ce que leur page disait : ni Garmin, santé COROS seulement.
 
 ## La connexion
 

@@ -16,7 +16,7 @@
     <p>{{ name }} pourra&nbsp;:</p>
     <ul class="list-disc pl-4 space-y-0.5">
         <li>lire ton plan, tes séances et tes notes&nbsp;;</li>
-        <li>lire les activités de ta montre (jamais celles que Strava ou Garmin ont aussi)&nbsp;;</li>
+        <li>lire les activités de tes montres, Garmin compris (jamais les données de Strava), et tes courses avec leurs prévisions&nbsp;;</li>
         <li>ajouter, modifier et déplacer des séances, et supprimer celles que tu as ajoutées.</li>
     </ul>
     {% if not coaching %}<p class="text-sm text-gray-500">Coaching n’est pas ouvert sur ton compte&nbsp;: seules tes activités seront lisibles.</p>{% endif %}
@@ -26,10 +26,10 @@
         {% if health %}
         <label class="pf-consent-check">
             <input type="checkbox" name="health" value="1">
-            <span>Partager aussi mes données de santé<span class="block text-xs text-gray-500 mt-1">Sommeil, VFC, FC de nuit et autres mesures de ta montre COROS, envoyées à cet assistant quand il les demande. Facultatif.</span></span>
+            <span>Partager aussi mes données de santé<span class="block text-xs text-gray-500 mt-1">Sommeil, VFC, FC de nuit, poids et autres mesures de COROS, Garmin, WHOOP, Withings et de ton téléphone (jamais Oura), et ta forme du jour. Facultatif.</span></span>
         </label>
         {% endif %}
-        <p class="text-sm text-gray-500">Ce que l’assistant lit part chez son éditeur (Anthropic pour Claude, hors de l’Union européenne), selon les conditions de ton compte chez lui. Tu peux le déconnecter à tout moment dans Réglages › Connexions.</p>
+        <p class="text-sm text-gray-500">Autoriser, c’est accepter que ces données, dont celles de Garmin, partent vers une IA&nbsp;: celle de l’éditeur de l’assistant (Anthropic pour Claude, hors de l’Union européenne), selon les conditions de ton compte chez lui. Désactives-y l’entraînement des modèles sur tes conversations. Tu peux le déconnecter à tout moment dans Réglages › Connexions.</p>
         <p class="text-sm"><a class="pf-link" href="/privacy#assistants">En savoir plus</a></p>
         <div class="pf-ev-actions">
             <button type="submit" name="answer" value="oui" class="pf-btn pf-btn-primary">Autoriser</button>

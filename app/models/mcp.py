@@ -36,5 +36,11 @@ class McpGrant(Base):
     last_used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
     @property
+    def wide(self) -> bool:
+        """Every source whose terms let an assistant read it (mcp_tools); a link made before 23 Dec 2026, whose page
+        only spoke of COROS and left Garmin out, keeps to that."""
+        return "all" in (self.scopes or "").split()
+
+    @property
     def health(self) -> bool:
         return "health" in (self.scopes or "").split()
