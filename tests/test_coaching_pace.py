@@ -2,7 +2,7 @@
 (Smyth & Muniz-Pumares 2020), the paces and heart-rate ranges it gives each kind of session, the ticket's « Cible »
 row — planned, done, for the person who follows the plan, without data — and the calendar feed's line."""
 import re
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 
 import pytest
 
@@ -263,15 +263,15 @@ async def test_the_ticket_shows_the_target_large_and_no_feel_beside_numbers(clie
     assert "conversation" not in ticket, "numbers: no talk test beside them"
     assert "D’où viennent" not in page and "data-tool-open" not in page, "the explanation lives in the tool"
     how = (await client.get("/settings")).text.split('id="methode"')[1]
-    assert "Les allures valent sur le plat" in how and "« max » sur un footing" in how, "« Comment ça marche » says it"
+    assert "Les allures valent sur le plat" in how and "«\u00a0max\u00a0» sur un footing" in how, "« Comment ça marche » says it"
     assert not re.search(r"Hunter|Nixon|Billat|Smyth|\(H\)", page), "sources stay in the docs"
     # a threshold session: the efforts' target
     q = next(r for r in await _rows(db_session, athlete) if r.day > easy.day and r.status == co.PLANNED
              and r.kind == cp.FOOTING)
     await client.post(f"/coaching/sessions/{q.id}/edit", data={"kind": cp.QUALITY, "minutes": "50"}, headers=HTMX)
     ticket = _ticket((await client.get(f"/coaching?d={q.day}")).text, q.id)
-    assert re.search(r'<tr class="is-effort"><th scope="row">\d × 8\u00a0min</th><td class="pf-cal-tdur"></td>'
-                     r'<td>4:40\u2060–\u20604:50\u202f/km · 149\u2060–\u2060167\u202fbpm</td></tr>', ticket), "the efforts' targets"
+    assert re.search(r'<tr class="is-l3 is-effort"><th scope="row">\d × 8\u00a0min</th><td class="pf-cal-tdur"></td>'
+                     r'<td>4:40\u2060–\u20604:50\u202f/km · 149\u2060–\u2060167\u202fbpm<span class="pf-zones"', ticket), "the efforts' targets"
     assert "Échauffement" in ticket and "Retour au calme" in ticket and "Distance prévue" in ticket
     # done: what was planned, and what was done
     done = await _past_session(db_session, plan, same_today - timedelta(days=1), status=co.DONE, done_minutes=45,
@@ -312,6 +312,7 @@ async def test_without_data_one_quiet_line_leads_to_the_maximum(client, people, 
     easy = next(r for r in rows if r.day > same_today and r.kind == cp.FOOTING)
     ticket = _ticket((await _as(client, athlete).get(f"/coaching?d={easy.day}")).text, easy.id)
     assert '<a class="pf-cal-link" href="/settings#max-heart-rate">Confirme ta FC max</a>' in ticket
+    ticket = re.sub(r"<option.*?</option>", "", ticket)  # « Modifier » offers paces to choose from: not a target
     assert "/km" not in ticket and "bpm" not in ticket and "D’où viennent" not in ticket
     # no number at all: the talk test stays, so nobody is left without guidance
     assert re.search(r'<p class="pf-cal-one-t">Facile\s: tu peux tenir une conversation\.</p>', ticket)
@@ -327,3 +328,87 @@ async def test_the_feed_carries_the_target(client, people, beta, db_session, sam
     client._transport.app.dependency_overrides.pop(get_current_user)
     body = (await client.get(f"/coaching/cal/{plan.feed_token}.ics")).text.replace("\r\n ", "")
     assert "Cible : pas plus vite que 5:30 /km sur le plat\\, 112–148 bpm." in body
+
+
+def test_the_fastest_window_skips_a_downhill_one_whatever_the_order():
+    """The altitude is read only for a faster window: the fastest one that is not downhill still wins."""
+    times = list(range(0, 601))
+    distances = [4.0 * t if t <= 200 else 800 + 3.0 * (t - 200) for t in times]  # 4 m/s for 800 m, then 3 m/s
+    flat = pace.stream_efforts(times, distances, [100.0] * 601, targets=(400,))
+    assert [e.seconds for e in flat] == [pytest.approx(100, abs=1)]
+    drop = [100.0 - 0.1 * t if t <= 200 else 80.0 for t in times]  # the fast part is downhill
+    left = pace.stream_efforts(times, distances, drop, targets=(400,))
+    assert left and left[0].seconds > 105
+
+
+async def test_a_run_added_reads_its_own_stream_only(db_session, people):  # noqa: F811
+    """The efforts are kept run by run (owner, 22 Dec 2026): a new run never has the 16 weeks read again; and another
+    process finds them in Redis."""
+    from sqlalchemy import event
+
+    from app.models.activity import Activity
+
+    user = people.athlete
+    today = date(2026, 12, 22)
+
+    def run(k):
+        n = 1800
+        return Activity(user_id=user.id, name=f"run {k}", sport_type="Run", distance=5400.0, moving_time=n,
+                        elapsed_time=n, total_elevation_gain=0, raw_data={},
+                        start_date=datetime(2026, 12, 21, 7, tzinfo=timezone.utc) - timedelta(days=k),
+                        streams_data={"time": list(range(n)), "distance": [3.0 * t for t in range(n)]})
+    db_session.add_all([run(k) for k in range(1, 26)])
+    await db_session.flush()
+    await pace.for_athlete(db_session, user.id, today)
+    assert len(pace._efforts) == 25
+    db_session.add(run(26))
+    await db_session.flush()
+    reads = []
+
+    def seen(conn, cursor, statement, parameters, context, many):
+        if "streams_data" in statement and "IS NOT NULL" not in statement and statement.startswith("SELECT"):
+            reads.append(len(parameters))
+    engine = db_session.get_bind()
+    event.listen(engine, "before_cursor_execute", seen)
+    try:
+        await pace.for_athlete(db_session, user.id, today)
+    finally:
+        event.remove(engine, "before_cursor_execute", seen)
+    assert reads == [1], "the new run's stream only"
+
+
+async def test_the_efforts_are_shared_between_processes(monkeypatch):
+    kept: dict[str, str] = {}
+
+    class Pipe:
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *a):
+            return None
+
+        def set(self, name, value, ex):
+            assert ex == pace.SHARED_DAYS * 86400
+            kept[name] = value
+
+        async def execute(self):
+            return None
+
+    class Redis(Pipe):
+        def pipeline(self, transaction):
+            return Pipe()
+
+        async def mget(self, names):
+            return [kept.get(n) for n in names]
+    monkeypatch.setattr(pace, "SHARED", True)
+    monkeypatch.setattr(pace, "_redis", Redis)
+    key = (7, datetime(2026, 12, 22, tzinfo=timezone.utc), "bare")
+    await pace._share({key: [pace.Effort(400.0, 90.5)]})
+    pace.forget()  # another worker
+    assert await pace._recall([key, (8, None, "bare")]) == {7: [pace.Effort(400.0, 90.5)]}
+
+    def down():
+        raise OSError("no Redis")
+    pace.forget()
+    monkeypatch.setattr(pace, "_redis", down)
+    assert await pace._recall([key]) == {}  # read again from the streams, never an error

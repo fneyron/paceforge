@@ -47,6 +47,7 @@ PROVIDER = "garmin"
 PROVIDER_NAME = "PaceForge"  # workoutProvider and workoutSourceId (≤ 20 characters)
 NAME_MAX, DESCRIPTION_MAX, STEP_MAX = 60, 1024, 512  # the name's: choix pratique (a watch's line); the others Garmin's
 API_PATHS = {"workout": "/training-api/workout", "schedule": "/training-api/schedule"}
+PACE_ROOM_S = 5  # choix pratique: s/km on either side of a single pace a person chose
 SPACING_S = 0.5  # choix pratique: between two calls to Garmin, never a burst (tests set it to 0)
 
 
@@ -100,6 +101,13 @@ def _fast_range(reference: float | None) -> tuple[int, int] | None:
 
 def _bpm(r: tuple[int, int]) -> str:
     return f"{r[0]}-{r[1]} bpm"
+
+
+def _pace_target(aim: tuple[float, float]) -> tuple[float, float]:
+    """(slow, fast) s/km for a watch: one single pace is given PACE_ROOM_S on either side, or it would alert at every
+    step."""
+    fast, slow = min(aim), max(aim)
+    return (slow + PACE_ROOM_S, fast - PACE_ROOM_S) if slow == fast else (slow, fast)
 
 
 def _speed(seconds_per_km: float) -> float:
@@ -162,8 +170,10 @@ def steps(row, *, reference: float | None, critical=None, goal=None, pace_on: bo
 
     if kind == cp.RACE:
         return [_step(nxt(), "ACTIVE", name(row, goal))]
-    if cp.is_fixed(structure) or cp.is_declared(structure):
+    if cp.is_held(structure) or cp.is_declared(structure):
         said = cs_.FIXED_LINE + "." + (f" {structure['note']}" if structure.get("note") else "")
+        if cp.is_event(structure):
+            said = cp.describe(kind, structure)
         return [_step(nxt(), "ACTIVE", said, row.minutes * 60)]
     cible = structure.get("cible") or {}
     aim_pace: tuple[float, float] | None = (float(cible["pace"][0]), float(cible["pace"][1])) if len(
@@ -172,6 +182,9 @@ def steps(row, *, reference: float | None, critical=None, goal=None, pace_on: bo
         cible.get("hr") or ()) == 2 else None
     climb = cv.climb_of(row)
     blocs = any(s.get("t") == "bloc" for s in structure.get("steps") or [])
+    if kind == cp.FOOTING and not blocs and critical is not None and not aim_pace \
+            and cp.main_level(kind, structure) == 3:  # a footing a person made « soutenu »: the threshold's pace
+        aim_pace = pace.threshold(critical)
     out: list[dict] = []
     for st in structure.get("steps") or []:
         t, level = st.get("t"), int(st.get("level") or 2)
@@ -193,7 +206,7 @@ def steps(row, *, reference: float | None, critical=None, goal=None, pace_on: bo
                     fast_s, slow_s = min(band), max(band)
                     words.append(f"Allure {cv.pace_range(fast_s, slow_s)} /km sur le plat.")
                     if pace_on:
-                        speed = (slow_s, fast_s)
+                        speed = _pace_target((fast_s, slow_s))
             if speed is None and not any(w.startswith("Allure") for w in words) and kind != cp.HILLS:
                 words.append(cp.FEEL.get(level, cp.FEEL[3]))
             if effort < cp.LAG_MIN:
@@ -203,7 +216,7 @@ def steps(row, *, reference: float | None, critical=None, goal=None, pace_on: bo
                 if r:
                     words.append(f"Cardio en fin d'effort : {_bpm(r)}.")
             else:
-                hr = aim_hr if aim_hr and reference else _zone_range(reference, 3)
+                hr = aim_hr if aim_hr and reference else _zone_range(reference, level)
                 if hr:
                     words.append(f"Cardio {_bpm(hr)}.")
             if not words:
@@ -229,7 +242,7 @@ def steps(row, *, reference: float | None, critical=None, goal=None, pace_on: bo
             if main and aim_pace:
                 words.append(f"Allure {cv.pace_range(min(aim_pace), max(aim_pace))} /km sur le plat.")
                 if pace_on:
-                    speed = (max(aim_pace), min(aim_pace))
+                    speed = _pace_target(aim_pace)
             elif level <= 2 and critical is not None and not climb:
                 words.append(f"Pas plus vite que {cv.pace_label(pace.easy_cap(critical))} /km.")
             elif climb and kind == cp.LONG and main:
@@ -253,7 +266,7 @@ def description(row, *, reference: float | None, critical=None, goal=None) -> st
 
     from app.services import coaching_plan as cp
 
-    if cp.is_fixed(row.structure) or cp.is_declared(row.structure):  # its content is the athlete's: no feel, no target
+    if cp.is_held(row.structure) or cp.is_declared(row.structure):  # its content is the athlete's: no feel, no target
         return plain((row.structure or {}).get("text") or cp.FIXED_TEXT, DESCRIPTION_MAX)
     parts = [ics.description(row, "").strip(), cv.guidance(row.kind, row.structure, reference, critical, goal)]
     said = []

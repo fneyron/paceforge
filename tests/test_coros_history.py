@@ -214,6 +214,31 @@ async def test_legacy_completion_is_repaired_even_without_coros_rows(db_session,
     assert len([1 for name, _ in fake.tool_calls if name == "querySportRecords"]) == 3
 
 
+async def test_coros_keeps_its_own_copy_of_the_outings_strava_has(db_session, test_user, fake, no_commit):
+    """Its detail and laps too, beside Strava's values, and through the next syncs; erased with COROS's data."""
+    now = datetime.now(timezone.utc).replace(microsecond=0)
+    conn = await _link(db_session, test_user, sessions_synced_at=now)
+    laps = [{"moving_time": 60, "distance": 200}]
+    recent, old = [Activity(user_id=test_user.id, strava_activity_id=i, coros_activity_id=i, name="s", sport_type="Run",
+                            start_date=now - timedelta(days=days), distance=9900, moving_time=2900, elapsed_time=2900,
+                            total_elevation_gain=7, max_heartrate=150, laps=laps, raw_data={"resource_state": 3})
+                   for i, days in ((301, 20), (302, 120))]
+    db_session.add_all([recent, old])
+    await db_session.flush()
+    fake.sessions = [{"label": i, "code": 100, "start": now - timedelta(days=days), "seconds": 3000, "km": 10, "hr": 140}
+                     for i, days in ((301, 20), (302, 120))]
+    for _ in range(2):
+        assert (await coros.run_sync(db_session, conn))["ok"]
+        await db_session.refresh(recent)
+        copy = recent.watch_json
+        assert copy["source"] == "coros" and copy["max_heartrate"] == 171 and len(copy["laps"]) > 1
+        assert copy["detail"] and copy["code"] == 100
+        assert (recent.distance, recent.max_heartrate, recent.laps, recent.total_elevation_gain) == (9900, 150, laps, 7)
+    asked = [a["labelId"] for name, a in fake.tool_calls if name == "queryActivityLapData"]
+    assert asked == ["301"]  # read once, and only for the recent one
+    assert old.watch_json["average_heartrate"] == 140 and "laps" not in old.watch_json
+
+
 async def test_history_rechecks_weekly_to_find_late_uploads(db_session, test_user, fake, no_commit):
     now = datetime.now(timezone.utc)
     conn = await _link(db_session, test_user)

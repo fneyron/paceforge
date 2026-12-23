@@ -87,6 +87,12 @@
         if (event.key === "Tab") document.documentElement.removeAttribute("data-pf-pointer");
     }, true);
 
+    // The ressenti tapped (Coaching, a run's page) is shown as chosen at once; the server's answer then replaces its part.
+    document.addEventListener("click", function (event) {
+        var feel = event.target.closest && event.target.closest("[data-feel]");
+        if (feel) feel.parentNode.querySelectorAll("[data-feel]").forEach(function (b) { b.setAttribute("aria-pressed", String(b === feel)); });
+    });
+
     // Activités › « Semaines précédentes » (partials/load_more.html): aria-disabled while it loads (never disabled:
     // the focus would drop to the page); once the weeks are in, the focus goes to the first one added (its heading)
     // and the polite region under the list says how many came. The button itself is swapped out of band.

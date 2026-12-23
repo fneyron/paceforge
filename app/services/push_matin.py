@@ -12,8 +12,8 @@ reaches Santé when the watch syncs) until WAIT_UNTIL, so the session is the one
 most (coaching_plans.morning_push_on); nothing on a rest day, nor once the session is done or marked « Pas faite »;
 nothing past LATEST (a round that was down does not announce the morning's session at lunch).
 
-Nothing about health in it, as in the calendar feed: the session's name as the plan now holds it (a lightened one reads
-« Footing 40 min »; why stays on the athlete's own page).
+Nothing about health in it, as in the calendar feed: the session as the plan now holds it, said with its content
+(coaching_today.announce; a lightened one reads « Footing de 40 min. Facile : … »; why stays on the athlete's page).
 """
 from __future__ import annotations
 
@@ -69,7 +69,7 @@ async def morning(db: AsyncSession, plan: CoachingPlan, user: User, now: datetim
     await db.commit()
     if row is None:
         return 0
-    body = ct._name(row)
+    body = ct.announce(row)
     from app.services import push_ressenti
     url = push_ressenti.link(f"/coaching?d={c.today.isoformat()}")
     messages = [{"to": t.token, "title": TITLE, "body": body, "data": {"url": url}, "sound": "default"}

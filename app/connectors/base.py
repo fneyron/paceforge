@@ -40,7 +40,7 @@ from app.crypto import decrypt_secret, encrypt_secret
 from app.models.activity import Activity
 from app.models.official_connection import OfficialConnection
 from app.services import activity_env
-from app.services.activity_sources import find_twin, merge_twins
+from app.services.activity_sources import find_twin, merge_twins, watch_copy
 from app.services.health import _ago
 
 logger = logging.getLogger(__name__)
@@ -106,6 +106,9 @@ def module(provider: str) -> ModuleType:
     if provider == "withings":
         from app.connectors import withings
         return withings
+    if provider == "mywhoosh":
+        from app.connectors import mywhoosh
+        return mywhoosh
     raise KeyError(provider)
 
 
@@ -438,6 +441,10 @@ async def status(db: AsyncSession, user_id: int, provider: str) -> dict:
         "missing": module(provider).missing_permissions(conn.scopes),
         "syncing": False,
     })
+    if provider == "mywhoosh":  # it brings nothing: how many of the plan's rides are there, still to come
+        from app.services import watch_targets
+
+        out["sent"] = await watch_targets.coming(db, user_id, provider)
     return out
 
 
@@ -488,6 +495,15 @@ def _own_row(act: Activity, provider: str) -> bool:
         getattr(act, column) is None for p, column in ID_COLUMNS.items() if p != provider)
 
 
+def _keep_copy(act: Activity, provider: str, fields: dict) -> None:
+    """This watch's own values of an outing Strava has too (Activity.watch_json); another watch's copy stays."""
+    if act.strava_activity_id is None or (act.watch_json or {}).get("source") not in (None, provider):
+        return
+    copy = watch_copy(provider, fields)
+    if act.watch_json != copy:
+        act.watch_json = copy
+
+
 def _changed(act: Activity, fields: dict) -> bool:
     for key in _CORE:
         old, new = getattr(act, key), fields.get(key)
@@ -509,6 +525,7 @@ async def import_activity(db: AsyncSession, user_id: int, provider: str, fields:
         return "foreign", None
     if act is not None:
         if not _own_row(act, provider):
+            _keep_copy(act, provider, fields)
             return "kept", act
         old = act.raw_data or {}
         changed = _changed(act, fields)
@@ -530,6 +547,7 @@ async def import_activity(db: AsyncSession, user_id: int, provider: str, fields:
     if twin is not None:
         if getattr(twin, column) is None:
             setattr(twin, column, pid)
+        _keep_copy(twin, provider, fields)
         return "linked", twin
     act = Activity(user_id=user_id, **fields)
     db.add(act)

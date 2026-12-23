@@ -56,7 +56,8 @@ BATCH, ACTIVITY_BATCH, ROUTE_BATCH = 500, 25, 10
 
 # the account's own fields; every other users column is a secret, a token or internal bookkeeping
 ACCOUNT_FIELDS = ("id", "email", "email_verified", "firstname", "lastname", "profile_picture_url", "created_at",
-                  "updated_at", "timezone", "weight_kg", "weight_set_at", "sex", "birth_year", "max_heart_rate", "ftp_watts",
+                  "updated_at", "timezone", "weight_kg", "weight_set_at", "sex", "birth_date", "birth_year",
+                  "max_heart_rate", "ftp_watts",
                   "health_source", "preferred_sports", "weekly_volume_target_km", "auto_post_comments", "race_name",
                   "race_date", "race_distance_km", "initial_sync_done", "health_consent_at", "health_consent_version")
 LINK_FIELDS = ("connected_at", "last_sync_at", "last_error", "needs_reauth")
@@ -90,8 +91,8 @@ evenements.json         les événements dont tu fais partie (sorties de groupe,
 coaching_seances.json   tes séances de coaching : jour, type, durée, statut, ressenti, note, commentaire de qui suit ton plan
 coaching_ajustements_ia.json  les ajustements de ton plan par une IA, si tu l’as activé : la séance avant et après,
                         la raison, ce qui l’a déclenché, la date, et si tu l’as annulé
-seances_montre.json     les séances de ton plan envoyées sur ta montre (Garmin Connect), si tu l’as activé : la
-                        séance, le jour, les identifiants de Garmin, quand elle a été envoyée et modifiée
+seances_montre.json     les séances de ton plan envoyées sur ta montre (Garmin Connect, COROS) ou à MyWhoosh par
+                        Intervals.icu, si tu l’as activé : la séance, le jour, les identifiants de ce service, quand elle a été envoyée et modifiée
 anciennes_fonctions/    s’il y en a, ce qu’avaient enregistré les fonctions retirées (analyses, messages,
                         bilans de la semaine, plans générés, simulations)
 """
@@ -215,7 +216,7 @@ async def _legacy_batches(db: AsyncSession, table: str, user_id: int,
 
 
 # the plan's own fields: never the calendar feed's token (nor its hash)
-COACHING_PLAN_FIELDS = ("intent", "level", "level_read", "route_id", "race_name", "race_date", "race_km", "race_target_s", "days", "long_day", "base_minutes", "peak_minutes", "start_monday", "generated_at", "adaptations",
+COACHING_PLAN_FIELDS = ("intent", "level", "level_read", "route_id", "race_name", "race_date", "race_km", "race_target_s", "days", "long_day", "base_minutes", "peak_minutes", "start_monday", "generated_at", "adaptations", "block_responses",
                         "goal_state", "form_on_at", "form_state", "moments", "fixed", "created_at", "updated_at")
 
 

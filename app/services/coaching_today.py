@@ -15,6 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.coaching import CoachingPlan, CoachingSession
 from app.services import coaching_plan as cp
+from app.services import coaching_view as cv
 from app.services.viz import hm
 
 AHEAD_DAYS = 7  # a rest day names the next session within a week
@@ -33,14 +34,38 @@ class Today:
     name: str           # « Footing 45 min »
     when: str           # « aujourd'hui », « demain », « jeudi »
     text: str           # the whole line: « Aujourd'hui : Footing 45 min »
-    href: str           # Coaching, at that day
+    href: str           # that session: its run's page once done, else Coaching with the session open
 
     def as_dict(self) -> dict:
         return asdict(self)
 
 
 def _name(row: CoachingSession) -> str:
-    return f"{cp.title(row.kind, row.structure)} {hm(row.minutes)}"
+    return f"{cv.session_name(row)} {hm(row.minutes)}"
+
+
+FIXED_SAID = "fractionné, côtes ou club, à toi de choisir."  # no name typed: the plan does not know its content
+FIXED_NAMED_SAID = "une séance intense, son contenu est le tien."
+
+
+def announce(row: CoachingSession) -> str:
+    """The session said so that the lock screen is enough to know what to do (owner, 2026-12-23, on « Séance dure
+    1h35 », which also reads « the session lasts 1h35 »: « Ça veut rien dire séance dure »): its name, its duration,
+    then its content (« Séance au seuil de 55 min : 3 × 8 min soutenu, récup 2 min. ») or, for a steady one, how it
+    feels. Nothing about health, as `_name`."""
+    said, text = f"{cv.session_name(row)} de {hm(row.minutes)}", cp.describe(row.kind, row.structure).strip()
+    if cp.is_fixed(row.structure):
+        structure = row.structure or {}
+        unnamed = cp.title(row.kind, structure) == cp.FIXED_NAME
+        note = structure.get("note")
+        return f"{said} : {FIXED_SAID if unnamed else FIXED_NAMED_SAID}" + (f" {note}" if note else "")
+    if cp.is_event(row.structure):
+        return f"{said}. {text}".strip()
+    if row.kind == cp.RACE:
+        return f"Course : {text}" if text else said
+    if text:
+        return f"{said} : {text.rstrip('.')}."
+    return f"{said}. {cp.FEEL.get(cp.main_level(row.kind, row.structure), cp.FEEL[2])}"
 
 
 def _when(day: date, today: date) -> str:
@@ -49,6 +74,14 @@ def _when(day: date, today: date) -> str:
     if day == today + timedelta(days=1):
         return "demain"
     return WEEKDAYS[day.weekday()]
+
+
+def _href(row: CoachingSession) -> str:
+    """The session itself (owner, 23 Dec 2026: « Quand je clique sur la séance du jour 44 min ça me renvoie pas sur la
+    séance »): its run's page once done, else Coaching with that session open (coaching-calendar.js reads the anchor)."""
+    if row.status == "done" and row.activity_id is not None:
+        return f"/activity/{row.activity_id}"
+    return f"/coaching?d={row.day.isoformat()}#seance-{row.id}"
 
 
 async def today_session(db: AsyncSession, user_id: int, today: date) -> Today | None:
@@ -68,13 +101,13 @@ async def today_session(db: AsyncSession, user_id: int, today: date) -> Today | 
         done, missed = row.status == "done", row.status == "missed"
         return Today(day=today.isoformat(), rest=False, done=done, missed=missed, name=name, when="aujourd'hui",
                      text=f"Aujourd'hui : {name}" + (" · pas faite" if missed else ""),
-                     href=f"/coaching?d={today.isoformat()}")
+                     href=_href(row))
     nxt = next((r for r in rows if r.day > today and r.status == "planned"), None)
     if nxt is None:
         return None
     name, when = _name(nxt), _when(nxt.day, today)
     return Today(day=nxt.day.isoformat(), rest=True, done=False, missed=False, name=name, when=when,
-                 text=f"Repos aujourd'hui · {when} : {name}", href=f"/coaching?d={nxt.day.isoformat()}")
+                 text=f"Repos aujourd'hui · {when} : {name}", href=_href(nxt))
 
 
 REMINDER_DAYS = 7  # the phone schedules a week of reminders at a time (mobile/src/reminders.ts)

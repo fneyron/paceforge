@@ -66,6 +66,11 @@ def personal_api_visible() -> bool:
     return bool(settings.PERSONAL_API_VISIBLE)
 
 
+def mcp_enabled() -> bool:
+    """Whether an assistant can be linked to an account (config.MCP_ENABLED, docs/mcp.md)."""
+    return bool(settings.MCP_ENABLED)
+
+
 def coaching_for(user) -> bool:
     """Whether this account has Coaching: any signed-in account by default, the listed emails when restricted."""
     if user is None:
@@ -118,9 +123,11 @@ def coaching_beat_schedule() -> dict:
     # and, every hour at :12, the form's round: the plans whose athlete turned « Adapter mes séances à ma forme » on,
     # in their own morning, until this morning's index is read (none has the option: one small query, nothing more)
     # and, every 3 hours at :47, the calendars of the athletes who gave an address in « Mon agenda » are read again
+    # and, every ten minutes, today's session on the COROS watches (services/coros_watch), 5:00 to 22:00 on each clock
     # and, every ten minutes, « Séance du jour » by push from 7:30 on each athlete's clock (services/push_matin)
     return {"coaching-daily": {"task": "paceforge.coaching_daily", "schedule": crontab(hour=3, minute=27)},
             "push-morning": {"task": "paceforge.push_morning", "schedule": crontab(minute="4-59/10")},
+            "coros-workouts": {"task": "paceforge.coros_workouts", "schedule": crontab(minute="9-59/10")},
             "coaching-morning": {"task": "paceforge.coaching_morning", "schedule": crontab(minute=12)},
             "coaching-agenda": {"task": "paceforge.coaching_agenda_round",
                                 "schedule": crontab(minute=47, hour="*/3")}}

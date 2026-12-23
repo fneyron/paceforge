@@ -23,7 +23,10 @@ The plan is in TIME (minutes, to 5), week by week, Monday to Sunday on the athle
   row (Stanley 2013); no session under 30 min (Garber 2011); sessions on the available days only;
 - a trail race: the long run and the long-hill session carry a climb to aim at, the race's D+ per hour scaled to
   the session, growing across the plan and capped (H, `climb_target`; uphill running is its own ability: Balducci
-  2016; Ehrström 2018); a road race, or no race: none;
+  2016; Ehrström 2018); a road race, or no race: none. Those sessions also say how to run their descents
+  (`descent`): « courues » to prepare the thighs — prior downhill running is the best protection against the
+  eccentric damage of a race's descents (Bontemps 2020) —, « en souplesse » from DESCENT_EASE_DAYS before the
+  race, the 4 to 5 days the force lost after a downhill run takes to come back (Bontemps 2020);
 - the ressenti (`adaptation`): a lighter week, a repeated week or a restart, each kept with its reason (what the
   athlete reports follows the load better than what is measured: Saw 2016; the figures are ours, H);
 - the form, for an athlete who turned the option on (docs/coaching.md › « La forme »): on a morning Santé's index
@@ -35,13 +38,16 @@ The plan is in TIME (minutes, to 5), week by week, Monday to Sunday on the athle
   « pour performer » (a time aimed at) keeps today's rules; a plan made before the profiles (intent None) keeps
   the rules it was made with (`rule_set`); a level read from the history (`read_level`): a « débutant » gets easy
   weeks first and NOVICE_MAX_DAYS days at most (`novice`, `days_used`).
-- the fixed session (docs/coaching.md › « La séance fixe »): one weekly session the athlete brings (a club's), on its
-  weekday, at its duration — the week's quality session, its content the club's; the plan writes its own second one
-  beside it when the rules allow two, and none when they allow none (`Fixed`, `week_sessions`).
+- the weekly sessions (docs/coaching.md › « Les séances de chaque semaine »): up to FIXED_MAX hard sessions the athlete
+  brings (a club's), each on its weekday, at its duration — the week's quality sessions, their content the club's; the
+  plan writes its own second one beside a single one when the rules allow two, and none when they allow none (`Fixed`,
+  `week_sessions`).
 - the sport (docs/coaching.md › « Le vélo »): a cycling plan (`Inputs.sport` BIKE) keeps every rule above — the
   phases, the +10 %, the lighter weeks, the hard share, never two hard days in a row, the ressenti — with the
   cycling sessions (BIKE_TEMPLATES: Seiler 2013, Stepto 1999, all on cyclists) and its own volumes (BIKE_*: (H), a
   ride is longer than a run for the same effort); its sessions say so (`structure["sport"]`).
+- the events (docs/coaching.md › « Les événements »): one the athlete comes to is that day's session, and the week is
+  written around it (`Occasion`, coaching_around.arrange).
 tests/test_coaching_plan.py pins each value and its mark.
 """
 import math
@@ -104,6 +110,13 @@ QUALITY_FROM_DAYS = 2  # (H) one quality session from 2 sessions a week (the rac
 QUALITY_MIN_WEEK = 75  # (H) …in a week of 75 min or more (a 45-min session and a 30-min run; the race's own minutes count in its week)
 QUALITY_FROM_DAYS_BEFORE = 3  # (H) a plan made before the profiles: one quality session from 3 available days, as it was made
 TWO_QUALITY = (5, 240)  # (H) two — never more (Seiler & Tønnessen 2009) — from 5 available days and a base of 4 h, a race « pour performer » or « Progresser » entraîné only
+# a block that changed nothing (services/block_response, docs/progression-par-bloc.md): each « dose » after it. All 21
+# who had not answered to 6 weeks of cycling answered once 2 sessions of 60 min a week were added (Montero & Lundby
+# 2017, 78 untrained young men); skiers who had not answered to volume answered to more intensity (Gaskill 1999).
+# Adding whole sessions is not done here: the weekly rise stays GROWTH's, the hard share and SPIKE hold as before
+DOSE_CEILING = 0.10  # (H) the weekly ceiling 10 % higher: one more GROWTH step (Montero 2017 for the principle)
+DOSE_REPS = 1  # (H) one more repetition in the plan's own quality sessions, within HARD_SHARE (Gaskill 1999)
+DOSE_MAX = 2  # (H) two doses at most in a plan (no study)
 WARM_UP, COOL_DOWN = 15, 10  # (H) around the efforts: a warm-up helps (Fradkin 2010); a cool-down, not shown to
 REP_EVERY = 2  # (H) one more repetition every 2 weeks of a phase (no study)
 ADAPT_FACTOR = 0.8  # (H) a lighter week after the ressenti: −20 % (the principle: Saw 2016; Meeusen 2013)
@@ -127,6 +140,8 @@ CLIMB_START = 0.6  # (H) the climb aimed at starts at 60 % of the race's D+ per 
 CLIMB_RATE_CAP = 500  # (H) never more than 500 m of climb per hour of session
 CLIMB_MIN = 100  # (H) no climb target under 100 m
 CLIMB_STEP = 50  # metres: a climb target is rounded to it (choix pratique)
+DESCENT_EASE_DAYS = 5  # the force lost after downhill running: back in 4 to 5 days (Bontemps 2020)
+DESCENT_RUN, DESCENT_EASY = "courues", "souples"  # the structure's « descent »: run them, or take them easy
 CLIMB_KEYS = ("cotes_longues",)  # the quality sessions that carry one, with the long run
 FORM_FOOTING_SHARE = 0.6  # (H) the footing that replaces a hard session on a low morning: 60 % of its duration…
 FORM_FOOTING_CAP = 45  # (H) …and 45 min at most (never under MIN_SESSION): Kiviniemi 2007's easy session lasts 40 min
@@ -173,23 +188,26 @@ BIKE_KMH = 25  # (H) a cycling race without a time aimed at: 25 km/h on the flat
 BIKE_CLIMB_H = 1000  # (H) …and one hour more per 1 000 m of climb (no study)
 NOVICE_MAX_DAYS = 4  # (H) …and at most 4 running days used, a day off between runs where the days allow (novices: Videbæk 2015; no study fixes 4)
 
-# ── the fixed session (docs/coaching.md › « La séance fixe ») ──────────────
-# One recurring weekly session the athlete brings — a club's intervals, a track night — on its weekday, at its
-# duration, set in « Ma séance fixe » or by the plan itself from a hard-session habit (coaching_runs.habit). The plan
-# writes no repetitions for it: its content is the athlete's. It is the week's quality session. Its words never
-# assume a club (the owner, on the 26th of November: « On ne sait pas si c'est une sortie club »).
+# ── the weekly sessions (docs/coaching.md › « Les séances de chaque semaine ») ──
+# Recurring hard sessions the athlete brings — a club's intervals, a track night — each on its weekday, at its
+# duration, added in Coaching's calendar (« Chaque semaine ») or set by the plan itself from a hard-session habit
+# (coaching_runs.habit). The plan writes no repetitions for them: their content is the athlete's. They are the week's
+# quality sessions. Their words never assume a club (the owner, on the 26th of November: « On ne sait pas si c'est une
+# sortie club »). « Fixed » is their name in the code, from when a plan had one at most.
+FIXED_MAX = 2  # about two high-intensity sessions a week are enough to progress; a third gave no further gain (Seiler & Tønnessen 2009): as TWO_QUALITY, the long run beside them
 FIXED_KEY = "fixe"  # its structure's key
-FIXED_NAME = "Séance fixe"  # choix pratique: its name when none is typed
-FIXED_NAME_BEFORE = "Séance club"  # the name given by default before this one: read as it
+FIXED_NAME = "Séance intense"  # choix pratique: its name when none is typed
+FIXED_NAMES_BEFORE = ("Séance club", "Séance fixe", "Séance dure")  # the names given by default before this one: read as it
 FIXED_NAME_MAX = 40  # choix pratique: what a typed name is held to
 FIXED_TEXT = "Son contenu est le tien."
 FIXED_RANGE = (30, 180)  # choix pratique: what a duration is held to (MIN_SESSION to 3 h)
-FIXED_DEFAULT = 75  # (H) 1 h 15 proposed without runs on that weekday to read (aucune étude: a club evening with its warm-up)
 FIXED_HARD_SHARE = 0.25  # (H) the hard minutes it counts for in HARD_SHARE: a quarter of its duration — 16 × 300 m at maximal aerobic speed in a 75-min club session is about 16 to 19 min of effort (aucune étude)
 FIXED_HALF = 0.5  # (H) the weeks the plan would write its fewest repetitions or none: « la moitié des répétitions suffit » — intensity kept, volume down (Bosquet 2007 for the taper; no study for the light week)
 FIXED_NOTE = {"affutage": "Affûtage : la moitié des répétitions suffit.",
               "light": "Semaine légère : la moitié des répétitions suffit.",
-              "debutant": "Pour l’instant, la moitié des répétitions suffit."}
+              "debutant": "Pour l’instant, la moitié des répétitions suffit.",
+              # (H) one more than the rules give the week: its intensity kept, half its volume (HARD_SHARE's 20 %)
+              "deuxieme": "Deuxième séance intense de la semaine : la moitié des répétitions suffit."}
 # (H) beside it, the plan's second quality session takes the phase's session that is not short intervals at speed
 # when the phase offers one (threshold, long hills): the club session already is that work (aucune étude; « two at
 # most »: Seiler & Tønnessen 2009). The lower, the sooner; a tie keeps the week's parity.
@@ -197,12 +215,12 @@ BESIDE_FIXED = {"seuil": 0, "cotes_longues": 0, "rappels": 0, "cotes_courtes": 1
                 "v_seuil": 0, "v_montees": 0, "v_rappels": 0, "v_pma": 2}
 
 # ── a run that was not the session planned (docs/coaching.md › « Les séances et les activités ») ──
-# The athlete says what it was. « Une séance dure »: the run is the day's hard session and one of the week's quality
+# The athlete says what it was. « Une séance intense »: the run is the day's hard session and one of the week's quality
 # sessions — the fixed session's rules for that week only (`after_hard`): the week's count (`week_quality`, TWO_QUALITY
 # at most: Seiler & Tønnessen 2009), its hard budget (HARD_SHARE, the run counted as FIXED_HARD_SHARE of it), the
 # plan's own session kept beside it by BESIDE_FIXED, never two hard days in a row (`move_day`; Stanley 2013).
 DECLARED_KEY = "dure"  # its structure's key
-DECLARED_NAME = "Séance dure"
+DECLARED_NAME = "Séance intense"
 
 PHASES = {"base": "Base", "specifique": "Spécifique", "affutage": "Affûtage", "progression": "Progression",
           "entretien": "Entretien", "apres": "Après la course"}
@@ -290,10 +308,31 @@ class Goal:
 
 @dataclass(frozen=True)
 class Fixed:
-    """The athlete's fixed session: its weekday (0 = Monday), its duration (minutes) and its name."""
+    """A weekly session of the athlete's: its weekday (0 = Monday), its duration (minutes) and its name."""
     day: int
     minutes: int
     name: str = FIXED_NAME
+
+
+# ── the events the athlete comes to (docs/coaching.md › « Les événements ») ──
+EVENT_KEY = "evenement"  # its session's structure's key
+OCCASION_OUTING, OCCASION_RACE, OCCASION_STAY = "sortie", "course", "stage"  # the event's kind (events.KINDS)
+
+
+@dataclass(frozen=True)
+class Occasion:
+    """An event the athlete said « Je viens » to: the plan is written around it (coaching_around.arrange)."""
+    event: int
+    kind: str  # OCCASION_*
+    day: date
+    known: date  # the day the athlete accepted: nothing before it is changed
+    minutes: int | None = None  # its expected time; None: not known
+    end: date | None = None  # a stay of several days
+    sport: str | None = None  # RUN or BIKE when the event says it; None: the plan's
+
+    @property
+    def last(self) -> date:
+        return self.end or self.day
 
 
 @dataclass(frozen=True)
@@ -311,12 +350,16 @@ class Inputs:
     # before the profiles, which keeps the rules it was made with — and the level read when it was made
     intent: str | None = None
     level: str | None = None
-    # the athlete's fixed session (a club's), None: the plan places every quality session itself
-    fixed: Fixed | None = None
+    # the athlete's weekly sessions (a club's), by weekday; none: the plan places every quality session itself
+    fixed: tuple[Fixed, ...] = ()
     # the peak weeks' volume the athlete chose (« Semaines de pic », PEAK_RANGE); None: `ceiling`'s, scaled to the race
     peak: int | None = None
     # the sport the plan trains: RUN, or BIKE (docs/coaching.md › « Le vélo »)
     sport: str = RUN
+    # the events the athlete comes to; none: the plan is byte for byte what it was before them
+    occasions: tuple[Occasion, ...] = ()
+    # the Mondays from which one more « dose » applies: the weeks after a block that changed nothing (block_response)
+    doses: tuple[date, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -368,15 +411,14 @@ def novice(inp: "Inputs") -> bool:
 
 
 def days_used(inp: "Inputs") -> tuple[int, ...]:
-    """The days the plan writes on: the days available, the fixed session's weekday with them — for a « débutant »,
-    NOVICE_MAX_DAYS of them at most, the long run's day first, the fixed session's next, then each time the day
+    """The days the plan writes on: the days available, the weekly sessions' weekdays with them — for a « débutant »,
+    NOVICE_MAX_DAYS of them at most, the long run's day first, the weekly sessions' next, then each time the day
     furthest from those kept (around the week), the earliest on a tie."""
-    days = tuple(sorted(set(inp.days) | ({inp.fixed.day} if inp.fixed is not None else set())))
+    days = tuple(sorted(set(inp.days) | {f.day for f in inp.fixed}))
     if not novice(inp) or len(days) <= NOVICE_MAX_DAYS:
         return days
     kept = [inp.long_day if inp.long_day in days else default_long_day(days)]
-    if inp.fixed is not None and inp.fixed.day not in kept:
-        kept.append(inp.fixed.day)
+    kept += [f.day for f in inp.fixed if f.day not in kept]
     while len(kept) < NOVICE_MAX_DAYS:
         kept.append(max((d for d in days if d not in kept), key=lambda d: (min(circular(d, k) for k in kept), -d)))
     return tuple(sorted(kept))
@@ -504,13 +546,32 @@ def long_cap(goal: Goal, sport: str = RUN) -> int:
     return BIKE_FREE_LONG_CAP if bike else FREE_LONG_CAP
 
 
-def ceiling_of(inp: Inputs, base: int) -> int:
+def may_add(inp: Inputs, monday: date) -> bool:
+    """Whether a dose may be added from the week of `monday`: never for « Garder la forme » (its volume is held), a
+    « débutant » (twice the injuries per hour: Videbæk 2015), a plan made before the profiles, nor from the taper on;
+    nor when it would change nothing (the peak chosen by the athlete is kept, the weekly sessions are theirs)."""
+    if inp.intent is None or rule_set(inp) == HOLD or novice(inp) or (inp.peak and inp.fixed):
+        return False
+    rd = inp.goal.race_day
+    return (rd is None or monday < taper_start(rd)) and doses_at(inp, monday) < DOSE_MAX
+
+
+def doses_at(inp: Inputs, monday: date) -> int:
+    """The doses that apply to the week of `monday`: those of this plan's own weeks, DOSE_MAX at most."""
+    return min(DOSE_MAX, sum(1 for d in inp.doses if inp.start_monday < d <= monday))
+
+
+def ceiling_of(inp: Inputs, base: int, doses: int = 0) -> int:
     """The weekly ceiling for this plan: `ceiling` (or the peak the athlete chose, never under the base), and for a plan made with the profiles that writes on two days,
     no more than its two sessions can hold (the long run at its cap and a session of TWO_DAYS_QUALITY — or the
     fixed session, at its own duration)."""
+    # a dose raises the plan's own ceiling, never past the highest one of its kind, nor the peak the athlete chose
     top = max(inp.peak, base) if inp.peak else ceiling(inp.goal, base, inp.sport)
+    if doses and not inp.peak:
+        most = CEILING_RANGE[1] if inp.goal.race_day is not None else FREE_CEILING[2]
+        top = max(top, min(most, round5(top * (1 + DOSE_CEILING * doses))))
     if inp.intent is not None and rule_set(inp) != HOLD and len(days_used(inp)) == 2:
-        top = min(top, long_cap_of(inp) + (inp.fixed.minutes if inp.fixed is not None else TWO_DAYS_QUALITY))
+        top = min(top, long_cap_of(inp) + (sum(f.minutes for f in inp.fixed) or TWO_DAYS_QUALITY))
     return top
 
 
@@ -569,11 +630,14 @@ def climb_target(goal: Goal, minutes: int, share: float = 1.0) -> int | None:
 
 
 def with_climb(session: "Planned", goal: Goal, share: float) -> "Planned":
-    """The long run and the long-hill session with their climb target (in the structure: {"climb": metres})."""
+    """The long run and the long-hill session with their climb target (in the structure: {"climb": metres}) and how
+    to run its descents ({"descent": DESCENT_RUN or DESCENT_EASY})."""
     if session.kind == LONG or (session.structure or {}).get("key") in CLIMB_KEYS:
         target = climb_target(goal, session.minutes, share)
         if target:
-            session.structure = {**session.structure, "climb": target}
+            easy = goal.race_day is not None and 0 <= (goal.race_day - session.day).days <= DESCENT_EASE_DAYS
+            session.structure = {**session.structure, "climb": target,
+                                 "descent": DESCENT_EASY if easy else DESCENT_RUN}
     return session
 
 
@@ -645,7 +709,9 @@ def week_targets(inp: Inputs, until: date) -> dict[date, dict]:
             volume = base * (1 + FORME_GROWTH) ** steps if base >= FORME_FLOOR else min(
                 FORME_FLOOR, base * (1 + GROWTH) ** steps)
         else:
-            volume = min(top, base * (1 + GROWTH) ** steps) * (LIGHT_FACTOR if light else 1)
+            more = doses_at(inp, m)
+            volume = (min(ceiling_of(inp, base, more) if more else top, base * (1 + GROWTH) ** steps)
+                      * (LIGHT_FACTOR if light else 1))
         easy = reason in ("ressenti", "manquees", FORM, RECOVERY)
         if rd and first_taper and m >= first_taper:
             # Affûtage: race_prep's bands on the base = the median of the 4 weeks before it (its own rule); the
@@ -670,9 +736,20 @@ def week_targets(inp: Inputs, until: date) -> dict[date, dict]:
         if reason == REALISE and not capped:
             reason = None
         out[m] = {"target": round5(volume), "light": light, "reason": reason if reason in REASONS else None,
-                  "easy": easy, "planned": round5(planned), "capped": capped}
+                  "easy": easy, "planned": round5(planned), "capped": capped, "rel": rel}
         k, m = k + 1, m + timedelta(weeks=1)
     return out
+
+
+def blocks(inp: Inputs, until: date) -> list[tuple[date, date]]:
+    """[(first Monday, the Monday after)] of the plan's blocks ended by `until`: LIGHT_EVERY weeks each, counted as
+    `week_targets` counts them (a restart starts a block again), before the race week."""
+    targets, rd = week_targets(inp, until), inp.goal.race_day
+    size = timedelta(weeks=LIGHT_EVERY)
+    return [(m - size, m) for m in sorted(targets) if m - size in targets
+            and targets[m - timedelta(weeks=1)]["rel"] % LIGHT_EVERY == LIGHT_EVERY - 1
+            and targets[m - size]["rel"] == targets[m - timedelta(weeks=1)]["rel"] - LIGHT_EVERY + 1
+            and (rd is None or m <= monday_of(rd))]
 
 
 # ── one session's structure ─────────────────────────────────────────────────
@@ -696,13 +773,15 @@ def quality_session(key: str, reps: int) -> tuple[str, int, dict]:
 
 def hard_minutes(structure: dict | None) -> float:
     """Minutes of hard effort (level 3 or more) in a session's structure; the fixed session's and a run declared
-    « une séance dure »: their estimate."""
-    if is_fixed(structure) or is_declared(structure):
+    « une séance intense »: their estimate."""
+    if is_held(structure) or is_declared(structure):
         return float((structure or {}).get("hard") or 0)
     total = 0.0
     for step in (structure or {}).get("steps", []):
         if step.get("t") == "bloc" and step.get("level", 0) >= 3:
             total += step["reps"] * step["effort"]
+        elif step.get("t") == "continu" and step.get("level", 0) >= 3:  # a footing a person made « soutenu »
+            total += step.get("min") or 0
     return total
 
 
@@ -711,13 +790,23 @@ def is_fixed(structure: dict | None) -> bool:
     return (structure or {}).get("key") == FIXED_KEY
 
 
+def is_event(structure: dict | None) -> bool:
+    """An event the athlete comes to, counted as the day's session (coaching_around)."""
+    return (structure or {}).get("key") == EVENT_KEY
+
+
+def is_held(structure: dict | None) -> bool:
+    """A session whose day and content are not the plan's: the fixed session, or an event."""
+    return is_fixed(structure) or is_event(structure)
+
+
 def is_declared(structure: dict | None) -> bool:
-    """A run the athlete declared « une séance dure » (a club's, intervals, hills): the day's hard session."""
+    """A run the athlete declared « une séance intense » (a club's, intervals, hills): the day's hard session."""
     return (structure or {}).get("key") == DECLARED_KEY
 
 
 def declared_structure(minutes: int) -> dict:
-    """A run declared « une séance dure », as its session keeps it: the fixed session's shape (no repetition: its
+    """A run declared « une séance intense », as its session keeps it: the fixed session's shape (no repetition: its
     content was the athlete's) and the hard minutes it counts for, a quarter of it (FIXED_HARD_SHARE, as the fixed
     session: the same estimate for the same kind of evening)."""
     return {"key": DECLARED_KEY, "name": DECLARED_NAME, "text": "", "hard": fixed_hard(minutes),
@@ -820,12 +909,16 @@ def custom_form(structure: dict | None) -> dict:
 
 
 def title(kind: str, structure: dict | None) -> str:
-    """A session's name: the fixed session's own (and a run declared « une séance dure »), else its kind's."""
+    """A session's name: the fixed session's own (and a run declared « une séance intense »), else its kind's."""
     if is_declared(structure):
         return DECLARED_NAME
+    if is_event(structure) and (structure or {}).get("race"):
+        return KINDS[RACE]
+    if is_event(structure) and kind == FOOTING:
+        return "Sortie vélo" if is_bike(structure) else "Sortie"
     if is_fixed(structure):
         name = str((structure or {}).get("name") or FIXED_NAME)
-        return FIXED_NAME if name == FIXED_NAME_BEFORE else name
+        return FIXED_NAME if name in FIXED_NAMES_BEFORE else name
     if is_custom(structure):
         return str((structure or {}).get("name") or CUSTOM_NAME)
     return (KINDS_BIKE if is_bike(structure) else KINDS).get(kind, kind)
@@ -859,14 +952,34 @@ def keep_sport(old: dict | None, new: dict | None) -> dict:
     return with_sport(new, value) if value in SPORTS else dict(new or {})
 
 
-def default_structure(kind: str, minutes: int, sport: str | None = None) -> dict:
+# ── « Modifier » › « Simple »: the intensity and the pace a person sets ──
+STEADY_HARD_MAX = 60  # minutes: a « soutenu » footing in one go stops there — at the maximal lactate steady state exercise ends after about 55 min (Baron 2008)
+PACE_RANGE, PACE_STEP = (150, 720), 5  # choix pratique: a typed pace, from 2:30 to 12:00 /km, to 5 s
+
+
+def levels_of(kind: str, bike: bool = False) -> tuple[int, ...]:
+    """The intensities a session of this kind may have, its own first: an easy kind stays easy (only a footing may be
+    run « soutenu »), a « Séance » is run at the threshold or at « vite » (each with its own format: BY_LEVEL), a climb
+    at its template's."""
+    return {FOOTING: (2, 1, 3), LONG: (2, 1), RECUP: (1, 2), QUALITY: (3, 4),
+            HILLS: (3,) if bike else (4,)}.get(kind, (2,))
+
+
+# a « Séance » by its intensity: 8-min efforts at the threshold (Seiler 2013); « vite », held about 6 min in one go
+# (Billat 1994), in efforts of 3 min on foot (Esfarjani 2007) and 4 min on a bike (Stepto 1999)
+BY_LEVEL = {3: "seuil", 4: "intervalles"}
+BIKE_BY_LEVEL = {3: "v_seuil", 4: "v_pma"}
+
+
+def default_structure(kind: str, minutes: int, sport: str | None = None, level: int | None = None) -> dict:
     """What a session a person added or retyped is made of: a steady effort for the easy kinds; for a quality kind,
     its first template with as many repetitions as fit the duration (a ride's: the cycling ones). `sport`: said in
-    the structure when given (with_sport)."""
+    the structure when given (with_sport). `level`: the intensity asked, one of levels_of's (None: the kind's own)."""
     if sport is not None:
-        return with_sport(default_structure(kind, minutes), sport) if sport != BIKE else _bike_default(kind, minutes)
+        return with_sport(default_structure(kind, minutes, level=level), sport) if sport != BIKE \
+            else _bike_default(kind, minutes, level)
     if kind in (QUALITY, HILLS):
-        key = "seuil" if kind == QUALITY else "cotes_courtes"
+        key = BY_LEVEL.get(level or 3, "seuil") if kind == QUALITY else "cotes_courtes"
         _k, effort, recov, _l, lo, hi, _s, _r = TEMPLATES[key]
         room = minutes - WARM_UP - COOL_DOWN
         reps = int(clamp((room + recov) // (effort + recov), 1, hi)) if room >= effort else 0
@@ -877,13 +990,14 @@ def default_structure(kind: str, minutes: int, sport: str | None = None) -> dict
                 structure["steps"][-1]["min"] += pad
                 return structure
         return steady(minutes, 3)
-    return steady(minutes, 1 if kind == RECUP else 3 if kind == RACE else 2, "course" if kind == RACE else "continu")
+    return steady(minutes, level or (1 if kind == RECUP else 3 if kind == RACE else 2),
+                  "course" if kind == RACE else "continu")
 
 
-def _bike_default(kind: str, minutes: int) -> dict:
+def _bike_default(kind: str, minutes: int, level: int | None = None) -> dict:
     """default_structure for a ride: the cycling templates (v_seuil, v_montees), else a steady ride."""
     if kind in (QUALITY, HILLS):
-        key = "v_seuil" if kind == QUALITY else "v_montees"
+        key = BIKE_BY_LEVEL.get(level or 3, "v_seuil") if kind == QUALITY else "v_montees"
         _k, effort, recov, _l, lo, hi, _s, _r = TEMPLATES[key]
         room = minutes - WARM_UP - COOL_DOWN
         reps = int(clamp((room + recov) // (effort + recov), 1, hi)) if room >= effort else 0
@@ -894,7 +1008,7 @@ def _bike_default(kind: str, minutes: int) -> dict:
                 structure["steps"][-1]["min"] += pad
                 return structure
         return with_sport(steady(minutes, 3), BIKE)
-    return with_sport(steady(minutes, 1 if kind == RECUP else 3 if kind == RACE else 2,
+    return with_sport(steady(minutes, level or (1 if kind == RECUP else 3 if kind == RACE else 2),
                              "course" if kind == RACE else "continu"), BIKE)
 
 
@@ -970,18 +1084,18 @@ def _wanted(inp: Inputs, info: dict, phase: str, index: int, writable: tuple[int
 def week_quality(monday: date, inp: Inputs, info: dict, phase: str, index: int) -> int:
     """The number of quality sessions the rules give the week of `monday` — what week_sessions writes, the fixed
     session counted among them (`_wanted`, on the same frame: its days, its sessions, its volume). What a run
-    declared « une séance dure » is held to (docs/coaching.md › « Les séances et les activités »)."""
+    declared « une séance intense » is held to (docs/coaching.md › « Les séances et les activités »)."""
     rd = inp.goal.race_day
     race_in_week = rd if rd is not None and monday_of(rd) == monday else None
     if phase == "apres":
         return 0
     volume = int(info["target"])
-    fixed = inp.fixed if race_in_week is None else None
+    fixed = inp.fixed if race_in_week is None else ()
+    held = {f.day for f in fixed}
     writable = days_used(inp)
-    days = [d for d in writable if (race_in_week is None or d < race_in_week.weekday())
-            and (fixed is None or d != fixed.day)]
-    n = min(len(days), max(0, volume - (fixed.minutes if fixed is not None else 0)) // MIN_SESSION)
-    count = n + (1 if fixed is not None else 0)
+    days = [d for d in writable if (race_in_week is None or d < race_in_week.weekday()) and d not in held]
+    n = min(len(days), max(0, volume - sum(f.minutes for f in fixed)) // MIN_SESSION)
+    count = n + len(fixed)
     if count <= 0:
         return 0
     return _wanted(inp, info, phase, index, writable, count, volume, race_in_week is not None)
@@ -993,11 +1107,12 @@ def week_sessions(monday: date, inp: Inputs, info: dict, phase: str, index: int,
     be (`session_limit`); a week that cannot hold its volume in sessions that short asks for less — the session's
     length is what the study ties to injuries, not the week's total.
 
-    The fixed session (`inp.fixed`, docs/coaching.md › « La séance fixe »), every week but the race's: on its
-    weekday, at its duration (never held to `limit`: it is the athlete's), a hard day. It takes the place of the
-    plan's first quality session; a second one, when the rules allow two, stays the plan's — never beside it, the
-    phase's session that is not short intervals first (BESIDE_FIXED), on what is left of the hard budget once the
-    fixed session's estimate is counted (`fixed_hard`). A week the rules give none keeps it, with its line."""
+    The weekly sessions (`inp.fixed`, docs/coaching.md › « Les séances de chaque semaine »), every week but the
+    race's: each on its weekday, at its duration (never held to `limit`: it is the athlete's), a hard day. The first
+    takes the place of the plan's first quality session; a second one, when the rules allow two, is the athlete's
+    second, else stays the plan's — never beside a hard day, the phase's session that is not short intervals first
+    (BESIDE_FIXED), on what is left of the hard budget once their estimate is counted (`fixed_hard`). A week the rules
+    give fewer keeps them, each one past the rules' number with its line."""
     goal, rd = inp.goal, inp.goal.race_day
     race_in_week = rd if rd is not None and monday_of(rd) == monday else None  # the race day, in its own week
     race_week = race_in_week is not None
@@ -1008,14 +1123,14 @@ def week_sessions(monday: date, inp: Inputs, info: dict, phase: str, index: int,
     if phase == "apres":
         return out
     volume = int(info["target"])
-    fixed = inp.fixed if race_in_week is None else None  # the race week: the plan's reminder stands, not the club's
-    fixed_minutes = fixed.minutes if fixed is not None else 0
+    fixed = inp.fixed if race_in_week is None else ()  # the race week: the plan's reminder stands, not the club's
+    held = {f.day for f in fixed}
+    fixed_minutes = sum(f.minutes for f in fixed)
     writable = days_used(inp)  # a « débutant »: NOVICE_MAX_DAYS of the days at most
-    days = [d for d in writable if (race_in_week is None or d < race_in_week.weekday())
-            and (fixed is None or d != fixed.day)]
+    days = [d for d in writable if (race_in_week is None or d < race_in_week.weekday()) and d not in held]
     own = max(0, volume - fixed_minutes)  # what the plan's own sessions share
     n = min(len(days), own // MIN_SESSION)
-    count = n + (1 if fixed is not None else 0)  # the week's sessions, the fixed one with them
+    count = n + len(fixed)  # the week's sessions, the athlete's weekly ones with them
     if count <= 0:
         return out
 
@@ -1026,7 +1141,7 @@ def week_sessions(monday: date, inp: Inputs, info: dict, phase: str, index: int,
     # race's (a race on the Monday after counts for this week's Sunday)
     near_race = rd if rd is not None and monday <= rd <= monday + timedelta(days=7) else None
     anchors = ({inp.long_day} | ({near_race.weekday()} if near_race is not None else set())
-               | ({fixed.day} if fixed is not None else set()))
+               | held)
     long_date = monday + timedelta(days=inp.long_day)
     has_long = (count >= 2 and inp.long_day in days and not race_week
                 and not (rd is not None and 0 < (rd - long_date).days <= NO_LONG_BEFORE_RACE))
@@ -1035,9 +1150,10 @@ def week_sessions(monday: date, inp: Inputs, info: dict, phase: str, index: int,
     keys = _quality_keys(phase, index, goal.trail, inp.sport)
     cap = long_cap_of(inp) if limit is None else min(long_cap_of(inp), limit)
     least = bool(info.get("light")) or phase == "affutage" or rules == HOLD or beginner
-    note = None
-    if fixed is not None:
-        # the fixed session is the week's first quality session; a week the plan would write its fewest repetitions
+    weeks_in_phase += REP_EVERY * DOSE_REPS * doses_at(inp, monday)  # a dose: one more repetition (`_reps`)
+    note, notes = None, []
+    if fixed:
+        # the first weekly session is the week's first quality session; a week the plan would write its fewest repetitions
         # in, or none (light, eased, taper, a « débutant »), asks for half of it — « Garder la forme » keeps it whole
         # (the intensity is what holds the form: Hickson 1985)
         if phase == "affutage":
@@ -1046,16 +1162,18 @@ def week_sessions(monday: date, inp: Inputs, info: dict, phase: str, index: int,
             note = FIXED_NOTE["debutant"]
         elif wanted == 0 or info.get("light"):
             note = FIXED_NOTE["light"]
-        wanted = max(0, wanted - 1)
+        # past the number the rules give (two clubs where they give one), the later one asks for half of it too
+        notes = [note or (FIXED_NOTE["deuxieme"] if i >= max(wanted, 1) else None) for i in range(len(fixed))]
+        wanted = max(0, wanted - len(fixed))
         keys = tuple(sorted(keys, key=lambda k: BESIDE_FIXED.get(k, 1)))
-    fixed_est = fixed_hard(fixed_minutes, note is not None) if fixed is not None else 0
+    fixed_est = sum(fixed_hard(f.minutes, said is not None) for f, said in zip(fixed, notes, strict=True))
     chosen: tuple[list, int, int, int] | None = None
     for q in range(wanted, -1, -1):
         spots = place(days, inp.long_day if has_long else None, anchors, q)
         slots = n - len(spots)
         # the week the hard share is counted on: its target, or what its sessions can hold once each is held to
-        # `limit` (the quality sessions keep their place; the easy ones give the minutes up) — the fixed session at
-        # its own duration
+        # `limit` (the quality sessions keep their place; the easy ones give the minutes up) — the weekly sessions at
+        # their own duration
         basis = volume if limit is None else min(volume, n * limit + fixed_minutes)
         while True:
             quals = []
@@ -1117,8 +1235,8 @@ def week_sessions(monday: date, inp: Inputs, info: dict, phase: str, index: int,
     if chosen is None:  # only when the long run's cap leaves no room: the same week without a long run
         chosen, has_long = ([], 0, n, own if limit is None else min(own, n * limit)), False
     quals, long_minutes, k, rest = chosen
-    if fixed is not None:
-        out.append(Planned(monday + timedelta(days=fixed.day), QUALITY, fixed.minutes, fixed_structure(fixed, note)))
+    for f, said in zip(fixed, notes, strict=True):
+        out.append(Planned(monday + timedelta(days=f.day), QUALITY, f.minutes, fixed_structure(f, said)))
     hard = set(anchors) | {wd for wd, *_ in quals}
     for wd, kind, minutes, structure in quals:
         out.append(Planned(monday + timedelta(days=wd), kind, minutes, structure))
@@ -1176,7 +1294,12 @@ def build(inp: Inputs, today: date) -> list[Week]:
                                   + [minutes for d, minutes in ahead if first <= d < start], default=None),
                               taper=phase == "affutage")
         sessions = week_sessions(m, inp, info, phase, index, counts.get(m, 0), limit)
-        ahead += [(s.day, s.minutes) for s in sessions if s.kind != RACE and (not real or s.day >= today)]
+        if inp.occasions and phase != "apres":
+            from app.services import coaching_around  # it reads this module
+
+            sessions = coaching_around.arrange(m, sessions, inp, limit)
+        ahead += [(s.day, s.minutes) for s in sessions if s.kind != RACE and (not real or s.day >= today)
+                  and sport_of(s.structure, inp.sport) == inp.sport]
         if m >= mondays[0]:
             out.append(Week(m, index, phase, info["target"], sessions, light=info["light"], reason=info["reason"],
                             limit=limit))
@@ -1332,7 +1455,7 @@ def with_form(adaptation: dict | None) -> dict:
     return adaptation
 
 
-# ── a run declared « une séance dure » (docs/coaching.md › « Les séances et les activités ») ──
+# ── a run declared « une séance intense » (docs/coaching.md › « Les séances et les activités ») ──
 
 @dataclass(frozen=True)
 class Held:
@@ -1394,7 +1517,7 @@ def ease(held: Held, hard_days: set[date]) -> Change:
 
 def after_hard(day: date, minutes: int, held: list[Held], wanted: int | None, today: date, days: tuple[int, ...],
                race_day: date | None = None) -> list[Change]:
-    """What a run of `minutes` on `day`, declared « une séance dure », changes among the sessions still to do that the
+    """What a run of `minutes` on `day`, declared « une séance intense », changes among the sessions still to do that the
     plan may change (`held`: the live sessions around it, the declared one left out). The fixed session's rules,
     for that week only:
     - it counts as one of the week's quality sessions: of the plan's own ones still to do, as many stay as the week's

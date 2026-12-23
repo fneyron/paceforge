@@ -21,7 +21,7 @@ from app.models.user import User
 from app.services import api_tokens
 from app.services import coros as coros_service
 from app.services import garmin as garmin_service
-from app.services import health_consent
+from app.services import health_consent, mcp_grants
 from app.services.coros import coros_status
 from app.services.strava import disconnect as strava_disconnect_link
 from app.services.strava import strava_status
@@ -87,6 +87,8 @@ async def _settings_context(request: Request, user: User, db: AsyncSession, **fl
     flags.setdefault("consent_kept", health_consent.KEPT)
     flags.setdefault("api_tokens", await _api_rows(db, user))
     flags.setdefault("api_max", api_tokens.MAX_ACTIVE)
+    flags.setdefault("assistants", await _assistant_rows(db, user))
+    flags.setdefault("mcp_url", mcp_grants.mcp_url())
     flags.setdefault("csrf_token", csrf(request))
     # the plan adjusted by an AI (services/plan_ai): the switch, only while the feature is on and offered to the account
     from app.services import plan_ai
@@ -96,6 +98,10 @@ async def _settings_context(request: Request, user: User, db: AsyncSession, **fl
     from app.services import watch_targets
 
     flags.setdefault("watch", await watch_targets.block(db, user))
+    # today's session on the COROS watch (services/coros_watch): its switch, with a usable COROS link and a plan
+    from app.services import coros_watch
+
+    flags.setdefault("coros_watch", await coros_watch.offer(db, user))
     # Réglages › Connexions › Apple Santé: the phones linked (the same rows /mobile/devices lists)
     if "phones_linked" not in flags:
         flags["phones_linked"], flags["phones_last_sync"] = await _phones_linked(db, user.id)
@@ -108,11 +114,9 @@ async def _settings_context(request: Request, user: User, db: AsyncSession, **fl
     if "tools" not in flags:
         flags["tools"] = await _plan_tools(db, user) if flags["coaching_on"] else None
 
-    from app.services.heart_rate_reference import AGE_MAX, AGE_MIN
+    from app.services.heart_rate_reference import birth_date_bounds
 
-    year = datetime.now(timezone.utc).year
-    flags.setdefault("birth_year_min", year - AGE_MAX)
-    flags.setdefault("birth_year_max", year - AGE_MIN)
+    flags["birth_date_min"], flags["birth_date_max"] = birth_date_bounds(datetime.now(timezone.utc).date())
     return {"request": request, "user": user, "activity_count": total, **flags}
 
 
@@ -130,12 +134,12 @@ async def _plan_tools(db: AsyncSession, user: User) -> dict | None:
 
 
 # ?outil=… (the plan's forms come back with it, and the app's agenda sign-in): the row of Réglages that opens
-TOOL_ROWS = {"agenda": "agenda", "agenda-lu": "agenda", "forme": "form", "fixe": "fixed", "calendrier": "feed",
-             "partage": "share", "methode": "how", "suivre": "follow", "options": None}
+TOOL_ROWS = {"agenda": "agenda", "agenda-lu": "agenda", "forme": "form", "fixe": None, "calendrier": "feed",
+             "partage": "share", "methode": "how", "suivre": "follow", "montre": None, "options": None}
 # where each row is, for a form's redirect: /settings?outil=<key>#<anchor>
-TOOL_ANCHORS = {"agenda": "agenda", "agenda-lu": "agenda", "forme": "entrainement", "fixe": "seance-fixe",
+TOOL_ANCHORS = {"agenda": "agenda", "agenda-lu": "agenda", "forme": "entrainement", "fixe": "entrainement",
                 "calendrier": "calendrier", "partage": "partage", "methode": "methode", "suivre": "suivre",
-                "options": "entrainement"}
+                "montre": "entrainement", "options": "entrainement"}
 
 
 def tool_url(outil: str, **query: str) -> str:
@@ -208,6 +212,15 @@ async def _api_rows(db: AsyncSession, user: User) -> list[dict]:
              "last_used": _when(t.last_used_at, zone, with_time=True)} for t in await api_tokens.active(db, user.id)]
 
 
+async def _assistant_rows(db: AsyncSession, user: User) -> list[dict]:
+    """Réglages › Connexions › Claude: the assistants linked to the account (services/mcp_grants)."""
+    from app.services.timezones import athlete_zone
+
+    zone = athlete_zone(user)
+    return [{"id": g.id, "name": g.client_name, "health": g.health, "wide": g.wide, "created": _when(g.created_at, zone),
+             "last_used": _when(g.last_used_at, zone, with_time=True)} for g in await mcp_grants.active(db, user.id)]
+
+
 @router.get("/settings", response_class=HTMLResponse)
 async def settings_page(
     request: Request,
@@ -239,6 +252,7 @@ async def settings_page(
         api_new=api_tokens.take_flash(request.session),
         api_ok=request.session.pop("api_ok", None),
         api_error=request.session.pop("api_error", None),
+        mcp_ok=request.session.pop("mcp_ok", None),
     )
     return templates.TemplateResponse(request, "settings.html", context=ctx)
 
@@ -300,6 +314,18 @@ async def revoke_api_token(
     return RedirectResponse(API_TARGET, status_code=303)
 
 
+@router.post("/settings/assistants/{grant_id}/disconnect")
+async def disconnect_assistant(grant_id: int, request: Request, csrf_token: str = Form(default=""),
+                               user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    """« Déconnecter » an assistant: refused at its next call."""
+    check_csrf(request, csrf_token)
+    if await mcp_grants.disconnect(db, user.id, grant_id):
+        await db.commit()
+        request.session["mcp_ok"] = "Assistant déconnecté : il n’a plus accès à ton compte."
+        logger.info("User %d disconnected assistant %d", user.id, grant_id)
+    return RedirectResponse("/settings#assistants", status_code=303)
+
+
 @router.post("/settings", response_class=HTMLResponse)
 async def save_settings(
     request: Request,
@@ -326,28 +352,30 @@ async def save_settings(
     if max_hr_submitted and max_heart_rate.strip() and not valid_max_hr(max_hr):
         ctx = await _settings_context(request, user, db, max_hr_bad=True)
         return templates.TemplateResponse(request, "settings.html", context=ctx, status_code=422)
-    # sex and birth year: each only when the form sent it (a form without them leaves the saved values); read from the
-    # form itself, as FastAPI turns an empty field (« Non précisé », a cleared year) into its default
+    # sex and birth date: each only when the form sent it (a form without them leaves the saved values); read from the
+    # form itself, as FastAPI turns an empty field (« Non précisé », a cleared date) into its default
     form = await request.form()
     sex = form.get("sex") if "sex" in form else None
-    birth_year = form.get("birth_year") if "birth_year" in form else None
+    birth_date = form.get("birth_date") if "birth_date" in form else None
     sex = sex if isinstance(sex, str) else None
-    birth_year = birth_year if isinstance(birth_year, str) else None
+    birth_date = birth_date.strip() if isinstance(birth_date, str) else None
     if sex is not None and sex not in ("", "F", "M"):
         ctx = await _settings_context(request, user, db, sex_bad=True)
         return templates.TemplateResponse(request, "settings.html", context=ctx, status_code=422)
-    from app.services.heart_rate_reference import valid_birth_year
+    from app.services.heart_rate_reference import read_birth_date, valid_birth_date
 
-    year = _to_float(birth_year or "")
-    if birth_year is not None and birth_year.strip() and not valid_birth_year(year, datetime.now(timezone.utc).date()):
-        ctx = await _settings_context(request, user, db, birth_year_bad=True)
+    born = read_birth_date(birth_date or "")
+    if birth_date and not valid_birth_date(born, datetime.now(timezone.utc).date()):
+        ctx = await _settings_context(request, user, db, birth_date_bad=True)
         return templates.TemplateResponse(request, "settings.html", context=ctx, status_code=422)
     if max_hr_submitted:
         user.max_heart_rate = int(max_hr) if max_hr is not None else None
     if sex is not None:
         user.sex = sex or None
-    if birth_year is not None:
-        user.birth_year = int(year) if year is not None and birth_year.strip() else None
+    # an empty date with only a year known (typed before the whole date was asked) leaves that year: the form shows
+    # the date missing, not a value the athlete cleared
+    if birth_date is not None and (born is not None or user.birth_date is not None):
+        user.birth_date, user.birth_year = born, None
     if weight != user.weight_kg:  # typed now: dated, so the most recent of it and the weigh-ins wins (athlete_weight)
         user.weight_kg = weight
         user.weight_set_at = datetime.now(timezone.utc) if weight is not None else None

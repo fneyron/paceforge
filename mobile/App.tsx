@@ -1,7 +1,6 @@
 import React, { useEffect, useEffectEvent, useRef, useState } from 'react';
-import { ActivityIndicator, AppState, BackHandler, Linking, Platform, Pressable, StyleSheet, Text, useColorScheme, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, AppState, BackHandler, Image, Linking, Platform, Pressable, StyleSheet, Text, useColorScheme, useWindowDimensions, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
-import { StatusBar } from 'expo-status-bar';
 import * as Crypto from 'expo-crypto';
 import * as WebBrowser from 'expo-web-browser';
 import { WebView, WebViewMessageEvent } from 'react-native-webview';
@@ -13,7 +12,7 @@ import { KEYS, KeychainLocked, secure } from './src/secure';
 import { backgroundBlock, backgroundPending, blockBackgroundSync, cancelBackgroundSync, disableBackgroundSync, enableBackgroundSync,
   onBackgroundReport, resetBackgroundState, skipSent, syncExclusively } from './src/background';
 import type { Block } from './src/background-engine';
-import { agendaReturnUrl, agendaScheme, agendaSheetUrl, appShellScript, calendarFeedUrl, calendarOrigin, destinations, isBridgeUrl, messagePageUrl, prepareNavigationScript, presentationScript, refreshable, reloadable, sameScreen, screenUrl, Tab, tabForUrl, tabNavigationScript, tabs } from './src/navigation';
+import { agendaReturnUrl, agendaScheme, agendaSheetUrl, appShellScript, backScript, calendarFeedUrl, calendarOrigin, destinations, isBridgeUrl, messagePageUrl, prepareNavigationScript, presentationScript, refreshable, reloadable, sameScreen, screenUrl, Tab, tabAgainScript, tabForUrl, tabNavigationScript, tabs } from './src/navigation';
 import { ConnectionAction, Connections, Provider, providerNames, signInResult } from './src/connections';
 import { acknowledge, inlineConnectionsScript, inlineSessionScript, Pending, retryBridgeScript, takeReply } from './src/bridge';
 import { DeviceDetail, DevicesScreen } from './src/DevicesScreen';
@@ -26,6 +25,13 @@ import { openedUrl, pushScript, readSessions } from './src/reminders';
 import { launchUrl, onTap, pushToken, scheduleReminders } from './src/reminders-native';
 import { readWidget } from './src/widget';
 import { clearWidget, writeWidget } from './src/widget-native';
+import { PageStatusBar } from './src/status-bar';
+import healthIcon from './assets/tabs/health.png';
+import coachingIcon from './assets/tabs/coaching.png';
+import coursesIcon from './assets/tabs/courses.png';
+
+// the site's own tab icons (templates/base.html), tinted with the tab
+const tabIcons = { health: healthIcon, coaching: coachingIcon, courses: coursesIcon };
 
 const random = () => Array.from(Crypto.getRandomBytes(32), b => b.toString(16).padStart(2, '0')).join('');
 
@@ -60,6 +66,7 @@ function Companion() {
   const [report, setReport] = useState<SyncReport | null>(null);
   const [detail, setDetail] = useState<DeviceDetail>(null);
   const [pagePath, setPagePath] = useState('');
+  const [settingsAsked, setSettingsAsked] = useState(false);
   const detailRef = useRef<DeviceDetail>(null);
   const connectAfterCheck = useRef<Provider | null>(null);  // a web connect link, its state not read yet  // « Détails › » of a notice: the connections' list, where its cause is said
   detailRef.current = detail;
@@ -99,6 +106,8 @@ function Companion() {
   const documentReady = useRef(false);
   const pageLoadFailed = useRef(false);
   const inlineSync = useRef(false);
+  // The app was put away during an account check asked inside the page: iOS stops the page's request and the timers.
+  const checkPaused = useRef(false);
   const refreshSources = useRef(false);
   const recoveringProcess = useRef(false);
   const cloudRefresh = useRef(false);
@@ -114,6 +123,9 @@ function Companion() {
   // The site's effective theme, once it reported it, wins over the system scheme.
   const webAppearance = useRef(false);
   const canGoBack = useRef(false);
+  // The page shown knows its way back (static/js/back.js said so), and whether it shows one.
+  const pageKnowsBack = useRef(false);
+  const [pageBack, setPageBack] = useState(false);
   // What a connection's sign-in sheet ended with, said once the status read after it lands.
   const afterRefresh = useRef('');
   // The consent page was opened (its box, or Santé's « J'accepte », posts there): back on a reading screen, the
@@ -205,8 +217,13 @@ function Companion() {
   // Native screens follow the system scheme until the site reports its own theme
   // (it does so again by itself when the system changes and its theme is automatic).
   useEffect(() => { if (!webAppearance.current) setDark(systemDark); }, [systemDark]);
-  // Android hardware back: the WebView's own history first, then the system default.
+  // Android hardware back: the page's own « Retour »; at a tab's page, Santé, then out of the app. A page that does
+  // not know its way back (an older one): the WebView's own history, then the system default.
   const onHardwareBack = useEffectEvent(() => {
+    if (tab === 'devices' && !showWeb && detail !== null) { openTab('devices'); return true; }  // a connection's own screen
+    if (webVisible && !concealBridge && !concealLoading && !loadError && pageKnowsBack.current) {
+      web.current?.injectJavaScript(backScript); return true;
+    }
     if (webVisible && !concealBridge && !loadError && canGoBack.current && documents.current > 1) {
       documents.current -= 2; // the document gone back to is counted again once it has loaded
       web.current?.goBack(); return true;
@@ -320,9 +337,24 @@ function Companion() {
     setError(message); if (!connectionCheck) setHealthIssue(message); setUserRefreshing(false); finish();
   }
   function start() { if (lock.current || cloudRefresh.current || !ready) return false; lock.current = true; setBusy(true); setError(''); return true; }
+  /** An account check asked inside the page shown, whose answer cannot come any more (the page was left, or the app put
+   * away): dropped without a notice, since nothing failed. The next reading screen or return asks again at once. */
+  function dropInlineCheck() {
+    const task = pending.current;
+    if (task?.kind !== 'check' || !task.pageUrl) return false;
+    lastAttempt.current = 0; checkPaused.current = false;
+    restoreSync(); setStatus(''); setUserRefreshing(false); finish();
+    return true;
+  }
   function guard() {
     if (watchdog.current) clearTimeout(watchdog.current);
-    watchdog.current = setTimeout(() => { if (pending.current) fail(new Error('La connexion au compte prend trop de temps. Vérifie le réseau ou connecte-toi, puis réessaie.')); }, 60000);
+    // Inside the page, the request gives up by itself after 25 s (src/bridge.ts) and the tabs wait for it.
+    const inlineCheck = pending.current?.kind === 'check' && !!pending.current.pageUrl;
+    watchdog.current = setTimeout(() => {
+      // Back in the app, an overdue timer can run before the app is said active again.
+      if ((checkPaused.current || AppState.currentState !== 'active') && dropInlineCheck()) return;
+      if (pending.current) fail(new Error('La connexion au compte prend trop de temps. Vérifie le réseau ou connecte-toi, puis réessaie.'));
+    }, inlineCheck ? 30000 : 60000);
   }
   // An explicit web logout: nothing of the account may finish, and
   // background sync stops until the account is confirmed again. The logout is a POST form
@@ -375,7 +407,7 @@ function Companion() {
       ...(inlineSync.current ? { pageUrl: webLocation.current } : {}) };
     // A pull or a manual sync reads the 7-day overlap; the history only when its reread is due.
     syncFull.current = fullDue(report);
-    lastAttempt.current = Date.now(); setStatus('Vérification du compte…');
+    lastAttempt.current = Date.now(); checkPaused.current = false; setStatus('Vérification du compte…');
     if (inlineSync.current) web.current?.injectJavaScript(inlineSessionScript(pending.current));
     else { setTab('devices'); setDetail('health'); setShowWeb(false); setUrl(target); }
     guard();
@@ -535,6 +567,11 @@ function Companion() {
           if (next && next !== 'devices') { tabLocations.current[next] = event.nativeEvent.url; setTab(next); }
           setLoadError(''); onForeground(); return;
         }
+        if (data?.type === 'page-back') {
+          if (data.none === true) { if (tab === 'health') BackHandler.exitApp(); else openTab('health'); }
+          else { pageKnowsBack.current = true; setPageBack(data.link === true); }
+          return;
+        }
         if (data?.type === 'appearance' && typeof data.dark === 'boolean') { webAppearance.current = true; setDark(data.dark); return; }
         if (data?.type === 'coaching-reminders') {
           const sessions = readSessions(data);
@@ -568,8 +605,15 @@ function Companion() {
         }
       } catch { /* The nonce-bound account bridge validates its own messages. */ }
     }
+    const asked = pending.current;
     const reply = takeReply(pending, event.nativeEvent.data, event.nativeEvent.url);
     if (!reply) return;
+    // The request cut while the app was away says « unavailable »: not a failure either.
+    if (reply.kind === 'unavailable' && checkPaused.current) {
+      pending.current = asked;
+      if (dropInlineCheck()) { onForeground(); return; }
+      pending.current = null;
+    }
     const epoch = accountEpoch.current;
     const current = () => { if (epoch !== accountEpoch.current) throw stoppedSync.current; };
     if (watchdog.current) clearTimeout(watchdog.current);
@@ -791,10 +835,14 @@ function Companion() {
       if (!stored.current) void loadStored();
       else void rereadReceipt();
       if (!reconciled.current) reconcile();
+      if (checkPaused.current) dropInlineCheck();
       onForeground();
       phoneSettingsReturn();
     };
-    const subscription = AppState.addEventListener('change', state => { if (state === 'active') active(); });
+    const subscription = AppState.addEventListener('change', state => {
+      if (state === 'active') active();
+      else if (state === 'background' && pending.current?.kind === 'check') checkPaused.current = true;
+    });
     // Already active before this listener existed (a tap during a HealthKit cold launch):
     // no change event will come, and the WebView would stay unmounted.
     if (AppState.currentState === 'active') active();
@@ -806,14 +854,23 @@ function Companion() {
     if (ready) onForeground();
   }, [ready, tab]);
 
+  // The page's Réglages icon tapped during a sync (a few seconds after opening): it opens once the sync is over
+  const openAskedSettings = useEffectEvent(() => { if (settingsAsked) openTab('devices'); });
+  useEffect(() => { if (settingsAsked && !busy && !leaving) openAskedSettings(); }, [settingsAsked, busy, leaving]);
+
   function openTab(next: Tab) {
+    setSettingsAsked(false);
     if (pending.current?.kind === 'connections' && pending.current.pageUrl) {
       // This read has no side effects. A slow connection must not trap the user
       // in Settings, and a late reply must not navigate them back to it.
       finish();
     }
     if (lock.current && (!inlineSync.current || pending.current || next === 'devices')) return;
-    if (next === tab && next !== 'devices' && !isBridgeUrl(documentUrl.current)) return;
+    if (next === tab && next !== 'devices' && !isBridgeUrl(documentUrl.current)) {
+      // the active tab again: the top of its page, or back to it from a page opened from it
+      if (documentReady.current && !softNavigation.current && !nextNavigation.current) web.current?.injectJavaScript(tabAgainScript(destinations[next]));
+      return;
+    }
     afterSave(() => {
       setTab(next); setShowWeb(false); setDetail(null); setError(''); setStatus('');
       if (next !== 'devices') loadScreen(tabLocations.current[next] || ORIGIN + destinations[next]);
@@ -888,11 +945,7 @@ function Companion() {
   // What the shell can do, said to the pages; the iPhone's calendar only where EventKit reads it (iPhone)
   const shellScript = appShellScript + (Platform.OS === 'ios' ? phoneCalendarShellScript : '');
   return <DeviceTheme.Provider value={dark}><SafeAreaView style={[styles.root, night && styles.darkSurface]}>
-    <StatusBar style={night ? 'light' : 'dark'} />
-    <View style={[styles.header, night && styles.darkSurface]}><View style={styles.heading}><Text style={[styles.brand, night && styles.darkInk]}
-      accessibilityActions={webVisible && (refreshable(webLocation.current) || reloadable(webLocation.current)) ? [{ name: 'refresh', label: 'Actualiser les données' }] : []}
-      onAccessibilityAction={event => { if (event.nativeEvent.actionName !== 'refresh') return; if (reloadable(webLocation.current)) reloadPage(); else refresh(); }}>PaceForge</Text></View>
-      <Pressable accessibilityRole="button" accessibilityLabel="Réglages et connexions" accessibilityState={{ disabled: busy || leaving }} disabled={busy || leaving} onPress={() => openTab('devices')} style={styles.settings}><Text style={[styles.settingsText, night && styles.darkAccent]}>Réglages</Text></Pressable></View>
+    <PageStatusBar dark={night} />
     {webVisible && refreshable(webLocation.current) && userRefreshing && (busy || pageRefreshing) ? <View style={[styles.syncStatus, night && styles.darkSurface]} accessibilityLiveRegion="polite">
       <ActivityIndicator size="small" color={night ? '#a6a6ad' : '#63636a'} /><Text style={[styles.syncText, night && styles.darkMuted]}>Actualisation…</Text>
     </View> : null}
@@ -909,16 +962,19 @@ function Companion() {
       <Text accessibilityRole="header" style={[styles.brand, night && styles.darkInk]}>Écran indisponible</Text>
       <Text style={[styles.syncText, night && styles.darkMuted]}>{loadError}</Text>
       <Button text="Réessayer" onPress={() => { setLoadError(''); recoveringProcess.current = true; web.current?.reload(); }} />
+      <Button text="Réglages" onPress={() => openTab('devices')} secondary />
     </View> : webVisible && (concealBridge || concealLoading) ? <View style={styles.returning} accessibilityLabel="Chargement de PaceForge"><ActivityIndicator color="#0b5f6e" /></View> : null}
     <View style={[styles.web, (!webVisible || concealBridge || concealLoading || !!loadError) && styles.hidden]} pointerEvents={webVisible && !concealBridge && !concealLoading && !loadError ? 'auto' : 'none'} accessibilityElementsHidden={!webVisible || concealBridge || concealLoading || !!loadError} importantForAccessibility={webVisible && !concealBridge && !concealLoading && !loadError ? 'auto' : 'no-hide-descendants'}>
-      {showWeb && !onSettings && <Button text="Retour aux réglages" disabled={busy && !pending.current} onPress={() => { if (pending.current) { web.current?.stopLoading(); restoreSync(); finish(); setShowWeb(false); setTab('devices'); setDetail(null); setStatus(''); } else openTab('devices'); }} secondary />}
+      {showWeb && !onSettings && !pageBack && <Button text="Retour aux réglages" disabled={busy && !pending.current} onPress={() => { if (pending.current) { web.current?.stopLoading(); restoreSync(); finish(); setShowWeb(false); setTab('devices'); setDetail(null); setStatus(''); } else openTab('devices'); }} secondary />}
       {webStarted && <WebView ref={web} source={{ uri: url }} style={styles.web} sharedCookiesEnabled thirdPartyCookiesEnabled={false}
         pullToRefreshEnabled={Platform.OS === 'ios' && webVisible && !concealBridge && (refreshable(documentUrl.current) || reloadable(documentUrl.current)) && !busy && !pageRefreshing}
-        bounces decelerationRate="normal" automaticallyAdjustContentInsets={false} contentInsetAdjustmentBehavior="never"
+        bounces decelerationRate={Platform.OS === 'ios' ? 'normal' : undefined} automaticallyAdjustContentInsets={false} contentInsetAdjustmentBehavior="never"
         injectedJavaScriptBeforeContentLoaded={shellScript + textScaleScript} injectedJavaScript={shellScript + textScaleScript}
         originWhitelist={['https://*', 'paceforge://*', calendarOrigin]} mixedContentMode="never" allowFileAccess={false} setSupportMultipleWindows
         onMessage={message} onError={() => pageFailed('Cet écran nécessite une connexion. Tes données déjà enregistrées restent conservées. Réessaie lorsque le réseau revient.')}
         onLoadStart={() => {
+          dropInlineCheck();  // the script that asked goes with its page
+          pageKnowsBack.current = false; setPageBack(false);
           frameLoading.current = true; cancelledReadingContext.current = null; softNavigation.current = null; setPageLoading(true); documentReady.current = false; pageLoadFailed.current = false; setLoadError('');
           if (nextNavigation.current) { clearTimeout(nextNavigation.current.timer); nextNavigation.current = null; setLeaving(false); }
           if (retryNavigation.current) { retryNavigation.current = null; setError(''); }
@@ -952,6 +1008,8 @@ function Companion() {
           }
         }}
         onContentProcessDidTerminate={() => {
+          // iOS often ends the page of an app put away: the page comes back, and its check is asked again
+          dropInlineCheck();
           if (pending.current) fail(new Error('La vérification a été interrompue. Réessaie la synchronisation.'));
           else { recoveringProcess.current = true; web.current?.reload(); }
         }}
@@ -985,7 +1043,7 @@ function Companion() {
           }
           // « Plans hors connexion » is gone: a page cached before its links left opens nothing
           if (request.url.startsWith('paceforge://offline')) return false;
-          if (request.url === 'paceforge://devices') { openTab('devices'); return false; }
+          if (request.url === 'paceforge://devices') { if (busy || leaving) setSettingsAsked(true); else openTab('devices'); return false; }
           if (request.url === 'paceforge://health') { openHealth(); return false; }
           // Coaching › « S’abonner au calendrier »: the system's calendar app takes the feed and offers the subscription.
           const feed = calendarFeedUrl(request.url);
@@ -1036,14 +1094,16 @@ function Companion() {
     </View>
     </View>
     <View style={[styles.tabs, night && styles.darkSurface]}>
-      {tabs.map(([key, label]) => <Pressable key={key} accessibilityRole="tab" accessibilityState={{ selected: tab === key, disabled: navigationLocked }} disabled={navigationLocked} onPress={() => openTab(key)} style={[styles.tab, tab === key && styles.active, night && tab === key && styles.darkActive]}><Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={[styles.tabText, night && styles.darkMuted, tab === key && styles.activeText, night && tab === key && styles.darkAccent]}>{label}</Text></Pressable>)}
+      {tabs.map(([key, label]) => <Pressable key={key} accessibilityRole="tab" accessibilityState={{ selected: tab === key, disabled: navigationLocked }} disabled={navigationLocked}
+        accessibilityActions={tab === key && (refreshable(webLocation.current) || reloadable(webLocation.current)) ? [{ name: 'refresh', label: 'Actualiser les données' }] : []}
+        onAccessibilityAction={event => { if (event.nativeEvent.actionName !== 'refresh') return; if (reloadable(webLocation.current)) reloadPage(); else refresh(); }}
+        onPress={() => openTab(key)} style={[styles.tab, tab === key && styles.active, night && tab === key && styles.darkActive]}><Image source={tabIcons[key]} style={[styles.tabIcon, { tintColor: tab === key ? (night ? '#5cc3d1' : '#0b5f6e') : (night ? '#a6a6ad' : '#63636a') }]} accessible={false} /><Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={[styles.tabText, night && styles.darkMuted, tab === key && styles.activeText, night && tab === key && styles.darkAccent]}>{label}</Text></Pressable>)}
     </View>
   </SafeAreaView></DeviceTheme.Provider>;
 }
 export default function App() { return <SafeAreaProvider><Companion /></SafeAreaProvider>; }
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: '#fff' }, header: { paddingHorizontal: 20, paddingVertical: 4, backgroundColor: '#fff', flexDirection: 'row', alignItems: 'center', gap: 8 },
-  heading: { flex: 1 }, settings: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 4 }, settingsText: { color: '#0b5f6e', fontSize: 13, fontWeight: '600' },
+  root: { flex: 1, backgroundColor: '#fff' },
   brand: { color: '#0b1a1f', fontSize: 21, fontWeight: '700', letterSpacing: -0.65 },
   syncStatus: { minHeight: 32, paddingHorizontal: 20, paddingVertical: 5, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: '#fff' },
   syncText: { color: '#63636a', fontSize: 12, lineHeight: 18, flexShrink: 1 },
@@ -1052,8 +1112,8 @@ const styles = StyleSheet.create({
   content: { flex: 1 }, web: { flex: 1 }, returning: { flex: 1, alignItems: 'center', justifyContent: 'center' }, hidden: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, opacity: 0 },
   unavailable: { flex: 1, padding: 24, justifyContent: 'center', gap: 16 },
   tabs: { flexDirection: 'row', paddingHorizontal: 8, gap: 4, backgroundColor: '#fff', borderTopWidth: StyleSheet.hairlineWidth, borderColor: '#e4ebed' },
-  tab: { flex: 1, paddingVertical: 18, borderTopWidth: 2, borderTopColor: 'transparent' }, active: { borderTopColor: '#0b5f6e' },
+  tab: { flex: 1, alignItems: 'center', gap: 3, paddingTop: 7, paddingBottom: 7, borderTopWidth: 2, borderTopColor: 'transparent' }, tabIcon: { width: 24, height: 24 }, active: { borderTopColor: '#0b5f6e' },
   tabText: { fontSize: 12, textAlign: 'center', color: '#63636a', fontWeight: '500' }, activeText: { color: '#0b5f6e', fontWeight: '700' },
-  darkSurface: { backgroundColor: '#18181b', borderColor: '#2c2c31' }, darkInk: { color: '#f4f4f6' },
+  darkSurface: { backgroundColor: '#0e0e10', borderColor: '#2c2c31' }, darkInk: { color: '#f4f4f6' },
   darkMuted: { color: '#a6a6ad' }, darkAccent: { color: '#5cc3d1' }, darkActive: { borderTopColor: '#5cc3d1' },
 });

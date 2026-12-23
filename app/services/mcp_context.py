@@ -1,0 +1,312 @@
+"""What an assistant reads before it writes a session (docs/mcp.md › « Des données propres »): the athlete's outings as
+the app counts them (one per outing, no false start, no impossible value), one health value per day, and the training
+context in one answer — references, recent load, sessions, race.
+
+Every value comes from a row the rules of services/mcp_tools let through. What cannot be said for want of such rows is
+named, never replaced by an estimate: an assistant that knows it is missing asks, one that does not guesses.
+"""
+from __future__ import annotations
+
+import logging
+from datetime import date, datetime, time, timedelta, timezone
+from types import SimpleNamespace
+from typing import Any
+
+from sqlalchemy import or_, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.models.activity import Activity
+from app.models.mobile import MobileDaily
+from app.services import coaching as co
+from app.services import coaching_plan as cp
+from app.services import mcp_tools as tools
+from app.services.activity_dedupe import duplicate_representatives, is_false_start, sport_group
+from app.services.activity_sources import _DUP_WINDOW_S, same_outing
+
+logger = logging.getLogger(__name__)
+
+PAST_DAYS, AHEAD_DAYS, WEEKS_BEHIND = 28, 21, 6  # the chronic load's 4 weeks, as plan_ai's dossier
+LAPS_MAX = 40  # choix pratique
+LAPS_IN_CONTEXT = 16  # plan_ai.LAPS_MAX: a quality session's first laps
+HR_RANGE = (30, 230)  # choix pratique: beyond, a sensor's error
+FOOT = {"Run", "TrailRun", "VirtualRun", "Walk", "Hike"}
+PACE_RANGE = (125, 1800)  # s/km, choix pratique: from faster than any record above 800 m to a slow walk uphill
+# choix pratique: a daily value outside is a sensor's or an import's error, left out (by metric, in its stored unit)
+PLAUSIBLE = {"sleep": (30, 960), "nap": (1, 600), "hrv": (3, 300), "hr_night": (25, 140), "resp_night": (5, 40),
+             "resp_day": (5, 60), "hr_day": (25, 200), "steps": (0, 200_000), "stress": (0, 100), "weight": (25, 300),
+             "body_fat": (2, 70)}
+
+
+# ── the outings ─────────────────────────────────────────────────────────────
+
+def _pace(metres: float | None, seconds: float | None) -> int | None:
+    pace = round(seconds / metres * 1000) if metres and seconds else None
+    return pace if pace is not None and PACE_RANGE[0] <= pace <= PACE_RANGE[1] else None
+
+
+def cleaned(activity: dict) -> dict:
+    """An activity without its impossible or empty values, a foot one with its pace. A distance or a climb of 0 is one
+    the source did not give (yoga; a COROS session whose detail is not read yet)."""
+    out = {k: v for k, v in activity.items() if v is not None and not (
+        k in ("distance_m", "elevation_gain_m", "calories_kcal", "average_speed_mps", "max_speed_mps") and not v)}
+    for key in ("average_heartrate_bpm", "max_heartrate_bpm"):
+        if key in out and not HR_RANGE[0] <= out[key] <= HR_RANGE[1]:
+            del out[key]
+    if out.get("sport") in FOOT:
+        pace = _pace(out.get("distance_m"), out.get("moving_time_s"))
+        if pace:
+            out["average_pace_s_per_km"] = pace
+        elif "average_speed_mps" in out:  # a GPS or a treadmill error: the time stays
+            del out["average_speed_mps"]
+    return out
+
+
+def laps_of(raw: Any, sport: str | None, most: int = LAPS_MAX) -> dict:
+    """{"laps": …} in the units of the activities, and whether the watch cut them by itself at each kilometre."""
+    from app.services.activity_laps import auto_laps
+
+    out = []
+    for lap in raw if isinstance(raw, list) else []:
+        if not isinstance(lap, dict):
+            continue
+        metres, seconds = lap.get("distance"), lap.get("moving_time") or lap.get("elapsed_time")
+        hr = lap.get("average_heartrate")
+        if not isinstance(seconds, int | float) or seconds <= 0:
+            continue
+        one = {"time_s": round(seconds), "distance_m": round(metres) if isinstance(metres, int | float) else None,
+               "average_heartrate_bpm": round(hr) if isinstance(hr, int | float)
+               and HR_RANGE[0] <= hr <= HR_RANGE[1] else None}
+        if sport in FOOT:
+            one["pace_s_per_km"] = _pace(one["distance_m"], seconds)
+        out.append({k: v for k, v in one.items() if v})
+    if len(out) < 2:
+        return {}
+    return {"laps": out[:most], **({"laps_cut_by_the_watch_each_km": True} if auto_laps(raw) else {})}
+
+
+async def outings(db: AsyncSession, c: tools.Caller, first: date, last: date, zone,
+                  types: list[str] | None = None) -> tuple[list[dict], set[date]]:
+    """The outings an assistant may read from `first` to `last`, the latest first, as Activités shows them (one per
+    outing: activity_dedupe), each with its raw laps under « _laps »; and the days that hold one it may not read."""
+    def instant(day: date) -> datetime:
+        return datetime.combine(day, time(), zone).astimezone(timezone.utc)
+
+    window = [Activity.user_id == c.user.id, Activity.start_date >= instant(first),
+              Activity.start_date < instant(last + timedelta(days=1))]
+    if types is not None:
+        window.append(Activity.sport_type.in_(types))
+    shared = or_(tools._shareable(c), tools._copied(c))
+    rows = (await db.execute(select(*tools._activity_columns(), Activity.laps, Activity.splits_metric).where(
+        *window, shared).order_by(Activity.start_date.desc(), Activity.id.desc()))).all()
+    found = {}
+    for row in rows:
+        one = cleaned(tools._activity(row, zone))
+        one["_laps"] = (row.watch_json or {}).get("laps") if row.of_strava else row.laps
+        one["_splits"] = None if row.of_strava else row.splits_metric
+        found[row.id] = one
+    seen = [SimpleNamespace(
+        id=i, sport_type=o.get("sport") or "", distance=o.get("distance_m"), moving_time=o.get("moving_time_s"),
+        start_date=datetime.fromisoformat(o["start"]) if o.get("start") else None,
+        average_heartrate=o.get("average_heartrate_bpm"), splits_metric=o["_splits"] or o["_laps"])
+        for i, o in found.items()]
+    skip = set(duplicate_representatives(seen)) | {a.id for a in seen if is_false_start(a)}
+    hidden = set()
+    ids = set(found)
+    for other in (await db.execute(select(Activity.id, Activity.start_date, Activity.sport_type, Activity.distance,
+                                          Activity.moving_time).where(*window))).all():
+        if other.id in ids or not other.moving_time or is_false_start(other):
+            continue
+        start = other.start_date if other.start_date.tzinfo else other.start_date.replace(tzinfo=timezone.utc)
+        if not any(a.start_date is not None and abs((a.start_date - start).total_seconds()) <= _DUP_WINDOW_S
+                   and same_outing(a.sport_type, a.distance, a.moving_time, other.sport_type, other.distance,
+                                   other.moving_time) for a in seen):  # another recording of one it reads
+            hidden.add(start.astimezone(zone).date())
+    return [o for i, o in found.items() if i not in skip], hidden
+
+
+def shown(outing: dict) -> dict:
+    return {k: v for k, v in outing.items() if not k.startswith("_")}
+
+
+def _day(outing: dict) -> date | None:
+    return datetime.fromisoformat(outing["start"]).date() if outing.get("start") else None
+
+
+# ── health ──────────────────────────────────────────────────────────────────
+
+async def health_days(db: AsyncSession, c: tools.Caller, first: date, last: date) -> dict[str, list[dict]]:
+    """One value per day and measurement, chosen as Santé chooses it (health_sources: the athlete's preferred source,
+    then the watches, the phone last) among the sources an assistant may read; nothing unusable or impossible."""
+    from app.routers import api_v1
+    from app.services import nights
+
+    def plausible(metric: str, value: float | None) -> bool:
+        low, high = PLAUSIBLE[metric]
+        return value is not None and low <= value <= high
+
+    values: dict[tuple[date, str], tuple[float, str, str]] = {}
+    with tools._only_shared(db, c):
+        chosen = await nights.read_rows(db, c.user.id, first, last, tuple(api_v1.HEALTH_METRICS),
+                                        lambda r: plausible(r.metric, r.value))
+    for metric, by_day in chosen.items():
+        unit = api_v1.HEALTH_METRICS[metric][0]
+        for day, (value, _details, source) in by_day.items():
+            values[day, metric] = (value, unit, source)
+    if c.grant.wide:
+        for day, metric, value, platform in (await db.execute(select(
+                MobileDaily.date, MobileDaily.metric, MobileDaily.value, MobileDaily.platform).where(
+                MobileDaily.user_id == c.user.id, MobileDaily.metric.in_(api_v1.PHONE_METRICS),
+                MobileDaily.date >= first, MobileDaily.date <= last)
+                .order_by(MobileDaily.date, MobileDaily.metric, MobileDaily.platform))).all():
+            if plausible(metric, value):
+                values.setdefault((day, metric), (value, api_v1.PHONE_METRICS[metric][0],
+                                                  api_v1.PHONES.get(platform, platform)))
+    rank = {m: i for i, m in enumerate(api_v1.ORDER)}
+    days: dict[str, list[dict]] = {}
+    for (day, metric), (value, unit, source) in sorted(values.items(), key=lambda v: (v[0][0], rank.get(v[0][1], 99))):
+        days.setdefault(day.isoformat(), []).append(
+            {"metric": metric, "value": round(float(value), 1), "unit": "minutes" if unit == "s" else unit,
+             "source": source})
+    return days
+
+
+# ── the references ──────────────────────────────────────────────────────────
+
+NO_HR = ("No maximum heart rate: the athlete can type theirs in PaceForge › Réglages. Set sessions by intensity, or by "
+         "feel.")
+NO_PACE = ("No reference pace can be given here: {why} Do not invent one. Set sessions by `intensity`: PaceForge then "
+           "applies the athlete's own pace and heart-rate targets, in the app and on the watch. Or give "
+           "`pace_s_per_km` when the athlete says their pace, or when their recent laps show it.")
+HIDDEN_RUNS = "their recent runs include some from Strava, Garmin or Wahoo, whose rules keep what is computed out."
+FEW_RUNS = "there are not enough recent runs with a detailed recording."
+
+
+async def _heart_rate(db: AsyncSession, c: tools.Caller, today: date, zone) -> dict:
+    """The maximum the athlete typed, else the one seen on the outings an assistant may read; never the one predicted
+    from the age, which would tell the age (as plan_ai). The app's own zones, by intensity."""
+    from app.services import heart_rate_reference, plan_ai_rules
+    from app.services.heart_rate_zones import running_zones
+    from app.services.nights import hr_segments
+
+    runs = []
+    if not heart_rate_reference.valid_max_hr(c.user.max_heart_rate or 0):
+        rows, _hidden = await outings(db, c, today - timedelta(days=365), today, zone, ["Run", "TrailRun"])
+        for o in rows:
+            day = _day(o)
+            if day is not None:
+                runs.append(SimpleNamespace(
+                    id=o["id"], sport=o["sport"], day=day, end_day=day, minutes=(o.get("moving_time_s") or 0) / 60,
+                    hr=o.get("average_heartrate_bpm"), hr_peak=o.get("max_heartrate_bpm"),
+                    segs=hr_segments(o["_laps"], o["_splits"])))
+    found = heart_rate_reference.resolve(runs, today, c.user.max_heart_rate)
+    zones = running_zones(found["reference"]) if found["reference"] else None
+    levels = plan_ai_rules.hr_levels(zones["rows"] if zones and zones["ready"] else None, found["reference"])
+    if not levels:
+        return {"missing": NO_HR}
+    return {"maximum_bpm": round(found["reference"]),
+            "maximum_is": "typed by the athlete" if found["source"] == "confirmed" else "seen on their hard runs",
+            "bpm_by_intensity": {name: list(levels[level]) for name, level in tools.INTENSITIES.items()},
+            "note": "Heart rate lags: no heart-rate target on efforts under 3 minutes."}
+
+
+async def _paces(db: AsyncSession, c: tools.Caller, today: date) -> dict:
+    """The paces the plan uses, from the critical speed, when every run it is computed from may be read: without the
+    others, the fastest efforts may be missing and the paces would be wrong."""
+    from app.services import coaching_pace as pace
+
+    if await tools._hidden_since(db, c, pace.WINDOW_DAYS + 1):
+        return {"missing": NO_PACE.format(why=HIDDEN_RUNS)}
+    critical = await pace.for_athlete(db, c.user.id, today)
+    if critical is None:
+        return {"missing": NO_PACE.format(why=FEW_RUNS)}
+    return {"s_per_km": {"easy_not_faster_than": round(pace.easy_cap(critical)),
+                         "threshold": [round(x) for x in pace.threshold(critical)],
+                         "fast": [round(x) for x in pace.vo2max(critical)]},
+            "from": "critical speed estimated on the last 16 weeks"}
+
+
+# ── the context ─────────────────────────────────────────────────────────────
+
+def _weeks(rows: list[dict], hidden: set[date], today: date) -> list[dict]:
+    monday0 = cp.monday_of(today)
+    out = []
+    for back in range(WEEKS_BEHIND, -1, -1):
+        monday = monday0 - timedelta(weeks=back)
+        week: dict[str, Any] = {"monday": monday.isoformat()}
+        mine = [o for o in rows if (d := _day(o)) is not None and cp.monday_of(d) == monday]
+        for name, groups in (("running", ("run", "trail")), ("cycling", ("bike",)), ("other", ("other",))):
+            some = [o for o in mine if sport_group(o.get("sport")) in groups]
+            if some:
+                week[name] = {"outings": len(some),
+                              "minutes": round(sum(o.get("moving_time_s") or 0 for o in some) / 60)}
+                if name != "other":
+                    week[name] |= {"km": round(sum(o.get("distance_m") or 0 for o in some) / 1000, 1),
+                                   "elevation_gain_m": round(sum(o.get("elevation_gain_m") or 0 for o in some))}
+        week["complete"] = not any(cp.monday_of(d) == monday for d in hidden)
+        if not back:
+            week["in_progress"] = True
+        out.append(week)
+    return out
+
+
+async def _recovery(db: AsyncSession, c: tools.Caller) -> dict:
+    try:
+        whole = await tools.get_recovery(db, c, {})
+    except tools.ToolError as e:
+        return {"missing": str(e)}
+    keep = ("day", "sleep_against_8h", "night_index", "state", "reasons", "hrv", "night_heart_rate", "sources", "note")
+    return {k: whole[k] for k in keep if whole.get(k) is not None}
+
+
+async def read(db: AsyncSession, c: tools.Caller) -> dict:
+    from app.services import plan_ai
+
+    state = await tools._state(db, c.user)
+    today, zone, goal, plan = state.clock.today, state.clock.zone, state.goal, state.plan
+    shared = await tools._shared(db, c, state)
+    monday0 = cp.monday_of(today)
+    first = today - timedelta(days=PAST_DAYS)
+    rows, hidden = await outings(db, c, monday0 - timedelta(weeks=WEEKS_BEHIND), today, zone)
+    sessions = [r for r in state.rows if r.status != co.CANCELLED
+                and first <= r.day <= today + timedelta(days=AHEAD_DAYS)]
+    hard = {r.activity_id for r in sessions if r.activity_id and r.kind in (cp.QUALITY, cp.HILLS)}
+    recent = []
+    for o in rows:
+        day = _day(o)
+        if day is None or day < first:
+            continue
+        laps = laps_of(o["_laps"], o.get("sport"), LAPS_IN_CONTEXT)
+        cut = "laps_cut_by_the_watch_each_km" in laps
+        recent.append({**shown(o), **(laps if laps and (o["id"] in hard or not cut) else {})})
+    race = None
+    if goal.race_day:
+        race = {"name": goal.name, "date": goal.race_day.isoformat(), "days_left": (goal.race_day - today).days,
+                "distance_km": goal.km, "trail": goal.trail}
+        if goal.time_kind == "objectif" and goal.race_minutes:  # the athlete's own; an estimate is computed
+            race["objective_minutes"] = round(goal.race_minutes)
+    weeks = [{"monday": w.monday.isoformat(), "phase": cp.PHASES.get(w.phase, w.phase), "light_week": w.light}
+             for w in state.weeks if monday0 <= w.monday <= today + timedelta(days=AHEAD_DAYS)]
+    missing = []
+    if any(d >= first for d in hidden):
+        missing.append("Some outings of the last 28 days are not listed, so the real load is higher than shown: "
+                       "ask the athlete before adding hard work. " + tools.KEPT_OUT)
+    if not c.grant.wide:
+        missing.append(tools.RELINK)
+    out = {
+        "today": today.isoformat(), "weekday": tools.WEEKDAYS[today.weekday()],
+        "plan": {"sport": tools.SPORT_NAMES[co.plan_sport(plan)], "weeks": weeks,
+                 "available_weekdays": [tools.WEEKDAYS[d] for d in plan.weekdays],
+                 "long_session_weekday": tools.WEEKDAYS[plan.long_day],
+                 "unavailable_days": sorted(d.isoformat() for d in plan_ai._off_days(plan) if d >= today)},
+        "race": race,
+        "references": {"heart_rate": await _heart_rate(db, c, today, zone), "paces": await _paces(db, c, today)},
+        "sessions": [tools._session(r, plan, shared) for r in sessions],
+        "activities_last_28_days": recent,
+        "weekly_load": _weeks(rows, hidden, today),
+        "recovery": await _recovery(db, c),
+        "missing": missing,
+        "watch": await tools._watch(db, c.user),
+        "note": "One line per outing, duplicates and false starts left out. effort_felt goes from 1 (very easy) to 5 "
+                "(very hard). « non_communique »: done with, or on a day of, an activity that is not shared."}
+    await db.commit()
+    return out

@@ -62,66 +62,9 @@ INTENT_CARDS = (
 TWO_DAYS = ("Deux séances par semaine suffisent pour préparer un 10 km et progresser quand on court depuis peu.",
             "Pour aller plus loin, c’est une troisième séance, facile, qui aide le plus.")
 SIDE_BY_SIDE = "Deux jours de suite : la séance rythmée devient un footing."
-# the fixed session (docs/coaching.md › « La séance fixe »): the race week's line (the word its day carries in the
+# the weekly sessions (docs/coaching.md › « Les séances de chaque semaine »): the race week's line (the word its day carries in the
 # calendar: its name's first word, short_title)
-FIXED_RACE_WEEK = "Semaine de la course : ta séance fixe laisse la place au rappel du plan."
-METHOD = (
-    "Ton plan est en temps, pas en kilomètres. Il part de ton volume habituel (tes 4 dernières semaines de course) "
-    "et monte d’environ 10 % par semaine ; une semaine sur quatre est plus légère.",
-    "En haut, chaque barre est une semaine du plan, aussi haute que son temps prévu et colorée par sa phase (la "
-    "légende est dessous) : touche-la pour ouvrir sa semaine.",
-    "Ton niveau est lu sur tes 12 dernières semaines, jamais demandé. Si tu débutes : huit semaines en aisance "
-    "d’abord, puis une séance de qualité courte par semaine au plus, et quatre jours de course au plus.",
-    "Une sortie qui n’est pas la séance prévue : le plan la lit tout seul, séance dure ou sortie tranquille, "
-    "d’après tes tours, ton cardio et ton allure, se met à jour et te dit ce qu’il a fait. Une séance dure compte "
-    "comme une séance de qualité de la semaine : une autre peut devenir un footing ou changer de jour. Sur le "
-    "jour de la sortie, « Corriger » change sa lecture.",
-    "Une séance dure qui revient le même jour la plupart des semaines : le plan la garde ce jour-là et s’écrit "
-    "autour. « Pas tous les … », sur ce jour, l’annule.",
-    "Ta séance fixe (un club, un groupe) : le plan écrit ses séances autour, sans toucher à son jour ni à sa durée, "
-    "et elle compte comme ta séance de qualité de la semaine.",
-    "Le plan se recalcule tout seul, à chaque ouverture de la page et chaque nuit : il relie tes sorties aux séances, "
-    "allège la semaine suivante quand il le faut et réécrit les séances à venir que personne n’a touchées. Ce que tu "
-    "as fait, modifié ou déplacé, il n’y touche jamais.",
-    "Les chiffres d’une séance sont sa cible, tirée de tes données : l’allure, de ta vitesse critique, "
-    "calculée sur tes meilleurs efforts du 400 m au 5 km des 16 dernières semaines ; le cardio, de ta FC "
-    "max. Sans assez de sorties, rien n’est affiché, et la sensation reste le repère.",
-    "Les allures valent sur le plat : en côte, il n’y en a pas. Sur une séance à répétitions, la cible est celle des "
-    "efforts ; sur les efforts vifs, le cardio est celui de la fin de l’effort ; « max » sur un footing : pas plus "
-    "vite que cette allure. Sur les efforts de moins de 3 minutes, seule la sensation compte : le cardio n’a pas le "
-    "temps de monter.",
-    "Aucune séance ne dépasse de plus de 10 % ta plus longue sortie des 30 derniers jours : la semaine peut alors "
-    "demander un peu moins que prévu.",
-    "La semaine, c’est surtout du facile : au moins 80 % du temps en aisance, une sortie longue, et une séance "
-    "plus soutenue dès deux séances par semaine, jamais la veille ou le lendemain d’un autre jour dur.",
-    "Deux jours par semaine : une séance avec du rythme, une sortie plus longue et facile. " + TWO_DAYS[0] + " "
-    + TWO_DAYS[1] + " Deux jours de suite : la séance rythmée devient un footing.",
-    "Jamais deux jours durs de suite, pas de séance de moins de 30 minutes, et seulement tes jours disponibles.",
-    "Avant une course : deux semaines d’affûtage, le volume baisse et quelques efforts courts restent.",
-    "Trois choix au départ : garder la forme, progresser (ton volume monte peu à peu), ou préparer une course (le "
-    "plan monte jusqu’à elle). Garder la forme : le même volume chaque semaine (75 minutes au moins), sans semaine allégée, une séance "
-    "rythmée courte et une sortie longue d’1 h 30 au plus. Progresser, ou une course sans temps visé : une seule "
-    "séance de qualité par semaine ; deux, au plus, avec un temps visé.",
-    "Le plan vise le temps de ta course : ton objectif, sinon l’estimation de sa page. Pour un trail, tes sorties "
-    "longues visent aussi un dénivelé, qui monte au fil des semaines.",
-    "Après chaque séance, dis comment c’était, de 1 (très facile) à 5 (très dur). Si le facile te paraît dur, ou si "
-    "des séances sautent, la semaine suivante s’allège toute seule.",
-    "« Adapter à ma forme » : si tu l’actives, le plan lit ta récupération de Santé chaque matin (VFC, sommeil, FC "
-    "de repos) : basse, ta séance dure devient un footing et se décale. Une bonne récupération n’ajoute jamais rien. "
-    "La personne qui suit ton plan ne voit jamais pourquoi.",
-    "Tes sorties enregistrées cochent les séances du jour. Sans montre, touche « C’est fait ». Touche un jour pour "
-    "voir ce qui était prévu et ce qui a été fait, noter ton ressenti, déplacer la séance ou dire que tu n’es pas "
-    "disponible : le plan déplace alors la séance de ce jour. Avec une souris, tu peux aussi faire glisser une séance "
-    "sur un autre jour.",
-    "À vélo : choisis « Vélo » au départ. Le plan suit les mêmes règles avec des séances de cycliste — endurance, "
-    "sortie longue, seuil (4 × 8 min), PMA (efforts de 4 min) et montées —, des semaines et des sorties longues plus "
-    "longues qu’à pied, et il lit tes sorties vélo. Avec ta FTP (Réglages), les efforts ont une cible en watts. Dans "
-    "un plan de course à pied, tu peux aussi ajouter une séance vélo : elle se coche avec ta sortie vélo du jour, "
-    "sans compter dans tes semaines de course.",
-    "Si tu relies ton agenda, chaque séance prend un créneau libre, hors réunions et rendez-vous ; un jour plein "
-    "décale sa séance. Touche l’heure d’une séance pour en demander une autre. PaceForge n’en garde que tes heures "
-    "occupées.",
-)
+FIXED_RACE_WEEK = "Semaine de la course : ta séance de chaque semaine laisse la place au rappel du plan."
 
 
 def short_title(kind: str, structure: dict | None) -> str:
@@ -129,6 +72,10 @@ def short_title(kind: str, structure: dict | None) -> str:
     « Séance » for the name given by default)."""
     if cp.is_fixed(structure):
         return cp.title(kind, structure).split()[0]
+    if cp.is_event(structure) and kind != cp.LONG:
+        return cp.title(kind, structure)
+    if cp.is_event(structure) and (structure or {}).get("race"):
+        return KIND_SHORT[cp.RACE]
     return (KIND_SHORT_BIKE if cp.is_bike(structure) else KIND_SHORT).get(kind, kind)
 
 
@@ -142,7 +89,11 @@ NAME_BY_KEY = {"seuil": "Séance au seuil", "fartlek": "Fartlek", "intervalles":
 def session_name(row) -> str:
     """« Séance au seuil », « Côtes longues »; the plan's own name otherwise (« Footing », « Sortie longue », the
     fixed session's)."""
-    return NAME_BY_KEY.get(str((row.structure or {}).get("key"))) or cp.title(row.kind, row.structure)
+    return name_of(row.kind, row.structure)
+
+
+def name_of(kind: str, structure: dict | None) -> str:
+    return NAME_BY_KEY.get(str((structure or {}).get("key"))) or cp.title(kind, structure)
 
 
 def week_label(monday: date) -> str:
@@ -215,7 +166,7 @@ def hr_range(kind: str, structure: dict | None, reference: float | None) -> str 
     """The heart-rate range of a session, « 160–172 » (bpm), from a known maximum: the app's zones for the levels 1
     to 3 (cp.HR_ZONES), 90–95 % for « vite » efforts of LAG_MIN or more (cp.HR_FAST); None for shorter efforts, the
     fixed session, the race, or without a maximum."""
-    if not reference or cp.is_fixed(structure) or kind == cp.RACE:
+    if not reference or cp.is_held(structure) or kind == cp.RACE:
         return None
     bloc = _bloc(structure)
     if bloc is not None and bloc[0] < cp.LAG_MIN:
@@ -267,7 +218,7 @@ def target(kind: str, structure: dict | None, *, reference: float | None = None,
       to aim at, « sur le plat »; efforts under LAG_MIN keep the pace of their level and no heart rate;
     - the race: a road race with an objective, its average pace (plain arithmetic), no heart rate (its intensity
       depends on its length)."""
-    if cp.is_fixed(structure):
+    if cp.is_held(structure):
         return None
     bike = cp.is_bike(structure)
     if bike:  # a ride: no pace (a run's), a power from the FTP when one is known
@@ -304,6 +255,8 @@ def target(kind: str, structure: dict | None, *, reference: float | None = None,
             add_pace(f"Allure, {FLAT}", pace_range(*pace.threshold(critical)))
         elif bloc is None and kind in (cp.FOOTING, cp.RECUP, cp.LONG) and level <= 2 and not climb:
             add_pace(f"Pas plus vite que, {FLAT}", pace_label(pace.easy_cap(critical)), pre="max")
+        elif bloc is None and kind == cp.FOOTING and level == 3:  # a footing a person made « soutenu »
+            add_pace(f"Allure, {FLAT}", pace_range(*pace.threshold(critical)))
     if watts:
         values.append(watts)
     hr_rule = (bloc is not None and level >= 4) or (level in cp.HR_ZONES)
@@ -421,9 +374,16 @@ def climb_of(row) -> int | None:
     return value if value > 0 else None
 
 
+DESCENT_WORDS = {cp.DESCENT_RUN: "descentes courues", cp.DESCENT_EASY: "descentes en souplesse"}
+
+
 def climb_line(row) -> str | None:
+    """« vise 800 m D+ », and how to run the descents when the plan says it (cp.with_climb)."""
     target = climb_of(row)
-    return f"vise {viz.dplus(target)}" if target else None
+    if not target:
+        return None
+    how = DESCENT_WORDS.get(str((row.structure or {}).get("descent")))
+    return f"vise {viz.dplus(target)}, {how}" if how else f"vise {viz.dplus(target)}"
 
 
 def _activity(run, link: bool, climb: int | None = None) -> dict:
@@ -456,7 +416,7 @@ def slot_label(row) -> str | None:
 def _other_slot(row, state: co.State) -> bool:
     """Whether « Autre créneau » has another free time to offer for this session."""
     if (state.agenda is None or row.status != co.PLANNED or row.day < state.clock.today or row.kind == cp.RACE
-            or cp.is_fixed(row.structure)):  # the fixed session's hour is the athlete's
+            or cp.is_held(row.structure)):  # the fixed session's hour is the athlete's, an event's its own
         return False
     local = state.clock.now.astimezone(state.clock.zone)
     return ag.next_slot(row, state.agenda, state.plan, state.clock.today, local.hour * 60 + local.minute,
@@ -504,24 +464,24 @@ def _form(row, state: co.State, coach: bool, sante: str = "/sante") -> dict | No
 # line a session it changed carries on its ticket, and the line of the week it concerns (the follower reads the two
 # last, never the card)
 RUN_NOT = "Ce n’est pas cette séance"
-RUN_AS = {runs_.HARD: "comptée comme une séance dure", runs_.EASY: "comptée comme une sortie tranquille"}
-RUN_FLIP = {runs_.HARD: "C’était une sortie tranquille", runs_.EASY: "C’était une séance dure"}
+RUN_AS = {runs_.HARD: "comptée comme une séance intense", runs_.EASY: "comptée comme une sortie tranquille"}
+RUN_FLIP = {runs_.HARD: "C’était une sortie tranquille", runs_.EASY: "C’était une séance intense"}
 # a hard session the same weekday most weeks (coaching_runs.habit): what the plan did, and its one way back
-RUN_HABIT = "Le plan garde une séance dure chaque {day}."
+RUN_HABIT = "Le plan garde une séance intense chaque {day}."
 RUN_HABIT_BACK = "Pas tous les {days}"
 # what the plan changed after a run read hard, one short sentence each (said only when it changed something)
 RUN_SAID = {"eased": "{Day} devient un footing", "recup": "{Day} devient une récup",
             "reps": "{Day} garde moins de répétitions", "moved": "La séance de {day} passe à {to}",
             "postponed": "La séance de {day} passe à {to}"}
-WHY_TICKET = {"eased": "Footing : la séance dure de {decl} compte pour la semaine.",
-              "recup": "Récup : lendemain de la séance dure de {decl}.",
-              "reps": "Moins de répétitions : la séance dure de {decl} compte pour la semaine.",
-              "moved": "Séance reportée de {frm}, lendemain de la séance dure de {decl}.",
+WHY_TICKET = {"eased": "Footing : la séance intense de {decl} compte pour la semaine.",
+              "recup": "Récup : lendemain de la séance intense de {decl}.",
+              "reps": "Moins de répétitions : la séance intense de {decl} compte pour la semaine.",
+              "moved": "Séance reportée de {frm}, lendemain de la séance intense de {decl}.",
               "swapped": "Séance déplacée de {frm}.", "postponed": "Séance reportée de {frm}."}
-WHY_WEEK = {"eased": "{Day} devient un footing : la séance dure de {decl} compte pour la semaine.",
-            "recup": "{Day} devient une récup : c’est le lendemain de la séance dure de {decl}.",
-            "reps": "{Day} garde moins de répétitions : la séance dure de {decl} compte pour la semaine.",
-            "moved": "{Frm} est le lendemain de la séance dure de {decl} : sa séance passe à {day}."}
+WHY_WEEK = {"eased": "{Day} devient un footing : la séance intense de {decl} compte pour la semaine.",
+            "recup": "{Day} devient une récup : c’est le lendemain de la séance intense de {decl}.",
+            "reps": "{Day} garde moins de répétitions : la séance intense de {decl} compte pour la semaine.",
+            "moved": "{Frm} est le lendemain de la séance intense de {decl} : sa séance passe à {day}."}
 OF_KIND = {cp.FOOTING: "du footing", cp.RECUP: "de la récup", cp.LONG: "de la sortie longue",
            cp.QUALITY: "de la séance", cp.HILLS: "de la séance de côtes", cp.RACE: "de la course"}
 OF_KEY = {"fartlek": "du fartlek", "seuil": "de la séance au seuil", "intervalles": "des intervalles",
@@ -549,7 +509,7 @@ def _wd(value) -> str:
 
 
 def why_line(row) -> str | None:
-    """The line a session changed by a run's answer carries on its ticket (« Footing : la séance dure de mercredi
+    """The line a session changed by a run's answer carries on its ticket (« Footing : la séance intense de mercredi
     compte pour la semaine. »); said the same to the athlete and to the person who follows the plan."""
     why = (row.structure or {}).get("why")
     if not isinstance(why, dict) or why.get("what") not in WHY_TICKET:
@@ -562,7 +522,7 @@ def why_line(row) -> str | None:
 
 
 def _of_session(was: dict) -> str:
-    """« du footing de 40 min », « de ta séance fixe de 1h15 »: the session planned, after « au lieu »."""
+    """« du footing de 40 min », « de ta séance intense de 1h15 »: the session planned, after « au lieu »."""
     structure, minutes = was.get("structure"), int(was.get("minutes") or 0)
     if cp.is_fixed(structure):
         name = cp.title(cp.QUALITY, structure)
@@ -594,11 +554,10 @@ def _sentence(text: str) -> str:
 
 def run_card(state: co.State, card: "runs_.Card") -> dict:
     """The notice at the top for a run the plan read by itself: one sentence — what happened and how it was read
-    (« Hier, 1h35 au lieu du fartlek de 45 min : comptée comme une séance dure. ») —, a second short one only when
+    (« Hier, 1h35 au lieu du fartlek de 45 min : comptée comme une séance intense. ») —, a second short one only when
     the plan changed something (« Jeudi devient une récup. », or, when it just kept that weekday's hard session as
-    a fixed session (coaching_runs.habit), « Le plan garde une séance dure chaque mercredi. »); the ressenti; behind
-    « Corriger », the ways back: the reading flipped, « Pas tous les mercredis », « Ce n’est pas cette séance » (a
-    run linked to the day's session) or « C’est ma séance de … » (a run on a day with no session); « × »."""
+    a fixed session (coaching_runs.habit), « Le plan garde une séance intense chaque mercredi. »), and the ways back.
+    The page shows two of them since 23 Dec 2026: « Pas tous les mercredis » and « C’est ma séance de … »."""
     run, today, a = card.run, state.clock.today, card.answer or {}
     head = f"{run_when(run.day, today)}, {hm(int(round(run.minutes)))}"
     what, case = str(a.get("what") or runs_.EASY), a.get("case") or card.case
@@ -651,8 +610,8 @@ def run_card(state: co.State, card: "runs_.Card") -> dict:
 # never shown: the plan is automatic, nobody needs a coach to have one)
 FOLLOWER = "la personne qui suit ton plan"
 COMMENT = "Commentaire"
-# « Comment ça marche »: what a follower never reads, said while the athlete shows nobody their heart rate and
-# recovery; once they show someone, the true sentence (routers/coaching._tools)
+# « Comment ton plan est écrit »: what a follower never reads, said while the athlete shows nobody their heart rate and
+# recovery; once they show someone, the true sentence (services/coaching_method)
 NEVER_WHY = "La personne qui suit ton plan ne voit jamais pourquoi."
 SHARED_WHY = "Seules les personnes à qui tu montres ton cardio et ta récupération voient pourquoi."
 
@@ -745,7 +704,6 @@ def _session(row, state: co.State, reference, runs_by_id: dict, coach: bool, nam
         # a run that does not look like the session (co.FIT): said, with the way to take it back out of the plan
         "misfit": f"{hm(int(round(run.minutes)))} au lieu de {hm(row.minutes)}"
         if run is not None and co.misfit(row, run) else None,
-        "can_unlink": not coach and run is not None and row.status == co.DONE and row.kind != cp.RACE,
         "done_manual": hm(row.done_minutes) if row.status == co.DONE and run is None and row.done_minutes else None,
         "done_min": row.done_minutes, "ressenti": row.ressenti, "note": row.note, "coach_comment": row.coach_comment,
         # the agenda: the time the session was given (a coach reads it too); for the athlete, the way to another
@@ -758,7 +716,8 @@ def _session(row, state: co.State, reference, runs_by_id: dict, coach: bool, nam
         # a low morning and a hard session the plan does not change by itself (pinned, or a coach's): the athlete
         # is offered to lighten it — never shown to a coach
         "suggest": FORM_SUGGEST if (sees and planned and row.day == today and today in state.low
-                                    and row.kind in co.HARD_KINDS and not row.form) else None,
+                                    and row.kind in co.HARD_KINDS and not row.form
+                                    and not cp.is_event(row.structure)) else None,
         # one main action, « C’est fait »; the rest is quiet: « Pas faite » while it is still to do, and the way
         # back from a tick made by hand
         "can_tick": can_tick, "can_done": can_tick and row.status != co.DONE,
@@ -767,7 +726,7 @@ def _session(row, state: co.State, reference, runs_by_id: dict, coach: bool, nam
             row.status == co.MISSED and row.manual)) else None,
         # « Déplacer »: any session still to do; one missed earlier this week is « reportée »
         "can_move": co.movable(row, today), "move_word": "Reporter" if row.status == co.MISSED else "Déplacer",
-        "can_edit": planned and row.kind != cp.RACE and (coach or row.day >= today),
+        "can_edit": planned and row.kind != cp.RACE and not cp.is_event(row.structure) and (coach or row.day >= today),
         "race_href": f"/simulator/routes/{state.goal.route_id}" if row.kind == cp.RACE and state.goal.route_id
         and not coach else None,
     }
@@ -856,7 +815,7 @@ def week_note(state: co.State, monday: date, coach: bool = False) -> dict:
     rd = state.goal.race_day
     return {"phase": cp.PHASES.get(phase) if phase and phase != "apres" else None,
             "reason": COACH_WEEK if coach and reason == cp.FORM else cp.REASONS.get(reason),
-            "fixed": rp.fr(FIXED_RACE_WEEK) if state.inputs.fixed is not None and rd is not None
+            "fixed": rp.fr(FIXED_RACE_WEEK) if state.inputs.fixed and rd is not None
             and cp.monday_of(rd) == monday else None}
 
 
@@ -895,10 +854,10 @@ FIRST_EMPTY = "Aucune séance à placer cette semaine-là."
 
 def side_by_side(inp: cp.Inputs) -> bool:
     """Two days only, and they are neighbours (Sunday and Monday too): the plan writes no session with rhythm — a
-    fixed session stays where the athlete put it (co.fixed_warning says it instead)."""
+    fixed session stays where the athlete put it (co.fixed_warnings says it instead)."""
     days = cp.days_used(inp)
     return (inp.intent is not None and len(days) == 2 and cp.circular(*days) == 1 and not cp.novice(inp)
-            and inp.fixed is None)
+            and not inp.fixed)
 
 
 def short_race(inp: cp.Inputs, weeks: list) -> str | None:
@@ -922,10 +881,7 @@ def profile_lines(inp: cp.Inputs, weeks: list | None = None) -> list[str]:
     (the rules themselves are in « Comment ça marche »): the fixed session next to the long run; two days side by
     side (no session with rhythm); a race closer than the long run can grow."""
     lines = []
-    if inp.fixed is not None:
-        warning = co.fixed_warning(inp.fixed, inp.long_day)
-        if warning:
-            lines.append(rp.fr(warning) or warning)
+    lines += [rp.fr(warning) or warning for warning in co.fixed_warnings(inp.fixed, inp.long_day)]
     if side_by_side(inp):
         lines.append(rp.fr(SIDE_BY_SIDE) or SIDE_BY_SIDE)
     short = short_race(inp, weeks or [])
@@ -993,7 +949,7 @@ def first_week_about(pv: dict, name: str) -> dict:
 
 
 def first_week(days: tuple[int, ...], long_day: int, base: int, goal: cp.Goal, today: date,
-               intent: str | None = None, level: cp.Level | None = None, fixed: cp.Fixed | None = None,
+               intent: str | None = None, level: cp.Level | None = None, fixed: tuple[cp.Fixed, ...] = (),
                peak: int | None = None, sport: str = cp.RUN) -> dict:
     """The onboarding's preview: the first complete week of the plan these answers would make — this week on a
     Monday, the next one otherwise (the only week left before a race this week) — drawn day by day, and the first

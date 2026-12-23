@@ -1,11 +1,11 @@
 {% extends "base.html" %}
 {#- Coaching: the athlete's plan as a calendar, or the same calendar read by the person who follows it
-    (scope.coach). One way between the plans, the row under the title: « Mon plan », each plan followed, « + » (owner,
+    (scope.coach). One way between the plans, the row under the title: « Mon plan », each plan followed (owner,
     8 Dec 2026: no list of followed plans to go through, no way back to it). « ‹ Activités » is the way back of an installed app older
     than the native Coaching tab only. The part swapped in place on every tap is partials/coaching_main.html: the plan
     at a glance, the week or the month, the day chosen. The plan's settings are in Réglages › Entraînement and
     Partage (owner, 21 Dec. 2026: « un seul menu settings »; the former « Options » sheet and its ?outil=… addresses
-    lead there); the button at the top is « Mes tests ». Addresses: ?jour=YYYY-MM-DD (#ressenti: its ressenti), ?w=Monday, ?m=YYYY-MM, ?vue=semaine|mois. -#}
+    lead there); the one button at the top is « + ». Addresses: ?jour=YYYY-MM-DD (#ressenti: its ressenti), ?w=Monday, ?m=YYYY-MM, ?vue=semaine|mois. -#}
 {% from "partials/_icons.html" import icon %}
 
 {% block title %}{{ athlete_name ~ " · " if scope.coach }}Coaching — PaceForge{% endblock title %}
@@ -14,30 +14,33 @@
 {#- the view the athlete chose on this device (« Semaine | Mois »), set before the calendar is drawn -#}
 <script>document.documentElement.classList.add("pf-cal-js");</script>
 <script>try { var pfVue = localStorage.getItem("pf-coach-vue-3"); if (pfVue === "semaine" || pfVue === "mois") document.documentElement.setAttribute("data-coach-vue", pfVue); } catch (_) {}</script>
-<div class="pf-coach">
+<div class="pf-coach" data-screen-label="{{ "Plan de " ~ athlete_name if scope.coach else "Coaching" }}">
     {% if not scope.coach %}<a href="/activities" class="pf-back pf-old-shell-only">{{ icon("chev-l", "w-4 h-4") }}Activités</a>{% endif %}
     <div class="pf-head pf-coach-head{{ ' has-plans' if followed }}">
         <h1 class="pf-h1">Coaching</h1>
         {% if not scope.coach %}<div class="pf-coach-headbtns">
-            <a class="pf-coach-optbtn" id="coach-tests-btn" href="/coaching/tests">{{ icon("chart", "w-5 h-5", "1.9") }}<span>Mes tests</span></a>
             {#- « + » (owner, 21 Dec 2026: « Événements en bas c'est un peu caché il faut peut-être un + pour ajouter
-                séances ou événements »): a session on the day open, an event, the events' list -#}
+                séances ou événements »): a session on the day open, an event, the events' list. The only button of the
+                line (owner, 23 Dec 2026: « C’est un peu encombré l’entête »): « Mes tests » and « Suivre un autre plan »,
+                rarely needed, are its last lines -#}
             <details class="pf-coach-addmenu" id="coach-addmenu">
                 <summary class="pf-coach-optbtn pf-coach-plus" aria-label="Ajouter">{{ icon("plus", "w-5 h-5", "2.2") }}{% if events and events.pending %}<i class="pf-coach-dot" aria-hidden="true"></i>{% endif %}</summary>
                 <div class="pf-coach-menu">
                     <a id="coach-add-session" data-add-session href="/coaching?jour={{ p.selected if p.detail.can_add else p.today }}&amp;ajout=1#coach-add">{{ icon("plus", "w-5 h-5", "2") }}<span>Une séance<small>Le jour choisi dans le calendrier</small></span></a>
                     <a id="coach-add-event" data-add-event href="/coaching/evenements/nouveau?jour={{ p.selected }}">{{ icon("flag", "w-5 h-5", "1.9") }}<span>Un événement<small>Sortie de groupe, stage, course à plusieurs</small></span></a>
                     <a id="coach-events-list" href="/coaching/evenements">{{ icon("calendar", "w-5 h-5", "1.9") }}<span>Mes événements{% if events and events.pending %}<small class="is-pending">{{ events.pending }} {{ "invitation" if events.pending == 1 else "invitations" }} à répondre</small>{% endif %}</span></a>
+                    <a id="coach-tests-link" href="/coaching/tests">{{ icon("chart", "w-5 h-5", "1.9") }}<span>Mes tests</span></a>
+                    {% if followed %}<a id="coach-follow-add" href="/coaching/athletes">{{ icon("eye", "w-5 h-5", "1.9") }}<span>Suivre un autre plan</span></a>{% endif %}
                 </div>
             </details>
         </div>{% endif %}
+        {% include "partials/_app_settings.html" %}
     </div>
     {#- whose plan is on screen, and the others one touch away: « Mon plan » (to make, for a person who has none),
-        each plan followed, and « + » for one more code (only for a person who follows someone) -#}
+        then each plan followed; one more code: « + » › « Suivre un autre plan », or Réglages › « Suivre un plan » -#}
     {% if followed %}<nav class="pf-coach-plans" aria-label="Plans">
         <a href="{{ '/coaching' if own_plan else '/coaching?refaire=1' }}"{% if not scope.coach %} aria-current="page"{% endif %}>Mon plan</a>
         {% for a in followed %}<a href="/coaching/athletes/{{ a.id }}"{% if scope.coach and scope.athlete.id == a.id %} aria-current="page"{% endif %}>{{ a.name }}</a>{% endfor %}
-        <a class="pf-coach-plans-add" id="coach-follow-add" href="/coaching/athletes" aria-label="Suivre un autre plan">{{ icon("plus", "w-5 h-5", "2.2") }}</a>
     </nav>{% endif %}
     {#- the follower: the way to « Santé de <Prénom> » when the athlete shows it to them (owner, 8 Dec 2026); else
         nothing at all — no line saying it is not shared, no button that asks (the athlete's choice, on their side) -#}
@@ -47,17 +50,15 @@
     {% if scope.coach and scope.edit %}<a class="pf-coach-health" id="coach-settings-link" href="{{ scope.base }}/reglages">{{ icon("sliders", "w-5 h-5", "1.9") }}<span>Modifier le plan de {{ athlete_name }}</span>{{ icon("chev-r", "pf-chev") }}</a>
     {% elif scope.readonly %}<p class="pf-cal-text" id="coach-readonly">{{ athlete_name }} te montre son plan : tu le vois, sans le modifier.</p>{% endif %}
 
-    {% include "partials/coaching_main.html" %}
-
-    {#- Coaching › Événements: group runs, camps, races together (docs/evenements.md); the athlete's own page only -#}
-    {% if events %}
-    <section class="pf-ev-strip" aria-labelledby="coach-events-h">
-        <div class="pf-ev-strip-head"><h2 class="pf-sec-h" id="coach-events-h">Événements</h2>
-            <a class="pf-sum-link" id="coach-events-all" href="/coaching/evenements">{% if events.pending %}<span class="pf-ev-pending">{{ events.pending }} {{ "invitation" if events.pending == 1 else "invitations" }}</span> · {% endif %}Tout voir</a></div>
-        {% if events.next %}<ul class="pf-ev-list">{% for l in events.next %}<li><a class="pf-ev-row" href="/coaching/evenements/{{ l.event.id }}" id="coach-event-row-{{ l.event.id }}"><span class="pf-ev-kind is-{{ l.event.kind }}">{{ {"sortie": "Sortie de groupe", "stage": "Stage", "course": "Course"}[l.event.kind] }}</span><b class="pf-ev-title">{{ l.event.title }}</b><span class="pf-ev-when">{{ l.when }}{% if l.member.answer == "peutetre" %} · peut-être{% endif %}</span>{{ icon("chev-r", "pf-chev") }}</a></li>{% endfor %}</ul>
-        {% else %}<p class="pf-ev-empty">Organise une sortie de groupe, un stage ou une course à plusieurs. <a class="pf-link" href="/coaching/evenements/nouveau" id="coach-event-new">Créer un événement</a></p>{% endif %}
-    </section>
+    {#- Coaching › Événements (docs/evenements.md), above the calendar (owner, 22 Dec 2026: at the bottom « on ne sais
+        même pas qu’il existe »): one line, only when something waits — an invitation to answer, else the next event.
+        Creating one: the day's « Événement » and « + »; the whole list: « + » › « Mes événements » -#}
+    {% if events and (events.pending or events.next) %}
+    {% set e = none if events.pending else events.next[0] %}
+    <a class="pf-ev-next{{ ' is-pending' if events.pending }}" id="coach-events-all" href="/coaching/evenements{% if e %}/{{ e.event.id }}{% endif %}">{{ icon("flag", "w-5 h-5", "1.9") }}<span>{% if e %}<b>{{ e.event.title }}</b><small>{{ e.when }}{% if e.member.answer == "peutetre" %} · peut-être{% endif %}</small>{% else %}<b>{{ events.pending }} {{ "invitation" if events.pending == 1 else "invitations" }} à répondre</b><small>Mes événements</small>{% endif %}</span>{{ icon("chev-r", "pf-chev") }}</a>
     {% endif %}
+
+    {% include "partials/coaching_main.html" %}
 
     {% if scope.coach %}
     <form method="post" action="{{ scope.base }}/leave" class="pf-coach-leave" onsubmit="event.preventDefault(); var f = this; var msg = 'Ne plus suivre {{ athlete_name|e }} ? Tu ne verras plus son plan.'; if (window.pfConfirm) { pfConfirm(msg, function () { f.submit(); }, 'Ne plus suivre'); } else if (confirm(msg)) { f.submit(); }">
@@ -78,12 +79,6 @@ document.addEventListener("change", function (event) {
     sel.form.querySelectorAll('select[name="kind"] option[data-run]').forEach(function (o) {
         o.textContent = o.getAttribute(bike ? "data-bike" : "data-run");
     });
-});
-// Instant feedback before the server answers: the ressenti tapped is shown as chosen at once. The server's answer
-// then replaces the swapped part (htmx).
-document.addEventListener("click", function (event) {
-    var feel = event.target.closest && event.target.closest("[data-feel]");
-    if (feel) feel.parentNode.querySelectorAll("[data-feel]").forEach(function (b) { b.setAttribute("aria-pressed", String(b === feel)); });
 });
 </script>
 {% endblock scripts %}

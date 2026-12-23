@@ -19,7 +19,7 @@ from app.crypto import encrypt_secret
 from app.dependencies import get_current_user, get_db, get_optional_user, sign_in
 from app.models.mobile import MobileDevice
 from app.models.user import User
-from app.services import api_tokens, sessions
+from app.services import api_tokens, mcp_grants, sessions
 from app.services.app_return import app_return, is_app_return, with_result
 from app.services.auth import (
     ACCOUNT,
@@ -45,6 +45,7 @@ from app.services.auth import (
 )
 from app.features import coaching_enabled
 from app.services.email import send_login_alert_email, send_password_reset_email, send_verification_email
+from app.services.heart_rate_reference import AGE_MIN, age_on, read_birth_date, valid_birth_date
 from app.services.oauth_attempts import begin_strava, consume_strava
 from app.services.strava import StravaService
 
@@ -82,12 +83,15 @@ def agenda_accounts_active() -> list[str]:
 
 
 templates.env.globals["agenda_accounts_active"] = agenda_accounts_active
+templates.env.globals["today"] = lambda: datetime.now(timezone.utc).date()  # the latest birth date the sign-up offers
 HOME = "/sante"  # Santé is the main dashboard
 # Where a sign-in may lead instead of Santé: a connection page asked for before the login, or the race plans (the
 # method page's « Créer mon plan », carried through sign-up and the email check in the session) or an event's
-# invitation (« evenement »: its link waits in a cookie, routers/events). Nothing else.
+# invitation (« evenement »: its link waits in a cookie, routers/events), or the page
+# that links an assistant (« assistant »: its request waits in a cookie, routers/mcp). Nothing else.
 AFTER_LOGIN = {"coros": "/connections/coros", "garmin": "/connections/garmin", "strava": "/connections/strava",
-               "simulator": "/simulator", "evenement": "/coaching/evenements/invitation"}
+               "simulator": "/simulator", "evenement": "/coaching/evenements/invitation",
+               "assistant": "/oauth/reprendre"}
 _AFTER_LOGIN_KEY = "after_login"
 
 
@@ -129,13 +133,15 @@ async def register(
     password: str = Form(...),
     firstname: str = Form(default=""),
     lastname: str = Form(default=""),
+    birth_date: str = Form(default=""),
     next: str = Form(default=""),
 ):
     email = email.strip().lower()
     firstname = firstname.strip()
     lastname = lastname.strip()
     next = _next(next)
-    typed = {"email": email, "firstname": firstname, "lastname": lastname, "next": next}
+    typed = {"email": email, "firstname": firstname, "lastname": lastname, "birth_date": birth_date,
+             "next": next}
 
     if not valid_email(email) or not password or len(firstname) > 100 or len(lastname) > 100:
         return templates.TemplateResponse(
@@ -149,6 +155,16 @@ async def register(
             request, "auth/register.html",
             context={"error": "Le mot de passe doit contenir entre 8 et 1 024 caractères.", "error_field": "password",
                      **typed},
+        )
+
+    # the whole birth date (owner, 2026-12-22): the age behind the maximum heart rate, and the terms' minimum age
+    today, born = datetime.now(timezone.utc).date(), read_birth_date(birth_date)
+    if not valid_birth_date(born, today):
+        young = born is not None and born <= today and age_on(born, today) < AGE_MIN
+        return templates.TemplateResponse(
+            request, "auth/register.html",
+            context={"error": f"Il faut avoir au moins {AGE_MIN} ans pour créer un compte." if young
+                     else "Vérifie ta date de naissance.", "error_field": "birth_date", **typed},
         )
 
     if await count_attempt("register", client_ip(request), email):
@@ -171,6 +187,7 @@ async def register(
         password_hash=await hash_password_async(password),
         firstname=firstname or None,
         lastname=lastname or None,
+        birth_date=born,
         email_verify_token=hash_token(verify_token),  # the email gets the token, the table its hash
     )
     db.add(user)
@@ -457,6 +474,7 @@ async def reset_password(
     # they sent stay (mobile_daily.device_id is set to NULL)
     await db.execute(delete(MobileDevice).where(MobileDevice.user_id == user.id))
     await api_tokens.revoke_all(db, user.id)  # and every API key: refused at once, new ones made in Réglages
+    await mcp_grants.disconnect(db, user.id)  # and every assistant linked: it asks again
     await db.commit()  # before the redirect: the request that follows it already checks the new session version
     # an account the per-account login cap holds can sign in again: whoever reset it holds its mailbox
     await forget_account_attempts("login", (user.email or "").strip().lower())

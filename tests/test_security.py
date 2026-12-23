@@ -401,7 +401,7 @@ async def test_email_tokens_are_stored_hashed(client: AsyncClient, db_session, n
     monkeypatch.setattr("app.routers.auth.send_verification_email", lambda *a: sent.append(a) or True)
     monkeypatch.setattr("app.routers.auth.send_password_reset_email", lambda *a: sent.append(a))
     async with AsyncClient(transport=client._transport, base_url="https://test") as c:
-        assert (await c.post("/auth/register", data={"email": "new@x.fr", "password": "pw-12345678"})).status_code == 302
+        assert (await c.post("/auth/register", data={"birth_date": "1990-05-17", "email": "new@x.fr", "password": "pw-12345678"})).status_code == 302
         user = (await db_session.execute(select(User).where(User.email == "new@x.fr"))).scalar_one()
         token = sent[0][1]
         assert user.email_verify_token == hash_token(token) and len(user.email_verify_token) == 64

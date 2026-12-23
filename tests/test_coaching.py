@@ -106,9 +106,9 @@ async def test_by_default_every_account_has_coaching(client: AsyncClient, people
     _as(client, people.outsider)  # any account: no list names it
     page = (await client.get("/activities")).text
     top = page.split('class="pf-nav"')[1].split("</nav>")[0]
-    bar = page.split('class="pf-tabbar is-four"')[1].split("</nav>")[0]
+    bar = page.split('class="pf-tabbar"')[1].split("</nav>")[0]
     for nav in (top, bar):
-        assert re.findall(r"<span>([^<]+)</span>", nav) == ["Santé", "Coaching", "Courses", "Activités"]
+        assert re.findall(r"<span>([^<]+)</span>", nav) == ["Santé", "Coaching", "Courses"]
     onboarding = await client.get("/coaching")
     assert onboarding.status_code == 200 and "Créer mon plan" in onboarding.text
     assert 'href="/coaching" aria-current="page"' in onboarding.text
@@ -195,10 +195,11 @@ async def test_only_the_accounts_of_the_list_have_it(client: AsyncClient, people
         assert (await client.get(path)).status_code == 404, path
     page = (await client.get("/activities")).text
     assert "/coaching" not in page
+    assert page.count('<a href="/activities" aria-current="page"') == 2, "without Coaching, Activités keeps its entry"
     _as(client, people.athlete)
     page = (await client.get("/activities")).text
     assert 'href="/coaching" class="pf-coach-entry pf-old-shell-only"' in page, "the entry card at the top of Activités"
-    assert page.count('<a href="/coaching"') == 3 and "pf-tabbar is-four" in page, "the 4th entry, header and bar"
+    assert page.count('<a href="/coaching"') == 4, "header, bar, the entry card, the way back"
     assert page.index("pf-coach-entry") < page.index('id="sync-msg"') + 2000
     onboarding = await client.get("/coaching")
     assert onboarding.status_code == 200 and "Créer mon plan" in onboarding.text
@@ -390,12 +391,14 @@ async def test_an_activity_marks_its_session_done_and_another_is_out_of_the_plan
     assert (rows[today_row.id].status, rows[today_row.id].done_minutes) == ("done", today_row.minutes + 4)
     assert rows[today_row.id].activity_id is not None and not rows[today_row.id].manual
     assert rows[yesterday.id].status == "missed" and rows[before.id].status == "missed", "a ride is not a run"
-    assert "Footing du jour" in page and f'href="/activity/{rows[today_row.id].activity_id}"' in page
-    assert "Sortie hors plan" in page and "« Retour à pied »" in page
+    assert f'href="/activity/{rows[today_row.id].activity_id}"' in page
+    assert "Sortie hors plan" in page
     # the run arrived and its ressenti is not said yet: today's « Fait » and its five labelled levels (a second,
     # short run the same day is not rated: the day had its session)
     assert f"Fait · {viz.hm(today_row.minutes + 4)}" in page, "the time run"
-    assert page.count(f'id="coach-r-{today_row.id}-') == 5 and 'id="ressenti"' in page
+    assert "Dis ton ressenti" in page and 'id="ressenti" href="/activity/' in page
+    run_page = (await client.get(f"/activity/{rows[today_row.id].activity_id}")).text
+    assert run_page.count("data-feel") == 5 and "Footing du jour" in run_page and 'id="ressenti"' in run_page
     state = await co.sync(db_session, plan, athlete)
     done = co.done_by_week(state.runs, state.rows)
     assert sum(done.values()) == today_row.minutes + 4 + 15 + 33, "every run counts in the week's done time"
@@ -480,7 +483,7 @@ async def test_no_session_runs_ten_percent_past_the_longest_run_of_the_last_thir
     assert {r.id: r.seq for r in await _rows(db_session, athlete)} == seqs
     # the athlete's fold says the rule, in her words (Réglages › « Comment ton plan est écrit »)
     page = (await client.get("/settings")).text
-    assert "Aucune séance ne dépasse de plus de 10 % ta plus longue sortie des 30 derniers jours" in page
+    assert "+10\u202f% max" in page and "par sortie, comparé à la plus longue des 30 derniers jours" in page
 
 
 async def test_moving_a_session_swaps_with_the_one_already_there(client, people, beta, db_session, same_today):
@@ -657,7 +660,7 @@ async def test_the_coach_sees_the_plan_and_edits_it_never_more(client, people, b
     db_session.add_all([_run(athlete, same_today - timedelta(days=1), 47, 1, name="Footing du matin"),
                         CoachingLink(athlete_id=athlete.id, coach_id=coach.id)])
     await db_session.flush()
-    assert "Footing du matin" in (await _as(client, athlete).get(f"/coaching?d={past.day}")).text  # matched
+    assert 'href="/activity/' in (await _as(client, athlete).get(f"/coaching?d={past.day}")).text  # matched
     await client.post(f"/coaching/sessions/{past.id}/ressenti", data={"value": "4"}, headers=HTMX)
     await client.post(f"/coaching/sessions/{past.id}/note", data={"note": "Jambes lourdes"}, headers=HTMX)
     base = f"/coaching/athletes/{athlete.id}"
@@ -666,7 +669,7 @@ async def test_the_coach_sees_the_plan_and_edits_it_never_more(client, people, b
     listing = (await client.get("/coaching/athletes")).text
     assert 'name="code"' in listing and "Stella" not in listing and "Footing" not in listing
     page = (await client.get(f"{base}?d={past.day}")).text
-    assert f'<a href="{base}" aria-current="page">Stella</a>' in page and 'id="coach-follow-add" href="/coaching/athletes"' in page
+    assert f'<a href="{base}" aria-current="page">Stella</a>' in page
     assert '<h1 class="pf-h1">Coaching</h1>' in page and "Plans suivis" not in page and "Stella" in page and "Footing du matin" in page and "Jambes lourdes" in page
     assert ">4 · Dur<" in page and "/activity/" not in page, "the activity's summary, never its page"
     assert not re.search(r"VFC|Sommeil|sommeil|FC de nuit|/sante\?|Poids", page.split('id="main-content"')[1].split("pf-tabbar")[0])
@@ -692,14 +695,15 @@ async def test_the_coach_sees_the_plan_and_edits_it_never_more(client, people, b
     assert not [r for r in await _rows(db_session, athlete) if r.auto_day == generated.auto_day and r.status != "cancelled"]
     await client.post(f"{base}/sessions/{added.id}/delete", headers=HTMX)
     assert await db_session.get(CoachingSession, added.id) is None
-    # what stays the athlete's: the status and the ressenti; what stays the coach's: add and delete
+    # what stays the athlete's: the status and the ressenti; the coach's: deleting a session of the plan's
     assert (await client.post(f"{base}/sessions/{past.id}/status", data={"value": "missed"})).status_code == 404
     assert (await client.post(f"{base}/sessions/{past.id}/ressenti", data={"value": "1"})).status_code == 404
     _as(client, athlete)
     assert (await client.post(f"/coaching/sessions/{past.id}/delete")).status_code == 404
     assert (await client.post("/coaching/sessions", data={"day": target.isoformat(), "kind": "footing",
-                                                          "minutes": "30"})).status_code == 404
-    page = (await client.get(f"/coaching?d={past.day}")).text
+                                                          "minutes": "30"})).status_code == 303, "theirs to add too"
+    await db_session.refresh(past)
+    page = (await client.get(f"/activity/{past.activity_id}")).text
     assert '<p class="pf-coach-said"><b>Florent</b> Bien joué</p>' in page, "signed with the follower's first name"
 
 
@@ -941,7 +945,7 @@ async def test_the_page_prints_each_number_once_and_explains_in_one_fold(client,
         "the week's planned time on its line"
     settings = (await client.get("/settings")).text  # « Comment ton plan est écrit »: Réglages › Entraînement
     assert settings.count(">Comment ton plan est écrit<") == 1 and "Comment ça marche" not in page, "its row, once"
-    assert "10 %" in settings.split('id="methode"')[1]
+    assert re.search(r"10\s%", settings.split('id="methode"')[1])
     assert not re.search(r"Bosquet|Mujika|Seiler|\(H\)", page), "sources and (H) stay in the docs and the code"
     # a heart-rate range once a maximum is known (the app's zones), none without
     easy = next(r for r in await _rows(db_session, athlete) if r.day > same_today and r.kind == cp.FOOTING)
@@ -953,3 +957,20 @@ async def test_the_page_prints_each_number_once_and_explains_in_one_fold(client,
     assert f'id="coach-m-{easy.day}"' in month and f'id="coach-w-{easy.day}"' in month
     assert (await client.get("/coaching/calendar?d=nonsense", headers=HTMX)).status_code == 200
     assert (await client.get("/coaching/calendar?d=2026-11-21")).status_code == 303, "a partial opened by itself"
+
+
+async def test_the_activities_are_a_view_of_coaching(client, people, db_session):
+    """Owner, 23 Dec 2026: « Garde juste coaching pour voir les activités ». « Liste » beside « Semaine | Mois », on the
+    athlete's own plan; without a plan, « Mes activités » on Coaching's questions and the way back on the list."""
+    _as(client, people.outsider)
+    assert 'id="coach-activities-link" href="/activities"' in (await client.get("/coaching")).text
+    page = (await client.get("/activities")).text
+    assert '<a href="/coaching" class="pf-back">' in page and "pf-cal-switch" not in page
+    assert '<h1 class="pf-h1 pf-h1-sub">Activités</h1>' in page
+    assert page.count('<a href="/coaching" aria-current="page"') == 2, "Coaching is the tab lit"
+    await _plan(client, db_session, people.athlete)
+    assert 'id="coach-vue-liste" href="/activities">Liste</a>' in (await client.get("/coaching")).text
+    page = (await client.get("/activities")).text
+    assert '<h1 class="pf-h1">Coaching</h1>' in page and '<a href="/activities" aria-current="true">Liste</a>' in page
+    assert '<a href="/coaching?vue=semaine">Semaine</a>' in page and '<a href="/coaching?vue=mois">Mois</a>' in page
+    assert '<a href="/coaching" class="pf-back">' not in page, "a view of the tab: no way back"

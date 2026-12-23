@@ -295,6 +295,12 @@ hr.pf-hr, .pf-hr { border: 0; border-top: 1px solid rgb(var(--pf-line)); }
 .pf-col { max-width: 720px; margin-inline: auto; }
 .pf-back { display: inline-flex; align-items: center; gap: 4px; color: rgb(var(--pf-gray-600)); font-size: 0.9375rem; font-weight: 500; margin: 0 0 8px -2px; min-height: 36px; }
 .pf-back:hover { color: rgb(var(--pf-ink)); }
+.pf-back[hidden] { display: none; }
+.pf-back { max-width: 100%; }
+.pf-back > svg { flex: none; }
+.pf-back-to { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+html.pf-sliding { overflow-x: clip; background: rgb(var(--pf-soft)); }   /* the slide back, static/js/back.js */
+html.pf-sliding #main-content, html.pf-sliding .pf-cal-sbody { background: rgb(var(--pf-bg)); }
 .pf-plan-title { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
 .pf-h1-plan { font-family: var(--pf-font-display); font-size: 1.75rem; line-height: 1.15; font-weight: 700; letter-spacing: -.035em; color: rgb(var(--pf-ink)); overflow-wrap: anywhere; padding-top: 6px; }
 .pf-more { width: 44px; height: 44px; margin-right: -10px; }
@@ -795,8 +801,6 @@ a.pf-ring:active { background: rgb(var(--pf-soft)); }
 .pf-ntable :is(th, td) { padding: 7px 10px 7px 0; text-align: left; border-bottom: 1px solid rgb(var(--pf-line)); color: rgb(var(--pf-ink)); }
 .pf-ntable thead th { font-weight: 600; color: rgb(var(--pf-gray-500)); }
 .pf-ntable tbody th { font-weight: 600; }
-.pf-method ul { list-style: disc; padding-left: 18px; font-size: 0.875rem; line-height: 1.45; color: rgb(var(--pf-gray-600)); }
-.pf-method li + li { margin-top: 6px; }
 .pf-method-src { display: inline-block; min-height: 44px; padding: 12px 0; font-size: 0.8125rem; font-weight: 600; line-height: 1.25rem; color: rgb(var(--pf-accent-strong)); }   /* « Sources », a 44 px target */
 .dark .pf-method-src { color: rgb(var(--pf-accent)); }
 /* Santé › Sources: each fold's references, the official texts then the studies, one per line, each a 44 px target */
@@ -908,7 +912,9 @@ a.pf-ring:active { background: rgb(var(--pf-soft)); }
 .pf-srow-brand { display: flex; align-items: center; gap: 14px; }
 .pf-srow-brand p { font-size: 0.8125rem; line-height: 1.4; color: rgb(var(--pf-gray-600)); }
 .pf-srow .pf-set-num { width: 4.75rem; padding: 0 .625rem; text-align: right; }   /* « 186 » whole, the text at 200 % too */
-.pf-srow .pf-set-select { width: auto; max-width: 100%; min-width: 0; padding: 0 20px 0 8px; background-position: right 4px center; }   /* « Automatique » whole, on the label's line at 320 px */
+.pf-srow .pf-set-select { width: auto; max-width: 100%; min-width: 0; padding: 0 32px 0 12px; }   /* « Automatique » whole, on the label's line at 320 px */
+.pf-srow .pf-set-date { width: auto; min-width: 8.5rem; max-width: 100%; padding: 0 .625rem; }   /* its width while empty too: iOS draws nothing in it */
+#birth-date .pf-srow-label { flex-basis: 4.75rem; }   /* « naissance » whole at 320 px */
 .pf-set-confirm { width: 11rem; }
 .pf-srow-err { padding: 0 0 10px 38px; font-size: 0.875rem; color: rgb(var(--pf-danger)); background-image: none !important; }
 .pf-srow-note { padding: 0 0 12px 38px; font-size: 0.8125rem; line-height: 1.45; color: rgb(var(--pf-gray-600)); }
@@ -931,7 +937,29 @@ a.pf-ring:active { background: rgb(var(--pf-soft)); }
 .pf-srow-body .pf-coach-switch small { margin-top: 2px; }
 .pf-srow-body .pf-coach-follower, .pf-srow-body .pf-coach-coachrow { max-width: none; }
 .pf-srow-body .pf-coach-follower:last-of-type { border-bottom: 0; }
-.pf-srow-body .pf-method ul, .pf-srow-d.pf-method ul { margin: 0; }
+/* « Comment ton plan est écrit »: the plan's phases (colour, name, dates), three figures, then the rules by question */
+.pf-how .pf-srow-body { justify-items: stretch; gap: 14px; }
+.pf-how-phases, .pf-how-facts { display: grid; margin: 0; padding: 0; list-style: none; }
+.pf-how-phases { gap: 8px; }
+.pf-how-phases li { --p: var(--pf-gray-300); display: flex; align-items: baseline; gap: 8px; }
+.pf-how-phases .is-base { --p: var(--pf-tone-easy); }   /* Coaching's own colours for its bars */
+.pf-how-phases .is-specifique { --p: var(--pf-tone-hard); }
+.pf-how-phases .is-affutage { --p: var(--pf-tone-long); }
+.pf-how-phases .is-race { --p: var(--pf-tone-race); }
+.pf-how-phases i { flex: none; width: 12px; height: 12px; border-radius: 3px; background: rgb(var(--p)); transform: translateY(1px); forced-color-adjust: none; }
+.pf-how-phases b { font-weight: 600; color: rgb(var(--pf-ink)); }
+.pf-how-phases small { display: block; font-size: 0.75rem; font-weight: 600; color: rgb(var(--pf-accent-strong)); }
+.dark .pf-how-phases small { color: rgb(var(--pf-accent)); }
+.pf-how-phases span { margin-left: auto; text-align: right; color: rgb(var(--pf-gray-600)); font-variant-numeric: tabular-nums; }
+.pf-how-facts { gap: 10px; padding: 14px 0; border-block: 1px solid rgb(var(--pf-line)); }
+.pf-how-facts li { display: grid; grid-template-columns: 5.25rem minmax(0, 1fr); align-items: baseline; gap: 10px; color: rgb(var(--pf-gray-600)); }
+.pf-how-facts b { font-size: 1rem; font-weight: 700; color: rgb(var(--pf-ink)); white-space: nowrap; }
+.pf-how-topics { margin-top: -14px; }
+.pf-how-q + .pf-how-q { border-top: 1px solid rgb(var(--pf-line)); }
+.pf-how-q > summary { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 6px 0; font-weight: 500; color: rgb(var(--pf-ink)); list-style: none; cursor: pointer; }
+.pf-how-q > summary::-webkit-details-marker { display: none; }
+.pf-how-q[open] > summary .pf-srow-chev { transform: rotate(90deg); }
+.pf-how-q > div { display: grid; gap: 8px; padding: 0 26px 14px 0; color: rgb(var(--pf-gray-600)); }
 /* the legal pages: one quiet centred line at the bottom, each link a 44 px target */
 .pf-set-legal { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; column-gap: 6px; margin-top: 14px; font-size: 0.8125rem; color: rgb(var(--pf-gray-500)); }
 .pf-set-legal a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 4px; color: rgb(var(--pf-gray-600)); }
@@ -1203,6 +1231,19 @@ a.pf-ring:active { background: rgb(var(--pf-soft)); }
 .pf-box { background: rgb(var(--pf-surface)); border: 1px solid rgb(var(--pf-line)); border-radius: 22px; min-width: 0; }
 .pf-box.overflow-hidden { overflow: clip; }
 .pf-box-title { font-family: var(--pf-font-display); font-size: 1.0625rem; line-height: 1.3; font-weight: 650; letter-spacing: -.015em; color: rgb(var(--pf-ink)); text-transform: none; }
+/* Santé › Progression par bloc: the blocks side by side, a figure each, or the runs still missing to measure it */
+.pf-blocks-row { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; margin: 12px 0 0; padding: 0; list-style: none; }
+.pf-blocks-row li { min-width: 0; padding: 10px 12px; border-radius: 12px; background: rgb(var(--pf-soft)); }
+.pf-blocks-row small { display: block; font-size: .8125rem; line-height: 1.3; color: rgb(var(--pf-gray-600)); }
+.pf-blocks-row b { display: block; margin-top: 2px; font-size: 1.5rem; line-height: 1.25; font-weight: 700; font-variant-numeric: tabular-nums; color: rgb(var(--pf-ink)); }
+.pf-blocks-row b i { font-size: .8125rem; font-weight: 500; font-style: normal; color: rgb(var(--pf-gray-600)); }
+.pf-blocks-row em { display: block; line-height: 1.3; font-style: normal; font-size: .8125rem; font-weight: 600; font-variant-numeric: tabular-nums; color: rgb(var(--pf-gray-600)); }
+.pf-blocks-row em.is-up { color: rgb(var(--pf-state-ok)); }
+.pf-blocks-row em.is-down { color: rgb(var(--pf-state-warn-text)); }
+.pf-blocks-need { display: flex; gap: 4px; margin: 13px 0 9px; }
+.pf-blocks-need i { flex: 1 1 0; max-width: 28px; height: 8px; border-radius: 4px; background: rgb(var(--pf-line)); }
+.pf-blocks-need i.is-on { background: rgb(var(--pf-accent)); }
+.pf-blocks-text { margin-top: 12px; font-size: .875rem; line-height: 1.45; color: rgb(var(--pf-ink)); }
 .pf-tile-label { font-size: 0.8125rem; line-height: 1.35; font-weight: 500; color: rgb(var(--pf-gray-500)); text-transform: none; letter-spacing: 0; }
 .pf-panel-d > summary { list-style: none; }
 .pf-panel-d > summary::-webkit-details-marker { display: none; }
@@ -1532,7 +1573,8 @@ body:has(.pf-sante4) { background: rgb(var(--pf-bg)); }
 .pf-lactate-form { display: grid; gap: 20px; }
 .pf-lactate-fields, .pf-lactate-stage { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 16px; }
 .pf-lactate label { display: grid; gap: 6px; font-size: 0.8125rem; min-width: 0; }
-.pf-lactate .pf-input { width: 100%; min-width: 0; min-height: 44px; font-size: 1rem; padding: 10px 14px; border: 1px solid rgb(var(--pf-gray-400)); border-radius: 14px; background: rgb(var(--pf-surface)); color: rgb(var(--pf-ink)); }
+.pf-lactate .pf-input { width: 100%; min-width: 0; min-height: 44px; font-size: 1rem; padding: 10px 14px; border: 1px solid rgb(var(--pf-gray-400)); border-radius: 14px; background-color: rgb(var(--pf-surface)); color: rgb(var(--pf-ink)); }
+.pf-lactate select.pf-input { padding: 10px 26px 10px 10px; background-position: right 7px center; }
 .pf-lactate .pf-input:focus, .pf-lactate .pf-input:focus-visible { border-radius: 14px; }
 /* a group of fields in a card: a section under a hairline, never a card in the card (owner, 21 Dec 2026) */
 .pf-lactate-stage { margin: 0; padding: 14px 0 0; border: 0; border-top: 1px solid rgb(var(--pf-line)); }
@@ -1809,7 +1851,6 @@ a.pf-health-status { min-height: 44px; display: inline-flex; align-items: center
    the options' sheet. --c: a kind's mark (outlines, tints); --cs: its solid, carrying --pf-coach-on (the page's own
    ground colour) at 4.5:1 or more in both themes — the hard sessions' mark (--pf-warn-mark, 3.7:1 under white) gives
    way to --pf-warn there. 44 px targets; 320 px wide at least. */
-.pf-tabbar.is-four { grid-template-columns: repeat(4, 1fr); }
 .pf-coach { --pf-coach-easy: var(--pf-tone-easy); --pf-coach-long: var(--pf-tone-long); --pf-coach-hard: var(--pf-tone-hard); --pf-coach-hard-solid: var(--pf-tone-hard-solid); --pf-coach-race: var(--pf-tone-race); --pf-coach-on: var(--pf-bg); --pf-viz-mark: var(--pf-accent); max-width: 1240px; }
 .pf-coach :is(.is-easy, .is-recup) { --c: var(--pf-coach-easy); --cs: var(--pf-coach-easy); }
 .pf-coach .is-long { --c: var(--pf-coach-long); --cs: var(--pf-coach-long); }
@@ -1822,20 +1863,17 @@ a.pf-health-status { min-height: 44px; display: inline-flex; align-items: center
 .pf-coach-plans { display: flex; gap: 8px; margin: 0 0 12px; overflow-x: auto; scrollbar-width: none; }
 .pf-coach-plans a { flex: none; display: inline-flex; align-items: center; min-height: 40px; padding: 0 14px; border-radius: 999px; background: rgb(var(--pf-soft)); color: rgb(var(--pf-gray-700)); font-weight: 600; font-size: 0.9375rem; }
 .pf-coach-plans a[aria-current] { background: rgb(var(--pf-ink)); color: rgb(var(--pf-bg)); }
-.pf-coach-plans .pf-coach-plans-add { width: 40px; padding: 0; justify-content: center; }
 .pf-coach-plans a:focus-visible { outline: 3px solid rgb(var(--pf-accent)); outline-offset: 2px; }
 /* a phone, with plans to switch between: the calendar higher (owner, 19 Dec 2026, « Garder et compacter le haut »):
-   no « Coaching » title (the tab bar says it), « Options » a round icon at the end of the plans' row */
+   no « Coaching » title (the tab bar says it), « + » at the end of the plans' row */
 @media (max-width: 639.98px) {
     .pf-coach-head.has-plans { position: relative; height: 0; padding: 0; }
     .pf-coach-head.has-plans .pf-h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
     .pf-coach-head.has-plans .pf-coach-headbtns { position: absolute; top: 0; right: 0; z-index: 2; }
-    .pf-coach-head.has-plans .pf-coach-optbtn { width: 44px; height: 44px; min-height: 44px; padding: 0; justify-content: center; border-radius: 999px; }
-    .pf-coach-head.has-plans .pf-coach-optbtn span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-    .pf-coach-head.has-plans + .pf-coach-plans { min-height: 44px; align-items: center; margin-right: 104px; }
+    .pf-coach-head.has-plans + .pf-coach-plans { min-height: 44px; align-items: center; margin-right: 52px; }
 }
 .pf-coach-optbtn:hover { background: rgb(var(--pf-line)); }
-/* the head's buttons: « Mes tests » and « + » (a small menu: a session, an event, the events' list) */
+/* the head's one button, « + »: a small menu (a session, an event, the events' list, the tests, one more plan) */
 .pf-coach-headbtns { display: flex; align-items: center; gap: 8px; flex: none; }
 .pf-coach-addmenu { position: relative; }
 .pf-coach-addmenu > summary { list-style: none; cursor: pointer; position: relative; width: 44px; height: 44px; padding: 0; justify-content: center; border-radius: 999px; background: rgb(var(--pf-ink)); color: rgb(var(--pf-bg)); }
@@ -1845,6 +1883,7 @@ a.pf-health-status { min-height: 44px; display: inline-flex; align-items: center
 .pf-coach-addmenu[open] > summary svg { transform: rotate(45deg); }
 .pf-coach-dot { position: absolute; top: 6px; right: 6px; width: 10px; height: 10px; border-radius: 999px; background: rgb(var(--pf-danger)); border: 2px solid rgb(var(--pf-bg)); }
 .pf-coach-menu { position: absolute; top: calc(100% + 8px); right: 0; z-index: 30; width: min(300px, calc(100vw - 32px)); padding: 6px; border-radius: 18px; background: rgb(var(--pf-surface)); border: 1px solid rgb(var(--pf-line)); box-shadow: 0 12px 32px rgb(0 0 0 / .16); display: grid; }
+.pf-native-compact .pf-coach-menu { width: min(300px, calc(100vw - 78px)); }   /* Réglages stands to its right */
 .pf-coach-menu a { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 8px 12px; border-radius: 12px; color: rgb(var(--pf-ink)); font-weight: 600; text-decoration: none; }
 .pf-coach-menu a:hover, .pf-coach-menu a:focus-visible { background: rgb(var(--pf-soft)); outline: none; }
 .pf-coach-menu a > svg { flex: none; color: rgb(var(--pf-accent-strong)); }
@@ -1912,7 +1951,7 @@ a.pf-coach-step:hover { background: rgb(var(--pf-line)); }
 /* the session's editor (owner, 21 Dec 2026, « l'expérience est pas terrible »): one panel, « Simple | Par blocs »
    (two radios before it, one way shown at a time), each label over its field, short fields side by side */
 .pf-edit { margin-top: 8px; padding: 14px; border-radius: 18px; background: rgb(var(--pf-soft)); display: grid; gap: 12px; min-width: 0; }
-.pf-edit > .pf-coach-form, .pf-edit .pf-coach-fixed-form { margin: 0; padding: 0; background: none; border-radius: 0; }
+.pf-edit > .pf-coach-form { margin: 0; padding: 0; background: none; border-radius: 0; }
 .pf-edit-r { position: absolute; opacity: 0; width: 1px; height: 1px; pointer-events: none; }
 .pf-edit-tabs { display: grid; grid-template-columns: 1fr 1fr; padding: 4px; border-radius: 999px; background: rgb(var(--pf-line)); }
 .pf-edit-tabs label { display: flex; align-items: center; justify-content: center; min-height: 40px; border-radius: 999px; font-size: 0.9375rem; font-weight: 600; color: rgb(var(--pf-gray-700)); cursor: pointer; }
@@ -1923,6 +1962,19 @@ a.pf-coach-step:hover { background: rgb(var(--pf-line)); }
 .pf-edit-r:nth-of-type(1):checked ~ .pf-edit-blocs, .pf-edit-r:nth-of-type(2):checked ~ .pf-edit-simple { display: none; }
 .pf-edit-lead { margin: 0; font-size: 0.875rem; line-height: 1.4; color: rgb(var(--pf-gray-700)); }
 .pf-edit-del { margin: 0; }
+/* « Chaque semaine » on a session added: a switch; on, the sport and the type step aside for the name */
+.pf-weekly { position: relative; display: flex; align-items: center; gap: 12px; min-height: 52px; padding-top: 12px; border-top: 1px solid rgb(var(--pf-line)); cursor: pointer; }
+.pf-weekly > span:first-child { font-size: 0.9375rem; font-weight: 600; color: rgb(var(--pf-ink)); }
+.pf-weekly small { display: block; margin-top: 2px; font-size: 0.8125rem; font-weight: 500; line-height: 1.35; color: rgb(var(--pf-gray-700)); }
+.pf-weekly input { position: absolute; right: 0; width: 51px; height: 31px; margin: 0; opacity: 0; cursor: pointer; }
+.pf-weekly input:checked + .pf-switch { background: rgb(var(--pf-accent)); }
+.pf-weekly input:checked + .pf-switch::after { transform: translateX(20px); }
+.pf-weekly input:focus-visible + .pf-switch { outline: 3px solid rgb(var(--pf-accent)); outline-offset: 2px; }
+.pf-f.is-weekly, .pf-edit-simple:has([name="weekly"]:checked) .pf-f.is-once { display: none; }
+.pf-edit-simple:has([name="weekly"]:checked) .pf-f.is-weekly { display: grid; }
+.pf-edit-outs { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; padding-top: 12px; border-top: 1px solid rgb(var(--pf-line)); }
+.pf-edit-outs form { margin: 0; }
+.pf-cal-came svg { display: inline-block; margin-right: 6px; vertical-align: -3px; }
 .pf-coach-form.pf-edit-simple, .pf-coach-form.pf-build { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
 .pf-fgrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; min-width: 0; }
 .pf-fgrid.is-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -1930,6 +1982,7 @@ a.pf-coach-step:hover { background: rgb(var(--pf-line)); }
 .pf-f.is-wide { grid-column: 1 / -1; }
 .pf-f > label { font-size: 0.8125rem; font-weight: 600; color: rgb(var(--pf-gray-700)); }
 .pf-f .pf-coach-select { padding: 0 10px; text-overflow: ellipsis; }
+.pf-f select.pf-coach-select { padding-right: 26px; background-position: right 7px center; }
 .pf-edit { container-type: inline-size; }
 @container (max-width: 279.98px) { /* the computer's narrow day column: one field a row, a block's three in two */
     .pf-fgrid { grid-template-columns: minmax(0, 1fr); }
@@ -2000,7 +2053,6 @@ html.pf-coach-locked, html.pf-coach-locked body { overflow: hidden; }
 .pf-coach-panel-h { margin-bottom: 10px; font-family: var(--pf-font-display); font-size: 1.0625rem; font-weight: 600; color: rgb(var(--pf-ink)); }
 .pf-coach-panel-h:focus { outline: none; }
 .pf-coach-panel-h small { display: block; font-family: var(--pf-font-text); font-size: 0.84375rem; font-weight: 400; color: rgb(var(--pf-gray-600)); }
-.pf-coach-panel.pf-method ul { padding: 0 0 0 18px; }
 .pf-coach-tool-body { display: grid; gap: 12px; justify-items: start; }
 .pf-coach-sheetend { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
 .pf-coach-redo { display: inline-flex; align-items: center; gap: 10px; min-height: 48px; padding: 0 18px; border-radius: 18px; background: rgb(var(--pf-soft)); color: rgb(var(--pf-ink)); font-weight: 600; text-decoration: none; }
@@ -2098,20 +2150,6 @@ html.pf-coach-locked, html.pf-coach-locked body { overflow: hidden; }
 .pf-coach-days-hint { margin-top: 8px; }
 .pf-coach-days-hint:empty { margin: 0; }
 .pf-coach-days-hint.pf-coach-error { padding: 8px 12px; }
-/* « Ma séance fixe »: one quiet line under the days that opens its weekday, duration and name (and the same three in
-   « Options du plan ») */
-.pf-coach-fixed { margin-top: 10px; padding-top: 6px; border-top: 1px solid rgb(var(--pf-line)); }
-.pf-coach-fixed-toggle { display: flex; align-items: center; gap: 10px; min-height: 44px; cursor: pointer; font-size: 0.9375rem; font-weight: 600; color: rgb(var(--pf-ink)); }
-.pf-coach-fixed-toggle input { width: 20px; height: 20px; margin: 0; flex: none; accent-color: rgb(var(--pf-ink)); }
-.pf-coach-fixed-body { padding-bottom: 2px; }
-.pf-coach-fixed-days { margin: 4px 0 0; padding: 0; border: 0; min-width: 0; }
-.pf-coach-fixed-days legend { padding: 0; margin-bottom: 6px; }
-.pf-coach-fixed .pf-coach-row label small { font-weight: 500; }
-.pf-coach-fixed-name { width: auto; flex: 0 1 12rem; min-width: 0; min-height: 44px; }
-.pf-coach-tool-body.pf-coach-fixed { justify-items: stretch; margin-top: 0; padding-top: 0; border-top: 0; }
-.pf-coach-fixed-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; min-width: 0; }
-.pf-coach-fixed-body { min-width: 0; }
-.pf-coach-fixed-form > .pf-btn { justify-self: start; margin-top: 12px; }
 .pf-coach-pv-more .pf-coach-legend { margin-top: 10px; }
 .pf-coach-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 10px; padding-top: 10px; border-top: 1px solid rgb(var(--pf-line)); }
 .pf-coach-row label { font-size: 0.9375rem; font-weight: 600; color: rgb(var(--pf-ink)); }
@@ -2177,7 +2215,6 @@ html.pf-coach-locked, html.pf-coach-locked body { overflow: hidden; }
 .pf-coach-joinrow .pf-input { min-width: 0; flex: 1; text-transform: uppercase; letter-spacing: .04em; }
 .pf-coach-joinrow .pf-input::placeholder { text-transform: none; letter-spacing: 0; }
 @media (max-width: 359px) {
-    .pf-coach-tool-body.pf-coach-fixed { padding-left: 0; }  /* seven weekdays: the whole width */
     .pf-coach-card { padding: 14px 10px; }
     /* seven days across 288 px: the columns touch, the words shrink */
     .pf-coach-todaybtn { padding: 0 10px; }
@@ -2216,23 +2253,29 @@ html.pf-coach-locked, html.pf-coach-locked body { overflow: hidden; }
    kind's colour, missed is dashed and says « pas faite »; an unavailable day is hatched and says « Indispo ». Every
    state is said in words; colour only repeats it. 44 px targets. */
 .pf-cal-plan { min-width: 0; }
-.pf-cal-strip { display: flex; align-items: flex-end; height: 62px; margin-top: 8px; padding: 4px 0; touch-action: pan-y pinch-zoom; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.pf-cal-strip { display: flex; align-items: flex-end; height: 65px; margin-top: 8px; padding: 4px 0 7px; touch-action: pan-y pinch-zoom; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 .pf-cal-nowline { margin: 3px 0 0; line-height: 1.2; }
 .pf-cal-nowline span { display: inline-block; width: 6rem; margin-left: clamp(0px, calc(var(--pos) * 1% - 3rem), calc(100% - 6rem)); text-align: center; font-size: 0.6875rem; font-weight: 700; color: rgb(var(--pf-ink)); white-space: nowrap; }
 .pf-cal-bar { --p: var(--pf-gray-300); position: relative; flex: 1; min-width: 0; height: 100%; display: flex; align-items: flex-end; padding: 0 1.5px; border-radius: 3px; -webkit-tap-highlight-color: transparent; }  /* the space between two bars is theirs too: no dead gap */
-.pf-cal-bar i { display: block; width: 100%; height: calc(var(--h) * 1%); min-height: 3px; border-radius: 3px 3px 1px 1px; background: rgb(var(--p)); }
+.pf-cal-bar i { position: relative; display: block; width: 100%; height: calc(var(--h) * 1%); min-height: 3px; border-radius: 3px 3px 1px 1px; background: rgb(var(--p)); }
 .pf-cal-bar.is-base { --p: var(--pf-coach-easy); }
 .pf-cal-bar.is-specifique { --p: var(--pf-coach-hard); }
 .pf-cal-bar.is-affutage { --p: var(--pf-coach-long); }
 .pf-cal-bar.is-race { --p: var(--pf-coach-race); }
-/* the week open in the calendar outlined (a tap on a bar says which week it opened, owner 17 Dec 2026); the
-   current week, when another is open, keeps a thin grey ring and its « cette semaine » under the strip */
+/* the week open in the calendar: its column tinted and underlined (a tap on a bar says which week it opened, owner
+   17 Dec 2026); the current week, when another is open, keeps a grey underline over its « cette semaine », grey too.
+   Nothing leaves the bar's own column (owner, 22 Dec 2026, iPhone: on a plan of 28 weeks the outlines of two
+   neighbouring weeks ran over each other) */
+.pf-cal-bar.is-selected::before, .pf-cal-bar.is-touched::before { content: ""; position: absolute; inset: -4px 0 -4px; border-radius: 4px 4px 0 0; background: rgb(var(--pf-ink) / .14); }
+.pf-cal-bar:is(.is-current, .is-selected, .is-touched)::after { content: ""; position: absolute; left: 1px; right: 1px; bottom: -7px; height: 3px; border-radius: 2px; background: rgb(var(--pf-gray-400)); }
+.pf-cal-bar.is-selected::after { background: rgb(var(--pf-ink)); }
+.pf-cal-bar.is-touched::before { background: rgb(var(--pf-accent) / .2); }
+.pf-cal-bar.is-touched::after { background: rgb(var(--pf-accent)); }
+.pf-cal-strip:has(.is-selected:not(.is-current)) + .pf-cal-nowline span { font-weight: 600; color: rgb(var(--pf-gray-600)); }
 /* planned against done (owner, 20 Dec 2026): a week behind (and this one) shows its planned bar pale, the time run
    solid inside it from the bottom, on the same scale (a week run over its plan rises above the pale bar) */
 .pf-cal-bar.is-ran i { background: color-mix(in srgb, rgb(var(--p)) 30%, rgb(var(--pf-surface))); }
 .pf-cal-bar b { position: absolute; left: 1.5px; right: 1.5px; bottom: 0; height: calc(var(--d) * 1%); border-radius: 3px 3px 1px 1px; background: rgb(var(--p)); pointer-events: none; }
-.pf-cal-bar.is-current i { box-shadow: 0 0 0 2px rgb(var(--pf-bg)), 0 0 0 3px rgb(var(--pf-gray-400)); }
-.pf-cal-bar.is-selected i { box-shadow: 0 0 0 2px rgb(var(--pf-bg)), 0 0 0 4px rgb(var(--pf-ink)); }
 /* the keyboard's ring hugs the bar (owner, 19 Dec 2026: a frame as tall as the strip stood over the bar after a click —
    the link's own ring, drawn again when the swap put the focus back): none after a tap or a click */
 .pf-cal-bar:focus-visible { outline: none; }
@@ -2248,7 +2291,6 @@ html[data-pf-pointer] .pf-cal-bar:focus-visible i { outline: none; }
    inside the screen by coaching-calendar.js (--pf-tip-shift) when its alignment is not enough */
 @media (hover: hover) { .pf-cal-bar:hover .pf-cal-tip { display: block; } }
 .pf-cal-bar.is-touched .pf-cal-tip { display: block; }
-.pf-cal-bar.is-touched i { box-shadow: 0 0 0 2px rgb(var(--pf-bg)), 0 0 0 4px rgb(var(--pf-accent)); }
 html:not([data-pf-pointer]) .pf-cal-bar:focus-visible .pf-cal-tip { display: block; }
 @media (prefers-reduced-motion: no-preference) {
 }
@@ -2263,7 +2305,7 @@ html:not([data-pf-pointer]) .pf-cal-bar:focus-visible .pf-cal-tip { display: blo
 /* a phone: the strip lower and no legend, the calendar higher (owner, 19 Dec 2026, « Garder et compacter le haut »);
    a bar's bubble names its phase */
 @media (max-width: 639.98px) {
-    .pf-cal-strip { height: 46px; }
+    .pf-cal-strip { height: 49px; }
     .pf-cal-legend { display: none; }
 }
 
@@ -2271,14 +2313,26 @@ html:not([data-pf-pointer]) .pf-cal-bar:focus-visible .pf-cal-tip { display: blo
 .pf-cal { min-width: 0; }
 /* « Semaine | Mois » and ‹ › of the view shown on one row, the view's title under it (owner, 6 Dec 2026) */
 .pf-cal-bar-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 8px; margin: 0 0 6px; }
+.pf-act-views { margin-bottom: 10px; }
 .pf-cal-navs { margin-left: auto; }
 .pf-cal-switch { display: inline-flex; padding: 3px; border-radius: 22px; background: rgb(var(--pf-soft)); }
 .pf-cal-switch a { display: grid; place-items: center; min-width: 68px; min-height: 42px; padding: 0 10px; border-radius: 21px; font-size: 0.875rem; font-weight: 600; color: rgb(var(--pf-gray-700)); text-decoration: none; }
 .pf-cal-switch a[aria-current="true"] { background: rgb(var(--pf-surface)); color: rgb(var(--pf-ink)); box-shadow: 0 1px 3px rgb(0 0 0 / .15); }
 .dark .pf-cal-switch a[aria-current="true"] { background: rgb(var(--pf-gray-300)); }
+@media (max-width: 359.98px) { .pf-cal-switch a { min-width: 0; padding: 0 7px; } }  /* three views and ‹ › on one row */
 .pf-cal-switch a:focus-visible { outline: 2px solid rgb(var(--pf-accent)); outline-offset: 2px; }
+/* another week asked: the calendar of before, pale until the answer (coaching-calendar.js) */
+.pf-cal-page.is-loading .pf-cal-layout { opacity: .45; }
 .pf-cal-title { margin: 0; font-family: var(--pf-font-display); font-size: 1.125rem; font-weight: 650; letter-spacing: -.01em; color: rgb(var(--pf-ink)); }
 .pf-cal-nav { display: flex; align-items: center; gap: 6px; }
+/* a phone: « Aujourd’hui » stands at the end of the title's line, whose height never changes — beside ‹ › it wrapped
+   the row and pushed the calendar down as soon as another week was opened (owner, 22 Dec 2026) */
+@media (max-width: 639.98px) {
+    .pf-cal-page:not(.is-moving) .pf-cal-bar-top { position: relative; }
+    .pf-cal-page:not(.is-moving) .pf-cal-title { display: flex; align-items: center; min-height: 36px; padding-right: 7.5rem; }
+    .pf-cal-page:not(.is-moving) .pf-coach-todaybtn { position: absolute; top: calc(100% + 6px); right: 0; height: 36px; padding: 0 14px; border-radius: 18px; }
+    .pf-cal-page:not(.is-moving) .pf-coach-todaybtn::after { content: ""; position: absolute; inset: -4px 0; }  /* 44 px to the finger */
+}
 
 /* which view: the month on a wide screen (owner, 18 Dec 2026: « Met la vue mois par défaut »), the week on a phone
    (owner, 21 Dec 2026: « Pour le coaching prévu réalisé peut être la vue semaine est mieux sur téléphone ? »: each
@@ -2427,7 +2481,7 @@ html[data-pf-pointer] .pf-cal-weeklink:focus-visible { outline: none; }
 .pf-cal-plan-t tr:first-child th, .pf-cal-plan-t tr:first-child td { border-top: 0; }
 .pf-cal-plan-t th { width: 1%; font-weight: 650; color: rgb(var(--pf-ink)); white-space: nowrap; }
 .pf-cal-plan-t tr.is-effort th { color: rgb(var(--pf-ink)); }
-.pf-cal-plan-t tr.is-effort th::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 2px; background: rgb(var(--c)); }
+.pf-cal-plan-t th::before { content: ""; display: inline-block; width: 10px; height: 10px; margin-right: 8px; border-radius: 3px; background: var(--b); }
 .pf-cal-tdur { width: 1%; white-space: nowrap; font-variant-numeric: tabular-nums; color: rgb(var(--pf-ink)); }
 .pf-cal-plan-t td:last-child { color: rgb(var(--pf-gray-700)); font-variant-numeric: tabular-nums; }
 .pf-cal-total { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 6px 0 0; font-size: 0.875rem; font-weight: 650; color: rgb(var(--pf-ink)); font-variant-numeric: tabular-nums; }
@@ -2463,26 +2517,119 @@ html[data-pf-pointer] .pf-cal-weeklink:focus-visible { outline: none; }
 .pf-cal-fold > summary::-webkit-details-marker { display: none; }
 .pf-cal-fold[open] { flex-basis: 100%; }
 .pf-cal-fold .pf-coach-form, .pf-cal-fold .pf-coach-note { margin-top: 8px; }
-.pf-cal-offform { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-top: 14px; padding-top: 10px; border-top: 1px solid rgb(var(--pf-line)); }
+/* the day's actions, side by side: the sign over its word */
+.pf-cal-dayacts { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; max-width: 440px; margin-top: 14px; }
+.pf-cal-dayacts > form { margin: 0; }
+.pf-cal-dayact, .pf-cal-dayact > .pf-fold-shut { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; }
+.pf-cal-fold > .pf-cal-dayact, .pf-cal-dayact { display: flex; width: 100%; min-height: 64px; padding: 8px 4px; border: 0; border-radius: 14px; background: rgb(var(--pf-soft)); color: rgb(var(--pf-ink)); font: inherit; font-size: 0.875rem; line-height: 1.2; font-weight: 600; text-align: center; text-decoration: none; cursor: pointer; }
+.pf-cal-dayact svg { color: rgb(var(--pf-accent-strong)); }
+.dark .pf-cal-dayact svg { color: rgb(var(--pf-accent)); }
+.pf-cal-dayact:hover { background: rgb(var(--pf-line)); }
+.pf-cal-dayact:focus-visible { outline: 2px solid rgb(var(--pf-accent)); outline-offset: 2px; }
+.pf-cal-dayacts:has(> .pf-cal-editfold[open]) { max-width: none; }
+.pf-cal-dayacts:has(> .pf-cal-editfold[open]) > :not(.pf-cal-editfold) { display: none; }
+.pf-cal-editfold[open] > .pf-cal-dayact { min-height: 44px; }
+@media (max-width: 359px) { .pf-cal-dayacts { gap: 6px; } .pf-cal-fold > .pf-cal-dayact, .pf-cal-dayact { padding: 8px 2px; font-size: 0.8125rem; } }
+.pf-large-text .pf-cal-dayacts { grid-auto-flow: row; }
 .pf-cal-detail .pf-coach-said { margin: 8px 0 0; font-size: 0.875rem; }
+
+/* the session drawn (owner, 22 Dec 2026: « Un peu basique non ? Il faut que ce soit visuel avec les cibles »;
+   services/coaching_picture): its blocks across the time, as high as their intensity; one block alone is its figures on its colour, then each
+   target with its step on a rising scale (same day, evening: « Simplifie […] Rend plus visuel ») */
+.pf-shape { max-width: 640px; margin: 14px 0 10px; }
+.pf-shape-marks { position: relative; height: 22px; }
+.pf-shape-marks span { position: absolute; transform: translateX(-50%); font-size: 0.8125rem; line-height: 1.3; font-weight: 650; white-space: nowrap; font-variant-numeric: tabular-nums; color: rgb(var(--pf-ink)); }
+.pf-shape-box { position: relative; height: 112px; }
+.pf-shape-box i { position: absolute; bottom: 0; min-width: 2px; border-radius: 6px; border-right: 2px solid rgb(var(--pf-surface)); background: var(--b); }
+.pf-shape-box i.is-l1 { height: 25%; } .pf-shape-box i.is-l2 { height: 50%; } .pf-shape-box i.is-l3 { height: 75%; } .pf-shape-box i.is-l4 { height: 100%; }
+.pf-shape .is-l1, .pf-cal-plan-t .is-l1 { --b: color-mix(in srgb, rgb(var(--pf-coach-easy)) 40%, rgb(var(--pf-surface))); }
+.pf-shape .is-l2, .pf-cal-plan-t .is-l2 { --b: rgb(var(--pf-coach-easy)); }
+.pf-cal-session.is-long .is-l2 { --b: rgb(var(--pf-coach-long)); }
+.pf-shape .is-l3, .pf-cal-plan-t .is-l3 { --b: color-mix(in srgb, rgb(var(--pf-coach-hard)) 60%, rgb(var(--pf-surface))); }
+.pf-shape .is-l4, .pf-cal-plan-t .is-l4 { --b: rgb(var(--pf-coach-hard)); }
+.pf-aims { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); gap: 8px; max-width: 640px; margin-top: 8px; }
+.pf-aims > .pf-cal-text { grid-column: 1 / -1; margin: 4px 0 0; }
+.pf-aim { min-width: 0; padding: 12px; border-radius: 18px; background: rgb(var(--pf-soft)); }
+.pf-aim p { margin: 0; }
+.pf-aim-v { font-family: var(--pf-font-display); font-size: 1.375rem; line-height: 1.3; font-weight: 650; letter-spacing: -0.01em; white-space: nowrap; font-variant-numeric: tabular-nums; color: rgb(var(--pf-ink)); }
+.pf-aim-v small { font-family: var(--pf-font-text, inherit); font-size: 0.8125rem; font-weight: 500; letter-spacing: 0; color: rgb(var(--pf-gray-600)); }
+.pf-aim .pf-aim-scale { display: flex; align-items: flex-end; gap: 3px; height: 32px; margin-top: 10px; }
+.pf-aim-scale i { width: 10px; border-radius: 4px; background: rgb(var(--pf-gray-300)); }
+.pf-aim-scale i.is-on { background: rgb(var(--c)); }
+.pf-aim-scale span { margin-left: 7px; font-size: 0.875rem; line-height: 1; font-weight: 600; color: rgb(var(--pf-ink)); white-space: nowrap; }
+.pf-zones { display: flex; align-items: center; gap: 2px; margin-top: 5px; }
+.pf-zones i { width: 22px; height: 6px; border-radius: 3px; background: rgb(var(--pf-line)); }
+.pf-zones i.is-on { background: var(--b); }
+.pf-zones small { margin-left: 6px; font-size: 0.75rem; color: rgb(var(--pf-gray-600)); }
+/* the figures large; the targets' sentence, drawn just under it, is left to a screen reader */
+.pf-cal-block > .pf-cal-one { font-size: 1.375rem; line-height: 1.3; }
+.pf-cal-block > .pf-cal-total { gap: 0 10px; margin-top: 0; font-size: 1.375rem; line-height: 1.3; }
+.pf-cal-total > span + span::before { content: "·"; margin-right: 10px; color: rgb(var(--pf-gray-500)); font-weight: 400; }
+.is-one > .pf-cal-one { align-items: baseline; justify-content: space-between; max-width: 640px; margin-top: 8px; padding: 22px 18px; border-radius: 18px; background: rgb(var(--cs, var(--c))); font-family: var(--pf-font-display); font-size: 1.5rem; line-height: 1.1; color: rgb(var(--pf-coach-on)); }
+.is-one > .pf-cal-one > span:first-child { font-size: 2.5rem; letter-spacing: -0.02em; }
+.is-one > .pf-cal-one > span + span::before { content: none; }
+.pf-cal-sent { gap: 6px; margin-top: 12px; }
+.pf-cal-plan-t { max-width: 640px; }
+.has-gauges > .pf-cal-one-t { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.pf-cal-block { position: relative; }
+@media (max-width: 899px) {
+    /* a session open on a phone: the main action across the width, the others share the next line */
+    html.pf-cal-js .pf-cal-session.is-open .pf-cal-actions { margin-top: 20px; }
+    html.pf-cal-js .pf-cal-session.is-open .pf-cal-actions > * { flex: 1 1 auto; }
+    html.pf-cal-js .pf-cal-session.is-open .pf-cal-actions > form:has(> .pf-btn-primary) { flex-basis: 100%; }
+    html.pf-cal-js .pf-cal-session.is-open .pf-cal-actions > .pf-cal-fold[open] { flex-basis: 100%; }
+    html.pf-cal-js .pf-cal-session.is-open .pf-cal-actions > form > .pf-btn, html.pf-cal-js .pf-cal-session.is-open .pf-cal-actions > details > summary.pf-btn { width: 100%; justify-content: center; }
+}
+@media (forced-colors: active) {
+    .pf-shape-box i, .is-one > .pf-cal-one, .pf-aim-scale i, .pf-zones i { forced-color-adjust: none; }
+}
 
 /* a session on a phone (owner, 21 Dec 2026: « Carte courte, détail au toucher »): the day lists its sessions as short
    cards, a tap opens the whole detail over the page (coaching-calendar.js); without the script, or on a wide screen,
    the detail as before */
 .pf-cal-sopen, .pf-cal-sclose, .pf-cal-sday { display: none; }
+.pf-cal-sopen.is-link { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 2px 8px; width: 100%; position: relative; min-height: 60px; padding: 10px 12px 10px 24px; border: 0; border-radius: 14px; background: color-mix(in srgb, rgb(var(--c)) 9%, rgb(var(--pf-surface))); font: inherit; text-align: left; color: rgb(var(--pf-ink)); cursor: pointer; }
+.pf-cal-sopen::before { content: ""; position: absolute; left: 10px; top: 12px; bottom: 12px; width: 4px; border-radius: 2px; background: rgb(var(--c)); }
+.pf-cal-sopen > .pf-chev { grid-column: 2; grid-row: 1 / span 3; width: 18px; height: 18px; color: rgb(var(--pf-gray-500)); }
+.pf-cal-sopen:focus-visible { outline: 2px solid rgb(var(--pf-accent)); outline-offset: 2px; border-radius: 4px; }
+.pf-cal-sopen-t { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; font-family: var(--pf-font-display); font-size: 1.0625rem; font-weight: 650; }
+.pf-cal-sopen-l { font-size: 0.9375rem; font-weight: 600; font-variant-numeric: tabular-nums; color: rgb(var(--pf-gray-700)); }
+.pf-cal-sopen-ask { justify-self: start; margin-top: 4px; padding: 2px 8px; border-radius: 999px; background: rgb(var(--pf-accent-soft)); font-size: 0.8125rem; font-weight: 600; color: rgb(var(--pf-ink)); }
+.pf-cal-sopen.is-link { text-decoration: none; }
+@media (hover: hover) { .pf-cal-sopen.is-link:hover { background: color-mix(in srgb, rgb(var(--c)) 16%, rgb(var(--pf-surface))); } }
+.pf-cal-session.is-page { padding: 4px 0; border-top: 0; }
+/* the run's session on its own page (partials/activity_session.html) */
+.pf-seance { --pf-coach-easy: var(--pf-tone-easy); --pf-coach-long: var(--pf-tone-long); --pf-coach-hard: var(--pf-tone-hard); --pf-coach-race: var(--pf-tone-race); }
+.pf-seance, .pf-seance:first-of-type { padding: 20px; border: 1px solid rgb(var(--pf-line)); }
+.pf-seance > .sr-only + .pf-seance-plan { margin-top: 0; }
+.pf-seance-plan { margin: 8px 0 0; font-size: 0.9375rem; line-height: 1.45; color: rgb(var(--pf-ink)); font-variant-numeric: tabular-nums; }
+.pf-seance-plan b { margin-right: 4px; font-weight: 500; color: rgb(var(--pf-gray-600)); }
+.pf-seance-plan > span { display: block; font-weight: 650; }
+.pf-seance-plan a { color: rgb(var(--pf-accent-strong)); font-weight: 600; text-decoration: underline; }
+.dark .pf-seance-plan a { color: rgb(var(--pf-accent)); }
+.pf-seance .pf-cal-plan-t { margin-top: 8px; }
+.pf-seance .pf-tile-label { margin: 0 0 6px; }
+.pf-seance .pf-cal-block { margin-top: 16px; }
 @media (max-width: 899px) {
-    html.pf-cal-js .pf-cal-sopen { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 2px 8px; width: 100%; min-height: 56px; padding: 8px 4px 8px 10px; border: 0; border-left: 4px solid rgb(var(--c)); background: none; font: inherit; text-align: left; color: rgb(var(--pf-ink)); cursor: pointer; }
-    html.pf-cal-js .pf-cal-sopen > .pf-chev { grid-column: 2; grid-row: 1 / span 3; width: 18px; height: 18px; color: rgb(var(--pf-gray-500)); }
-    html.pf-cal-js .pf-cal-sopen:focus-visible { outline: 2px solid rgb(var(--pf-accent)); outline-offset: 2px; border-radius: 4px; }
-    .pf-cal-sopen-t { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; font-family: var(--pf-font-display); font-size: 1.0625rem; font-weight: 650; }
-    .pf-cal-sopen-l { font-size: 0.9375rem; font-weight: 600; font-variant-numeric: tabular-nums; color: rgb(var(--pf-gray-700)); }
-    .pf-cal-sopen-ask { justify-self: start; margin-top: 4px; padding: 2px 8px; border-radius: 999px; background: rgb(var(--pf-accent-soft)); font-size: 0.8125rem; font-weight: 600; color: rgb(var(--pf-ink)); }
+    html.pf-cal-js .pf-cal-sopen { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 2px 8px; width: 100%; position: relative; min-height: 60px; padding: 10px 12px 10px 24px; border: 0; border-radius: 14px; background: color-mix(in srgb, rgb(var(--c)) 9%, rgb(var(--pf-surface))); font: inherit; text-align: left; color: rgb(var(--pf-ink)); cursor: pointer; }
+    html.pf-cal-js .pf-cal-session { padding: 0; border-top: 0; }
+    html.pf-cal-js .pf-cal-session + .pf-cal-session { margin-top: 8px; }
     html.pf-cal-js .pf-cal-session:not(.is-open) > .pf-cal-sbody { display: none; }
+    /* the week shows the sessions already, a tap opens them: under it, only the one whose ressenti is asked; the others
+       stay for a keyboard and a screen reader (a day's link opens one session, not each of several) */
+    html.pf-cal-js:not([data-coach-vue="mois"]) .pf-cal-page:not([data-vue]) .pf-cal-sopen:not(:has(.pf-cal-sopen-ask), :focus-visible), html.pf-cal-js .pf-cal-page[data-vue="semaine"] .pf-cal-sopen:not(:has(.pf-cal-sopen-ask), :focus-visible) { position: absolute; width: 1px; height: 1px; min-height: 0; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+    html.pf-cal-js:not([data-coach-vue="mois"]) .pf-cal-page:not([data-vue]) .pf-cal-session:not(:has(.pf-cal-sopen-ask)), html.pf-cal-js .pf-cal-page[data-vue="semaine"] .pf-cal-session:not(:has(.pf-cal-sopen-ask)) { margin: 0; }
+    html.pf-cal-js:not([data-coach-vue="mois"]) .pf-cal-page:not([data-vue]) .pf-cal-offline.is-off, html.pf-cal-js .pf-cal-page[data-vue="semaine"] .pf-cal-offline.is-off { display: none; }
+    html.pf-cal-js:not([data-coach-vue="mois"]) .pf-cal-page:not([data-vue]) .pf-cal-detail[data-bare], html.pf-cal-js .pf-cal-page[data-vue="semaine"] .pf-cal-detail[data-bare] { padding: 0; border: 0; background: none; }
+    html.pf-cal-js:not([data-coach-vue="mois"]) .pf-cal-page:not([data-vue]) .pf-cal-detail[data-bare] > .pf-cal-dtitle, html.pf-cal-js .pf-cal-page[data-vue="semaine"] .pf-cal-detail[data-bare] > .pf-cal-dtitle { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); }
     html.pf-cal-js .pf-cal-session.is-open > .pf-cal-sopen { display: none; }
     html.pf-cal-js .pf-cal-session.is-open > .pf-cal-sbody { position: fixed; inset: 0; z-index: 70; overflow-y: auto; overscroll-behavior: contain; padding: max(16px, env(safe-area-inset-top)) 16px max(24px, env(safe-area-inset-bottom)); background: rgb(var(--pf-surface)); }
     html.pf-cal-js .pf-cal-session.is-open .pf-cal-sclose { display: inline-flex; }
     html.pf-cal-js .pf-cal-session.is-open .pf-cal-sday { display: block; margin: 0 0 6px; font-size: 0.875rem; font-weight: 600; color: rgb(var(--pf-gray-600)); }
     html.pf-sheet-open, html.pf-sheet-open body { overflow: hidden; }
+    /* no scroll bar beside the open session, neither the sheet's nor the page's behind it (owner, 22 Dec 2026) */
+    html.pf-sheet-open, html.pf-cal-js .pf-cal-session.is-open > .pf-cal-sbody { scrollbar-width: none; }
+    html.pf-sheet-open::-webkit-scrollbar, html.pf-cal-js .pf-cal-session.is-open > .pf-cal-sbody::-webkit-scrollbar { display: none; }
 }
 
 /* a wide screen: the month's week line in a gutter on the left, the cells as cards with their graphs, the day
@@ -2785,6 +2932,7 @@ html[data-pf-pointer] .pf-cal-weeklink:focus-visible { outline: none; }
 .pf-ec { width: 100%; min-width: 0; position: relative; }
 .pf-ec.pf-ec-donut { width: 132px; flex: none; }
 .pf-ec svg { display: block; }
+.pf-ec-retry { position: absolute; inset: 0; z-index: 2; margin: auto; width: max-content; max-width: calc(100% - 8px); height: max-content; min-height: 40px; padding: 0 16px; border-radius: 999px; border: 1px solid rgb(var(--pf-line)); background: rgb(var(--pf-soft)); color: rgb(var(--pf-ink)); font-size: .875rem; font-weight: 600; }
 /* drawn by ECharts: the server's SVG stays for screen readers (and without JS), visually hidden */
 .pf-tl-wrap:not(.has-ec) > .pf-ec { height: 0 !important; overflow: hidden; }
 .pf-ec-viz { height: 156px; }
@@ -2840,6 +2988,37 @@ html[data-pf-pointer] .pf-cal-weeklink:focus-visible { outline: none; }
 .pf-muscle-work { margin: 16px 0; padding: 14px; border: 1px solid rgb(var(--pf-line)); border-radius: 14px; }
 .pf-muscle-work ul { margin: 8px 0 0; padding-left: 18px; }
 .pf-muscle-work li { margin-block: 4px; font-size: 0.9375rem; }
+/* the form: each test drawn and said in a sentence, its steps one touch away */
+.pf-muscle-intro { font-size: 0.9375rem; line-height: 1.5; color: rgb(var(--pf-gray-700)); }
+.pf-muscle-intro p + p { margin-top: 6px; }
+.pf-muscle-test > legend small { display: block; margin-top: 2px; font-size: 0.875rem; font-weight: 500; color: rgb(var(--pf-gray-600)); }
+.pf-muscle-test > .pf-muscle-how, .pf-muscle-test > .pf-fold { grid-column: 1 / -1; min-width: 0; }
+.pf-muscle-how { display: grid; gap: 12px; font-size: 0.9375rem; line-height: 1.45; color: rgb(var(--pf-ink)); }
+.pf-muscle-test > .pf-fold { margin-block: -10px; }
+.pf-muscle-test ol { margin: 0 0 12px; padding-left: 20px; list-style: decimal; font-size: 0.9375rem; line-height: 1.5; color: rgb(var(--pf-gray-700)); }
+.pf-muscle-test li + li { margin-top: 6px; }
+/* two poses side by side (scripts/muscle_figures.py): a neutral body, the muscle at work in orange */
+.pf-muscle-figs { --skin: 201 208 213; --far: 171 180 187; --shorts: 52 66 74; --shorts-far: 40 52 59; --shoe: 24 36 42; --shirt: 92 142 153; --shirt-far: 72 118 129; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); overflow: hidden; border-radius: 14px; background: rgb(var(--pf-soft)); }
+.dark .pf-muscle-figs { --skin: 196 202 208; --far: 138 146 153; --shorts: 82 95 104; --shorts-far: 64 75 83; --shoe: 232 236 238; --shirt: 58 122 134; --shirt-far: 44 95 105; }
+.pf-muscle-figs span { display: block; padding: 2px 0 10px; text-align: center; font-size: 0.8125rem; font-weight: 600; color: rgb(var(--pf-gray-600)); }
+.pf-muscle-figs span.is-stop { color: rgb(var(--pf-danger)); }
+.pf-muscle-fig { display: block; width: 100%; height: auto; stroke-linecap: round; stroke-linejoin: round; }
+.pf-muscle-fig .is-skin { fill: rgb(var(--skin)); }
+.pf-muscle-fig .is-far { fill: rgb(var(--far)); }
+.pf-muscle-fig .is-hair, .pf-muscle-fig .is-shorts { fill: rgb(var(--shorts)); }
+.pf-muscle-fig .is-shorts-far { fill: rgb(var(--shorts-far)); }
+.pf-muscle-fig .is-shoe { fill: rgb(var(--shoe)); }
+.pf-muscle-fig .is-shirt { fill: rgb(var(--shirt)); }
+.pf-muscle-fig .is-shirt-far { fill: rgb(var(--shirt-far)); }
+.pf-muscle-fig .is-muscle { fill: rgb(var(--pf-tone-hard)); }
+.pf-muscle-fig .is-prop { fill: rgb(var(--pf-gray-300)); }
+.pf-muscle-fig :is(.is-ground, .is-board, .is-strap, .is-move, .is-measure, .is-guide, .is-stop) { fill: none; stroke: rgb(var(--pf-gray-300)); stroke-width: 2; }
+.pf-muscle-fig .is-board { stroke-width: 5; }
+.pf-muscle-fig .is-strap { stroke: rgb(var(--shoe)); stroke-width: 3; }
+.pf-muscle-fig :is(.is-move, .is-measure) { stroke: rgb(var(--pf-accent)); }
+.pf-muscle-fig .is-guide { stroke: rgb(var(--pf-accent)); stroke-width: 1.5; stroke-dasharray: 3 4; }
+.pf-muscle-fig .is-dash { stroke-dasharray: 3 5; }
+.pf-muscle-fig path.is-stop { stroke: rgb(var(--pf-danger)); }
 @media (forced-colors: active) { .pf-muscle-bar { fill: CanvasText; } .pf-muscle-bar.is-weak { fill: Highlight; } .pf-muscle-prev, .pf-muscle-axis { stroke: CanvasText; } }
 /* ── Coaching › Événements (docs/evenements.md) ─────────────────────────── */
 .pf-ev { max-width: 760px; }
@@ -2894,9 +3073,10 @@ html[data-pf-pointer] .pf-cal-weeklink:focus-visible { outline: none; }
 @media (min-width: 700px) { .pf-ev-grid { grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); } }
 .pf-ev-grid > label { min-width: 0; }
 .pf-ev-form .pf-input { min-width: 0; max-width: 100%; box-sizing: border-box; }
+.pf-lactate-form .pf-input { min-width: 0; max-width: 100%; box-sizing: border-box; }
 /* iOS draws date and time fields at their own width, past their column: held to it */
-.pf-ev-form input[type="date"], .pf-ev-form input[type="time"] { -webkit-appearance: none; appearance: none; display: block; width: 100%; text-align: left; }
-.pf-ev-form input[type="date"]::-webkit-date-and-time-value, .pf-ev-form input[type="time"]::-webkit-date-and-time-value { text-align: left; }
+:is(.pf-ev-form, .pf-lactate-form) input[type="date"], .pf-ev-form input[type="time"] { -webkit-appearance: none; appearance: none; display: block; width: 100%; text-align: left; }
+:is(.pf-ev-form, .pf-lactate-form) input[type="date"]::-webkit-date-and-time-value, .pf-ev-form input[type="time"]::-webkit-date-and-time-value { text-align: left; }
 .pf-ev-formnote { margin: -4px 0 0; }
 .pf-ev-grid > [hidden] { display: none; }
 .pf-ev-kinds { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; border: 0; }
@@ -2909,9 +3089,15 @@ html[data-pf-pointer] .pf-cal-weeklink:focus-visible { outline: none; }
 .pf-ev-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; margin-top: 6px; }
 .pf-ev-invitation { display: grid; gap: 8px; justify-items: start; }
 .pf-ev-invitation .pf-ev-answers { margin-top: 10px; }
-.pf-ev-strip { margin-top: 8px; }
-.pf-ev-strip-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
-.pf-ev-strip-head .pf-sec-h { margin-bottom: 6px; }
+/* one line above the calendar: an invitation to answer, else the next event */
+.pf-ev-next { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; min-height: 56px; margin-bottom: 14px; padding: 8px 14px; border: 1px solid rgb(var(--pf-line)); border-radius: 18px; background: rgb(var(--pf-surface)); color: rgb(var(--pf-ink)); text-decoration: none; }
+.pf-ev-next:hover { background: rgb(var(--pf-soft)); }
+.pf-ev-next:focus-visible { outline: 2px solid rgb(var(--pf-accent)); outline-offset: 2px; }
+.pf-ev-next > svg:first-child { color: rgb(var(--pf-accent-strong)); }
+.dark .pf-ev-next > svg:first-child { color: rgb(var(--pf-accent)); }
+.pf-ev-next b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.9375rem; font-weight: 650; }
+.pf-ev-next small { display: block; font-size: 0.8125rem; color: rgb(var(--pf-gray-600)); }
+.pf-ev-next.is-pending { border-color: rgb(var(--pf-accent)); background: rgb(var(--pf-accent-soft)); }
 .pf-ev-pending { color: rgb(var(--pf-danger)); }
 /* on the Coaching calendar: the event in its day's cell, and its line in the day chosen */
 .pf-cal-event { --c: var(--pf-tone-long); display: flex; gap: 4px; align-items: baseline; min-width: 0; padding: 3px 6px 4px; border-radius: 8px; border: 1.5px dashed rgb(var(--c)); background: color-mix(in srgb, rgb(var(--c)) 12%, rgb(var(--pf-surface))); font-size: 0.6875rem; line-height: 1.2; }
@@ -2931,6 +3117,67 @@ html[data-pf-pointer] .pf-cal-weeklink:focus-visible { outline: none; }
 .pf-lactate > .pf-health-panel { background: rgb(var(--pf-surface)); border: 1px solid rgb(var(--pf-line)); border-radius: 22px; margin-top: 16px; min-width: 0; }
 .pf-lactate > .pf-test-card { padding: 18px 20px; }
 .pf-lactate > .pf-test-card .pf-state-links { margin-top: 10px; }
+
+/* ── the top of a page in the app (owner, 22 Dec. 2026: « les header prennent beaucoup de place ») ─────────────
+   One line of 44 px on every tab: the title at a normal size, then the page's buttons and Réglages. The title of a page
+   opened from a tab takes the same size. Browsers keep the large titles under their top bar. */
+.pf-app-settings { display: none; }
+.pf-native-compact .pf-app-settings { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 44px; height: 44px; margin-right: -10px; border-radius: 999px; color: rgb(var(--pf-gray-600)); }
+.pf-app-settings:active { background: rgb(var(--pf-soft)); }
+.pf-app-settings:focus-visible { outline: 3px solid rgb(var(--pf-accent)); outline-offset: -3px; }
+.pf-native .pf-page { padding-top: 4px; }
+.pf-native .pf-h1, .pf-native .pf-h1.pf-h1-sub, .pf-native .pf-h1-plan, .pf-native .pf-sante-h1, .pf-native .pf-sante4 .pf-sante-head .pf-sante-h1, .pf-native .pf-ev-headline .pf-h1 { font-size: 1.375rem; line-height: 1.2; letter-spacing: -.025em; }
+.pf-native .pf-head, .pf-native .pf-activities .pf-head, .pf-native .pf-sante4 .pf-sante-head { align-items: center; min-height: 44px; padding: 0 0 8px; gap: 4px 8px; }
+.pf-native .pf-sante4 .pf-sante-head { padding: 0; }
+.pf-native .pf-sante-head + * { margin-top: 8px; }
+.pf-native .pf-sante4 .pf-dials { margin-top: 8px; }
+.pf-native .pf-head > :first-child, .pf-native .pf-sante4 .pf-sante-head .pf-sante-lines { margin-right: auto; }
+/* Coaching with plans to switch between: its buttons stand on the plans' row, Réglages at their end */
+@media (max-width: 639.98px) {
+    .pf-native .pf-coach-head.has-plans { min-height: 0; padding: 0; }
+    .pf-native-compact .pf-coach-head.has-plans .pf-app-settings { position: absolute; top: 0; right: 0; z-index: 2; }
+    .pf-native-compact .pf-coach-head.has-plans .pf-coach-headbtns { right: 38px; }
+    .pf-native-compact .pf-coach-head.has-plans + .pf-coach-plans { margin-right: 90px; }
+    .pf-native-compact .pf-coach-head.has-plans:not(:has(.pf-coach-headbtns)) + .pf-coach-plans { margin-right: 46px; }   /* a followed plan: Réglages alone */
+}
+
+/* ── drop-down lists (owner, 22 Dec 2026: « les listes déroulantes ne s'affichent pas très bien ») ──────────────
+   One look for every select: the app's own chevron, set in from the edge (the browser's was glued to it), in the
+   two themes' gray-400 (an image cannot read a variable). With a mouse, where the browser can style it (Chrome,
+   Edge), the open list too: a card under the field, a tick on the choice made. Elsewhere, and on a phone, the
+   system's own list, which its users know. */
+select:not([multiple], [size]) {
+    -webkit-appearance: none; appearance: none; cursor: pointer; padding-right: 36px; text-overflow: ellipsis;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23727279' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 11px center; background-size: 16px 16px;
+}
+.dark select:not([multiple], [size]) { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2396969e' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E"); }
+/* a focused field keeps its corners (the common focus ring rounds them at 6 px) */
+select:is(.pf-input, .pf-coach-select):focus-visible { border-radius: 14px; }
+@media (forced-colors: active) { select:not([multiple], [size]) { -webkit-appearance: auto; appearance: auto; background-image: none; } }
+@supports (appearance:base-select) { /* no space: the browser keeps the condition as written (css-minified.cjs) */
+    @media (hover: hover) and (pointer: fine) and (forced-colors: none) {
+        select:not([multiple], [size]), select:not([multiple], [size])::picker(select) { appearance: base-select; }
+        select:not([multiple], [size]) { align-items: center; white-space: nowrap; overflow: hidden; }
+        select::picker-icon { display: none; }
+        select::picker(select) {
+            position-try-order: normal; /* under the field whenever it fits there */
+            box-sizing: border-box; margin: 6px 0; padding: 6px; max-height: min(20rem, 60vh); overflow-y: auto;
+            border: 1px solid rgb(var(--pf-line)); border-radius: 16px; background: rgb(var(--pf-surface)); color: rgb(var(--pf-ink));
+            box-shadow: 0 12px 32px rgb(0 0 0 / .14), 0 2px 6px rgb(0 0 0 / .06);
+        }
+        .pf-srow select::picker(select) { position-area: block-end span-inline-start; position-try-fallbacks: block-start span-inline-start; } /* Réglages: fields end the row */
+        .dark select::picker(select) { box-shadow: 0 12px 32px rgb(0 0 0 / .5); }
+        select option { display: flex; align-items: center; gap: 12px; min-height: 40px; padding: 6px 12px; border-radius: 10px; font-size: 0.9375rem; font-weight: 500; white-space: nowrap; cursor: pointer; }
+        select option:is(:hover, :focus-visible) { background: rgb(var(--pf-soft)); }
+        select option:focus-visible { outline: 2px solid rgb(var(--pf-accent)); outline-offset: -2px; border-radius: 10px; }
+        select option:checked { color: rgb(var(--pf-accent)); font-weight: 650; }
+        select option::checkmark {
+            content: ""; content: "" / ""; order: 1; flex: none; width: 16px; height: 16px; margin-left: auto; background: currentColor;
+            -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E") center / 16px 16px no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E") center / 16px 16px no-repeat;
+        }
+    }
+}
+/* ── end of the drop-down lists ── */
 
 /* ── Coaching › the plan adjusted by an AI: partials/coaching_adjustments.html (services/plan_ai) ─────────────
    One self-contained block: a card listing each adjustment — when (one line), before → after, why, the undo.

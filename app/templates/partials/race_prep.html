@@ -1,7 +1,7 @@
 {#- Race page › Préparation (#prep), v3 (moved from Santé › Course). Expects `prep` = race_prep.prep_context(...):
     None outside J-42 → J0 (nothing drawn; v4.3: no recovery part after the race, Santé's). Taper, nights J-14 → J-1
-    (the banking line from J-7, Walsh 2021's race-eve reassurance once from J-7 to J0), race-week carbs, the hot-race
-    line. The race eve is never flagged. -#}
+    (the banking line from J-7, Walsh 2021's race-eve reassurance once from J-7 to J0), race-week carbs, the carbohydrate per hour during the race
+    (Jeukendrup 2014), the hot-race line. The race eve is never flagged. -#}
 {% if prep %}{% import "partials/_viz.html" as vz %}{% set p = prep %}
 <section id="prep" class="pf-rp" aria-labelledby="prep-h">
     <h2 id="prep-h" class="pf-h2">{{ p.title }}</h2>
@@ -65,6 +65,13 @@
         <li>{{ f.fluid }}</li>
     </ul>
     {% endif %}
+    {% endif %}
+
+    {% set fu = p.fuel %}
+    {% if fu %}
+    <h3 class="pf-rp-h3">Pendant la course</h3>
+    <p class="pf-rp-line">{{ fu.line }}</p>
+    {% if fu.gut %}<p class="pf-rp-line">{{ fu.gut }}</p>{% endif %}
     {% endif %}
 </section>
 <script defer src="/static/js/pf-viz.js?v={{ request.app.state.asset_v('js/pf-viz.js') if request is defined and request else 0 }}"></script>

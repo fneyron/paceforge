@@ -25,7 +25,8 @@ from app.features import coaching_for, plan_ai_enabled
 from app.dependencies import get_current_user, get_db
 from app.models.lactate import LactateTest
 from app.models.user import User
-from app.services import coaching, coaching_today, coros, health_consent, lactate, late_speed, runner_form
+from app.services import (block_response, coaching, coaching_today, coros, d_prime, fatigue_decay, health_consent, lactate,
+                          late_speed, runner_form)
 from app.services.sante import health_page
 from app.services.watch_sync_status import sync_notice
 from app.routers.garmin import garmin_offered
@@ -78,8 +79,8 @@ async def sante_page(
 # top level goes out, so a caller's own keys (the follower's view drops the trends) never reach the kept one.
 PAGE_TTL_S = 600
 PAGE_CACHE_SIZE = 256
-_PROFILE = ("timezone", "max_heart_rate", "sex", "birth_year", "health_source", "weight_kg", "ftp_watts",
-            "preferred_sports", "race_name", "race_date", "race_distance_km")
+_PROFILE = ("timezone", "max_heart_rate", "sex", "birth_date", "birth_year", "health_source", "weight_kg",
+            "ftp_watts", "preferred_sports", "race_name", "race_date", "race_distance_km")
 _pages: dict[tuple, tuple[tuple, dict]] = {}
 
 
@@ -146,8 +147,30 @@ async def _health_context(db: AsyncSession, user: User, r: str | None = None) ->
     except Exception:
         logger.exception("Santé's late speed card failed for user %d", user.id)
         late = None
+    # Réserve D′: how much of the reserve above critical speed the last hard run emptied (owner, 2026-12-22)
+    try:
+        day = (await coaching.clock(db, user)).today
+        reserve = await d_prime.for_athlete(db, user, day, version) if runner else None
+    except Exception:
+        logger.exception("Santé's D′ reserve card failed for user %d", user.id)
+        reserve = None
+    # Progression par bloc: the heart rate at one same easy pace, block after block of the plan (owner, 2026-12-22:
+    # moved from under Coaching's calendar, « C’est normal d’avoir progression par bloc ici ? »)
+    try:
+        blocks = (await block_response.for_athlete(db, user, await coaching.clock(db, user), version)
+                  if page and coaching_for(user) else None)
+    except Exception:
+        logger.exception("Santé's blocks card failed for user %d", user.id)
+        blocks = None
+    # Récupération après l'effort: how long a load shows in this athlete's own nights (owner, 2026-12-21)
+    try:
+        decay = await fatigue_decay.for_athlete(db, user, (await coaching.clock(db, user)).today, version) if page else None
+    except Exception:
+        logger.exception("Santé's decay card failed for user %d", user.id)
+        decay = None
     return {"user": user, "coros": status, "page": page, "auto_sync": auto_sync, "lactate_card": lactate_card,
-            "today_session": today, "runner": runner, "late": late,
+            "today_session": today, "runner": runner, "late": late, "reserve": reserve, "decay": decay,
+            "blocks": blocks,
             "consent_card": health_consent.texts() if consent_card else None,
             "sync_v": version if auto_sync else None, "sync_n": 0}
 
@@ -267,8 +290,8 @@ async def data_version(db: AsyncSession, user_id: int) -> str:
     from app.services.activity_identity import revision_sum
     from app.services.sante_training import int_sum as whole  # a NaN or ±∞ (PostgreSQL cannot cast it) counts as 0
 
-    profile = (await db.execute(select(User.max_heart_rate, User.sex, User.birth_year, User.health_source).where(
-        User.id == user_id))).one_or_none()
+    profile = (await db.execute(select(User.max_heart_rate, User.sex, User.birth_date, User.birth_year,
+                                        User.health_source).where(User.id == user_id))).one_or_none()
     n, last = (await db.execute(select(func.count(HealthMetric.id), func.max(HealthMetric.updated_at)).where(
         HealthMetric.user_id == user_id))).one()
     version = f"{tuple(profile) if profile else None}-{n}-{last.isoformat() if last else ''}"

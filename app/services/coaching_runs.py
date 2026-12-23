@@ -17,7 +17,7 @@ round) reads such a run by itself and updates the plan, then the athlete's page 
   sessions — the fixed session's rules for that week only (`coaching_plan.after_hard`): the changes are written once,
   on the sessions the plan may change, each marked with why (`coaching.marked`: no later reading rewrites them) —
   unless that weekday shows a hard-session habit (`habit`): then the plan keeps a hard session there every week, by
-  itself, as « Ma séance fixe » does (owner, 26 Nov 2026: « On ne sait pas si c'est une sortie club du coup je ne
+  itself, as « Chaque semaine » does (owner, 26 Nov 2026: « On ne sait pas si c'est une sortie club du coup je ne
   comprends pas la question … on ne peut pas faire mieux ou autrement ? »: the question that asked is gone), and one
   quiet link, « Pas tous les mercredis », takes it back for good;
 - easy: nothing is rebuilt; a quality session planned that day, not done, goes to the first day the move rules allow
@@ -25,7 +25,7 @@ round) reads such a run by itself and updates the plan, then the athlete's page 
   (its ways: held onto a session, « C’est ma séance de … »), its reading kept on a note (a cancelled row, `note`);
 - the reading is kept on the session that holds the run (`structure["answer"]`, with the state of every session it
   changed before the change): a later reading never applies it again; the one correction link (« C’était une sortie
-  tranquille » / « C’était une séance dure ») puts everything back, then applies the other reading.
+  tranquille » / « C’était une séance intense ») puts everything back, then applies the other reading.
 The card is the athlete's: the person who follows the plan sees only the sessions and their lines. No AI.
 """
 import statistics
@@ -100,7 +100,7 @@ def candidates(state: co.State) -> list[Card]:
         if row is not None:
             if co.misfit(row, run):
                 out.append(Card(run, MISFIT, row))
-            elif row.kind in EASY_KINDS and not cp.is_fixed(row.structure):
+            elif row.kind in EASY_KINDS and not cp.is_held(row.structure):
                 out.append(Card(run, BRISK, row))  # read: only a hard reading changes anything
             continue
         day = [r for r in live if r.day == run.day]
@@ -199,7 +199,7 @@ def hr_floor(hr_max: float | None) -> int | None:
 
 def reading(*, laps=None, hr: float | None = None, hr_max: float | None = None, speed: float | None = None,
             km: float = 0.0, dplus: float | None = None, cs: float | None = None) -> tuple[str, str | None]:
-    """A run read as « une séance dure » or « une sortie tranquille », and the criterion that decided (« tours »,
+    """A run read as « une séance intense » or « une sortie tranquille », and the criterion that decided (« tours »,
     « cardio », « allure », None for an easy outing):
     - its laps show repeated fast efforts (`looks_like_intervals`);
     - its average heart rate reaches the « soutenu » zone (`hr_floor`, from the athlete's known maximum);
@@ -280,7 +280,7 @@ def _pieces(run) -> list[int]:
 
 async def _rejoin(db: AsyncSession, state: co.State) -> None:
     """A reading made before the outing's other piece arrived (coaching.outings: owner, 21 Dec 2026, the 8 fast
-    minutes after a 27-min run read alone as « Séance dure 8 min »): taken back — the session it made removed, what
+    minutes after a 27-min run read alone as « Séance intense 8 min »): taken back — the session it made removed, what
     it changed put back —, the whole outing read again. A reading names the pieces it read (`pieces`; none before 21
     Dec 2026: its run alone)."""
     now = {p: run for run in state.runs for p in _pieces(run)}
@@ -297,10 +297,10 @@ async def _rejoin(db: AsyncSession, state: co.State) -> None:
 
 async def settle(db: AsyncSession, state: co.State, user: User) -> int:
     """Every run of `candidates` read and applied, the oldest first (each week's rules see what came before): a hard
-    session as « Une séance dure » did, an easy one as « Une sortie tranquille » did, the postponement included. Called
+    session as « Une séance intense » did, an easy one as « Une sortie tranquille » did, the postponement included. Called
     by every reading of the plan (coaching.sync); idempotent — a run read is never read again. 0: nothing written;
     WRITTEN; AGAIN: a fixed session was just set by the habit — the reading stops there, the plan is written again
-    around it (coaching.sync, as coaching.set_fixed does) and the runs left are read after."""
+    around it (coaching.sync) and the runs left are read after."""
     await _rejoin(db, state)
     linked = {r.activity_id for r in state.rows if r.activity_id is not None and r.status != co.CANCELLED}
     stale = [r for r in state.rows if is_note(r) and (answer_of(r) or {}).get("run") in linked]
@@ -392,7 +392,7 @@ def _note_row(db: AsyncSession, plan: CoachingPlan, rows: list, run, now: dateti
 def _held(state: co.State, holder: CoachingSession) -> list[cp.Held]:
     today = state.clock.today
     return [cp.Held(r.id, r.day, r.kind, int(r.done_minutes or r.minutes) if r.status == co.DONE else r.minutes,
-                    r.structure, r.status, co.replaceable(r, today) and not cp.is_fixed(r.structure))
+                    r.structure, r.status, co.yields(r, today))
             for r in state.rows if r is not holder and r.status != co.CANCELLED and r.id is not None]
 
 
@@ -479,13 +479,13 @@ def report_day(state: co.State, row: CoachingSession, origin: date) -> date | No
     a day behind) of that week that the move rules allow (coaching_plan.move_day: an available day, empty or holding
     one easy session the plan may change, never beside a hard day; Stanley 2013)."""
     today = state.clock.today
-    slots = [cp.Slot(r.day, r.kind, co.replaceable(r, today) and not co.marked(r)) for r in state.rows
+    slots = [cp.Slot(r.day, r.kind, co.yields(r, today) and not co.marked(r)) for r in state.rows
              if r is not row and r.status in (co.PLANNED, co.DONE) and r.day > origin]
     return cp.move_day(origin, state.plan.weekdays, slots, row.kind, state.goal.race_day, first=today)
 
 
 def _quality(row: CoachingSession | None) -> bool:
-    return (row is not None and row.kind in (cp.QUALITY, cp.HILLS) and not cp.is_fixed(row.structure)
+    return (row is not None and row.kind in (cp.QUALITY, cp.HILLS) and not cp.is_held(row.structure)
             and not cp.is_declared(row.structure))
 
 
@@ -509,7 +509,7 @@ async def apply(db: AsyncSession, state: co.State, user: User, card: Card, value
     return fixed
 
 
-# ── the habit: a hard session the same weekday most weeks (docs/coaching.md › « La séance fixe ») ──
+# ── the habit: a hard session the same weekday most weeks (docs/coaching.md › « Les séances de chaque semaine ») ──
 # choix pratique, no study: among the FIXED_WEEKS (8) complete weeks before the run's week, a run on that weekday in
 # at least RECUR_FROM (5) of them — most weeks — AND at least HABIT_HARD of those weeks with a run read as hard by
 # `reading` itself (laps, heart rate, pace). Fewer: no habit (a weekly easy jog on Wednesdays is not a hard session).
@@ -517,13 +517,13 @@ HABIT_HARD = 3
 
 
 async def habit(db: AsyncSession, state: co.State, user: User, day: date) -> cp.Fixed | None:
-    """The fixed session the plan sets by itself after a run read hard on `day`, or None: never with a fixed session
-    already, never on a declined weekday, never where « Ma séance fixe » would refuse it (`clean_fixed`: the long
+    """The fixed session the plan sets by itself after a run read hard on `day`, or None: never with a weekly
+    session already (a second one is the athlete's to add), never on a declined weekday, never where the calendar would refuse it (`check_fixed`: the long
     run's day, a seventh day). Its duration: the median of those hard runs, rounded as the option rounds (5 min, 30
-    min to 3 h); its name: the option's default (FIXED_NAME, « Séance fixe »). The past runs are read only here: one
+    min to 3 h); its name: the option's default (FIXED_NAME, « Séance intense »). The past runs are read only here: one
     query for their laps (`facts`), no stream."""
     plan = state.plan
-    if co.fixed_of(plan) is not None or day.weekday() in co.declined_days(plan) \
+    if co.fixed_of(plan) or day.weekday() in co.declined_days(plan) \
             or not cst.weekly_habit(state.runs, day):
         return None
     past = cst.weekday_runs(state.runs, day)
@@ -532,8 +532,9 @@ async def habit(db: AsyncSession, state: co.State, user: User, day: date) -> cp.
     if len({run.day for run in hard}) < HABIT_HARD:
         return None
     try:
-        return co.clean_fixed(day.weekday(), statistics.median(run.minutes for run in hard), None, plan.weekdays,
-                              plan.long_day)
+        fixed = co.clean_fixed(day.weekday(), statistics.median(run.minutes for run in hard), None)
+        co.check_fixed((fixed,), plan.weekdays, plan.long_day)
+        return fixed
     except co.Invalid:
         return None
 
@@ -555,7 +556,7 @@ async def _hard(db: AsyncSession, state: co.State, user: User, card: Card, corre
     recur, records = None, []
     if fixed is not None:  # the fixed session's rules take this week too: no one-off change is written
         recur = {"day": fixed.day, "minutes": fixed.minutes, "state": YES, "was": plan.fixed}
-        plan.fixed = co.fixed_state(fixed, plan)  # as coaching.set_fixed: the plan is then read again (`settle`)
+        plan.fixed = co.fixed_state((fixed,), plan)  # the plan is then read again (`settle`)
     else:
         changes = cp.after_hard(run.day, minutes, _held(state, holder), week_count(state, run.day),
                                 state.clock.today, plan.weekdays, state.goal.race_day)
@@ -642,7 +643,7 @@ def _read(state: co.State, run_id: int) -> tuple[CoachingSession, dict, Card]:
 
 
 async def correct(db: AsyncSession, state: co.State, user: User, run_id: int) -> None:
-    """« C’était une sortie tranquille » / « C’était une séance dure »: the reading flipped — what the first one
+    """« C’était une sortie tranquille » / « C’était une séance intense »: the reading flipped — what the first one
     changed put back, then the other one applied; the ressenti already said stays."""
     holder, a, card = _read(state, run_id)
     feel = holder.ressenti
@@ -684,21 +685,21 @@ async def attach(db: AsyncSession, state: co.State, run_id: int, session_id: int
 def habit_kept(plan: CoachingPlan, a: dict) -> bool:
     """Whether the fixed session the habit set with this reading is still the plan's (not removed nor moved to
     another day since)."""
-    offer, kept = a.get("recur") or {}, co.fixed_of(plan)
-    return offer.get("state") == YES and kept is not None and kept.day == offer.get("day")
+    offer = a.get("recur") or {}
+    return offer.get("state") == YES and offer.get("day") in {f.day for f in co.fixed_of(plan)}
 
 
 def _unset(plan: CoachingPlan, a: dict) -> None:
     """The fixed session the habit set with this reading removed, when it is still the plan's (the declined
     weekdays stay)."""
     if habit_kept(plan, a):
-        plan.fixed = co.fixed_state(None, plan)
+        plan.fixed = co.fixed_state(tuple(f for f in co.fixed_of(plan) if f.day != a["recur"]["day"]), plan)
 
 
 async def not_weekly(db: AsyncSession, state: co.State, user: User, run_id: int) -> None:
     """« Pas tous les mercredis »: the fixed session the habit set goes, that weekday is never set again by itself
     (coaching.decline), and the run's week is put as the one-off reading had it — the plan written again without
-    the fixed session (as coaching.set_fixed does), then the fixed session's rules for that week only (`after_hard`)."""
+    the fixed session, then the fixed session's rules for that week only (`after_hard`)."""
     holder, a, card = _read(state, run_id)
     if not habit_kept(state.plan, a):
         raise co.Invalid("Cette séance n’est plus fixée.")
@@ -715,21 +716,19 @@ async def not_weekly(db: AsyncSession, state: co.State, user: User, run_id: int)
     await db.flush()
 
 
-async def drop_fixed(db: AsyncSession, state: co.State, user: User) -> None:
-    """« Ma séance fixe » › « Retirer »: no fixed session any more, and its weekday is never set again by itself
-    (otherwise a habit read there would bring it back the next week). One the habit set goes as « Pas tous les
-    mercredis » does (its week put as the one-off reading had it); any other as coaching.set_fixed(None)."""
-    kept = co.fixed_of(state.plan)
-    by_habit = [r for r in state.rows if habit_kept(state.plan, answer_of(r) or {})]
-    if kept is not None and by_habit:
+async def drop_fixed(db: AsyncSession, state: co.State, user: User, day: int) -> None:
+    """« Ne plus répéter »: the weekly session of weekday `day` goes, and that weekday is never set
+    again by itself (otherwise a habit read there would bring it back the next week). One the habit set goes as « Pas
+    tous les mercredis » does (its week put as the one-off reading had it)."""
+    by_habit = [r for r in state.rows if habit_kept(state.plan, a := answer_of(r) or {}) and a["recur"]["day"] == day]
+    if by_habit:
         run_id = int((answer_of(max(by_habit, key=lambda r: r.day)) or {}).get("run") or 0)
         try:
             await not_weekly(db, state, user, run_id)
             return
         except co.Invalid:  # its run no longer read (deleted): removed as any other
             pass
-    co.left_by_hand(state.plan, None)
-    await co.set_fixed(db, state.plan, user, None)
+    co.put_fixed(state.plan, tuple(f for f in co.fixed_of(state.plan) if f.day != day))
 
 
 def close(state: co.State, run_id: int) -> None:

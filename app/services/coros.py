@@ -159,7 +159,7 @@ SESSION_CHUNK_DAYS = 60
 SESSION_LIMIT = 200  # records per querySportRecords call
 SESSION_CALLS = 12  # subdivisions share this budget; remaining windows resume after the next committed sync
 SESSION_RECHECK = timedelta(days=7)  # also recover late uploads outside the recent window
-DETAILS_PER_SYNC = 10  # sessions only COROS has whose detail (the D+) or laps (the max HR) are read, newest first
+DETAILS_PER_SYNC = 10  # sessions whose detail (the D+) or laps (the max HR) are read, newest first (import_sessions)
 
 # tests swap in an httpx.MockTransport here
 _transport: httpx.AsyncBaseTransport | None = None
@@ -616,8 +616,9 @@ def _ranges(lo: date, hi: date, size: int) -> list[tuple[date, date]]:
 
 
 def _history_key(conn: CorosConnection) -> str:
-    # A new connection must never inherit an old account's completed history.
-    return f"paceforge:coros:sessions:v1:{conn.id}:{conn.connected_at.isoformat()}"
+    # A new connection must never inherit an old account's completed history. To raise when the history must be read
+    # once more for everyone (v2, 23 Dec 2026: COROS's own copy of the outings Strava has too, Activity.watch_json).
+    return f"paceforge:coros:sessions:v2:{conn.id}:{conn.connected_at.isoformat()}"
 
 
 def _history_store(key: str, value: dict | None = None) -> dict | None:
@@ -1267,6 +1268,9 @@ async def disconnect(db: AsyncSession, conn: CorosConnection) -> None:
                             logger.info("COROS revocation answered %s", r.status_code)
         except (httpx.HTTPError, ValueError, InvalidToken) as e:  # unreadable tokens: nothing to revoke with
             logger.info("COROS revocation failed: %r", e)
+    from app.services import coros_watch
+
+    await coros_watch.forget(db, conn.user_id)
     await db.delete(conn)
     await db.flush()
     logger.info("COROS disconnected for user %d", conn.user_id)

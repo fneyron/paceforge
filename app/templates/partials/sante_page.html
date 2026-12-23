@@ -114,6 +114,21 @@
             {{ ch.scatter(p.sleep_hrv) }}
         </section>
     {% endif %}
+    {#- Récupération après l'effort (owner, 2026-12-21): how long a load shows in the athlete's own nights
+        (services/fatigue_decay, docs/recuperation-apres-effort.md); the athlete's own page only -#}
+    {% if decay is defined and decay and not follower %}
+        <section id="apres-effort" class="pf-card pf-runner" aria-labelledby="h-apres-effort">
+            <div class="pf-measurement-head"><h3 id="h-apres-effort" class="pf-card-h">Après l’effort</h3><span class="pf-head-end">{{ viz.help('apres-effort', 'Le temps que ta charge d’entraînement met à s’effacer de ta VFC de nuit, calculé sur tes 12 derniers mois et sur toi seul. Il ne s’affiche que s’il prédit des nuits que le calcul n’a pas vues (Marchal 2025 ; Imbach 2022). La zone montre l’incertitude. La VFC ne dit rien des muscles ni des tendons : ce n’est pas un feu vert.', 'de la récupération après l’effort') }}</span></div>
+            {% if decay.ready %}
+            <p class="pf-runner-head is-late"><b>{{ decay.days }} jour{{ 's' if decay.days > 1 }}</b><span>pour effacer 80 % d’une charge{% if decay.low != decay.high %} · entre {{ decay.low }} et {{ decay.high }}{% endif %}</span></p>
+            {{ ch.ec("decay", decay.chart, "Part d’une charge encore visible dans ta VFC, jour après jour", 140) }}
+            {% elif decay.nights is not none %}
+            <p class="pf-measurement-meta">{{ decay.nights }} nuits sur {{ decay.need }} pour le calculer.</p>
+            {% else %}
+            <p class="pf-measurement-meta">Ta VFC ne suit pas assez ta charge pour donner un délai fiable.</p>
+            {% endif %}
+        </section>
+    {% endif %}
     </div>
 </section>
 {% endif %}
@@ -153,6 +168,20 @@
                 {{ viz.viz_legend([("is-dot", "sortie facile")] + ([("is-hot", "journée chaude")] if e.dots|selectattr("hot")|list else []) + ([("is-trend", "ta FC habituelle (4 semaines)")] if e.trend_line else [])) }}
             </section>
     {% endif %}
+    {#- Progression par bloc (services/block_response, docs/progression-par-bloc.md): that same heart rate at one same
+        pace, block after block of the plan, and the one sentence that says what the plan does of it; the athlete's own
+        page only (moved here from Coaching, owner, 2026-12-22) -#}
+    {% set bl = blocks if blocks is defined and not follower else none %}{% if bl %}
+            <section id="progression-blocs" class="pf-card pf-blocks" aria-labelledby="h-progression-blocs">
+                <div class="pf-measurement-head"><h3 id="h-progression-blocs" class="pf-card-h">Progression par bloc</h3><span class="pf-head-end">{{ viz.help('progression-blocs', 'Ta FC moyenne en footing, ramenée à une même allure sur le plat, pour chaque bloc de 4 semaines de ton plan. Il faut ' ~ bl.need ~ ' footings comparables pour mesurer un bloc.', 'de la progression par bloc') }}</span></div>
+                <p class="pf-measurement-meta">FC à {{ bl.pace }}/km sur le plat. Plus elle baisse, plus tu progresses.</p>
+                <ol class="pf-blocks-row">{% for t in bl.tiles %}
+                    <li><small>{{ 'En cours' if t.running else t.name }}</small>{% if t.bpm %}<b>{{ t.bpm }}<i> bpm</i></b>{% if t.change %}<em class="is-{{ t.tone }}">{{ "stable" if t.change == "=" else t.change }}</em>{% endif %}{% else %}<span class="pf-blocks-need" aria-hidden="true">{% for n in range(bl.need) %}<i{% if n < t.runs %} class="is-on"{% endif %}></i>{% endfor %}</span><em>{{ t.runs }} footing{{ 's' if t.runs > 1 }} sur {{ bl.need }}</em>{% endif %}</li>{% endfor %}
+                </ol>
+                {% if bl.text %}<p class="pf-blocks-text">{{ bl.text }}</p>{% endif %}
+                {% if bl.coros and not from_coros %}{{ coros_src.line() }}{% endif %}
+            </section>
+    {% endif %}
     {#- Forme de coureur (owner, 2026-12-20): the critical speed of the 16 weeks before each week, and the times it
         gives (services/runner_form); the athlete's own page only -#}
     {% set rf = runner if runner is defined and not follower else none %}{% if rf %}
@@ -173,6 +202,20 @@
                 {{ ch.ec("late", ls.chart, "Vitesse tenue en fin de sortie longue, en % de la vitesse critique, une valeur par sortie", 140) }}
                 {% else %}
                 <p class="pf-measurement-meta">Pas encore mesuré : finis une sortie longue de 1 h 30 ou plus par 2 km soutenus.</p>
+                {% endif %}
+            </section>
+    {% endif %}
+    {#- Réserve D′ (owner, 2026-12-22): how much of the reserve above critical speed the last hard run emptied
+        (services/d_prime, docs/reserve-d-prime.md); with Forme de coureur, the athlete's own page only -#}
+    {% set rv = reserve if rf and reserve is defined and reserve else none %}{% if rv %}
+            <section id="reserve-d-prime" class="pf-card pf-runner" aria-labelledby="h-reserve-d-prime">
+                <div class="pf-measurement-head"><h3 id="h-reserve-d-prime" class="pf-card-h">Réserve au-dessus de ta vitesse critique</h3><span class="pf-head-end">{{ viz.help('reserve-d-prime', 'Au-dessus de ta vitesse critique, tu dépenses une réserve limitée, D′ (pour toi environ ' ~ (rv.d0 if rv.ready else '…') ~ ' m) ; en dessous, elle revient. La courbe la suit seconde après seconde sur ta dernière sortie dure sur terrain plat (modèle de Skiba 2015, validé en course à pied par Vassallo 2020). À 0 %, le modèle dit que l’effort ne pouvait plus être tenu.', 'de la réserve D′') }}</span></div>
+                {% if rv.ready %}
+                <p class="pf-runner-head is-late"><b>{{ rv.lowest }} %</b><span>au plus bas · sortie du {{ rv.day }}, {{ rv.km }} km{% if rv.dips %} · {{ rv.dips }} effort{{ 's' if rv.dips > 1 }}{% endif %}</span></p>
+                {{ ch.ec("reserve", rv.chart, "Réserve D′ restante en %, minute par minute de la sortie", 140) }}
+                <p class="pf-measurement-meta">{{ rv.verdict }}</p>
+                {% else %}
+                <p class="pf-measurement-meta">Pas de sortie dure sur terrain plat ces 14 derniers jours : la courbe apparaîtra après ton prochain fractionné.</p>
                 {% endif %}
             </section>
     {% endif %}

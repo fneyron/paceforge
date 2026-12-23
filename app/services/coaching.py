@@ -29,6 +29,7 @@ from app.services import coaching_slots as cs
 from app.services import health_consent
 from app.services import race_prep as rp
 from app.services import sante_training as st
+from app.services.viz import JOURS_L
 
 logger = logging.getLogger(__name__)
 
@@ -534,11 +535,18 @@ def recent_runs(runs: list[st.Session], rows: list[CoachingSession], day: date) 
     return tuple(sorted(out))
 
 
-def inputs(plan: CoachingPlan, goal: cp.Goal, recent: tuple[tuple[date, int], ...] = ()) -> cp.Inputs:
+def doses_of(plan: CoachingPlan) -> tuple[date, ...]:
+    """The Mondays a « dose » applies from (services/block_response.settle)."""
+    return tuple(sorted(date.fromisoformat(k) for k, v in (plan.block_responses or {}).items() if (v or {}).get("dose")))
+
+
+def inputs(plan: CoachingPlan, goal: cp.Goal, recent: tuple[tuple[date, int], ...] = (),
+           occasions: tuple[cp.Occasion, ...] = ()) -> cp.Inputs:
     return cp.Inputs(plan.weekdays, plan.long_day, plan.base_minutes, plan.start_monday, goal,
                      dict(plan.adaptations or {}), recent, intent=plan.intent if plan.intent in cp.INTENTS else None,
                      level=plan.level if plan.intent in cp.INTENTS else None, fixed=fixed_of(plan),
-                     peak=plan.peak_minutes, sport=plan_sport(plan))
+                     peak=plan.peak_minutes, sport=plan_sport(plan), doses=doses_of(plan),
+                     occasions=occasions)
 
 
 def own_rows(plan: CoachingPlan, rows: list) -> list:
@@ -563,53 +571,75 @@ def match_all(plan: CoachingPlan, rows: list, acts: dict[str, list], today: date
     return a or b
 
 
-# ── the fixed session (docs/coaching.md › « La séance fixe ») ───────────────
+# ── the weekly sessions (docs/coaching.md › « Les séances de chaque semaine ») ──
 
-def fixed_of(plan: CoachingPlan) -> cp.Fixed | None:
-    """The plan's fixed session as the rules read it, None without one (or a value that no longer reads)."""
+def fixed_of(plan: CoachingPlan) -> tuple[cp.Fixed, ...]:
+    """The plan's weekly sessions as the rules read them, by weekday; () without one. `weekly` holds them; a plan
+    kept before 23 Dec 2026 had one at most, at the root (`day`, `minutes`, `name`): read as it is, written the new
+    way at its next change. A value that no longer reads is left out."""
     kept = plan.fixed or {}
-    try:
-        day, minutes = int(kept["day"]), int(kept["minutes"])
-    except (KeyError, TypeError, ValueError):
-        return None
-    if not 0 <= day <= 6 or not cp.FIXED_RANGE[0] <= minutes <= cp.FIXED_RANGE[1]:
-        return None
-    name = str(kept.get("name") or "").strip()
-    return cp.Fixed(day, minutes, cp.FIXED_NAME if name in ("", cp.FIXED_NAME_BEFORE) else name)
+    out: dict[int, cp.Fixed] = {}
+    for one in kept.get("weekly") or ([kept] if "day" in kept else []):
+        try:
+            day, minutes = int(one["day"]), int(one["minutes"])
+        except (KeyError, TypeError, ValueError):
+            continue
+        if not 0 <= day <= 6 or not cp.FIXED_RANGE[0] <= minutes <= cp.FIXED_RANGE[1]:
+            continue
+        name = str(one.get("name") or "").strip()
+        out[day] = cp.Fixed(day, minutes, cp.FIXED_NAME if name in ("", *cp.FIXED_NAMES_BEFORE) else name)
+    return tuple(out[d] for d in sorted(out))
 
 
-def clean_fixed(day, minutes, name, days: tuple[int, ...], long_day: int) -> cp.Fixed:
-    """« Ma séance fixe » as typed: a weekday, a duration (to 5 min, held to FIXED_RANGE), an optional name. Its
-    weekday joins the days available — six at most with it (a rest day stays); never the long run's day (the plan
-    moves neither: the athlete chooses). Invalid says what is wrong, as the form shows it."""
+def clean_fixed(day, minutes, name) -> cp.Fixed:
+    """A weekly session as typed: a weekday, a duration (to 5 min, held to FIXED_RANGE), an optional name. Invalid
+    says what is wrong, as the form shows it."""
     try:
         day = int(str(day).strip())
     except (TypeError, ValueError) as e:
-        raise Invalid("Choisis le jour de ta séance fixe.") from e
+        raise Invalid("Choisis le jour de cette séance.") from e
     if not 0 <= day <= 6:
-        raise Invalid("Choisis le jour de ta séance fixe.")
+        raise Invalid("Choisis le jour de cette séance.")
     try:
         minutes = int(cp.clamp(cp.round5(float(str(minutes).strip())), *cp.FIXED_RANGE))
     except (TypeError, ValueError) as e:
-        raise Invalid("Indique la durée de ta séance fixe.") from e
-    if day == long_day:
-        raise Invalid("Ta sortie longue est ce jour-là : choisis un autre jour pour l’une ou l’autre.")
-    if len(set(days) | {day}) > 6:
-        raise Invalid("Garde un jour de repos : 6 jours au plus, ta séance fixe comprise.")
-    name = " ".join(str(name or "").split())[:cp.FIXED_NAME_MAX] or cp.FIXED_NAME
-    return cp.Fixed(day, minutes, name)
+        raise Invalid("Indique la durée de cette séance.") from e
+    return cp.Fixed(day, minutes, " ".join(str(name or "").split())[:cp.FIXED_NAME_MAX] or cp.FIXED_NAME)
 
 
-def fixed_state(fixed: cp.Fixed | None, plan: CoachingPlan | None = None) -> dict | None:
-    """What the plan keeps of it (coaching_plans.fixed), with the weekdays the plan never sets a fixed session on by
-    itself (`declined`, docs/coaching.md › « La séance fixe »)."""
+def check_fixed(fixed: tuple[cp.Fixed, ...], days: tuple[int, ...], long_day: int) -> None:
+    """Whether a plan running on `days` can hold these weekly sessions: never on the long run's day (the plan moves
+    neither: the athlete chooses), one a day, FIXED_MAX at most; their weekdays join the days available, six at most
+    with them (a rest day stays). Invalid says why not."""
+    taken = [f.day for f in fixed]
+    for day in taken:
+        if day == long_day:
+            raise Invalid(f"Ta sortie longue est le {JOURS_L[day]} : choisis un autre jour pour l’une ou l’autre.")
+        if taken.count(day) > 1:
+            raise Invalid(f"Tu as déjà une séance chaque {JOURS_L[day]}.")
+    if len(fixed) > cp.FIXED_MAX:
+        raise Invalid("Deux séances intenses par semaine au plus, en plus de ta sortie longue : une troisième fatigue "
+                      "sans faire progresser davantage.")
+    if len(set(days) | set(taken)) > 6:
+        raise Invalid("Garde un jour de repos : 6 jours au plus, tes séances de chaque semaine comprises.")
+
+
+def weekly_day(row: CoachingSession) -> int:
+    """The weekday a weekly session comes back on: the one the plan wrote it on, even once this week's is moved."""
+    return (row.auto_day or row.day).weekday()
+
+
+def fixed_state(fixed: tuple[cp.Fixed, ...], plan: CoachingPlan | None = None) -> dict | None:
+    """What the plan keeps of them (coaching_plans.fixed), with the weekdays the plan never sets one on by itself
+    (`declined`, docs/coaching.md › « Les séances de chaque semaine »)."""
+    out: dict = {"weekly": [{"day": f.day, "minutes": f.minutes, "name": f.name}
+                            for f in sorted(fixed, key=lambda f: f.day)]} if fixed else {}
     declined = declined_days(plan) if plan is not None else []
-    out = {} if fixed is None else {"day": fixed.day, "minutes": fixed.minutes, "name": fixed.name}
     if declined:
         out["declined"] = declined
     off = (plan.fixed or {}).get("off") if plan is not None else None
     if off:
-        out["off"] = off  # the days the athlete is not available (`set_off`): they outlive a fixed session's change
+        out["off"] = off  # the days the athlete is not available (`set_off`): they outlive a weekly session's change
     return out or None
 
 
@@ -661,34 +691,43 @@ def decline(plan: CoachingPlan, day: int) -> None:
     plan.fixed = {**(plan.fixed or {}), "declined": sorted(set(declined_days(plan)) | {int(day)})}
 
 
-def left_by_hand(plan: CoachingPlan, fixed: cp.Fixed | None) -> None:
-    """The fixed session removed or moved to another day by the athlete (« Ma séance fixe », the start screen): the
-    weekday it leaves is declined — a habit read there would otherwise set it again the next week."""
-    kept = fixed_of(plan)
-    if kept is not None and (fixed is None or fixed.day != kept.day):
-        decline(plan, kept.day)
-
-
 FIXED_NEXT = {-1: "la veille", 1: "le lendemain"}
 
 
-def fixed_warning(fixed: cp.Fixed | None, long_day: int) -> str | None:
-    """« Ta séance fixe est la veille de ta sortie longue : deux jours durs de suite. » — said where the option is
-    set; nothing is moved (the athlete chose both days; the weeks then say it, as for any two hard days)."""
-    if fixed is None:
-        return None
-    for gap, word in FIXED_NEXT.items():
-        if (fixed.day - long_day) % 7 == gap % 7:
-            return f"Ta séance fixe est {word} de ta sortie longue : deux jours durs de suite."
-    return None
+def fixed_warnings(fixed: tuple[cp.Fixed, ...], long_day: int) -> list[str]:
+    """« Ta séance du samedi est la veille de ta sortie longue : deux jours durs de suite. » — said where a weekly
+    session is set, and of two of them side by side (Stanley 2013: 48 h after a hard effort); nothing is moved (the
+    athlete chose the days; the weeks then say it, as for any two hard days)."""
+    out = [f"Ta séance du {JOURS_L[f.day]} est {word} de ta sortie longue : deux jours durs de suite."
+           for f in fixed for gap, word in FIXED_NEXT.items() if (f.day - long_day) % 7 == gap % 7]
+    out += [f"Tes séances du {JOURS_L[a.day]} et du {JOURS_L[b.day]} se suivent : deux jours durs de suite."
+            for i, a in enumerate(fixed) for b in fixed[i + 1:] if cp.circular(a.day, b.day) == 1]
+    return out
 
 
-async def set_fixed(db: AsyncSession, plan: CoachingPlan, user: User, fixed: cp.Fixed | None) -> "State":
-    """« Ma séance fixe » set, changed or removed: kept on the plan, then the plan read again — the one regeneration
-    path (`sync`): the sessions still to come that the plan may rewrite follow, from today; what a person pinned,
-    moved, edited or did stays."""
+def put_fixed(plan: CoachingPlan, fixed: tuple[cp.Fixed, ...]) -> None:
+    """The weekly sessions as a person sets them, kept on the plan (checked first: Invalid, nothing changed). A
+    weekday one leaves — removed, or moved to another day — is declined: a habit read there would otherwise set it
+    again the next week. The plan is written around them at its next reading (`sync`: the one regeneration path) —
+    the sessions still to come that the plan may rewrite follow, from today; what a person pinned, moved, edited or
+    did stays."""
+    check_fixed(fixed, plan.weekdays, plan.long_day)
+    for day in sorted({f.day for f in fixed_of(plan)} - {f.day for f in fixed}):
+        decline(plan, day)
     plan.fixed = fixed_state(fixed, plan)
-    return await sync(db, plan, user)
+
+
+def add_fixed(plan: CoachingPlan, one: cp.Fixed) -> None:
+    """« Chaque semaine », ticked on a session added in the calendar."""
+    put_fixed(plan, (*fixed_of(plan), one))
+
+
+def change_fixed(plan: CoachingPlan, day: int, one: cp.Fixed) -> None:
+    """The weekly session of weekday `day` changed (its day, its duration, its name), for every week to come."""
+    kept = fixed_of(plan)
+    if day not in {f.day for f in kept}:
+        raise Invalid("Cette séance ne revient plus chaque semaine.")
+    put_fixed(plan, (*(f for f in kept if f.day != day), one))
 
 
 # ── the plan's rows ─────────────────────────────────────────────────────────
@@ -762,23 +801,23 @@ def clean_intent(value, has_race: bool) -> str | None:
     return value
 
 
-KEEP = object()  # save_plan's `fixed` when the screen did not ask it (a screen opened before): left as it was
+KEEP = object()  # an answer of save_plan the screen did not ask (a screen opened before): left as it was
 
 
 async def save_plan(db: AsyncSession, user: User, c: Clock, *, route_id: int | None, days, long_day,
                     base, moments=None, race: tuple | None = None, intent: str | None = None,
-                    fixed: Any = KEEP, peak: Any = KEEP, sport: Any = KEEP) -> CoachingPlan:
+                    peak: Any = KEEP, sport: Any = KEEP) -> CoachingPlan:
     """The onboarding's answers kept: a new plan, or the same one made again (« Refaire le plan »: week 0 is this
     week again, what the ressenti changed is forgotten; the sessions done, past or edited by a person stay).
     `race`: a race without a course, (name, day, km, target_s) as clean_race reads it — the plan's goal instead of
-    a Route. `fixed`: the fixed session, (day, minutes, name) as typed, None for none, KEEP: as it was. `peak`:
+    a Route. The weekly sessions stay; answers they do not fit are refused (`check_fixed`). `peak`:
     « Semaines de pic » as typed (empty: the plan's own), KEEP: as it was (a screen opened before it). `sport`:
     « course » or « velo » (docs/coaching.md › « Le vélo »), KEEP: as it was (a screen opened before it)."""
     days, long_day, base = clean_answers(days, long_day, base)
     plan = await get_plan(db, user.id)
     sport = plan_sport(plan) if sport is KEEP else clean_sport(sport)
-    if fixed is not KEEP and fixed is not None:
-        fixed = clean_fixed(fixed[0], fixed[1], fixed[2], days, long_day)
+    if plan is not None:
+        check_fixed(fixed_of(plan), days, long_day)
     if intent in (cp.ENTRETIEN, cp.PROGRESSER):  # no race aimed at
         route_id, race = None, None
     if race is not None:
@@ -804,15 +843,10 @@ async def save_plan(db: AsyncSession, user: User, c: Clock, *, route_id: int | N
     plan.sport = cp.BIKE if sport == cp.BIKE else None
     plan.level, plan.level_read = (level.level, level_state(level, c.today)) if level is not None else (None, None)
     plan.start_monday, plan.adaptations, plan.generated_at = cp.monday_of(c.today), None, c.now
+    plan.block_responses = None  # its blocks start again
     plan.goal_state = None  # the race's times are read again; a lost race's line goes
     if moments is not None:  # when the athlete can run (the onboarding's chips; None: left as it was)
         ag.set_moments(plan, moments)
-    kept = fixed_of(plan)
-    if fixed is not KEEP:
-        left_by_hand(plan, fixed)
-        plan.fixed = fixed_state(fixed, plan)
-    elif kept is not None and (kept.day == long_day or len(set(days) | {kept.day}) > 6):
-        plan.fixed = fixed_state(None, plan)  # the days changed under it on a screen that did not ask: it no longer fits
     await db.flush()
     return plan
 
@@ -886,8 +920,8 @@ def misfit(row, run) -> bool:
     """The run linked to this session does not look like it: its duration is more than FIT away from the planned
     one. It stays linked (the day's run is the day's load) and is said so — « Fait autrement » — with the way out
     (« Ce n’est pas cette séance »). Never for the race: its time is what it is."""
-    if run is None or row.kind == cp.RACE or not row.minutes:
-        return False
+    if run is None or row.kind == cp.RACE or not row.minutes or cp.is_event(row.structure):
+        return False  # an event's time is PaceForge's guess: the run is the event, however long
     return abs(float(run.minutes) - row.minutes) > FIT * row.minutes
 
 
@@ -921,7 +955,7 @@ def outcome(row, did: float | None = None) -> str | None:
         return REMPLACEE
     did = did if did is not None else (row.done_minutes or row.minutes)
     meant = planned_minutes(row)
-    if row.kind != cp.RACE and meant and did < (1 - FIT) * meant:
+    if row.kind != cp.RACE and not cp.is_event(row.structure) and meant and did < (1 - FIT) * meant:
         return RACCOURCIE
     return FAITE
 
@@ -932,7 +966,9 @@ def replaced_title(row) -> str | None:
     was = answer.get("was") if isinstance(answer, dict) else None
     if not isinstance(was, dict) or not was.get("kind") or was.get("kind") == row.kind:
         return None
-    return cp.title(was["kind"], was.get("structure"))
+    from app.services import coaching_view as cv
+
+    return cv.name_of(was["kind"], was.get("structure"))
 
 
 def hors_plan(runs: list, rows: list) -> list:
@@ -996,8 +1032,14 @@ def replaceable(row: CoachingSession, today: date) -> bool:
     """What a regeneration may rewrite: a generated session still to come that nobody edited, did or missed."""
     return (row.origin == "auto" and not row.pinned and row.status == PLANNED and row.day >= today
             and not row.form  # what a low morning lightened or moved stays (services/coaching.lighten)
-            and not marked(row)  # … and what a run read « une séance dure » changed (coaching_runs)
+            and not marked(row)  # … and what a run read « une séance intense » changed (coaching_runs)
             and not (row.structure or {}).get("ai"))  # … and what the AI adjustment changed (services/plan_ai)
+
+
+def yields(row: CoachingSession, today: date) -> bool:
+    """A session the plan may move, ease or give the place of to another: `replaceable`, and neither the fixed session
+    nor an event (their day is the athlete's)."""
+    return replaceable(row, today) and not cp.is_held(row.structure)
 
 
 def marked(row: CoachingSession) -> bool:
@@ -1014,6 +1056,12 @@ async def apply(db: AsyncSession, plan: CoachingPlan, rows: list[CoachingSession
     calendar feed's UID). Returns the rows as they now stand."""
     generated = {s.day: s for w in weeks for s in w.sessions if s.day >= today}
     by_auto = {r.auto_day: r for r in rows if r.auto_day is not None}
+    events = {day for day, g in generated.items() if cp.is_event(g.structure)}
+    for r in rows:  # what the agenda had sent elsewhere: an event is on its own day, and has it to itself
+        if (r.auto_day is not None and r.auto_day != r.day and replaceable(r, today)
+                and (r.auto_day in events or r.day in events)):
+            r.day, r.slot_min, r.slot_flag, r.slot_chosen = r.auto_day, None, None, False
+            touch(r, now)
     out = list(rows)
     for day, g in generated.items():
         row = by_auto.get(day)
@@ -1024,6 +1072,8 @@ async def apply(db: AsyncSession, plan: CoachingPlan, rows: list[CoachingSession
             db.add(row)
             out.append(row)
         elif replaceable(row, today) and (row.kind, row.minutes, row.structure) != (g.kind, g.minutes, g.structure):
+            if cp.is_event(row.structure) != cp.is_event(g.structure):  # the hour was the event's, or the session's
+                row.slot_min, row.slot_flag, row.slot_chosen = None, None, False
             row.kind, row.minutes, row.structure = g.kind, g.minutes, g.structure
             touch(row, now)
     for row in rows:
@@ -1081,12 +1131,23 @@ async def sync(db: AsyncSession, plan: CoachingPlan, user: User, now: datetime |
     low = await read_form(db, plan, user, c)  # nothing is read of Santé unless the athlete turned the option on
     if had_form and plan.form_on_at is None:  # the consent is no longer given: the form's marks were just cleared
         rows = await sessions_of(db, plan)
-    targets = cp.week_targets(inputs(plan, goal), cp.monday_of(c.today) + timedelta(weeks=1))
     mine = own_rows(plan, rows)
-    read_adaptations(plan, mine, done_by_week(runs, mine), c.today, fresh, low, targets)
+    done_minutes = done_by_week(runs, mine)
+    # a block just ended: what it changed for the athlete, and whether the plan adds to the next (block_response)
+    from app.services import block_response
+
+    await block_response.settle(
+        db, plan, user, inputs(plan, goal),
+        [cp.Fact(r.day, r.kind, r.status, r.ressenti) for r in mine if r.status != CANCELLED],
+        done_minutes, planned_by_week(mine), low, c)
+    targets = cp.week_targets(inputs(plan, goal), cp.monday_of(c.today) + timedelta(weeks=1))
+    read_adaptations(plan, mine, done_minutes, c.today, fresh, low, targets)
     # a plan that just lost its race starts again next Monday: until then nothing of this week is rewritten
     since = max(c.today, plan.start_monday)
-    inp = inputs(plan, goal, recent_runs(runs, own_rows(plan, rows), since))
+    from app.services import coaching_events  # the events the athlete comes to: the plan is written around them
+
+    occasions, starts = await coaching_events.occasions(db, user.id, acts, sport, c, since)
+    inp = inputs(plan, goal, recent_runs(runs, own_rows(plan, rows), since), occasions)
     weeks = cp.build(inp, since)
     rows = await apply(db, plan, rows, weeks, since, c.now)
     if c.today in low:
@@ -1097,8 +1158,8 @@ async def sync(db: AsyncSession, plan: CoachingPlan, user: User, now: datetime |
     usual = ag.usual_moment(runs, c.today) if agenda is not None else None
     local = c.now.astimezone(c.zone)
 
-    def movable(row: CoachingSession) -> bool:  # the fixed session keeps its day: it is the athlete's
-        return replaceable(row, c.today) and not cp.is_fixed(row.structure)
+    def movable(row: CoachingSession) -> bool:  # a weekly session keeps its day: it is the athlete's
+        return yields(row, c.today)
 
     def changed(row: CoachingSession) -> None:
         touch(row, c.now)
@@ -1112,6 +1173,12 @@ async def sync(db: AsyncSession, plan: CoachingPlan, user: User, now: datetime |
             ag.unplace(rows, c.today, movable, changed, off)
         if off:
             ag.avoid(rows, off, plan, c.today, movable, changed)
+    for row in rows:  # an event has its own hour, whatever the agenda says
+        if cp.is_event(row.structure) and row.status == PLANNED and row.day >= c.today:
+            start = starts.get(int((row.structure or {}).get("event") or 0))
+            if row.slot_min != start:
+                row.slot_min = start
+                changed(row)
     rows = sorted(rows, key=lambda r: (r.day, r.id or 0))
     match_all(plan, rows, acts, c.today)  # a session made just now for today takes today's run at once
     await db.flush()
@@ -1257,14 +1324,13 @@ def lighten_today(db: AsyncSession, plan: CoachingPlan, rows: list[CoachingSessi
     is left alone (the page offers « Alléger aujourd'hui »); in a taper week only the swap to a footing, its
     duration kept. Both rows are marked (`form`): a regeneration leaves them, a second reading changes nothing."""
     today, out = c.today, list(rows)
-    for row in [r for r in rows if r.day == today and r.kind in HARD_KINDS and replaceable(r, today)
-                and not cp.is_fixed(r.structure)]:  # the fixed session is the athlete's: « Alléger aujourd'hui »
+    for row in [r for r in rows if r.day == today and r.kind in HARD_KINDS and yields(r, today)]:  # the fixed session is the athlete's: « Alléger aujourd'hui »
         taper = _taper(inp, today)
         was = (row.kind, row.minutes, row.structure)
         target = None
         if not taper:
             horizon = cp.monday_of(today) + timedelta(days=7)
-            slots = [cp.Slot(r.day, r.kind, replaceable(r, today)) for r in out
+            slots = [cp.Slot(r.day, r.kind, yields(r, today)) for r in out
                      if r.status != CANCELLED and today <= r.day <= horizon]
             target = cp.move_day(today, plan.weekdays, slots, row.kind, inp.goal.race_day)
         there = next((r for r in out if r.day == target and r.status != CANCELLED), None) if target else None
@@ -1292,7 +1358,7 @@ def lighten_by_hand(plan: CoachingPlan, user: User, row: CoachingSession, inp: c
     coach's) on a low morning. It becomes the same footing; nothing is moved (the session stays theirs to place)."""
     if not form_on(plan, user) or c.today not in low_mornings(plan):
         raise Invalid("Rien à alléger ce matin.")
-    if row.day != c.today or row.status != PLANNED or row.kind not in HARD_KINDS:
+    if row.day != c.today or row.status != PLANNED or row.kind not in HARD_KINDS or cp.is_event(row.structure):
         raise Invalid("Cette séance ne s’allège pas.")
     minutes = cp.form_footing(row.minutes, _taper(inp, c.today))
     row.kind, row.minutes, row.structure = cp.FOOTING, minutes, cp.keep_sport(row.structure, cp.steady(minutes, 2))
@@ -1520,16 +1586,54 @@ def set_ressenti(row: CoachingSession, value) -> None:
     row.ressenti = level
 
 
-def edit(row: CoachingSession, now: datetime, *, kind: str, minutes, origin: str) -> None:
-    """« Modifier »: the duration and the kind; the session is pinned (a regeneration never rewrites it)."""
+def clean_pace(value: str) -> list[int]:
+    """The pace chosen, in s/km: « 280 », or the « 275-285 » an AI adjustment had set and the form sends back."""
+    try:
+        ends = [int(x) for x in str(value).split("-")]
+    except ValueError as e:
+        raise Invalid("Allure inconnue.") from e
+    lo, hi = cp.PACE_RANGE
+    if len(ends) not in (1, 2) or not all(lo <= x <= hi for x in ends):
+        raise Invalid("Allure inconnue.")
+    return [min(ends), max(ends)]
+
+
+def edit(row: CoachingSession, now: datetime, *, kind: str, minutes, origin: str, level: str | None = None,
+         pace: str | None = None) -> None:
+    """« Modifier »: the kind, the duration, the intensity and the pace; the session is pinned (a regeneration never
+    rewrites it). `level`: one of the kind's (cp.levels_of), else the kind's own; None: not asked, kept. `pace`: s/km
+    (clean_pace), "" for the plan's own; None: not asked. It is the session's « cible », which « Prévu », the calendar
+    feed and the watch already read; never on a climb nor on a bike."""
     if row.kind == cp.RACE:
         raise Invalid("La course se modifie sur sa page.")
+    if cp.is_event(row.structure):
+        raise Invalid("Cette sortie est un événement : elle se modifie sur sa page.")
     if kind not in cp.EDITABLE:
         raise Invalid("Type de séance inconnu.")
     minutes = clean_minutes(minutes)
-    if (kind, minutes) != (row.kind, row.minutes):
-        sport = cp.sport_of(row.structure) if (row.structure or {}).get("sport") else None
-        row.kind, row.minutes, row.structure = kind, minutes, cp.default_structure(kind, minutes, sport)
+    before, bike = row.structure or {}, cp.is_bike(row.structure)
+    allowed, was = cp.levels_of(kind, bike), cp.main_level(row.kind, row.structure)
+    if level is not None and level not in ("1", "2", "3", "4"):
+        raise Invalid("Intensité inconnue.")
+    wanted = int(level) if level is not None else was if kind == row.kind else allowed[0]
+    if wanted not in allowed and (kind != row.kind or wanted != was):
+        wanted = allowed[0]
+    if kind == cp.FOOTING and wanted == 3 and minutes > cp.STEADY_HARD_MAX:
+        raise Invalid("Un effort soutenu d’une traite tient une heure au plus : raccourcis le footing, ou découpe-le "
+                      "avec «\u00a0Par blocs\u00a0».")
+    structure = dict(before)
+    if (kind, minutes, wanted) != (row.kind, row.minutes, was):
+        sport = cp.sport_of(before) if before.get("sport") else None
+        structure = cp.default_structure(kind, minutes, sport, wanted if wanted in allowed else None)
+        if (kind, minutes) == (row.kind, row.minutes) and before.get("climb"):  # the intensity alone: its climb stays
+            structure["climb"] = before["climb"]
+    if pace is not None:
+        aims = {k: v for k, v in (structure.get("cible") or {}).items() if k != "pace"}
+        if pace and not bike and kind != cp.HILLS:
+            aims["pace"] = clean_pace(pace)
+        structure = {k: v for k, v in structure.items() if k != "cible"} | ({"cible": aims} if aims else {})
+    if (kind, minutes, structure) != (row.kind, row.minutes, before):
+        row.kind, row.minutes, row.structure = kind, minutes, structure
         touch(row, now)
     row.pinned, row.origin = True, origin
 
@@ -1573,14 +1677,14 @@ def read_built(form) -> tuple[str, int, dict]:
     if str(form.get("sport") or "").strip() in cp.SPORTS:  # « Course à pied » / « Vélo » (docs: « Le vélo »)
         structure = cp.with_sport(structure, str(form.get("sport")).strip())
     if not MINUTES_RANGE[0] <= minutes <= MINUTES_RANGE[1]:
-        raise Invalid(f"Une séance dure de {MINUTES_RANGE[0]} min à {MINUTES_RANGE[1] // 60} h.")
+        raise Invalid(f"Une séance intense de {MINUTES_RANGE[0]} min à {MINUTES_RANGE[1] // 60} h.")
     return kind, minutes, structure
 
 
 def edit_built(row: CoachingSession, now: datetime, built: tuple[str, int, dict], *, origin: str) -> None:
     """« Construire la séance » on a session still to do: its kind, duration and blocks become the builder's; pinned
     (a regeneration never rewrites it, nor does the AI adjustment)."""
-    if row.kind == cp.RACE or cp.is_fixed(row.structure):
+    if row.kind == cp.RACE or cp.is_held(row.structure):
         raise Invalid("Cette séance ne se construit pas ici.")
     kind, minutes, structure = built
     if "sport" not in structure:  # a builder opened before the sport was asked: the session keeps its own
@@ -1594,7 +1698,7 @@ def edit_built(row: CoachingSession, now: datetime, built: tuple[str, int, dict]
 def movable(row: CoachingSession, today: date) -> bool:
     """What « Déplacer » takes: a session still to do — planned, from today on — or one missed earlier this week
     (the week is the plan's unit: « two sessions this week, on the days that suit me »). Never the race."""
-    if row.kind == cp.RACE:
+    if row.kind == cp.RACE or cp.is_event(row.structure):  # an event's day is the event's
         return False
     if row.status == PLANNED:
         return row.day >= today
@@ -1617,7 +1721,7 @@ def move(rows: list[CoachingSession], row: CoachingSession, target: date, today:
     if target == row.day:
         return
     other = next((r for r in rows if r is not row and r.day == target and r.status == PLANNED
-                  and r.kind != cp.RACE), None)
+                  and r.kind != cp.RACE and not cp.is_event(r.structure)), None)
     if other is not None and row.day >= today:
         other.day, other.pinned = row.day, True
         other.slot_min, other.slot_chosen, other.slot_flag = None, False, None  # its time is found again

@@ -288,3 +288,22 @@ def test_no_recovery_part_after_the_race():
     html = (ROOT / "app/templates/partials/race_prep.html").read_text()
     for gone in ("p.heart", "p.drive", "Cœur la nuit", "J+14", "viz_band"):
         assert gone not in html, gone
+
+
+def test_fuel_per_hour_by_duration():
+    # Jeukendrup 2014, Fig. 1: by the race's expected duration
+    assert rp.fuel_plan(None) is None and rp.fuel_plan(40 * 60) is None
+    assert "suffit" in rp.fuel_plan(50 * 60)["line"] and rp.fuel_plan(50 * 60)["gut"] is None
+    assert "jusqu'à 30 g" in rp.fuel_plan(90 * 60)["line"]
+    two = rp.fuel_plan(2 * 3600 + 600)
+    assert "jusqu'à 60 g" in two["line"] and "sorties longues" in two["gut"]
+    ultra = rp.fuel_plan(9 * 3600)["line"]
+    assert "60 à 90 g" in ultra and "fructose" in ultra
+    assert "\u00a0:" in ultra, "French typography"
+
+
+def test_the_fuel_line_keeps_the_section_without_a_taper():
+    prep = {"k": -20, "taper": {"cols": []}, "nights": None, "food": None, "hot": None, "bank": False, "eve": None,
+            "fuel": rp.fuel_plan(5 * 3600), "title": "Affûtage · J-20"}
+    kept = rp.without_taper(prep, {"planned": True})
+    assert kept is not None and kept["taper"] is None and kept["fuel"]

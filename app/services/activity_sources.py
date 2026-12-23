@@ -25,7 +25,39 @@ from app.services import garmin_data
 from app.services.activity_dedupe import _DUP_DISTANCE_TOL, _DUP_WINDOW_S, _same_family
 
 WATCH_IDS = ("garmin_activity_id", "coros_activity_id", "wahoo_activity_id", "polar_activity_id")
-KEEP = {"id", "created_at", *WATCH_IDS}  # what Strava never overwrites on a watch row
+KEEP = {"id", "created_at", "watch_json", *WATCH_IDS}  # what Strava never overwrites on a watch row
+
+
+# what a watch says of an outing, kept apart once Strava's values take the row (Activity.watch_json)
+WATCH_FIELDS = ("distance", "moving_time", "elapsed_time", "total_elevation_gain", "average_heartrate",
+                "max_heartrate", "average_speed", "max_speed", "calories")
+
+
+def watch_copy(source: str, fields: dict) -> dict:
+    """`fields` (a watch's session, by column) as Activity.watch_json keeps it, without what the watch did not say."""
+    start = fields.get("start_date")
+    return {"source": source, "sport_type": fields.get("sport_type"),
+            "start_date": _aware(start).astimezone(timezone.utc).isoformat() if start else None,
+            **{k: fields[k] for k in WATCH_FIELDS if fields.get(k)}}
+
+
+# what else a copy may hold: the watch's laps, its sport code (COROS's calls ask for it), what was read once for it
+COPY_EXTRAS = ("laps", "code", "detail", "lap_data")
+
+
+def copy_of_row(row: Activity) -> dict | None:
+    """The copy of a row Strava never wrote on; None when a value on it may be Strava's (its payload names itself:
+    `resource_state`) or no watch brought it. COROS's keeps its laps and what was read once for the session."""
+    if row.strava_activity_id is not None or "resource_state" in (row.raw_data or {}):
+        return None
+    source = next((k.removesuffix("_activity_id") for k in WATCH_IDS if getattr(row, k) is not None), None)
+    if source is None:
+        return None
+    copy = watch_copy(source, {k: getattr(row, k) for k in ("sport_type", "start_date", *WATCH_FIELDS)})
+    if source == "coros":
+        held = {**(row.raw_data or {}), "laps": row.laps}
+        copy |= {k: held[k] for k in COPY_EXTRAS if held.get(k) is not None}
+    return copy
 
 
 def same_outing(a_sport: str, a_dist: float | None, a_time: float | None,
@@ -73,6 +105,7 @@ async def adopt_watch_twin(db: AsyncSession, activity: Activity) -> Activity:
     if twin is None:
         db.add(activity)
         return activity
+    twin.watch_json = copy_of_row(twin) or twin.watch_json
     revision = (twin.raw_data or {}).get("paceforge_revision", 0)
     old_raw = twin.raw_data
     for col in Activity.__table__.columns.keys():
@@ -102,6 +135,7 @@ async def merge_twins(db: AsyncSession, user_id: int, since: datetime) -> int:
                             Activity.strava_activity_id.is_not(None), *free)
         if s is None:
             continue
+        s.watch_json = copy_of_row(w) or w.watch_json or s.watch_json
         # what the watch measured and Strava's row lacks (HR, power, calories…) stays
         keep = {c: getattr(w, c) for c in Activity.__table__.columns.keys()
                 if c not in KEEP | {"strava_activity_id", "raw_data", "name", "sport_type", "start_date"}

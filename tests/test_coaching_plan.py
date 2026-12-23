@@ -10,6 +10,7 @@ from pathlib import Path
 import pytest
 
 from app.services import coaching_plan as cp
+from app.services import coaching_view as cv
 from app.services import race_prep as rp
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -57,7 +58,7 @@ FIGURES = {
     "FORM_FOOTING_SHARE": 0.6, "FORM_FOOTING_CAP": 45, "FORM_LOW_COUNT": 3, "FORM_LOW_DAYS": 5,
     # the profiles (docs/coaching.md › « Les profils »)
     "FORME_FLOOR": 75, "FORME_GROWTH": 0.0, "FORME_LIGHT": None, "FORME_LONG_CAP": 90, "FORME_REPS": "fewest",
-    "NOVICE": (8, 75), "TRAINED": (10, 3, 240, 90), "NOVICE_EASY_WEEKS": 8, "NOVICE_MAX_DAYS": 4,
+    "DOSE_CEILING": 0.10, "DOSE_REPS": 1, "DOSE_MAX": 2, "NOVICE": (8, 75), "TRAINED": (10, 3, 240, 90), "NOVICE_EASY_WEEKS": 8, "NOVICE_MAX_DAYS": 4,
 }
 # not a training decision: how far ahead to write, a rounding, a stable reading — its line says « choix pratique »
 PRACTICAL = {
@@ -325,7 +326,7 @@ def test_a_week_past_its_long_runs_cap_keeps_its_footings():
     fixed session and two runs of the long run's length: 8 h 35 a week, which the calendar explains."""
     race = M0 + timedelta(weeks=25, days=5)
     goal = cp.Goal(race, 769, True, 1, "MaaXi", "objectif", 250.0, 80.0)
-    inp = cp.Inputs((0, 2, 6), 6, 300, M0, goal, {}, intent=cp.COURSE, level=cp.REGULIER, fixed=cp.Fixed(2, 95))
+    inp = cp.Inputs((0, 2, 6), 6, 300, M0, goal, {}, intent=cp.COURSE, level=cp.REGULIER, fixed=(cp.Fixed(2, 95),))
     weeks = [w for w in cp.build(inp, M0) if w.phase != "affutage"]
     for w in weeks:
         assert len([s for s in w.sessions if s.kind != cp.RACE]) == 3, (w.monday, w.sessions)
@@ -456,6 +457,28 @@ def test_only_the_long_run_and_the_long_hills_carry_a_climb(rate):
     assert seen == {cp.LONG, "cotes_longues"}
     for inp in (_trail(rate, trail=False), _trail(None)):
         assert not [s for w in cp.build(inp, TODAY) for s in w.sessions if "climb" in s.structure]
+
+
+def test_a_trail_sessions_descents():
+    """A climbing session says to run its descents (prior downhill running protects the thighs: Bontemps 2020), and
+    to take them easy from DESCENT_EASE_DAYS before the race (the force lost comes back in 4 to 5 days)."""
+    inp = _trail(400, days=(0, 1, 2, 3, 4, 5, 6))
+    climbing = [s for w in cp.build(inp, TODAY) for s in w.sessions if s.structure.get("climb")]
+    assert climbing
+    for s in climbing:
+        close = (inp.goal.race_day - s.day).days <= cp.DESCENT_EASE_DAYS
+        assert s.structure["descent"] == (cp.DESCENT_EASY if close else cp.DESCENT_RUN), s.day
+    goal = inp.goal
+    near = cp.with_climb(cp.Planned(goal.race_day - timedelta(days=4), cp.LONG, 120, {}), goal, 1.0)
+    far = cp.with_climb(cp.Planned(goal.race_day - timedelta(days=6), cp.LONG, 120, {}), goal, 1.0)
+    assert (near.structure["descent"], far.structure["descent"]) == (cp.DESCENT_EASY, cp.DESCENT_RUN)
+    row = type("Row", (), {"structure": {"climb": 800, "descent": cp.DESCENT_RUN}})()
+    assert cv.climb_line(row).startswith("vise ") and cv.climb_line(row).endswith(", descentes courues")
+    row.structure = {"climb": 800, "descent": cp.DESCENT_EASY}
+    assert cv.climb_line(row).endswith(", descentes en souplesse")
+    row.structure = {"climb": 800}  # a plan written before: as it was
+    assert "descente" not in cv.climb_line(row)
+    assert not [s for w in cp.build(_trail(400, trail=False), TODAY) for s in w.sessions if "descent" in s.structure]
 
 
 # ── the ressenti's adaptation ───────────────────────────────────────────────

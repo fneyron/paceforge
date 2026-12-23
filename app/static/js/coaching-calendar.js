@@ -7,7 +7,8 @@
    - A day opened on a phone: its detail, under the calendar, comes into view; each session there is a short card
      whose tap opens its whole detail over the page (owner, 21 Dec 2026: « Carte courte, détail au toucher »);
      « Retour » or the phone's back closes it; it stays open through the swaps of its own actions; a notification's
-     « C'était comment ? » (#ressenti) opens the session to rate.
+     « C'était comment ? » (#ressenti) opens the session to rate. A session done with a run has no such detail: its
+     card and its block in the calendar open the run's page (owner, 23 Dec 2026).
    - By hand: a session is held (a finger HOLD ms, a mouse MOUSE px) and dropped on another day — the move
      « Déplacer » posts, to the same address. The days that take it and those that would put two hard days side by
      side are the server's (data-to, data-warn, coaching_view.drops). A run outside the plan dropped on a session of
@@ -85,6 +86,20 @@
   document.addEventListener('htmx:beforeRequest', function (event) {
     opened = !!(event.target.closest && event.target.closest('a.pf-cal-day'));
     if (!opened) wanted = null;
+    // another week or month asked: said at once, before the answer (owner, 22 Dec 2026: « un temps fou à charger »):
+    // its bar taken, the calendar of before pale until the new one replaces it
+    var go = event.target.closest && event.target.closest('.pf-cal-bar, .pf-cal-bar-top a[hx-get], .pf-cal-weeklink');
+    var p = go && page();
+    if (!p) return;
+    if (go.classList.contains('pf-cal-bar')) {
+      p.querySelectorAll('.pf-cal-bar.is-selected').forEach(function (bar) { bar.classList.remove('is-selected'); });
+      go.classList.add('is-selected');
+    }
+    p.classList.add('is-loading');
+  });
+  // no answer (the network, an error): the calendar shown stays, no longer pale
+  ['htmx:responseError', 'htmx:sendError', 'htmx:timeout'].forEach(function (name) {
+    document.addEventListener(name, function () { var p = page(); if (p) p.classList.remove('is-loading'); });
   });
   // ── a session on a phone: the short card opens its whole detail over the page ──
   var PHONE = matchMedia('(max-width: 899px)'), sheet = null;
@@ -124,28 +139,71 @@
     event.preventDefault();
     if (history.state && history.state.pfSheet) history.back(); else hide();
   });
-  window.addEventListener('popstate', function () { if (sheet && !(history.state && history.state.pfSheet)) hide(); });
+  window.addEventListener('popstate', function () { if (sheet && !(history.state && history.state.pfSheet)) hide(); address(); });
   document.addEventListener('keydown', function (event) {
     if (event.key === 'Escape' && sheet) { if (history.state && history.state.pfSheet) history.back(); else hide(); }
   });
   (PHONE.addEventListener ? PHONE.addEventListener.bind(PHONE, 'change') : PHONE.addListener.bind(PHONE))(function () {
     if (!PHONE.matches && sheet) hide();
   });
+  // a run's page opened by the script: a real link followed, so that its « Retour » knows where it comes from (back.js)
+  function goTo(href) {
+    var a = document.createElement('a');
+    a.href = href; a.hidden = true;
+    document.body.appendChild(a); a.click(); a.remove();
+  }
+  // the address names one session: « #seance-12 » (Santé's line of the day) opens it, « #ressenti » (a notification)
+  // the one to rate — on its run's page once done
   function rateFromNotification() {
-    if (location.hash !== '#ressenti' || !PHONE.matches) return;
+    var one = /^#seance-(\d+)$/.exec(location.hash);
+    if (one) {
+      history.replaceState(history.state, '', location.pathname + location.search);
+      var asked = articleOf('s' + one[1]), link = asked && asked.querySelector('a.pf-cal-sopen');
+      if (link) goTo(link.href); else if (asked && PHONE.matches) show(asked, true);
+      return;
+    }
+    if (location.hash !== '#ressenti') return;
     var target = document.getElementById('ressenti');
+    if (target && target.matches('a[href]')) {
+      history.replaceState(history.state, '', location.pathname + location.search);
+      goTo(target.href);
+      return;
+    }
+    if (!PHONE.matches) return;
     var art = target && target.closest('.pf-cal-session');
     if (!art) return;
     show(art, true);
     target.scrollIntoView({ block: 'start' });
   }
   rateFromNotification();
+  // back from a page opened inside a session (its activity, its race): that session is open again
+  if (history.state && history.state.pfSheet && !sheet) {
+    if (PHONE.matches && articleOf(history.state.pfSheet)) show(articleOf(history.state.pfSheet), false);
+    else history.replaceState(null, '', location.href);
+  }
   window.addEventListener('hashchange', rateFromNotification);
 
+  // the address follows what the calendar shows: a page opened from here comes back to this day and this week
+  function address() {
+    var p = page(), at = p && p.getAttribute('data-at');
+    if (at && history.replaceState && at !== location.pathname + location.search) history.replaceState(history.state, '', at);
+  }
   document.addEventListener('htmx:afterSettle', function () {
+    // « Déplacer » tapped in the open session: it closes, the days to choose from are in the calendar under it (owner,
+    // 23 Dec 2026: « Quand je clique sur déplacer ça plante »: the calendar waited, hidden by the session)
+    if (sheet && document.getElementById('coach-moving')) {
+      hide();
+      if (history.state && history.state.pfSheet && history.replaceState) history.replaceState(null, '', location.href);
+    }
+    address();
     if (sheet) {  // the swap of an action inside the open session: it stays open, as it is now
       var art = articleOf(sheet);
-      if (art && PHONE.matches) { var id = sheet; show(art, false); sheet = id; }
+      if (art && PHONE.matches) {
+        var id = sheet; show(art, false); sheet = id;
+        // a change refused: said where it was asked, not on the page the session covers
+        var refused = document.querySelector('.pf-cal-page > .pf-coach-error'), head = art.querySelector('.pf-cal-stitle');
+        if (refused && head) { head.before(refused); art.querySelector('.pf-cal-sbody').scrollTop = 0; }
+      }
       else {
         sheet = null; document.documentElement.classList.remove('pf-sheet-open');
         if (history.state && history.state.pfSheet && history.replaceState) history.replaceState(null, '', location.href);
@@ -274,7 +332,17 @@
   root.addEventListener('pointerup', up);
   root.addEventListener('pointercancel', up);
   root.addEventListener('click', function (event) {
-    if (Date.now() < quietUntil && cellOf(event.target)) { event.preventDefault(); event.stopPropagation(); }
+    var cell = cellOf(event.target);
+    if (!cell) return;
+    if (Date.now() < quietUntil) { event.preventDefault(); event.stopPropagation(); return; }
+    // a session done, touched on a phone: its run's page, the one page it has (a wide screen opens the day beside)
+    if (!PHONE.matches || event.metaKey || event.ctrlKey || event.shiftKey) return;
+    var item = event.target.closest('[data-open]'), all = cell.querySelectorAll('[data-open]');
+    if (!item && all.length === 1 && cell.closest('.pf-cal-month')) item = all[0];
+    if (!item || !item.dataset.href) return;
+    event.preventDefault(); event.stopPropagation();
+    wanted = null;
+    goTo(item.dataset.href);
   }, true);
   document.addEventListener('keydown', function (event) { if (event.key === 'Escape' && drag) finish(true); });
   // a link's own drag (the browser's) would take the pointer: the calendar's hand does
@@ -379,6 +447,21 @@
   }, true);
   document.querySelectorAll('.pf-build').forEach(total);
   document.body.addEventListener('htmx:afterSwap', function () { document.querySelectorAll('.pf-build').forEach(total); });
+
+  // ── « Modifier »: another type offers its own intensities, and either change gives the pace back to the plan ──
+  root.addEventListener('change', function (event) {
+    var kind = event.target.matches('[data-edit-kind]'), form = event.target.form;
+    if (!form || !kind && !event.target.matches('[data-edit-level]')) return;
+    var level = form.querySelector('[data-edit-level]'), pace = form.querySelector('[data-edit-pace]');
+    if (kind) {
+      var levels = event.target.selectedOptions[0].dataset.levels.split(' ');
+      Array.prototype.forEach.call(level.options, function (o) { o.disabled = levels.indexOf(o.value) < 0; });
+      level.value = levels[0];
+    }
+    if (!pace) return;
+    pace.value = '';
+    pace.disabled = form.querySelector('[data-edit-kind]').value === 'cotes';
+  });
 
   // the tap's own click (on whatever bar or gap was under the finger) is the one already followed
   root.addEventListener('click', function (event) {

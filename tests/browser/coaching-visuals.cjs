@@ -371,30 +371,24 @@ async function sheet(page) {
       assert.match(table, /\/km|à l’effort/);
       assert.match(table, /bpm/);
       assert.match(table, /Retour au calme/);
-      assert.match(await page.locator('#jour .pf-cal-total').innerText(), /Total \d/);
+      assert.match(await page.locator('#jour .pf-cal-total').innerText(), /Total\s+\d/);
       const noBar = () => page.addStyleTag({ content: '.pf-tabbar, .pf-top { visibility: hidden !important; }' });
       await noBar();
       await page.locator('#jour').screenshot({ path: `${out}/detail-planned-393.png` });
-      // the address a notification opens: the day, its rating in view
+      // an old notification's address, the day and its rating: the run's page, its rating in view
       await page.goto(`${athlete}/coaching?jour=${monday}#ressenti`, { waitUntil: 'networkidle' });
+      await page.waitForURL(/\/activity\/\d+/);
       const rate = page.locator('#ressenti');
       assert.equal(await rate.isVisible(), true);
-      const r = await rate.boundingBox();
-      assert.ok(r.y >= 0 && r.y < 852, 'scrolled to the rating ' + r.y);
       assert.deepEqual(await page.locator('#ressenti [data-feel] span').allInnerTexts(), ['Très facile', 'Facile', 'Bien', 'Dur', 'Très dur']);
-      assert.doesNotMatch(await rate.innerText(), /Ton ressenti ajuste/);
-      assert.equal(await page.locator('#jour figure[data-viz-key="intervalles"]').count(), 1, 'the laps drawn');
-      assert.match(await page.locator('#jour .pf-viz-laps .pf-viz-read-txt').innerText(), /^6 tours/, 'kilometre laps are « tours »');
-      const refs = await page.locator('#jour .pf-viz-laps svg text').evaluateAll(all => all.map(t => t.getBoundingClientRect().left));
-      const bars = await page.locator('#jour .pf-viz-laps rect.pf-lap').evaluateAll(all => Math.max(...all.map(r => r.getBoundingClientRect().right)));
-      assert.ok(refs.every(x => x >= bars - 1), 'the reference labels beside the bars, never under them');
-      const words = (await page.locator('#jour').innerText()).replace(/\s+/g, ' ');
-      assert.match(words, /PRÉVU .*FAIT .*Distance .*Allure moyenne .*RESSENTI/i);
-      assert.doesNotMatch(words, /Fait autrement|⋯/);
+      const words = (await page.locator('#seance').innerText()).replace(/\s+/g, ' ');
+      assert.match(words, /Prévu .*TON RESSENTI/i);
+      assert.doesNotMatch(words, /Voir l’activité|Ce n’est pas cette séance|Corriger/);
       await noBar();
-      await page.locator('#jour').screenshot({ path: `${out}/detail-done-393.png` });
+      await page.locator('#seance').screenshot({ path: `${out}/detail-done-393.png` });
       // the rating, by touch: saved, shown chosen
-      await swap(page, () => page.locator('#ressenti [data-feel]').nth(2).click());
+      await Promise.all([page.waitForResponse(r => /\/ressenti$/.test(r.url())), page.locator('#ressenti [data-feel]').nth(2).click()]);
+      await page.waitForLoadState('networkidle');
       assert.equal(await page.locator('#ressenti [data-feel][aria-pressed="true"] span').innerText(), 'Bien');
       assert.deepEqual(page.errors, [], 'detail: browser errors');
       await page.close();
@@ -426,6 +420,15 @@ async function sheet(page) {
       await page.locator(`.pf-cal-week-view button.pf-cal-day[value="${targetsFree[0]}"]`).focus();
       await swap(page, () => page.keyboard.press('Enter'));
       assert.match(await page.locator('#coach-day-h').innerText(), new RegExp(String(Number(targetsFree[0].slice(8)))));
+      // « Déplacer » tapped in the session open over the page: it closes, the days are there to be tapped (owner,
+      // 23 Dec 2026: « Quand je clique sur déplacer ça plante »)
+      await swap(page, () => page.locator('.pf-cal-week-view a.pf-cal-day.is-selected [data-open]').first().click());
+      await swap(page, () => page.locator('.pf-cal-session.is-open [id^="coach-move-"]').click());
+      assert.equal(await page.locator('.pf-cal-session.is-open').count(), 0, 'the session no longer covers the calendar');
+      const free = page.locator('.pf-cal-week-view button.pf-cal-day:not([disabled])').first();
+      const goes = await free.getAttribute('value');
+      await swap(page, () => free.click());
+      assert.match(await page.locator('#coach-day-h').innerText(), new RegExp(String(Number(goes.slice(8)))));
       assert.deepEqual(page.errors, [], 'moving: browser errors');
       await page.close();
       const wide = await open(browser, { width: 1280, height: 900 });
@@ -470,17 +473,17 @@ async function sheet(page) {
         assert.doesNotMatch(main, word, 'the follower never reads ' + word);
       }
       assert.equal(await page.locator('#coach-main [data-feel]').count(), 0, 'no rating buttons');
-      // one way between the plans: « Mon plan », each plan followed, « + » — no list to go through, no way back to it
+      // one way between the plans: « Mon plan », each plan followed — no list to go through, no way back to it
       assert.equal(await page.locator('h1').innerText(), 'Coaching', 'follower: the same title');
       assert.equal(await page.locator('.pf-back:visible').count(), 0, 'follower: no way back to a list');
       const plans = page.locator('.pf-coach-plans a');
-      assert.deepEqual((await plans.allInnerTexts()).map(t => t.trim()), ['Mon plan', 'Stella', ''], 'follower: the row of plans');
+      assert.deepEqual((await plans.allInnerTexts()).map(t => t.trim()), ['Mon plan', 'Stella'], 'follower: the row of plans');
       assert.equal(await page.locator('.pf-coach-plans a[aria-current]').innerText(), 'Stella', 'follower: whose plan');
       for (const box of await plans.evaluateAll(all => all.map(a => a.getBoundingClientRect().height))) assert.ok(box >= 40, 'follower: a row one can tap');
       assert.doesNotMatch(await page.locator('.pf-coach').innerText(), /ne partage pas/, 'follower: nothing said about what is not shared');
       await noOverflow(page, 'follower');
       await shot(page, 'follower-393');
-      await page.locator('#coach-follow-add').click();
+      await page.goto(new URL('/coaching/athletes', page.url()).href);
       await page.waitForURL(/\/coaching\/athletes$/);
       assert.equal(await page.locator('h1').innerText(), 'Suivre un plan', 'follower: the code');
       assert.equal(await page.locator('.pf-coach-main article').count(), 0, 'follower: no list of plans there');
@@ -603,7 +606,7 @@ async function sheet(page) {
       // the entry card: only where nothing else leads to Coaching, an app from before its native tab
       assert.equal(await page.locator('a.pf-coach-entry').count(), 1);
       assert.equal(await page.locator('a.pf-coach-entry').isVisible(), app === 'old', `activities${suffix(app)}: the entry card`);
-      if (!app) assert.deepEqual(await page.locator('.pf-tabbar a').allInnerTexts(), ['Santé', 'Coaching', 'Courses', 'Activités']);
+      if (!app) assert.deepEqual(await page.locator('.pf-tabbar a').allInnerTexts(), ['Santé', 'Coaching', 'Courses']);
       await noOverflow(page, 'activities' + suffix(app));
       await shot(page, `activities-393${suffix(app) || '-site'}`);
       assert.deepEqual(page.errors, [], 'activities: browser errors');

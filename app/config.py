@@ -144,6 +144,13 @@ class Settings(BaseSettings):
     WITHINGS_AUTHORIZE_URL: str = "https://account.withings.com/oauth2_user/authorize2"
     WITHINGS_API_BASE_URL: str = "https://wbsapi.withings.net"
     WITHINGS_URLS: str = ""
+    # MyWhoosh, through Intervals.icu (app/connectors/mywhoosh): the plan's coming rides sent to the athlete's
+    # Intervals.icu calendar, which MyWhoosh reads. The application registered at intervals.icu/oauth/apply
+    INTERVALS_ENABLED: bool = False
+    INTERVALS_CLIENT_ID: str = ""
+    INTERVALS_CLIENT_SECRET: str = ""
+    INTERVALS_BASE_URL: str = "https://intervals.icu"
+    INTERVALS_URLS: str = ""
     # while set (PaceForge account ids, comma-separated), only those accounts see and can start the official
     # connections: a first try in production on the owner's own account. Empty: every account.
     OFFICIAL_CONNECTORS_PILOT_USERS: str = ""
@@ -159,6 +166,10 @@ class Settings(BaseSettings):
     # the personal API (routers/api_v1) stays served; its option is hidden unless this is on: no « API » link in the
     # public footer, no « Accès API » in Réglages (owner, 5 Dec 2026: « c'est juste masquer l'option »)
     PERSONAL_API_VISIBLE: bool = False
+    # the MCP server (routers/mcp, docs/mcp.md): Claude linked to an account reads the plan and writes sessions in it.
+    # Off, its routes answer 404 and Réglages no longer names it; the links already made are kept. The production
+    # compose turns it on
+    MCP_ENABLED: bool = False
 
     # Coaching › « Mon agenda »: Google Agenda and Outlook connected by OAuth to read the athlete's busy time, nothing
     # else (app.services.coaching_accounts, docs/official-connectors.md › « Agendas »). Dark until configured, as
@@ -244,6 +255,11 @@ class Settings(BaseSettings):
     @property
     def withings_ready(self) -> bool:
         return bool(self.WITHINGS_ENABLED and self.WITHINGS_CLIENT_ID.strip() and self.WITHINGS_CLIENT_SECRET.strip())
+
+    @property
+    def intervals_ready(self) -> bool:
+        return bool(self.INTERVALS_ENABLED and self.INTERVALS_CLIENT_ID.strip()
+                    and self.INTERVALS_CLIENT_SECRET.strip())
 
     @property
     def google_calendar_ready(self) -> bool:

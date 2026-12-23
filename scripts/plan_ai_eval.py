@@ -146,7 +146,7 @@ def dossier(s: Scenario) -> dict:
     return {"dossier_id": "eval-" + s.name, "today": TODAY.isoformat(), "weekday_today": TODAY.weekday(),
             "weekdays": "0 = lundi … 6 = dimanche",
             "athlete": {"level": "regulier", "intent": "course", "aim": "performer", "beginner": False,
-                        "running_weekdays": list(f.days), "long_run_weekday": 6, "fixed_session": None,
+                        "running_weekdays": list(f.days), "long_run_weekday": 6, "weekly_sessions": [],
                         "unavailable_days": sorted(x.isoformat() for x in f.unavailable), **s.athlete},
             "race": s.race,
             "plan": {"phase_this_week": f.weeks[TODAY].phase,

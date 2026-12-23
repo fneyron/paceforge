@@ -117,7 +117,7 @@ Détails et raisons du retrait de `cumulative-1` : [recovery-cumulative.md](reco
 - **Bornes.** Les mêmes pour toutes les séances de toutes les vues, celles du jour. FC de repos :
   médiane des FC de nuit sur 60 jours, sinon 50 ; les minima de journée ne remplacent plus les nuits.
   Référence haute : même résolution que les zones et les plans, FC maximale confirmée du profil puis
-  repère corroboré des activités détaillées, puis FC maximale estimée par l'âge si l'année de naissance
+  repère corroboré des activités détaillées, puis FC maximale estimée par l'âge si la date de naissance
   est connue (section suivante). Aucune valeur 190 par défaut.
   Sans référence haute, la charge reste une estimation fondée sur la durée, pas une charge cardiaque mesurée.
 - **Séance estimée.** Sans FC lisible, et toujours pour la musculation : sa durée × la charge par
@@ -132,6 +132,9 @@ Détails et raisons du retrait de `cumulative-1` : [recovery-cumulative.md](reco
   jours, avec 180 jours de chauffe avant les 90 jours tracés. Démarrée à 0, la courbe
   « habituelle » lisait 24 % trop bas au 56e jour. Ce sont des constantes de lissage, pas des
   délais de récupération (Imbach 2022).
+- **Après l’effort** (21 décembre 2026). Le délai propre à l’athlète : une seule décroissance de la charge, ajustée
+  sur sa VFC de nuit et affichée seulement si elle prédit des nuits non vues (`services/fatigue_decay.py`,
+  [recuperation-apres-effort.md](recuperation-apres-effort.md)). Elle ne change ni l’indice ni le plan.
 - **Entraînement %.** Σ D des 7 jours ÷ Σ D moyenne par semaine des 11 semaines précédentes. Le
   ratio est découplé : la semaine en cours reste hors de sa référence (Lolli 2019 ; Impellizzeri
   2020). « Comme d'habitude » de la plus légère à la plus chargée des semaines actives parmi ces 11
@@ -190,10 +193,10 @@ Les explications distinguent toujours maximum confirmé, repère observé provis
 et absence de référence.
 
 **Estimation par l'âge (21 déc. 2026).** Sans maximum confirmé ni repère observé, et si l'athlète a
-renseigné son année de naissance dans Réglages › Profil, la référence est 208 − 0,7 × âge
+renseigné sa date de naissance (à l'inscription ou dans Réglages › Profil), la référence est 208 − 0,7 × âge
 ([Tanaka, Monahan et Seals 2001](https://pubmed.ncbi.nlm.nih.gov/11153730/) : méta-analyse de 351 études,
 18 712 personnes, confirmée sur 514 sujets testés en laboratoire ; pas d'écart entre femmes et hommes ni
-selon le niveau d'activité, d'où une seule formule). L'âge est celui de l'année en cours. L'erreur
+selon le niveau d'activité, d'où une seule formule). L'âge est celui du jour, en années révolues (celui de l'année en cours pour un compte qui n'a donné que son année, avant le 22 déc. 2026). L'erreur
 individuelle est d'environ ± 10 bpm : la carte le dit (« FC maximale estimée par l'âge ») et toute
 mesure la remplace. Elle sert à la charge, aux zones et aux plafonds de course comme les autres
 références, mais n'est jamais envoyée au réglage du plan par IA (l'âge s'en déduirait).
@@ -388,10 +391,12 @@ donc pas la présentation actuelle. Scripts hors dépôt, mêmes générateurs a
 - Morton, Fitz-Clarke et Banister 1990 — [Modeling human performance in running](https://pubmed.ncbi.nlm.nih.gov/2246166/), J Appl Physiol.
 - Busso 2003 — [Variable dose-response relationship between exercise training and performance](https://doi.org/10.1249/01.MSS.0000074465.13621.37), MSSE.
 - Williams 2017 — [Better way to determine the acute:chronic workload ratio?](https://doi.org/10.1136/bjsports-2016-096589), BJSM.
+- Hellard 2006 — [Assessing the limitations of the Banister model in monitoring training](https://doi.org/10.1080/02640410500244697), J Sports Sci 24:509–520.
 - Imbach 2022 — [The use of fitness-fatigue models for sport performance modelling](https://doi.org/10.1186/s40798-022-00426-x), Sports Med Open.
 - Lolli 2019 — [Mathematical coupling causes spurious correlation within the ACWR](https://doi.org/10.1136/bjsports-2017-098110), BJSM.
 - Impellizzeri 2019 — [Internal and external training load: 15 years on](https://doi.org/10.1123/ijspp.2018-0935), IJSPP.
 - Impellizzeri 2020 — [Acute:chronic workload ratio: conceptual issues and fundamental pitfalls](https://doi.org/10.1123/ijspp.2019-0864), IJSPP 15:907–913.
+- Marchal 2025 — [Statistical flaws of the fitness-fatigue sports performance prediction model](https://doi.org/10.1038/s41598-025-88153-7), Sci Rep 15.
 - Petersen 2007 — [Muscle mechanical characteristics in fatigue and recovery from a marathon](https://doi.org/10.1007/s00421-007-0504-x), Eur J Appl Physiol.
 - Fazackerley 2019 — [The effect of an ultra-endurance running race on HRV](https://pubmed.ncbi.nlm.nih.gov/31321510/), Eur J Appl Physiol 119:2001–2009.
 - Hoffman 2017 — [Determinants of recovery from a 161-km ultramarathon](https://doi.org/10.1080/02640414.2016.1183808), J Sports Sci.

@@ -1,9 +1,10 @@
 import { ORIGIN, trusted } from './api';
 
-export type Tab = 'health' | 'activities' | 'courses' | 'coaching' | 'devices';
-// The site's order (its header and its phone bar): Santé first, the app's first screen, then Coaching, Courses, Activités.
-export const tabs = [['health', 'Santé'], ['coaching', 'Coaching'], ['courses', 'Courses'], ['activities', 'Activités']] as const;
-export const destinations: Record<Exclude<Tab, 'devices'>, string> = { health: '/sante', activities: '/activities', courses: '/simulator', coaching: '/coaching' };
+export type Tab = 'health' | 'courses' | 'coaching' | 'devices';
+// The site's order (its header and its phone bar): Santé first, the app's first screen, then Coaching, Courses. The
+// activities are in Coaching (its « Liste » is /activities, an activity's page too): no tab of their own.
+export const tabs = [['health', 'Santé'], ['coaching', 'Coaching'], ['courses', 'Courses']] as const;
+export const destinations: Record<Exclude<Tab, 'devices'>, string> = { health: '/sante', courses: '/simulator', coaching: '/coaching' };
 export function prepareNavigationScript(nonce: string): string {
   return `Promise.resolve().then(() => window.paceforgeBeforeLeave?.()).then(() => window.paceforgeTabs?.beforeLeave?.()).then(() => {
     window.paceforgeRememberPage?.();
@@ -26,6 +27,13 @@ export function messagePageUrl(transport: string, logical: string, frame: string
   return refreshable(transport) && refreshable(logical) && sameScreen(transport, frame) && data?.page_url === logical
     ? logical : transport;
 }
+// The pages know their own way back and what a second touch on the active tab does (the site's static/js/back.js). An
+// older page, without it: the tab's page.
+export function tabAgainScript(path: string): string {
+  return `if (typeof window.paceforgeTabAgain === 'function') window.paceforgeTabAgain(${JSON.stringify(path)}); else if (location.pathname !== ${JSON.stringify(path)}) location.href = ${JSON.stringify(path)}; true;`;
+}
+// Android's back key: the page's « Retour » when it has one, else it says so and the app decides.
+export const backScript = `if (!window.paceforgeBack?.()) window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'page-back', none: true })); true;`;
 export function presentationScript(fontScale: number, healthName: string): string {
   return `window.paceforgeConfigurePage = () => {
     document.documentElement.style.fontSize = ${JSON.stringify(16 * fontScale + 'px')};
@@ -103,15 +111,14 @@ export function tabForUrl(url: string): Tab | null {
   // the lactate and muscle tests live under /sante but are opened from Coaching › Mes tests (the site lights Coaching too)
   if (/^\/sante\/(lactate|muscles)(\/|$)/.test(path)) return 'coaching';
   if (path === '/sante' || path.startsWith('/sante/')) return 'health';
-  if (path === '/activities' || path.startsWith('/activity/')) return 'activities';
   if (path === '/simulator' || path.startsWith('/simulator/')) return 'courses';
-  if (path === '/coaching' || path.startsWith('/coaching/')) return 'coaching';
+  if (path === '/coaching' || path.startsWith('/coaching/') || path === '/activities' || path.startsWith('/activity/')) return 'coaching';
   if (path === '/settings' || path.startsWith('/connections/') || path.startsWith('/mobile/')) return 'devices';
   return null;
 }
 
 // The same website retains its complete navigation in Safari. Inside the app,
-// native navigation owns the header and tabs; account/theme controls live in Settings.
+// native navigation owns the tabs (no site header or tab bar); account/theme controls live in Settings.
 export const appShellScript = `
   if (location.origin === ${JSON.stringify(ORIGIN)}) {
     window.paceforgeNativeRefresh = 2;
@@ -128,6 +135,8 @@ export const appShellScript = `
     // open the app's screens (an older shell lists them on its own screen and keeps « Gérer mes connexions »).
     window.paceforgeNativeSettings = 1;
     document.documentElement.classList.add('pf-native-settings');
+    // It has no header of its own (owner, 2026-12-22): the tabs' pages show Réglages at the end of their title line.
+    document.documentElement.classList.add('pf-native-compact');
     if (!window.paceforgeAppearanceObserver) {
       const reportAppearance = () => window.ReactNativeWebView?.postMessage(JSON.stringify({ type: 'appearance', dark: document.documentElement.classList.contains('dark') }));
       window.paceforgeAppearanceObserver = new MutationObserver(reportAppearance);

@@ -12,6 +12,7 @@ from app.models.coaching import CoachingLink
 from app.models.plan_ai import PlanAdjustment
 from app.models.user import User
 from app.services import plan_ai
+from app.services import race_prep as rp
 from app.services import plan_ai_client as pac
 from tests.test_plan_ai import HTMX, NOW, FakeAI, _as, _free, _plan, _proposal, _ref, _rows, ai_on, athlete  # noqa: F401
 
@@ -102,12 +103,12 @@ async def test_the_options_and_the_method_name_it_only_while_it_exists(client, d
     switch = re.search(r'<form method="post" action="/settings/plan-ai" class="pf-srow-form" id="plan-ia">.*?</form>',
                        group, re.S).group(0)
     assert "Ajustement par une IA" in switch and 'aria-checked="false"' in switch, "off by default"
-    assert plan_ai.METHOD_LINE in group
+    assert rp.fr(plan_ai.METHOD_LINE) in group
     athlete.plan_ai_consent_at = NOW
     assert 'role="switch" aria-checked="true"' in (await client.get("/settings")).text.split('id="plan-ia"')[1]
     monkeypatch.setattr(settings, "PLAN_AI_ENABLED", False)
     page = (await client.get("/settings")).text
-    assert 'id="plan-ia"' not in page and plan_ai.METHOD_LINE not in page
+    assert 'id="plan-ia"' not in page and plan_ai.METHOD_LINE[:20] not in page
 
 
 async def test_with_the_feature_off_no_trace_at_all(client, db_session, athlete, ai_on, same_today, monkeypatch):

@@ -6,6 +6,9 @@ shown as free). The UID does not change when a session gets or loses its time: t
 UID is the session's id (stable: a regeneration rewrites a row in place), SEQUENCE its count of changes, DTSTAMP and
 LAST-MODIFIED its last change: an edit, a move or a new duration reaches the subscribed calendar at its next refresh.
 A session removed (deleted, or cancelled by a coach) is simply no longer in the feed: a subscription drops it.
+The events the person comes to (docs/evenements.md) are in it too, « Peut-être » as a tentative one: at their hour with
+their place, a camp over its days. One counted as the plan's session is written once, as the event, with the session's
+duration.
 Lines are CRLF, folded at 75 octets (never inside a UTF-8 character); TEXT values escape « \\ ; , » and newlines.
 """
 from datetime import date, datetime, time, timedelta, timezone
@@ -14,6 +17,7 @@ from app.services import coaching_plan as cp
 from app.services.viz import dplus, hm
 
 PAST_DAYS = 30
+EVENT_MINUTES = 60  # choix pratique: an event at an hour, without a distance nor a session of the plan
 PRODID = "-//PaceForge//Coaching//FR"
 NAME = "PaceForge · Coaching"
 REFRESH = "PT6H"
@@ -80,15 +84,58 @@ def when(row, zone) -> list[str]:
             f"DTEND;VALUE=DATE:{(row.day + timedelta(days=1)).strftime('%Y%m%d')}", "TRANSP:TRANSPARENT"]
 
 
-def render(rows: list, today: date, *, host: str, guidance=lambda row: "", zone=None) -> str:
+def event_lines(item: dict, row, *, host: str, base: str, zone) -> list[str]:
+    """One event (coaching_events.for_feed's), with the plan's session that counts it (`row`, None without one).
+    Its hour is the place's; it is written on the athlete's clock, as their sessions are."""
+    from app.services import events as ev
+
+    event, maybe = item["event"], item["maybe"]
+    changed = max(m if m.tzinfo else m.replace(tzinfo=timezone.utc)
+                  for m in (item["changed"], row.updated_at if row is not None else None) if m is not None)
+    days = event.last_day > event.starts_on
+    if event.start_min is not None and zone is not None and not days:
+        minutes = int(row.minutes if row is not None else item["minutes"] or EVENT_MINUTES)
+        start = datetime.combine(event.starts_on, time(event.start_min // 60, event.start_min % 60), zone
+                                 ).astimezone(timezone.utc)
+        times = [f"DTSTART:{start.strftime('%Y%m%dT%H%M%SZ')}",
+                 f"DTEND:{(start + timedelta(minutes=minutes)).strftime('%Y%m%dT%H%M%SZ')}"]
+    else:
+        times = [f"DTSTART;VALUE=DATE:{event.starts_on.strftime('%Y%m%d')}",
+                 f"DTEND;VALUE=DATE:{(event.last_day + timedelta(days=1)).strftime('%Y%m%d')}"]
+    free = maybe or len(times[0]) == len("DTSTART;VALUE=DATE:20260101")
+    url = f"{base.rstrip('/')}/coaching/evenements/{event.id}"
+    said = [ev.KINDS.get(event.kind, "")]
+    if days and event.start_min is not None:
+        said.append(f"Rendez-vous à {ev.clock_time(event.start_min)} le premier jour.")
+    said += [f"{f['label']} : {f['value']}" for f in ev.facts(event) if f["label"] != "Places"]
+    said += [cp.describe(row.kind, row.structure) if row is not None else "", event.details, url]
+    return ["BEGIN:VEVENT", f"UID:evenement-{event.id}@{host}", f"DTSTAMP:{stamp(changed)}",
+            f"LAST-MODIFIED:{stamp(changed)}", f"SEQUENCE:{int(changed.timestamp())}", *times,
+            *(["TRANSP:TRANSPARENT"] if free else []), f"STATUS:{'TENTATIVE' if maybe else 'CONFIRMED'}",
+            f"SUMMARY:{escape(('Peut-être : ' if maybe else '') + event.title)}",
+            *([f"LOCATION:{escape(event.place)}"] if event.place else []),
+            f"DESCRIPTION:{escape(chr(10).join(s for s in said if s))}", f"URL:{url}", "END:VEVENT"]
+
+
+def render(rows: list, today: date, *, host: str, guidance=lambda row: "", zone=None, events: list | None = None,
+           base: str = "https://paceforge.fr") -> str:
     """The feed's text. `rows`: the plan's sessions; `guidance(row)`: its line of advice; `zone`: the athlete's
-    clock (None: every session is an all-day event)."""
+    clock (None: every session is an all-day event); `events`: coaching_events.for_feed's, `base`: the site their
+    links open."""
+    events = events or []
+    shown = {item["event"].id: item for item in events}
+    counted = {}  # {event id: the plan's session that counts it}: written once, as the event
+    for row in rows:
+        key = (row.structure or {}).get("event") if cp.is_event(row.structure) else None
+        if key in shown and row.status != "cancelled" and row.day == shown[key]["event"].starts_on:
+            counted[key] = row
+    merged = {id(row) for row in counted.values()}
     since = today - timedelta(days=PAST_DAYS)
     lines = ["BEGIN:VCALENDAR", "VERSION:2.0", f"PRODID:{PRODID}", "CALSCALE:GREGORIAN", "METHOD:PUBLISH",
              f"X-WR-CALNAME:{escape(NAME)}", f"NAME:{escape(NAME)}",
              f"REFRESH-INTERVAL;VALUE=DURATION:{REFRESH}", f"X-PUBLISHED-TTL:{REFRESH}"]
     for row in sorted(rows, key=lambda r: (r.day, r.id or 0)):
-        if row.status == "cancelled" or row.day < since:
+        if row.status == "cancelled" or row.day < since or id(row) in merged:
             continue
         changed = stamp(row.updated_at)
         lines += [
@@ -104,5 +151,7 @@ def render(rows: list, today: date, *, host: str, guidance=lambda row: "", zone=
         if text:
             lines.append(f"DESCRIPTION:{escape(text)}")
         lines.append("END:VEVENT")
+    for item in events:
+        lines += event_lines(item, counted.get(item["event"].id), host=host, base=base, zone=zone)
     lines.append("END:VCALENDAR")
     return "\r\n".join(fold(line) for line in lines) + "\r\n"

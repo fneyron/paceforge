@@ -22,7 +22,7 @@ export function darkStyles<T extends Record<string, object>>(styles: T): T {
 }
 export function useDeviceUI() { return useContext(DeviceTheme) ? nightUI : ui; }
 export const ui = StyleSheet.create({
-  content: { padding: 20, paddingBottom: 36 }, title: { fontSize: 34, letterSpacing: -1.2, fontWeight: '700', color: '#0b1a1f', marginBottom: 6 },
+  content: { padding: 20, paddingBottom: 36 }, title: { fontSize: 22, letterSpacing: -0.55, fontWeight: '700', color: '#0b1a1f', marginBottom: 6 },
   body: { fontSize: 15, lineHeight: 23, color: '#3a3a40', marginVertical: 6 }, small: { color: '#63636a', fontSize: 13, lineHeight: 19, marginVertical: 6 },
   card: { padding: 18, backgroundColor: '#fff', borderRadius: 22, marginTop: 18, borderWidth: 1, borderColor: '#e4ebed' },
   cardTitle: { fontSize: 17, fontWeight: '700', color: '#0b1a1f', marginBottom: 5 },

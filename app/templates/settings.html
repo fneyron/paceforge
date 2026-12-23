@@ -11,6 +11,8 @@
 {% block content %}
 {% from "partials/_settings_ui.html" import ic, chev %}
 <div class="pf-settings">
+    {#- back to the page that opened Réglages (static/js/back.js shows and names it); none when opened from nowhere -#}
+    {% from "partials/_icons.html" import icon %}<a class="pf-back" href="/sante" hidden>{{ icon("chev-l", "w-4 h-4") }}Santé</a>
     <div class="pf-head">
         <h1 class="pf-h1">Réglages</h1>
     </div>
@@ -42,6 +44,7 @@
             {#- the former Garmin link, closed on 4 Dec. 2026: one line where its row was, for an athlete it served -#}
             {% if garmin_closed %}<div id="garmin" class="pf-srow scroll-mt-20">{{ ic('watch') }}<span class="pf-srow-label">Garmin <small>{{ garmin_closed }}</small></span></div>{% endif %}
             {% for oc in official or [] %}{% include "partials/official_connection.html" %}{% endfor %}
+            {% if request.app.state.mcp_on() %}{% include "partials/mcp_settings.html" %}{% endif %}
             {#- Apple Santé: the phones linked to the account (/mobile/devices lists and unpairs them) -#}
             {#- Apple Santé: unfolds in place like every other connection (owner, 21 Dec. 2026: « des fois ça déroule,
                 des fois ça ouvre une autre page »); /mobile/devices, where phones are revoked, is a link inside -#}
@@ -69,7 +72,7 @@
                     <span class="pf-srow-field"><input type="number" id="weight_kg" name="weight_kg" inputmode="decimal" value="{{ user.weight_kg or '' }}" step="0.1" min="30" max="200" class="pf-input pf-set-num tabular-nums"><span class="pf-srow-unit">kg</span></span>
                 </div>
                 {% if weight_bad %}<p role="alert" class="pf-srow-err">Poids non enregistré : entre 30 et 200 kg.</p>{% endif %}
-                {#- sex and birth year (owner, 2026-12-21): the women's load constants (Banister 1991) and, without a typed or an
+                {#- sex and birth date (owner, 2026-12-21 and 22): the women's load constants (Banister 1991) and, without a typed or an
                     observed maximum, the one predicted from the age (Tanaka 2001); both optional -#}
                 <div id="sex" class="pf-srow pf-srow-fieldrow">{{ ic('user') }}<label for="sex_field" class="pf-srow-label">Sexe</label>
                     <span class="pf-srow-field">
@@ -81,11 +84,10 @@
                     </span>
                 </div>
                 {% if sex_bad %}<p role="alert" class="pf-srow-err">Choisis Femme, Homme ou Non précisé.</p>{% endif %}
-                <div id="birth-year" class="pf-srow pf-srow-fieldrow">{{ ic('calendar') }}<label for="birth_year" class="pf-srow-label">Année de naissance</label>
-                    <span class="pf-srow-field"><input type="number" id="birth_year" name="birth_year" inputmode="numeric" value="{{ user.birth_year or '' }}" step="1" min="{{ birth_year_min }}" max="{{ birth_year_max }}" class="pf-input pf-set-num tabular-nums"></span>
+                <div id="birth-date" class="pf-srow pf-srow-fieldrow">{{ ic('calendar') }}<label for="birth_date" class="pf-srow-label">Date de naissance</label>
+                    <span class="pf-srow-field"><input type="date" id="birth_date" name="birth_date" value="{{ user.birth_date.isoformat() if user.birth_date else '' }}" min="{{ birth_date_min.isoformat() }}" max="{{ birth_date_max.isoformat() }}" autocomplete="bday" class="pf-input pf-set-date tabular-nums"></span>
                 </div>
-                {% if birth_year_bad %}<p role="alert" class="pf-srow-err">Année de naissance non enregistrée : entre {{ birth_year_min }} et {{ birth_year_max }}.</p>{% endif %}
-                <p class="pf-srow-note">Facultatifs. Le sexe ajuste le calcul de ta charge ; l’année de naissance estime ta FC maximale tant que tes sorties ne la donnent pas.</p>
+                {% if birth_date_bad %}<p role="alert" class="pf-srow-err">Date de naissance non enregistrée : il faut avoir entre 15 et 100 ans.</p>{% endif %}
                 <div id="max-heart-rate" class="pf-srow pf-srow-fieldrow">{{ ic('heart') }}<label for="max_heart_rate" class="pf-srow-label">FC maximale</label>
                     <span class="pf-srow-field"><input type="number" id="max_heart_rate" name="max_heart_rate" inputmode="numeric" value="{{ user.max_heart_rate or '' }}" placeholder="auto" step="1" min="100" max="230" class="pf-input pf-set-num tabular-nums"><span class="pf-srow-unit">bpm</span></span>
                 </div>
@@ -116,7 +118,7 @@
                 {#- the app has no header: its dark mode here (the browser's is the header's moon) -#}
                 <button type="button" data-theme-toggle class="pf-srow pf-srow-btn pf-native-only" role="switch" aria-checked="false" onclick="toggleDarkMode()">{{ ic('moon') }}<span class="pf-srow-label">Mode sombre</span><span class="pf-switch" aria-hidden="true"></span></button>
             </div>
-            {% set profile_said = (saved is defined and saved) or weight_bad or sex_bad or birth_year_bad or max_hr_bad or health_source_bad or ftp_bad %}
+            {% set profile_said = (saved is defined and saved) or weight_bad or sex_bad or birth_date_bad or max_hr_bad or health_source_bad or ftp_bad %}
             <div class="pf-set-save"{% if profile_said %} data-keep{% endif %}>
                 <button type="submit" class="pf-btn pf-btn-primary pf-btn-sm" data-profile-save>Enregistrer</button>
                 {% if saved is defined and saved %}<p class="pf-note !text-ok" role="status">Réglages enregistrés.</p>{% endif %}
@@ -235,6 +237,5 @@
     }
 })();
 </script>
-{% if tools %}<script defer src="/static/js/coaching-agenda.js?v={{ request.app.state.asset_v('js/coaching-agenda.js') }}"></script>
-<script defer src="/static/js/coaching-fixed.js?v={{ request.app.state.asset_v('js/coaching-fixed.js') }}"></script>{% endif %}
+{% if tools %}<script defer src="/static/js/coaching-agenda.js?v={{ request.app.state.asset_v('js/coaching-agenda.js') }}"></script>{% endif %}
 {% endblock content %}

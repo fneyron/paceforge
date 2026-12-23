@@ -237,9 +237,10 @@ async def test_a_trail_race_gives_its_long_runs_a_climb_said_on_the_card_in_the_
                             moving_time=first.minutes * 60, elapsed_time=first.minutes * 60, average_speed=2.4,
                             total_elevation_gain=target - 130, raw_data={"utc_offset": 0}))
     await db_session.flush()
-    page = (await client.get(f"/coaching?d={first.day}")).text
-    detail = page.split('id="jour"')[1]
-    assert f"<dd>+{target - 130}{chr(0x202f)}m (visé {said})</dd>" in detail, "the run's climb against the target"
+    await client.get(f"/coaching?d={first.day}")
+    await db_session.refresh(first)
+    page = (await client.get(f"/activity/{first.activity_id}")).text
+    assert f"{said} visés" in page and f">{target - 130} <" in page, "the run's climb and the target, on one page"
     # a road race: no climb anywhere
     road = await _race(db_session, athlete, clock.day + timedelta(days=80), target=4 * 3600, name="Marathon",
                        sport="road")

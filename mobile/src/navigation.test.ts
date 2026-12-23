@@ -1,11 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
-import { agendaReturnUrl, agendaScheme, agendaSheetUrl, appShellScript, calendarFeedUrl, calendarOrigin, destinations, isBridgeUrl, messagePageUrl, prepareNavigationScript, refreshable, reloadable, sameScreen, screenUrl, tabForUrl, tabNavigationScript, tabs } from './navigation';
+import { agendaReturnUrl, agendaScheme, agendaSheetUrl, appShellScript, backScript, calendarFeedUrl, calendarOrigin, destinations, isBridgeUrl, messagePageUrl, prepareNavigationScript, refreshable, reloadable, sameScreen, screenUrl, tabAgainScript, tabForUrl, tabNavigationScript, tabs } from './navigation';
 
 test('internal detail pages keep the right native tab; external URLs cannot change it', () => {
   assert.equal(tabForUrl('https://paceforge.fr/accueil'), 'health');
-  assert.equal(tabForUrl('https://paceforge.fr/activity/42'), 'activities');
+  assert.equal(tabForUrl('https://paceforge.fr/activity/42'), 'coaching');
   assert.equal(tabForUrl('https://paceforge.fr/simulator/route/42'), 'courses');
   assert.equal(tabForUrl('https://paceforge.fr/sante?s=7j'), 'health');
   assert.equal(tabForUrl('https://paceforge.fr/sante/lactate'), 'coaching');
@@ -16,17 +16,16 @@ test('internal detail pages keep the right native tab; external URLs cannot chan
   assert.equal(tabForUrl('https://paceforge.fr/auth/login'), null);
 });
 
-test('four native tabs in the site\'s order, Santé first, each with its destination; Coaching keeps its own pages', () => {
+test('three native tabs in the site\'s order, Santé first, each with its destination; Coaching keeps its own pages', () => {
   assert.deepEqual(tabs.map(([key, label]) => [key, label, destinations[key]]), [
-    ['health', 'Santé', '/sante'], ['coaching', 'Coaching', '/coaching'], ['courses', 'Courses', '/simulator'],
-    ['activities', 'Activités', '/activities']]);
-  for (const path of ['/coaching', '/coaching?d=2026-11-21&v=mois', '/coaching?refaire=1', '/coaching/athletes', '/coaching/athletes/12']) {
+    ['health', 'Santé', '/sante'], ['coaching', 'Coaching', '/coaching'], ['courses', 'Courses', '/simulator']]);
+  for (const path of ['/coaching', '/coaching?d=2026-11-21&v=mois', '/coaching?refaire=1', '/coaching/athletes', '/coaching/athletes/12', '/activities?sport=trail']) {
     assert.equal(tabForUrl('https://paceforge.fr' + path), 'coaching', path);
   }
   assert.equal(tabForUrl('https://paceforge.fr/coachings'), null);
   assert.equal(tabForUrl('https://paceforge.fr.evil.test/coaching'), null);
-  // an activity opened from a session belongs to Activités; the saved Coaching screen is where its tab returns
-  assert.equal(tabForUrl('https://paceforge.fr/activity/42'), 'activities');
+  // an activity belongs to Coaching, where the activities are; the saved Coaching screen is where its tab returns
+  assert.equal(tabForUrl('https://paceforge.fr/activity/42'), 'coaching');
   assert.equal(screenUrl('https://paceforge.fr/coaching/athletes/12'), 'https://paceforge.fr/coaching/athletes/12');
 });
 
@@ -173,4 +172,21 @@ test('« Mon agenda »: only the site\'s agenda sheet with a ticket opens the sy
   assert.equal(agendaReturnUrl('google', 'paceforge://devices?connexion=google&resultat=ok'), `${base}annule#agenda`);
   assert.equal(agendaReturnUrl('microsoft', `${agendaScheme}?connexion=microsoft&resultat=panne`),
     '/settings?outil=agenda&connexion=microsoft&resultat=panne#agenda');
+});
+
+test('the active tab again and the back key are the page\'s to answer, with a way out for an older page', () => {
+  const calls: unknown[] = [];
+  const page = { location: { pathname: '/coaching/evenements', href: '' }, window: {} as Record<string, unknown> };
+  page.window.ReactNativeWebView = { postMessage: (m: string) => calls.push(JSON.parse(m)) };
+  vm.runInNewContext(tabAgainScript('/coaching'), page);
+  assert.equal(page.location.href, '/coaching');
+  vm.runInNewContext(backScript, page);
+  assert.equal(JSON.stringify(calls), '[{"type":"page-back","none":true}]');
+  page.window.paceforgeTabAgain = (path: string) => calls.push(path);
+  page.window.paceforgeBack = () => true;
+  page.location.href = '';
+  vm.runInNewContext(tabAgainScript('/coaching'), page);
+  vm.runInNewContext(backScript, page);
+  assert.equal(page.location.href, '');
+  assert.equal(JSON.stringify(calls.slice(1)), '["/coaching"]');
 });

@@ -39,7 +39,7 @@ def test_the_volume_sentence_says_how_it_evolves_and_why_it_stops():
     race = MONDAY + timedelta(weeks=25, days=5)
     goal = cp.Goal(race, 769, True, 1, "MaaXi", "objectif", 250.0, 80.0)
 
-    def state_of(days, fixed=None):
+    def state_of(days, fixed=()):
         inp = cp.Inputs(days, 6, 300, MONDAY, goal, {}, intent=cp.COURSE, level=cp.REGULIER, fixed=fixed)
         weeks = cp.build(inp, MONDAY)
         rows = [CoachingSession(day=s.day, kind=s.kind, minutes=s.minutes, structure=s.structure, status=co.PLANNED)
@@ -50,7 +50,7 @@ def test_the_volume_sentence_says_how_it_evolves_and_why_it_stops():
     five = screen.volume_line(state_of((1, 2, 3, 5, 6)))
     assert five == "De 5h00 à 11h25 par semaine ; une semaine plus légère sur quatre. Plafonné à 11h25\u00a0: le " \
                    "plafond pour une course de 12h49."
-    three = screen.volume_line(state_of((0, 2, 6), cp.Fixed(2, 95)))
+    three = screen.volume_line(state_of((0, 2, 6), (cp.Fixed(2, 95),)))
     assert three.endswith("Plafonné à 8h35\u00a0: trois jours de course, sortie longue de 3h30 au plus.")
 
 
@@ -134,8 +134,9 @@ async def test_the_page_is_the_plan_at_a_glance_and_a_calendar(client, people, d
     settings = (await client.get("/settings")).text  # Réglages › « Comment ton plan est écrit »
     how = settings[settings.index('id="methode"'):]
     how = how[:how.index("</details>")]
-    assert re.search(r"<li>Ton plan\u00a0: Progression du \d+\u00a0[a-zéû]+\.? au \d+\u00a0[a-zéû]+\.?", how)
-    assert re.search(r"<li>De \dh\d\d à \dh\d\d par semaine", how)
+    assert re.search(r'<li class="is-base" aria-current="step"><i aria-hidden="true"></i><b>Progression '
+                     r'<small>en ce moment</small></b><span>\d+[^<]*[a-zéû]+\.?</span></li>', how), "the phase of today"
+    assert re.search(r"<p class=\"pf-srow-msg\">De \dh\d\d à \dh\d\d par semaine", how)
     # « Semaine | Mois » and ‹ › on one row, the week's title under it, short; the week's line in words
     top = page[page.index('class="pf-cal-bar-top"'):page.index('data-view="semaine"')]
     assert 'id="coach-vue-semaine"' in top and 'id="coach-next-w"' in top and 'id="coach-next-m"' in top
@@ -175,18 +176,23 @@ async def test_a_done_session_says_planned_and_done_with_its_laps_and_five_label
     assert "is-ran" in bar and "; --d: " in bar
     assert "40 minutes faites, 3 heures 55 prévues" in page.split(f'id="coach-bar-{MONDAY}"')[1].split("</a>")[0]
     detail = _detail(page)
-    assert detail.index(">Prévu</h4>") < detail.index(">Fait</h4>") < detail.index(">Ressenti</h4>")
-    assert "Raccourcie · 40 min sur 55 min prévues (73\u00a0%)" in detail and "15 min de moins que prévu." in detail
-    assert "<dt>Distance</dt>" in detail and "<dt>Allure moyenne</dt>" in detail and 'data-viz-key="intervalles"' in detail
-    assert f'href="/activity/{tue.activity_id}"' in detail
+    assert "Raccourcie · 40 min sur 55 min prévues (73\u00a0%)" in detail
+    # the card opens the run's page, the one page of a session done (owner, 23 Dec 2026): planned, done, ressenti, laps
+    assert f'id="ressenti" href="/activity/{tue.activity_id}#ressenti"' in detail and "data-feel" not in detail
+    assert f'data-href="/activity/{tue.activity_id}"' in cell
+    page = (await client.get(f"/activity/{tue.activity_id}")).text
+    detail = page.split('id="seance"')[1].split("</section>")[0]
+    assert re.search(r"<b>Prévu</b> 55.min", detail), detail[:900]
+    assert "15 min de moins que prévu." in detail
+    assert page.index('id="seance"') < page.index("Distance</p>") < page.index('data-viz-key="intervalles"')
     # the ressenti: five buttons, each with its word; #ressenti on it (no sentence saying what it is for: removed on
     # 8 Dec 2026, owner: texte inutile)
     assert "Ton ressenti ajuste les semaines suivantes." not in detail and 'id="ressenti"' in detail
-    words = re.findall(rf'id="coach-r-{tue.id}-\d" data-feel aria-pressed="false" style="--n: \d"><i aria-hidden="true">'
+    words = re.findall(r'id="seance-r-\d" data-feel aria-pressed="false"><i aria-hidden="true">'
                        r'\d</i><span>([^<]+)</span>', detail)
     assert words == ["Très facile", "Facile", "Bien", "Dur", "Très dur"]
     # the actions that apply, as words
-    assert ">Ce n’est pas cette séance</button>" in detail and ">Ajouter une note</summary>" in detail
+    assert "Ce n’est pas cette séance" not in page and ">Ajouter une note</summary>" in detail
 
 
 async def test_the_address_a_notification_opens(client, people, db_session, clock):
@@ -200,7 +206,8 @@ async def test_the_address_a_notification_opens(client, people, db_session, cloc
     page = (await client.get(f"/coaching?jour={TUE}")).text
     detail = _detail(page)
     assert "Mardi 17 novembre" in detail and detail.count('id="ressenti"') == 1
-    assert 'class="pf-cal-block pf-cal-rate" id="ressenti"' in detail
+    assert re.search(r'<a class="pf-cal-sopen is-link" id="ressenti" href="/activity/\d+#ressenti">', detail), \
+        "a notification of before: the script follows it to the run's page"
     assert '<h2 class="pf-cal-title" id="coach-month-h">Novembre 2026</h2>' in page
     assert page == (await client.get(f"/coaching?d={TUE}")).text, "the address of before"
     rest = _detail((await client.get(f"/coaching?jour={MONDAY}")).text)
@@ -229,8 +236,8 @@ async def test_a_day_off_moves_its_session_and_back(client, people, db_session, 
     assert "is-off" in cell and '<span class="pf-cal-off">Indispo</span>' in cell and "→" in cell
     assert "indisponible" in cell
     detail = _detail(r.text)
-    assert '<p class="pf-cal-offline"><b>Indispo</b></p>' in detail and "tu as dit ne pas pouvoir courir" not in detail
-    assert ">Finalement, je suis disponible</button>" in detail
+    assert '<p class="pf-cal-offline is-off"><b>Indispo</b></p>' in detail and "tu as dit ne pas pouvoir courir" not in detail
+    assert "Finalement, je suis disponible</span></span></button>" in detail
     assert "séance déplacée à" not in r.text, "the week says nothing of an automatic change (owner, 9 Dec 2026): the cell's arrow and the day say it"
     # idempotent
     state = await co.sync(db_session, plan, athlete)

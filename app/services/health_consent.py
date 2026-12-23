@@ -161,11 +161,12 @@ switch cleared). Activities, plans, the profile and the keys themselves (their r
     from app.models.lactate import LactateTest
     from app.models.mobile import MobileDaily, MobileDevice
     from app.models.muscles import MuscleTest
-    from app.services import api_tokens
+    from app.services import api_tokens, mcp_grants
 
     for model in (HealthMetric, HealthSample, MobileDaily, LactateTest, MuscleTest, MobileDevice):
         await db.execute(delete(model).where(model.user_id == user_id))
     await api_tokens.drop_health_scope(db, user_id)
+    await mcp_grants.drop_health(db, user_id)  # nor the assistants linked (docs/mcp.md)
     # Coaching's « Adapter mes séances à ma forme »: the option and what it kept (the low mornings' dates) go too
     from app.services import coaching
 

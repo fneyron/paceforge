@@ -34,6 +34,13 @@ after the race day — recovery is Santé's.
   (Thomas 2016); 5–7 ml/kg of fluid at least 4 h before, 3–5 ml/kg more
   about 2 h before when the urine is dark, with something salty (Sawka 2007,
   ACSM). The weight is the athlete's by the one rule (athlete_weight).
+- Pendant la course (J-42 → J0, races of 45 min and more): carbohydrate per
+  hour by the expected duration, Jeukendrup 2014 (Fig. 1): 45–75 min small
+  amounts or a mouth rinse, 1–2 h up to 30 g/h, 2–2.5 h up to 60 g/h (one
+  sugar is absorbed at ≈ 60 g/h), 2.5 h and more up to 90 g/h of glucose +
+  fructose; and, from 2 h, train the gut on the long runs (Jeukendrup 2014;
+  Cox 2010: 28 days of high carbohydrate raised its oxidation). The duration
+  is the objective, else expected_s's estimate (never shown).
 - Course chaude (J-14 → J-1): one line when the saved forecast is hot (heat
   factor ≥ 1.06 ≈ 25 °C, H): acclimatise over 1–2 weeks of repeated heat
   sessions (Racinais 2015), most of it in the first week (Périard 2015).
@@ -79,6 +86,9 @@ HOT_DAYS = 14  # the hot-race line J-14 → J-1
 HOT_FACTOR = 1.06  # (H) weather.compute_heat_factor at ≈ 25 °C
 LONG_S, CARBS_S = 3 * 3600, 90 * 60
 ULTRA_CARBS_S = 4 * 3600  # beyond: ≈ 10 g/kg/day (Tiller 2019)
+# Jeukendrup 2014, Fig. 1: (from s, up to g/h); under FUEL[0][0] nothing is said
+FUEL = ((45 * 60, None), (60 * 60, 30), (120 * 60, 60), (150 * 60, 90))
+GUT_S = 2 * 3600  # (H) from 2 h of race, the gut-training line
 LONG_OUTING_MIN, LONG_OUTING_DPLUS = 180, 1500  # ◆ a long outing (H)
 NBH = "‑"  # non-breaking hyphen: « J‑12 » never wraps
 
@@ -294,7 +304,7 @@ def taper(sessions: list[st.Session], route, rd: date, today: date, now: datetim
             spoken += f", cible {hm_long(round(t[0] / 5) * 5)} à {hm_long(round(t[1] / 5) * 5)}"
             spoken += f", dont {taper_word}" if share[m][1] < 7 else ""
         a.append(spoken + ("" if not big else f", une sortie de {hm_long(big.minutes)}"))
-        h.append({"href": activities_href(m, this_monday), "label": "Voir dans Activités"} if ss else None)
+        h.append({"href": activities_href(m, this_monday), "label": "Voir ces activités"} if ss else None)
     sel = next((i for i, m in enumerate(mondays) if m == this_monday), n - 1 if this_monday > mondays[-1] else 0)
     ev = viz.events(mondays, xs, longs=longs)
     ultra = (route.total_distance_km or 0) > 40  # no taper study beyond 40 km (Bosquet 2007; Wang 2023)
@@ -473,6 +483,32 @@ def food_plan(route, exp_s: int | None, weight_kg: float | None) -> dict | None:
     return {k: fr(v) if isinstance(v, str) else v for k, v in out.items()}
 
 
+# ── Pendant la course : glucides par heure ─────────────────────────────────
+
+def fuel_plan(exp_s: int | None) -> dict | None:
+    """The carbohydrate to take per hour during the race, by its expected duration (Jeukendrup 2014, Fig. 1), and
+    from GUT_S the line on training the gut; None under 45 min or without a duration."""
+    if exp_s is None or exp_s < FUEL[0][0]:
+        return None
+    grams = [g for start, g in FUEL if exp_s >= start][-1]
+    if grams is None:
+        line = "Course courte : une gorgée de boisson sucrée ou un bonbon suffit, rien de plus n'est utile."
+    elif grams == 30:
+        line = "Pendant la course : jusqu'à 30 g de glucides par heure, par exemple un gel ou une boisson sucrée."
+    elif grams == 60:
+        line = ("Pendant la course : jusqu'à 60 g de glucides par heure, soit environ deux gels, en commençant dès "
+                "la première demi-heure.")
+    else:
+        line = ("Pendant la course : 60 à 90 g de glucides par heure, en commençant dès la première demi-heure. Au-delà "
+                "de 60 g, choisis des produits qui mélangent glucose (ou maltodextrine) et fructose : seuls, les "
+                "intestins n'absorbent pas plus de 60 g d'un même sucre par heure.")
+    out = {"line": fr(line), "gut": None}
+    if exp_s >= GUT_S:
+        out["gut"] = fr("Ton ventre s'entraîne : sur tes sorties longues, mange et bois comme prévu pour la course, "
+                        "avec les mêmes produits.")
+    return out
+
+
 def hot(route) -> bool:
     """The saved forecast (or climate estimate) says hot: heat factor ≥ 1.06 (H)."""
     w = getattr(route, "weather_json", None) or {}
@@ -507,7 +543,7 @@ def without_taper(prep: dict | None, coaching: dict | None) -> dict | None:
     if not prep or not (coaching and coaching.get("planned")):
         return prep
     out = dict(prep, taper=None, title="Jour J" if prep.get("k") == 0 else f"Avant la course · {j_label(prep['k'])}")
-    if not any(out.get(key) for key in ("nights", "food", "hot", "bank", "eve")):
+    if not any(out.get(key) for key in ("nights", "food", "fuel", "hot", "bank", "eve")):
         return None
     return out
 
@@ -533,6 +569,7 @@ async def _prep(db: AsyncSession, user, route, now: datetime | None) -> dict | N
         return None
     sessions = await st.load_sessions(db, user.id, today)
     out = {"route_id": route.id, "k": k, "taper": None, "nights": None, "food": None, "hot": None,
+           "fuel": fuel_plan(expected_s(route)),
            "bank": -BANK_DAYS <= k < 0, "eve": EVE_LINE if -BANK_DAYS <= k <= 0 else None,
            "title": "Jour J" if k == 0 else f"Affûtage · {j_label(k)}"}
     races = all_races(await load_races(db, user.id, today), sessions)

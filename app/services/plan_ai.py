@@ -107,11 +107,9 @@ def switch_text() -> str:
     return text.replace(SESSIONS, SESSIONS_GARMIN) if settings.PLAN_AI_GARMIN_DATA else text
 SWITCH_ON = "Activé le {day}."
 SWITCH_OFF = "Désactivé : ton plan est ajusté par ses règles seules."
-# « Comment ça marche » (coaching_view.METHOD), one more line for an athlete who turned it on (to wire with the page)
-METHOD_LINE = ("Ajustement par une IA, si tu l’actives dans Réglages : après une sortie, une séance manquée, un "
-               "ressenti, un matin de récupération basse ou un changement de tes jours, une IA compare le prévu et le "
-               "fait et ajuste tes séances des 14 prochains jours, dans les règles du plan. Chaque ajustement dit "
-               "pourquoi et s’annule d’un geste. La personne qui suit ton plan ne voit jamais pourquoi.")
+# « Comment ton plan est écrit » (services/coaching_method), one more line while the feature exists for the athlete
+METHOD_LINE = ("Ajustement par une IA, si tu l’actives : elle compare le prévu et le fait, et ajuste tes séances des 14 "
+               "prochains jours dans les règles du plan. Chaque ajustement dit pourquoi et s’annule d’un geste.")
 UNDO = "Annuler cet ajustement"
 WHEN = "Ajustée automatiquement le {day}"
 LABELS = {"day": "Jour", "minutes": "Durée", "kind": "Type", "reps": "Répétitions", "pace": "Allure",
@@ -330,7 +328,9 @@ def _why(row: CoachingSession, today: date, garmin: Garmin | None = None) -> str
     if row.kind == cp.RACE:
         return "course"
     if cp.is_fixed(row.structure):
-        return "seance_fixe"
+        return "seance_chaque_semaine"
+    if cp.is_event(row.structure):
+        return "evenement"
     if row.status != co.PLANNED:
         return told(row, g)
     if row.day < today:
@@ -456,7 +456,7 @@ def _fixed_by_excluded(state: co.State, fixed, garmin: Garmin) -> bool:
 
 def blank(row: CoachingSession, garmin: Garmin) -> bool:
     """A session whose content may be the Garmin run's own (a run outside the plan made a session, or read « une
-    séance dure » and written over the planned one: its type and minutes are the run's): said without them."""
+    séance intense » and written over the planned one: its type and minutes are the run's): said without them."""
     return row.origin != "auto" and from_garmin(row, garmin)
 
 
@@ -680,16 +680,15 @@ async def dossier(db: AsyncSession, state: co.State, user: User) -> tuple[rules.
                 "km": goal.km, "trail": goal.trail,
                 "dplus_m": int(round(goal.climb_rate * (goal.race_minutes or 0) / 60)) if goal.climb_rate else None,
                 "expected_minutes": int(round(goal.race_minutes or 0)) or None, "time_is": goal.time_kind or None}
-    fixed = co.fixed_of(plan)
-    if fixed is not None and _fixed_by_excluded(state, fixed, g):
-        fixed = None  # set by the habit after a Garmin run left out (coaching_runs._hard): what it is is that run's
+    # one set by the habit after a Garmin run left out (coaching_runs._hard): what it is is that run's
+    fixed = [f for f in co.fixed_of(plan) if not _fixed_by_excluded(state, f, g)]
     out = {
         "dossier_id": uuid.uuid4().hex,
         "today": today.isoformat(), "weekday_today": today.weekday(),
         "weekdays": "0 = lundi … 6 = dimanche",
         "athlete": {"level": inp.level, "intent": inp.intent, "aim": cp.aim(goal), "beginner": beginner,
                     "running_weekdays": list(frame.days), "long_run_weekday": plan.long_day,
-                    "fixed_session": {"weekday": fixed.day, "minutes": fixed.minutes} if fixed else None,
+                    "weekly_sessions": [{"weekday": f.day, "minutes": f.minutes} for f in fixed],
                     "unavailable_days": sorted(d.isoformat() for d in unavailable)},
         "race": race,
         "plan": {"phase_this_week": weeks[m0].phase if m0 in weeks else None,

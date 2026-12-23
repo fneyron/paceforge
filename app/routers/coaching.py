@@ -30,12 +30,14 @@ from app.services import coaching as co
 from app.services import coaching_accounts as accounts
 from app.services import coaching_agenda as ag
 from app.services import coaching_ics as ics
+from app.services import coaching_method
 from app.services import coaching_plan as cp
 from app.services import coaching_runs as cr
 from app.services import coaching_screen as cs_
 from app.services import coaching_slots as cs
 from app.services import coaching_start as cst
 from app.services import coaching_view as cv
+from app.services import coros_watch
 from app.services import health_consent
 from app.services import race_prep as rp
 from app.services import watch_targets
@@ -174,7 +176,10 @@ async def _ftp(db: AsyncSession, athlete: User) -> float | None:
 async def _targets(db: AsyncSession, scope: Scope, state: co.State) -> dict:
     """What the tickets' « Cible » reads, once per page: the critical speed, and the maximum heart rate for the
     athlete's own page — and a follower's only when the athlete shows them their heart rate (docs/coaching.md)."""
-    return {"critical": await _critical(db, scope.athlete, state.clock), "ftp": await _ftp(db, scope.athlete),
+    # the FTP reads the power of up to 20 rides: only for a plan that holds a ride (its watts are said nowhere else)
+    rides = any(co.row_sport(r, state.plan) == cp.BIKE for r in state.rows)
+    return {"critical": await _critical(db, scope.athlete, state.clock),
+            "ftp": await _ftp(db, scope.athlete) if rides else None,
             "hr_reference": await _hr_reference(db, scope.athlete, state.clock) if scope.sees_health else None}
 
 
@@ -256,10 +261,12 @@ async def _view(db: AsyncSession, scope: Scope, state: co.State, *, d: date | No
     adjustments = await plan_ai.adjustments(db, scope.athlete, day=day, coach=scope.coach,
                                             shared=scope.health) if ai else []
     ids = cs_.run_ids(state, d, w, m)
+    # what each coming session says of the athlete's COROS watch: their own page only
+    watch = None if scope.coach else await coros_watch.shown(db, scope.athlete, state.rows, state.clock)
     page = cs_.page(state, d=d, w=w, m=m, vue=vue, move=move, coach=scope.coach, health=scope.health,
                     **await _targets(db, scope, state),
                     names=await _names(db, scope), laps=await _outing_laps(db, state, ids),
-                    base=scope.base, ai=ai, adjustments=adjustments, readonly=scope.readonly)
+                    base=scope.base, ai=ai, adjustments=adjustments, readonly=scope.readonly, watch=watch)
     page["garmin"] = await _garmin(db, scope, state, ids, d, w, m)
     # the events the athlete comes to (Coaching › Événements): on their days, around the day shown (a month on
     # either side covers the month drawn and its week rows)
@@ -267,8 +274,10 @@ async def _view(db: AsyncSession, scope: Scope, state: co.State, *, d: date | No
 
     page["events"] = await ev.for_calendar(db, scope.athlete.id, day - timedelta(days=45), day + timedelta(days=45))
     # the weekly session shown that day: its form, opened from the session itself (« Modifier »)
-    fixed = any(a["kind"] == "fixed" for s in page["detail"]["sessions"] for a in s["actions"])
-    page["fixed"] = await _fixed_tool(db, state.plan, state.clock, None) if fixed else None
+    for s in page["detail"]["sessions"]:
+        if any(a["kind"] == "fixed" for a in s["actions"]):
+            row = next(r for r in state.rows if r.id == s["id"])
+            s["fixed"] = _fixed_tool(state.plan, co.weekly_day(row), s)
     return page
 
 
@@ -324,12 +333,32 @@ async def _after(request: Request, db: AsyncSession, scope: Scope, *, d: date | 
     w, back, m = _day(str(form.get("w") or "")), _day(str(form.get("back") or "")), _month(str(form.get("m") or ""))
     vue = _vue(form.get("vue"))
     d = d if follow and not error else back or d  # a session moved: its new day opens
+    # asked from the run's own page (its ressenti, its note…: partials/activity_session.html): back to it, read again
+    activity = _int(form.get("activite"))
+    if activity is not None and not scope.coach:
+        await db.commit()
+        return RedirectResponse(f"/activity/{activity}{'?refus=1' if error else ''}#seance", status_code=303)
     state = await _state(db, scope)
     await db.commit()
     if not _htmx(request):
         query = _query(d, w, m, vue)
         return RedirectResponse(scope.base + (f"?{query}" if query else "") + "#jour", status_code=303)
     return await _main(request, db, scope, state, d=d, w=w, m=m, vue=vue, error=error, note=note)
+
+
+async def activity_session(db: AsyncSession, user: User, activity_id: int, started: datetime | None) -> dict | None:
+    """What the activity's page says of its session (coaching_screen.activity_card): None without Coaching, without a
+    plan, for a run from before the plan. The plan is read again first, as on its own page. Committed here."""
+    if not features.coaching_for(user):
+        return None
+    plan = await co.get_plan(db, user.id)
+    if plan is None or started is None or started.date() < plan.start_monday - timedelta(days=1):
+        return None
+    scope = Scope(user, user, False)
+    state = await _state(db, scope)
+    card = cs_.activity_card(state, activity_id, names=await _names(db, scope), **await _targets(db, scope, state))
+    await db.commit()
+    return card
 
 
 async def _row(db: AsyncSession, scope: Scope, session_id: int) -> tuple[CoachingPlan, CoachingSession]:
@@ -383,10 +412,14 @@ async def calendar_feed(token: str, request: Request, db: AsyncSession = Depends
     reference = owner.max_heart_rate
     critical = await _critical(db, owner, c, streams=False)
     goal = await co.goal_light(db, plan)
+    from app.services import coaching_events
+
+    events = await coaching_events.for_feed(db, owner.id, c.today - timedelta(days=ics.PAST_DAYS))
     body = ics.render(rows, c.today, host=urlsplit(settings.BASE_URL).hostname or "paceforge.fr",
                       guidance=lambda row: cv.guidance(row.kind, row.structure, reference, critical, goal,
                                                        owner.ftp_watts)
-                      if row.status in (co.PLANNED, co.MISSED) else cv.feel(row.kind, row.structure), zone=c.zone)
+                      if row.status in (co.PLANNED, co.MISSED) else cv.feel(row.kind, row.structure), zone=c.zone,
+                      events=events, base=settings.BASE_URL)
     return Response(body, media_type="text/calendar; charset=utf-8", headers={
         "Content-Disposition": 'inline; filename="paceforge-coaching.ics"',
         "Cache-Control": "private, max-age=300", "Referrer-Policy": "no-referrer", "X-Robots-Tag": "noindex"})
@@ -428,22 +461,6 @@ def _custom_race(goal: str | None, fields: dict, plan: CoachingPlan | None, toda
     return None
 
 
-FIXED_FIELDS = ("fixed_day", "fixed_minutes", "fixed_name")
-
-
-def _fixed_fields(values) -> dict:
-    """« J’ai déjà une séance chaque semaine »: whether it is ticked, and its fields as the form sends them (kept to
-    fill the form again)."""
-    return {"on": bool(values.get("fixed_on")), **{k: str(values.get(k) or "").strip()[:80] for k in FIXED_FIELDS}}
-
-
-def _fixed_answer(fields: dict | None) -> tuple | None:
-    """The fixed session's answers, (day, minutes, name) as co.clean_fixed reads them; None when it is not ticked."""
-    if not fields or not fields.get("on"):
-        return None
-    return fields.get("fixed_day"), fields.get("fixed_minutes"), fields.get("fixed_name")
-
-
 def _intent(value) -> str | None:
     """The intent as the screen sends it; None when it sends none (a screen opened before the profiles)."""
     value = str(value or "").strip()
@@ -452,14 +469,14 @@ def _intent(value) -> str | None:
 
 async def _preview(db: AsyncSession, user: User, c: co.Clock, *, goal: str | None, days, long_day, base,
                    fields: dict | None = None, plan: CoachingPlan | None = None, intent: str | None = None,
-                   fixed: dict | None = None, peak=None, sport: str = cp.RUN) -> dict:
+                   peak=None, sport: str = cp.RUN) -> dict:
     """The onboarding's week, drawn from the answers as they stand (coaching_view.first_week: the generator's own
     sessions, with the intent's rules). Reads only. Answers that cannot make a plan give {"error"}: the screen says
     what is missing where the week would be."""
     try:
         clean_days, clean_long, clean_base = co.clean_answers(days, long_day, base)
-        answer = _fixed_answer(fixed)
-        own = co.clean_fixed(answer[0], answer[1], answer[2], clean_days, clean_long) if answer is not None else None
+        own = co.fixed_of(plan) if plan is not None else ()  # the weekly sessions stay when the plan is made again
+        co.check_fixed(own, clean_days, clean_long)
         if intent in (cp.ENTRETIEN, cp.PROGRESSER):  # no race aimed at
             target = cp.Goal()
         else:
@@ -516,7 +533,6 @@ async def _onboarding(request: Request, db: AsyncSession, user: User, *, plan: C
         days, long_day = proposed.days, proposed.long_day
     own = _own_race(plan, c.today)
     aimed = bool(plan and (plan.route_id or own))
-    kept = co.fixed_of(plan) if plan is not None else None
     mine = [r for r in races if co.route_sport(r) == sport]
     chosen: dict[str, Any] = {
         "sport": sport,
@@ -529,11 +545,7 @@ async def _onboarding(request: Request, db: AsyncSession, user: User, *, plan: C
         "days": list(days), "long_day": long_day,
         # the starting volume is computed again when the plan is made again (the plan's own without a history)
         "base": computed or (plan.base_minutes if plan else None), "race": _race_fields({}),
-        "peak": plan.peak_minutes if plan else None,
-        # « Ma séance fixe »: the plan's own (« Refaire le plan »); else closed, no weekday guessed
-        "fixed": {"on": True, "fixed_day": str(kept.day), "fixed_minutes": str(kept.minutes),
-                  "fixed_name": "" if kept.name == cp.FIXED_NAME else kept.name} if kept else
-        {"on": False, "fixed_day": "", "fixed_minutes": "", "fixed_name": ""}}
+        "peak": plan.peak_minutes if plan else None}
     if form:
         chosen.update(form)
     if chosen["goal"] in (None, "none") and mine:
@@ -545,7 +557,7 @@ async def _onboarding(request: Request, db: AsyncSession, user: User, *, plan: C
     base = chosen["base"]
     volumes = sorted({*range(60, 901, 15), base})
     pv = await _preview(db, user, c, goal=chosen["goal"], days=chosen["days"], long_day=chosen["long_day"], base=base,
-                        fields=chosen["race"], plan=plan, intent=chosen["intent"], fixed=chosen["fixed"],
+                        fields=chosen["race"], plan=plan, intent=chosen["intent"],
                         peak=chosen["peak"], sport=chosen["sport"])
     options = [{"id": str(r.id), "name": r.name, "when": d_short(day), "j": rp.j_label(-(day - c.today).days),
                 "sport": co.route_sport(r)}
@@ -564,7 +576,6 @@ async def _onboarding(request: Request, db: AsyncSession, user: User, *, plan: C
         "sports": [(k, cp.SPORT_WORD[k]) for k in cp.SPORTS],
         "computed_by": {k: v for k, v in computed_by.items() if v},
         "races": options, "today": c.today.isoformat(), "intents": cv.INTENT_CARDS,
-        "fixed": _fixed_view(chosen["fixed"], cst.fixed_proposals(runs, c.today)),
         "race_max": (c.today + timedelta(days=co.RACE_AHEAD_DAYS)).isoformat(),
         "weekdays": list(enumerate(zip(WEEKDAYS, WEEKDAYS_L, strict=True))),
         "volumes": [(m, hm(m)) for m in volumes],
@@ -572,35 +583,17 @@ async def _onboarding(request: Request, db: AsyncSession, user: User, *, plan: C
                     for m in cp.START_CHOICES]})
 
 
-FIXED_DURATIONS = tuple(range(cp.FIXED_RANGE[0], cp.FIXED_RANGE[1] + 1, cp.STEP))
-
-
-def _fixed_view(fields: dict, proposals: list[dict]) -> dict:
-    """What « Ma séance fixe » draws, on the start screen and in the options' sheet: the weekday chips (one
-    choice), the durations, the name, and for each weekday the duration proposed and why (coaching_start: read on
-    the athlete's runs of that weekday — the screen fills it in when a weekday is chosen, never a weekday by
-    itself)."""
-    day = _int(fields.get("fixed_day"))
-    minutes = _int(fields.get("fixed_minutes"))
-    if minutes not in FIXED_DURATIONS:
-        minutes = proposals[day]["minutes"] if day is not None and 0 <= day <= 6 else cp.FIXED_DEFAULT
-    return {"on": bool(fields.get("on")), "day": day, "minutes": minutes, "name": fields.get("fixed_name") or "",
+def _fixed_tool(plan: CoachingPlan, day: int, weekly: dict) -> dict:
+    """« Modifier » on a weekly session: its weekday, its duration and its name as the plan keeps them (`day`: the
+    weekday it comes back on; the session shown when it was just removed), and the hard days it sits next to."""
+    kept = next((f for f in co.fixed_of(plan) if f.day == day), None)
+    minutes = kept.minutes if kept is not None else weekly["minutes"]
+    name = kept.name if kept is not None else weekly["title"]
+    return {"day": day, "minutes": minutes, "name": "" if name == cp.FIXED_NAME else name,
             "placeholder": cp.FIXED_NAME, "name_max": cp.FIXED_NAME_MAX,
-            "why": proposals[day]["why"] if day is not None and 0 <= day <= 6 else "",
-            "props": proposals, "durations": [(m, hm(m)) for m in FIXED_DURATIONS],
-            "weekdays": list(enumerate(zip(WEEKDAYS, WEEKDAYS_L, strict=True)))}
-
-
-async def _fixed_tool(db: AsyncSession, plan: CoachingPlan, c: co.Clock, runs: list | None) -> dict:
-    """« Ma séance fixe » in the options' sheet: the plan's, or empty; its line when it sits next to the long run;
-    what it says in its row's summary (« mercredi · 1h15 · Séance club »)."""
-    kept = co.fixed_of(plan)
-    runs = runs if runs is not None else await co.runs_of(db, plan.user_id, c)
-    fields = ({"on": True, "fixed_day": str(kept.day), "fixed_minutes": str(kept.minutes),
-               "fixed_name": "" if kept.name == cp.FIXED_NAME else kept.name} if kept else {"on": False})
-    return {**_fixed_view(fields, cst.fixed_proposals(runs, c.today)), "set": kept is not None,
-            "said": f"{WEEKDAYS_L[kept.day].capitalize()} · {hm(kept.minutes)} · {kept.name}" if kept else None,
-            "warning": co.fixed_warning(kept, plan.long_day)}
+            "durations": [(m, hm(m)) for m in range(cp.FIXED_RANGE[0], cp.FIXED_RANGE[1] + 1, cp.STEP)],
+            "weekdays": list(enumerate(zip(WEEKDAYS, WEEKDAYS_L, strict=True))),
+            "warnings": co.fixed_warnings(co.fixed_of(plan), plan.long_day) if kept is not None else []}
 
 
 async def _tools(db: AsyncSession, scope: Scope, plan: CoachingPlan, code: str | None = None,
@@ -610,7 +603,7 @@ async def _tools(db: AsyncSession, scope: Scope, plan: CoachingPlan, code: str |
     offer = await co.form_offer(db, plan, scope.athlete, c)
     from app.services import plan_ai
 
-    # the plan adjusted by an AI (services/plan_ai): its line in the options and in « Comment ça marche », only while
+    # the plan adjusted by an AI (services/plan_ai): its line in the options and in « Comment ton plan est écrit », only while
     # the feature exists for this athlete
     ai = await plan_ai.offer(db, scope.athlete)
     # « Partager mon plan »: each person who follows it, with the athlete's switch « Montrer aussi mon cardio et ma
@@ -619,14 +612,10 @@ async def _tools(db: AsyncSession, scope: Scope, plan: CoachingPlan, code: str |
     coaches = [{"id": u.id, "name": u.firstname or "Quelqu’un", "first": u.firstname or None,
                 "health": co.health_shared(link, scope.athlete), "edit": bool(link.can_edit)}
                for u, link in await co.followers_of(db, scope.athlete.id)]
-    method = tuple(cs_.plan_story(state) if state is not None else ()) + cv.METHOD + (
-        (plan_ai.METHOD_LINE,) if ai is not None else ())
-    if any(x["health"] for x in coaches):  # « ne voit jamais pourquoi » is no longer true for everyone
-        method = tuple(line.replace(cv.NEVER_WHY, cv.SHARED_WHY) for line in method)
+    method = coaching_method.method(state, ai=ai is not None, shared=any(x["health"] for x in coaches)) if state else None
     return {"feed": feed_urls(plan), "coaches": coaches, "health_consent": consent, "code": code,
-            "form": offer, "agenda": await _agenda(db, plan, c), "fixed": await _fixed_tool(db, plan, c, runs),
-            # « Comment ça marche »: this plan first — its phases with their dates, how its volume evolves and its cap
-            # (what the page no longer says under the bars: owner, 6 Dec 2026), then the rules
+            "form": offer, "agenda": await _agenda(db, plan, c),
+            # « Comment ton plan est écrit »: this plan first — its phases, its volume —, then its rules by question
             "method": method, "ai": ai,
             # « Mes séances sur ma montre » (services/watch_targets): its state and the way to its switch in Réglages,
             # only while it exists for this athlete (a Garmin link, the feature on); never a follower's
@@ -697,7 +686,7 @@ async def _page(request: Request, db: AsyncSession, scope: Scope, d: str | None,
 
 
 async def _events(db: AsyncSession, user: User, today: date) -> dict:
-    """« Événements » under the calendar (Coaching › Événements): the next ones the athlete comes to, and the
+    """The line above the calendar (Coaching › Événements): the next ones the athlete comes to, and the
     invitations not answered yet."""
     from app.services import events as ev
 
@@ -795,7 +784,7 @@ async def _preview_part(request: Request, db: AsyncSession, scope: Scope) -> Res
     user = scope.athlete
     pv = await _preview(db, user, await co.clock(db, user), goal=q.get("goal"), days=q.getlist("days"),
                         long_day=q.get("long_day"), base=q.get("base"), fields=_race_fields(q),
-                        plan=await co.get_plan(db, user.id), intent=_intent(q.get("intent")), fixed=_fixed_fields(q),
+                        plan=await co.get_plan(db, user.id), intent=_intent(q.get("intent")),
                         peak=q.get("peak"), sport=co.clean_sport(q.get("sport")))
     if scope.coach:  # « Modifier le plan de <Prénom> »: the week drawn again, said about the athlete
         pv = cv.first_week_about(pv, user.firstname or "Athlète")
@@ -829,8 +818,6 @@ async def _save_plan(request: Request, db: AsyncSession, scope: Scope) -> Respon
         co.clean_intent(intent, race is not None or route_id is not None)
         plan = await co.save_plan(db, user, c, route_id=route_id, days=days, intent=intent,
                                   long_day=form.get("long_day"), base=form.get("base"), race=race,
-                                  # « Ma séance fixe »: a screen opened before it does not ask (left as it was)
-                                  fixed=_fixed_answer(_fixed_fields(form)) if "fixed_asked" in form else co.KEEP,
                                   # no longer asked here (« Mon agenda » asks it); a screen opened before still sends it
                                   moments=form.getlist("moments") if "moments_asked" in form else None,
                                   # « Semaines de pic »: a screen opened before it does not send it (left as it was)
@@ -842,8 +829,7 @@ async def _save_plan(request: Request, db: AsyncSession, scope: Scope) -> Respon
                                        "intent": intent or (cp.PROGRESSER if goal in ("", "none") else cp.COURSE),
                                        "long_day": _int(form.get("long_day")), "base": _int(form.get("base")),
                                        "peak": _int(form.get("peak")),
-                                       "sport": co.clean_sport(form.get("sport")),
-                                       "fixed": _fixed_fields(form)}, scope=follower)
+                                       "sport": co.clean_sport(form.get("sport"))}, scope=follower)
     await co.sync(db, plan, user)
     await db.commit()
     if follower:
@@ -933,9 +919,10 @@ RUN_ACTIONS = ("corriger", "pas-chaque-semaine", "pas-celle", "seance", "fermer"
 @router.post("/coaching/runs/{run_id}/{action}", response_class=HTMLResponse)
 async def coaching_run(run_id: int, action: str, request: Request, scope: Scope = Depends(own_scope),
                        db: AsyncSession = Depends(get_db)):
-    """« C’était une sortie tranquille » / « C’était une séance dure » (`corriger`), « Pas tous les mercredis »
-    (`pas-chaque-semaine`: the fixed session the plan set by itself taken back for good), « Ce n’est pas cette
-    séance » (`pas-celle`), « C’est ma séance de … » (`seance`: the session's id), « Fermer »."""
+    """« C’était une sortie tranquille » / « C’était une séance intense » (`corriger`), « Pas tous les mercredis »
+    (`pas-chaque-semaine`: the weekly session the plan set by itself taken back for good), « Ce n’est pas cette
+    séance » (`pas-celle`), « C’est ma séance de … » (`seance`: the session's id), « Fermer ». `corriger` and
+    `pas-celle` have no button since 23 Dec 2026 (owner); a page still open from before gets its answer."""
     if action not in RUN_ACTIONS:
         raise HTTPException(status_code=404)
     value = str((await request.form()).get("value") or "")
@@ -960,46 +947,6 @@ async def coaching_run(run_id: int, action: str, request: Request, scope: Scope 
     if not error:
         logger.info("Coaching: run %s %s for user %d", action, value or "-", scope.athlete.id)
     return await _after(request, db, scope, d=None, v=None, error=error)
-
-
-# ── « Ma séance fixe » (docs/coaching.md › « La séance fixe ») ──────────────
-
-FIXED = tool_url("fixe")
-
-
-@router.post("/coaching/fixe")
-async def coaching_fixed(request: Request, scope: Scope = Depends(own_scope), db: AsyncSession = Depends(get_db)):
-    """« Ma séance fixe » set or changed: its weekday, duration and name kept on the plan, and the plan written again
-    around it from today (co.set_fixed: the one regeneration path). A refusal is said in its row (answered 200: the
-    app's shell replaces a 4xx document)."""
-    plan = await _agenda_plan(db, scope)
-    form = await request.form()
-    try:
-        fixed = co.clean_fixed(form.get("fixed_day"), form.get("fixed_minutes"), form.get("fixed_name"),
-                               plan.weekdays, plan.long_day)
-    except co.Invalid as e:
-        return await render_settings(request, scope.athlete, db, open_row="fixed", fixed_error=str(e))
-    co.left_by_hand(plan, fixed)  # moved to another day: the plan never sets one on the day it leaves by itself
-    await co.set_fixed(db, plan, scope.athlete, fixed)
-    await db.commit()
-    logger.info("Coaching: fixed session set for user %d", scope.athlete.id)
-    return RedirectResponse(_fixed_back(form) or FIXED, status_code=303)
-
-
-@router.post("/coaching/fixe/retirer")
-async def coaching_fixed_remove(request: Request, scope: Scope = Depends(own_scope), db: AsyncSession = Depends(get_db)):
-    """« Retirer »: no fixed session any more; the plan places its own quality sessions again from today, and never
-    sets one on that weekday by itself again (coaching_runs.drop_fixed)."""
-    await cr.drop_fixed(db, await _state(db, scope), scope.athlete)
-    await db.commit()
-    logger.info("Coaching: fixed session removed for user %d", scope.athlete.id)
-    return RedirectResponse(_fixed_back(await request.form()) or FIXED, status_code=303)
-
-
-def _fixed_back(form) -> str | None:
-    """Changed from the session itself in Coaching (`retour`: the day open): back to that day, not to Réglages."""
-    day = _day(str(form.get("retour") or ""))
-    return f"/coaching?jour={day.isoformat()}#jour" if day else None
 
 
 # ── « Mon agenda »: the athlete's sources (an address pasted before is never fetched in a request: app.tasks.coaching);
@@ -1389,6 +1336,12 @@ async def coaching_athlete_health(request: Request, scope: Scope = Depends(coach
 
 # ── the calendar's taps: the athlete's (/coaching/…) and the coach's (/coaching/athletes/<id>/…) ──
 
+def _weekly_note(plan: CoachingPlan, day: int) -> str:
+    """What is said once a weekly session is saved: when it comes back, and the hard days it sits next to."""
+    return " ".join((f"Chaque {WEEKDAYS_L[day]}, le plan s’écrit autour.",
+                     *(w for w in co.fixed_warnings(co.fixed_of(plan), plan.long_day) if WEEKDAYS_L[day] in w)))
+
+
 def _session_routes(prefix: str, scope_of) -> APIRouter:
     r = APIRouter()
 
@@ -1497,8 +1450,10 @@ def _session_routes(prefix: str, scope_of) -> APIRouter:
 
     @r.post(prefix + "/sessions/{session_id}/edit", response_class=HTMLResponse)
     async def session_edit(session_id: int, request: Request, kind: str = Form(...), minutes: str = Form(...),
-                           v: str = Form(default=""), scope: Scope = Depends(scope_of),
-                           db: AsyncSession = Depends(get_db)):
+                           level: str | None = Form(default=None), v: str = Form(default=""),
+                           scope: Scope = Depends(scope_of), db: AsyncSession = Depends(get_db)):
+        """« Modifier » › « Simple ». `pace` is read from the form itself: sent empty it means « Automatique », which
+        FastAPI would read as not sent."""
         _writable(scope)
         _plan, row = await _row(db, scope, session_id)
         c = await co.clock(db, scope.athlete)
@@ -1506,7 +1461,9 @@ def _session_routes(prefix: str, scope_of) -> APIRouter:
         try:
             if row.status != co.PLANNED:
                 raise co.Invalid("Cette séance ne se modifie plus.")
-            co.edit(row, c.now, kind=kind, minutes=minutes, origin=scope.origin)
+            pace = (await request.form()).get("pace")
+            co.edit(row, c.now, kind=kind, minutes=minutes, origin=scope.origin, level=level,
+                    pace=None if pace is None else str(pace).strip())
         except co.Invalid as e:
             error = str(e)
         return await _after(request, db, scope, d=row.day, v=v, error=error)
@@ -1582,36 +1539,81 @@ def _session_routes(prefix: str, scope_of) -> APIRouter:
     @r.post(prefix + "/sessions/{session_id}/delete", response_class=HTMLResponse)
     async def session_delete(session_id: int, request: Request, v: str = Form(default=""),
                              scope: Scope = Depends(scope_of), db: AsyncSession = Depends(get_db)):
-        """A coach removes a session."""
-        if not scope.coach:
-            raise HTTPException(status_code=404)
+        """A follower removes a session; the athlete, a weekly one's day (« Pas cette semaine »: the club is off)."""
         _writable(scope)
         _plan, row = await _row(db, scope, session_id)
+        if not scope.coach and not (cp.is_fixed(row.structure) and row.status == co.PLANNED):
+            raise HTTPException(status_code=404)
         c = await co.clock(db, scope.athlete)
         day = row.day
         await co.remove(db, row, c.today, c.now)
         return await _after(request, db, scope, d=day, v=v)
 
     @r.post(prefix + "/sessions", response_class=HTMLResponse)
-    async def session_add(request: Request, day: str = Form(...), kind: str = Form(...), minutes: str = Form(...),
-                          sport: str = Form(default=""), v: str = Form(default=""), scope: Scope = Depends(scope_of),
+    async def session_add(request: Request, day: str = Form(...), kind: str = Form(default=""),
+                          minutes: str = Form(...), sport: str = Form(default=""), weekly: str = Form(default=""),
+                          name: str = Form(default=""), v: str = Form(default=""), scope: Scope = Depends(scope_of),
                           db: AsyncSession = Depends(get_db)):
-        """A coach adds a session."""
-        if not scope.coach:
-            raise HTTPException(status_code=404)
+        """« Ajouter une séance », a kind and a duration; `weekly` (« Chaque semaine »): a hard session of the
+        athlete's own every week on that weekday, the plan written around it from today (coaching.add_fixed)."""
         _writable(scope)
         plan = await co.get_plan(db, scope.athlete.id)
         target = _day(day)
         if plan is None or target is None:
             raise HTTPException(status_code=404)
         c = await co.clock(db, scope.athlete)
-        error = None
+        error = note = None
         try:
-            co.add(db, plan, target, c.today, c.now, kind=kind, minutes=minutes, origin="coach",
-                   sport=sport if sport in cp.SPORTS else None)
+            if weekly:
+                co.add_fixed(plan, co.clean_fixed(target.weekday(), minutes, name))
+                note = _weekly_note(plan, target.weekday())
+                logger.info("Coaching: weekly session set for user %d", scope.athlete.id)
+            else:
+                co.add(db, plan, target, c.today, c.now, kind=kind, minutes=minutes, origin=scope.origin,
+                       sport=sport if sport in cp.SPORTS else None)
         except co.Invalid as e:
             error = str(e)
-        return await _after(request, db, scope, d=target, v=v, error=error)
+        return await _after(request, db, scope, d=target, v=v, error=error, note=note)
+
+    @r.post(prefix + "/sessions/{session_id}/weekly", response_class=HTMLResponse)
+    async def session_weekly(session_id: int, request: Request, fixed_day: str = Form(default=""),
+                             fixed_minutes: str = Form(default=""), fixed_name: str = Form(default=""),
+                             v: str = Form(default=""), scope: Scope = Depends(scope_of),
+                             db: AsyncSession = Depends(get_db)):
+        """A weekly session changed from any of its days, for every week to come (coaching.change_fixed)."""
+        _writable(scope)
+        plan, row = await _row(db, scope, session_id)
+        error = note = None
+        day, follow = row.day, False
+        try:
+            if not cp.is_fixed(row.structure):
+                raise co.Invalid("Cette séance ne revient pas chaque semaine.")
+            old, new = co.weekly_day(row), co.clean_fixed(fixed_day, fixed_minutes, fixed_name)
+            co.change_fixed(plan, old, new)
+            note = _weekly_note(plan, new.day)
+            if new.day != old:  # moved to another weekday: that day opens
+                c = await co.clock(db, scope.athlete)
+                day, follow = cp.monday_of(row.day) + timedelta(days=new.day), True
+                day = day if day >= c.today else day + timedelta(weeks=1)
+        except co.Invalid as e:
+            error = str(e)
+        return await _after(request, db, scope, d=day, v=v, error=error, note=note, follow=follow)
+
+    @r.post(prefix + "/sessions/{session_id}/weekly/stop", response_class=HTMLResponse)
+    async def session_weekly_stop(session_id: int, request: Request, v: str = Form(default=""),
+                                  scope: Scope = Depends(scope_of), db: AsyncSession = Depends(get_db)):
+        """« Ne plus répéter »: the plan places its own quality sessions again from today, and never
+        sets a weekly one on that weekday by itself again (coaching_runs.drop_fixed)."""
+        _writable(scope)
+        _plan, row = await _row(db, scope, session_id)
+        day, error = row.day, None
+        if cp.is_fixed(row.structure):
+            try:
+                await cr.drop_fixed(db, await _state(db, scope), scope.athlete, co.weekly_day(row))
+                logger.info("Coaching: weekly session removed for user %d", scope.athlete.id)
+            except co.Invalid as e:
+                error = str(e)
+        return await _after(request, db, scope, d=day, v=v, error=error)
 
     return r
 

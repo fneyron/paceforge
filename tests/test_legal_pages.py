@@ -84,10 +84,10 @@ async def test_the_policy_says_what_is_true_now(client: AsyncClient):
     assert health_consent.DATA[1:] in text and "VO2" not in text
     for paragraph in health_consent.TEXT:
         assert _text(paragraph) in text
-    for expected in ("Profil sportif (Réglages)", "Poids, sexe, année de naissance et FC maximale que tu saisis", "Monde (États-Unis)",
+    for expected in ("Profil sportif (Réglages)", "Poids, sexe, date de naissance et FC maximale que tu saisis", "Monde (États-Unis)",
                      f"expire {TOKEN_LIFETIME.days} jours après son dernier envoi", "darkMode", "pf.map3d", "pf.sport",
                      "pf-view", "depuis un navigateur (pas dans l’app du téléphone)", "accès en lecture seule",
-                     "Refuser et effacer", "Mise à jour le 18 décembre 2026"):
+                     "Refuser et effacer", "Mise à jour le 22 décembre 2026"):
         assert expected in text, expected
     # the feel left (2026-10-31): no longer collected, its answers given before still said where they are
     plain = text.replace("\xa0", " ")
@@ -131,8 +131,8 @@ async def test_terms_say_how_they_change_and_how_the_service_would_end(client: A
 @pytest.mark.parametrize("path", LEGAL)
 async def test_the_legal_pages_go_back_where_they_were_opened(client: AsyncClient, path):
     html = (await client.get(path)).text
-    back = re.search(r'<a href="/" class="pf-back" onclick="([^"]+)">', html)[1]
-    assert "history.back()" in back and "document.referrer" in back and "location.origin" in back
+    # static/js/back.js turns it into the page it was opened from (tests/browser/back.cjs); the home page otherwise
+    assert re.search(r'<a href="/" class="pf-back">.*?Accueil</a>', html) and "/static/js/back.js" in html
 
 
 @pytest.mark.parametrize("path", PUBLIC + ("/nowhere",) + AUTH)
@@ -197,12 +197,12 @@ async def test_register_errors_are_announced_on_their_field(client: AsyncClient,
     test_user.email = "taken@x.fr"
     await db_session.flush()
     async with AsyncClient(transport=client._transport, base_url="https://test") as c:
-        html = (await c.post("/auth/register", data={"email": "taken@x.fr", "password": "pw-12345678"})).text
+        html = (await c.post("/auth/register", data={"birth_date": "1990-05-17", "email": "taken@x.fr", "password": "pw-12345678"})).text
         assert '<div id="form-error" class="mb-4 pf-note !text-danger" role="alert">' in html
         email = re.search(r'<input type="email"[^>]*>', html, re.S)[0]
         assert 'aria-invalid="true"' in email and 'aria-describedby="form-error"' in email
         assert "autofocus" not in html
-        html = (await c.post("/auth/register", data={"email": "new@x.fr", "password": "short"})).text
+        html = (await c.post("/auth/register", data={"birth_date": "1990-05-17", "email": "new@x.fr", "password": "short"})).text
         password = re.search(r'<input type="password"[^>]*>', html, re.S)[0]
         assert 'aria-invalid="true"' in password and 'aria-describedby="password-help form-error"' in password
 
@@ -228,7 +228,7 @@ async def test_create_my_plan_lands_on_the_plans_after_the_first_login(client: A
     async with AsyncClient(transport=client._transport, base_url="https://test") as c:
         page = (await c.get("/auth/register?next=simulator")).text
         assert '<input type="hidden" name="next" value="simulator">' in page
-        form = {"email": "plan@x.fr", "password": "pw-12345678", "next": "simulator"}
+        form = {"birth_date": "1990-05-17", "email": "plan@x.fr", "password": "pw-12345678", "next": "simulator"}
         assert (await c.post("/auth/register", data=form)).status_code == 302
         assert "Email vérifié" in (await c.get("/auth/verify-email", params={"token": sent[0]})).text
         assert 'value="simulator"' in (await c.get("/auth/login")).text
@@ -247,7 +247,7 @@ async def test_only_known_destinations_follow_a_sign_up(client: AsyncClient, db_
     monkeypatch.setattr("app.routers.auth.send_verification_email", lambda *a: True)
     async with AsyncClient(transport=client._transport, base_url="https://test") as c:
         assert 'name="next"' not in (await c.get("/auth/register", params={"next": next_value})).text
-        await c.post("/auth/register", data={"email": "x@x.fr", "password": "pw-12345678", "next": next_value})
+        await c.post("/auth/register", data={"birth_date": "1990-05-17", "email": "x@x.fr", "password": "pw-12345678", "next": next_value})
         user = (await db_session.execute(select(User).where(User.email == "x@x.fr"))).scalar_one()
         user.email_verified = True
         await db_session.flush()

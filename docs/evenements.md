@@ -21,8 +21,16 @@ faire ».
   quelqu’un ou supprime l’événement pour tout le monde.
 - **Calendrier Coaching** : les événements où la personne vient (« Peut-être » plus pâle) apparaissent dans leurs
   jours, un stage sur chacun de ses jours ; le jour choisi en donne la ligne avec un lien vers l’événement. Une
-  personne qui suit le plan voit le type, le nom et l’heure, sans lien. Sous le calendrier, « Événements » donne les
-  trois prochains et le nombre d’invitations à répondre.
+  personne qui suit le plan voit le type, le nom et l’heure, sans lien. Au-dessus du calendrier, une ligne
+  donne les invitations à répondre, sinon le prochain événement ; rien quand il n’y a ni l’un ni l’autre (22 déc.
+  2026 : la section du bas passait inaperçue). Le jour choisi propose « Séance », « Événement » (à cette date) et
+  « Indispo ».
+
+- **Le plan s’écrit autour** (21 déc. 2026) : « Je viens » fait de l’événement la séance du jour ; « Peut-être », « Je
+  ne viens pas » ou une annulation rendent la semaine telle qu’elle était. Règles et sources : `docs/coaching.md` ›
+  « Les événements ».
+- **Calendrier du téléphone** : le flux iCalendar de Coaching porte les événements où la personne vient et, marqués
+  « Peut-être », ceux où elle hésite : nom, heure, lieu, infos, lien. Il faut un plan Coaching (le flux est le sien).
 
 ## Le lien
 

@@ -20,6 +20,12 @@
             <button type="submit" name="value" value="{{ 'off' if tools.form.on else 'on' }}" id="coach-form-switch" class="pf-srow pf-srow-btn" role="switch" aria-checked="{{ 'true' if tools.form.on else 'false' }}">{{ ic('heart') }}<span class="pf-srow-label">Adapter à ma forme<small>Allège la séance quand ta récupération est basse.</small></span><span class="pf-switch" aria-hidden="true"></span></button>
         </form>
         {% endif %}
+        {#- today's session in the athlete's COROS calendar (services/coros_watch): off until they turn it on -#}
+        {% if tools and coros_watch %}
+        <form method="post" action="/settings/coros/workouts" class="pf-srow-form" id="coros-seances">
+            <button type="submit" name="value" value="{{ 'off' if coros_watch.on else 'on' }}" class="pf-srow pf-srow-btn" role="switch" aria-checked="{{ 'true' if coros_watch.on else 'false' }}">{{ ic('watch') }}<span class="pf-srow-label">Séance du jour sur ma COROS<small>Envoyée chaque matin, avec ses blocs et ses cibles.</small></span><span class="pf-switch" aria-hidden="true"></span></button>
+        </form>
+        {% endif %}
         {#- the plan adjusted by an AI (services/plan_ai): the athlete's explicit consent, off by default. Off, the
             consent's words stay at the switch (what is sent, to whom, outside the EU), with the detail's link. -#}
         {% if plan_ai %}
@@ -38,24 +44,6 @@
                 <div class="pf-srow-actions"><a class="pf-btn pf-btn-secondary pf-btn-sm" id="coach-redo" href="/coaching?refaire=1">Modifier</a></div>
             </div>
         </details>
-        {#- « Ma séance fixe »: only while one is set (the plan guesses it from a habit) -#}
-        {% set fixed = tools.fixed %}
-        {% if fixed and fixed.set %}
-        <details class="pf-srow-d" id="seance-fixe"{{ opened('fixed') }}>
-            <summary class="pf-srow">{{ ic('repeat') }}<span class="pf-srow-label">Séance fixe<small>{{ fixed.said }}</small></span>{{ chev() }}</summary>
-            <div class="pf-srow-body pf-coach-fixed" data-fixed>
-                {% if fixed_error is defined and fixed_error %}<p class="pf-coach-error" role="alert">{{ fixed_error }}</p>{% endif %}
-                {% if fixed.warning %}<p class="pf-srow-msg">{{ fixed.warning }}</p>{% endif %}
-                <form method="post" action="/coaching/fixe" class="pf-coach-fixed-form">
-                    {% include "partials/coaching_fixed_fields.html" %}
-                    <div class="pf-srow-actions"><button type="submit" id="coach-fixed-save" class="pf-btn pf-btn-primary pf-btn-sm">Enregistrer</button></div>
-                </form>
-                <form method="post" action="/coaching/fixe/retirer">
-                    <button type="submit" id="coach-fixed-remove" class="pf-coach-textbtn text-danger">Retirer</button>
-                </form>
-            </div>
-        </details>
-        {% endif %}
         {#- « Éviter mes rendez-vous »: direct connections only (owner, 24 Nov 2026: « on ne va pas rentrer d'URL à la
             main »). Google Agenda and Outlook by OAuth (in the app, the system's sign-in sheet: coaching-agenda.js;
             an older app hides them); the iPhone's calendar read on the phone (.pf-native-calendar). The addresses
@@ -115,11 +103,33 @@
                 </form>
             </div>
         </details>
-        {#- « Comment ça marche »: this plan first (its phases with their dates, its volume and its cap), then the rules -#}
-        <details class="pf-srow-d pf-method" id="methode"{{ opened('how') }}>
+        {#- this plan first (its phases with their dates, its volume), three figures, then the rules by question, each
+            folded (services/coaching_method; owner, 23 Dec 2026: twenty paragraphs in a list « pas dingue ») -#}
+        {% set how = tools.method %}
+        {% if how %}
+        <details class="pf-srow-d pf-how" id="methode"{{ opened('how') }}>
             <summary class="pf-srow">{{ ic('info') }}<span class="pf-srow-label">Comment ton plan est écrit</span>{{ chev() }}</summary>
-            <div class="pf-srow-body"><ul>{% for line in tools.method %}<li>{{ line }}</li>{% endfor %}</ul></div>
+            <div class="pf-srow-body">
+                {% if how.phases %}
+                <ol class="pf-how-phases" aria-label="Les phases de ton plan">
+                    {% for p in how.phases %}<li class="is-{{ p.cls }}"{% if p.now %} aria-current="step"{% endif %}><i aria-hidden="true"></i><b>{{ p.word }}{% if p.now %} <small>en ce moment</small>{% endif %}</b><span>{{ p.span }}</span></li>{% endfor %}
+                </ol>
+                {% endif %}
+                {% if how.volume %}<p class="pf-srow-msg">{{ how.volume }}</p>{% endif %}
+                <ul class="pf-how-facts">
+                    {% for figure, words in how.facts %}<li><b>{{ figure }}</b><span>{{ words }}</span></li>{% endfor %}
+                </ul>
+                <div class="pf-how-topics">
+                    {% for title, lines in how.topics %}
+                    <details class="pf-how-q">
+                        <summary>{{ title }}{{ chev() }}</summary>
+                        <div>{% for line in lines %}<p>{{ line }}</p>{% endfor %}</div>
+                    </details>
+                    {% endfor %}
+                </div>
+            </div>
         </details>
+        {% endif %}
         {% endif %}
     </div>
 </section>

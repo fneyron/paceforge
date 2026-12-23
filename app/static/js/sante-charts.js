@@ -10,9 +10,10 @@
   var src = (me && me.getAttribute("data-echarts")) || "/static/vendor/echarts-6.1.0-pf.min.js";
 
   // a load that fails (a deploy restarting the server, a phone between networks: the owner's iPhone, 2026-12-21,
-  // « ça plante le chargement », 30 jours left empty) is tried again after 1, 3 then 8 s before the boxes give up;
+  // « ça plante le chargement », 30 jours left empty; again that evening, « de nouveau bug affichage », after the
+  // database moved) is tried again after 1, 3, 8, 15 then 30 s; past that, each empty box offers « Réessayer », and
   // coming back online or to the page tries once more
-  var RETRY = [1000, 3000, 8000];
+  var RETRY = [1000, 3000, 8000, 15000, 30000];
   function inject(tries, ok, ko) {
     var s = document.createElement("script");
     s.src = tries ? src + (src.indexOf("?") < 0 ? "?" : "&") + "r=" + tries : src;
@@ -510,6 +511,43 @@
       });
     },
 
+    // Après l'effort: what is left of a load in the VFC, day after day, and the range of the fit
+    decay: function (d, t) {
+      return Object.assign(base(t), {
+        grid: { left: 40, right: 10, top: 12, bottom: 24 },
+        xAxis: { type: "category", data: d.left.map(function (_, k) { return k ? "J+" + k : "J"; }), boundaryGap: false,
+                 axisTick: { show: false }, axisLine: { lineStyle: { color: t.line } }, axisLabel: { ...axisText(t), interval: 1 } },
+        yAxis: { type: "value", min: 0, max: 100, interval: 50, axisLabel: { ...axisText(t), formatter: "{value} %" },
+                 splitLine: { lineStyle: { color: t.line } } },
+        tooltip: Object.assign(base(t).tooltip, { trigger: "axis", formatter: function (ps) { return d.titles[ps[0].dataIndex]; } }),
+        series: [
+          { type: "line", data: d.low, stack: "range", symbol: "none", silent: true, smooth: 0.2, lineStyle: { opacity: 0 } },
+          { type: "line", data: d.high.map(function (v, k) { return v - d.low[k]; }), stack: "range", symbol: "none",
+            silent: true, smooth: 0.2, lineStyle: { opacity: 0 }, areaStyle: { color: t.c("--pf-accent", 0.16) } },
+          { type: "line", data: d.left, symbol: "none", smooth: 0.2, lineStyle: { color: t.accent, width: 2.5 },
+            itemStyle: { color: t.accent } }
+        ]
+      });
+    },
+
+    // Réserve D′: the reserve left above critical speed, % of D′, along the last hard run (minutes)
+    reserve: function (d, t) {
+      var lo = Math.min(0, Math.floor(Math.min.apply(null, d.share) / 25) * 25);
+      return Object.assign(base(t), {
+        grid: { left: 40, right: 10, top: 12, bottom: 24 },
+        xAxis: { type: "value", min: 0, max: Math.ceil(d.minutes[d.minutes.length - 1]), splitNumber: 4,
+                 axisLine: { lineStyle: { color: t.line } }, splitLine: { show: false },
+                 axisLabel: { ...axisText(t), formatter: "{value} min" } },
+        yAxis: { type: "value", min: lo, max: 100, interval: 25,
+                 axisLabel: { ...axisText(t), formatter: "{value} %" }, splitLine: { lineStyle: { color: t.line } } },
+        tooltip: Object.assign(base(t).tooltip, { trigger: "axis", formatter: function (ps) { return d.titles[ps[0].dataIndex]; } }),
+        series: [{ type: "line", data: d.minutes.map(function (m, i) { return [m, d.share[i]]; }), showSymbol: false,
+                   lineStyle: { color: t.accent, width: 2 }, areaStyle: { color: t.c("--pf-accent", 0.12) },
+                   markLine: { silent: true, symbol: "none", data: [{ yAxis: 0 }],
+                               lineStyle: { color: t.line, type: "dashed" }, label: { show: false } } }]
+      });
+    },
+
     // Calendrier: 12 weeks, a square a day, its shade its minutes
     calendar: function (d, t) {
       // a rest day neutral grey, never a shade of the accent (owner, 2026-12-21: « les jours de repos dans la matrice
@@ -711,12 +749,33 @@
     show(fig.__pfvizCur ? fig.__pfvizCur() : -1);
   }
 
+  // a box left without a drawing (ECharts never came, or its chart failed) says so and offers to try again, rather
+  // than a blank card under its legend
+  function failed(el, on) {
+    var note = el.querySelector(".pf-ec-retry");
+    el.classList.toggle("is-ec-failed", on);
+    if (!on) { if (note) note.remove(); return; }
+    if (note) return;
+    note = document.createElement("button");
+    note.type = "button"; note.className = "pf-ec-retry";
+    note.textContent = "Graphique non chargé · Réessayer";
+    note.addEventListener("click", function () { note.textContent = "Chargement…"; scan(document); });
+    el.appendChild(note);
+  }
+
   function scan(root) {
     var boxes = (root || document).querySelectorAll("[data-ec]");
     charts = charts.filter(function (c) { if (c.isDisposed() || !document.contains(c.getDom())) { if (!c.isDisposed()) c.dispose(); return false; } return true; });
     if (!boxes.length) return;
-    load().then(function (ec) { var done = prepare(boxes); for (var i = 0; i < boxes.length; i++) { try { draw(boxes[i], ec); } catch (_) {} } done(); })
-          .catch(function () { /* without ECharts, the boxes stay empty: their words are on them */ });
+    load().then(function (ec) {
+      var done = prepare(boxes);
+      for (var i = 0; i < boxes.length; i++) {
+        var ok = true;
+        try { draw(boxes[i], ec); } catch (e) { ok = false; if (window.console) console.error("pf-chart", boxes[i].getAttribute("data-ec"), e); }
+        failed(boxes[i], !ok || (build[boxes[i].getAttribute("data-ec")] && !boxes[i].querySelector("svg, canvas")));
+      }
+      done();
+    }).catch(function () { for (var i = 0; i < boxes.length; i++) failed(boxes[i], true); });
   }
 
   window.PFCharts = { scan: scan };
@@ -724,6 +783,9 @@
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", all); else all();
   document.addEventListener("pf:tabchange", all);
   document.addEventListener("pf:tabupdated", all);
+  // the app's refresh (refresh.js applyDocument: opening the app, pulling down) puts a new page in, its boxes empty:
+  // without this, « 30 jours » stayed blank on the owner's iPhone, under its legend (2026-12-22, « Pas les graphs »)
+  document.addEventListener("pf:refreshed", all);
   document.addEventListener("htmx:afterSettle", all);
   window.addEventListener("online", all);
   window.addEventListener("pageshow", function (e) { if (e.persisted) all(); });

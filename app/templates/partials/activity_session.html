@@ -1,0 +1,57 @@
+{#- The run's session in the plan, on the activity's page: the ONE page of a session done, whatever opened it — Coaching,
+    Activités, Santé's line of the day, the notification after a run (owner, 23 Dec 2026: « On ne peut pas tout avoir sur
+    la même page et uniformiser ? »; docs/coaching.md › « La page d’une séance faite »). The run's own figures are the
+    page's: not said here. One card: what it counts as, what was planned, what it changed, the ressenti, the note.
+    Expects `seance` = coaching_screen.activity_card, `activity`, `ressenti`. Every form comes back to this page
+    (`activite`), only the card is replaced (htmx); without a script the page itself. -#}
+{% set s = seance.session %}
+{% macro act(action) %}method="post" action="{{ action }}" hx-post="{{ action }}" hx-target="#seance" hx-select="#seance" hx-swap="outerHTML"{% endmacro %}
+{% macro here() %}<input type="hidden" name="activite" value="{{ activity.id }}">{% endmacro %}
+<section class="pf-box pf-cal-session pf-seance is-{{ seance.cls }}" id="seance" aria-labelledby="seance-h">
+    {#- its name, unless the page's own title just said it -#}
+    <h2 class="{{ 'sr-only' if seance.title|lower == activity.name|trim|lower else 'pf-cal-stitle' }}" id="seance-h">{{ seance.title }}</h2>
+    {% if refused %}<p class="pf-coach-error" role="alert">Ça n’a pas été enregistré. Recharge la page, puis réessaie.</p>{% endif %}
+    {% if seance.plan or seance.compare %}<p class="pf-seance-plan">{% if seance.plan %}<b>Prévu</b> {{ seance.plan|join(" · ") }}{% endif %}{% if seance.compare %}<span>{{ seance.compare }}</span>{% endif %}</p>{% endif %}
+    {% if seance.lines %}
+    <table class="pf-cal-plan-t">
+        <caption class="sr-only">Prévu : {{ seance.title }}</caption>
+        <tbody>{% for l in seance.lines %}<tr class="is-l{{ l.level or 2 }}{{ ' is-effort' if l.effort }}"><th scope="row">{{ l.what }}</th><td class="pf-cal-tdur">{{ l.dur or "" }}</td><td>{{ l.targets|join(" · ") }}</td></tr>{% endfor %}</tbody>
+    </table>
+    {% endif %}
+    {% if seance.outing %}<p class="pf-seance-plan">Sortie en {{ seance.outing.n }} activités, {{ seance.outing.dur }} en tout :{% for i in seance.outing.others %} <a href="/activity/{{ i }}">{{ "l’autre" if seance.outing.others|length == 1 else "la " ~ loop.index ~ "ᵉ autre" }}</a>{{ "," if not loop.last }}{% endfor %}.</p>{% endif %}
+    {% for c in seance.changed %}<p class="pf-cal-change">{{ c }}</p>{% endfor %}
+
+    {% if s %}
+    {% if s.rate %}
+    <div class="pf-cal-block" id="ressenti">
+        <h3 class="pf-tile-label" id="seance-feel">Ton ressenti</h3>
+        <form class="pf-cal-feel" role="group" aria-labelledby="seance-feel" {{ act("/coaching/sessions/" ~ s.id ~ "/ressenti") }}>
+            {{ here() }}
+            {% for n, word in ressenti %}<button type="submit" name="value" value="{{ n }}" id="seance-r-{{ n }}" data-feel aria-pressed="{{ 'true' if s.ressenti == n else 'false' }}"><i aria-hidden="true">{{ n }}</i><span>{{ word }}</span></button>{% endfor %}
+        </form>
+    </div>
+    {% endif %}
+    {% if s.note %}<p class="pf-coach-said is-note"><b>Ta note</b> {{ s.note }}</p>{% endif %}
+    {% if s.coach_comment %}<p class="pf-coach-said"><b>{{ s.comment_by }}</b> {{ s.coach_comment }}</p>{% endif %}
+    {% endif %}
+
+    {% if s or seance.attach %}
+    <div class="pf-cal-actions">
+        {% if s %}
+        <details class="pf-cal-fold" id="seance-note">
+            <summary class="pf-btn pf-btn-secondary pf-btn-sm">{{ "Modifier ma note" if s.note else "Ajouter une note" }}</summary>
+            <form class="pf-coach-note" {{ act("/coaching/sessions/" ~ s.id ~ "/note") }}>
+                {{ here() }}
+                <label class="sr-only" for="seance-note-t">Ta note sur cette séance</label>
+                <textarea id="seance-note-t" name="note" class="pf-input" rows="2" maxlength="280" placeholder="Ta note">{{ s.note or '' }}</textarea>
+                <button type="submit" id="seance-note-ok" class="pf-btn pf-btn-secondary pf-btn-sm">Enregistrer</button>
+            </form>
+        </details>
+        {% for f in s.fixes %}<form {{ act("/coaching/runs/" ~ f.run ~ "/" ~ f.action) }}>{{ here() }}<button type="submit" id="seance-{{ f.action }}" class="pf-btn pf-btn-secondary pf-btn-sm">{{ f.label }}</button></form>{% endfor %}
+        {% else %}
+        {#- a run outside the plan that may be a session of the week done another day -#}
+        <form {{ act("/coaching/sessions/" ~ seance.attach.id ~ "/move") }}>{{ here() }}<input type="hidden" name="to" value="{{ seance.attach.day }}"><button type="submit" id="seance-attach" class="pf-btn pf-btn-secondary pf-btn-sm">{{ seance.attach.label }} · {{ seance.attach.what }}</button></form>
+        {% endif %}
+    </div>
+    {% endif %}
+</section>

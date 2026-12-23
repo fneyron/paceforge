@@ -108,7 +108,7 @@ async def test_coros_links_what_strava_has_and_adds_what_it_lacks(db_session: As
     conn = await _link(db_session, test_user)
     outcome = await coros.run_sync(db_session, conn)
     assert outcome["ok"], outcome
-    assert outcome["result"]["activities"] == {"inserted": 1, "linked": 1, "updated": 0, "merged": 0, "detailed": 1}
+    assert outcome["result"]["activities"] == {"inserted": 1, "linked": 1, "updated": 0, "merged": 0, "detailed": 2}
     acts = (await db_session.execute(select(Activity).where(Activity.user_id == test_user.id)
                                      .order_by(Activity.start_date))).scalars().all()
     assert [(a.strava_activity_id, a.coros_activity_id, a.sport_type) for a in acts] == [
@@ -118,7 +118,9 @@ async def test_coros_links_what_strava_has_and_adds_what_it_lacks(db_session: As
     assert trail.total_elevation_gain == 110 and trail.moving_time == 1765  # 6,17 km at 4:46 /km moving
     assert trail.raw_data["detail"]["dplus"] == 110 and trail.raw_data["utc_offset"] == 9 * 3600  # from the HRV series
     asked = [a for n, a in fake.tool_calls if n == "getActivityDetail"]
-    assert asked == [{"labelId": "222", "sportType": 102}]  # only the session Strava lacks
+    # the session Strava lacks, and the other for COROS's own copy (Activity.watch_json: what an assistant may read)
+    assert asked == [{"labelId": "222", "sportType": 102}, {"labelId": "111", "sportType": 100}]
+    assert acts[0].watch_json["total_elevation_gain"] == 110
     first = [a for n, a in fake.tool_calls if n == "querySportRecords"]
     assert len(first) == 3  # 180 days in 60-day pieces
 

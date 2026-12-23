@@ -150,11 +150,11 @@ async def ask_after_run(db: AsyncSession, user_id: int, now: datetime | None = N
     row = waiting[0]
     row.ressenti_asked_at = now
     await db.commit()  # asked once, even if the sending fails: never twice
-    from app.services import coaching_plan as cp
+    from app.services import coaching_view as cv
     from app.services.viz import hm
 
-    name = f"{cp.title(row.kind, row.structure)} {hm(row.done_minutes or row.minutes)}"
-    url = link(f"/coaching?d={row.day.isoformat()}#ressenti")
+    name = f"{cv.session_name(row)} {hm(row.done_minutes or row.minutes)}"
+    url = link(f"/activity/{row.activity_id}#ressenti")  # the session's one page, at its ressenti
     messages = [{"to": t.token, "title": TITLE, "body": f"{name} : dis comment tu l’as sentie, en un toucher.",
                  "data": {"url": url}, "sound": "default"} for t in tokens]
     dead = await send(messages)

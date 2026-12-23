@@ -89,6 +89,11 @@ x-env: &env
   WITHINGS_AUTHORIZE_URL: ${WITHINGS_AUTHORIZE_URL:-https://account.withings.com/oauth2_user/authorize2}
   WITHINGS_API_BASE_URL: ${WITHINGS_API_BASE_URL:-https://wbsapi.withings.net}
   WITHINGS_URLS: ${WITHINGS_URLS:-}
+  INTERVALS_ENABLED: ${INTERVALS_ENABLED:-false}
+  INTERVALS_CLIENT_ID: ${INTERVALS_CLIENT_ID:-}
+  INTERVALS_CLIENT_SECRET: ${INTERVALS_CLIENT_SECRET:-}
+  INTERVALS_BASE_URL: ${INTERVALS_BASE_URL:-https://intervals.icu}
+  INTERVALS_URLS: ${INTERVALS_URLS:-}
   OFFICIAL_CONNECTORS_PILOT_USERS: ${OFFICIAL_CONNECTORS_PILOT_USERS:-}
   PUBLIC_PAGES_NAME: ${PUBLIC_PAGES_NAME:-}
   # Coaching (beta, docs/coaching.md): every account by default (the variable unset or left empty); emails, only
@@ -105,6 +110,8 @@ x-env: &env
   MICROSOFT_CALENDAR_CLIENT_SECRET: ${MICROSOFT_CALENDAR_CLIENT_SECRET:-}
   MICROSOFT_CALENDAR_SCOPE: ${MICROSOFT_CALENDAR_SCOPE:-Calendars.ReadBasic}
   MICROSOFT_CALENDAR_URLS: ${MICROSOFT_CALENDAR_URLS:-}
+  # Claude linked to an account (docs/mcp.md): on; false closes it without erasing the links
+  MCP_ENABLED: ${MCP_ENABLED:-true}
   # Coaching › the plan adjusted by an AI (docs/coaching.md): dark until enabled with a model id and a key; each
   # athlete still turns it on in Réglages. The model id is the owner's choice (no default anywhere)
   PLAN_AI_ENABLED: ${PLAN_AI_ENABLED:-false}

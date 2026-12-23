@@ -171,12 +171,12 @@ async def test_activity_page_numbers_and_way_back(as_user, db_session, test_user
     assert ">+2 100<small" in rows and "+2 100 m" in rows  # desktop and phone rows, as the week heading
     # the way back: the list it was opened from (its filter kept, the app's marker dropped), else Activités
     back = (await as_user.get(f"/activity/{trail.id}", headers={"referer": "http://test/sante?app_nav=1"})).text
-    assert 'href="/sante" data-back' in back and "<span data-back-label>Santé</span>" in back
+    assert 'href="/sante" class="pf-back"' in back and "<span>Santé</span>" in back
     back = (await as_user.get(f"/activity/{trail.id}", headers={"referer": "http://test/activities?sport=trail&m=dplus"})).text
-    assert 'href="/activities?sport=trail&amp;m=dplus" data-back' in back
+    assert 'href="/activities?sport=trail&amp;m=dplus" class="pf-back"' in back
     back = (await as_user.get(f"/activity/{trail.id}", headers={"referer": "https://elsewhere.example/sante"})).text
-    assert 'href="/activities" data-back' in back and "<span data-back-label>Activités</span>" in back
-    assert "history.back()" in back and "document.referrer" in back
+    assert 'href="/activities" class="pf-back"' in back and "<span>Activités</span>" in back
+    assert "/static/js/back.js" in back  # with JS: the page it was opened from, as it was left
 
 
 async def test_a_leg_without_descent_prints_none(as_user):
@@ -197,7 +197,7 @@ async def test_a_signed_in_404_keeps_the_app_layout_in_french(client, db_session
             r = await c.get(path)
             assert r.status_code == 404, path
             text = unescape(r.text)
-            assert words in text and 'class="pf-tabbar is-four"' in r.text and "Se connecter" not in text, path
+            assert words in text and 'class="pf-tabbar"' in r.text and "Se connecter" not in text, path
             assert "not found" not in text.lower()
     r = await client.get("/nulle-part")  # a visitor: the public layout
     assert r.status_code == 404 and 'class="pf-tabbar' not in r.text

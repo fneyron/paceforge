@@ -78,6 +78,8 @@ def _strava_lap(lap) -> bool:
 def _strip(act: Activity) -> None:
     """A row another service owns: its COROS id, COROS's payload and what COROS may have filled in go."""
     act.coros_activity_id = None
+    if (act.watch_json or {}).get("source") == PROVIDER:
+        act.watch_json = None
     raw = dict(act.raw_data or {})
     coros_own = raw.get("source") == "coros"
     for key in COROS_KEYS:
@@ -148,6 +150,9 @@ async def _clear_form(db: AsyncSession, user_id: int) -> None:
 
 async def let_go(db: AsyncSession, user_id: int) -> dict | None:
     """Both links forgotten (no call to COROS: the caller already told it, or COROS told us) and the data erased."""
+    from app.services import coros_watch
+
+    await coros_watch.forget(db, user_id)
     await db.execute(delete(CorosConnection).where(CorosConnection.user_id == user_id))
     await db.execute(delete(OfficialConnection).where(OfficialConnection.user_id == user_id,
                                                       OfficialConnection.provider == PROVIDER))

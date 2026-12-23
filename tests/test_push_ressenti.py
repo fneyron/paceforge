@@ -50,7 +50,8 @@ async def test_a_run_detected_asks_once(client, people, db_session, clock, monke
     assert await pr.ask_after_run(db_session, athlete.id, now) == 1
     msg = sent[0][0]
     assert msg["to"] == TOKEN and msg["title"] == "C’était comment ?"
-    assert msg["data"]["url"] == pr.link(f"/coaching?d={first.day.isoformat()}#ressenti")
+    await db_session.refresh(first)
+    assert first.activity_id and msg["data"]["url"] == pr.link(f"/activity/{first.activity_id}#ressenti")
     assert msg["data"]["url"].startswith(("http://", "https://")), "a bare path opened nothing on the phone"
     assert await pr.ask_after_run(db_session, athlete.id, now + timedelta(minutes=5)) == 0, "never twice"
     assert len(sent) == 1

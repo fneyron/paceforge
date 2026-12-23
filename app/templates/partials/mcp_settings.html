@@ -1,0 +1,18 @@
+{#- Réglages › Connexions › Claude (routers/mcp, docs/mcp.md): the assistants linked, each with « Déconnecter »; the
+    address to give Claude, in a field that selects itself. -#}
+<details id="assistants" class="pf-srow-d scroll-mt-20"{% if mcp_ok is defined and mcp_ok %} open{% endif %}>
+    <summary class="pf-srow">{{ ic('sparkles') }}<span class="pf-srow-label">Claude</span>{% if assistants %}<span class="pf-srow-state is-ok"><span class="pf-dot"></span>Connecté</span>{% else %}<span class="pf-srow-state is-none"><span class="pf-dot"></span>Non connecté</span>{% endif %}{{ chev() }}</summary>
+    <div class="pf-srow-body">
+        {% if mcp_ok is defined and mcp_ok %}<p class="pf-note !text-ok" role="status">{{ mcp_ok }}</p>{% endif %}
+        {% for a in assistants %}
+        <p class="pf-srow-kv"><span>{{ a.name }}{% if a.health %} · avec tes données de santé{% endif %}{% if not a.wide %} · sans WHOOP ni Withings (déconnecte puis relie pour les ajouter){% endif %}</span><b>{% if a.last_used %}utilisé le {{ a.last_used }}{% else %}relié le {{ a.created }}{% endif %}</b></p>
+        <form method="post" action="/settings/assistants/{{ a.id }}/disconnect" class="pf-srow-actions">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <button type="submit" class="pf-btn pf-btn-secondary pf-btn-sm pf-btn-off">Déconnecter</button>
+        </form>
+        {% endfor %}
+        <p class="pf-srow-msg">Claude lit ton plan et y ajoute des séances quand tu le lui demandes. Dans Claude, ajoute un connecteur personnalisé avec cette adresse&nbsp;:</p>
+        <input type="text" class="pf-input" readonly value="{{ mcp_url }}" aria-label="Adresse à donner à Claude" onfocus="this.select()">
+        <div class="pf-srow-actions"><a class="pf-btn pf-btn-secondary pf-btn-sm" href="https://claude.ai/customize/connectors" target="_blank" rel="noopener">Ouvrir les connecteurs de Claude</a></div>
+    </div>
+</details>

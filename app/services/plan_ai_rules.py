@@ -155,7 +155,7 @@ def envelope(frame: Frame, beginner: bool) -> dict:
 
 def is_hard(slot: Slot) -> bool:
     """A hard day as the rules count it (coaching_plan.HARD: quality, hills, long run, race); the fixed session and a
-    run declared « une séance dure » are quality sessions."""
+    run declared « une séance intense » are quality sessions."""
     return slot.status in ("planned", "done") and slot.kind in cp.HARD
 
 
@@ -212,7 +212,7 @@ def pace_band(frame: Frame, slot: Slot) -> tuple[float, float] | None:
     cap » for easy runs; None where the plan gives no pace (hills, a long run with a climb, the fixed session, the
     race) or without the athlete's critical speed."""
     p = frame.paces
-    if p is None or cp.is_fixed(slot.structure) or slot.kind in (cp.RACE, cp.HILLS):
+    if p is None or cp.is_held(slot.structure) or slot.kind in (cp.RACE, cp.HILLS):
         return None
     level, b = level_of(slot), bloc(slot.structure)
     if b is not None and slot.kind == cp.QUALITY:
@@ -227,7 +227,7 @@ def hr_band(frame: Frame, slot: Slot) -> tuple[int, int] | None:
     """The band a heart-rate target must sit in: the zone of the session's level (coaching_plan.HR_ZONES, the app's
     zones), 90–95 % for « vite » efforts (HR_FAST); None for efforts under LAG_MIN (the heart rate lags), the fixed
     session, the race, or without a known maximum."""
-    if frame.hr is None or cp.is_fixed(slot.structure) or slot.kind == cp.RACE:
+    if frame.hr is None or cp.is_held(slot.structure) or slot.kind == cp.RACE:
         return None
     b = bloc(slot.structure)
     if b is not None and float(b.get("effort") or 0) < cp.LAG_MIN:
