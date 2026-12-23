@@ -74,7 +74,7 @@ async def test_crud_keeps_owner_csrf_and_escaped_context(client, db_session, tes
     page = await client.get('/sante/muscles')
     assert page.status_code == 200
     # every test says how it is done beside its own fields: a drawing, a sentence and its steps
-    assert page.text.count('class="pf-muscle-fig"') == page.text.count('Comment faire') == len(muscles.TESTS)
+    assert page.text.count('class="pf-muscle-figs"') == page.text.count('Comment faire') == len(muscles.TESTS)
     assert all(t['goal'] in page.text and all(step in page.text for step in t['steps']) for t in muscles.TESTS)
     csrf = re.search(r'name="csrf_token" value="([^"]+)"', page.text)[1]
     f = fields(csrf_token=csrf, notes='<script>alert(1)</script>')
@@ -146,3 +146,11 @@ async def test_an_older_consent_is_asked_again_before_muscle_tests_are_saved(cli
     assert refused.status_code == 400 and await db_session.scalar(select(MuscleTest)) is None
     saved = await client.post('/sante/muscles', data=fields(csrf_token=csrf, health_consent='1'))
     assert saved.status_code == 303 and health_consent.given(test_user)
+
+
+def test_the_drawings_are_those_the_script_writes():
+    spec = importlib.util.spec_from_file_location('muscle_figures', Path('scripts/muscle_figures.py'))
+    figures = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(figures)
+    assert [f[0] for f in figures.FIGURES] == [t['key'] for t in muscles.TESTS]
+    assert figures.OUT.read_text(encoding='utf-8') == figures.build()

@@ -60,7 +60,7 @@
                 <input type="hidden" name="csrf_token" value="{{ csrf }}">{% if edit %}<input type="hidden" name="test_id" value="{{ edit.id }}">{% endif %}
                 <label>Date<input class="pf-input" type="date" name="tested_on" required value="{{ values.tested_on }}"></label>
                 <div class="pf-muscle-intro">
-                    <p><strong>Choisis les tests que tu veux.</strong> Laisse les autres vides.</p>
+                    <p><strong>Choisis les tests que tu veux.</strong> Laisse les autres vides. Sur les dessins, l’orange montre le muscle qui travaille.</p>
                     <p>Fais-les reposé, sans séance dure la veille, après 5 à 10 minutes d’échauffement facile. Repose-toi au moins 2 minutes entre deux tests et entre les deux côtés. En cas de douleur, arrête.</p>
                 </div>
                 {% for t in catalog %}

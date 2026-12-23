@@ -2976,16 +2976,32 @@ html[data-pf-pointer] .pf-cal-weeklink:focus-visible { outline: none; }
 .pf-muscle-intro p + p { margin-top: 6px; }
 .pf-muscle-test > legend small { display: block; margin-top: 2px; font-size: 0.875rem; font-weight: 500; color: rgb(var(--pf-gray-600)); }
 .pf-muscle-test > .pf-muscle-how, .pf-muscle-test > .pf-fold { grid-column: 1 / -1; min-width: 0; }
-.pf-muscle-how { display: grid; grid-template-columns: 120px minmax(0, 1fr); align-items: center; gap: 14px; font-size: 0.9375rem; line-height: 1.45; color: rgb(var(--pf-ink)); }
+.pf-muscle-how { display: grid; gap: 12px; font-size: 0.9375rem; line-height: 1.45; color: rgb(var(--pf-ink)); }
 .pf-muscle-test > .pf-fold { margin-block: -10px; }
 .pf-muscle-test ol { margin: 0 0 12px; padding-left: 20px; list-style: decimal; font-size: 0.9375rem; line-height: 1.5; color: rgb(var(--pf-gray-700)); }
 .pf-muscle-test li + li { margin-top: 6px; }
-.pf-muscle-fig { display: block; width: 100%; height: auto; padding: 6px; border-radius: 14px; background: rgb(var(--pf-soft)); fill: none; stroke: rgb(var(--pf-ink)); stroke-width: 3.5; stroke-linecap: round; stroke-linejoin: round; }
-.pf-muscle-fig circle { fill: rgb(var(--pf-ink)); stroke: none; }
-.pf-muscle-fig .is-work { stroke: rgb(var(--pf-accent)); stroke-width: 5; }
-.pf-muscle-fig :is(.is-ground, .is-prop) { stroke: rgb(var(--pf-gray-400)); stroke-width: 2; }
-.pf-muscle-fig .is-ghost { stroke: rgb(var(--pf-gray-400)); stroke-width: 2; stroke-dasharray: 1 5; }
-.pf-muscle-fig .is-move { stroke: rgb(var(--pf-accent)); stroke-width: 2; }
+/* two poses side by side (scripts/muscle_figures.py): a neutral body, the muscle at work in orange */
+.pf-muscle-figs { --skin: 201 208 213; --far: 171 180 187; --shorts: 52 66 74; --shorts-far: 40 52 59; --shoe: 24 36 42; --shirt: 92 142 153; --shirt-far: 72 118 129; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); overflow: hidden; border-radius: 14px; background: rgb(var(--pf-soft)); }
+.dark .pf-muscle-figs { --skin: 196 202 208; --far: 138 146 153; --shorts: 82 95 104; --shorts-far: 64 75 83; --shoe: 232 236 238; --shirt: 58 122 134; --shirt-far: 44 95 105; }
+.pf-muscle-figs span { display: block; padding: 2px 0 10px; text-align: center; font-size: 0.8125rem; font-weight: 600; color: rgb(var(--pf-gray-600)); }
+.pf-muscle-figs span.is-stop { color: rgb(var(--pf-danger)); }
+.pf-muscle-fig { display: block; width: 100%; height: auto; stroke-linecap: round; stroke-linejoin: round; }
+.pf-muscle-fig .is-skin { fill: rgb(var(--skin)); }
+.pf-muscle-fig .is-far { fill: rgb(var(--far)); }
+.pf-muscle-fig .is-hair, .pf-muscle-fig .is-shorts { fill: rgb(var(--shorts)); }
+.pf-muscle-fig .is-shorts-far { fill: rgb(var(--shorts-far)); }
+.pf-muscle-fig .is-shoe { fill: rgb(var(--shoe)); }
+.pf-muscle-fig .is-shirt { fill: rgb(var(--shirt)); }
+.pf-muscle-fig .is-shirt-far { fill: rgb(var(--shirt-far)); }
+.pf-muscle-fig .is-muscle { fill: rgb(var(--pf-tone-hard)); }
+.pf-muscle-fig .is-prop { fill: rgb(var(--pf-gray-300)); }
+.pf-muscle-fig :is(.is-ground, .is-board, .is-strap, .is-move, .is-measure, .is-guide, .is-stop) { fill: none; stroke: rgb(var(--pf-gray-300)); stroke-width: 2; }
+.pf-muscle-fig .is-board { stroke-width: 5; }
+.pf-muscle-fig .is-strap { stroke: rgb(var(--shoe)); stroke-width: 3; }
+.pf-muscle-fig :is(.is-move, .is-measure) { stroke: rgb(var(--pf-accent)); }
+.pf-muscle-fig .is-guide { stroke: rgb(var(--pf-accent)); stroke-width: 1.5; stroke-dasharray: 3 4; }
+.pf-muscle-fig .is-dash { stroke-dasharray: 3 5; }
+.pf-muscle-fig path.is-stop { stroke: rgb(var(--pf-danger)); }
 @media (forced-colors: active) { .pf-muscle-bar { fill: CanvasText; } .pf-muscle-bar.is-weak { fill: Highlight; } .pf-muscle-prev, .pf-muscle-axis { stroke: CanvasText; } }
 /* ── Coaching › Événements (docs/evenements.md) ─────────────────────────── */
 .pf-ev { max-width: 760px; }
