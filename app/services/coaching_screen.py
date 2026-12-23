@@ -254,7 +254,7 @@ def plan_lines(row, *, critical=None, reference=None, goal: cp.Goal | None = Non
     # a target set by the AI adjustment (services/plan_ai: structure « cible », inside the athlete's own bands):
     # « Prévu » prints it for the session's own effort; its heart rate only where one is shown (never to a follower)
     cible = structure.get("cible") or {}
-    aim_pace = tuple(int(x) for x in cible["pace"]) if len(cible.get("pace") or ()) == 2 else None
+    aim_pace: tuple[float, ...] | None = tuple(int(x) for x in cible["pace"]) if len(cible.get("pace") or ()) == 2 else None
     aim_hr = tuple(int(x) for x in cible["hr"]) if len(cible.get("hr") or ()) == 2 else None
     blocs = any(st.get("t") == "bloc" for st in structure.get("steps") or [])
     if kind == cp.FOOTING and not blocs and critical is not None and not aim_pace \
