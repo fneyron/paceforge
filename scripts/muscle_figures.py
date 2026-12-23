@@ -102,7 +102,8 @@ def head(shoulder, center, face):
     brow, nape = at(6.7, up * .75), at(6.7, up * 3.5)
     return [path('is-skin', taper(shoulder, center, 3.4, 3)),
             path('is-skin', taper(center, at(1.2, -up * .9), 6.4, 5.4) + taper(at(5, 0), at(7, -up * .12), 1.5, .8)),
-            path('is-hair', f'M{pt(brow)}A6.7 6.7 0 0 {1 if up > 0 else 0} {pt(nape)}Q{pt(at(2.2, up * 2.6))} {pt(brow)}Z')]
+            path('is-hair', f'M{pt(brow)}A6.7 6.7 0 0 {1 if up > 0 else 0} {pt(nape)}'
+                            f'Q{pt(at(2.2, up * 2.6))} {pt(brow)}Z')]
 
 
 def muscle(a, b, t0, t1, off, width):
