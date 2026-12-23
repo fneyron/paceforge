@@ -165,6 +165,10 @@ switch cleared). Activities, plans, the profile and the keys themselves (their r
 
     for model in (HealthMetric, HealthSample, MobileDaily, LactateTest, MuscleTest, MobileDevice):
         await db.execute(delete(model).where(model.user_id == user_id))
+    # COROS's estimate of the threshold and the race times (read with this consent only)
+    from app.models.coros import CorosConnection
+
+    await db.execute(update(CorosConnection).where(CorosConnection.user_id == user_id).values(fitness_json=None))
     await api_tokens.drop_health_scope(db, user_id)
     await mcp_grants.drop_health(db, user_id)  # nor the assistants linked (docs/mcp.md)
     # Coaching's « Adapter mes séances à ma forme »: the option and what it kept (the low mornings' dates) go too

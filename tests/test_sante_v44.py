@@ -60,7 +60,7 @@ async def test_a_coros_only_athlete_keeps_peaks_without_inventing_a_reference(db
     conn = await _link(db_session, test_user)
     assert (await coros.run_sync(db_session, conn))["ok"]
     names = [n for n, _ in fake.tool_calls]
-    assert names.count("queryActivityLapData") == names.count("getActivityDetail") == coros.DETAILS_PER_SYNC
+    assert names.count("queryActivityLapData") == names.count("queryActivitySummary") == coros.DETAILS_PER_SYNC
     assert len(names) <= coros.MAX_CALLS  # a first sync: 60 days of nights, 180 of sessions, 10 × (detail + laps)
     rows = (await db_session.execute(select(Activity).where(Activity.user_id == test_user.id))).scalars().all()
     assert {a.max_heartrate for a in rows} == {171} and all(a.raw_data["lap_data"] == {"hr_max": 171} for a in rows)
@@ -81,7 +81,7 @@ async def test_a_coros_only_athlete_keeps_peaks_without_inventing_a_reference(db
     fake.tool_calls.clear()
     conn.last_sync_at = datetime.now(timezone.utc) - timedelta(hours=3)
     assert (await coros.run_sync(db_session, conn))["ok"]
-    assert not {"queryActivityLapData", "getActivityDetail"} & {n for n, _ in fake.tool_calls}
+    assert not {"queryActivityLapData", "queryActivitySummary"} & {n for n, _ in fake.tool_calls}
     await db_session.refresh(rows[0])
     assert rows[0].raw_data["lap_data"] == {"hr_max": 171}  # the session list rewrote raw_data, the laps stay
 
@@ -102,7 +102,7 @@ async def test_sessions_detailed_before_v44_get_their_laps_only(db_session: Asyn
     conn.last_sync_at = datetime.now(timezone.utc) - timedelta(hours=3)
     assert (await coros.run_sync(db_session, conn))["ok"]
     assert [a for n, a in fake.tool_calls if n == "queryActivityLapData"] == [{"labelId": "601", "sportType": 102}]
-    assert not [n for n, _ in fake.tool_calls if n == "getActivityDetail"]
+    assert not [n for n, _ in fake.tool_calls if n == "queryActivitySummary"]
     await db_session.refresh(act)
     assert act.max_heartrate == 98 and act.raw_data["detail"]["dplus"] == 110
 

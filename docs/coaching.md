@@ -1841,9 +1841,9 @@ MCP de COROS sait créer et réécrire une séance sur son jour, ni la déplacer
 laisserait des séances fausses. Modifiée dans la journée, elle est réécrite ; déplacée, elle cède sa place à celle qui la
 remplace, sinon elle reste. Jamais deux fois : la ligne `watch_workouts` (`coros`) est écrite avant l’appel et le
 calendrier du jour relu avant toute création. Une séance supprimée dans l’app COROS n’est pas remise. Une course n’est
-pas envoyée. Une séance restée sur un jour « Indispo » part aussi (23 déc.). Le
-détail de chaque séance à venir dit où elle en est : « Envoyée sur ta COROS », « Part […] dans quelques minutes »,
-« Part […] le matin même », ou, l’interrupteur éteint, le bouton « Envoyer mes séances sur ma COROS ».
+pas envoyée. Une séance restée sur un jour « Indispo » part aussi (23 déc.). L’envoi
+allumé, rien n’est dit sur les séances (propriétaire, 23 déc., de « Part sur ta COROS le matin même » : « pas utile ») ;
+éteint, le détail de celle du jour propose « Envoyer mes séances sur ma montre », sans nom de marque.
 L’envoi à Garmin est décrit dans docs/official-connectors.md.
 
 ## Les données
