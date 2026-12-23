@@ -9,9 +9,10 @@ Who: an athlete with Coaching, a usable COROS link and the switch on in Réglage
 by default: COROS's consent page never spoke of writing). Off, nothing is sent; what was sent stays at COROS.
 
 When (`run`, every ten minutes, beat: paceforge.coros_workouts): from FIRST_HOUR to LAST_HOUR on the athlete's clock.
-The first round of the day reads the plan as its page would, then sends. A session that changes later in the day
-(lightened, edited) is rewritten; one moved away gives its place to the session that replaces it, else it stays: COROS
-cannot remove it. A session done is never touched.
+The first round of the day reads the plan as its page would, then sends. A session still on a day marked « Indispo »
+is sent like any other: it is today's, and the athlete may well run it (owner, 23 Dec 2026). A session that changes
+later in the day (lightened, edited) is rewritten; one moved away gives its place to the session that replaces it, else
+it stays: COROS cannot remove it. A session done is never touched.
 
 Never twice: the record (watch_workouts, provider « coros », workout_id = COROS's idInPlan) is committed before the
 call, and the day's calendar is read before creating: a session of the same name already there is taken as sent. A
@@ -173,10 +174,15 @@ async def _records(db: AsyncSession, user_id: int) -> list[WatchWorkout]:
         WatchWorkout.user_id == user_id, WatchWorkout.provider == PROVIDER).order_by(WatchWorkout.id))).all())
 
 
-def _todays(rows, plan, today: date) -> list:
+def _sendable(row) -> bool:
+    from app.services import coaching as co
     from app.services import coaching_plan as cp
 
-    return [r for r in watch_targets.eligible(rows, plan, today) if r.day == today and r.kind != cp.RACE]
+    return row.id is not None and row.status == co.PLANNED and row.kind != cp.RACE
+
+
+def _todays(rows, today: date) -> list:
+    return [r for r in rows if r.day == today and _sendable(r)]
 
 
 def _utc(moment: datetime) -> datetime:
@@ -208,12 +214,12 @@ async def send(db: AsyncSession, user: User, now: datetime | None = None) -> int
     plan = await co.get_plan(db, user.id)
     if plan is None or not FIRST_HOUR <= c.now.astimezone(c.zone).hour < LAST_HOUR:
         return 0
-    chosen = _todays(await co.sessions_of(db, plan), plan, c.today)
+    chosen = _todays(await co.sessions_of(db, plan), c.today)
     records = await _records(db, user.id)
     if chosen and not any(w.day == c.today for w in records):  # the day's first sending: the plan as its page reads it
         await co.sync(db, plan, user, c.now)
         await db.commit()
-        chosen = _todays(await co.sessions_of(db, plan), plan, c.today)
+        chosen = _todays(await co.sessions_of(db, plan), c.today)
     by_session = {w.session_id: w for w in records if w.session_id is not None}
     due = [r for r in chosen if _due(by_session.get(r.id), r, c.today, now)]
     if not due:
@@ -301,17 +307,18 @@ async def run(db: AsyncSession, now: datetime | None = None) -> int:
     ids = (await db.scalars(select(CorosConnection.user_id).where(
         CorosConnection.workouts_on_at.is_not(None), CorosConnection.needs_reauth.is_(False))
         .order_by(CorosConnection.user_id))).all()
-    sent = 0
+    sent = had = 0
     for user_id in ids:
         try:
             user = await db.get(User, user_id)
             if user is not None:
                 sent += await send(db, user, now)
+                had += 1
         except Exception:
             await db.rollback()
             logger.exception("COROS watch: the sending failed for user %d", user_id)
-    if sent:
-        logger.info("COROS watch: %d session(s) sent", sent)
+    # said each time: « nothing sent » alone does not tell a switch off from a day without a session
+    logger.info("COROS watch: %d athlete(s) with the switch on, %d read, %d session(s) sent", len(ids), had, sent)
     return sent
 
 
@@ -343,17 +350,31 @@ async def forget(db: AsyncSession, user_id: int) -> None:
     await db.execute(delete(WatchWorkout).where(WatchWorkout.user_id == user_id, WatchWorkout.provider == PROVIDER))
 
 
-async def on_watch(db: AsyncSession, rows, user_id: int, today: date) -> set[int]:
-    """The sessions of today that COROS holds as the plan has them now."""
-    mine = {r.id: r for r in rows if r.day == today}
-    if not mine:
-        return set()
-    out = set()
-    for w in await _records(db, user_id):
-        row = mine.get(w.session_id) if w.session_id is not None else None
-        if row is not None and w.day == today and w.workout_id > 0 and w.payload_hash \
-                and w.source_hash == watch_targets.source_hash(row):
-            out.add(row.id)
+async def shown(db: AsyncSession, user: User, rows, c) -> dict[int, str] | None:
+    """What each coming session says of the watch, on the athlete's own page at `c` (coaching.Clock): « sent » (COROS
+    holds it as the plan has it now), « soon » (today's, it leaves at the next round), « late » (a sending that did not
+    end: tried again), « morning » (it leaves the morning of its day), « off » (the switch is off). None when nothing
+    can be sent; nothing for a session COROS no longer lets us change, nor for today's once the day's sending is over."""
+    from app.services import health_consent
+
+    offered = await offer(db, user)
+    if offered is None or not health_consent.given(user):
+        return None
+    hour = c.now.astimezone(c.zone).hour
+    coming = [r for r in rows if r.day >= c.today and _sendable(r)]
+    if not offered["on"]:
+        return {r.id: "off" for r in coming}
+    records = {w.session_id: w for w in await _records(db, user.id) if w.day == c.today}
+    out = {}
+    for row in coming:
+        record = records.get(row.id)
+        if row.day > c.today or (record is None and hour < FIRST_HOUR):
+            out[row.id] = "morning"
+        elif record is not None and record.payload_hash and record.source_hash == watch_targets.source_hash(row):
+            if record.workout_id > 0:
+                out[row.id] = "sent"
+        elif FIRST_HOUR <= hour < LAST_HOUR and (record is None or record.workout_id != LEFT):
+            out[row.id] = "late" if record is not None and not record.payload_hash else "soon"
     return out
 
 
