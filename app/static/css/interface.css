@@ -1851,7 +1851,6 @@ a.pf-health-status { min-height: 44px; display: inline-flex; align-items: center
    the options' sheet. --c: a kind's mark (outlines, tints); --cs: its solid, carrying --pf-coach-on (the page's own
    ground colour) at 4.5:1 or more in both themes — the hard sessions' mark (--pf-warn-mark, 3.7:1 under white) gives
    way to --pf-warn there. 44 px targets; 320 px wide at least. */
-.pf-tabbar.is-four { grid-template-columns: repeat(4, 1fr); }
 .pf-coach { --pf-coach-easy: var(--pf-tone-easy); --pf-coach-long: var(--pf-tone-long); --pf-coach-hard: var(--pf-tone-hard); --pf-coach-hard-solid: var(--pf-tone-hard-solid); --pf-coach-race: var(--pf-tone-race); --pf-coach-on: var(--pf-bg); --pf-viz-mark: var(--pf-accent); max-width: 1240px; }
 .pf-coach :is(.is-easy, .is-recup) { --c: var(--pf-coach-easy); --cs: var(--pf-coach-easy); }
 .pf-coach .is-long { --c: var(--pf-coach-long); --cs: var(--pf-coach-long); }
@@ -2314,11 +2313,13 @@ html:not([data-pf-pointer]) .pf-cal-bar:focus-visible .pf-cal-tip { display: blo
 .pf-cal { min-width: 0; }
 /* « Semaine | Mois » and ‹ › of the view shown on one row, the view's title under it (owner, 6 Dec 2026) */
 .pf-cal-bar-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 8px; margin: 0 0 6px; }
+.pf-act-views { margin-bottom: 10px; }
 .pf-cal-navs { margin-left: auto; }
 .pf-cal-switch { display: inline-flex; padding: 3px; border-radius: 22px; background: rgb(var(--pf-soft)); }
 .pf-cal-switch a { display: grid; place-items: center; min-width: 68px; min-height: 42px; padding: 0 10px; border-radius: 21px; font-size: 0.875rem; font-weight: 600; color: rgb(var(--pf-gray-700)); text-decoration: none; }
 .pf-cal-switch a[aria-current="true"] { background: rgb(var(--pf-surface)); color: rgb(var(--pf-ink)); box-shadow: 0 1px 3px rgb(0 0 0 / .15); }
 .dark .pf-cal-switch a[aria-current="true"] { background: rgb(var(--pf-gray-300)); }
+@media (max-width: 359.98px) { .pf-cal-switch a { min-width: 0; padding: 0 7px; } }  /* three views and ‹ › on one row */
 .pf-cal-switch a:focus-visible { outline: 2px solid rgb(var(--pf-accent)); outline-offset: 2px; }
 /* another week asked: the calendar of before, pale until the answer (coaching-calendar.js) */
 .pf-cal-page.is-loading .pf-cal-layout { opacity: .45; }

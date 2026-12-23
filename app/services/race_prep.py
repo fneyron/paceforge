@@ -304,7 +304,7 @@ def taper(sessions: list[st.Session], route, rd: date, today: date, now: datetim
             spoken += f", cible {hm_long(round(t[0] / 5) * 5)} à {hm_long(round(t[1] / 5) * 5)}"
             spoken += f", dont {taper_word}" if share[m][1] < 7 else ""
         a.append(spoken + ("" if not big else f", une sortie de {hm_long(big.minutes)}"))
-        h.append({"href": activities_href(m, this_monday), "label": "Voir dans Activités"} if ss else None)
+        h.append({"href": activities_href(m, this_monday), "label": "Voir ces activités"} if ss else None)
     sel = next((i for i, m in enumerate(mondays) if m == this_monday), n - 1 if this_monday > mondays[-1] else 0)
     ev = viz.events(mondays, xs, longs=longs)
     ultra = (route.total_distance_km or 0) > 40  # no taper study beyond 40 km (Bosquet 2007; Wang 2023)

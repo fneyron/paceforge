@@ -1,16 +1,14 @@
-{#- Activités, top, page 1 (v4.3): « Semaines » — the sport filter right under its title (filtering the chart and the
-    list), the measure toggle (Durée · Distance · D+, a GET form that keeps the sport; pf-viz.js switches in place),
-    then ONE measure's 12 weekly bars and nothing else: the current week hatched (« en cours », said in the legend
-    and its readout), a dashed line at the average of the complete weeks labelled « moy. »; a week's own total only
-    on a tap (the list's week headings print it). Without an activity in the 12 weeks for that filter: the filter
-    alone, no title. Then « FC en footing », folded unless flagged — training only (v4.1: recovery is Santé's, no
-    fond et fatigue model, no taper line). Expects `training` = training_view.training_top(...), `filters`,
-    `sport`. -#}
+{#- Activités, page 1, under the list (owner, 23 Dec 2026: this page is Coaching's « Liste », the activities come
+    first; the sport filter over the list, in activities.html, filters this chart too): « Semaines » — the measure
+    toggle (Durée · Distance · D+, a GET form that keeps the sport; pf-viz.js switches in place), then ONE measure's
+    12 weekly bars and nothing else: the current week hatched (« en cours », said in the legend and its readout), a
+    dashed line at the average of the complete weeks labelled « moy. »; a week's own total only on a tap (the list's
+    week headings print it). Without an activity in the 12 weeks for that filter: nothing. Training only (v4.1:
+    recovery is Santé's, no fond et fatigue model, no taper line). Expects `training` =
+    training_view.training_top(...), `sport`. -#}
 {% import "partials/_viz.html" as vz %}
 {% set w = training.weeks %}
 {% if w %}
-    {% set keep_m = w.m if w.m != "duree" else none %}{% set carry = w.measures|length > 1 %}
-    {% include "partials/activity_filters.html" %}
 <section id="semaines" class="pf-train pf-activity-chart" aria-labelledby="semaines-h" data-viz-scope>
     <h2 id="semaines-h" class="pf-h2">12 semaines</h2>
     {% if w.measures|length > 1 %}{{ vz.viz_ranges(w.measures, w.m, label="Mesure", action="/activities#semaines", param="m", hidden={"sport": sport} if sport else none) }}{% endif %}
@@ -30,6 +28,4 @@
     </div>
     {% endfor %}
 </section>
-{% else %}
-{% set keep_m, carry = none, false %}{% include "partials/activity_filters.html" %}
 {% endif %}

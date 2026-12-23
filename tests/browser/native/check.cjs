@@ -1,6 +1,8 @@
 const {chromium}=require('playwright');
 // Réglages is a link of the page (the end of a tab's title line), which the shell opens itself
 const openSettings=async p=>{await p.waitForFunction(()=>window.followLink);await p.evaluate(()=>{followLink('paceforge://devices');});};
+// The Coaching tab left on its « Liste » (/activities, a reading page like Santé), then Santé: the tab goes back to it in place
+const listSeen=async p=>{await p.evaluate(()=>fullNavigate('https://paceforge.fr/activities'));await p.evaluate(()=>fullNavigate('https://paceforge.fr/sante'));};
 const assert=require('node:assert/strict'),fs=require('node:fs');
 const bundle=fs.readFileSync(process.env.NATIVE_PREVIEW_BUNDLE||'/tmp/paceforge-native-preview.js','utf8');
 (async()=>{
@@ -28,9 +30,9 @@ const bundle=fs.readFileSync(process.env.NATIVE_PREVIEW_BUNDLE||'/tmp/paceforge-
   await p.close();
   const reading=await page();await reading.waitForFunction(()=>window.nonce);
   await reading.evaluate(()=>{window.holdHealth=true;void reply();});await reading.waitForFunction(()=>window.releaseHealth);
-  await reading.getByRole('tab',{name:'Activités',exact:true}).click();await reading.waitForFunction(()=>actual.includes('/activities'));
-  await reading.evaluate(()=>releaseHealth());await reading.waitForFunction(()=>refreshes.length===1);
-  assert.ok(await reading.evaluate(()=>actual.includes('/activities')),'sync completion restored an obsolete tab');await reading.close();
+  await reading.getByRole('tab',{name:'Coaching',exact:true}).click();await reading.waitForFunction(()=>new URL(actual).pathname==='/coaching');
+  await reading.evaluate(()=>releaseHealth());await reading.waitForFunction(()=>writes.some(u=>u.endsWith('/api/mobile/daily')));await reading.waitForTimeout(300);
+  assert.ok(await reading.evaluate(()=>new URL(actual).pathname==='/coaching'),'sync completion restored an obsolete tab');await reading.close();
   const cancelled=await page();await cancelled.waitForFunction(()=>window.nonce);
   await cancelled.evaluate(()=>{window.holdHealth=true;void reply();});await cancelled.waitForFunction(()=>window.releaseHealth);
   await cancelled.evaluate(()=>{followLink('https://paceforge.fr/auth/logout');navigate('https://paceforge.fr/auth/login');releaseHealth();});
@@ -176,9 +178,10 @@ const bundle=fs.readFileSync(process.env.NATIVE_PREVIEW_BUNDLE||'/tmp/paceforge-
   assert.ok(await noData.getByRole('button',{name:/Apple Santé.*Lecture du sommeil/}).isVisible(),'empty interrupted reads must retain their warning after returning');
   await noData.close();
   const soft=await page(true);
+  await listSeen(soft);
   await soft.evaluate(()=>{window.softTabs=true;window.staleFrame=true;window.holdSoft=true;});
   const softLoads=await soft.evaluate(()=>navigations.length);
-  await soft.getByRole('tab',{name:'Activités',exact:true}).click();
+  await soft.getByRole('tab',{name:'Coaching',exact:true}).click();
   await soft.waitForFunction(()=>window.softTasks?.length===1);
   await soft.evaluate(()=>webMessage({type:'tab-navigation',nonce:'wrong',url:softTasks[0].target,status:'fallback'}));
   assert.equal(await soft.evaluate(()=>navigations.length),softLoads,'an unrelated soft-navigation nonce must not trigger fallback');
@@ -189,7 +192,7 @@ const bundle=fs.readFileSync(process.env.NATIVE_PREVIEW_BUNDLE||'/tmp/paceforge-
   await soft.getByRole('tab',{name:'Santé',exact:true}).click();
   await soft.waitForFunction(()=>new URL(actual).pathname==='/sante');
   assert.equal(await soft.evaluate(()=>navigations.length),softLoads,'returning to a main tab must not use source navigation');
-  await soft.getByRole('tab',{name:'Activités',exact:true}).click();
+  await soft.getByRole('tab',{name:'Coaching',exact:true}).click();
   await soft.waitForFunction(()=>new URL(actual).pathname==='/activities');
   await openSettings(soft);
   await soft.waitForFunction(()=>window.connectionNonce);
@@ -202,14 +205,15 @@ const bundle=fs.readFileSync(process.env.NATIVE_PREVIEW_BUNDLE||'/tmp/paceforge-
   // the account check ran inline, in the original WK frame (no navigation); then Réglages is the site's own page
   await soft.waitForFunction(()=>new URL(actual).pathname==='/settings');
   assert.equal(await soft.evaluate(()=>navigations.length),softLoads+1,'Réglages: one full load of /settings');
-  await soft.getByRole('tab',{name:'Activités',exact:true}).click();
+  await soft.getByRole('tab',{name:'Coaching',exact:true}).click();
   await soft.waitForFunction(()=>new URL(actual).pathname==='/activities');
   await soft.getByRole('tab',{name:'Courses',exact:true}).click();
   await soft.waitForFunction(()=>new URL(actual).pathname==='/simulator');
   await soft.close();
   const interruptedSoft=await page(true);
+  await listSeen(interruptedSoft);
   await interruptedSoft.evaluate(()=>{window.softTabs=true;window.staleFrame=true;window.holdSoft=true;});
-  await interruptedSoft.getByRole('tab',{name:'Activités',exact:true}).click();
+  await interruptedSoft.getByRole('tab',{name:'Coaching',exact:true}).click();
   await interruptedSoft.waitForFunction(()=>window.softTasks?.length===1);
   await interruptedSoft.evaluate(()=>{window.obsoleteSoft=finishSoft;window.obsoleteSoftTask=softTasks[0];});
   await openSettings(interruptedSoft);
@@ -224,8 +228,9 @@ const bundle=fs.readFileSync(process.env.NATIVE_PREVIEW_BUNDLE||'/tmp/paceforge-
   assert.equal(await interruptedSoft.evaluate(()=>new URL(actual).pathname),'/settings','a queued old ready cannot supersede the selected native screen');
   await interruptedSoft.close();
   const savingSoft=await page(true);
+  await listSeen(savingSoft);
   await savingSoft.evaluate(()=>{window.softTabs=true;window.holdSoft=true;});
-  await savingSoft.getByRole('tab',{name:'Activités',exact:true}).click();
+  await savingSoft.getByRole('tab',{name:'Coaching',exact:true}).click();
   await savingSoft.waitForFunction(()=>window.softTasks?.length===1);
   await savingSoft.evaluate(()=>{window.holdLeave=true;});
   await openSettings(savingSoft);
@@ -238,8 +243,9 @@ const bundle=fs.readFileSync(process.env.NATIVE_PREVIEW_BUNDLE||'/tmp/paceforge-
   await savingSoft.waitForFunction(()=>new URL(actual).pathname==='/settings');  // Réglages: the site's page
   await savingSoft.close();
   const retrySoft=await page(true);
+  await listSeen(retrySoft);
   await retrySoft.evaluate(()=>{window.softTabs=true;window.holdSoft=true;});
-  await retrySoft.getByRole('tab',{name:'Activités',exact:true}).click();
+  await retrySoft.getByRole('tab',{name:'Coaching',exact:true}).click();
   await retrySoft.waitForFunction(()=>window.softTasks?.length===1);
   await retrySoft.evaluate(()=>{
    window.holdLeave=true;
@@ -267,8 +273,9 @@ const bundle=fs.readFileSync(process.env.NATIVE_PREVIEW_BUNDLE||'/tmp/paceforge-
   await retrySoft.waitForFunction(()=>new URL(actual).pathname==='/settings');  // Réglages: the site's page
   await retrySoft.close();
   const committedSoft=await page(true);
+  await listSeen(committedSoft);
   await committedSoft.evaluate(()=>{window.softTabs=true;window.staleFrame=true;window.holdSoft=true;window.commitSoftBeforeReady=true;});
-  await committedSoft.getByRole('tab',{name:'Activités',exact:true}).click();
+  await committedSoft.getByRole('tab',{name:'Coaching',exact:true}).click();
   await committedSoft.waitForFunction(()=>window.oldHistory);
   await openSettings(committedSoft);
   await committedSoft.waitForFunction(()=>new URL(actual).pathname==='/mobile/connections');
@@ -286,7 +293,7 @@ const bundle=fs.readFileSync(process.env.NATIVE_PREVIEW_BUNDLE||'/tmp/paceforge-
   await activitiesFrame.getByRole('tab',{name:'Santé',exact:true}).click();
   await activitiesFrame.waitForFunction(()=>new URL(actual).pathname==='/sante');
   await activitiesFrame.evaluate(()=>{window.holdSoft=true;window.commitSoftBeforeReady=true;});
-  await activitiesFrame.getByRole('tab',{name:'Activités',exact:true}).click();
+  await activitiesFrame.getByRole('tab',{name:'Coaching',exact:true}).click();
   await activitiesFrame.waitForFunction(()=>window.oldHistory);
   await openSettings(activitiesFrame);
   await activitiesFrame.waitForFunction(()=>new URL(actual).pathname==='/mobile/connections');
@@ -310,9 +317,10 @@ const bundle=fs.readFileSync(process.env.NATIVE_PREVIEW_BUNDLE||'/tmp/paceforge-
   await webLink.close();
   const softSync=await page(); await softSync.waitForFunction(()=>window.nonce);
   await softSync.evaluate(()=>reply()); await softSync.waitForFunction(()=>refreshes.length===1);
+  await listSeen(softSync);
   await softSync.evaluate(()=>{window.softTabs=true;window.staleFrame=true;});
   const syncLoads=await softSync.evaluate(()=>navigations.length);
-  await softSync.getByRole('tab',{name:'Activités',exact:true}).click();
+  await softSync.getByRole('tab',{name:'Coaching',exact:true}).click();
   await softSync.waitForFunction(()=>new URL(actual).pathname==='/activities');
   const softSyncNonce=await softSync.evaluate(()=>window.nonce);
   await softSync.evaluate(()=>pull()); await softSync.waitForFunction(n=>window.nonce!==n,softSyncNonce);
@@ -330,7 +338,7 @@ const bundle=fs.readFileSync(process.env.NATIVE_PREVIEW_BUNDLE||'/tmp/paceforge-
   // a page that shows its own way back: the shell adds no « Retour aux réglages »
   await navigation.evaluate(()=>webMessage({type:'page-back',link:true}));
   await navigation.evaluate(()=>{window.holdLeave=true;});
-  await navigation.getByRole('tab',{name:'Activités',exact:true}).click();
+  await navigation.getByRole('tab',{name:'Coaching',exact:true}).click();
   await navigation.waitForFunction(()=>window.finishLeave);
   assert.ok(await navigation.evaluate(()=>actual.includes('/simulator/routes/42')),'must wait for save before switching');
   await navigation.evaluate(()=>webMessage({type:'navigation-ready',nonce:'wrong',ok:true}));
@@ -340,30 +348,30 @@ const bundle=fs.readFileSync(process.env.NATIVE_PREVIEW_BUNDLE||'/tmp/paceforge-
   assert.ok(await navigation.evaluate(()=>actual.includes('/simulator/routes/42')),'save failure must keep the edited plan');
   await navigation.evaluate(()=>{window.holdLeave=false;window.failLeave=false;});
   await navigation.getByRole('button',{name:/Ton plan n’a pas été enregistré/}).click();
-  await navigation.waitForFunction(()=>actual.includes('/activities'));
+  await navigation.waitForFunction(()=>new URL(actual).pathname==='/coaching');
   await navigation.evaluate(()=>navigate('https://paceforge.fr/activity/7'));
   await navigation.getByRole('tab',{name:'Courses',exact:true}).click();
   await navigation.waitForFunction(()=>actual.includes('/simulator/routes/42?view=plan'));
-  await navigation.getByRole('tab',{name:'Activités',exact:true}).click();
+  await navigation.getByRole('tab',{name:'Coaching',exact:true}).click();
   await navigation.waitForFunction(()=>actual.includes('/activity/7'));
   await navigation.evaluate(()=>webMessage({type:'appearance',dark:true}));
   const beforeSettings=await navigation.evaluate(()=>navigations.length);
   await openSettings(navigation);
   await navigation.waitForFunction(()=>window.connectionNonce);
   await navigation.evaluate(()=>reply({type:'connections',name:'Athlete',providers:{coros:'disconnected',garmin:'disconnected',strava:'disconnected'}}));
-  // Réglages: the site's page (its theme is the site's), one load; Activités takes back the detail it showed
+  // Réglages: the site's page (its theme is the site's), one load; Coaching takes back the detail it showed
   await navigation.waitForFunction(()=>new URL(actual).pathname==='/settings');
   assert.equal(await navigation.evaluate(()=>navigations.length),beforeSettings+1,'Réglages: one load of /settings');
-  await navigation.getByRole('tab',{name:'Activités',exact:true}).click();
+  await navigation.getByRole('tab',{name:'Coaching',exact:true}).click();
   await navigation.waitForFunction(()=>actual.includes('/activity/7'));
   const afterSettings=await navigation.evaluate(()=>navigations.length);
   const oldConnectionNonce=await navigation.evaluate(()=>window.connectionNonce);
   await openSettings(navigation);
   await navigation.waitForFunction(n=>window.connectionNonce!==n,oldConnectionNonce);
   const cancelledNonce=await navigation.evaluate(()=>window.connectionNonce);
-  await navigation.getByRole('tab',{name:'Activités',exact:true}).click();
+  await navigation.getByRole('tab',{name:'Coaching',exact:true}).click();
   await navigation.evaluate(n=>webMessage({type:'connections',nonce:n,transport:'inline',user_id:1,name:'Late reply',providers:{coros:'disconnected',garmin:'disconnected',strava:'disconnected'}}),cancelledNonce);
-  assert.equal(await navigation.getByText('Activités',{exact:true}).evaluate(el=>getComputedStyle(el).color),'rgb(92, 195, 209)','a late Settings reply must not take back navigation');
+  assert.equal(await navigation.getByText('Coaching',{exact:true}).evaluate(el=>getComputedStyle(el).color),'rgb(92, 195, 209)','a late Settings reply must not take back navigation');
   assert.equal(await navigation.evaluate(()=>navigations.length),afterSettings,'leaving a slow Settings check must be immediate');
   await navigation.close();
   const settingsLogin=await page(true);
@@ -385,8 +393,8 @@ const bundle=fs.readFileSync(process.env.NATIVE_PREVIEW_BUNDLE||'/tmp/paceforge-
   await changedAccount.evaluate(()=>{window.accountId=2;return reply({type:'connections',user_id:2,name:'Second athlete',providers:{coros:'disconnected',garmin:'disconnected',strava:'disconnected'}});});
   // the old account's page is replaced: Réglages, the site's page, of the account now signed in
   await changedAccount.waitForFunction(()=>new URL(actual).pathname==='/settings');
-  await changedAccount.getByRole('tab',{name:'Activités',exact:true}).click();
-  await changedAccount.waitForFunction(()=>new URL(actual).pathname==='/activities');
+  await changedAccount.getByRole('tab',{name:'Coaching',exact:true}).click();
+  await changedAccount.waitForFunction(()=>new URL(actual).pathname==='/coaching');
   assert.equal(await changedAccount.evaluate(()=>collects),0,'account status check must not collect health');
   await changedAccount.close();
   // The app's screens of COROS, Garmin and Strava (owner, 2026-10-17): the Apple Santé screen's two actions,
@@ -482,7 +490,7 @@ const bundle=fs.readFileSync(process.env.NATIVE_PREVIEW_BUNDLE||'/tmp/paceforge-
   await consent.waitForFunction(()=>collects===1&&writes.some(u=>u.endsWith('/api/mobile/daily')));
   await consent.waitForTimeout(150);
   assert.equal(await consent.getByRole('button',{name:/Accepte le suivi/}).count(),0,'Santé asks for the consent itself');
-  await consent.getByRole('tab',{name:'Activités',exact:true}).click();await consent.waitForFunction(()=>actual.includes('/activities'));
+  await consent.getByRole('tab',{name:'Coaching',exact:true}).click();await consent.waitForFunction(()=>new URL(actual).pathname==='/coaching');
   const consentNotice=consent.getByRole('button',{name:sentence+' Ouvrir Santé.',exact:true});
   await consentNotice.waitFor();
   assert.match(await consentNotice.innerText(),/^Accepte le suivi de tes données de santé dans PaceForge pour envoyer tes mesures\.\s*Ouvrir Santé$/,'the sentence once, no step or code');
@@ -502,7 +510,7 @@ const bundle=fs.readFileSync(process.env.NATIVE_PREVIEW_BUNDLE||'/tmp/paceforge-
   await consent.evaluate(()=>{navigate('https://paceforge.fr/sante/consentement?next=%2Fsante');window.failStatus=0;window.failBody=undefined;navigate('https://paceforge.fr/sante');});
   await consent.waitForFunction(n=>window.nonce!==n,refusedNonce);await consent.evaluate(()=>reply());
   await consent.waitForFunction(()=>collects===2&&refreshes.length===1);
-  await consent.getByRole('tab',{name:'Activités',exact:true}).click();await consent.waitForFunction(()=>actual.includes('/activities'));
+  await consent.getByRole('tab',{name:'Coaching',exact:true}).click();await consent.waitForFunction(()=>new URL(actual).pathname==='/coaching');
   await consent.waitForTimeout(100);
   assert.equal(await consent.getByRole('button',{name:/Accepte le suivi/}).count(),0,'cleared once a push is accepted');
   await consent.close();
@@ -512,7 +520,7 @@ const bundle=fs.readFileSync(process.env.NATIVE_PREVIEW_BUNDLE||'/tmp/paceforge-
   const selectedTab=async p=>(await p.getByRole('tab').evaluateAll(all=>all.filter(t=>getComputedStyle(t.lastElementChild).fontWeight==='700').map(t=>t.innerText))).join('+');
   const coaching=await page();await coaching.waitForFunction(()=>window.nonce);
   await coaching.evaluate(()=>reply());await coaching.waitForFunction(()=>collects===1&&refreshes.length===1);
-  assert.deepEqual(await coaching.getByRole('tab').allInnerTexts(),['Santé','Coaching','Courses','Activités'],'four tabs, in the site order');
+  assert.deepEqual(await coaching.getByRole('tab').allInnerTexts(),['Santé','Coaching','Courses'],'three tabs, in the site order');
   // the first screen at a cold start: Santé, its tab selected
   assert.equal(await selectedTab(coaching),'Santé');assert.equal(await coaching.evaluate(()=>new URL(actual).pathname),'/sante');
   for(const width of [320,393]){
@@ -585,9 +593,8 @@ const bundle=fs.readFileSync(process.env.NATIVE_PREVIEW_BUNDLE||'/tmp/paceforge-
   assert.equal(await selectedTab(coaching),'Coaching');
   await coaching.evaluate(()=>loadDocument('https://paceforge.fr/coaching/athletes/12'));
   await coaching.evaluate(()=>fullNavigate('https://paceforge.fr/activity/42'));
-  assert.equal(await selectedTab(coaching),'Activités');
-  await coaching.getByRole('tab',{name:'Coaching',exact:true}).click();
-  await coaching.waitForFunction(()=>new URL(actual).pathname==='/coaching/athletes/12');
+  assert.equal(await selectedTab(coaching),'Coaching','an activity is in Coaching');
+  await coaching.evaluate(()=>loadDocument('https://paceforge.fr/coaching/athletes/12'));
   assert.equal(await selectedTab(coaching),'Coaching');
   await coaching.getByRole('tab',{name:'Santé',exact:true}).click();await coaching.waitForFunction(()=>new URL(actual).pathname==='/sante');
   await coaching.getByRole('tab',{name:'Courses',exact:true}).click();await coaching.waitForFunction(()=>new URL(actual).pathname==='/simulator');

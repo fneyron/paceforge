@@ -102,7 +102,7 @@ async def test_the_activities_list_says_it_in_its_header_and_each_entry_names_it
     await db_session.flush()
     page = (await as_user.get("/activities")).text
     header = f'data-source="garmin">{LINE}</p>'
-    assert page.index('class="pf-h1"') < page.index(header) < page.index("pf-activity-row")  # under the title
+    assert page.index('class="pf-h1 ') < page.index(header) < page.index("pf-activity-row")  # under the title
     assert page.count('<span class="pf-source-inline" data-source="garmin">Garmin Forerunner 965</span>') == 1
     more = (await as_user.get("/partials/activities?page=1")).text
     assert "Garmin Forerunner 965" in more

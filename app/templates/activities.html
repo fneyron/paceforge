@@ -5,10 +5,16 @@
 {% block content %}
 {% import "partials/coros_source.html" as coros_src %}
 {% import "partials/data_source.html" as data_src %}
-<div class="pf-activities">
+{% from "partials/_icons.html" import icon %}
+{#- Coaching › « Liste » (owner, 23 Dec 2026: « Garde juste coaching pour voir les activités »): the third view beside
+    « Semaine | Mois », for who has a plan; without one, a page opened from Coaching's questions; an account without
+    Coaching keeps it as its tab. The address stays /activities (links kept, an installed app's tab) -#}
+{% set in_coaching = request.app.state.coaching_for(user) %}
+<div class="pf-activities" data-screen-label="Activités">
+    {% if in_coaching and not has_plan %}<a href="/coaching" class="pf-back">{{ icon("chev-l", "w-4 h-4") }}Coaching</a>{% endif %}
     <div class="pf-head">
         <div>
-            <h1 class="pf-h1">Activités</h1>
+            <h1 class="pf-h1{{ ' pf-h1-sub' if in_coaching and not has_plan }}">{{ "Coaching" if has_plan else "Activités" }}</h1>
             <div id="sync-msg" role="status" aria-live="polite" class="pf-label"></div>
             {% if coros and coros.sessions %}{{ coros_src.line() }}{% endif %}
             {#- the Garmin contract: once for the list (each Garmin entry names its device), and the chart under it -#}
@@ -27,6 +33,15 @@
     </div>
 
     {% include "partials/coaching_entry.html" %}
+    {% if has_plan %}
+    <div class="pf-cal-bar-top pf-act-views">
+        <div class="pf-cal-switch" role="group" aria-label="Affichage">
+            <a href="/coaching?vue=semaine">Semaine</a>
+            <a href="/coaching?vue=mois">Mois</a>
+            <a href="/activities" aria-current="true">Liste</a>
+        </div>
+    </div>
+    {% endif %}
 
     {#- Santé's Entraînement card's link (?depuis=): the activities it counts, its total, the way back to all -#}
     {% if recent %}
@@ -41,10 +56,10 @@
     </section>
     {% else %}
 
-    {#- page 1: « Semaines » with the sport filter right under its title (it filters the chart and the list); the
-        other pages, or no activity in 12 weeks and no filter chosen: the filter alone -#}
-    {% if training and (training.weeks or sport) %}{% include "partials/activity_training.html" %}
-    {% else %}{% set keep_m, carry = none, false %}{% include "partials/activity_filters.html" %}{% endif %}
+    {#- the sport filter: over the list, for the 12 weeks' chart under it too (page 1), whose measure it keeps -#}
+    {% set w = training.weeks if training else none %}
+    {% set keep_m = w.m if w and w.m != "duree" else none %}{% set carry = w and w.measures|length > 1 %}
+    {% include "partials/activity_filters.html" %}
 
     {% if weeks %}
     <div id="activity-list">
@@ -74,6 +89,7 @@
         {% endif %}
     </div>
     {% endif %}
+    {% if training and training.weeks %}{% include "partials/activity_training.html" %}{% endif %}
     {% if training and training.easy %}{% include "partials/activity_easy.html" %}{% if coros and coros.sessions %}{{ coros_src.fitness_only("mt-2") }}{% endif %}{% endif %}
     {% endif %}
 </div>

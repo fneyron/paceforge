@@ -261,12 +261,12 @@ async def _view(db: AsyncSession, scope: Scope, state: co.State, *, d: date | No
     adjustments = await plan_ai.adjustments(db, scope.athlete, day=day, coach=scope.coach,
                                             shared=scope.health) if ai else []
     ids = cs_.run_ids(state, d, w, m)
-    # today's session, on the athlete's COROS watch as the plan has it now: their own page only
-    on_watch = set() if scope.coach else await coros_watch.on_watch(db, state.rows, scope.athlete.id, state.clock.today)
+    # what each coming session says of the athlete's COROS watch: their own page only
+    watch = None if scope.coach else await coros_watch.shown(db, scope.athlete, state.rows, state.clock)
     page = cs_.page(state, d=d, w=w, m=m, vue=vue, move=move, coach=scope.coach, health=scope.health,
                     **await _targets(db, scope, state),
                     names=await _names(db, scope), laps=await _outing_laps(db, state, ids),
-                    base=scope.base, ai=ai, adjustments=adjustments, readonly=scope.readonly, on_watch=on_watch)
+                    base=scope.base, ai=ai, adjustments=adjustments, readonly=scope.readonly, watch=watch)
     page["garmin"] = await _garmin(db, scope, state, ids, d, w, m)
     # the events the athlete comes to (Coaching › Événements): on their days, around the day shown (a month on
     # either side covers the month drawn and its week rows)
