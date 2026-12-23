@@ -14,6 +14,7 @@ from sqlalchemy import (
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.database import Base
+from app.models.activity import JSONType
 
 
 class OAuthClient(Base):
@@ -70,6 +71,10 @@ class CorosConnection(Base):
     )
     # « Séance du jour sur ma COROS » (services/coros_watch): when the athlete turned it on, NULL while it is off
     workouts_on_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+    # COROS's own estimate of the runner (coros_parse.parse_fitness: threshold pace and heart rate, race times), and the
+    # day it was read; it goes with the link and with the consent to health data
+    fitness_json: Mapped[dict | None] = mapped_column(JSONType, nullable=True)
 
     def __repr__(self) -> str:
         return f"<CorosConnection user={self.user_id} reauth={self.needs_reauth}>"

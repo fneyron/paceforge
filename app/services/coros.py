@@ -95,6 +95,7 @@ from app.services.coros_parse import (  # noqa: F401  (parse_duration, hrv_days,
     parse_daily_sleep,
     parse_duration,
     parse_hrv_points,
+    parse_fitness,
     parse_laps,
     parse_naps,
     parse_sleep_overview,
@@ -780,13 +781,15 @@ def _parsed(parser, text):
 
 async def _fetch(mcp: McpSession, days: int, today: date, activity_days: int = 0,
                  on_sessions=None, activity_ranges: list[tuple[date, date]] | None = None, *,
-                 health: bool = True, offset_hint: float | None = None) -> tuple[dict, int, int, bool]:
+                 health: bool = True, offset_hint: float | None = None,
+                 fitness: bool = False) -> tuple[dict, int, int, bool]:
     """`on_sessions(records, utc_offset)` stores the sessions and returns the
     (labelId, sport code, detail missing, laps missing) of the sessions whose
     detail (D+) and laps (max HR) to read now. `health` False (no consent to
     health data): no night, HRV, heart rate or daily health call at all, the
     sessions only, placed with `offset_hint` (the athlete's zone) instead of the
-    HRV answer's offset."""
+    HRV answer's offset. `fitness`: also COROS's estimate of the threshold
+    and of the race times (never without that consent)."""
     await mcp.initialize()
     call = _Fetcher(mcp)
     if not health:
@@ -876,6 +879,8 @@ async def _fetch(mcp: McpSession, days: int, today: date, activity_days: int = 0
     # failures never make the health history count as cut short
     data["health_stopped"] = call.stopped
     await _read_sessions(call, data, hi, activity_days, on_sessions, activity_ranges)
+    if fitness and not call.stopped:
+        data["fitness"] = _parsed(parse_fitness, await call("queryEvoLab", {}))
     return data, call.calls, call.failed, call.stopped
 
 
@@ -908,7 +913,7 @@ async def _read_sessions(call, data: dict, hi: date, activity_days: int, on_sess
                 :DETAILS_PER_SYNC]:
             args = {"labelId": str(label), "sportType": int(code)}
             # a call lost to a timeout is asked again next time
-            if detail and (text := await call("getActivityDetail", args)) is not None:
+            if detail and (text := await call("queryActivitySummary", args)) is not None:
                 data["details"][label] = _parsed(parse_activity_detail, text)
             if laps and (text := await call("queryActivityLapData", args)) is not None:
                 data["laps"][label] = _parsed(parse_laps, text)
@@ -1006,6 +1011,7 @@ async def sync_connection(db: AsyncSession, conn: CorosConnection, *, pressed: b
         return todo
 
     offset_hint = None if health else await _athlete_offset(db, conn.user_id, now)
+    fitness = (conn.fitness_json or {}).get("read_on") != today.isoformat()  # once a day
     async with http_client() as client:
         token = await access_token(db, conn, client)
         for attempt in range(2):
@@ -1013,7 +1019,8 @@ async def sync_connection(db: AsyncSession, conn: CorosConnection, *, pressed: b
             try:
                 data, calls, failed, stopped = await _fetch(mcp, days, today, activity_days, on_sessions,
                                                           activity_ranges=activity_ranges, health=health,
-                                                          offset_hint=offset_hint)
+                                                          offset_hint=offset_hint,
+                                                          fitness=fitness)
                 break
             except McpUnauthorized:
                 if attempt:
@@ -1036,6 +1043,8 @@ async def sync_connection(db: AsyncSession, conn: CorosConnection, *, pressed: b
     result["updated"] += daily["updated"]
     result["deleted"], result["stale_kept"] = daily["deleted"], daily["stale_kept"]
     result["by_metric"] = daily["by_metric"]
+    if data.get("fitness"):
+        conn.fitness_json = {**data["fitness"], "read_on": now.date().isoformat()}
     if data.get("details") or data.get("laps"):
         sessions["detailed"] = await apply_details(db, conn.user_id, data["details"], data.get("laps"))
     result["activities"] = sessions

@@ -436,8 +436,7 @@ async def get_activity(db: AsyncSession, c: Caller, args: dict) -> dict:
     if row is None:
         raise ToolError(f"No such activity. {_left_out(c)}")
     out = mcp_context.cleaned(_activity(row, await api_v1._zone(db, c.user)))
-    laps = (row.watch_json or {}).get("laps") if row.of_strava else row.laps
-    out |= mcp_context.laps_of(laps, out.get("sport"))
+    out |= mcp_context.laps_of(mcp_context.raw_laps(row), out.get("sport"))
     return out if row.of_strava else {**out, "kilometres": api_v1._splits(row.splits_metric)}
 
 
