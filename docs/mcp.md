@@ -31,9 +31,9 @@ et autorise. Claude lit alors son plan et y écrit des séances. Une séance éc
 
 Ce que lit Claude part à une IA : les mêmes exclusions que l’ajustement par une IA (`services/plan_ai`), et Strava en plus.
 
-- **Garmin** : aucune activité reliée à Garmin ; une séance faite avec l’une d’elles est « non communiqué ».
-- **Strava** (API Policy 5.3) : aucune activité que seul Strava a. Une sortie que la montre a aussi enregistrée part,
-  sans le nom donné sur Strava.
+- **Garmin** : aucune activité reliée à Garmin ; une séance faite avec l’une d’elles est « non_communique ».
+- **Strava** (API Policy 5.3) : aucune activité que Strava a, même enregistrée aussi par la montre : les valeurs de
+  Strava remplacent alors celles de la montre sur la ligne. Une séance faite avec l’une d’elles est « non_communique ».
 - **Santé** : COROS seulement. Oura et WHOOP interdisent l’IA ; Withings et le téléphone n’ont pas été étudiés.
 
 ## La connexion
