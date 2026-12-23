@@ -535,7 +535,9 @@ Propriétaire, 21 décembre 2026 (« l’expérience est pas terrible ») : « M
 (type et durée) ou « Par blocs » (le constructeur), un seul affiché à la fois ; pendant qu’il est ouvert, les autres
 boutons de la séance s’effacent et il devient « Fermer ». Chaque libellé est au-dessus de son champ, les champs courts
 côte à côte (répétitions, effort et récup d’un bloc sur une ligne), un seul « Ajouter le bloc N » à la fois. Le
-« + » en haut de Coaching ajoute une séance le jour choisi, un événement ce jour-là, ou ouvre « Mes événements ».
+« + » en haut de Coaching ajoute une séance le jour choisi, un événement ce jour-là, ou ouvre « Mes événements »,
+« Mes tests » et, pour qui suit déjà quelqu’un, « Suivre un autre plan ». C’est le seul bouton de la ligne
+(propriétaire, 23 décembre 2026 : « C’est un peu encombré l’entête »).
 
 | Ce qui | Comment | D’où |
 |---|---|---|
@@ -1594,8 +1596,9 @@ les routes et les tables gardent « coach » pour le rôle : la personne qui sui
 - Chaque toucher remplace la partie du milieu sur place (htmx) ; sans JavaScript, les mêmes liens et formulaires
   renvoient à la page, sur `#jour`.
 - **Une seule navigation entre les plans** (propriétaire, 8 décembre 2026 : « On ne peut pas améliorer quand on suit
-  des gens l’interface, la simplifier ? ») : sous le titre « Coaching », la rangée « Mon plan · <Prénom> · + » —
-  « Mon plan » (ou l’écran de départ pour qui n’en a pas), chaque plan suivi, « + » pour un autre code. Plus de liste
+  des gens l’interface, la simplifier ? ») : sous le titre « Coaching », la rangée « Mon plan · <Prénom> » —
+  « Mon plan » (ou l’écran de départ pour qui n’en a pas), chaque plan suivi. Un autre code : « + » › « Suivre un autre
+  plan », ou Réglages › « Suivre un plan ». Plus de liste
   « Plans suivis » à traverser, plus de retour vers elle, plus de titre au prénom (la pastille pleine dit de qui est
   le plan). Sans plan à soi, `/coaching` mène au premier plan suivi ; « Ne plus suivre » ramène à `/coaching`.
 - `/coaching/athletes` (« Suivre un plan ») : le champ du code, rien d’autre. `/coaching/athletes/<id>` : **le même

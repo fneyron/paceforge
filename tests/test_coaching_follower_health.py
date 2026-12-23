@@ -381,7 +381,7 @@ async def test_the_privacy_policy_says_what_may_be_shown_and_how_to_stop(client)
 
 
 async def test_the_followed_plans_are_one_touch_away_at_the_top_of_coaching(client, people, db_session, clock):
-    """« Mon plan », each plan followed and « + » under the title, on the follower's own page and on the followed one
+    """« Mon plan » and each plan followed under the title, on the follower's own page and on the followed one
     (owner, 8 Dec 2026: « Pourquoi je vois pas son plan ? », then « on ne peut pas … la simplifier ? »: the one way
     between the plans, no list to go through); nothing for who follows nobody."""
     athlete, coach = people.athlete, people.coach
@@ -389,7 +389,8 @@ async def test_the_followed_plans_are_one_touch_away_at_the_top_of_coaching(clie
     page = (await _as(client, coach).get(f"/coaching/athletes/{athlete.id}")).text
     nav = re.search(r'<nav class="pf-coach-plans" aria-label="Plans">(.*?)</nav>', page, re.S).group(1)
     assert '<a href="/coaching?refaire=1">Mon plan</a>' in nav, "the follower has no plan: « Mon plan » makes one"
-    assert 'id="coach-follow-add" href="/coaching/athletes" aria-label="Suivre un autre plan"' in nav
+    assert nav.count("<a ") == 2, "the plans alone (owner, 23 Dec 2026: « encombré »); one more code: Réglages"
+    assert 'id="suivre"' in (await _as(client, coach).get("/settings")).text
     assert "Plans suivis" not in page and '<h1 class="pf-h1">Coaching</h1>' in page
     assert f'<a href="/coaching/athletes/{athlete.id}" aria-current="page">Stella</a>' in nav
     # the athlete follows nobody: no row on her own page

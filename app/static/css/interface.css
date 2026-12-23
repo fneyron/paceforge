@@ -1838,20 +1838,17 @@ a.pf-health-status { min-height: 44px; display: inline-flex; align-items: center
 .pf-coach-plans { display: flex; gap: 8px; margin: 0 0 12px; overflow-x: auto; scrollbar-width: none; }
 .pf-coach-plans a { flex: none; display: inline-flex; align-items: center; min-height: 40px; padding: 0 14px; border-radius: 999px; background: rgb(var(--pf-soft)); color: rgb(var(--pf-gray-700)); font-weight: 600; font-size: 0.9375rem; }
 .pf-coach-plans a[aria-current] { background: rgb(var(--pf-ink)); color: rgb(var(--pf-bg)); }
-.pf-coach-plans .pf-coach-plans-add { width: 40px; padding: 0; justify-content: center; }
 .pf-coach-plans a:focus-visible { outline: 3px solid rgb(var(--pf-accent)); outline-offset: 2px; }
 /* a phone, with plans to switch between: the calendar higher (owner, 19 Dec 2026, « Garder et compacter le haut »):
-   no « Coaching » title (the tab bar says it), « Options » a round icon at the end of the plans' row */
+   no « Coaching » title (the tab bar says it), « + » at the end of the plans' row */
 @media (max-width: 639.98px) {
     .pf-coach-head.has-plans { position: relative; height: 0; padding: 0; }
     .pf-coach-head.has-plans .pf-h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
     .pf-coach-head.has-plans .pf-coach-headbtns { position: absolute; top: 0; right: 0; z-index: 2; }
-    .pf-coach-head.has-plans .pf-coach-optbtn { width: 44px; height: 44px; min-height: 44px; padding: 0; justify-content: center; border-radius: 999px; }
-    .pf-coach-head.has-plans .pf-coach-optbtn span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-    .pf-coach-head.has-plans + .pf-coach-plans { min-height: 44px; align-items: center; margin-right: 104px; }
+    .pf-coach-head.has-plans + .pf-coach-plans { min-height: 44px; align-items: center; margin-right: 52px; }
 }
 .pf-coach-optbtn:hover { background: rgb(var(--pf-line)); }
-/* the head's buttons: « Mes tests » and « + » (a small menu: a session, an event, the events' list) */
+/* the head's one button, « + »: a small menu (a session, an event, the events' list, the tests, one more plan) */
 .pf-coach-headbtns { display: flex; align-items: center; gap: 8px; flex: none; }
 .pf-coach-addmenu { position: relative; }
 .pf-coach-addmenu > summary { list-style: none; cursor: pointer; position: relative; width: 44px; height: 44px; padding: 0; justify-content: center; border-radius: 999px; background: rgb(var(--pf-ink)); color: rgb(var(--pf-bg)); }
@@ -1861,6 +1858,7 @@ a.pf-health-status { min-height: 44px; display: inline-flex; align-items: center
 .pf-coach-addmenu[open] > summary svg { transform: rotate(45deg); }
 .pf-coach-dot { position: absolute; top: 6px; right: 6px; width: 10px; height: 10px; border-radius: 999px; background: rgb(var(--pf-danger)); border: 2px solid rgb(var(--pf-bg)); }
 .pf-coach-menu { position: absolute; top: calc(100% + 8px); right: 0; z-index: 30; width: min(300px, calc(100vw - 32px)); padding: 6px; border-radius: 18px; background: rgb(var(--pf-surface)); border: 1px solid rgb(var(--pf-line)); box-shadow: 0 12px 32px rgb(0 0 0 / .16); display: grid; }
+.pf-native-compact .pf-coach-menu { width: min(300px, calc(100vw - 78px)); }   /* Réglages stands to its right */
 .pf-coach-menu a { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 8px 12px; border-radius: 12px; color: rgb(var(--pf-ink)); font-weight: 600; text-decoration: none; }
 .pf-coach-menu a:hover, .pf-coach-menu a:focus-visible { background: rgb(var(--pf-soft)); outline: none; }
 .pf-coach-menu a > svg { flex: none; color: rgb(var(--pf-accent-strong)); }
@@ -3060,13 +3058,8 @@ html[data-pf-pointer] .pf-cal-weeklink:focus-visible { outline: none; }
     .pf-native .pf-coach-head.has-plans { min-height: 0; padding: 0; }
     .pf-native-compact .pf-coach-head.has-plans .pf-app-settings { position: absolute; top: 0; right: 0; z-index: 2; }
     .pf-native-compact .pf-coach-head.has-plans .pf-coach-headbtns { right: 38px; }
-    .pf-native-compact .pf-coach-head.has-plans + .pf-coach-plans { margin-right: 142px; }
+    .pf-native-compact .pf-coach-head.has-plans + .pf-coach-plans { margin-right: 90px; }
     .pf-native-compact .pf-coach-head.has-plans:not(:has(.pf-coach-headbtns)) + .pf-coach-plans { margin-right: 46px; }   /* a followed plan: Réglages alone */
-}
-/* the narrowest phones: « Mes tests » by its icon, the line stays one */
-@media (max-width: 374px) {
-    .pf-native-compact #coach-tests-btn { width: 44px; padding: 0; justify-content: center; }
-    .pf-native-compact #coach-tests-btn span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 }
 
 /* ── drop-down lists (owner, 22 Dec 2026: « les listes déroulantes ne s'affichent pas très bien ») ──────────────
