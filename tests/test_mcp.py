@@ -338,13 +338,13 @@ async def test_nobody_else_is_reached(client, athlete, other, db_session, same_t
 
 
 async def _as_before(db, scopes):
-    """The links as the page of the first hours made them: COROS's health only, no Garmin."""
+    """The links as the page of the first hours made them: COROS's health only."""
     for grant in (await db.scalars(select(McpGrant))).all():
         grant.scopes = scopes
     await db.commit()
 
 
-async def test_strava_stays_out_and_garmin_needs_the_new_page(client, athlete, db_session):  # noqa: F811
+async def test_strava_garmin_and_wahoo_stay_out(client, athlete, db_session):  # noqa: F811
     def run(name, **ids):
         raw = ids.pop("raw_data", {})
         a = Activity(user_id=athlete.id, sport_type="Run", name=name, start_date=NOW - timedelta(days=1), distance=8000,
@@ -353,8 +353,9 @@ async def test_strava_stays_out_and_garmin_needs_the_new_page(client, athlete, d
         db_session.add(a)
         return a
 
-    kept = [run("Footing COROS", coros_activity_id=1), run("Wahoo", wahoo_activity_id=2)]
-    garmin = [run("garmin", garmin_activity_id=3), run("les deux", garmin_activity_id=4, coros_activity_id=5)]
+    kept = [run("Footing COROS", coros_activity_id=1), run("Polar", polar_activity_id=2)]
+    closed = [run("wahoo", wahoo_activity_id=2), run("coros et wahoo", wahoo_activity_id=3, coros_activity_id=30),
+              run("garmin", garmin_activity_id=3), run("les deux", garmin_activity_id=4, coros_activity_id=5)]
     out = [run("Nom Strava", coros_activity_id=2, strava_activity_id=12),
            run("effacée sur Strava", coros_activity_id=8, raw_data={"resource_state": 3}),
            run("strava", strava_activity_id=13), run("strava et garmin", strava_activity_id=14, garmin_activity_id=9)]
@@ -364,7 +365,7 @@ async def test_strava_stays_out_and_garmin_needs_the_new_page(client, athlete, d
     await db_session.flush()
     _id, tokens = await _link(client, athlete)
     read, _ = await _tool(client, tokens["access_token"], "list_activities", sport="running")
-    assert {a["id"] for a in read["activities"]} == {a.id for a in (*kept, *garmin, copied)}
+    assert {a["id"] for a in read["activities"]} == {a.id for a in (*kept, copied)}
     twin = next(a for a in read["activities"] if a["id"] == copied.id)  # the watch's values, none of the row's
     assert (twin["distance_m"], twin["moving_time_s"], twin["sources"]) == (7777.0, 2222, ["coros"])
     assert "elevation_gain_m" not in twin
@@ -373,13 +374,8 @@ async def test_strava_stays_out_and_garmin_needs_the_new_page(client, athlete, d
     assert "Nom Strava" not in json.dumps(read) and "strava" not in json.dumps(read["activities"])
     one, refused = await _tool(client, tokens["access_token"], "get_activity", activity_id=kept[0].id)
     assert not refused and one["kilometres"][0]["moving_time_s"] == 300
-    garmin = [a.id for a in garmin]
-    for hidden in [a.id for a in out]:
+    for hidden in [a.id for a in (*out, *closed)]:
         assert (await _tool(client, tokens["access_token"], "get_activity", activity_id=hidden))[1]
-    await _as_before(db_session, "plan")
-    for hidden in garmin:
-        said, refused = await _tool(client, tokens["access_token"], "get_activity", activity_id=hidden)
-        assert refused and "connects again" in said
 
 
 async def test_a_session_done_by_a_strava_run_is_not_told(client, athlete, db_session, same_today):  # noqa: F811
@@ -475,14 +471,14 @@ async def test_the_computed_values_hold_nothing_of_strava_nor_oura(client, athle
                                 total_elevation_gain=0, raw_data={"resource_state": 3}))
         await db_session.commit()
         form, _ = await _tool(client, token, "get_recovery")
-        assert "Strava's rules" in form["training_against_usual_week"]
+        assert "their rules" in form["training_against_usual_week"]
     finally:
         sante._compute = whole
     assert [n for _nights, n in seen] == [1, 1]  # Strava's session never entered
     race, _ = await _tool(client, token, "get_race", race_id=route_id)
-    assert "Strava's rules" in race["predicted_times"] and race["objective_s"] == 12000
+    assert "their rules" in race["predicted_times"] and race["objective_s"] == 12000
     said, refused = await _tool(client, token, "get_running_form")
-    assert refused and "Strava's rules" in said
+    assert refused and "their rules" in said
     assert (await _tool(client, token, "get_race", race_id=route_id + 999))[1]
     # once the tool has answered, the session reads everything again
     assert await db_session.scalar(select(func.count(Activity.id)).where(Activity.user_id == uid)) == 2
@@ -504,7 +500,7 @@ async def test_health_needs_its_box_and_the_consent_and_leaves_oura_out(client, 
     read, refused = await _tool(client, tokens["access_token"], "get_health")
     [rows] = read["days"].values()
     assert not refused and [(r["source"], r["value"]) for r in rows] == [
-        ("COROS", 55.0), ("Garmin", 66.0), ("WHOOP", 88.0), ("Withings", 99.0)]
+        ("COROS", 55.0), ("WHOOP", 88.0), ("Withings", 99.0)]
     # the consent withdrawn, and given again: the assistant's box went with it
     await health_consent.erase_health_data(db_session, athlete.id)
     await db_session.commit()
@@ -587,8 +583,8 @@ async def test_each_connector_s_paragraph_says_what_claude_receives(client, monk
                 for name in ("Garmin", "Oura", "WHOOP", "Withings")}
 
     on = await paragraphs()
-    assert {name for name, text in on.items() if "Claude les reçoit aussi" in text} == {"Garmin", "WHOOP", "Withings"}
-    assert "ni partagées" not in on["Garmin"] + on["WHOOP"] + on["Withings"]
+    assert {name for name, text in on.items() if "Claude les reçoit aussi" in text} == {"WHOOP", "Withings"}
+    assert "ni partagées" not in on["WHOOP"] + on["Withings"]
     monkeypatch.setattr(settings, "MCP_ENABLED", False)
     off = await paragraphs()
     assert "Claude les reçoit" not in "".join(off.values()) and "ni partagées" in off["WHOOP"]

@@ -11,8 +11,11 @@ source goes but those whose terms forbid it (read again that day, docs/mcp.md):
   PaceForge computes goes only when no such row entered it (`_hidden_since`);
 - Oura (agreement §4(d): an AI reads Oura through Oura's own MCP only): never, nor an index read from it
   (`_only_shared`);
-- Garmin (agreement art. 15.10: explicit consent, said in the privacy policy), WHOOP (terms §4: explicit opt-in),
-  Withings and the phone: with a link made on the page that names them (`McpGrant.wide`);
+- Garmin (agreement §5.2(o): no interface giving its users' data to a third-party service Garmin has not approved in
+  writing) and Wahoo (API agreement: no disclosure to a third party, « even if […] users consents »): never, nor what
+  is computed from them;
+- WHOOP (terms §4: explicit opt-in), Withings and the phone: with a link made on the page that names them
+  (`McpGrant.wide`);
 - health, whatever the source: with the box the athlete ticked and their consent to health data, read at every call.
 """
 from __future__ import annotations
@@ -276,30 +279,26 @@ async def delete_session(db: AsyncSession, c: Caller, args: dict) -> dict:
 
 # ── the activities ──────────────────────────────────────────────────────────
 
-WATCHES = ("coros", "wahoo", "polar")  # and Garmin, with a wide link
+WATCHES = ("coros", "polar")  # never Garmin nor Wahoo
 OF_STRAVA = or_(Activity.strava_activity_id.is_not(None), Activity.raw_data["resource_state"].as_string().is_not(None))
 
 
 def _shareable(c: Caller) -> ColumnElement[bool]:
-    """The rows an assistant may read as they are: a watch recorded them and Strava never wrote on them (its payload
-    stays when the outing is deleted there: `resource_state`)."""
+    """The rows an assistant may read as they are: a watch recorded them and neither Strava (its payload stays when the
+    outing is deleted there: `resource_state`) nor Garmin nor Wahoo wrote on them."""
     from app.services import garmin_data
 
-    watches = [Activity.coros_activity_id, Activity.wahoo_activity_id, Activity.polar_activity_id]
-    rules = [Activity.user_id == c.user.id, ~OF_STRAVA]
-    if c.grant.wide:
-        watches.append(Activity.garmin_activity_id)
-    else:
-        rules += [Activity.garmin_activity_id.is_(None),
-                  Activity.raw_data["via"].as_string().is_distinct_from(garmin_data.VIA),
-                  Activity.raw_data[garmin_data.CARRY_VIA].as_string().is_distinct_from(garmin_data.VIA)]
-    return and_(*rules, or_(*(w.is_not(None) for w in watches)))
+    return and_(
+        Activity.user_id == c.user.id, ~OF_STRAVA,
+        or_(Activity.coros_activity_id.is_not(None), Activity.polar_activity_id.is_not(None)),
+        Activity.garmin_activity_id.is_(None), Activity.wahoo_activity_id.is_(None),
+        Activity.raw_data["via"].as_string().is_distinct_from(garmin_data.VIA),
+        Activity.raw_data[garmin_data.CARRY_VIA].as_string().is_distinct_from(garmin_data.VIA))
 
 
 def _copied(c: Caller) -> ColumnElement[bool]:
     """The rows Strava has and a watch kept its own copy of: that copy may be read, nothing else of the row."""
-    sources = [*WATCHES, "garmin"] if c.grant.wide else list(WATCHES)
-    return and_(Activity.user_id == c.user.id, OF_STRAVA, Activity.watch_json["source"].as_string().in_(sources))
+    return and_(Activity.user_id == c.user.id, OF_STRAVA, Activity.watch_json["source"].as_string().in_(WATCHES))
 
 
 def _activity(row, zone) -> dict:
@@ -314,7 +313,7 @@ def _activity(row, zone) -> dict:
                  "elevation_gain_m": copy.get("total_elevation_gain"),
                  "average_heartrate_bpm": copy.get("average_heartrate"), "max_heartrate_bpm": copy.get("max_heartrate"),
                  "average_speed_mps": copy.get("average_speed"), "calories_kcal": copy.get("calories"),
-                 "sources": [copy["source"]], "attribution": "Garmin" if copy["source"] == "garmin" else None}
+                 "sources": [copy["source"]]}
     else:
         whole = api_v1._activity(row, zone)
         whole.pop("sport_group")
@@ -328,15 +327,14 @@ def _activity_columns() -> tuple:
     return (*api_v1.ACTIVITY_COLUMNS, OF_STRAVA.label("of_strava"), Activity.watch_json)
 
 
-STRAVA_OUT = ("Strava's rules keep its data out of any AI: an outing only Strava has is not listed, and Strava's own "
-              "connector for Claude can give it.")
-RELINK = ("This link was made before PaceForge shared Garmin, WHOOP, Withings, the phone's health data and its own "
-          "scores: to share them, the athlete disconnects it in PaceForge › Réglages › Connexions, then connects "
-          "again.")
+KEPT_OUT = ("The rules of Strava, Garmin and Wahoo keep their data out of this connector: an outing one of them "
+            "brought is not listed. Strava's own connector for Claude can give Strava's.")
+RELINK = ("This link was made before PaceForge shared WHOOP, Withings, the phone's health data and its own scores: to "
+          "share them, the athlete disconnects it in PaceForge › Réglages › Connexions, then connects again.")
 
 
 def _left_out(c: Caller) -> str:
-    return STRAVA_OUT if c.grant.wide else f"{STRAVA_OUT} {RELINK}"
+    return KEPT_OUT if c.grant.wide else f"{KEPT_OUT} {RELINK}"
 
 
 @dataclass
@@ -403,11 +401,12 @@ async def get_activity(db: AsyncSession, c: Caller, args: dict) -> dict:
 # ── health ──────────────────────────────────────────────────────────────────
 
 COROS_ONLY = (coros_data.SOURCE,)
-HEALTH_SOURCES = (coros_data.SOURCE, "Garmin", "WHOOP", "Withings")  # named one by one: Oura is not (its §4(d))
+HEALTH_SOURCES = (coros_data.SOURCE, "WHOOP", "Withings")  # named one by one: never Oura nor Garmin
 PHONE = "Apple Santé"  # « Apple Santé:<device> »
 NO_HEALTH = ("The athlete did not share their health data with this assistant. To do so, they disconnect it in "
              "PaceForge › Réglages › Connexions, then connect again and tick « mes données de santé ».")
-OURA_OUT = "Oura's agreement keeps its data to Oura's own connector: they are not here."
+CLOSED = ("Garmin's and Oura's agreements keep their data out of this connector: they are not here. Oura has its own "
+          "connector.")
 
 
 def _health_open(c: Caller) -> None:
@@ -444,7 +443,7 @@ async def get_health(db: AsyncSession, c: Caller, args: dict) -> dict:
         unit = "minutes" if units[metric] == "s" else units[metric]
         days.setdefault(day.isoformat(), []).append(
             {"metric": metric, "value": round(float(value), 1), "unit": unit, "source": source})
-    note = f"{coros_data.FITNESS_ONLY} Say each value's source with it. {OURA_OUT}"
+    note = f"{coros_data.FITNESS_ONLY} Say each value's source with it. {CLOSED}"
     return {"from": first.isoformat(), "to": last.isoformat(), "days": days,
             "note": note if c.grant.wide else f"{note} {RELINK}"}
 
@@ -454,7 +453,8 @@ async def get_health(db: AsyncSession, c: Caller, args: dict) -> dict:
 @contextmanager
 def _only_shared(db: AsyncSession, c: Caller) -> Iterator[None]:
     """Santé's own computation on what an assistant may read: while it runs, every select of this session leaves out
-    Strava's rows and Oura's, so no index holds them. Its in-process caches key on what the selects return."""
+    the rows of Strava, Garmin, Wahoo and Oura, so no index holds them. Its in-process caches key on what the selects
+    return."""
     session = db.sync_session
     options = (with_loader_criteria(Activity, _shareable(c), include_aliases=True),
                with_loader_criteria(HealthMetric, _readable(HealthMetric.source, True), include_aliases=True),
@@ -476,8 +476,8 @@ def _wide(c: Caller) -> None:
         raise ToolError(RELINK)
 
 
-FROM_STRAVA = ("Not given: activities Strava has are among what it is computed from, and Strava's rules keep that out "
-               "of any AI. The athlete sees it in PaceForge.")
+WITHHELD = ("Not given: activities from Strava, Garmin or Wahoo are among what it is computed from, and their rules "
+            "keep that out of this connector. The athlete sees it in PaceForge.")
 RACE_DAYS = 31 * 30  # the races the prediction reads (race_calibration.MODEL_MONTHS), rounded up
 FORM_DAYS = 7 * 32  # the critical speed's curve: 16 weeks of points, each read on 16 weeks
 
@@ -490,7 +490,7 @@ async def get_recovery(db: AsyncSession, c: Caller, args: dict) -> dict:
     with _only_shared(db, c):
         page = await sante.health_page(db, c.user.id)
     if not page["has_data"] or "dials" not in page:
-        raise ToolError(f"Nothing to read for this athlete yet. {OURA_OUT}")
+        raise ToolError(f"Nothing to read for this athlete yet. {CLOSED}")
     sleep, recovery, training = page["dials"]
     state, verdict = page.get("state") or {}, page.get("verdict") or {}
 
@@ -508,9 +508,9 @@ async def get_recovery(db: AsyncSession, c: Caller, args: dict) -> dict:
     return {"day": page["today"].isoformat(), "sleep_against_8h": ring(sleep), "night_index": ring(recovery),
             "state": state.get("word"), "reasons": [r["label"] for r in state.get("reasons") or [] if r.get("label")],
             "verdict": verdict.get("text"), "hrv": night(page.get("vfc")), "night_heart_rate": night(page.get("fc")),
-            "training_against_usual_week": FROM_STRAVA if hidden else ring(training), "sources": page["providers"],
-            "note": f"{coros_data.FITNESS_ONLY} Computed by PaceForge without Strava's nor Oura's data: it may differ "
-                    "from the Santé page."}
+            "training_against_usual_week": WITHHELD if hidden else ring(training), "sources": page["providers"],
+            "note": f"{coros_data.FITNESS_ONLY} Computed by PaceForge without Strava's, Garmin's, Wahoo's nor Oura's "
+                    "data: it may differ from the Santé page."}
 
 
 async def get_running_form(db: AsyncSession, c: Caller, args: dict) -> dict:
@@ -518,7 +518,7 @@ async def get_running_form(db: AsyncSession, c: Caller, args: dict) -> dict:
 
     _wide(c)
     if await _hidden_since(db, c, FORM_DAYS):
-        raise ToolError(FROM_STRAVA)
+        raise ToolError(WITHHELD)
     card = await runner_form.runner_form(db, c.user.id, (await co.clock(db, c.user)).today, None)
     if card is None:
         raise ToolError("Not enough recent runs to estimate the critical speed.")
@@ -558,7 +558,7 @@ async def get_race(db: AsyncSession, c: Caller, args: dict) -> dict:
     summary = next((r for r in await _races(db, c) if r["id"] == race.id), {"id": race.id, "name": race.name})
     keep = ("name", "distance_km", "elevation", "kind", "crew", "drop_bag", "cutoff_clock")
     return {**summary, "checkpoints": [{k: v for k, v in p.as_dict().items() if k in keep and v is not None}
-                                       for p in points], "predicted_times": FROM_STRAVA}
+                                       for p in points], "predicted_times": WITHHELD}
 
 
 # ── the list ────────────────────────────────────────────────────────────────
@@ -616,7 +616,7 @@ TOOLS: dict[str, tuple] = {
         _schema({"activity_id": {"type": "integer"}}, ("activity_id",)), _READ),
     "get_health": (
         get_health, "Lire les données de santé",
-        "Sleep, night heart rate, HRV, weight and the other daily measurements, each with its source (COROS, Garmin, "
+        "Sleep, night heart rate, HRV, weight and the other daily measurements, each with its source (COROS, "
         "WHOOP, Withings, the phone), if the athlete chose to share them. Without dates: the last 14 days. Never a "
         "medical opinion.", _schema(_SPAN), _READ),
     "get_recovery": (
