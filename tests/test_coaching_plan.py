@@ -60,7 +60,7 @@ FIGURES = {
     # the profiles (docs/coaching.md › « Les profils »)
     "FORME_FLOOR": 75, "FORME_GROWTH": 0.0, "FORME_LIGHT": None, "FORME_LONG_CAP": 90, "FORME_REPS": "fewest",
     "DOSE_CEILING": 0.10, "DOSE_REPS": 1, "DOSE_MAX": 2, "NOVICE": (8, 75), "TRAINED": (10, 3, 240, 90), "NOVICE_EASY_WEEKS": 8, "NOVICE_MAX_DAYS": 4,
-    "PEAK_LONG_CAP": 300, "BIKE_WEEKDAY_AUTO": 120, "SECOND_DAY": 0.7, "BIKE_RECUP_CAP": 120, "BIKE_SECOND_DAY": 1.0,
+    "TAPER_LAST": (2, 40), "PEAK_LONG_CAP": 300, "BIKE_WEEKDAY_AUTO": 120, "SECOND_DAY": 0.7, "BIKE_RECUP_CAP": 120, "BIKE_SECOND_DAY": 1.0,
 }
 # not a training decision: how far ahead to write, a rounding, a stable reading — its line says « choix pratique »
 PRACTICAL = {
@@ -784,3 +784,34 @@ def test_a_run_as_short_as_the_others_is_not_called_long():
                     s.minutes > o.minutes for o in w.sessions if o.kind in (cp.FOOTING, cp.RECUP)))
     assert any(s.kind == cp.LONG for w in weeks for s in w.sessions), "it comes back once it is longer"
     assert not cp.is_long(40, [30]) and cp.is_long(50, [45]) and not cp.is_long(60, [60]) and cp.is_long(75, [75])
+
+
+@pytest.mark.parametrize("peak,weekday", ((None, None), (900, 90), (1500, None)))
+@pytest.mark.parametrize("race_weekday", (0, 2, 5, 6))
+def test_a_taper_gets_shorter_sessions_up_to_the_race(peak, weekday, race_weekday):
+    """The owner's plan, on the 23rd of December: with a peak at 25 h, easy runs of 5 h 20 at J-18 and J-15, longer
+    than at the peak, then 2 h 40 at J-2 and 2 h 35 at J-1."""
+    race = M0 + timedelta(weeks=22, days=race_weekday)
+    inp = replace(_inputs((1, 2, 3, 4, 5, 6), 420, race, minutes=769, long_day=5), intent=cp.COURSE,
+                  level=cp.REGULIER, peak=peak, weekday=weekday, fixed=(cp.Fixed(2, 95),))
+    weeks = cp.build(inp, M0)
+    first = cp.taper_start(race)
+    before = [s for w in weeks if w.monday < first for s in w.sessions][-24:]
+    taper = [s for w in weeks if w.monday >= first for s in w.sessions if s.kind != cp.RACE]
+    assert len(taper) >= 10, "the sessions stay: only their length comes down"
+    for s in taper:
+        left = (race - s.day).days
+        if left <= 2 and s.kind in cp.EASY:
+            assert s.minutes <= 40, (left, s)
+        if peak and s.kind in cp.EASY:
+            easy = [b for b in before if b.kind in cp.EASY]
+            same = max((b.minutes for b in easy if b.day.weekday() == s.day.weekday()), default=max(b.minutes for b in easy))
+            kept = 1 if left > 14 else 0.7 if left > 7 else 0.5
+            assert s.minutes <= max(cp.MIN_SESSION, kept * same), (left, s, same)
+
+
+def test_the_taper_of_a_plan_made_before_the_profiles_is_as_it_was():
+    race = M0 + timedelta(weeks=10, days=5)
+    inp = _inputs((1, 3, 5, 6), 330, race)
+    sessions = [cp.Planned(race - timedelta(days=1), cp.FOOTING, 90, cp.steady(90, 2))]
+    assert cp.ease_taper(sessions, inp, {}, 1.0) == sessions

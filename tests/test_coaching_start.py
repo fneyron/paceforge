@@ -353,31 +353,41 @@ async def test_the_plans_settings_are_in_reglages_and_open_where_a_link_lands(cl
     page = (await client.get("/coaching")).text
     menu = page[page.index('id="coach-addmenu"'):page.index("</details>", page.index('id="coach-addmenu"'))]
     assert 'id="coach-tests-link" href="/coaching/tests"' in menu and "<span>Mes tests</span></a>" in menu
-    assert "coach-follow-add" not in menu, "she follows nobody: Réglages › « Suivre un plan » is enough"
+    assert menu.count('id="coach-follow-add" href="/coaching/athletes"') == 1, "following a plan: an action, here"
     for gone in ("coach-options", "Options du plan", "coaching-sheet.js", "coach-tool-", "Refaire le plan",
                  "Arrêter le coaching", "Partager mon plan", "Comment ça marche"):
         assert gone not in page, gone
     settings = (await client.get("/settings")).text
     group = settings[settings.index('id="entrainement"'):settings.index('id="donnees"')]
     rows = re.findall(r'<details class="pf-srow-d[^"]*" id="([\w-]+)"', group)
-    assert rows == ["plan-jours", "agenda", "calendrier", "methode", "partage", "suivre"], rows
+    assert rows == ["plan-jours", "agenda", "calendrier", "partage"], rows
     labels = re.findall(r'<span class="pf-srow-label">([^<]+)', group)
     assert labels == ["Mon plan", "Éviter mes rendez-vous", "Voir mes séances dans mon agenda",
-                      "Comment mon plan est écrit", "Partager mon plan", "Suivre un plan"], labels
+                      "Partager mon plan"], labels
     # « Mon plan » shows what it is made of, without a tap (owner, 23 Dec 2026: « Je comprends pas ce que ça veut dire »)
     assert '<details class="pf-srow-d" id="plan-jours" open>' in group and "Sortie longue le " in group
-    assert 'href="/coaching?refaire=1">Modifier mon plan</a>' in group and "de la semaine au moins en aisance" in group
+    assert 'href="/coaching?refaire=1">Modifier mon plan</a>' in group
     assert settings.index('id="entrainement"') > settings.index('id="connections"')
-    assert 'id="arreter"' in settings and 'action="/coaching/stop"' in settings
+    # what is about the plan, not a setting, is under « Modifier mon plan » and nowhere else (owner, 23 Dec 2026)
+    edit = (await client.get("/coaching?refaire=1")).text
+    assert "de la semaine au moins en aisance" in edit
+    for gone in ('id="arreter"', 'action="/coaching/stop"', 'id="methode"', "Suivre un plan"):
+        assert gone not in settings, gone
+    for once in ('id="arreter"', 'action="/coaching/stop"', 'id="methode"'):
+        assert edit.count(once) == 1, once
+    assert edit.index("</form>", edit.index('id="coach-onb"')) < edit.index('id="methode"') < edit.index('id="arreter"')
+    assert 'id="coach-plan-edit" href="/coaching?refaire=1"' in (await client.get("/coaching")).text
     # a form, or a former address of the options, comes back on its row, open
     for outil, row in (("agenda", "agenda"), ("agenda-lu", "agenda"), ("calendrier", "calendrier"),
-                       ("partage", "partage"), ("methode", "methode"), ("suivre", "suivre")):
+                       ("partage", "partage")):
         page = (await client.get(f"/settings?outil={outil}")).text
         assert re.search(rf'<details class="pf-srow-d[^"]*" id="{row}" open>', page), outil
         assert page.replace('id="plan-jours" open>', "").count(" open>") == 1, outil
         r = await client.get(f"/coaching?outil={outil}")
         assert r.status_code == 303 and r.headers["location"].startswith(f"/settings?outil={outil}"), outil
         assert r.headers["location"].endswith(f"#{row}"), outil
+    for outil, there in (("methode", "/coaching?refaire=1#methode"), ("suivre", "/coaching/athletes")):
+        assert (await client.get(f"/coaching?outil={outil}")).headers["location"] == there, outil
     for outil in ("forme", "options", "nimporte"):
         assert (await client.get(f"/settings?outil={outil}")).text.count(" open>") == 1, outil  # « Mon plan » alone
     assert (await client.get("/coaching?outil=options")).headers["location"] == "/settings?outil=options#entrainement"
@@ -389,7 +399,8 @@ async def test_the_plans_settings_are_in_reglages_and_open_where_a_link_lands(cl
     assert "coach-tests-link" not in theirs and "C’est fait" not in theirs
     assert 'id="jour"' in theirs and "pf-cal-month-view" in theirs
     mine = (await client.get("/settings")).text
-    assert 'id="entrainement"' not in mine and 'id="partage"' not in mine and 'id="suivre"' in mine
+    assert 'id="entrainement"' not in mine and 'id="partage"' not in mine and "Suivre un plan" not in mine
+    assert 'id="coach-follow-add" href="/coaching/athletes"' in theirs
 
 
 # ── the words: the plan is automatic, nobody needs a coach to have one ───────

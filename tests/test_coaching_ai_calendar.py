@@ -103,12 +103,13 @@ async def test_the_options_and_the_method_name_it_only_while_it_exists(client, d
     switch = re.search(r'<form method="post" action="/settings/plan-ai" class="pf-srow-form" id="plan-ia">.*?</form>',
                        group, re.S).group(0)
     assert "Ajustement par une IA" in switch and 'aria-checked="false"' in switch, "off by default"
-    assert rp.fr(plan_ai.METHOD_LINE) in group
+    assert rp.fr(plan_ai.METHOD_LINE) in (await client.get("/coaching?refaire=1")).text
     athlete.plan_ai_consent_at = NOW
     assert 'role="switch" aria-checked="true"' in (await client.get("/settings")).text.split('id="plan-ia"')[1]
     monkeypatch.setattr(settings, "PLAN_AI_ENABLED", False)
     page = (await client.get("/settings")).text
-    assert 'id="plan-ia"' not in page and plan_ai.METHOD_LINE[:20] not in page
+    assert 'id="plan-ia"' not in page
+    assert plan_ai.METHOD_LINE[:20] not in (await client.get("/coaching?refaire=1")).text
 
 
 async def test_with_the_feature_off_no_trace_at_all(client, db_session, athlete, ai_on, same_today, monkeypatch):

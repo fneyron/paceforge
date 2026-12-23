@@ -323,7 +323,7 @@ async def test_a_plan_needs_two_to_six_days_and_a_race_of_the_athlete(client, pe
     page = (await client.get("/coaching")).text
     assert '<b class="pf-coach-lead">J‑75</b> · <span class="pf-coach-race">Trail des Crêtes</span>' in page
     assert "Semaine 1 sur" not in page and "pf-coach-phases" not in page and "bêta" not in page
-    assert 'id="coach-main"' in page and "Comment mon plan est écrit" in (await client.get("/settings")).text
+    assert 'id="coach-main"' in page and "Comment mon plan est écrit" in (await client.get("/coaching?refaire=1")).text
 
 
 # ── matching with the recorded activities (pure) ────────────────────────────
@@ -481,8 +481,8 @@ async def test_no_session_runs_ten_percent_past_the_longest_run_of_the_last_thir
     seqs = {r.id: r.seq for r in rows}
     await co.sync(db_session, plan, athlete)
     assert {r.id: r.seq for r in await _rows(db_session, athlete)} == seqs
-    # the athlete's fold says the rule, in her words (Réglages › « Comment mon plan est écrit »)
-    page = (await client.get("/settings")).text
+    # the athlete's fold says the rule, in her words (« Modifier mon plan » › « Comment mon plan est écrit »)
+    page = (await client.get("/coaching?refaire=1")).text
     assert "+10\u202f% max" in page and "par sortie, comparé à la plus longue des 30 derniers jours" in page
 
 
@@ -943,9 +943,9 @@ async def test_the_page_prints_each_number_once_and_explains_in_one_fold(client,
     summary = cv.week_summary(await co.sync(db_session, plan, athlete), cp.monday_of(nxt.day), {})
     assert (f"{viz.hm(summary['planned'])} prévues" in main or f"/ {viz.hm(summary['planned'])}<" in main), \
         "the week's planned time on its line"
-    settings = (await client.get("/settings")).text  # « Comment mon plan est écrit »: Réglages › Entraînement
-    assert settings.count(">Comment mon plan est écrit<") == 1 and "Comment ça marche" not in page, "its row, once"
-    assert re.search(r"10\s%", settings.split('id="methode"')[1])
+    edit = (await client.get("/coaching?refaire=1")).text  # « Comment mon plan est écrit »: under « Modifier mon plan »
+    assert edit.count(">Comment mon plan est écrit<") == 1 and "Comment ça marche" not in page, "its row, once"
+    assert re.search(r"10\s%", edit.split('id="methode"')[1])
     assert not re.search(r"Bosquet|Mujika|Seiler|\(H\)", page), "sources and (H) stay in the docs and the code"
     # a heart-rate range once a maximum is known (the app's zones), none without
     easy = next(r for r in await _rows(db_session, athlete) if r.day > same_today and r.kind == cp.FOOTING)
@@ -974,3 +974,29 @@ async def test_the_activities_are_a_view_of_coaching(client, people, db_session)
     assert '<h1 class="pf-h1">Coaching</h1>' in page and '<a href="/activities" aria-current="true">Liste</a>' in page
     assert '<a href="/coaching?vue=semaine">Semaine</a>' in page and '<a href="/coaching?vue=mois">Mois</a>' in page
     assert '<a href="/coaching" class="pf-back">' not in page, "a view of the tab: no way back"
+
+
+async def test_a_plan_made_again_rewrites_what_the_ai_had_changed(people, beta, db_session, same_today):
+    """The owner's plan, on the 23rd of December: made again with another volume, its first two weeks stayed as the AI
+    had left them for the former one. What a person edited stays."""
+    athlete = people.athlete
+    c = await co.clock(db_session, athlete)
+    answers = {"route_id": None, "days": [1, 3, 5, 6], "long_day": 6, "intent": cp.PROGRESSER}
+    plan = await co.save_plan(db_session, athlete, c, base=300, **answers)
+    await co.sync(db_session, plan, athlete)
+    ahead = [r for r in await _rows(db_session, athlete) if r.day > same_today and r.kind == cp.FOOTING]
+    changed, edited = ahead[0], ahead[1]
+    changed.minutes, changed.structure = 175, {**cp.steady(175, 2), "ai": True}
+    edited.minutes, edited.structure, edited.origin, edited.pinned = 175, {**cp.steady(175, 2), "ai": True}, "athlete", True
+    day = max(r.day for r in ahead) + timedelta(days=400)
+    db_session.add(CoachingSession(plan_id=plan.id, user_id=athlete.id, day=day, auto_day=None, kind=cp.FOOTING,
+                                   minutes=30, structure={**cp.steady(30, 2), "ai": True}, status="planned", origin="auto"))
+    await db_session.flush()
+    await co.sync(db_session, plan, athlete)
+    assert changed.minutes == 175, "between two plans, the AI's change stays"
+    plan = await co.save_plan(db_session, athlete, c, base=120, **answers)
+    await co.sync(db_session, plan, athlete)
+    rows = {r.id: r for r in await _rows(db_session, athlete)}
+    assert changed.id not in rows or (rows[changed.id].minutes < 175 and "ai" not in rows[changed.id].structure)
+    assert rows[edited.id].minutes == 175
+    assert day not in {r.day for r in rows.values()}, "the session the AI had added goes with the former plan"

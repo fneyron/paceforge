@@ -1,4 +1,4 @@
-"""Réglages › « Comment mon plan est écrit » (docs/coaching.md): the athlete's own plan first (its phases, its volume),
+"""« Modifier mon plan » › « Comment mon plan est écrit » (docs/coaching.md): the athlete's own plan first (its phases, its volume),
 three figures to remember, then the rules by question, folded, a few short lines each. Owner, 23 Dec 2026: the former
 list of some twenty paragraphs was « pas dingue en termes d'UX ». Only the rules of this plan are said: its intent, its
 level, its sport, its number of days — never the four cases one after the other."""

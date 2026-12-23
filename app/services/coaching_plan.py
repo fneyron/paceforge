@@ -110,6 +110,7 @@ SECOND_DAY = 0.7  # (H) an easy run lasts 70 % of the long run at most, and in a
 SHORT_RACE_LONG = (1.5, 60)  # (H) a plan made with the profiles: the long run stops at 1.5 × the expected race time (the race distance and a little more at an easy pace: Fokkema 2020, half-marathon), never under 1 h; a race of 1 h 20 or more keeps LONG_CAP_RANGE
 TWO_DAYS_QUALITY = 55  # (H) at two days a week the week tops out at the long run's cap plus a 55-min session: what its two sessions can hold (no study), so that a light week and the taper are lighter than the weeks around them
 NO_LONG_BEFORE_RACE = 3  # (H) no long run from J-3 on: the taper cuts the volume (Bosquet 2007), the day is ours
+TAPER_LAST = (2, 40)  # (H) the last 2 days before the race: an easy run lasts 40 min at most (no study gives the length; the taper cuts the volume and keeps the sessions: Bosquet 2007)
 QUALITY_FROM_DAYS = 2  # (H) one quality session from 2 sessions a week (the race counts as one), never on consecutive days: two sessions a week improve the less fit (Wenger & Bell 1986), intensity carries the effect at low frequency (Lenk 2025; Gliemann 2015), 48 h after a hard effort (Stanley 2013)
 QUALITY_MIN_WEEK = 75  # (H) …in a week of 75 min or more (a 45-min session and a 30-min run; the race's own minutes count in its week)
 QUALITY_FROM_DAYS_BEFORE = 3  # (H) a plan made before the profiles: one quality session from 3 available days, as it was made
@@ -1434,6 +1435,53 @@ def week_sessions(monday: date, inp: Inputs, info: dict, phase: str, index: int,
     return sorted((with_climb(s, goal, share) for s in out), key=lambda s: s.day)
 
 
+def _usual(inp: Inputs, targets: dict[date, dict], counts: dict[date, int]) -> dict[int, int]:
+    """{weekday: its longest easy or long run of the 4 weeks before the taper}, as the rules write those weeks (not
+    read from the sessions kept: the same answer whatever the day it is asked). Empty without a race or such a week."""
+    out: dict[int, int] = {}
+    if inp.goal.race_day is None:
+        return out
+    first = taper_start(inp.goal.race_day)
+    for m in (first - timedelta(weeks=i) for i in range(1, 5)):
+        if m < inp.start_monday or m not in targets:
+            continue
+        for s in week_sessions(m, inp, targets[m], phase_of(m, inp), (m - inp.start_monday).days // 7, counts.get(m, 0)):
+            if s.kind in EASY:
+                out[s.day.weekday()] = max(out.get(s.day.weekday(), 0), s.minutes)
+    return out
+
+
+def ease_taper(sessions: list[Planned], inp: Inputs, usual: dict[int, int], share: float) -> list[Planned]:
+    """A taper week's easy runs and long run, each held to what its day may take. The volume comes down by shorter
+    sessions, their number and the intensity kept (Bosquet 2007), so:
+    - in the last TAPER_LAST days, an easy run is short, whatever the week still had to hold;
+    - for a plan written `within_days` (a peak or a weekday limit the athlete chose), no run is longer than its
+      weekday's longest of the 4 weeks before (`usual`; the shortest of them on a day that had none), times the most race_prep's band keeps of the volume
+      (TAPER_SHARE_EARLY from J-14, TAPER_SHARE_LATE from J-7).
+    The minutes taken off are not asked for elsewhere. The weekly sessions and the reminder keep their length."""
+    rd = inp.goal.race_day
+    if rd is None or inp.intent is None:  # a plan made before the profiles keeps the rules it was made with
+        return sessions
+    out = []
+    for s in sessions:
+        left = (rd - s.day).days
+        if s.kind not in EASY or left <= 0 or is_held(s.structure) or is_weekly(s.structure):
+            out.append(s)
+            continue
+        most = s.minutes
+        if within_days(inp) and usual:
+            kept = 1.0 if left > rp.TAPER_DAYS else rp.TAPER_SHARE_EARLY[1] if left > 7 else rp.TAPER_SHARE_LATE[1]
+            most = min(most, max(MIN_SESSION, floor5(kept * usual.get(s.day.weekday(), min(usual.values())))))
+        if left <= TAPER_LAST[0]:
+            most = min(most, TAPER_LAST[1])
+        if most < s.minutes:
+            structure = steady(most, 1 if s.kind == RECUP else 2)
+            s = with_climb(Planned(s.day, s.kind, most, with_sport(structure, BIKE) if inp.sport == BIKE else structure),
+                           inp.goal, share)
+        out.append(s)
+    return out
+
+
 def is_long(minutes: int, others) -> bool:
     """Whether the long day's run is one in name: a week of 1 h on two days came out as « Footing 30 min » and
     « Sortie longue 30 min » (the owner, on the 23rd of December). Its minutes stay: only what it is called changes."""
@@ -1502,6 +1550,7 @@ def build(inp: Inputs, today: date) -> list[Week]:
         run = run + 1 if ph == last else 0
         counts[m], last = run, ph
         m += timedelta(weeks=1)
+    usual = _usual(inp, targets, counts)
     real = [(d, minutes) for d, minutes in inp.recent if d <= today]
     ahead: list[tuple[date, int]] = []  # the plan's sessions that stand for runs: those to come, or all without `real`
     m = mondays[0] if real else min(inp.start_monday, mondays[0])
@@ -1514,6 +1563,8 @@ def build(inp: Inputs, today: date) -> list[Week]:
                                   + [minutes for d, minutes in ahead if first <= d < start], default=None),
                               taper=phase == "affutage")
         sessions = week_sessions(m, inp, info, phase, index, counts.get(m, 0), limit)
+        if phase == "affutage":
+            sessions = ease_taper(sessions, inp, usual, climb_share(m, inp))
         if inp.occasions and phase != "apres":
             from app.services import coaching_around  # it reads this module
 

@@ -140,7 +140,9 @@ choisie.
 
 « Refaire le plan » rouvre cet écran avec les réponses du plan (jamais celles de l’habitude) et le volume recalculé :
 la semaine en cours redevient la semaine 0, ce que le ressenti avait changé est oublié ; les séances faites, passées
-ou modifiées par une personne restent.
+ou modifiées par une personne restent. Celles que l’IA avait ajustées pour l’ancien plan sont réécrites aussi
+(`coaching.forget_ai`) : gardées, elles laissaient les deux semaines à venir comme avant, quel que soit le nouveau
+volume. L’IA peut les ajuster de nouveau ensuite.
 
 ## L’objectif et le temps de course
 
@@ -630,6 +632,7 @@ Le plan est en **minutes** (arrondies à 5), jamais en kilomètres.
 | Semaines | Du lundi au dimanche, à l’horloge de l’athlète ; de la semaine en cours à celle de la course, 24 semaines au plus (une course plus lointaine : des semaines de base d’abord). | choix pratique `HORIZON_WEEKS` |
 | Phases | Base → Spécifique (les 6 dernières semaines avant l’affûtage, 8 quand le plan en compte 16 ou plus avant lui) → Affûtage → le jour de la course, une séance « Course » liée au parcours. Sans course : « Progression ». | (H) chiffre `SPECIFIC_WEEKS`, `SPECIFIC_LONG_FROM`. Aucune étude ne fixe la durée d’une phase : les modèles de périodisation tiennent plus de la tradition que de la preuve (Kiely 2012). 6 à 8 semaines : la durée sur laquelle les séances de la phase ont été étudiées (6 semaines : Barnes 2013 ; 7 : Seiler 2013 ; 8 : Helgerud 2007 ; 10 : Esfarjani 2007). |
 | Affûtage | Les semaines qui contiennent J-14 → J-1. Volume : les bandes de la page de course (`race_prep.week_target`), J-14 → J-8 à 55–70 % de la base, J-7 → J-1 à 35–50 %, au milieu de la bande ; la base est la médiane des 4 semaines qui précèdent. L’intensité reste : un rappel court par semaine. | Bosquet 2007 (2 semaines, volume réduit de 41 à 60 %, intensité gardée) ; Mujika 2003 (comme `race_prep`) |
+| Séances de l’affûtage | Les deux derniers jours avant la course, un footing dure 40 min au plus (`TAPER_LAST`). Avec un pic ou une limite en semaine choisis, aucune sortie ne dépasse la plus longue du même jour des 4 semaines d’avant, ni 70 % de celle-ci à partir de J-14, ni 50 % à partir de J-7 (le haut des bandes de `race_prep`). Ce qui est retiré n’est pas reporté ailleurs (`ease_taper`). | Le principe : le volume baisse, le nombre de séances et l’intensité restent (Bosquet 2007). Les 40 min et le partage par séance : (H), aucune étude. |
 | Progression de la semaine | Volume de départ, puis +10 % par semaine de charge. | (H) chiffre `GROWTH`. Aucune étude ne rend 10 % protecteur : un programme gradué à 10 % n’a pas blessé moins qu’un programme plus rapide (20,8 % contre 20,3 %, Buist 2008). Les hausses trouvées avec plus de blessures sont plus fortes : plus de 30 % sur deux semaines (Nielsen 2014, non significatif), 20 à 60 % d’une semaine à l’autre (Damsted 2019, à 21 jours seulement). 10 % reste sous ces seuils. Une revue systématique conclut à des preuves « très limitées » d’un lien entre hausse de charge et blessure (Damsted 2018, 4 études). |
 | **Progression d’une séance** | **Aucune séance ne dure plus de 10 % de plus que la plus longue sortie des 30 jours qui la précèdent.** Pour les jours passés : les sorties réelles de l’athlète (toute sortie de course enregistrée, dans le plan ou non, et les séances cochées « Fait » à la main). Pour les jours à venir : les séances que le plan écrit. Sans aucune sortie enregistrée sur 30 jours, il n’y a rien à comparer : les séances du plan tiennent lieu de sorties. Arrondi à 5 min vers le bas ; un pas de 5 min reste toujours permis (sous 50 min c’est plus de 10 % : la limite de l’arrondi, pas celle de l’étude) ; jamais sous 30 min. En affûtage, aucune séance ne grandit : pas plus longue que la plus longue des 30 jours précédents (le volume baisse : Bosquet 2007). Une semaine qui ne tient pas dans des séances aussi courtes **demande moins que son objectif** : les séances de qualité gardent leur place, les séances faciles rendent les minutes. | Frandsen 2025 `SPIKE`, `SPIKE_DAYS`, `session_limit` : 5 205 coureurs, 18 mois. Une séance dépassant de plus de 10 % la plus longue des 30 derniers jours allait avec plus de blessures de surmenage (+64 % de 10 à 30 %, +128 % au-delà du double) ; la hausse d’une semaine à l’autre, elle, n’y était pas liée. Limites dites par les auteurs : étude d’observation, blessures déclarées, mesure en **distance** — PaceForge compte en **temps**, c’est sa transposition. |
 | Semaine légère | Une semaine sur quatre à 75 % de la dernière semaine de charge ; la suivante reprend la progression. | (H) chiffre `LIGHT_EVERY`, `LIGHT_FACTOR`. Le principe : une charge élevée et sans variation va avec plus de maladies bénignes (Foster 1998, 25 athlètes) ; « éviter une monotonie excessive » (Meeusen 2013). Aucune étude ne fixe le cycle ni la baisse. |
@@ -1542,7 +1545,7 @@ un écran large, le jour reste à côté du mois (sous la semaine), et « + » p
    et **la phrase tirée du plan** sur son volume (`coaching_screen.volume_line`) — « De 3h00 à 8h15 par semaine ; une
    semaine plus légère sur quatre. », et quand il cesse de monter sa vraie raison : « Plafonné à 11h25 : le plafond
    pour une course de 12h49. » ou « Plafonné à 8h35 : trois jours de course, sortie longue de 3h30 au plus. » — sont
-   en tête de Réglages › « Comment mon plan est écrit » (`services/coaching_method`), plus sous les barres (propriétaire, 6 déc. 2026 :
+   en tête de « Modifier mon plan » › « Comment mon plan est écrit » (`services/coaching_method`), plus sous les barres (propriétaire, 6 déc. 2026 :
    « Il faut alléger la partie coaching il y a trop d'informations »).
 3. **Le calendrier, en semaine ou en mois.** Les deux vues sont dans la page ; la feuille de style en montre une : le
    **mois sur un écran large, la semaine sur un téléphone** (propriétaire, 18 déc. 2026 : « Met la vue mois par
@@ -1653,9 +1656,16 @@ longue, l’évolution du volume, puis « Modifier mon plan » (l’écran de d�
 « Objectif et jours de course » (propriétaire, 23 déc. 2026 : « Je comprends pas ce que ça veut dire » : rien n’y était
 montré, et « jours de course » se lisait aussi comme jours de compétition). Puis « Adapter à ma forme », « Envoyer mes
 séances sur ma montre » (sans marque), « Ajustement par une IA », « Éviter mes rendez-vous », « Voir mes séances dans
-mon agenda », « Comment mon plan est écrit » ; dans Partage, « Partager mon plan » et « Suivre un plan ».
+mon agenda » ; dans Partage, « Partager mon plan ».
 
-**« Comment mon plan est écrit »** (Réglages › Entraînement ; ailleurs dans ce document, son ancien nom : « Comment ça
+**Ce qui touche au plan se trouve depuis le plan** (propriétaire, 23 déc. 2026 : « les settings du plan avec les jours
+dispo tu es sûr que c’est le meilleur endroit ? », puis « regarde pour tous les éléments de settings »). La ligne de
+l’objectif, dans Coaching, porte « Modifier » : le même écran « Modifier mon plan » que depuis Réglages, et le retour
+ramène d’où l’on vient. Sous cet écran, et nulle part ailleurs : « Comment mon plan est écrit » et « Arrêter le
+coaching » (jamais pour la personne qui suit, ni à la création). « Suivre un plan » est une action : dans « + » de
+Coaching, et « Suivre un autre plan » sous un plan suivi. `partials/coaching_plan_about.html`, `MOVED_TOOLS`.
+
+**« Comment mon plan est écrit »** (sous « Modifier mon plan » ; ailleurs dans ce document, son ancien nom : « Comment ça
 marche »). Refait le 23 décembre 2026 (propriétaire : « pas dingue en terme d’ux » ; c’était une liste d’une vingtaine
 de paragraphes). D’abord le plan de l’athlète : ses phases, leur couleur, leurs dates, celle du moment (la phrase du
 volume est dans « Mon plan »). Puis trois chiffres : 80 % en aisance, une ou deux séances dures au plus, +10 % au plus par sortie. Puis les
@@ -1691,8 +1701,8 @@ les routes et les tables gardent « coach » pour le rôle : la personne qui sui
   renvoient à la page, sur `#jour`.
 - **Une seule navigation entre les plans** (propriétaire, 8 décembre 2026 : « On ne peut pas améliorer quand on suit
   des gens l’interface, la simplifier ? ») : sous le titre « Coaching », la rangée « Mon plan · <Prénom> » —
-  « Mon plan » (ou l’écran de départ pour qui n’en a pas), chaque plan suivi. Un autre code : « + » › « Suivre un autre
-  plan », ou Réglages › « Suivre un plan ». Plus de liste
+  « Mon plan » (ou l’écran de départ pour qui n’en a pas), chaque plan suivi. Un autre code : « + » › « Suivre un
+  plan », ou « Suivre un autre plan » sous un plan suivi. Plus de liste
   « Plans suivis » à traverser, plus de retour vers elle, plus de titre au prénom (la pastille pleine dit de qui est
   le plan). Sans plan à soi, `/coaching` mène au premier plan suivi ; « Ne plus suivre » ramène à `/coaching`.
 - `/coaching/athletes` (« Suivre un plan ») : le champ du code, rien d’autre. `/coaching/athletes/<id>` : **le même

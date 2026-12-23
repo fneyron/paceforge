@@ -128,14 +128,14 @@ async def test_the_athlete_turns_it_on_and_off_per_person_with_its_date(client, 
     assert link.health_shared_at is not None, "the consent's date"
     assert (await co.link_of(db_session, athlete.id, other.id)).health_shared_at is None
     # « Comment ça marche » no longer says « ne voit jamais pourquoi »
-    how = (await client.get("/settings?outil=partage")).text.split('id="methode"')[1]
+    how = (await client.get("/coaching?refaire=1")).text.split('id="methode"')[1]
     assert cv.NEVER_WHY not in how and cv.SHARED_WHY in how
     # off in one tap, without JavaScript too
     r = await client.post(f"/coaching/coaches/{coach.id}/sante", data={"value": "off"})
     assert r.status_code == 303 and r.headers["location"] == "/settings?outil=partage#partage"
     await db_session.refresh(link)
     assert link.health_shared_at is None
-    how = (await client.get("/settings?outil=partage")).text.split('id="methode"')[1]
+    how = (await client.get("/coaching?refaire=1")).text.split('id="methode"')[1]
     assert cv.NEVER_WHY in how
 
 
@@ -392,8 +392,8 @@ async def test_the_followed_plans_are_one_touch_away_at_the_top_of_coaching(clie
     page = (await _as(client, coach).get(f"/coaching/athletes/{athlete.id}")).text
     nav = re.search(r'<nav class="pf-coach-plans" aria-label="Plans">(.*?)</nav>', page, re.S).group(1)
     assert '<a href="/coaching?refaire=1">Mon plan</a>' in nav, "the follower has no plan: « Mon plan » makes one"
-    assert nav.count("<a ") == 2, "the plans alone (owner, 23 Dec 2026: « encombré »); one more code: Réglages"
-    assert 'id="suivre"' in (await _as(client, coach).get("/settings")).text
+    assert nav.count("<a ") == 2, "the plans alone (owner, 23 Dec 2026: « encombré »)"
+    assert page.count('href="/coaching/athletes"') == 1, "one more code: under the followed plan"
     assert "Plans suivis" not in page and '<h1 class="pf-h1">Coaching</h1>' in page
     assert f'<a href="/coaching/athletes/{athlete.id}" aria-current="page">Stella</a>' in nav
     # the athlete follows nobody: no row on her own page
