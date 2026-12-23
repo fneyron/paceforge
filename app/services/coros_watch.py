@@ -100,7 +100,8 @@ def course(row, *, reference: float | None, critical=None, goal=None) -> dict:
             last_rest = sets[-1].get("targetValue", 0) if sets[-1]["sectionType"] == RECOVERY else 0
             continue
         section = _section(step)
-        if last_rest and section["sectionType"] == COOLDOWN \
+        # … or off the easy running that comes before it (a weekly session's: coaching_plan.fitted)
+        if last_rest and (section["sectionType"] == COOLDOWN or step["intensity"] == "ACTIVE") \
                 and section.get("targetValue", 0) - last_rest >= SHORTEST_COOLDOWN_S:
             section["targetValue"] -= last_rest
         last_rest = 0

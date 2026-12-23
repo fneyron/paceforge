@@ -85,7 +85,8 @@ class CoachingPlan(Base):
     # the athlete's day « Séance du jour » was last sent by push (services/push_matin): never twice the same morning
     morning_push_on: Mapped[date | None] = mapped_column(Date, nullable=True)
     # {"weekly": [{"day": 0–6, "minutes", "name"}, …], "declined": […], "off": […]}: the hard sessions of the athlete's
-    # own (a club's) every week, around which the plan is written, and the days refused; read by coaching.fixed_of
+    # own every week (without a name of theirs, the plan writes the content), around which the plan is written, and the
+    # days refused; read by coaching.fixed_of
     # (before 23 Dec 2026 a single one, at the root)
     fixed: Mapped[dict | None] = mapped_column(JSONType, nullable=True)
     # when the athlete can run: « matin,midi,soir » (None: all three)

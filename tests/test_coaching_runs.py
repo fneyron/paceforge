@@ -233,7 +233,7 @@ def test_the_notice_names_the_day_and_the_session():
         == "de ta séance intense de 1h15"
     assert cv._of_session({"kind": cp.QUALITY, "minutes": 75, "structure": {"key": cp.FIXED_KEY,
                                                                               "name": "Séance club"}}) \
-        == "de ta séance intense de 1h15", "the name given by default before 26 Nov 2026 reads as today's"
+        == "de ta séance club de 1h15", "a name the athlete typed"
     assert cv._of_session({"kind": cp.QUALITY, "minutes": 60, "structure": cp.fixed_structure(cp.Fixed(2, 60, "Piste"))}) \
         == "de ta séance « Piste » de 1h00"
     assert cv._your_session({"kind": cp.QUALITY, "structure": cp.quality_session("intervalles", 6)[2]}) == (
@@ -604,9 +604,8 @@ async def test_a_hard_session_most_tuesdays_is_kept_there_by_itself(client, peop
     assert a["recur"]["state"] == cr.YES and a["changes"] == [], "no one-off change: the fixed session's rules"
     assert len([r for r in rows if r.day == TUE and r.status != co.CANCELLED]) == 1, "today: the run's session alone"
     nxt = [r for r in rows if r.day == TUE + timedelta(weeks=1) and r.status != co.CANCELLED]
-    assert len(nxt) == 1 and cp.is_fixed(nxt[0].structure) and nxt[0].minutes == 95
-    assert cp.title(nxt[0].kind, nxt[0].structure) == "Séance intense" and cv.short_title(nxt[0].kind, nxt[0].structure) \
-        == "Séance" and nxt[0].structure["text"] == "Son contenu est le tien."
+    assert len(nxt) == 1 and cp.is_weekly(nxt[0].structure) and nxt[0].minutes == 95
+    assert nxt[0].kind in cp.HARD and nxt[0].structure["text"], "no name typed: the plan writes its content"
     # applied once: the page, the plan read again, the daily round, the follower's page write nothing more
     first, fixed = _state_of(await _rows(db_session, athlete)), plan.fixed
     await client.get("/coaching")
@@ -680,7 +679,7 @@ async def test_not_every_tuesday_puts_the_week_back_and_never_sets_it_again(clie
     rows = await _rows(db_session, athlete)
     wed = next(x for x in rows if x.day == WED)
     assert wed.kind == cp.RECUP and co.marked(wed)
-    assert not [x for x in rows if cp.is_fixed(x.structure) and x.status != co.CANCELLED], "no fixed session left"
+    assert not [x for x in rows if cp.is_weekly(x.structure) and x.status != co.CANCELLED], "no fixed session left"
     after = _state_of(rows)
     await client.get("/coaching")
     assert _state_of(await _rows(db_session, athlete)) == after, "read again: nothing more"
@@ -713,7 +712,7 @@ async def test_stopped_from_the_calendar_it_never_comes_back(client, people, db_
     the next Tuesday's hard run no longer sets it."""
     athlete, _p = await _tuesdays(client, db_session, people, clock)
     await client.get("/coaching")
-    ahead = next(x for x in await _rows(db_session, athlete) if x.day == TUE + timedelta(weeks=1) and cp.is_fixed(x.structure))
+    ahead = next(x for x in await _rows(db_session, athlete) if x.day == TUE + timedelta(weeks=1) and cp.is_weekly(x.structure))
     r = await client.post(f"/coaching/sessions/{ahead.id}/weekly/stop", headers=HTMX)
     assert r.status_code == 200
     plan = await _plan_of(db_session, athlete)
@@ -733,7 +732,7 @@ async def test_stopped_from_the_calendar_it_never_comes_back(client, people, db_
 async def test_moved_to_another_weekday_the_day_it_leaves_is_declined(client, people, db_session, clock):
     athlete, _p = await _tuesdays(client, db_session, people, clock)
     await client.get("/coaching")
-    ahead = next(x for x in await _rows(db_session, athlete) if x.day == TUE + timedelta(weeks=1) and cp.is_fixed(x.structure))
+    ahead = next(x for x in await _rows(db_session, athlete) if x.day == TUE + timedelta(weeks=1) and cp.is_weekly(x.structure))
     await client.post(f"/coaching/sessions/{ahead.id}/weekly", data={"fixed_day": "3", "fixed_minutes": "60", "fixed_name": ""})
     plan = await _plan_of(db_session, athlete)
     assert co.fixed_of(plan) == (cp.Fixed(3, 60, cp.FIXED_NAME),) and co.declined_days(plan) == [1]

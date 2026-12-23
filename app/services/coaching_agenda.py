@@ -356,8 +356,8 @@ def place(rows: list[CoachingSession], agenda: cs.Agenda, plan: CoachingPlan, to
     """The sessions from today on given their time (coaching_slots.place) and, for a future day with no room, their
     day; `movable(row)`: whether the plan may rewrite the row (a generated session nobody touched); `touch(row)`:
     a change a calendar must see. True when a row changed."""
-    # the fixed session (the club's) has its own hour: the agenda gives it none and never calls its day full
-    live = [r for r in rows if r.status != "cancelled" and r.day >= today and not cp.is_fixed(r.structure)]
+    # a weekly session has its own hour and its day: the agenda gives it none and never calls its day full
+    live = [r for r in rows if r.status != "cancelled" and r.day >= today and not cp.is_weekly(r.structure)]
     items = {id(r): _item(r, today, movable) for r in live}
     placed = cs.place(list(items.values()), agenda, plan.weekdays, moments_of(plan), today, now_min, usual)
     changed = False
@@ -402,7 +402,7 @@ def avoid(rows: list[CoachingSession], off: frozenset, plan: CoachingPlan, today
     as a full agenda day does (coaching_slots.place: another free day of the same week, never two hard days in a
     row, only a generated session nobody touched), with no time of day; a session no other day takes stays,
     flagged as a full day's. True when a row changed."""
-    live = [r for r in rows if r.status != "cancelled" and r.day >= today and not cp.is_fixed(r.structure)]
+    live = [r for r in rows if r.status != "cancelled" and r.day >= today and not cp.is_weekly(r.structure)]
     items = {id(r): _item(r, today, movable) for r in live}
     for item in items.values():
         item.start, item.chosen = None, False  # no calendar: no time of day is given

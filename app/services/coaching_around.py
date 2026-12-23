@@ -100,11 +100,11 @@ class _Week:
         return True
 
     def keep_away(self, days: set[date], first: date) -> None:
-        """The plan's hard sessions next to these hard days go elsewhere, else become a footing. The fixed session
+        """The plan's hard sessions next to these hard days go elsewhere, else become a footing. A weekly session
         and the race are the athlete's: they stay."""
         for s in sorted(self.by.values(), key=lambda s: s.day):
             if (s.day < first or s.day in self.blocked or s.kind not in cp.HARD or s.kind == cp.RACE
-                    or cp.is_fixed(s.structure) or not {s.day - ONE, s.day + ONE} & days):
+                    or cp.is_weekly(s.structure) or not {s.day - ONE, s.day + ONE} & days):
                 continue
             del self.by[s.day]
             if not self.relocate(s, first):
@@ -149,7 +149,7 @@ class _Week:
         if as_long and usual is not None and usual is not there and usual.day >= first:
             del self.by[usual.day]
             freed = usual.day
-        if there is not None and (cp.is_fixed(there.structure) or (as_long and there.kind == cp.LONG)):
+        if there is not None and (cp.is_weekly(there.structure) or (as_long and there.kind == cp.LONG)):
             there = None  # replaced
         if race and own:
             if there is not None and there.kind in (cp.QUALITY, cp.HILLS):

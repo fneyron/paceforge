@@ -37,7 +37,8 @@ FORM = ("« Adapter à ma forme », si tu l’actives : après une nuit de récu
 RACE = ("Il vise ton objectif, sinon l’estimation de la page de ta course.",
         "Deux semaines d’affûtage avant : le volume baisse, quelques efforts courts restent.")
 RACE_TRAIL = "En trail, tes sorties longues visent aussi un dénivelé, qui monte au fil des semaines."
-AROUND = ("Ajoute ta séance de club dans Coaching et coche « Chaque mercredi » : il garde ce jour et écrit le reste autour. "
+AROUND = ("Ajoute ta séance de club dans Coaching, coche « Chaque mercredi » et donne-lui un nom : il garde ce jour et "
+          "écrit le reste autour. Sans nom, il écrit la séance. "
           "Deux par semaine au plus.",
           "Une séance intense que tu fais déjà le même jour la plupart des semaines : il la garde tout seul.",
           "Un événement où tu as répondu « Je viens » compte comme ta séance du jour.",

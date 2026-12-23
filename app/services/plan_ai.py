@@ -327,7 +327,7 @@ def _why(row: CoachingSession, today: date, garmin: Garmin | None = None) -> str
     g = garmin or Garmin()
     if row.kind == cp.RACE:
         return "course"
-    if cp.is_fixed(row.structure):
+    if cp.is_weekly(row.structure):
         return "seance_chaque_semaine"
     if cp.is_event(row.structure):
         return "evenement"

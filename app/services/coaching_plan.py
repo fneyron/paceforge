@@ -191,13 +191,16 @@ NOVICE_MAX_DAYS = 4  # (H) …and at most 4 running days used, a day off between
 # ── the weekly sessions (docs/coaching.md › « Les séances de chaque semaine ») ──
 # Recurring hard sessions the athlete brings — a club's intervals, a track night — each on its weekday, at its
 # duration, added in Coaching's calendar (« Chaque semaine ») or set by the plan itself from a hard-session habit
-# (coaching_runs.habit). The plan writes no repetitions for them: their content is the athlete's. They are the week's
-# quality sessions. Their words never assume a club (the owner, on the 26th of November: « On ne sait pas si c'est une
+# (coaching_runs.habit). They are the week's quality sessions. The plan writes their content, from the phase as its own
+# sessions (`weekly_session`; owner, on 23/12/2026: « Il n'y a pas de vrai séance fractionné etc ? »); one the athlete
+# named, or said to be a club's (FREE_NAME), keeps a content of its own: no repetition is written for it. Their words never assume a club (the owner, on the 26th of November: « On ne sait pas si c'est une
 # sortie club »). « Fixed » is their name in the code, from when a plan had one at most.
 FIXED_MAX = 2  # about two high-intensity sessions a week are enough to progress; a third gave no further gain (Seiler & Tønnessen 2009): as TWO_QUALITY, the long run beside them
 FIXED_KEY = "fixe"  # its structure's key
 FIXED_NAME = "Séance intense"  # choix pratique: its name when none is typed
-FIXED_NAMES_BEFORE = ("Séance club", "Séance fixe", "Séance dure")  # the names given by default before this one: read as it
+FIXED_NAMES_BEFORE = ("Séance fixe", "Séance dure")  # names given by default before this one: read as it
+FIXED_NAME_FIRST = "Séance club"  # the first default, only ever kept in the column's old form: a name of the athlete's since
+FREE_NAME = "Séance libre"  # choix pratique: « Contenu libre », tapped without typing a name
 FIXED_NAME_MAX = 40  # choix pratique: what a typed name is held to
 FIXED_TEXT = "Son contenu est le tien."
 FIXED_RANGE = (30, 180)  # choix pratique: what a duration is held to (MIN_SESSION to 3 h)
@@ -312,6 +315,11 @@ class Fixed:
     day: int
     minutes: int
     name: str = FIXED_NAME
+
+    @property
+    def written(self) -> bool:
+        """The plan writes its content; False: named by the athlete, its content is theirs (a club's)."""
+        return self.name == FIXED_NAME
 
 
 # ── the events the athlete comes to (docs/coaching.md › « Les événements ») ──
@@ -790,6 +798,17 @@ def is_fixed(structure: dict | None) -> bool:
     return (structure or {}).get("key") == FIXED_KEY
 
 
+def is_weekly(structure: dict | None) -> bool:
+    """A session of every week, on the athlete's weekday: its content theirs (`is_fixed`) or written by the plan."""
+    return is_fixed(structure) or bool((structure or {}).get("weekly"))
+
+
+def once(structure: dict | None) -> dict:
+    """The content of a weekly session taken to another session's row (a low morning, a postponement): that row does
+    not come back every week."""
+    return {k: v for k, v in (structure or {}).items() if k != "weekly"}
+
+
 def is_event(structure: dict | None) -> bool:
     """An event the athlete comes to, counted as the day's session (coaching_around)."""
     return (structure or {}).get("key") == EVENT_KEY
@@ -824,6 +843,58 @@ def fixed_structure(fixed: Fixed, note: str | None = None) -> dict:
     return {"key": FIXED_KEY, "name": fixed.name, "text": FIXED_TEXT + (f" {note}" if note else ""),
             "note": note, "hard": fixed_hard(fixed.minutes, note is not None),
             "steps": [{"t": "club", "min": int(fixed.minutes), "level": 4}]}
+
+
+WARM_LEAST, COOL_LEAST = 10, 5  # (H) what the warm-up and the cool-down of a short weekly session come down to
+EXTRA_STEP = 10  # choix pratique: minutes past the session's own: up to them in the cool-down, more is a footing said as one
+
+
+def fitted(key: str, reps: int, minutes: int) -> tuple[str, dict]:
+    """(kind, structure) of a quality session made to last `minutes`: what its efforts leave past the warm-up and the
+    cool-down is an easy footing (most of the time easy, a little hard: Seiler 2010); a short one shortens both."""
+    kind, _total, structure = quality_session(key, reps)
+    warm, bloc, cool = structure["steps"]
+    extra = minutes - WARM_UP - COOL_DOWN - (bloc["reps"] * bloc["effort"] + (bloc["reps"] - 1) * bloc["recup"])
+    warm["min"], cool["min"] = WARM_UP, COOL_DOWN
+    if extra > EXTRA_STEP:
+        structure["steps"] = [warm, bloc, {"t": "continu", "min": extra, "level": 2}, cool]
+    elif extra >= 0:
+        cool["min"] += extra
+    else:
+        cool["min"] = max(COOL_LEAST, COOL_DOWN + extra)
+        warm["min"] += COOL_DOWN + extra - cool["min"]
+    return kind, structure
+
+
+def weekly_session(minutes: int, keys: tuple[str, ...], budget: float, weeks_in_phase: int,
+                   least: bool) -> tuple[str, dict]:
+    """(kind, structure) of a weekly session the plan writes: the phase's session (`keys`, the week's first), with the
+    repetitions the plan would give its own (`_reps`), at the athlete's duration — and, but in a week of the fewest
+    (`least`), at least those that make a quarter of it hard (FIXED_HARD_SHARE, what the plan counts such an evening
+    for): 1 h 35 is not 6 × 1 min. Never past the format's most nor `budget`. When its fewest repetitions fit
+    neither that duration nor `budget`, the next one; when none does, the shortest efforts, as many as fit: the
+    athlete asked for this session, it stays."""
+    room = minutes - WARM_LEAST - COOL_LEAST
+
+    def most(key: str) -> int:
+        _kind, effort, recov, *_ = TEMPLATES[key]
+        return int((room + recov) // (effort + recov))
+
+    chosen = None
+    for key in keys:
+        _kind, effort, _recov, _level, _lo, hi, _s, _r = TEMPLATES[key]
+        reps = _reps(key, budget, weeks_in_phase, least) or 0
+        if reps and not least:
+            reps = max(reps, min(hi, int(min(budget, FIXED_HARD_SHARE * minutes) // effort)))
+        reps = min(reps, most(key))
+        if reps >= TEMPLATES[key][4]:
+            chosen = (key, reps)
+            break
+    if chosen is None:
+        key = min(keys, key=lambda k: TEMPLATES[k][1])
+        chosen = (key, max(1, min(TEMPLATES[key][4], most(key), int(budget // TEMPLATES[key][1]))))
+    kind, structure = fitted(*chosen, minutes)
+    return kind, {**structure, "weekly": True}
 
 
 # ── a session built block by block (« Construire la séance », docs/coaching.md › « Le constructeur de séance ») ──
@@ -1108,7 +1179,7 @@ def week_sessions(monday: date, inp: Inputs, info: dict, phase: str, index: int,
     length is what the study ties to injuries, not the week's total.
 
     The weekly sessions (`inp.fixed`, docs/coaching.md › « Les séances de chaque semaine »), every week but the
-    race's: each on its weekday, at its duration (never held to `limit`: it is the athlete's), a hard day. The first
+    race's: their content the plan's (`weekly_session`; an easy footing in an eased week) or the athlete's; each on its weekday, at its duration (never held to `limit`: it is the athlete's), a hard day. The first
     takes the place of the plan's first quality session; a second one, when the rules allow two, is the athlete's
     second, else stays the plan's — never beside a hard day, the phase's session that is not short intervals first
     (BESIDE_FIXED), on what is left of the hard budget once their estimate is counted (`fixed_hard`). A week the rules
@@ -1151,7 +1222,7 @@ def week_sessions(monday: date, inp: Inputs, info: dict, phase: str, index: int,
     cap = long_cap_of(inp) if limit is None else min(long_cap_of(inp), limit)
     least = bool(info.get("light")) or phase == "affutage" or rules == HOLD or beginner
     weeks_in_phase += REP_EVERY * DOSE_REPS * doses_at(inp, monday)  # a dose: one more repetition (`_reps`)
-    note, notes = None, []
+    note, notes, given = None, [], wanted
     if fixed:
         # the first weekly session is the week's first quality session; a week the plan would write its fewest repetitions
         # in, or none (light, eased, taper, a « débutant »), asks for half of it — « Garder la forme » keeps it whole
@@ -1165,8 +1236,24 @@ def week_sessions(monday: date, inp: Inputs, info: dict, phase: str, index: int,
         # past the number the rules give (two clubs where they give one), the later one asks for half of it too
         notes = [note or (FIXED_NOTE["deuxieme"] if i >= max(wanted, 1) else None) for i in range(len(fixed))]
         wanted = max(0, wanted - len(fixed))
-        keys = tuple(sorted(keys, key=lambda k: BESIDE_FIXED.get(k, 1)))
-    fixed_est = sum(fixed_hard(f.minutes, said is not None) for f, said in zip(fixed, notes, strict=True))
+        if not all(f.written for f in fixed):
+            keys = tuple(sorted(keys, key=lambda k: BESIDE_FIXED.get(k, 1)))
+    weekly: list[Planned] = []
+    for i, (f, said) in enumerate(zip(fixed, notes, strict=True)):
+        there = monday + timedelta(days=f.day)
+        if not f.written:
+            weekly.append(Planned(there, QUALITY, f.minutes, fixed_structure(f, said)))
+        elif info.get("easy"):  # « footings faciles seulement »: the plan's own sessions become footings too
+            weekly.append(Planned(there, FOOTING, f.minutes, {**steady(f.minutes, 2), "weekly": True}))
+        else:  # its share of the week's hard minutes, beside the week's other quality sessions
+            hold = volume if limit is None else min(volume, n * limit + fixed_minutes)
+            kind, structure = weekly_session(f.minutes, keys,
+                                             HARD_SHARE * hold / max(len(fixed) + wanted, 1), weeks_in_phase,
+                                             least or i >= max(given, 1))
+            weekly.append(Planned(there, kind, f.minutes, structure))
+            # the week's next quality session, the plan's own or another weekly one: the phase's other one
+            keys = tuple(sorted(keys, key=lambda k: k == structure["key"]))
+    fixed_est = sum(hard_minutes(s.structure) for s in weekly)
     chosen: tuple[list, int, int, int] | None = None
     for q in range(wanted, -1, -1):
         spots = place(days, inp.long_day if has_long else None, anchors, q)
@@ -1235,8 +1322,7 @@ def week_sessions(monday: date, inp: Inputs, info: dict, phase: str, index: int,
     if chosen is None:  # only when the long run's cap leaves no room: the same week without a long run
         chosen, has_long = ([], 0, n, own if limit is None else min(own, n * limit)), False
     quals, long_minutes, k, rest = chosen
-    for f, said in zip(fixed, notes, strict=True):
-        out.append(Planned(monday + timedelta(days=f.day), QUALITY, f.minutes, fixed_structure(f, said)))
+    out += weekly
     hard = set(anchors) | {wd for wd, *_ in quals}
     for wd, kind, minutes, structure in quals:
         out.append(Planned(monday + timedelta(days=wd), kind, minutes, structure))
@@ -1500,7 +1586,10 @@ def fewer_reps(structure: dict | None, minutes: int, budget: float) -> dict | No
     _k, total, out = quality_session(key, reps)
     if total > minutes:
         return None
-    out["steps"][-1]["min"] += minutes - total
+    if (structure or {}).get("weekly"):
+        out = {**fitted(key, reps, minutes)[1], "weekly": True}
+    else:
+        out["steps"][-1]["min"] += minutes - total
     climb = (structure or {}).get("climb")
     if climb:
         out["climb"] = climb

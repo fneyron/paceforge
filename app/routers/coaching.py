@@ -10,7 +10,7 @@ at whose plan. A tap swaps the page's part in place (the road, the board, the da
 forms post and come back to the page.
 """
 import logging
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date, datetime, timedelta, timezone
 from typing import Any
 from urllib.parse import quote, urlsplit
@@ -588,9 +588,9 @@ def _fixed_tool(plan: CoachingPlan, day: int, weekly: dict) -> dict:
     weekday it comes back on; the session shown when it was just removed), and the hard days it sits next to."""
     kept = next((f for f in co.fixed_of(plan) if f.day == day), None)
     minutes = kept.minutes if kept is not None else weekly["minutes"]
-    name = kept.name if kept is not None else weekly["title"]
-    return {"day": day, "minutes": minutes, "name": "" if name == cp.FIXED_NAME else name,
-            "placeholder": cp.FIXED_NAME, "name_max": cp.FIXED_NAME_MAX,
+    name = kept.name if kept is not None else cp.FIXED_NAME
+    return {"day": day, "minutes": minutes, "name": "" if name in (cp.FIXED_NAME, cp.FREE_NAME) else name,
+            "written": name == cp.FIXED_NAME, "placeholder": cp.FREE_NAME, "name_max": cp.FIXED_NAME_MAX,
             "durations": [(m, hm(m)) for m in range(cp.FIXED_RANGE[0], cp.FIXED_RANGE[1] + 1, cp.STEP)],
             "weekdays": list(enumerate(zip(WEEKDAYS, WEEKDAYS_L, strict=True))),
             "warnings": co.fixed_warnings(co.fixed_of(plan), plan.long_day) if kept is not None else []}
@@ -1542,7 +1542,7 @@ def _session_routes(prefix: str, scope_of) -> APIRouter:
         """A follower removes a session; the athlete, a weekly one's day (« Pas cette semaine »: the club is off)."""
         _writable(scope)
         _plan, row = await _row(db, scope, session_id)
-        if not scope.coach and not (cp.is_fixed(row.structure) and row.status == co.PLANNED):
+        if not scope.coach and not (cp.is_weekly(row.structure) and row.status == co.PLANNED):
             raise HTTPException(status_code=404)
         c = await co.clock(db, scope.athlete)
         day = row.day
@@ -1586,9 +1586,11 @@ def _session_routes(prefix: str, scope_of) -> APIRouter:
         error = note = None
         day, follow = row.day, False
         try:
-            if not cp.is_fixed(row.structure):
+            if not cp.is_weekly(row.structure):
                 raise co.Invalid("Cette séance ne revient pas chaque semaine.")
             old, new = co.weekly_day(row), co.clean_fixed(fixed_day, fixed_minutes, fixed_name)
+            if cp.is_fixed(row.structure) and new.written:  # its name emptied: its content stays the athlete's
+                new = replace(new, name=cp.FREE_NAME)
             co.change_fixed(plan, old, new)
             note = _weekly_note(plan, new.day)
             if new.day != old:  # moved to another weekday: that day opens
@@ -1599,6 +1601,24 @@ def _session_routes(prefix: str, scope_of) -> APIRouter:
             error = str(e)
         return await _after(request, db, scope, d=day, v=v, error=error, note=note, follow=follow)
 
+    @r.post(prefix + "/sessions/{session_id}/weekly/content", response_class=HTMLResponse)
+    async def session_weekly_content(session_id: int, request: Request, value: str = Form(default=""),
+                                     v: str = Form(default=""), scope: Scope = Depends(scope_of),
+                                     db: AsyncSession = Depends(get_db)):
+        """Who writes a weekly session, for every week to come: « Contenu libre (club) » (`free`), or the plan."""
+        _writable(scope)
+        plan, row = await _row(db, scope, session_id)
+        error = None
+        try:
+            kept = next((f for f in co.fixed_of(plan) if f.day == co.weekly_day(row)), None)
+            if kept is None or not cp.is_weekly(row.structure):
+                raise co.Invalid("Cette séance ne revient pas chaque semaine.")
+            if kept.written == (value == "free"):
+                co.change_fixed(plan, kept.day, replace(kept, name=cp.FREE_NAME if value == "free" else cp.FIXED_NAME))
+        except co.Invalid as e:
+            error = str(e)
+        return await _after(request, db, scope, d=row.day, v=v, error=error)
+
     @r.post(prefix + "/sessions/{session_id}/weekly/stop", response_class=HTMLResponse)
     async def session_weekly_stop(session_id: int, request: Request, v: str = Form(default=""),
                                   scope: Scope = Depends(scope_of), db: AsyncSession = Depends(get_db)):
@@ -1607,7 +1627,7 @@ def _session_routes(prefix: str, scope_of) -> APIRouter:
         _writable(scope)
         _plan, row = await _row(db, scope, session_id)
         day, error = row.day, None
-        if cp.is_fixed(row.structure):
+        if cp.is_weekly(row.structure):
             try:
                 await cr.drop_fixed(db, await _state(db, scope), scope.athlete, co.weekly_day(row))
                 logger.info("Coaching: weekly session removed for user %d", scope.athlete.id)

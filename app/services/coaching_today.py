@@ -56,7 +56,7 @@ def announce(row: CoachingSession) -> str:
     said, text = f"{cv.session_name(row)} de {hm(row.minutes)}", cp.describe(row.kind, row.structure).strip()
     if cp.is_fixed(row.structure):
         structure = row.structure or {}
-        unnamed = cp.title(row.kind, structure) == cp.FIXED_NAME
+        unnamed = cp.title(row.kind, structure) in (cp.FIXED_NAME, cp.FREE_NAME)
         note = structure.get("note")
         return f"{said} : {FIXED_SAID if unnamed else FIXED_NAMED_SAID}" + (f" {note}" if note else "")
     if cp.is_event(row.structure):

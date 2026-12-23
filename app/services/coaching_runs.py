@@ -429,7 +429,7 @@ async def _apply(db: AsyncSession, state: co.State, changes: list[cp.Change], de
         elif c.what == "moved" and c.to is not None:
             to = c.to
             keep(row)
-            content = (row.kind, row.minutes, {k: v for k, v in (row.structure or {}).items() if k != "why"})
+            content = (row.kind, row.minutes, {k: v for k, v in cp.once(row.structure).items() if k != "why"})
             moved = {"what": "moved", "decl": decl.isoformat(), "from": row.day.isoformat(), "to": to.isoformat()}
             if c.swap is not None:  # the easy session of that day takes its place, as a low morning's move does
                 there = by_id[c.swap]
@@ -590,7 +590,7 @@ async def _postpone(db: AsyncSession, state: co.State, row: CoachingSession, to:
     """The quality session not done goes to `to` (an easy session there gives it its place); the run stays the day's
     easy session. Returns the records the correction reads."""
     now, by_day = state.clock.now, [r for r in state.rows if r.day == to and r.status == co.PLANNED]
-    content = (row.kind, row.minutes, {k: v for k, v in (row.structure or {}).items()
+    content = (row.kind, row.minutes, {k: v for k, v in cp.once(row.structure).items()
                                        if k not in ("answer", "why", "not")})
     why = {"what": "postponed", "from": row.day.isoformat(), "to": to.isoformat()}
     records: dict[int, dict] = {}
