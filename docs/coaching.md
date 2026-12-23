@@ -1542,7 +1542,7 @@ un écran large, le jour reste à côté du mois (sous la semaine), et « + » p
    et **la phrase tirée du plan** sur son volume (`coaching_screen.volume_line`) — « De 3h00 à 8h15 par semaine ; une
    semaine plus légère sur quatre. », et quand il cesse de monter sa vraie raison : « Plafonné à 11h25 : le plafond
    pour une course de 12h49. » ou « Plafonné à 8h35 : trois jours de course, sortie longue de 3h30 au plus. » — sont
-   en tête de Réglages › « Comment mon plan est écrit » (`services/coaching_method`), plus sous les barres (propriétaire, 6 déc. 2026 :
+   en tête de « Modifier mon plan » › « Comment mon plan est écrit » (`services/coaching_method`), plus sous les barres (propriétaire, 6 déc. 2026 :
    « Il faut alléger la partie coaching il y a trop d'informations »).
 3. **Le calendrier, en semaine ou en mois.** Les deux vues sont dans la page ; la feuille de style en montre une : le
    **mois sur un écran large, la semaine sur un téléphone** (propriétaire, 18 déc. 2026 : « Met la vue mois par
@@ -1653,9 +1653,16 @@ longue, l’évolution du volume, puis « Modifier mon plan » (l’écran de d�
 « Objectif et jours de course » (propriétaire, 23 déc. 2026 : « Je comprends pas ce que ça veut dire » : rien n’y était
 montré, et « jours de course » se lisait aussi comme jours de compétition). Puis « Adapter à ma forme », « Envoyer mes
 séances sur ma montre » (sans marque), « Ajustement par une IA », « Éviter mes rendez-vous », « Voir mes séances dans
-mon agenda », « Comment mon plan est écrit » ; dans Partage, « Partager mon plan » et « Suivre un plan ».
+mon agenda » ; dans Partage, « Partager mon plan ».
 
-**« Comment mon plan est écrit »** (Réglages › Entraînement ; ailleurs dans ce document, son ancien nom : « Comment ça
+**Ce qui touche au plan se trouve depuis le plan** (propriétaire, 23 déc. 2026 : « les settings du plan avec les jours
+dispo tu es sûr que c’est le meilleur endroit ? », puis « regarde pour tous les éléments de settings »). La ligne de
+l’objectif, dans Coaching, porte « Modifier » : le même écran « Modifier mon plan » que depuis Réglages, et le retour
+ramène d’où l’on vient. Sous cet écran, et nulle part ailleurs : « Comment mon plan est écrit » et « Arrêter le
+coaching » (jamais pour la personne qui suit, ni à la création). « Suivre un plan » est une action : dans « + » de
+Coaching, et « Suivre un autre plan » sous un plan suivi. `partials/coaching_plan_about.html`, `MOVED_TOOLS`.
+
+**« Comment mon plan est écrit »** (sous « Modifier mon plan » ; ailleurs dans ce document, son ancien nom : « Comment ça
 marche »). Refait le 23 décembre 2026 (propriétaire : « pas dingue en terme d’ux » ; c’était une liste d’une vingtaine
 de paragraphes). D’abord le plan de l’athlète : ses phases, leur couleur, leurs dates, celle du moment (la phrase du
 volume est dans « Mon plan »). Puis trois chiffres : 80 % en aisance, une ou deux séances dures au plus, +10 % au plus par sortie. Puis les
@@ -1691,8 +1698,8 @@ les routes et les tables gardent « coach » pour le rôle : la personne qui sui
   renvoient à la page, sur `#jour`.
 - **Une seule navigation entre les plans** (propriétaire, 8 décembre 2026 : « On ne peut pas améliorer quand on suit
   des gens l’interface, la simplifier ? ») : sous le titre « Coaching », la rangée « Mon plan · <Prénom> » —
-  « Mon plan » (ou l’écran de départ pour qui n’en a pas), chaque plan suivi. Un autre code : « + » › « Suivre un autre
-  plan », ou Réglages › « Suivre un plan ». Plus de liste
+  « Mon plan » (ou l’écran de départ pour qui n’en a pas), chaque plan suivi. Un autre code : « + » › « Suivre un
+  plan », ou « Suivre un autre plan » sous un plan suivi. Plus de liste
   « Plans suivis » à traverser, plus de retour vers elle, plus de titre au prénom (la pastille pleine dit de qui est
   le plan). Sans plan à soi, `/coaching` mène au premier plan suivi ; « Ne plus suivre » ramène à `/coaching`.
 - `/coaching/athletes` (« Suivre un plan ») : le champ du code, rien d’autre. `/coaching/athletes/<id>` : **le même

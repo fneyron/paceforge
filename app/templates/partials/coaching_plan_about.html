@@ -1,0 +1,40 @@
+{#- Under « Modifier mon plan », the athlete's own only: how the plan is written, and stopping it. Both are about the plan,
+    not settings (owner, 23 Dec 2026: « regarde pour tous les éléments de settings si il y a un meilleur endroit »);
+    the only place for each. Same rows as Réglages. Expects `how` (services/coaching_method.method). -#}
+{% from "partials/_settings_ui.html" import ic, chev %}
+<section class="pf-set-group" id="coach-about" aria-label="À propos de mon plan">
+    <div class="pf-set-card">
+        {#- this plan first (its phases with their dates, its volume), three figures, then the rules by question, each
+            folded (services/coaching_method; owner, 23 Dec 2026: twenty paragraphs in a list « pas dingue ») -#}
+        <details class="pf-srow-d pf-how" id="methode">
+            <summary class="pf-srow">{{ ic('info') }}<span class="pf-srow-label">Comment mon plan est écrit</span>{{ chev() }}</summary>
+            <div class="pf-srow-body">
+                {% if how.phases %}
+                <ol class="pf-how-phases" aria-label="Les phases de ton plan">
+                    {% for p in how.phases %}<li class="is-{{ p.cls }}"{% if p.now %} aria-current="step"{% endif %}><i aria-hidden="true"></i><b>{{ p.word }}{% if p.now %} <small>en ce moment</small>{% endif %}</b><span>{{ p.span }}</span></li>{% endfor %}
+                </ol>
+                {% endif %}
+                <ul class="pf-how-facts">
+                    {% for figure, words in how.facts %}<li><b>{{ figure }}</b><span>{{ words }}</span></li>{% endfor %}
+                </ul>
+                <div class="pf-how-topics">
+                    {% for title, lines in how.topics %}
+                    <details class="pf-how-q">
+                        <summary>{{ title }}{{ chev() }}</summary>
+                        <div>{% for line in lines %}<p>{{ line }}</p>{% endfor %}</div>
+                    </details>
+                    {% endfor %}
+                </div>
+            </div>
+        </details>
+        <details class="pf-srow-d pf-set-danger" id="arreter">
+            <summary class="pf-srow">{{ ic('stop') }}<span class="pf-srow-label">Arrêter le coaching</span>{{ chev() }}</summary>
+            <div class="pf-srow-body">
+                <p class="pf-srow-msg">Ton plan et tes séances sont supprimés ; les personnes qui le suivent n’y ont plus accès.</p>
+                <form method="post" action="/coaching/stop" class="pf-srow-actions" onsubmit="event.preventDefault(); var f = this; var msg = 'Arrêter le coaching ? Ton plan et tes séances seront supprimés.'; if (window.pfConfirm) { pfConfirm(msg, function () { f.submit(); }, 'Arrêter'); } else if (confirm(msg)) { f.submit(); }">
+                    <button type="submit" class="pf-btn pf-btn-sm bg-danger text-white" id="coach-stop">Arrêter le coaching</button>
+                </form>
+            </div>
+        </details>
+    </div>
+</section>

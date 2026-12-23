@@ -10,7 +10,7 @@ What this module gives the template (`page`):
 - `head`: « J‑176 · MaaXi 26 · 12h49 » (coaching_view.header);
 - `strip`: the plan at a glance — one bar per week as tall as its planned time, the current week and the tallest
   labelled with their hours, the phases present under it as a one-line legend of their names (their dates and how
-  the volume evolves — `volume_line` — are in Réglages › « Comment mon plan est écrit »: owner, 6 Dec 2026);
+  the volume evolves — `volume_line` — are in « Modifier mon plan » › « Comment mon plan est écrit »: owner, 6 Dec 2026);
 - `week` and `month`: the same days twice — the week shown (seven days, each with its sessions in full: what is
   planned with its targets, what was done) and the month shown (Monday-to-Sunday rows, each week's « Base · 3h59 /
   8h15 » and the one sentence of an automatic change). The page shows one of them (CSS: the month on wide screens,

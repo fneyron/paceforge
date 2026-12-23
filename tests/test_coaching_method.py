@@ -1,4 +1,4 @@
-"""Réglages › « Comment mon plan est écrit » (services/coaching_method): the plan first, and only its own rules."""
+"""« Modifier mon plan » › « Comment mon plan est écrit » (services/coaching_method): the plan first, and only its own rules."""
 from sqlalchemy import select
 
 from app.models.coaching import CoachingPlan

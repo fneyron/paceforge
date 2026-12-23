@@ -575,6 +575,7 @@ async def _onboarding(request: Request, db: AsyncSession, user: User, *, plan: C
     return templates.TemplateResponse(request, "coaching_onboarding.html", status_code=status_code, context={
         "user": follower.viewer if follower else user, "base": follower.base if follower else "/coaching",
         "athlete_name": (user.firstname or "Athlète") if follower else None, "redo": plan is not None,
+        "how": await _method(db, user, plan) if plan is not None and not follower else None,
         "error": error, "chosen": chosen, "computed": computed, "pv": pv,
         "sports": [(k, cp.SPORT_WORD[k]) for k in cp.SPORTS],
         "computed_by": {k: v for k, v in computed_by.items() if v},
@@ -606,8 +607,7 @@ async def _tools(db: AsyncSession, scope: Scope, plan: CoachingPlan, code: str |
     offer = await co.form_offer(db, plan, scope.athlete, c)
     from app.services import plan_ai
 
-    # the plan adjusted by an AI (services/plan_ai): its line in the options and in « Comment mon plan est écrit », only while
-    # the feature exists for this athlete
+    # the plan adjusted by an AI (services/plan_ai): its line in the options, only while the feature exists for this athlete
     ai = await plan_ai.offer(db, scope.athlete)
     # « Partager mon plan »: each person who follows it, with the athlete's switch « Montrer aussi mon cardio et ma
     # récupération à <Prénom> » (offered only while the athlete's health consent holds)
@@ -615,14 +615,23 @@ async def _tools(db: AsyncSession, scope: Scope, plan: CoachingPlan, code: str |
     coaches = [{"id": u.id, "name": u.firstname or "Quelqu’un", "first": u.firstname or None,
                 "health": co.health_shared(link, scope.athlete), "edit": bool(link.can_edit)}
                for u, link in await co.followers_of(db, scope.athlete.id)]
-    method = coaching_method.method(state, ai=ai is not None, shared=any(x["health"] for x in coaches)) if state else None
     return {"feed": feed_urls(plan), "coaches": coaches, "health_consent": consent, "code": code,
             "form": offer, "agenda": await _agenda(db, plan, c),
-            # « Comment mon plan est écrit »: this plan first — its phases, its volume —, then its rules by question
-            "method": method, "ai": ai, "plan": coaching_method.summary(state) if state else None,
+            "ai": ai, "plan": coaching_method.summary(state) if state else None,
             # « Mes séances sur ma montre » (services/watch_targets): its state and the way to its switch in Réglages,
             # only while it exists for this athlete (a Garmin link, the feature on); never a follower's
             "watch": None if scope.coach else await watch_targets.block(db, scope.athlete)}
+
+
+async def _method(db: AsyncSession, user: User, plan: CoachingPlan) -> dict:
+    """« Comment mon plan est écrit », under « Modifier mon plan »: this plan first (its phases, its volume), then its
+    rules by question."""
+    from app.services import plan_ai
+
+    state = await co.sync(db, plan, user, watch=False)  # reading the page sends nothing to a watch
+    await db.commit()
+    shared = any(co.health_shared(link, user) for _, link in await co.followers_of(db, user.id))
+    return coaching_method.method(state, ai=await plan_ai.offer(db, user) is not None, shared=shared)
 
 
 def _read_word(row, c: co.Clock) -> str:
@@ -747,6 +756,10 @@ async def coaching_reminders(user: User = Depends(get_current_user), db: AsyncSe
     return JSONResponse({"v": 1, "sessions": items, "widget": widget}, headers={"Cache-Control": "no-store"})
 
 
+# former options that are not settings: how the plan is written (on « Modifier mon plan »), following someone else's
+MOVED_TOOLS = {"methode": "/coaching?refaire=1#methode", "suivre": "/coaching/athletes"}
+
+
 @router.get("/coaching", response_class=HTMLResponse)
 async def coaching_page(request: Request, d: str | None = None, w: str | None = None, v: str | None = None,
                         jour: str | None = None, m: str | None = None, vue: str | None = None,
@@ -766,6 +779,8 @@ async def coaching_page(request: Request, d: str | None = None, w: str | None = 
         return await _onboarding(request, db, scope.viewer, plan=plan, course=_int(course))
     # an address of the former « Options du plan » (an installed app's agenda sign-in comes back on it): the plan's
     # settings are in Réglages now (owner, 21 Dec. 2026: « un seul menu settings »)
+    if outil in MOVED_TOOLS:
+        return RedirectResponse(MOVED_TOOLS[outil], status_code=303)
     if outil in TOOL_ANCHORS:
         query = {"connexion": connexion, "resultat": resultat} if outil == "agenda" and connexion and resultat else {}
         return RedirectResponse(tool_url(outil, **query), status_code=303)

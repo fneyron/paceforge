@@ -1930,6 +1930,10 @@ fieldset.pf-coach-card { margin: 0; }
 .pf-coach-moving a { flex: none; display: inline-block; min-width: 44px; padding: 11px 6px; text-decoration: underline; font-weight: 700; color: inherit; }
 
 /* the header's one line — « J‑54 » large, the race, its time (the race page's link) */
+.pf-coach-goalrow { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.pf-coach-goalrow .pf-coach-goal { min-width: 0; }
+.pf-coach-planedit { position: relative; flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 0 12px; border-radius: 999px; background: rgb(var(--pf-soft)); font-size: 0.875rem; font-weight: 600; color: rgb(var(--pf-ink)); }
+.pf-coach-planedit::after { content: ""; position: absolute; inset: -5px 0; }  /* a finger's height, 44 px */
 .pf-coach-goal { margin: 0; line-height: 1.5; font-family: var(--pf-font-text); font-size: 0.90625rem; font-weight: 400; color: rgb(var(--pf-gray-600)); }
 .pf-coach-lead { font-family: var(--pf-font-display); font-size: 1.25rem; font-weight: 700; letter-spacing: -.01em; color: rgb(var(--pf-ink)); white-space: nowrap; }
 .pf-coach-race { min-width: 0; overflow-wrap: anywhere; }
@@ -2106,7 +2110,8 @@ html.pf-coach-locked, html.pf-coach-locked body { overflow: hidden; }
 .pf-coach-textbtn.text-danger { color: rgb(var(--pf-danger)); }
 .pf-coach-coachrow { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; max-width: 560px; font-size: 0.9375rem; }
 .pf-coach-code { font-family: var(--pf-font-display); font-size: 1.75rem; font-weight: 700; letter-spacing: .08em; font-variant-numeric: tabular-nums; color: rgb(var(--pf-ink)); -webkit-user-select: all; user-select: all; }
-.pf-coach-leave { margin-top: 28px; }
+.pf-coach-follow { margin-top: 28px; }
+.pf-coach-leave { margin-top: 4px; }
 .pf-coach-other { margin-top: 10px; }
 /* « Partager mon plan » › each person: their row, then the athlete's switch « Montrer aussi mon cardio et ma
    récupération à <Prénom> » (owner, 8 Dec 2026); the follower's page: the way to « Santé de <Prénom> », or the quiet

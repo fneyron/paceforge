@@ -94,6 +94,7 @@
         {% with part = "first" %}{% include "partials/coaching_preview.html" %}{% endwith %}
     </form>
     {% if not redo %}<a class="pf-sum-link pf-coach-other" href="/coaching/athletes">Suivre le plan de quelqu’un</a>{% endif %}
+    {% if how %}{% include "partials/coaching_plan_about.html" %}{% endif %}
 </div>
 {% endblock content %}
 
