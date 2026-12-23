@@ -568,6 +568,24 @@ logo ni de « partenaire » sans accord (§4 iii : ne pas retirer les mentions d
 3. Connecter son compte depuis Réglages › Connexions › Withings et vérifier une vraie nuit (les points SUPPOSÉ du
    module : RMSSD en ms sur une fenêtre courte, fenêtre de la nuit, date des pesées en UTC).
 
+## Les séances du plan sur Wahoo (23 déc. 2026)
+
+Demandé par le propriétaire (« ça peut être garmin wahoo amazfit etc », puis « connecte tout le monde »). Code :
+`app/connectors/wahoo_plans.py`, une cible de plus de `services/watch_targets.py` ; tests `tests/test_wahoo_plans.py`.
+Éteint par défaut (`WAHOO_PLANS_ENABLED=false`).
+
+- **Envoyé** : les séances des 7 prochains jours (ce que Wahoo affiche), jamais une course. Un plan (`/v1/plans`, son
+  `plan.json`) et un entraînement qui le pose sur son jour (`/v1/workouts`). Cibles : la fréquence cardiaque du plan
+  seulement, et seulement avec le consentement aux données de santé. Une séance faite n’est jamais réécrite ni effacée.
+- **Pour l’allumer, dans cet ordre** : 1. sur developers.wahooligan.com › Applications, ajouter à l’app « PaceForge » les
+  autorisations `workouts_write`, `plans_read` et `plans_write` (modifiables à tout moment, dit leur documentation du
+  9 oct. 2026 ; une nouvelle validation n’est pas exclue) ; 2. `WAHOO_PLANS_ENABLED=true` dans Coolify, redéployer.
+  Dans l’autre sens, toute nouvelle connexion Wahoo pourrait échouer.
+- **Un lien d’avant** continue de lire ; Réglages › Wahoo propose « Envoyer mes séances sur mon Wahoo ».
+- **Supposé, jamais essayé sur un vrai compte** : une étape sans cible acceptée, le jour lu dans `day_code`.
+- **Les autres marques** : Suunto donne son API aux entreprises qui en font la demande (apizone.suunto.com, réponse sous
+  deux semaines) ; Zepp (Amazfit) passe par un accord ; l’API ouverte de Polar (AccessLink v3) ne reçoit pas de séance.
+
 ## MyWhoosh, par Intervals.icu (22 déc. 2026)
 
 Demandé par le propriétaire (« Fait les connecteurs my woosh », 22 déc. 2026). Code : `app/connectors/mywhoosh.py`, une
@@ -648,6 +666,7 @@ relié à un seul compte PaceForge (sinon refus explicite).
 | `GARMIN_TRAINING_ENABLED` | `false` | Les séances du plan envoyées au calendrier Garmin Connect (Training API, permission `WORKOUT_IMPORT`), pour l’athlète qui l’active. |
 | `GARMIN_TRAINING_PACE` | `false` | Cibles d’allure sur la montre (m/s) : seulement une fois vues justes sur une vraie montre. |
 | `WAHOO_CLOUD_ENABLED` | `false` | Interrupteur Wahoo. |
+| `WAHOO_PLANS_ENABLED` | `false` | Les séances du plan envoyées à Wahoo, une fois les autorisations ajoutées chez Wahoo. |
 | `WAHOO_CLOUD_CLIENT_ID` / `WAHOO_CLOUD_CLIENT_SECRET` | vide | Fournis par Wahoo (portail développeur). |
 | `WAHOO_CLOUD_WEBHOOK_TOKEN` | vide | Le « webhook token » posé sur l’app dans le portail Wahoo (chaîne aléatoire) ; vide : tous les pushes refusés. |
 | `WAHOO_CLOUD_BASE_URL` | `https://api.wahooligan.com` | Hôte OAuth et API. |

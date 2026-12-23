@@ -545,7 +545,7 @@ def inputs(plan: CoachingPlan, goal: cp.Goal, recent: tuple[tuple[date, int], ..
     return cp.Inputs(plan.weekdays, plan.long_day, plan.base_minutes, plan.start_monday, goal,
                      dict(plan.adaptations or {}), recent, intent=plan.intent if plan.intent in cp.INTENTS else None,
                      level=plan.level if plan.intent in cp.INTENTS else None, fixed=fixed_of(plan),
-                     peak=plan.peak_minutes, sport=plan_sport(plan), doses=doses_of(plan),
+                     peak=plan.peak_minutes, weekday=plan.weekday_minutes, sport=plan_sport(plan), doses=doses_of(plan),
                      occasions=occasions)
 
 
@@ -778,14 +778,25 @@ def clean_answers(days, long_day, base) -> tuple[tuple[int, ...], int, int]:
     return days, long_day, base
 
 
-def clean_peak(value, base: int) -> int | None:
+def clean_peak(value, base: int, sport: str = cp.RUN) -> int | None:
     """« Semaines de pic »: the peak weeks' minutes as the plan keeps them — empty or unreadable: None (the plan's
-    own, scaled to the race); else held to PEAK_RANGE and never under the starting volume."""
+    own, scaled to the race); else held to the sport's range (cp.peak_range) and never under the starting volume."""
     try:
-        peak = int(cp.clamp(cp.round5(float(value)), *cp.PEAK_RANGE))
+        peak = int(cp.clamp(cp.round5(float(value)), *cp.peak_range(sport)))
     except (TypeError, ValueError):
         return None
     return max(peak, base)
+
+
+def clean_weekday(value, sport: str = cp.RUN) -> int | None:
+    """« En semaine, par jour »: the most a session from Monday to Friday may last — one of the choices offered (the
+    nearest below, never under the shortest); empty or unreadable: None (no limit)."""
+    try:
+        minutes = int(float(value))
+    except (TypeError, ValueError, OverflowError):
+        return None
+    choices = cp.weekday_choices(sport)
+    return max((m for m in choices if m <= minutes), default=choices[0])
 
 
 def clean_intent(value, has_race: bool) -> str | None:
@@ -806,13 +817,14 @@ KEEP = object()  # an answer of save_plan the screen did not ask (a screen opene
 
 async def save_plan(db: AsyncSession, user: User, c: Clock, *, route_id: int | None, days, long_day,
                     base, moments=None, race: tuple | None = None, intent: str | None = None,
-                    peak: Any = KEEP, sport: Any = KEEP) -> CoachingPlan:
+                    peak: Any = KEEP, sport: Any = KEEP, weekday: Any = KEEP) -> CoachingPlan:
     """The onboarding's answers kept: a new plan, or the same one made again (« Refaire le plan »: week 0 is this
     week again, what the ressenti changed is forgotten; the sessions done, past or edited by a person stay).
     `race`: a race without a course, (name, day, km, target_s) as clean_race reads it — the plan's goal instead of
     a Route. The weekly sessions stay; answers they do not fit are refused (`check_fixed`). `peak`:
     « Semaines de pic » as typed (empty: the plan's own), KEEP: as it was (a screen opened before it). `sport`:
-    « course » or « velo » (docs/coaching.md › « Le vélo »), KEEP: as it was (a screen opened before it)."""
+    « course » or « velo » (docs/coaching.md › « Le vélo »), KEEP: as it was (a screen opened before it). `weekday`:
+    « En semaine, par jour » as typed (empty: no limit), KEEP: as it was."""
     days, long_day, base = clean_answers(days, long_day, base)
     plan = await get_plan(db, user.id)
     sport = plan_sport(plan) if sport is KEEP else clean_sport(sport)
@@ -835,7 +847,9 @@ async def save_plan(db: AsyncSession, user: User, c: Clock, *, route_id: int | N
         new_feed_token(plan)
     plan.route_id, plan.days, plan.long_day, plan.base_minutes = route_id, ",".join(map(str, days)), long_day, base
     if peak is not KEEP:
-        plan.peak_minutes = clean_peak(peak, base)
+        plan.peak_minutes = clean_peak(peak, base, sport)
+    if weekday is not KEEP:
+        plan.weekday_minutes = clean_weekday(weekday, sport)
     clear_custom(plan)
     if race is not None:
         plan.race_name, plan.race_date, plan.race_km, plan.race_target_s = race

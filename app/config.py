@@ -99,6 +99,9 @@ class Settings(BaseSettings):
     WAHOO_CLOUD_URLS: str = ""
     # the hosts a workout's FIT file may be downloaded from (comma-separated; a host or any of its subdomains)
     WAHOO_CLOUD_FIT_HOSTS: str = "wahooligan.com"
+    # the Coaching plan's sessions sent to Wahoo (app/connectors/wahoo_plans): only once the app's page in Wahoo's
+    # developer portal lists workouts_write, plans_read and plans_write, which the consent page then asks for
+    WAHOO_PLANS_ENABLED: bool = False
     # Polar AccessLink v3 (www.polar.com/accesslink-api): read-only, exercises only
     POLAR_ACCESSLINK_ENABLED: bool = False
     POLAR_ACCESSLINK_CLIENT_ID: str = ""
