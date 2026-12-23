@@ -48,7 +48,7 @@
 {%- endmacro %}
 {#- one day: a link that opens it (a button of the move's form while « Déplacer » waits for a day) -#}
 {% macro day(c, view, full=false) %}
-{% set inner %}<span class="pf-cal-date" aria-hidden="true"><span class="pf-cal-wd">{{ c.wd }}</span> <span class="pf-cal-num">{{ c.num }}</span></span><span class="pf-cal-items" aria-hidden="true">{% if c.off %}<span class="pf-cal-off">Indispo{% if c.stuck %}<small>à déplacer</small>{% endif %}</span>{% endif %}{% for it in c.entries %}{{ item(it, full) }}{% endfor %}{% for e in (p.events or {}).get(c.iso, []) %}<span class="pf-cal-event is-{{ e.kind }}{{ ' is-maybe' if e.maybe }}"><b>{{ e.title if full else e.kind_label }}</b>{% if e.time and full %}<span class="pf-cal-dur">{{ e.time }}</span>{% endif %}</span>{% endfor %}{% for g in c.went %}<span class="pf-cal-went">{{ g.word }} → {{ g.to }}</span>{% endfor %}{% if c.rest and full and not (p.events or {}).get(c.iso) %}<span class="pf-cal-rest">Repos</span>{% endif %}</span>{% if c.target and c.warn %}<span class="pf-cal-warn" aria-hidden="true">2 jours durs</span>{% endif %}{% endset %}
+{% set inner %}<span class="pf-cal-date" aria-hidden="true"><span class="pf-cal-wd">{{ c.wd }}</span> <span class="pf-cal-num">{{ c.num }}</span></span><span class="pf-cal-items" aria-hidden="true">{% if c.off %}<span class="pf-cal-off">Indispo{% if c.stuck %}<small>à déplacer</small>{% endif %}</span>{% endif %}{% for it in c.entries %}{{ item(it, full) }}{% endfor %}{% for e in (p.events or {}).get(c.iso, []) %}<span class="pf-cal-event is-{{ e.kind }}{{ ' is-maybe' if e.maybe }}"{% if not scope.coach %} data-event="/coaching/evenements/{{ e.id }}"{% endif %}><b>{{ e.title if full else e.kind_label }}</b>{% if e.time and full %}<span class="pf-cal-dur">{{ e.time }}</span>{% endif %}</span>{% endfor %}{% for g in c.went %}<span class="pf-cal-went">{{ g.word }} → {{ g.to }}</span>{% endfor %}{% if c.rest and full and not (p.events or {}).get(c.iso) %}<span class="pf-cal-rest">Repos</span>{% endif %}</span>{% if c.target and c.warn %}<span class="pf-cal-warn" aria-hidden="true">2 jours durs</span>{% endif %}{% endset %}
 {% set cls %}pf-cal-day{% if c.today %} is-today{% endif %}{% if c.selected %} is-selected{% endif %}{% if c.past %} is-past{% endif %}{% if c.outside %} is-outside{% endif %}{% if not c.in_plan %} is-quiet{% endif %}{% if c.off %} is-off{% if c.stuck %} is-stuck{% endif %}{% endif %}{% if c.target %} is-target{% endif %}{% if c.warn %} is-warn{% endif %}{% if c.entries %} has-items{% endif %}{% endset %}
 {% if p.moving %}
 <button type="submit" name="to" value="{{ c.iso }}" id="coach-{{ view }}-{{ c.iso }}" class="{{ cls }}"{% if not c.target %} disabled{% endif %} aria-label="Déplacer au {{ c.aria }}{% if c.warn %} — deux jours durs de suite{% endif %}">{{ inner }}</button>
@@ -272,11 +272,11 @@
     </section>
 
     {#- ── the day chosen ── -#}
-    {#- on a phone's week the sessions are not said again under it (owner, 23 Dec 2026: « Pourquoi remettre la séance en
-        dessous ? On la déjà en cliquant dessus »): the card keeps the day's actions and what the week does not say;
-        `data-bare`: a day with nothing of that shows no card at all -#}
+    {#- on a phone the day's sessions and events are not said again under the calendar (owner, 23 Dec 2026: « Pourquoi remettre la séance en
+        dessous ? On la déjà en cliquant dessus »): a tap on the day opens them, the card keeps
+        what neither says; `data-bare`: a day with nothing of that shows no card at all -#}
     {% set asks = dt.sessions|selectattr("status", "equalto", "done")|selectattr("ressenti", "none")|list|length > 0 and not scope.coach %}
-    {% set bare = not (asks or note or p.moving or dt.can_off or dt.can_add or dt.away or dt.went or dt.rest or (p.events or {}).get(p.selected)) %}
+    {% set bare = not (asks or note or p.moving or dt.away or dt.went) %}
     <section class="pf-cal-detail" id="jour"{{ ' data-bare' if bare }} aria-labelledby="coach-day-h" tabindex="-1">
         {% if not dt.rate_id %}<span id="ressenti" class="pf-cal-anchor"></span>{% endif %}
         <h2 class="pf-cal-dtitle" id="coach-day-h">{{ dt.title }}</h2>
@@ -504,18 +504,14 @@
         {% endfor %}
 
         {% if dt.rest and not (p.events or {}).get(p.selected) %}
-        <p class="pf-cal-text">{{ "Rien de prévu ce jour." if not dt.off else "Pas de séance ce jour." }}{% if dt.coming and not p.moving %} Prochaine séance : <a id="coach-next-session" href="{{ base }}?jour={{ dt.coming.iso }}{{ vq }}#jour" hx-get="{{ base }}/calendar?jour={{ dt.coming.iso }}{{ vq }}" {{ swap|safe }}>{{ dt.coming.what }}, {{ dt.coming.when }}</a>.{% endif %}</p>
+        <p class="pf-cal-text pf-cal-restline">{{ "Rien de prévu ce jour." if not dt.off else "Pas de séance ce jour." }}{% if dt.coming and not p.moving %} Prochaine séance : <a id="coach-next-session" href="{{ base }}?jour={{ dt.coming.iso }}{{ vq }}#jour" hx-get="{{ base }}/calendar?jour={{ dt.coming.iso }}{{ vq }}" {{ swap|safe }}>{{ dt.coming.what }}, {{ dt.coming.when }}</a>.{% endif %}</p>
         {% endif %}
 
-        {#- what can be done with the day, side by side (owner, 22 Dec 2026: « Je trouve ça moche », then « événements en
-            bas on ne sais même pas qu’il existe »): a session, an event on that day, the day off (the plan moves that
-            day's session by itself). « Séance » open takes the width, the others step aside, it reads « Fermer » -#}
-        {% set can_event = dt.can_add and not scope.coach %}
-        {% if (dt.can_off or dt.can_add) and not p.moving %}
-        <div class="pf-cal-dayacts">
-        {% if dt.can_add %}
-        <details class="pf-cal-fold pf-cal-editfold" id="coach-add"{% if p.add_open %} open{% endif %}>
-            <summary class="pf-cal-dayact"><span class="pf-fold-shut">{{ icon("plus", "w-5 h-5") }}<span><span class="sr-only">Ajouter une </span>Séance</span></span><span class="pf-fold-open">{{ icon("close", "w-4 h-4") }}Fermer</span></summary>
+        {#- « + » › « Une séance » unfolds this form (owner, 23 Dec 2026: no button under the calendar, « + » does it
+            all): nothing of it shows while it is closed -#}
+        {% if dt.can_add and not p.moving %}
+        <details class="pf-cal-fold pf-cal-editfold pf-cal-addfold" id="coach-add"{% if p.add_open %} open{% endif %}>
+            <summary class="pf-btn pf-btn-secondary pf-btn-sm">{{ icon("close", "w-4 h-4") }}Fermer</summary>
             <div class="pf-edit">
             {{ modes("coach-add-mode") }}
             <form method="post" action="{{ base }}/sessions" hx-post="{{ base }}/sessions" {{ swap|safe }} class="pf-coach-form pf-edit-simple">
@@ -537,17 +533,9 @@
             </div>
         </details>
         {% endif %}
-        {% if can_event %}<a class="pf-cal-dayact" id="coach-day-event" href="/coaching/evenements/nouveau?jour={{ dt.iso }}">{{ icon("flag", "w-5 h-5") }}<span><span class="sr-only">Créer un </span>Événement</span></a>{% endif %}
-        {% if dt.can_off %}
-        <form method="post" action="{{ base }}/days/{{ dt.iso }}/indispo" hx-post="{{ base }}/days/{{ dt.iso }}/indispo" {{ swap|safe }}>
-            {{ keep() }}<input type="hidden" name="value" value="{{ 'off' if dt.off else 'on' }}">
-            <button type="submit" id="coach-off-{{ dt.iso }}" class="pf-cal-dayact">{{ icon("days" if dt.off else "day-off", "w-5 h-5") }}<span>{{ "Disponible" if dt.off else "Indispo" }}<span class="sr-only"> : {{ dt.off_label }}</span></span></button>
-        </form>
-        {% endif %}
-        </div>
-        {% endif %}
     </section>
     </div>
     {#- the COROS contract (art. 7.5): once per screen that reads something from it, at its bottom -#}
     {% if coros_said.done %}{{ coros_src.fitness_only("pf-cal-fitness") }}{% endif %}
 </div>
+{% if swapped is defined and swapped %}{% include "partials/coaching_day_menu.html" %}{% endif %}

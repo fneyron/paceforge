@@ -1,0 +1,47 @@
+{#- The day chosen in the calendar: what it holds and what can be done with it. One block, two ways in: « + », and on a
+    phone a tap on a day (coaching-calendar.js, `.is-day`), where « + »'s menu rises from the bottom as the day's panel
+    (owner, 23 Dec 2026: « C’est quoi le mieux en ux ? […] faut peut être jour puis séance ? »; docs/coaching.md ›
+    « Les écrans »). Drawn with the page (coaching.html), then sent again beside every swap of the calendar (`swapped`,
+    routers.coaching._main) so that it always names the day shown.
+    `.is-dayonly` is read only when a day was tapped, `.is-plusonly` only from « + » (a day gone by: today's actions).
+    Expects `p`, `scope`. -#}
+{% from "partials/_icons.html" import icon %}
+{% set dt = p.detail %}{% set day = p.selected if dt.can_add else p.today %}{% set events = (p.events or {}).get(p.selected, []) %}
+{% import "partials/data_source.html" as data_src %}{% import "partials/coros_source.html" as coros_src %}
+{% set gar = p.garmin if p.garmin is defined and p.garmin else {} %}
+{#- the watch a run printed here comes from, as beside every run (docs/official-connectors.md) -#}
+{% macro source(id) %}{% if gar.runs and id in gar.runs %}{{ data_src.line(gar.runs[id], "pf-cal-source") }}{% elif coros and id in coros.runs %}{{ coros_src.line() }}{% endif %}{% endmacro %}
+{% macro row(title, line) %}<span><b>{{ title }}</b>{% if line %}<small>{{ line }}</small>{% endif %}</span>{{ icon("chev-r", "pf-chev") }}{% endmacro %}
+<div id="coach-menu-day"{% if swapped is defined and swapped %} hx-swap-oob="true"{% endif %}{% if p.moving %} data-moving{% endif %}>
+    <div class="pf-coach-menu-top">
+        <p class="pf-coach-menu-day" id="coach-menu-title"><span class="is-dayonly">{{ dt.title }}</span><span class="is-plusonly">{{ dt.title if dt.can_add else "Aujourd’hui" }}</span></p>
+        <button type="button" class="pf-coach-menu-close" data-pclose aria-label="Fermer">{{ icon("close", "w-5 h-5") }}</button>
+    </div>
+    <div class="pf-coach-menu-list is-dayonly">
+        {% for s in dt.sessions %}
+        {% set line = [s.planned.total] if not s.href else s.done.run.facts[:3]|map(attribute="value")|list %}{% set line = ([s.status_line] if s.status_line else []) + line|select|list %}
+        {% if s.href %}<a class="is-{{ s.cls }}" href="{{ s.href }}">{{ row(s.title, line|join(" · ")) }}</a>{{ source(s.done.run.id) }}
+        {% else %}<button type="button" class="is-{{ s.cls }}" data-psession="s{{ s.id }}">{{ row(s.title, line|join(" · ")) }}</button>{% endif %}
+        {% endfor %}
+        {% for r in dt.extras %}
+        {% set line = (r.facts or [])[:3]|map(attribute="value")|join(" · ") %}
+        {% if r.href %}<a class="is-extra" href="{{ r.href }}">{{ row("Sortie hors plan", line) }}</a>
+        {% else %}<button type="button" class="is-extra" data-psession="x{{ r.id }}">{{ row("Sortie hors plan", line) }}</button>{% endif %}{{ source(r.id) }}
+        {% endfor %}
+        {% for e in events %}
+        {% set line = [e.kind_label, e.time, e.place, "peut-être" if e.maybe]|select|join(" · ") %}
+        {% if scope.coach %}<p class="is-event"><span><b>{{ e.title }}</b><small>{{ line }}</small></span></p>
+        {% else %}<a class="is-event" href="/coaching/evenements/{{ e.id }}">{{ row(e.title, line) }}</a>{% endif %}
+        {% endfor %}
+        {% if not (dt.sessions or dt.extras or events) %}<p class="pf-coach-menu-none">{{ "Indispo ce jour." if dt.off else "Rien de prévu ce jour." if dt.can_add or dt.iso >= p.today else "Rien ce jour-là." }}</p>{% endif %}
+    </div>
+    {% if not scope.readonly %}<div class="pf-coach-menu-acts{{ ' is-plusonly' if not dt.can_add }}">
+    <a id="coach-add-session"{% if dt.can_add %} data-add-session{% endif %} href="{{ scope.base }}?jour={{ day }}&amp;ajout=1#coach-add">{{ icon("plus", "w-5 h-5", "2") }}<span>Une séance</span></a>
+    {% if not scope.coach %}<a id="coach-add-event" href="/coaching/evenements/nouveau?jour={{ day }}">{{ icon("flag", "w-5 h-5", "1.9") }}<span>Un événement<small>Sortie de groupe, stage, course à plusieurs</small></span></a>{% endif %}
+    {% if dt.can_off %}<form method="post" action="{{ scope.base }}/days/{{ dt.iso }}/indispo" hx-post="{{ scope.base }}/days/{{ dt.iso }}/indispo" hx-target="#coach-main" hx-swap="outerHTML">
+        <input type="hidden" name="w" value="{{ p.week.monday }}"><input type="hidden" name="m" value="{{ p.month.first }}"><input type="hidden" name="back" value="{{ p.selected }}">{% if p.vue %}<input type="hidden" name="vue" value="{{ p.vue }}">{% endif %}
+        <input type="hidden" name="value" value="{{ 'off' if dt.off else 'on' }}">
+        <button type="submit" id="coach-off-{{ dt.iso }}">{{ icon("days" if dt.off else "day-off", "w-5 h-5", "1.9") }}<span>{{ "Je suis disponible" if dt.off else "Je suis indisponible" }}{% if not dt.off and dt.sessions %}<small>La séance de ce jour est déplacée</small>{% endif %}</span></button>
+    </form>{% endif %}
+    </div>{% endif %}
+</div>

@@ -473,7 +473,7 @@ async def test_the_health_source_shows_with_two_sources_and_a_form_without_it_ke
     select = page.split('<select id="health_source"')[1].split("</select>")[0]
     assert '<option value="auto">Automatique</option>' in select and '<option value="COROS" selected>COROS</option>' in select
     assert "Apple Santé" in select and 'value="Garmin"' not in select  # only the sources there are
-    assert '<label for="health_source" class="pf-srow-label">Source prioritaire</label>' in page
+    assert '<label for="health_source" class="pf-srow-label">Source prioritaire<small>' in page
     assert (await as_user.post("/settings", data={"weight_kg": "70", "health_source": "auto"})).status_code == 200
     assert test_user.health_source is None
 

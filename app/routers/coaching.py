@@ -315,7 +315,8 @@ async def _main(request: Request, db: AsyncSession, scope: Scope, state: co.Stat
     adjustment undone)."""
     p = await _view(db, scope, state, d=d, w=w, m=m, vue=vue, move=move)
     return templates.TemplateResponse(request, "partials/coaching_main.html", status_code=status_code, context={
-        "p": p, "scope": scope, "error": error, "note": note, "coros": await _coros(db, scope, state)})
+        "p": p, "scope": scope, "error": error, "note": note, "coros": await _coros(db, scope, state),
+        "swapped": True})
 
 
 def _query(d: date | None, w: date | None, m: date | None, vue: str | None) -> str:
@@ -603,7 +604,7 @@ async def _tools(db: AsyncSession, scope: Scope, plan: CoachingPlan, code: str |
     offer = await co.form_offer(db, plan, scope.athlete, c)
     from app.services import plan_ai
 
-    # the plan adjusted by an AI (services/plan_ai): its line in the options and in « Comment ton plan est écrit », only while
+    # the plan adjusted by an AI (services/plan_ai): its line in the options and in « Comment mon plan est écrit », only while
     # the feature exists for this athlete
     ai = await plan_ai.offer(db, scope.athlete)
     # « Partager mon plan »: each person who follows it, with the athlete's switch « Montrer aussi mon cardio et ma
@@ -615,8 +616,8 @@ async def _tools(db: AsyncSession, scope: Scope, plan: CoachingPlan, code: str |
     method = coaching_method.method(state, ai=ai is not None, shared=any(x["health"] for x in coaches)) if state else None
     return {"feed": feed_urls(plan), "coaches": coaches, "health_consent": consent, "code": code,
             "form": offer, "agenda": await _agenda(db, plan, c),
-            # « Comment ton plan est écrit »: this plan first — its phases, its volume —, then its rules by question
-            "method": method, "ai": ai,
+            # « Comment mon plan est écrit »: this plan first — its phases, its volume —, then its rules by question
+            "method": method, "ai": ai, "plan": coaching_method.summary(state) if state else None,
             # « Mes séances sur ma montre » (services/watch_targets): its state and the way to its switch in Réglages,
             # only while it exists for this athlete (a Garmin link, the feature on); never a follower's
             "watch": None if scope.coach else await watch_targets.block(db, scope.athlete)}

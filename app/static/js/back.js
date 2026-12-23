@@ -169,14 +169,14 @@
     return all.filter(function (a) { return !a.matches('.pf-old-shell-only') && a.getClientRects().length; })[0] || null;
   }
   window.paceforgeBack = function () {
-    var a = shown();
+    var a = document.querySelector('.pf-coach-addmenu[open] [data-pclose]') || shown();   // the day's panel first
     if (a) a.click();
     return !!a;
   };
   // the active tab touched again: its page from the top, then its first state (Coaching: today); a page opened from
   // it: back to the tab
   window.paceforgeTabAgain = function (path) {
-    var open = document.querySelector('.pf-cal-session.is-open [data-sclose]');
+    var open = document.querySelector('.pf-coach-addmenu[open] [data-pclose], .pf-cal-session.is-open [data-sclose]');
     if (open) { open.click(); return true; }
     if (screen(location.href) === path) {
       if (scrollY > 8) top();

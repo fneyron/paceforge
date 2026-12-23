@@ -1,4 +1,4 @@
-"""Coaching › « Séance du jour sur ma COROS » (owner, 22 Dec 2026: « et c'est envoyé à la montre ? », then « Oui je
+"""Coaching › « Envoyer mes séances sur ma montre » (owner, 22 Dec 2026: « et c'est envoyé à la montre ? », then « Oui je
 pense que c'est le mieux » to sending the day's session each morning): today's planned session as a structured workout
 in the athlete's COROS calendar, through the link they already have (COROS's MCP server, app/services/coros).
 

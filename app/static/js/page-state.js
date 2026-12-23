@@ -62,7 +62,7 @@
             }
             if (location.hash && !returning) {
                 var id = decodeURIComponent(location.hash.slice(1));
-                var target = document.getElementById(id === 'forme' ? 'fc-facile' : id);
+                var target = document.getElementById(id);
                 for (var parent = target; parent; parent = parent.parentElement) if (parent.tagName === 'DETAILS') parent.open = true;
                 // the anchor's own margin and the page's padding (the sticky top bar's height) count, as for the
                 // browser's own anchor jump: « Voir la semaine › » never lands its title under the bar

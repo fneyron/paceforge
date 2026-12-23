@@ -4,20 +4,6 @@
 
 {% macro ec(kind, data, aria, h, cls="") %}<div class="pf-ec pf-ec-{{ kind }} {{ cls }}" data-ec="{{ kind }}" data-ec-data='{{ data|tojson }}'{% if aria %} role="img" aria-label="{{ aria }}"{% else %} aria-hidden="true"{% endif %} style="height: {{ h }}px"></div>{% endmacro %}
 
-{% macro radar(r, cls="", legend=None) %}
-<figure class="pf-radar {{ cls }}">
-{{ ec("radar", r.ec, r.aria, 250) }}
-{% if legend %}<p class="pf-viz-legend" aria-hidden="true">{% for c, w in legend %}<span><i class="pf-lg {{ c }}"></i>{{ w }}</span>{% endfor %}</p>{% endif %}
-</figure>
-{% endmacro %}
-
-{% macro scatter(c) %}
-<figure class="pf-scatter">
-{{ ec("scatter", c.ec, c.aria, 220) }}
-<p class="pf-viz-legend" aria-hidden="true"><span><i class="pf-lg is-dot"></i>une nuit</span><span><i class="pf-lg is-last"></i>la dernière</span>{% if c.band %}<span><i class="pf-lg is-band"></i>VFC habituelle</span>{% endif %}</p>
-</figure>
-{% endmacro %}
-
 {% macro weeks(c) %}
 <figure class="pf-weeks">
 {{ ec("weeks", c.ec, c.aria, 190) }}
@@ -29,26 +15,11 @@
 {{ ec("donut", {"parts": d.arcs, "top": center_top, "bottom": center_bottom}, "", 132, "pf-donut") }}
 {% endmacro %}
 
-{% macro gauge(g) %}
-<span class="pf-gauge is-{{ g.side }}" aria-hidden="true">
-    <span class="pf-gauge-band" style="left: {{ g.band.x }}%; width: {{ g.band.w }}%"></span>
-    {% if g.mean is not none %}<span class="pf-gauge-mean" style="left: {{ g.mean }}%"></span>{% endif %}
-    <span class="pf-gauge-dot" style="left: {{ g.dot }}%"></span>
-</span>
-{% endmacro %}
-
 {% macro load(c) %}
 <figure class="pf-load-ratio">
 <p class="pf-load-head is-{{ c.tone }}">{{ c.word }}</p>
 {{ ec("load", c.ec, c.aria, 190) }}
 <p class="pf-viz-legend" aria-hidden="true"><span><i class="pf-lg is-mean"></i>charge de 7 jours, en % de ta semaine habituelle</span><span><i class="pf-lg is-load-band"></i>fourchette 80–130 %</span></p>
-</figure>
-{% endmacro %}
-
-{% macro calendar(c) %}
-<figure class="pf-cal-heat">
-{{ ec("calendar", c.ec, c.aria, 196) }}
-<p class="pf-viz-legend pf-heat-legend" aria-hidden="true"><i class="pf-heat-key is-rest"></i><span>repos</span><span class="pf-heat-gap"></span><span>&lt; 30 min</span>{% for l in range(1, 5) %}<i class="pf-heat-key is-{{ l }}"></i>{% endfor %}<span>1h30 et plus</span></p>
 </figure>
 {% endmacro %}
 

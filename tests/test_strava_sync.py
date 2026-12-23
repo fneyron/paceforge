@@ -2,7 +2,6 @@
 the app's quota, a failed first import tried again, one Strava → Activity builder, Activités in the athlete's
 weeks and on one clock, the « Synchroniser » cooldown."""
 import asyncio
-import json
 import logging
 import os
 import re
@@ -1435,8 +1434,7 @@ def on_day(monkeypatch):
                                   datetime(2027, 3, 1, 12, tzinfo=timezone.utc),
                                   datetime(2027, 10, 15, 8, tzinfo=timezone.utc)])
 async def test_activites_take_now_from_the_athletes_today(as_user, db_session, test_user, on_day, frozen, wall):
-    """Base code: « Semaines » read the wall clock while « today » was pinned: from late December 2026 its 12 weeks no
-    longer held the activities around D, and test_sante_v43's Strava-only user and cyclist lost their « Semaines »."""
+    """The list's weeks follow the athlete's today, whatever the wall clock says."""
     for k in range(1, 70, 2):
         start = datetime(D.year, D.month, D.day, 5, tzinfo=timezone.utc) - timedelta(days=k)
         db_session.add(Activity(user_id=test_user.id, strava_activity_id=50_000 + k, sport_type="Run",
@@ -1445,12 +1443,7 @@ async def test_activites_take_now_from_the_athletes_today(as_user, db_session, t
     await db_session.flush()
     frozen.at = wall
     html = (await as_user.get("/activities")).text
-    assert re.findall(r'data-range="(\w+)"', html) == ["duree", "distance", "dplus"]
     assert _weeks(html)[0][:2] == ("2026-10-05", "Cette semaine")
-    chart = json.loads(re.search(r'data-viz-key="semaines-distance".*?class="pf-viz-data">(.*?)</script>',
-                                 html, re.S).group(1))
-    assert chart["d"][-1] == "2026-10-05"
-    assert chart["r"][-1][1] == "14\u00a0km"  # the two outings of the athlete's current week
 
 
 async def test_activites_keep_the_wall_clock_when_the_athletes_day_agrees(db_session, test_user, monkeypatch,

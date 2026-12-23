@@ -180,8 +180,7 @@ source : un écran qui mêle COROS et Garmin dit les deux.
 | Où | Ce qui est écrit |
 |---|---|
 | Activités, sous le titre (si une séance de la liste vient de Garmin) | « Données fournies par Garmin » |
-| Activités, chaque séance Garmin de la liste (et la liste « 7 derniers jours ») | « mer 02/12 · Garmin Forerunner 965 » |
-| Activités › FC en footing (dans le pli, sous son titre) | « Calculé à partir de données d’appareils Garmin » |
+| Activités, chaque séance Garmin de la liste  | « mer 02/12 · Garmin Forerunner 965 » |
 | Une activité : sous la date, et dans le pli « Intervalles » au-dessus du graphique des tours | « Données fournies par Garmin Forerunner 965 » (« … par Garmin » sans modèle) |
 | Santé, sous « Aujourd’hui » (au-dessus des cadrans) | « Données fournies par Garmin » (les mesures ne nomment pas d’appareil) |
 | Santé, sous l’en-tête de Courbes, Sommeil, Activités des 7 derniers jours, Tendances (pesées) | « Données fournies par Garmin » |

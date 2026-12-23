@@ -4,8 +4,10 @@
      both views are in the page. The links are the addresses without JavaScript.
    - The keyboard in the grid: one day in the tab order; the arrow keys move between the days (a row is a week in
      the month), Home / End go to the first and last day, Enter opens the day (the days are links).
-   - A day opened on a phone: its detail, under the calendar, comes into view; each session there is a short card
-     whose tap opens its whole detail over the page (owner, 21 Dec 2026: « Carte courte, détail au toucher »);
+   - A tap on a phone opens what it touches (owner, 23 Dec 2026: « C'est quoi le mieux en ux ? »): in the week, a
+     session opens over the page, an event its page; a date, an empty day, any day of the month (its cells are too
+     small to aim at a session) opens the day's panel, from the bottom: its sessions, then « Une séance », « Un
+     événement », « Je suis indisponible » (partials/coaching_day_menu.html, the same block as « + »);
      « Retour » or the phone's back closes it; it stays open through the swaps of its own actions; a notification's
      « C'était comment ? » (#ressenti) opens the session to rate. A session done with a run has no such detail: its
      card and its block in the calendar open the run's page (owner, 23 Dec 2026).
@@ -74,17 +76,21 @@
   // ── after a swap: the view's switch, the move's instruction, the day's detail on a phone ──
   var opened = false, wanted = null;
   // the session touched in the calendar (owner, 21 Dec 2026: « Et quand on clique sur une séance dans le
-  // calendrier ?! »): on a phone its detail opens over the page, as a tap on its card does; a day touched beside its
-  // sessions, or holding several, shows the day's cards
+  // calendrier ?! »): on a phone its detail opens over the page; the date, an empty day or a day of the month opens
+  // the day's panel
+  function touched(target, cell) {
+    if (cell.closest('.pf-cal-month') || target.closest('.pf-cal-date')) return null;
+    var all = cell.querySelectorAll('[data-open], [data-event]');
+    return target.closest('[data-open], [data-event]') || (all.length === 1 ? all[0] : null);
+  }
   document.addEventListener('click', function (event) {
     var cell = event.target.closest && event.target.closest('a.pf-cal-day');
     if (!cell) return;
-    var item = event.target.closest('[data-open]');
-    var all = cell.querySelectorAll('[data-open]');
-    wanted = item ? item.dataset.open : all.length === 1 ? all[0].dataset.open : null;
+    var item = touched(event.target, cell);
+    wanted = item ? item.dataset.open : null;
   }, true);
   document.addEventListener('htmx:beforeRequest', function (event) {
-    opened = !!(event.target.closest && event.target.closest('a.pf-cal-day'));
+    opened = !!(event.target.closest && event.target.closest('a.pf-cal-day')) && event.detail.requestConfig.verb === 'get';   // not a session dropped there
     if (!opened) wanted = null;
     // another week or month asked: said at once, before the answer (owner, 22 Dec 2026: « un temps fou à charger »):
     // its bar taken, the calendar of before pale until the new one replaces it
@@ -115,6 +121,12 @@
     sheet = art.dataset.sid;
     if (push && history.pushState) history.pushState({ pfSheet: sheet }, '', location.href);
   }
+  function openSession(art) {
+    show(art, true);
+    var back = art.querySelector('[data-sclose]');
+    if (back) back.focus({ preventScroll: true });
+    art.querySelector('.pf-cal-sbody').scrollTop = 0;
+  }
   function hide() {
     var art = articleOf(sheet);
     sheet = null;
@@ -127,11 +139,7 @@
   document.addEventListener('click', function (event) {
     var opener = event.target.closest && event.target.closest('[data-sopen]');
     if (opener) {
-      var art = opener.closest('.pf-cal-session');
-      show(art, true);
-      var back = art.querySelector('[data-sclose]');
-      if (back) back.focus({ preventScroll: true });
-      art.querySelector('.pf-cal-sbody').scrollTop = 0;
+      openSession(opener.closest('.pf-cal-session'));
       return;
     }
     var close = event.target.closest && event.target.closest('[data-sclose]');
@@ -146,6 +154,66 @@
   (PHONE.addEventListener ? PHONE.addEventListener.bind(PHONE, 'change') : PHONE.addListener.bind(PHONE))(function () {
     if (!PHONE.matches && sheet) hide();
   });
+  // ── the day's panel: « + »'s menu, opened on the day tapped ──
+  var menu = document.getElementById('coach-addmenu'), sheetOf = menu && menu.querySelector('.pf-coach-menu'), watcher = null;
+  function dayPanel() {
+    if (!menu) return;
+    menu.classList.add('is-day');
+    menu.open = true;
+    sheetOf.focus({ preventScroll: true });
+  }
+  function closeMenu() {
+    if (!menu.open) return;
+    var day = menu.classList.contains('is-day') && page().querySelector('[data-view="' + shown() + '"] .pf-cal-day.is-selected');
+    menu.open = false;
+    (day || menu.querySelector('summary')).focus({ preventScroll: true });
+  }
+  if (menu) {
+    menu.addEventListener('toggle', function () {
+      if (watcher) { watcher.destroy(); watcher = null; }
+      if (!menu.open) { menu.classList.remove('is-day'); return; }
+      var modal = PHONE.matches;
+      ['role', 'aria-modal', 'aria-labelledby'].forEach(function (name, i) {
+        if (modal) sheetOf.setAttribute(name, ['dialog', 'true', 'coach-menu-title'][i]); else sheetOf.removeAttribute(name);
+      });
+      // Android's back key closes it, where the browser can tell (the iPhone app: paceforgeBack, back.js)
+      if (modal && window.CloseWatcher) { watcher = new CloseWatcher(); watcher.onclose = closeMenu; }
+    });
+    document.addEventListener('click', function (event) {
+      var one = event.target.closest && event.target.closest('[data-psession]');
+      if (one) {   // one panel at a time: the day's leaves before the session's comes
+        menu.open = false;
+        openSession(articleOf(one.dataset.psession));
+      } else if (menu.open && (event.target === menu || !menu.contains(event.target) || event.target.closest('[data-pclose]'))) {
+        closeMenu();
+      }
+    });
+    document.addEventListener('keydown', function (event) {
+      if (!menu.open) return;
+      if (event.key === 'Escape') { event.preventDefault(); closeMenu(); return; }
+      if (event.key !== 'Tab' || !PHONE.matches) return;
+      var all = Array.prototype.filter.call(sheetOf.querySelectorAll('a[href], button'), function (el) { return el.getClientRects().length; });
+      var last = all[all.length - 1], from = document.activeElement;
+      if (event.shiftKey ? from === all[0] || from === sheetOf : from === last) { event.preventDefault(); (event.shiftKey ? last : all[0]).focus(); }
+    });
+    // a slide down closes it (the finger starts anywhere on it, its list at the top)
+    var y0 = null, dy = 0;
+    sheetOf.addEventListener('touchstart', function (event) { y0 = PHONE.matches && sheetOf.scrollTop <= 0 ? event.touches[0].clientY : null; dy = 0; }, { passive: true });
+    sheetOf.addEventListener('touchmove', function (event) {
+      if (y0 === null) return;
+      dy = Math.max(0, event.touches[0].clientY - y0);
+      if (dy > 6 && event.cancelable) event.preventDefault();
+      sheetOf.style.transform = dy > 6 ? 'translateY(' + dy + 'px)' : '';
+    }, { passive: false });
+    ['touchend', 'touchcancel'].forEach(function (name) {
+      sheetOf.addEventListener(name, function (event) {
+        sheetOf.style.transform = '';
+        if (y0 !== null && dy > 70 && event.type === 'touchend') closeMenu();
+        y0 = null;
+      });
+    });
+    menu.addEventListener('htmx:beforeRequest', closeMenu);
+  }
   // a run's page opened by the script: a real link followed, so that its « Retour » knows where it comes from (back.js)
   function goTo(href) {
     var a = document.createElement('a');
@@ -219,11 +287,8 @@
     }
     var pick = opened && PHONE.matches && wanted ? articleOf(wanted) : null;
     wanted = null;
-    if (pick) { opened = false; show(pick, true); var back = pick.querySelector('[data-sclose]'); if (back) back.focus({ preventScroll: true }); return; }
-    if (opened && innerWidth < 900) {
-      var detail = document.getElementById('jour');
-      if (detail) detail.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
-    }
+    if (pick) { opened = false; openSession(pick); return; }
+    if (opened && PHONE.matches && !moving) dayPanel();
     opened = false;
   });
   mark();
@@ -337,12 +402,11 @@
     if (Date.now() < quietUntil) { event.preventDefault(); event.stopPropagation(); return; }
     // a session done, touched on a phone: its run's page, the one page it has (a wide screen opens the day beside)
     if (!PHONE.matches || event.metaKey || event.ctrlKey || event.shiftKey) return;
-    var item = event.target.closest('[data-open]'), all = cell.querySelectorAll('[data-open]');
-    if (!item && all.length === 1 && cell.closest('.pf-cal-month')) item = all[0];
-    if (!item || !item.dataset.href) return;
+    var item = touched(event.target, cell), href = item && (item.dataset.href || item.dataset.event);
+    if (!href) return;
     event.preventDefault(); event.stopPropagation();
     wanted = null;
-    goTo(item.dataset.href);
+    goTo(href);
   }, true);
   document.addEventListener('keydown', function (event) { if (event.key === 'Escape' && drag) finish(true); });
   // a link's own drag (the browser's) would take the pointer: the calendar's hand does
@@ -470,25 +534,18 @@
     }
   }, true);
 
-  // ── Coaching's « + »: « Une séance » opens the day's « Ajouter une séance » in place when that day can take one
-  // (else the link opens today's); the menu closes on a tap elsewhere or Escape ──
-  var menu = document.getElementById('coach-addmenu');
-  if (menu) {
-    document.addEventListener('click', function (event) {
-      if (menu.open && !menu.contains(event.target)) menu.open = false;
-      var go = event.target.closest && event.target.closest('[data-add-session]');
-      var add = go && document.getElementById('coach-add');
-      if (!add) return;
-      event.preventDefault();
-      menu.open = false;
-      add.open = true;
-      add.scrollIntoView({ block: 'start', behavior: 'smooth' });
-      var summary = add.querySelector('summary');
-      if (summary) summary.focus({ preventScroll: true });
-    });
-    document.addEventListener('keydown', function (event) {
-      if (event.key === 'Escape' && menu.open) { menu.open = false; menu.querySelector('summary').focus(); }
-    });
-  }
+  // ── « Une séance » (« + », a day's panel) opens the day's form in place when that day can take one, else the link
+  // opens today's ──
+  document.addEventListener('click', function (event) {
+    var go = event.target.closest && event.target.closest('[data-add-session]');
+    var add = go && document.getElementById('coach-add');
+    if (!add) return;
+    event.preventDefault();
+    document.getElementById('coach-addmenu').open = false;
+    add.open = true;
+    add.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    var summary = add.querySelector('summary');
+    if (summary) summary.focus({ preventScroll: true });
+  });
 })();
 

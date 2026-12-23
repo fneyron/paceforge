@@ -7,7 +7,7 @@
     <summary class="pf-btn pf-btn-secondary pf-btn-sm pf-btn-off">{{ erase_summary }}</summary>
     <form method="post" action="/settings/health-consent/withdraw" onsubmit="{% include 'partials/_erase_confirm.html' %}">
         <p class="text-sm text-gray-500">Tes sources seront déconnectées, tes téléphones dissociés et tes données de santé effacées. Restent {{ consent_kept }}.</p>
-        <a class="pf-link pf-browser-only" href="/settings/export" download>Télécharger mes données ›</a>
+        <a class="pf-link pf-browser-only" href="/settings/export" download>Télécharger mes données</a>
         <button type="submit" class="pf-btn pf-btn-sm bg-danger text-white">{{ erase_button }}</button>
     </form>
 </details>

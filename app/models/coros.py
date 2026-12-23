@@ -68,7 +68,7 @@ class CorosConnection(Base):
     needs_reauth: Mapped[bool] = mapped_column(
         Boolean, default=False, server_default="false", nullable=False
     )
-    # « Séance du jour sur ma COROS » (services/coros_watch): when the athlete turned it on, NULL while it is off
+    # « Envoyer mes séances sur ma montre » (services/coros_watch): when the athlete turned it on, NULL while it is off
     workouts_on_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
     def __repr__(self) -> str:

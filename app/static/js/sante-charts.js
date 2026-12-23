@@ -413,50 +413,7 @@
     },
 
     // Récupération ce matin: each signal in % of the usual (100 %), the 70 threshold
-    radar: function (d, t) {
-      var top = d.top, ring = function (level) { return d.ind.map(function () { return level; }); };
-      return Object.assign(base(t), {
-        tooltip: { show: false },
-        radar: {
-          indicator: d.ind.map(function (i) { return { name: i.name, max: top, min: 0 }; }),
-          radius: "58%", center: ["50%", "54%"], axisNameGap: 8, splitNumber: 3, shape: "polygon",
-          axisName: { color: t.ink, fontSize: 12, fontWeight: 600, fontFamily: t.font },
-          splitLine: { lineStyle: { color: t.line } }, splitArea: { show: false }, axisLine: { lineStyle: { color: t.line } }
-        },
-        series: [{
-          type: "radar", silent: true,
-          data: [
-            { value: ring(1), name: "habituel", symbol: "none", lineStyle: { color: t.muted, type: "dashed", width: 1.2 } },
-            { value: ring(0.7), name: "seuil", symbol: "none", lineStyle: { color: t.warn, type: "dotted", width: 1.2 } },
-            { value: d.today.map(function (v) { return v == null ? 0 : v; }), name: "ce matin", symbol: "circle", symbolSize: 7,
-              itemStyle: { color: t.ok }, lineStyle: { color: t.ok, width: 2 }, areaStyle: { color: t.c("--pf-state-ok", 0.22) } }
-          ]
-        }]
-      });
-    },
-
     // Sommeil et VFC: one point per night, the usual VFC band
-    scatter: function (d, t) {
-      var n = d.pts.length;
-      return Object.assign(base(t), {
-        grid: { left: 36, right: 10, top: 16, bottom: 26 },
-        xAxis: { type: "value", interval: 1, min: function (v) { return Math.floor(v.min); }, max: function (v) { return Math.ceil(v.max); },
-                 axisLabel: { ...axisText(t), formatter: "{value} h" },
-                 splitLine: { show: false }, axisLine: { lineStyle: { color: t.line } } },
-        yAxis: { type: "value", scale: true, name: "ms", nameTextStyle: axisText(t), axisLabel: axisText(t),
-                 splitLine: { lineStyle: { color: t.line } } },
-        tooltip: Object.assign(base(t).tooltip, { trigger: "item", formatter: function (p) { return p.data[2]; } }),
-        series: [{
-          type: "scatter", data: d.pts.map(function (p, k) {
-            return { value: p, symbolSize: k === n - 1 ? 13 : 9,
-                     itemStyle: { color: k === n - 1 ? t.ink : t.c("--pf-accent", 0.65) } };
-          }),
-          markArea: d.band ? { silent: true, itemStyle: { color: t.c("--pf-accent", 0.12) },
-                               data: [[{ yAxis: d.band[0] }, { yAxis: d.band[1] }]] } : undefined
-        }]
-      });
-    },
-
     // Volume: the 12 weeks, easy and intense stacked, the complete weeks' mean
     weeks: function (d, t) {
       return Object.assign(base(t), {
@@ -549,32 +506,6 @@
     },
 
     // Calendrier: 12 weeks, a square a day, its shade its minutes
-    calendar: function (d, t) {
-      // a rest day neutral grey, never a shade of the accent (owner, 2026-12-21: « les jours de repos dans la matrice
-      // pas clair »): ECharts read the piece { max: 0 } as no piece at all, so rest wore the lightest training shade
-      var steps = d.steps, shades = [t.c("--pf-gray-200"), t.c("--pf-accent", 0.3), t.c("--pf-accent", 0.55), t.c("--pf-accent", 0.8), t.c("--pf-accent-strong")];
-      return Object.assign(base(t), {
-        tooltip: Object.assign(base(t).tooltip, { trigger: "item", formatter: function (p) { return p.data[2]; } }),
-        visualMap: { show: false, type: "piecewise", dimension: 1,
-                     pieces: [{ lte: steps[0], color: shades[0] }, { gt: steps[0], lte: steps[1], color: shades[1] },
-                              { gt: steps[1], lte: steps[2], color: shades[2] }, { gt: steps[2], lte: steps[3], color: shades[3] },
-                              { gt: steps[3], color: shades[4] }] },
-        calendar: {
-          range: d.range, orient: "horizontal", left: 22, right: 4, top: 20, bottom: 4, cellSize: ["auto", "auto"],
-          splitLine: { show: false }, itemStyle: { color: "transparent", borderColor: t.surface, borderWidth: 3 },
-          dayLabel: { firstDay: 1, nameMap: ["D", "L", "M", "M", "J", "V", "S"], color: t.muted, fontSize: 10, margin: 6 },
-          monthLabel: { nameMap: ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."],
-                        color: t.muted, fontSize: 10, margin: 6 },
-          yearLabel: { show: false }
-        },
-        series: [{ type: "heatmap", coordinateSystem: "calendar",
-                   data: d.days.map(function (x) {
-                     return x[0] === d.today ? { value: x, itemStyle: { borderColor: t.ink, borderWidth: 2 } } : x;
-                   }),
-                   itemStyle: { borderRadius: 4, borderColor: t.surface, borderWidth: 3 } }]
-      });
-    },
-
     // Charge cumulée (owner, 2026-12-21): the Entraînement % a point a week, against the 80–130 % reference
     load: function (d, t) {
       var n = d.pct.length, warn = t.warn, low = t.c("--pf-gray-500"), iv = d.top > 250 ? 100 : 50;

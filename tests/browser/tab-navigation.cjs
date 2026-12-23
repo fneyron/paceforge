@@ -75,9 +75,7 @@ async function sameDocument(page) {
     await page.getByRole('button', { name: /Semaines précédentes/ }).click();
     await page.waitForFunction(n => document.querySelectorAll('[id^="activity-row-"]').length > n, firstRows);
     const pagedRows = await page.locator('[id^="activity-row-"]').count();
-    await page.locator('#semaines button[data-range="distance"]').click();
     const rememberedActivities = new URL(page.url()).pathname + new URL(page.url()).search;
-    assert.match(rememberedActivities, /m=distance/);
     await page.locator('#main-content').evaluate(el => { el.dataset.measureMarker = 'distance-visited'; });
 
     const waiting = barrier(), release = barrier();
@@ -99,24 +97,20 @@ async function sameDocument(page) {
     assert.equal(await page.locator('#comprendre-indicateurs').evaluate(el => el.open), true, 'Late revalidation closed an open fold');
     await page.unroute('**/sante');
     await go(page, rememberedActivities);
-    assert.equal(await page.locator('#main-content').getAttribute('data-measure-marker'), 'distance-visited', 'Measure toggle lost the cached URL');
-    assert.ok(await page.locator('#semaines [data-range-panel="distance"]').isVisible());
+    assert.equal(await page.locator('#main-content').getAttribute('data-measure-marker'), 'distance-visited', 'The cached page was lost');
     assert.equal(await page.locator('[id^="activity-row-"]').count(), pagedRows, 'Cached return lost older weeks');
     await page.waitForTimeout(350);
     assert.equal(await page.locator('[id^="activity-row-"]').count(), pagedRows, 'Revalidation lost older weeks');
     await sameDocument(page);
 
-    // A filter's URL, visible records and selected chart measure agree after soft navigation.
-    await page.locator('#semaines button[data-range="distance"]').click();
+    // A filter's URL, and visible records agree after soft navigation.
     const bike = page.getByRole('navigation', { name: 'Filtrer les activités par sport' }).getByRole('link', { name: 'Vélo', exact: true });
     await bike.click();
     await page.waitForURL('**/activities?**sport=bike**');
-    await page.waitForFunction(() => !!document.querySelector('#semaines [data-range-panel="distance"]:not([hidden])'));
     await sameDocument(page);
     const bikeRows = await page.locator('.pf-activity-row').count();
     assert.ok(bikeRows > 0);
     assert.equal(await page.locator('.pf-activity-row').filter({ hasText: 'Renforcement et mobilité' }).count(), 0);
-    assert.match(page.url(), /m=distance/);
 
     // Leaving during an old GET cannot put the old screen back when it finally arrives.
     const staleWaiting = barrier(), staleRelease = barrier();

@@ -31,7 +31,7 @@ from datetime import date, datetime, timedelta
 
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 
-from app.services import race_prep, training_view, viz
+from app.services import race_prep, viz
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 D = date(2026, 10, 7)
@@ -56,7 +56,7 @@ def data_of(html: str) -> dict:
 def test_one_duration_format_everywhere():
     assert (viz.hm(350), viz.hm(140), viz.hm(490), viz.hm(45), viz.hm(60)) == ("5h50", "2h20", "8h10", "45 min",
                                                                                   "1h00")
-    assert training_view.hm is viz.hm and race_prep.hm is viz.hm  # Activités and the race page: the same function
+    assert race_prep.hm is viz.hm  # the race page: the same function
     owner = viz.sleep_readout(350, 140)
     assert owner == f"Nuit 5h50 · sieste 2h20 · 8h10 sur 24{NN}h"
     assert owner.replace(NN, " ") == "Nuit 5h50 · sieste 2h20 · 8h10 sur 24 h"  # the 7 Oct readout

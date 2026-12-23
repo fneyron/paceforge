@@ -21,10 +21,10 @@
         {% else %}{% set _ = sync_issues.append(link.sync_notice.message) %}{% endif %}
     {% endfor %}
     {% if sync_issues %}
-    <p class="pf-health-sync-issue" data-sync-issue="{{ sync_issues|join(' ') }}" role="status"><span>{{ sync_issues|join(' ') }}</span><a href="/settings#connections">Détails ›</a></p>
+    <p class="pf-health-sync-issue" data-sync-issue="{{ sync_issues|join(' ') }}" role="status"><span>{{ sync_issues|join(' ') }}</span><a href="/settings#connections">Détails</a></p>
     {% endif %}
     {% if sync_notes %}
-    <p class="pf-health-sync-note" data-sync-note role="status"><span>{{ sync_notes|join(' ') }}</span><a href="/settings#connections">Détails ›</a></p>
+    <p class="pf-health-sync-note" data-sync-note role="status"><span>{{ sync_notes|join(' ') }}</span><a href="/settings#connections">Détails</a></p>
     {% endif %}
     {% if consent_card %}{% include "partials/health_consent_card.html" %}{% endif %}
 
@@ -37,7 +37,7 @@
     <section class="pf-health-connect pf-panel space-y-3 mt-4">
         <h2 class="pf-h2">Tes premiers repères</h2>
         <a href="paceforge://devices" data-phone-connect class="pf-btn pf-btn-primary pf-native-only"><span>Connecter <span data-phone-health>Apple Santé</span></span></a>
-        <a href="/settings#connections" class="pf-link pf-native-only">Choisir un autre service ›</a>
+        <a href="/settings#connections" class="pf-link pf-native-only">Choisir un autre service</a>
         <div class="pf-browser-only">
         <div class="flex flex-wrap gap-2">
             <a href="/settings#coros" class="pf-btn pf-btn-primary pf-btn-sm">Connecter COROS</a>

@@ -1,4 +1,4 @@
-"""Réglages › « Comment ton plan est écrit » (docs/coaching.md): the athlete's own plan first (its phases, its volume),
+"""Réglages › « Comment mon plan est écrit » (docs/coaching.md): the athlete's own plan first (its phases, its volume),
 three figures to remember, then the rules by question, folded, a few short lines each. Owner, 23 Dec 2026: the former
 list of some twenty paragraphs was « pas dingue en termes d'UX ». Only the rules of this plan are said: its intent, its
 level, its sport, its number of days — never the four cases one after the other."""
@@ -10,6 +10,7 @@ from app.services import coaching_screen as cs
 from app.services import coaching_view as cv
 from app.services import plan_ai
 from app.services import race_prep as rp
+from app.services.viz import JOURS, JOURS_L, d_long
 
 INTENT_LINES = {
     cp.HOLD: "Garder la forme : le même volume chaque semaine, 75 minutes au moins, sans semaine allégée.",
@@ -29,8 +30,8 @@ PACES = ("L’allure vient de tes meilleurs efforts du 400 m au 5 km des 16 dern
          "Pas assez de sorties : rien n’est affiché, et la sensation reste le repère.")
 WATTS = "Avec ta FTP, les efforts ont une cible en watts."
 CHANGES = ("Il se relit chaque nuit et à chaque ouverture. Ce que tu as fait, modifié ou déplacé, il n’y touche jamais.",
-           "Une sortie imprévue : il lit si elle était dure ou tranquille, et réorganise la semaine. « Corriger », sur ce "
-           "jour, change sa lecture.",
+           "Une sortie imprévue : il lit si elle était dure ou tranquille, et réorganise la semaine. Il l’a crue "
+           "dure ? Un ressenti « Facile » la rend tranquille.",
            "Le facile te paraît dur, ou des séances sautent : la semaine suivante s’allège.")
 FORM = ("« Adapter à ma forme », si tu l’actives : après une nuit de récupération basse (VFC, sommeil, FC de repos), ta "
         "séance intense devient un footing et se décale.")
@@ -64,6 +65,18 @@ def _facts(state: co.State) -> list[tuple[str, str]]:
             ("+10 % max", "par sortie, comparé à la plus longue des 30 derniers jours")]
 
 
+def summary(state: co.State) -> dict:
+    """Réglages › « Mon plan » (owner, 23 Dec 2026: « Je comprends pas ce que ça veut dire »): what the plan is made of,
+    as chosen: the race and its day, else the intent; the days to run and the long run's; how the volume evolves."""
+    goal, plan = state.goal, state.plan
+    if goal.race_day is not None:
+        word, when = goal.name or "Ma course", rp.fr(d_long(goal.race_day))
+    else:
+        word, when = next((w for key, w, _ in cv.INTENT_CARDS if key == plan.intent), "Progresser"), None
+    return {"goal": word, "when": when, "days": ", ".join(JOURS[d].rstrip(".") for d in plan.weekdays),
+            "long": JOURS_L[plan.long_day], "volume": cs.volume_line(state)}
+
+
 def method(state: co.State, *, ai: bool, shared: bool) -> dict:
     """What the row draws. `ai`: the adjustment by an AI exists for this athlete; `shared`: they show their heart rate
     and recovery to someone (« ne voit jamais pourquoi » is no longer true for everyone)."""
@@ -80,5 +93,5 @@ def method(state: co.State, *, ai: bool, shared: bool) -> dict:
     if state.goal.race_day is not None:
         topics.append(("Comment prépare-t-il ta course ?", [*RACE] + ([RACE_TRAIL] if state.goal.trail and not bike else [])))
     topics.append(("Et mon club, mes rendez-vous ?", [*AROUND] + ([] if bike else [RIDE])))
-    return {"phases": _phases(state), "volume": cs.volume_line(state), "facts": [(_fr(a), b) for a, b in _facts(state)],
+    return {"phases": _phases(state), "facts": [(_fr(a), b) for a, b in _facts(state)],
             "topics": [(_fr(title), [_fr(line) for line in lines]) for title, lines in topics]}

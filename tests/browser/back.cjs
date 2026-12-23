@@ -45,10 +45,15 @@ async function scenario(browser, name, { app, noHistoryApi }) {
   const day = page.locator('.pf-cal-week-view a.pf-cal-day:visible').last(), iso = await day.getAttribute('data-day');
   await day.locator('.pf-cal-date').click();
   await page.waitForFunction(d => new URLSearchParams(location.search).get('jour') === d, iso);
-  const open = page.locator('.pf-cal-session.is-open [data-sclose]');
-  if (await open.count()) { await open.click(); await page.waitForTimeout(200); }
+  // on a phone the day's panel is open, on a wide screen « + » holds the same
+  const event_ = async () => {
+    await page.waitForTimeout(400);
+    if (!(await page.locator('#coach-add-event').isVisible())) await page.click('#coach-addmenu summary');
+    await page.click('#coach-add-event');
+  };
+  await page.waitForTimeout(300);
   const coaching = at();
-  await page.locator('#coach-day-event').click();
+  await event_();
   await settle(/evenements\/nouveau/);
   assert.equal((await link().innerText()).trim(), 'Coaching');
   await shot('nouvel-evenement');
@@ -56,11 +61,11 @@ async function scenario(browser, name, { app, noHistoryApi }) {
   assert.equal(await page.locator('.pf-cal-week-view .is-selected').getAttribute('data-day'), iso, 'the day chosen is still open');
 
   // « Annuler » is the same way
-  await page.locator('#coach-day-event').click(); await settle(/evenements\/nouveau/);
+  await event_(); await settle(/evenements\/nouveau/);
   await page.getByRole('link', { name: 'Annuler' }).click(); await settle(coaching);
 
   // the form sent is no place to go back to: the event made leads to Coaching; edited, still
-  await page.locator('#coach-day-event').click(); await settle(/evenements\/nouveau/);
+  await event_(); await settle(/evenements\/nouveau/);
   await page.fill('[name=title]', 'Sortie du lac');
   await page.fill('[name=starts_on]', new Date(Date.now() + 9 * 864e5).toISOString().slice(0, 10));   // the preview's « today » is a past Thursday
   await page.click('#ev-save');

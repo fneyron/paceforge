@@ -323,7 +323,7 @@ async def test_a_plan_needs_two_to_six_days_and_a_race_of_the_athlete(client, pe
     page = (await client.get("/coaching")).text
     assert '<b class="pf-coach-lead">J‑75</b> · <span class="pf-coach-race">Trail des Crêtes</span>' in page
     assert "Semaine 1 sur" not in page and "pf-coach-phases" not in page and "bêta" not in page
-    assert 'id="coach-main"' in page and "Comment ton plan est écrit" in (await client.get("/settings")).text
+    assert 'id="coach-main"' in page and "Comment mon plan est écrit" in (await client.get("/settings")).text
 
 
 # ── matching with the recorded activities (pure) ────────────────────────────
@@ -481,7 +481,7 @@ async def test_no_session_runs_ten_percent_past_the_longest_run_of_the_last_thir
     seqs = {r.id: r.seq for r in rows}
     await co.sync(db_session, plan, athlete)
     assert {r.id: r.seq for r in await _rows(db_session, athlete)} == seqs
-    # the athlete's fold says the rule, in her words (Réglages › « Comment ton plan est écrit »)
+    # the athlete's fold says the rule, in her words (Réglages › « Comment mon plan est écrit »)
     page = (await client.get("/settings")).text
     assert "+10\u202f% max" in page and "par sortie, comparé à la plus longue des 30 derniers jours" in page
 
@@ -943,8 +943,8 @@ async def test_the_page_prints_each_number_once_and_explains_in_one_fold(client,
     summary = cv.week_summary(await co.sync(db_session, plan, athlete), cp.monday_of(nxt.day), {})
     assert (f"{viz.hm(summary['planned'])} prévues" in main or f"/ {viz.hm(summary['planned'])}<" in main), \
         "the week's planned time on its line"
-    settings = (await client.get("/settings")).text  # « Comment ton plan est écrit »: Réglages › Entraînement
-    assert settings.count(">Comment ton plan est écrit<") == 1 and "Comment ça marche" not in page, "its row, once"
+    settings = (await client.get("/settings")).text  # « Comment mon plan est écrit »: Réglages › Entraînement
+    assert settings.count(">Comment mon plan est écrit<") == 1 and "Comment ça marche" not in page, "its row, once"
     assert re.search(r"10\s%", settings.split('id="methode"')[1])
     assert not re.search(r"Bosquet|Mujika|Seiler|\(H\)", page), "sources and (H) stay in the docs and the code"
     # a heart-rate range once a maximum is known (the app's zones), none without
