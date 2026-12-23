@@ -72,7 +72,10 @@ async def test_crud_keeps_owner_csrf_and_escaped_context(client, db_session, tes
     assert (await client.get('/sante/muscles')).status_code == 303
     login(client, test_user)
     page = await client.get('/sante/muscles')
-    assert page.status_code == 200 and 'Faire les tests' in page.text
+    assert page.status_code == 200
+    # every test says how it is done beside its own fields: a drawing, a sentence and its steps
+    assert page.text.count('class="pf-muscle-fig"') == page.text.count('Comment faire') == len(muscles.TESTS)
+    assert all(t['goal'] in page.text and all(step in page.text for step in t['steps']) for t in muscles.TESTS)
     csrf = re.search(r'name="csrf_token" value="([^"]+)"', page.text)[1]
     f = fields(csrf_token=csrf, notes='<script>alert(1)</script>')
     assert (await client.post('/sante/muscles', data={**f, 'csrf_token': 'bad'})).status_code == 403

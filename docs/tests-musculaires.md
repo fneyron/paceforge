@@ -18,6 +18,10 @@ aucun score, aucun risque de blessure. Code : `app/services/muscles.py`, `app/ro
 | Dos | Extension (Biering-Sørensen) tenue | Ratios ci-dessous | McGill 1999 |
 | Abdominaux | Flexion du tronc tenue à 60° | Flexion / extension < 1,0 ; chaque planche / extension < 0,75 | McGill 1999 |
 
+Dans le formulaire, chaque test porte son dessin (`partials/_muscle_figures.html`), une phrase et ses étapes (« Comment
+faire »), à côté de ses champs (propriétaire, 23 déc. 2026 : « c'est pas clair les explications »). Les textes sont
+dans `TESTS` (`goal`, `steps`, `count`).
+
 ## Règles de lecture
 
 - Écart entre côtés = (fort − faible) / fort. Signalé au-delà de 10 % pour les jambes (indice de symétrie de 90 %
