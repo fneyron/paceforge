@@ -131,8 +131,8 @@ async def test_terms_say_how_they_change_and_how_the_service_would_end(client: A
 @pytest.mark.parametrize("path", LEGAL)
 async def test_the_legal_pages_go_back_where_they_were_opened(client: AsyncClient, path):
     html = (await client.get(path)).text
-    back = re.search(r'<a href="/" class="pf-back" onclick="([^"]+)">', html)[1]
-    assert "history.back()" in back and "document.referrer" in back and "location.origin" in back
+    # static/js/back.js turns it into the page it was opened from (tests/browser/back.cjs); the home page otherwise
+    assert re.search(r'<a href="/" class="pf-back">.*?Accueil</a>', html) and "/static/js/back.js" in html
 
 
 @pytest.mark.parametrize("path", PUBLIC + ("/nowhere",) + AUTH)

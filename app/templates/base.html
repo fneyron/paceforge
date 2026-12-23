@@ -140,6 +140,7 @@
     }
     </script>
     <script src="/static/js/app.js?v={{ request.app.state.asset_v('js/app.js') if request is defined and request else 0 }}"></script>
+    <script src="/static/js/back.js?v={{ request.app.state.asset_v('js/back.js') if request is defined and request else 0 }}"></script>
     {% if user is defined and user %}<script src="/static/js/page-state.js?v={{ request.app.state.asset_v('js/page-state.js') }}"></script>{% endif %}
     {% if user is defined and user %}<script src="/static/js/refresh.js?v={{ request.app.state.asset_v('js/refresh.js') }}"></script>{% endif %}
     {% if user is defined and user and request.url.path in ['/sante', '/activities'] %}

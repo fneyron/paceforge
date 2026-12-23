@@ -1,5 +1,5 @@
 import React, { useEffect, useEffectEvent, useRef, useState } from 'react';
-import { ActivityIndicator, AppState, BackHandler, Linking, Platform, Pressable, StyleSheet, Text, useColorScheme, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, AppState, BackHandler, Image, Linking, Platform, Pressable, StyleSheet, Text, useColorScheme, useWindowDimensions, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import * as Crypto from 'expo-crypto';
 import * as WebBrowser from 'expo-web-browser';
@@ -12,7 +12,7 @@ import { KEYS, KeychainLocked, secure } from './src/secure';
 import { backgroundBlock, backgroundPending, blockBackgroundSync, cancelBackgroundSync, disableBackgroundSync, enableBackgroundSync,
   onBackgroundReport, resetBackgroundState, skipSent, syncExclusively } from './src/background';
 import type { Block } from './src/background-engine';
-import { agendaReturnUrl, agendaScheme, agendaSheetUrl, appShellScript, calendarFeedUrl, calendarOrigin, destinations, isBridgeUrl, messagePageUrl, prepareNavigationScript, presentationScript, refreshable, reloadable, sameScreen, screenUrl, Tab, tabForUrl, tabNavigationScript, tabs } from './src/navigation';
+import { agendaReturnUrl, agendaScheme, agendaSheetUrl, appShellScript, backScript, calendarFeedUrl, calendarOrigin, destinations, isBridgeUrl, messagePageUrl, prepareNavigationScript, presentationScript, refreshable, reloadable, sameScreen, screenUrl, Tab, tabAgainScript, tabForUrl, tabNavigationScript, tabs } from './src/navigation';
 import { ConnectionAction, Connections, Provider, providerNames, signInResult } from './src/connections';
 import { acknowledge, inlineConnectionsScript, inlineSessionScript, Pending, retryBridgeScript, takeReply } from './src/bridge';
 import { DeviceDetail, DevicesScreen } from './src/DevicesScreen';
@@ -26,6 +26,13 @@ import { launchUrl, onTap, pushToken, scheduleReminders } from './src/reminders-
 import { readWidget } from './src/widget';
 import { clearWidget, writeWidget } from './src/widget-native';
 import { PageStatusBar } from './src/status-bar';
+import healthIcon from './assets/tabs/health.png';
+import coachingIcon from './assets/tabs/coaching.png';
+import coursesIcon from './assets/tabs/courses.png';
+import activitiesIcon from './assets/tabs/activities.png';
+
+// the site's own tab icons (templates/base.html), tinted with the tab
+const tabIcons = { health: healthIcon, coaching: coachingIcon, courses: coursesIcon, activities: activitiesIcon };
 
 const random = () => Array.from(Crypto.getRandomBytes(32), b => b.toString(16).padStart(2, '0')).join('');
 
@@ -117,6 +124,9 @@ function Companion() {
   // The site's effective theme, once it reported it, wins over the system scheme.
   const webAppearance = useRef(false);
   const canGoBack = useRef(false);
+  // The page shown knows its way back (static/js/back.js said so), and whether it shows one.
+  const pageKnowsBack = useRef(false);
+  const [pageBack, setPageBack] = useState(false);
   // What a connection's sign-in sheet ended with, said once the status read after it lands.
   const afterRefresh = useRef('');
   // The consent page was opened (its box, or Santé's « J'accepte », posts there): back on a reading screen, the
@@ -208,8 +218,13 @@ function Companion() {
   // Native screens follow the system scheme until the site reports its own theme
   // (it does so again by itself when the system changes and its theme is automatic).
   useEffect(() => { if (!webAppearance.current) setDark(systemDark); }, [systemDark]);
-  // Android hardware back: the WebView's own history first, then the system default.
+  // Android hardware back: the page's own « Retour »; at a tab's page, Santé, then out of the app. A page that does
+  // not know its way back (an older one): the WebView's own history, then the system default.
   const onHardwareBack = useEffectEvent(() => {
+    if (tab === 'devices' && !showWeb && detail !== null) { openTab('devices'); return true; }  // a connection's own screen
+    if (webVisible && !concealBridge && !concealLoading && !loadError && pageKnowsBack.current) {
+      web.current?.injectJavaScript(backScript); return true;
+    }
     if (webVisible && !concealBridge && !loadError && canGoBack.current && documents.current > 1) {
       documents.current -= 2; // the document gone back to is counted again once it has loaded
       web.current?.goBack(); return true;
@@ -553,6 +568,11 @@ function Companion() {
           if (next && next !== 'devices') { tabLocations.current[next] = event.nativeEvent.url; setTab(next); }
           setLoadError(''); onForeground(); return;
         }
+        if (data?.type === 'page-back') {
+          if (data.none === true) { if (tab === 'health') BackHandler.exitApp(); else openTab('health'); }
+          else { pageKnowsBack.current = true; setPageBack(data.link === true); }
+          return;
+        }
         if (data?.type === 'appearance' && typeof data.dark === 'boolean') { webAppearance.current = true; setDark(data.dark); return; }
         if (data?.type === 'coaching-reminders') {
           const sessions = readSessions(data);
@@ -847,7 +867,11 @@ function Companion() {
       finish();
     }
     if (lock.current && (!inlineSync.current || pending.current || next === 'devices')) return;
-    if (next === tab && next !== 'devices' && !isBridgeUrl(documentUrl.current)) return;
+    if (next === tab && next !== 'devices' && !isBridgeUrl(documentUrl.current)) {
+      // the active tab again: the top of its page, or back to it from a page opened from it
+      if (documentReady.current && !softNavigation.current && !nextNavigation.current) web.current?.injectJavaScript(tabAgainScript(destinations[next]));
+      return;
+    }
     afterSave(() => {
       setTab(next); setShowWeb(false); setDetail(null); setError(''); setStatus('');
       if (next !== 'devices') loadScreen(tabLocations.current[next] || ORIGIN + destinations[next]);
@@ -942,7 +966,7 @@ function Companion() {
       <Button text="Réglages" onPress={() => openTab('devices')} secondary />
     </View> : webVisible && (concealBridge || concealLoading) ? <View style={styles.returning} accessibilityLabel="Chargement de PaceForge"><ActivityIndicator color="#0b5f6e" /></View> : null}
     <View style={[styles.web, (!webVisible || concealBridge || concealLoading || !!loadError) && styles.hidden]} pointerEvents={webVisible && !concealBridge && !concealLoading && !loadError ? 'auto' : 'none'} accessibilityElementsHidden={!webVisible || concealBridge || concealLoading || !!loadError} importantForAccessibility={webVisible && !concealBridge && !concealLoading && !loadError ? 'auto' : 'no-hide-descendants'}>
-      {showWeb && !onSettings && <Button text="Retour aux réglages" disabled={busy && !pending.current} onPress={() => { if (pending.current) { web.current?.stopLoading(); restoreSync(); finish(); setShowWeb(false); setTab('devices'); setDetail(null); setStatus(''); } else openTab('devices'); }} secondary />}
+      {showWeb && !onSettings && !pageBack && <Button text="Retour aux réglages" disabled={busy && !pending.current} onPress={() => { if (pending.current) { web.current?.stopLoading(); restoreSync(); finish(); setShowWeb(false); setTab('devices'); setDetail(null); setStatus(''); } else openTab('devices'); }} secondary />}
       {webStarted && <WebView ref={web} source={{ uri: url }} style={styles.web} sharedCookiesEnabled thirdPartyCookiesEnabled={false}
         pullToRefreshEnabled={Platform.OS === 'ios' && webVisible && !concealBridge && (refreshable(documentUrl.current) || reloadable(documentUrl.current)) && !busy && !pageRefreshing}
         bounces decelerationRate={Platform.OS === 'ios' ? 'normal' : undefined} automaticallyAdjustContentInsets={false} contentInsetAdjustmentBehavior="never"
@@ -951,6 +975,7 @@ function Companion() {
         onMessage={message} onError={() => pageFailed('Cet écran nécessite une connexion. Tes données déjà enregistrées restent conservées. Réessaie lorsque le réseau revient.')}
         onLoadStart={() => {
           dropInlineCheck();  // the script that asked goes with its page
+          pageKnowsBack.current = false; setPageBack(false);
           frameLoading.current = true; cancelledReadingContext.current = null; softNavigation.current = null; setPageLoading(true); documentReady.current = false; pageLoadFailed.current = false; setLoadError('');
           if (nextNavigation.current) { clearTimeout(nextNavigation.current.timer); nextNavigation.current = null; setLeaving(false); }
           if (retryNavigation.current) { retryNavigation.current = null; setError(''); }
@@ -1073,7 +1098,7 @@ function Companion() {
       {tabs.map(([key, label]) => <Pressable key={key} accessibilityRole="tab" accessibilityState={{ selected: tab === key, disabled: navigationLocked }} disabled={navigationLocked}
         accessibilityActions={tab === key && (refreshable(webLocation.current) || reloadable(webLocation.current)) ? [{ name: 'refresh', label: 'Actualiser les données' }] : []}
         onAccessibilityAction={event => { if (event.nativeEvent.actionName !== 'refresh') return; if (reloadable(webLocation.current)) reloadPage(); else refresh(); }}
-        onPress={() => openTab(key)} style={[styles.tab, tab === key && styles.active, night && tab === key && styles.darkActive]}><Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={[styles.tabText, night && styles.darkMuted, tab === key && styles.activeText, night && tab === key && styles.darkAccent]}>{label}</Text></Pressable>)}
+        onPress={() => openTab(key)} style={[styles.tab, tab === key && styles.active, night && tab === key && styles.darkActive]}><Image source={tabIcons[key]} style={[styles.tabIcon, { tintColor: tab === key ? (night ? '#5cc3d1' : '#0b5f6e') : (night ? '#a6a6ad' : '#63636a') }]} accessible={false} /><Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={[styles.tabText, night && styles.darkMuted, tab === key && styles.activeText, night && tab === key && styles.darkAccent]}>{label}</Text></Pressable>)}
     </View>
   </SafeAreaView></DeviceTheme.Provider>;
 }
@@ -1088,7 +1113,7 @@ const styles = StyleSheet.create({
   content: { flex: 1 }, web: { flex: 1 }, returning: { flex: 1, alignItems: 'center', justifyContent: 'center' }, hidden: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, opacity: 0 },
   unavailable: { flex: 1, padding: 24, justifyContent: 'center', gap: 16 },
   tabs: { flexDirection: 'row', paddingHorizontal: 8, gap: 4, backgroundColor: '#fff', borderTopWidth: StyleSheet.hairlineWidth, borderColor: '#e4ebed' },
-  tab: { flex: 1, paddingVertical: 18, borderTopWidth: 2, borderTopColor: 'transparent' }, active: { borderTopColor: '#0b5f6e' },
+  tab: { flex: 1, alignItems: 'center', gap: 3, paddingTop: 7, paddingBottom: 7, borderTopWidth: 2, borderTopColor: 'transparent' }, tabIcon: { width: 24, height: 24 }, active: { borderTopColor: '#0b5f6e' },
   tabText: { fontSize: 12, textAlign: 'center', color: '#63636a', fontWeight: '500' }, activeText: { color: '#0b5f6e', fontWeight: '700' },
   darkSurface: { backgroundColor: '#0e0e10', borderColor: '#2c2c31' }, darkInk: { color: '#f4f4f6' },
   darkMuted: { color: '#a6a6ad' }, darkAccent: { color: '#5cc3d1' }, darkActive: { borderTopColor: '#5cc3d1' },

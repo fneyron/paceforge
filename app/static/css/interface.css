@@ -295,6 +295,12 @@ hr.pf-hr, .pf-hr { border: 0; border-top: 1px solid rgb(var(--pf-line)); }
 .pf-col { max-width: 720px; margin-inline: auto; }
 .pf-back { display: inline-flex; align-items: center; gap: 4px; color: rgb(var(--pf-gray-600)); font-size: 0.9375rem; font-weight: 500; margin: 0 0 8px -2px; min-height: 36px; }
 .pf-back:hover { color: rgb(var(--pf-ink)); }
+.pf-back[hidden] { display: none; }
+.pf-back { max-width: 100%; }
+.pf-back > svg { flex: none; }
+.pf-back-to { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+html.pf-sliding { overflow-x: clip; background: rgb(var(--pf-soft)); }   /* the slide back, static/js/back.js */
+html.pf-sliding #main-content, html.pf-sliding .pf-cal-sbody { background: rgb(var(--pf-bg)); }
 .pf-plan-title { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
 .pf-h1-plan { font-family: var(--pf-font-display); font-size: 1.75rem; line-height: 1.15; font-weight: 700; letter-spacing: -.035em; color: rgb(var(--pf-ink)); overflow-wrap: anywhere; padding-top: 6px; }
 .pf-more { width: 44px; height: 44px; margin-right: -10px; }

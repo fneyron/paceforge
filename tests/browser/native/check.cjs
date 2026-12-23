@@ -325,7 +325,10 @@ const bundle=fs.readFileSync(process.env.NATIVE_PREVIEW_BUNDLE||'/tmp/paceforge-
   await navigation.evaluate(()=>navigate('https://paceforge.fr/simulator/routes/42?view=plan'));
   const before=await navigation.evaluate(()=>navigations.length);
   await navigation.getByRole('tab',{name:'Courses',exact:true}).click();
-  assert.equal(await navigation.evaluate(()=>navigations.length),before,'selected tab must not reset its detail');
+  assert.equal(await navigation.evaluate(()=>navigations.length),before,'the active tab again: the page answers, the shell loads nothing');
+  assert.ok(await navigation.evaluate(()=>scripts.at(-1).includes('paceforgeTabAgain("/simulator")')),'the active tab again: asked of the page (static/js/back.js)');
+  // a page that shows its own way back: the shell adds no « Retour aux réglages »
+  await navigation.evaluate(()=>webMessage({type:'page-back',link:true}));
   await navigation.evaluate(()=>{window.holdLeave=true;});
   await navigation.getByRole('tab',{name:'Activités',exact:true}).click();
   await navigation.waitForFunction(()=>window.finishLeave);
@@ -506,7 +509,7 @@ const bundle=fs.readFileSync(process.env.NATIVE_PREVIEW_BUNDLE||'/tmp/paceforge-
   // The native Coaching tab: second like on the site, after Santé, a full load like Courses (never the two reading tabs' soft
   // navigation), a pull that reloads the page itself, its last screen kept, its calendar link handed to the system.
   // react-native-web renders no aria-selected from accessibilityState: the selected tab is the one in bold
-  const selectedTab=async p=>(await p.getByRole('tab').evaluateAll(all=>all.filter(t=>getComputedStyle(t.firstElementChild).fontWeight==='700').map(t=>t.innerText))).join('+');
+  const selectedTab=async p=>(await p.getByRole('tab').evaluateAll(all=>all.filter(t=>getComputedStyle(t.lastElementChild).fontWeight==='700').map(t=>t.innerText))).join('+');
   const coaching=await page();await coaching.waitForFunction(()=>window.nonce);
   await coaching.evaluate(()=>reply());await coaching.waitForFunction(()=>collects===1&&refreshes.length===1);
   assert.deepEqual(await coaching.getByRole('tab').allInnerTexts(),['Santé','Coaching','Courses','Activités'],'four tabs, in the site order');
