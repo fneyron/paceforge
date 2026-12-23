@@ -315,7 +315,8 @@ async def _main(request: Request, db: AsyncSession, scope: Scope, state: co.Stat
     adjustment undone)."""
     p = await _view(db, scope, state, d=d, w=w, m=m, vue=vue, move=move)
     return templates.TemplateResponse(request, "partials/coaching_main.html", status_code=status_code, context={
-        "p": p, "scope": scope, "error": error, "note": note, "coros": await _coros(db, scope, state)})
+        "p": p, "scope": scope, "error": error, "note": note, "coros": await _coros(db, scope, state),
+        "swapped": True})
 
 
 def _query(d: date | None, w: date | None, m: date | None, vue: str | None) -> str:
@@ -469,7 +470,7 @@ def _intent(value) -> str | None:
 
 async def _preview(db: AsyncSession, user: User, c: co.Clock, *, goal: str | None, days, long_day, base,
                    fields: dict | None = None, plan: CoachingPlan | None = None, intent: str | None = None,
-                   peak=None, sport: str = cp.RUN) -> dict:
+                   peak=None, sport: str = cp.RUN, weekday=None) -> dict:
     """The onboarding's week, drawn from the answers as they stand (coaching_view.first_week: the generator's own
     sessions, with the intent's rules). Reads only. Answers that cannot make a plan give {"error"}: the screen says
     what is missing where the week would be."""
@@ -492,7 +493,7 @@ async def _preview(db: AsyncSession, user: User, c: co.Clock, *, goal: str | Non
         picked = co.clean_days(days)
         # days out of range are said by the line under the days (`silent`: not twice)
         return {"error": str(e), "silent": not 2 <= len(picked) <= 6, "label": "", "aria": str(e), "empty": None,
-                "peaks": [], "peak": None, "peak_line": None,
+                "peaks": [], "peak": None, "peak_line": None, "weekdays": [], "weekday": None,
                 "cols": [{"wd": w, "bars": []} for w in WEEKDAYS], "legend": [], "first": None,
                 "lines": [], "long_day": _int(long_day), "long_days": [(d, WEEKDAYS_L[d]) for d in picked]}
     level = None
@@ -501,7 +502,8 @@ async def _preview(db: AsyncSession, user: User, c: co.Clock, *, goal: str | Non
         rows = co.own_rows(plan, rows) if plan is not None and co.plan_sport(plan) == sport else []
         level = cp.read_level(co.history(await co.runs_of(db, user.id, c, sport), rows), c.today, clean_base)
     return {**cv.first_week(clean_days, clean_long, clean_base, target, c.today, intent=intent, level=level,
-                            fixed=own, peak=co.clean_peak(peak, clean_base), sport=sport),
+                            fixed=own, peak=co.clean_peak(peak, clean_base, sport), sport=sport,
+                            weekday=co.clean_weekday(weekday, sport)),
             "error": None,
             "silent": False, "long_day": clean_long, "long_days": [(d, WEEKDAYS_L[d]) for d in clean_days]}
 
@@ -545,7 +547,7 @@ async def _onboarding(request: Request, db: AsyncSession, user: User, *, plan: C
         "days": list(days), "long_day": long_day,
         # the starting volume is computed again when the plan is made again (the plan's own without a history)
         "base": computed or (plan.base_minutes if plan else None), "race": _race_fields({}),
-        "peak": plan.peak_minutes if plan else None}
+        "peak": plan.peak_minutes if plan else None, "weekday": plan.weekday_minutes if plan else None}
     if form:
         chosen.update(form)
     if chosen["goal"] in (None, "none") and mine:
@@ -558,7 +560,7 @@ async def _onboarding(request: Request, db: AsyncSession, user: User, *, plan: C
     volumes = sorted({*range(60, 901, 15), base})
     pv = await _preview(db, user, c, goal=chosen["goal"], days=chosen["days"], long_day=chosen["long_day"], base=base,
                         fields=chosen["race"], plan=plan, intent=chosen["intent"],
-                        peak=chosen["peak"], sport=chosen["sport"])
+                        peak=chosen["peak"], sport=chosen["sport"], weekday=chosen["weekday"])
     options = [{"id": str(r.id), "name": r.name, "when": d_short(day), "j": rp.j_label(-(day - c.today).days),
                 "sport": co.route_sport(r)}
                for r, day in ((r, rp.race_day(r)) for r in races) if day is not None]
@@ -603,7 +605,7 @@ async def _tools(db: AsyncSession, scope: Scope, plan: CoachingPlan, code: str |
     offer = await co.form_offer(db, plan, scope.athlete, c)
     from app.services import plan_ai
 
-    # the plan adjusted by an AI (services/plan_ai): its line in the options and in « Comment ton plan est écrit », only while
+    # the plan adjusted by an AI (services/plan_ai): its line in the options and in « Comment mon plan est écrit », only while
     # the feature exists for this athlete
     ai = await plan_ai.offer(db, scope.athlete)
     # « Partager mon plan »: each person who follows it, with the athlete's switch « Montrer aussi mon cardio et ma
@@ -615,8 +617,8 @@ async def _tools(db: AsyncSession, scope: Scope, plan: CoachingPlan, code: str |
     method = coaching_method.method(state, ai=ai is not None, shared=any(x["health"] for x in coaches)) if state else None
     return {"feed": feed_urls(plan), "coaches": coaches, "health_consent": consent, "code": code,
             "form": offer, "agenda": await _agenda(db, plan, c),
-            # « Comment ton plan est écrit »: this plan first — its phases, its volume —, then its rules by question
-            "method": method, "ai": ai,
+            # « Comment mon plan est écrit »: this plan first — its phases, its volume —, then its rules by question
+            "method": method, "ai": ai, "plan": coaching_method.summary(state) if state else None,
             # « Mes séances sur ma montre » (services/watch_targets): its state and the way to its switch in Réglages,
             # only while it exists for this athlete (a Garmin link, the feature on); never a follower's
             "watch": None if scope.coach else await watch_targets.block(db, scope.athlete)}
@@ -785,7 +787,7 @@ async def _preview_part(request: Request, db: AsyncSession, scope: Scope) -> Res
     pv = await _preview(db, user, await co.clock(db, user), goal=q.get("goal"), days=q.getlist("days"),
                         long_day=q.get("long_day"), base=q.get("base"), fields=_race_fields(q),
                         plan=await co.get_plan(db, user.id), intent=_intent(q.get("intent")),
-                        peak=q.get("peak"), sport=co.clean_sport(q.get("sport")))
+                        peak=q.get("peak"), sport=co.clean_sport(q.get("sport")), weekday=q.get("weekday"))
     if scope.coach:  # « Modifier le plan de <Prénom> »: the week drawn again, said about the athlete
         pv = cv.first_week_about(pv, user.firstname or "Athlète")
     return templates.TemplateResponse(request, "partials/coaching_preview.html", context={"pv": pv, "part": "swap"})
@@ -821,14 +823,15 @@ async def _save_plan(request: Request, db: AsyncSession, scope: Scope) -> Respon
                                   # no longer asked here (« Mon agenda » asks it); a screen opened before still sends it
                                   moments=form.getlist("moments") if "moments_asked" in form else None,
                                   # « Semaines de pic »: a screen opened before it does not send it (left as it was)
-                                  peak=form.get("peak") if "peak" in form else co.KEEP, sport=sport)
+                                  peak=form.get("peak") if "peak" in form else co.KEEP, sport=sport,
+                                  weekday=form.get("weekday") if "weekday" in form else co.KEEP)
     except co.Invalid as e:  # nothing was written: the answers are checked first. Answered 200: the app's shell
         # replaces any document answered 4xx by « Écran indisponible », hiding the message the form shows
         return await _onboarding(request, db, user, plan=await co.get_plan(db, user.id), error=str(e), status_code=200,
                                  form={"goal": goal, "days": list(co.clean_days(days)), "race": fields,
                                        "intent": intent or (cp.PROGRESSER if goal in ("", "none") else cp.COURSE),
                                        "long_day": _int(form.get("long_day")), "base": _int(form.get("base")),
-                                       "peak": _int(form.get("peak")),
+                                       "peak": _int(form.get("peak")), "weekday": _int(form.get("weekday")),
                                        "sport": co.clean_sport(form.get("sport"))}, scope=follower)
     await co.sync(db, plan, user)
     await db.commit()

@@ -104,7 +104,7 @@ async def test_the_coach_changes_the_plans_settings(client, people, db_session, 
     screen = await client.get(f"{base}/reglages")
     assert screen.status_code == 200
     assert f'action="{base}/plan"' in screen.text and f'hx-get="{base}/apercu"' in screen.text
-    assert "Le plan de Stella." in screen.text and "Enregistrer son plan" in screen.text
+    assert "Modifier le plan de Stella</h1>" in screen.text and "Enregistrer son plan" in screen.text
     for html in (screen.text, (await client.get(base)).text):
         assert not re.search(r"\bcoachs?\b", _read(html), re.I), "the pages never say coach"
     assert (await client.get(f"{base}/apercu?days=1&days=2&days=4&long_day=4&base=120", headers=HTMX)).status_code == 200

@@ -399,11 +399,13 @@ async function sheet(page) {
       const page = await open(browser, { width: 393 });
       const offDay = at(9);  // next Saturday? whatever the day: the toggle is on every day to come
       await page.goto(`${athlete}/coaching?jour=${offDay}`, { waitUntil: 'networkidle' });
+      await page.click('#coach-addmenu summary');
       await swap(page, () => page.locator(`#coach-off-${offDay}`).click());
       assert.match(await page.locator('#jour .pf-cal-offline').innerText(), /^Indispo$/);
-      assert.match(await page.locator(`#coach-off-${offDay}`).innerText(), /Finalement, je suis disponible/);
+      assert.match(await page.locator(`#coach-off-${offDay}`).textContent(), /Je suis disponible/);
+      await page.click('#coach-addmenu summary');
       await swap(page, () => page.locator(`#coach-off-${offDay}`).click());
-      assert.match(await page.locator(`#coach-off-${offDay}`).innerText(), /Je ne suis pas disponible ce jour/);
+      assert.match(await page.locator(`#coach-off-${offDay}`).textContent(), /Je suis indisponible/);
       // « Déplacer », then a day, by the keyboard
       let day = null;
       for (let k = 1; k <= 6 && !day; k++) {

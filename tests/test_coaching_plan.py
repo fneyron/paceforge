@@ -4,6 +4,7 @@ trail, and no race at all. Each value is pinned here with its mark — a study's
 choice: changing one is a decision, and a rule ships with its study or says it has none (owner, 22 Nov. 2026)."""
 import itertools
 import re
+from dataclasses import replace
 from datetime import date, timedelta
 from pathlib import Path
 
@@ -59,16 +60,19 @@ FIGURES = {
     # the profiles (docs/coaching.md › « Les profils »)
     "FORME_FLOOR": 75, "FORME_GROWTH": 0.0, "FORME_LIGHT": None, "FORME_LONG_CAP": 90, "FORME_REPS": "fewest",
     "DOSE_CEILING": 0.10, "DOSE_REPS": 1, "DOSE_MAX": 2, "NOVICE": (8, 75), "TRAINED": (10, 3, 240, 90), "NOVICE_EASY_WEEKS": 8, "NOVICE_MAX_DAYS": 4,
+    "PEAK_LONG_CAP": 360, "SECOND_DAY": 0.7, "BIKE_RECUP_CAP": 120, "BIKE_SECOND_DAY": 1.0,
 }
 # not a training decision: how far ahead to write, a rounding, a stable reading — its line says « choix pratique »
 PRACTICAL = {
     "STEP": 5, "WEEK_FLOOR": 60, "HORIZON_WEEKS": 24, "BLOCK_WEEKS": 12, "START_CHOICES": (60, 120, 180, 240, 300),
     "BASE_RANGE": (60, 900), "RACE_TIME_STEP": 15, "CLIMB_STEP": 50, "LEVEL_WEEKS": 12, "NOVICE_NO_HISTORY": 120,
+    "PEAK_RANGE": (180, 1500), "BIKE_PEAK_RANGE": (180, 2100), "PEAK_STEP": 30, "BIKE_WEEKDAY_MIN": 60,
+    "WEEKDAY_CHOICES": (45, 60, 75, 90, 120, 150, 180),
 }
 # the value is a study's: its line names it, and the study is in the document's sources with its DOI
 CITED = {
     "MIN_SESSION": (30, "Garber 2011"), "SPIKE": (0.10, "Frandsen 2025"), "SPIKE_DAYS": (30, "that study"),
-    "HARD_SHARE": (0.20, "Muñoz 2014"),
+    "HARD_SHARE": (0.20, "Muñoz 2014"), "RECUP_CAP": (70, "Haugen 2022"),
 }
 
 
@@ -703,3 +707,54 @@ def test_the_plan_reads_the_week_behind_against_its_sessions():
     plan.adaptations = None
     assert not co.read_adaptations(plan, rows, {M0: 200}, w1 + timedelta(days=2), 150, None, targets), "83 %"
     assert plan.adaptations is None
+
+
+# ── the time each day leaves (owner, 23 Dec 2026: « J’ai pas autant de dispo en semaine il faut pouvoir ajuster ») ──
+
+def _big(**kw):
+    goal = cp.Goal(M0 + timedelta(weeks=28, days=5), 769, True, time_kind="objectif")
+    return cp.Inputs((1, 2, 3, 4, 5, 6), 5, 430, M0, goal, intent=cp.COURSE, level=cp.ENTRAINE,
+                     fixed=(cp.Fixed(2, 95),), **kw)
+
+
+def test_a_twenty_hour_week_keeps_its_jogs_short_and_no_run_longer_than_the_long_one():
+    """The owner's week at 20 h read « Récup 3h45 » twice and footings longer than the long run."""
+    weeks = cp.build(_big(peak=1200), M0)
+    assert max(w.minutes for w in weeks) == 1200, "the peak is still reached"
+    for w in weeks:
+        longest = max((s.minutes for s in w.sessions if s.kind == cp.LONG), default=None)
+        for s in w.sessions:
+            assert s.kind != cp.RECUP or s.minutes <= cp.RECUP_CAP
+            assert s.kind not in cp.EASY or longest is None or s.minutes <= longest
+
+
+@pytest.mark.parametrize("sport", (cp.RUN, cp.BIKE))
+@pytest.mark.parametrize("weekday", (60, 90))
+@pytest.mark.parametrize("peak", (None, 1200))
+def test_a_weekday_limit_holds_every_week_and_the_weekend_takes_the_rest(sport, weekday, peak):
+    inp = replace(_big(peak=peak, weekday=weekday), sport=sport)
+    weeks = cp.build(inp, M0)
+    for w in weeks:
+        for s in w.sessions:
+            assert s.day.weekday() >= 5 or cp.is_fixed(s.structure) or s.minutes <= weekday, (w.monday, s)
+        hard = sum(cp.hard_minutes(s.structure) for s in w.sessions)
+        assert w.phase == "affutage" or hard <= cp.HARD_SHARE * w.minutes + 1e-6
+    top = max(weeks, key=lambda w: w.minutes)
+    assert top.minutes <= cp.week_holds(inp)
+    assert sum(s.minutes for s in top.sessions if s.day.weekday() >= 5) >= 0.45 * top.minutes
+    loads = {w.monday: w for w in weeks}
+    for w in weeks:  # a lighter week stays lighter than the one before, though the days hold less than the peak
+        before = loads.get(w.monday - timedelta(weeks=1))
+        assert not w.light or before is None or w.minutes < before.minutes
+
+
+def test_without_a_peak_nor_a_weekday_limit_the_plan_is_not_touched():
+    assert not cp.within_days(_big()) and cp.week_holds(_big()) is None
+    hold = replace(_big(weekday=60), intent=cp.ENTRETIEN)
+    assert not cp.within_days(hold), "« Garder la forme » holds its volume"
+
+
+def test_share_out_gives_what_a_day_cannot_take_to_the_others():
+    assert cp.share_out(200, {1: 60, 3: None}) == {1: 60, 3: 140}
+    assert cp.share_out(200, {1: 60, 3: 60}) == {1: 60, 3: 60}, "what no day can take is left out"
+    assert cp.share_out(65, {1: None, 3: None}) == {1: 35, 3: 30}

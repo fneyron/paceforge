@@ -23,8 +23,8 @@ from app.services.model_stats import athlete_figures, load_model_stats, study_ex
 from app.services.strava import StravaService
 from app.services.strava_activities import adopt_zone, import_recent
 from app.services.timezones import athlete_zone, local_date, zone_of
-from app.services.training_view import MEASURES, spike_ids, training_top
-from app.services.viz import d_short, fr_int, fr_num, hm
+from app.services.training_view import spike_ids
+from app.services.viz import fr_int, fr_num, hm
 from app.services.viz import dplus as dplus_fmt
 from app.routers.garmin import garmin_offered
 
@@ -131,28 +131,15 @@ async def activities_page(
     request: Request,
     page: int = Query(default=1, ge=1, le=MAX_PAGE),
     sport: str | None = None,
-    m: str | None = None,
-    depuis: str | None = None,
     user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    """Training log: « Semaines » visible on page 1 (one measure, `m`: duree, distance
-    or dplus; the sport filter applies to it and to the list), then the activities grouped by week. `depuis` (a
-    day of the last month, Santé's Entraînement card's link): only the activities from that day, as the card
-    counts them."""
+    """Training log, the activities grouped by week; the first page tags a run longer than usual. The weeks' chart and
+    « FC en footing » are Santé's alone (owner, 2026-12-23: « supprime les doublons »)."""
     sport = sport if sport in _FILTER_KEYS else None
-    m = m if m in {k for k, _, _ in MEASURES} else None
     now, zone, today = await _clock(db, user)  # one day and clock for every part of this request
     # Coaching › « Liste »: the way to « Semaine | Mois » for who has a plan
     has_plan = coaching_for(user) and await get_plan(db, user.id) is not None
-    recent = await _recent(db, user.id, depuis, zone) if depuis else None
-    if recent is not None:
-        return templates.TemplateResponse(request, "activities.html", context={
-            "user": user, "has_plan": has_plan, "recent": recent, "weeks": [], "has_more": False,
-            "page": 1, "sport": None, "filters": FILTERS, "training": None, "spikes": set(),
-            "coros": await coros_data.uses_coros(db, user.id, since_days=40),
-            "garmin": await garmin_data.uses_garmin(db, user.id, since_days=40)})
-
     sessions = None
     if page == 1:
         try:
@@ -161,9 +148,6 @@ async def activities_page(
             logger.exception("Activités: the training sessions failed for user %d", user.id)
     weeks, has_more, spikes = await _week_groups(db, user.id, page, sport, now, zone,
                                                 today=today, sessions=sessions)
-    # Semaines and FC en footing: on the first page, for the sport chosen
-    training = await training_top(db, user.id, now, sport, m, zone=zone,
-                                   today=today, sessions=sessions) if page == 1 else None
 
     return templates.TemplateResponse(
         request, "activities.html",
@@ -175,7 +159,6 @@ async def activities_page(
             "page": page,
             "sport": sport,
             "filters": FILTERS,
-            "training": training,
             "spikes": spikes,
             # the COROS contract: « Données fournies par COROS » when a session of the list came from it
             "coros": await coros_data.uses_coros(db, user.id, since_days=36500),
@@ -285,35 +268,6 @@ async def _clock(db: AsyncSession, user: User) -> tuple[datetime, tzinfo, date]:
     if abs((today - local_date(now, zone)).days) > 1:
         now = datetime.combine(today, time(12), tzinfo=zone).astimezone(timezone.utc)
     return now, zone, today
-
-
-async def _recent(db: AsyncSession, user_id: int, depuis: str, zone: tzinfo | None = None) -> dict | None:
-    """What Santé's Entraînement card counts, for its link (owner, 2026-10-09: « Ça ne filtre pas sur la
-    semaine ? »): the sessions from `depuis` (the athlete's local day) to now, duplicates and false starts left out
-    exactly as Santé reads them, newest first, their moving time summed alike (the card's figure); None for a day
-    that is not a date of the last month (the whole list then)."""
-    try:
-        since = date.fromisoformat(depuis)
-    except ValueError:
-        return None
-    zone = zone if zone is not None else await st.athlete_clock(db, user_id)
-    today = await st.athlete_today(db, user_id, zone=zone)
-    if not today - timedelta(days=RECENT_MAX_DAYS) <= since <= today:
-        return None
-    # every session that ended in those days, as Santé counts them (Session.end_day: an overnight race too)
-    sessions = sorted((s for s in await st.load_sessions(db, user_id, today, zone=zone) if s.end_day >= since),
-                      key=lambda s: s.start, reverse=True)
-    ids = [s.id for s in sessions]
-    rows = {a.id: a for a in (await db.execute(select(*_SUMMARY_COLUMNS).where(
-        Activity.user_id == user_id, Activity.id.in_(ids)
-    ))).all()} if ids else {}
-    dplus = sum(s.dplus for s in sessions)
-    activities = [_activity_to_summary(rows[s.id], zone=zone) for s in sessions if s.id in rows]
-    await _attribute(db, activities, {i for i, a in rows.items() if a.garmin_activity_id is not None})
-    return {"label": "7 derniers jours" if (today - since).days in (6, 7) else f"Depuis le {d_short(since)}",
-            "activities": activities,
-            "hours": hm(sum(s.minutes for s in sessions)), "km": sum(s.km for s in sessions),
-            "dplus_formatted": dplus_fmt(dplus) if round(dplus) >= 1 else None}
 
 
 async def _attribute(db: AsyncSession, summaries: list[ActivitySummary], garmin_ids: set[int]) -> None:

@@ -105,24 +105,6 @@ async def test_history_preserves_split_truthiness_when_ranking_duplicates(
     assert actual == expected_duplicates
 
 
-async def test_recent_summaries_match_training_totals_without_fetching_full_activities(
-    db_session, test_user, queries,
-):
-    when = datetime.now(UTC) - timedelta(days=1)
-    watch = _activity(test_user.id, when, average_heartrate=140)
-    phone = _activity(test_user.id, when + timedelta(seconds=30), moving_time=3100)
-    db_session.add_all([watch, phone])
-    await db_session.flush()
-
-    queries.clear()
-    recent = await dashboard._recent(db_session, test_user.id, when.date().isoformat())
-    assert [row.id for row in recent["activities"]] == [watch.id]
-    assert recent["hours"] == "50 min" and recent["km"] == 10
-    assert recent["dplus_formatted"] == "+100\u202fm"
-    _assert_light_summary_query(queries[-1], splits=False)
-    assert "activities.user_id =" in queries[-1]
-
-
 async def test_gradient_profile_uses_owner_splits_once_without_unrelated_payloads(
     db_session, test_user, monkeypatch, queries,
 ):

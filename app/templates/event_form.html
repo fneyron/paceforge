@@ -14,7 +14,6 @@
         <fieldset class="pf-ev-kinds"><legend>Type</legend>
             {% for key, label in kinds.items() %}<label class="pf-ev-chip"><input type="radio" name="kind" value="{{ key }}"{% if values.kind == key %} checked{% endif %}><span>{{ label }}</span></label>{% endfor %}
         </fieldset>
-        <p class="pf-ev-hint pf-ev-formnote">Seuls le type, le nom et le jour sont obligatoires.</p>
         <label>Nom<input class="pf-input" name="title" required minlength="2" maxlength="80" value="{{ values.title }}" placeholder="Ex. Sortie longue du samedi"></label>
         <div class="pf-ev-grid">
             <label>Jour<input class="pf-input" type="date" name="starts_on" required value="{{ values.starts_on }}"{% if not event %} min="{{ today.isoformat() }}"{% endif %}></label>
@@ -22,6 +21,9 @@
             <label class="pf-ev-end"{% if values.kind != "stage" %} hidden{% endif %}>Dernier jour du stage<input class="pf-input" type="date" name="ends_on" value="{{ values.ends_on }}"></label>
         </div>
         <label>Lieu de rendez-vous<input class="pf-input" name="place" maxlength="160" value="{{ values.place }}" placeholder="Ex. Parking du lac, Annecy"></label>
+        {#- the rest folded: nothing in it is required (owner, 23 Dec 2026: « simplifie quand tu peux »); open when it holds
+            something, or when a value was refused -#}
+        <details class="pf-fold pf-ev-more"{% if error or values.distance_km or values.climb_m or values.pace or values.capacity or values.route_id or values.details %} open{% endif %}><summary>Plus de détails</summary>
         <div class="pf-ev-grid">
             <label>Distance (km)<input class="pf-input" name="distance_km" inputmode="decimal" maxlength="6" value="{{ values.distance_km }}"></label>
             <label>D+ (m)<input class="pf-input" name="climb_m" inputmode="numeric" maxlength="6" value="{{ values.climb_m }}"></label>
@@ -30,6 +32,7 @@
         </div>
         {% if routes %}<label>Parcours de Courses<select class="pf-input" name="route_id"><option value="">Aucun</option>{% for r in routes %}<option value="{{ r.id }}"{% if values.route_id == r.id|string %} selected{% endif %}>{{ r.name }} · {{ "%.1f"|format(r.total_distance_km)|replace(".", ",") }} km</option>{% endfor %}</select><small class="pf-ev-hint">Les membres voient son nom, sa distance et son dénivelé, pas ta trace ni ton plan.</small></label>{% endif %}
         <label>Infos pratiques<textarea class="pf-input" name="details" rows="4" maxlength="1000" placeholder="Programme, ravitaillement, covoiturage, ce qu’il faut emporter…">{{ values.details }}</textarea></label>
+        </details>
         <div class="pf-ev-actions"><button type="submit" class="pf-btn pf-btn-primary" id="ev-save">{{ "Enregistrer" if event else "Créer l’événement" }}</button>
             <a class="pf-link" data-back href="{{ base ~ '/' ~ event.id if event else '/coaching' }}">Annuler</a></div>
     </form>

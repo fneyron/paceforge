@@ -88,13 +88,13 @@
                     <span class="pf-srow-field"><input type="date" id="birth_date" name="birth_date" value="{{ user.birth_date.isoformat() if user.birth_date else '' }}" min="{{ birth_date_min.isoformat() }}" max="{{ birth_date_max.isoformat() }}" autocomplete="bday" class="pf-input pf-set-date tabular-nums"></span>
                 </div>
                 {% if birth_date_bad %}<p role="alert" class="pf-srow-err">Date de naissance non enregistrée : il faut avoir entre 15 et 100 ans.</p>{% endif %}
-                <div id="max-heart-rate" class="pf-srow pf-srow-fieldrow">{{ ic('heart') }}<label for="max_heart_rate" class="pf-srow-label">FC maximale</label>
+                <div id="max-heart-rate" class="pf-srow pf-srow-fieldrow">{{ ic('heart') }}<label for="max_heart_rate" class="pf-srow-label">FC maximale{% if hr_auto %}<small>Calculée : {{ hr_auto }} bpm</small>{% endif %}</label>
                     <span class="pf-srow-field"><input type="number" id="max_heart_rate" name="max_heart_rate" inputmode="numeric" value="{{ user.max_heart_rate or '' }}" placeholder="auto" step="1" min="100" max="230" class="pf-input pf-set-num tabular-nums"><span class="pf-srow-unit">bpm</span></span>
                 </div>
                 {% if max_hr_bad %}<p role="alert" class="pf-srow-err">FC maximale non enregistrée : saisis un nombre entier entre 100 et 230 bpm.</p>{% endif %}
                 {#- only with two sources or more to choose from; absent, the form leaves the saved choice as it is -#}
                 {% if (health_sources|length) >= 2 or health_source_bad %}
-                <div id="health-source" class="pf-srow pf-srow-fieldrow">{{ ic('pulse') }}<label for="health_source" class="pf-srow-label">Source prioritaire</label>
+                <div id="health-source" class="pf-srow pf-srow-fieldrow">{{ ic('pulse') }}<label for="health_source" class="pf-srow-label">Source prioritaire<small>Quand deux appareils mesurent la même nuit</small></label>
                     <span class="pf-srow-field">
                         <select id="health_source" name="health_source" class="pf-input pf-set-select">
                             {% for value, label in (('auto', 'Automatique'), ('COROS', 'COROS'), ('Garmin', 'Garmin'), ('Oura', 'Oura'), ('WHOOP', 'WHOOP'), ('Withings', 'Withings'), ('Apple Santé', 'Apple Santé')) %}
@@ -115,8 +115,8 @@
                 {% if ftp_est and ftp_est.method != 'saisie' %}<p class="pf-srow-note">Estimation actuelle : <b>{{ ftp_est.estimated_ftp|int }} W</b> · {{ ftp_est.method }}, fiabilité {{ ftp_est.confidence|lower }}{% if ftp_est.rides_used %}, {{ ftp_est.rides_used }} sortie{{ 's' if ftp_est.rides_used > 1 }} avec capteur{% endif %}{% if ftp_est.activity_name %} · d'après « {{ ftp_est.activity_name }} »{% endif %}{% if ftp_est.is_stale %} · <span class="text-warn">il y a {{ ftp_est.age_months }} mois, probablement dépassée</span>{% endif %}</p>
                 {% elif not ftp_est %}<p class="pf-srow-note">Aucune sortie avec capteur de puissance : saisis ta FTP pour planifier à la puissance.</p>{% endif %}
                 {% endif %}
-                {#- the app has no header: its dark mode here (the browser's is the header's moon) -#}
-                <button type="button" data-theme-toggle class="pf-srow pf-srow-btn pf-native-only" role="switch" aria-checked="false" onclick="toggleDarkMode()">{{ ic('moon') }}<span class="pf-srow-label">Mode sombre</span><span class="pf-switch" aria-hidden="true"></span></button>
+                {#- the one place for it, browser and app (owner, 23 Dec 2026: « supprime les doublons ») -#}
+                <button type="button" data-theme-toggle class="pf-srow pf-srow-btn" role="switch" aria-checked="false" onclick="toggleDarkMode()">{{ ic('moon') }}<span class="pf-srow-label">Mode sombre</span><span class="pf-switch" aria-hidden="true"></span></button>
             </div>
             {% set profile_said = (saved is defined and saved) or weight_bad or sex_bad or birth_date_bad or max_hr_bad or health_source_bad or ftp_bad %}
             <div class="pf-set-save"{% if profile_said %} data-keep{% endif %}>
@@ -162,7 +162,7 @@
             </details>
             {% if request.app.state.api_visible() %}
             <details class="pf-srow-d scroll-mt-20" id="api"{% if api_open %} open{% endif %}>
-                <summary class="pf-srow">{{ ic('key') }}<span class="pf-srow-label">Accès API</span>{% if api_tokens %}<span class="pf-srow-val">{{ api_tokens|length }} clé{{ 's' if api_tokens|length > 1 }}</span>{% endif %}{{ chev() }}</summary>
+                <summary class="pf-srow">{{ ic('key') }}<span class="pf-srow-label">Accès API</span><span class="pf-srow-val">{% if api_tokens %}{{ api_tokens|length }} clé{{ 's' if api_tokens|length > 1 }}{% else %}Aucune clé{% endif %}</span>{{ chev() }}</summary>
                 {% include "partials/api_settings.html" %}
             </details>
             {% endif %}

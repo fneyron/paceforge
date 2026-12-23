@@ -290,12 +290,11 @@ async def test_the_logout_buttons_post(client: AsyncClient, db_session, no_commi
     user = await _member(db_session)
     async with AsyncClient(transport=client._transport, base_url="https://test") as c:
         assert (await _login(c, user.email)).status_code == 302
-        for path in ("/sante", "/settings"):
-            page = (await c.get(path)).text
-            assert 'href="/auth/logout"' not in page, path
-            assert '<form method="post" action="/auth/logout" class="pf-logout-form"><button type="submit"' in page, path
-        page = (await c.get("/sante")).text
-        assert 'class="pf-ibtn pf-logout" title="Se déconnecter" aria-label="Se déconnecter"' in page
+        # in Réglages alone (owner, 23 Dec 2026: « supprime les doublons »): the header leads there
+        assert "/auth/logout" not in (await c.get("/sante")).text
+        page = (await c.get("/settings")).text
+        assert 'href="/auth/logout"' not in page
+        assert '<form method="post" action="/auth/logout" class="pf-logout-form"><button type="submit"' in page
         page = (await c.get("/mobile/connect?challenge=" + "a" * 64 + "&platform=ios")).text
         assert '<form method="post" action="/auth/logout"><p><button type="submit" class="link">Changer de compte</button>' in page
 

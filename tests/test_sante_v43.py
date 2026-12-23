@@ -294,8 +294,7 @@ async def test_a_garmin_only_user(as_user: AsyncClient, db_session: AsyncSession
 
 async def test_a_strava_only_user(as_user: AsyncClient, db_session: AsyncSession, test_user: User, on_day):
     """Strava, no watch: no nightly score (« Connecte ta montre pour ta récupération. », the connect links), no
-    cards (the rows were never drawn: gone, 2026-10-14), no folds but the recovery one; Activités: « Semaines »
-    with its three measures."""
+    cards (the rows were never drawn: gone, 2026-10-14), no folds but the recovery one; the list as for anyone."""
     for k in range(1, 70, 2):
         db_session.add(_act(test_user, 50_000 + k, D - timedelta(days=k), 7, 55, dplus=120))
     await db_session.flush()
@@ -305,12 +304,12 @@ async def test_a_strava_only_user(as_user: AsyncClient, db_session: AsyncSession
     main = _coherent((await as_user.get("/sante")).text)
     assert td.NO_WATCH in main and 'href="/settings#coros"' in main and "Les chiffres de chaque nuit" not in main
     act = _coherent((await as_user.get("/activities")).text)
-    assert re.findall(r'data-range="(\w+)"', act) == ["duree", "distance", "dplus"]
+    assert "Footing" in act and 'data-range="' not in act
 
 
 async def test_a_cyclist(as_user: AsyncClient, db_session: AsyncSession, test_user: User, on_day):
     """A seven-hour ride keeps its existing post-effort night tag, but never caps usual signals.
-    An unmarked ride is not presented as a confirmed race. Activities offer Duration and Distance, not D+."""
+    An unmarked ride is not presented as a confirmed race."""
     await _seed(db_session, test_user, garmin_rows(D, range(0, 40)))
     for k in range(3, 80, 4):
         db_session.add(_act(test_user, 60_000 + k, D - timedelta(days=k), 8, 120, sport="Ride", km=55, dplus=0,
@@ -328,7 +327,7 @@ async def test_a_cyclist(as_user: AsyncClient, db_session: AsyncSession, test_us
     assert marks[D.isoformat()] == "◇ après un gros effort"  # 7 h: its nights follow its time (M4), no outing named
     _coherent((await as_user.get("/sante")).text)
     act = _coherent((await as_user.get("/activities?sport=bike")).text)
-    assert re.findall(r'data-range="(\w+)"', act) == ["duree", "distance"] and "Vélo" in act
+    assert "Vélo" in act
 
 
 async def test_a_user_in_utc_minus_5(as_user: AsyncClient, db_session: AsyncSession, test_user: User,

@@ -3,7 +3,7 @@ activity row keeps main's « — » over its label below 1024 px; on a desktop t
 (.pf-act-none) is not drawn and a column no row fills is not drawn either."""
 
 import re
-from datetime import date, datetime, timedelta, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import pytest
@@ -52,7 +52,7 @@ async def test_activity_rows_missing_values(as_user: AsyncClient, db_session: As
     assert page.split('id="activity-list"')[1].count('<section id="week-') == 1
 
 
-async def test_activity_rows_ultra_values_and_recent_view(as_user: AsyncClient, db_session: AsyncSession, test_user: User):
+async def test_activity_rows_ultra_values(as_user: AsyncClient, db_session: AsyncSession, test_user: User):
     # GPS distances are never round, an ultra's D+ has 4 or 5 digits: the desktop values hold them on one line
     db_session.add(_activity(test_user, 0, distance=12345.6, total_elevation_gain=1234.0, average_speed=2.3))
     db_session.add(_activity(test_user, 2, name="Transjeju", distance=147060.0, moving_time=75480, total_elevation_gain=12000.0))
@@ -65,12 +65,8 @@ async def test_activity_rows_ultra_values_and_recent_view(as_user: AsyncClient, 
     assert ".pf-act-stats b { white-space: nowrap; }" in desk
     widths = {sel: int(w) for sel, w in re.findall(r"\.pf-act-stats > ([^{]+?) \{ width: (\d+)px; \}", desk)}
     assert widths[":nth-child(1)"] >= 76 and widths[".pf-act-dplus"] >= 84  # « 147,06 km »: 75 px; « +12 000 m », grouped: 82 px
-    # Santé's « depuis » view lists the same rows in #recent: the empty-column rule covers it too
-    since = (date.today() - timedelta(days=7)).isoformat()
-    recent = (await as_user.get(f"/activities?depuis={since}")).text
-    assert '<section id="recent"' in recent and recent.split('<section id="recent"')[1].count('class="pf-activity-row') == 2
     for col in ("dplus", "pace"):
-        assert f":is(#activity-list, #recent):not(:has(.pf-act-{col} > b:not(.pf-act-none))) .pf-act-{col}" in desk
+        assert f"#activity-list:not(:has(.pf-act-{col} > b:not(.pf-act-none))) .pf-act-{col}" in desk
 
 
 async def test_settings_sections_and_identity(as_user: AsyncClient):
@@ -80,4 +76,3 @@ async def test_settings_sections_and_identity(as_user: AsyncClient):
     assert '<details id="coros" class="pf-srow-d' in page  # one row per connection, its detail inside
     assert 'id="garmin"' not in page  # the former Garmin link is closed: no block for an athlete it never served
     assert 'pf-set-num' in page  # the weight field: a number, not a 300 px field
-

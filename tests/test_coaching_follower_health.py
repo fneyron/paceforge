@@ -102,7 +102,7 @@ async def test_off_by_default_no_health_value_reaches_any_follower_page(client, 
         _no_health(html)
     head = pages[0].split('id="coach-main"')[0]
     assert QUIET not in pages[0], "no line saying what is not shared: the reader can do nothing with it"
-    assert "coach-health-link" not in head and "<button" not in head.split("</h1>")[1], "nothing that asks"
+    assert "coach-health-link" not in head and "<form" not in head.split("</h1>")[1], "nothing that asks"
     assert (await client.get(f"/coaching/athletes/{athlete.id}/sante")).status_code == 404
 
 

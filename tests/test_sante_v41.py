@@ -159,7 +159,7 @@ async def test_recovery_lives_on_sante_only(as_user: AsyncClient, client: AsyncC
     Activités keeps its activity listing without an added recovery verdict or prescription."""
     await seed_owner_v4(db_session, test_user)
     html = await _page(as_user, monkeypatch, D8)
-    assert "Après Transjeju 100M · J+5" not in _main(html) and 'href="/activities"' in _main(html)
+    assert "Après Transjeju 100M · J+5" not in _main(html)
     assert "pf-ring-charge" not in html and "repères en construction (2/7)" in html
     assert "Charge · 14 jours" not in html and 'data-viz-key="charge"' not in html
 
@@ -385,7 +385,7 @@ def test_the_a11y_fixes_in_css_and_js():
                  ".pf-ph.is-deep { background: CanvasText; }"):
         assert rule in fc, rule
     # the disclosure chevron is drawn (one mask for every fold), its alternative text empty (owner, 21 Dec 2026)
-    assert ':is(.pf-train-fold, .pf-health-panel, .pf-chart-details, .pf-fold, .pf-trend-row, .pf-panel-d) > summary::after {' in css
+    assert ':is(.pf-health-panel, .pf-chart-details, .pf-fold, .pf-trend-row, .pf-panel-d) > summary::after {' in css
     assert 'content: "" / "";' in css and 'content: " ⌄"' not in css
     for path in ("app/services/sante.py", "app/services/sante_score.py", "app/services/sante_sleep.py",
                  "app/services/training_view.py", "app/services/race_prep.py"):

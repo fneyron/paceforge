@@ -362,9 +362,11 @@ async def test_the_plans_settings_are_in_reglages_and_open_where_a_link_lands(cl
     rows = re.findall(r'<details class="pf-srow-d[^"]*" id="([\w-]+)"', group)
     assert rows == ["plan-jours", "agenda", "calendrier", "methode", "partage", "suivre"], rows
     labels = re.findall(r'<span class="pf-srow-label">([^<]+)', group)
-    assert labels == ["Objectif et jours de course", "Éviter mes rendez-vous", "Séances dans mon calendrier",
-                      "Comment ton plan est écrit", "Partager mon plan", "Suivre un plan"], labels
-    assert 'href="/coaching?refaire=1">Modifier</a>' in group and "de la semaine au moins en aisance" in group
+    assert labels == ["Mon plan", "Éviter mes rendez-vous", "Voir mes séances dans mon agenda",
+                      "Comment mon plan est écrit", "Partager mon plan", "Suivre un plan"], labels
+    # « Mon plan » shows what it is made of, without a tap (owner, 23 Dec 2026: « Je comprends pas ce que ça veut dire »)
+    assert '<details class="pf-srow-d" id="plan-jours" open>' in group and "Sortie longue le " in group
+    assert 'href="/coaching?refaire=1">Modifier mon plan</a>' in group and "de la semaine au moins en aisance" in group
     assert settings.index('id="entrainement"') > settings.index('id="connections"')
     assert 'id="arreter"' in settings and 'action="/coaching/stop"' in settings
     # a form, or a former address of the options, comes back on its row, open
@@ -372,12 +374,12 @@ async def test_the_plans_settings_are_in_reglages_and_open_where_a_link_lands(cl
                        ("partage", "partage"), ("methode", "methode"), ("suivre", "suivre")):
         page = (await client.get(f"/settings?outil={outil}")).text
         assert re.search(rf'<details class="pf-srow-d[^"]*" id="{row}" open>', page), outil
-        assert page.count(" open>") == 1, outil
+        assert page.replace('id="plan-jours" open>', "").count(" open>") == 1, outil
         r = await client.get(f"/coaching?outil={outil}")
         assert r.status_code == 303 and r.headers["location"].startswith(f"/settings?outil={outil}"), outil
         assert r.headers["location"].endswith(f"#{row}"), outil
     for outil in ("forme", "options", "nimporte"):
-        assert " open>" not in (await client.get(f"/settings?outil={outil}")).text, outil
+        assert (await client.get(f"/settings?outil={outil}")).text.count(" open>") == 1, outil  # « Mon plan » alone
     assert (await client.get("/coaching?outil=options")).headers["location"] == "/settings?outil=options#entrainement"
     assert (await client.get("/coaching?outil=nimporte")).status_code == 200, "an unknown tool: the calendar"
     # a coach's page has none of it, and their Réglages no row of a plan they do not have
@@ -513,3 +515,37 @@ async def test_the_peak_is_offered_kept_with_the_plan_and_made_again(client, peo
                                               "long_day": "6", "base": "120", "peak": ""})
     await db_session.refresh(plan)
     assert plan.peak_minutes is None
+
+
+# ── « En semaine, par jour » (owner, 23 Dec 2026) ───────────────────────────
+
+def test_the_choices_stop_at_what_the_sport_and_the_days_hold():
+    today, days = MONDAY + timedelta(days=5), (1, 2, 3, 4, 5, 6)
+    run = cv.first_week(days, 5, 430, ULTRA, today, intent=cp.COURSE)
+    assert run["peaks"][-1] == ("1500", "25h00") and run["weekday"] == ""
+    assert run["weekdays"][:2] == [("", "Sans limite"), ("45", "45 min au plus")]
+    held = cv.first_week(days, 5, 430, ULTRA, today, intent=cp.COURSE, peak=1200, weekday=60)
+    assert held["weekday"] == "60" and held["peak_line"].startswith("Tes semaines iront jusqu’à ")
+    assert "1h00 au plus du lundi au vendredi, pas 20h00." in held["peak_line"]
+    assert int(cv.first_week(days, 5, 430, ULTRA, today, intent=cp.COURSE, weekday=60)["peaks"][-1][0]) < 1000
+    assert co.clean_peak("3000", 430, cp.BIKE) == 2100
+    assert co.clean_weekday("") is None and co.clean_weekday("70") == 60 and co.clean_weekday("5") == 45
+    assert co.clean_weekday("45", cp.BIKE) == 60, "a quality ride lasts 50 min at least"
+
+
+async def test_the_weekday_limit_is_kept_with_the_plan(client, people, db_session, clock):
+    clock.day = MONDAY + timedelta(days=3)
+    page = (await _as(client, people.athlete).get("/coaching")).text
+    assert "En semaine, par jour" in page and 'name="weekday"' in page
+    data = {"intent": "progresser", "goal": "none", "days": ["1", "3", "6"], "long_day": "6", "base": "240", "peak": ""}
+    await client.post("/coaching/plan", data={**data, "weekday": "60"})
+    plan = (await db_session.execute(select(CoachingPlan))).scalar_one()
+    assert plan.weekday_minutes == 60 and co.inputs(plan, cp.Goal()).weekday == 60
+    page = (await client.get("/coaching?refaire=1")).text
+    assert re.search(r'<option value="60" selected>1h00 au plus', page)
+    await client.post("/coaching/plan", data=data)  # a screen opened before it: left as it was
+    await db_session.refresh(plan)
+    assert plan.weekday_minutes == 60
+    await client.post("/coaching/plan", data={**data, "weekday": ""})
+    await db_session.refresh(plan)
+    assert plan.weekday_minutes is None

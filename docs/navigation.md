@@ -14,6 +14,9 @@ jamais visitée ; « ce n’est pas normal que la navigation soit aussi peu user
 - **Une page d’onglet** (Santé, Coaching, Mes courses) n’a pas de retour.
 - **Les activités sont dans Coaching** (propriétaire, 23 déc. 2026 : « Garde juste coaching pour voir les activités ») :
   la vue « Liste », à côté de « Semaine | Mois », est `/activities` ; sans plan, « Mes activités » y mène depuis Coaching.
+- **Un jour touché dans Coaching** ouvre un panneau au bas de l’écran, pas une page (docs/coaching.md › « Les écrans ») ;
+  le retour le ferme avant tout autre retour.
+- **L’en-tête du site** : trois onglets et Réglages. Thème sombre et déconnexion sont dans Réglages seulement.
 - **L’onglet actif, touché de nouveau** : le haut de la page, puis l’état de départ (Coaching : aujourd’hui) ; depuis
   une page ouverte dans l’onglet, retour à l’onglet.
 - **iPhone** : glisser depuis le bord gauche vaut le lien retour, et ferme une séance ouverte par-dessus la page.

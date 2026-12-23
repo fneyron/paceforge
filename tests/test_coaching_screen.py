@@ -130,13 +130,13 @@ async def test_the_page_is_the_plan_at_a_glance_and_a_calendar(client, people, d
     assert plan.index('id="coach-road"') < plan.index('class="pf-cal-nowline"') < plan.index('class="pf-cal-legend"')
     assert '<li class="is-base"><i aria-hidden="true"></i>Progression</li>' in plan
     assert "pf-cal-sentence" not in page and "par semaine" not in plan and "nov." not in plan.split("pf-cal-legend")[1]
-    # … they are in Réglages › « Comment ton plan est écrit », with the plan's own numbers
-    settings = (await client.get("/settings")).text  # Réglages › « Comment ton plan est écrit »
+    # … they are in Réglages › « Comment mon plan est écrit », with the plan's own numbers
+    settings = (await client.get("/settings")).text  # Réglages › « Comment mon plan est écrit »
     how = settings[settings.index('id="methode"'):]
     how = how[:how.index("</details>")]
     assert re.search(r'<li class="is-base" aria-current="step"><i aria-hidden="true"></i><b>Progression '
                      r'<small>en ce moment</small></b><span>\d+[^<]*[a-zéû]+\.?</span></li>', how), "the phase of today"
-    assert re.search(r"<p class=\"pf-srow-msg\">De \dh\d\d à \dh\d\d par semaine", how)
+    assert re.search(r"<p class=\"pf-srow-msg\">De \dh\d\d à \dh\d\d par semaine", settings), "« Mon plan »"
     # « Semaine | Mois » and ‹ › on one row, the week's title under it, short; the week's line in words
     top = page[page.index('class="pf-cal-bar-top"'):page.index('data-view="semaine"')]
     assert 'id="coach-vue-semaine"' in top and 'id="coach-next-w"' in top and 'id="coach-next-m"' in top
@@ -217,8 +217,8 @@ async def test_the_address_a_notification_opens(client, people, db_session, cloc
 
 
 async def test_a_day_off_moves_its_session_and_back(client, people, db_session, clock):
-    """« Je ne suis pas disponible ce jour »: kept with the plan, its session moved as a full agenda day's is (the
-    week's free day), the cell « Indispo » and where it went; « Finalement, je suis disponible » brings it back."""
+    """« Je suis indisponible »: kept with the plan, its session moved as a full agenda day's is (the
+    week's free day), the cell « Indispo » and where it went; « Je suis disponible » brings it back."""
     athlete = people.athlete
     plan = await _plan(client, db_session, athlete, days=("1", "2", "3", "4", "5", "6"), base="150")
     rows = [r for r in await _rows(db_session, athlete) if MONDAY < r.day <= SUN]
@@ -237,7 +237,10 @@ async def test_a_day_off_moves_its_session_and_back(client, people, db_session, 
     assert "indisponible" in cell
     detail = _detail(r.text)
     assert '<p class="pf-cal-offline is-off"><b>Indispo</b></p>' in detail and "tu as dit ne pas pouvoir courir" not in detail
-    assert "Finalement, je suis disponible</span></span></button>" in detail
+    # « + » names the day shown after the swap, and gives it back
+    assert 'id="coach-menu-day" hx-swap-oob="true"' in r.text
+    menu = r.text.split('id="coach-menu-day"')[1]
+    assert "<span>Je suis disponible</span></button>" in menu and '<input type="hidden" name="value" value="off">' in menu
     assert "séance déplacée à" not in r.text, "the week says nothing of an automatic change (owner, 9 Dec 2026): the cell's arrow and the day say it"
     # idempotent
     state = await co.sync(db_session, plan, athlete)
@@ -331,6 +334,35 @@ async def test_a_month_draws_without_a_stream_and_without_a_query_per_session(cl
     assert len(laps) == 1, laps
     assert len(seen) < 60, len(seen)
     print(f"queries for a month of {sessions} sessions: {len(seen)}")
+
+
+async def test_the_day_panel_holds_the_day_and_what_can_be_done_with_it(client, people, db_session, clock):
+    """Owner, 23 Dec 2026 (« Quand on clique sur un jour on l’ouvre dans une nouvelle fenêtre ? […] faut peut être jour
+    puis séance ? »): « + » and the day tapped share one block; a plan only looked at keeps the day, without « + »."""
+    athlete = people.athlete
+    await _plan(client, db_session, athlete, days=("1", "3", "6"), base="180")
+    thu = next(r for r in await _rows(db_session, athlete) if r.day == THU)
+
+    def menu(html):
+        return html.split('id="coach-menu-day"')[1].split('<div class="pf-coach-menu-all')[0]
+    day = menu((await client.get(f"/coaching?jour={THU}")).text)
+    assert f'data-psession="s{thu.id}"' in day and "data-add-session" in day and "Je suis indisponible" in day
+    assert f'href="/coaching/evenements/nouveau?jour={THU}"' in day and "Rien de prévu" not in day
+    free = menu((await client.get(f"/coaching?jour={THU + timedelta(days=1)}")).text)
+    assert "Rien de prévu ce jour." in free and "data-psession" not in free
+    # a day gone by: its panel says what it held, « + » is about today
+    clock.day = TUE
+    past = menu((await client.get(f"/coaching?jour={MONDAY}")).text)
+    assert 'class="pf-coach-menu-acts is-plusonly"' in past and "data-add-session" not in past
+    assert '<span class="is-plusonly">Aujourd’hui</span>' in past
+    link = CoachingLink(athlete_id=athlete.id, coach_id=people.coach.id)
+    db_session.add(link)
+    await db_session.flush()
+    _as(client, people.coach)
+    seen = (await client.get(f"/coaching/athletes/{athlete.id}?jour={THU}")).text
+    looked = seen.split('id="coach-menu-day"')[1].split("</details>")[0]
+    assert f'data-psession="s{thu.id}"' in looked and "/indispo" not in looked and "/evenements" not in looked
+    assert ("coach-add-session" in looked) == ('class="pf-coach-headbtns"' in seen)
 
 
 async def test_a_session_never_says_changed_by_you(client, people, db_session, clock):

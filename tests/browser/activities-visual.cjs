@@ -164,9 +164,7 @@ async function noOverflow(page, label) {
         await page.screenshot({ path: `${output}/before-${key}.png` });
       }
       await prepare(page, base, scale, dark);
-      assert.ok(await page.locator('#semaines svg.pf-viz-svg').filter({ visible: true }).isVisible(),
-        key + ': weekly histogram is visible immediately');
-      assert.equal(await page.locator('#semaines').evaluate(el => el.tagName), 'SECTION');
+      assert.equal(await page.locator('#main-content svg.pf-viz-svg').count(), 0, key + ': the list draws no chart');
       assert.doesNotMatch(await page.locator('#main-content').innerText(), /COROS|Garmin|Strava|hors connexion/);
       assert.equal(await page.locator('#main-content a[href*="simulator"]').count(), 0,
         key + ': activities do not lead to planner');
@@ -186,38 +184,6 @@ async function noOverflow(page, label) {
       if (width === 393 && scale === 1 && !dark) {
         await page.locator('#activity-list > section').first().screenshot({ path: `${output}/after-current-week.png` });
       }
-      await page.locator('#semaines button[data-range="distance"]').click();
-      assert.equal(await page.locator('#semaines button[data-range="distance"]').getAttribute('aria-pressed'), 'true');
-      const chart = page.locator('#semaines [data-range-panel="distance"] figure');
-      assert.ok(await chart.isVisible());
-      const selected = await chart.evaluate(fig => {
-        const data = JSON.parse(fig.querySelector('.pf-viz-data').textContent);
-        const input = fig.querySelector('.pf-viz-range');
-        input.value = data.d.length - 2; input.dispatchEvent(new Event('input'));
-        return { spoken: data.a[data.d.length - 2], read: data.r[data.d.length - 2], link: data.h[data.d.length - 2].href };
-      });
-      assert.equal(await chart.locator('.pf-viz-range').getAttribute('aria-valuetext'), selected.spoken);
-      assert.ok((await chart.locator('.pf-viz-read').innerText()).includes(selected.read[1]));
-      assert.equal(await chart.locator('[data-r-href]').getAttribute('href'), selected.link);
-      await chart.getByRole('button', { name: 'Semaine précédente' }).click();
-      assert.notEqual(await chart.locator('.pf-viz-range').getAttribute('aria-valuetext'), selected.spoken);
-      const tapped = await chart.evaluate(fig => {
-        const data = JSON.parse(fig.querySelector('.pf-viz-data').textContent);
-        const svg = fig.querySelector('svg.pf-viz-svg');
-        const rect = svg.getBoundingClientRect();
-        const matrix = svg.getScreenCTM();
-        const at = index => ({ x: matrix.a * data.x[index] + matrix.e, y: rect.y + rect.height / 2 });
-        const start = at(8), end = at(9);
-        for (const [type, point] of [['pointerdown', start], ['pointermove', end], ['pointerup', end]]) {
-          svg.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerType: 'touch', pointerId: 1,
-            clientX: point.x, clientY: point.y }));
-        }
-        return { index: 9, spoken: data.a[9] };
-      });
-      assert.equal(await chart.locator('.pf-viz-range').inputValue(), String(tapped.index), key + ': horizontal finger scrub selects a week');
-      assert.equal(await chart.locator('.pf-viz-range').getAttribute('aria-valuetext'), tapped.spoken);
-      await chart.locator('[data-r-href]').click();
-      assert.ok(page.url().includes('#week-'), key + ': chart leads to its actual activities');
       assert.deepEqual(errors, [], key + ': browser errors');
       await page.close();
     }
@@ -229,17 +195,11 @@ async function noOverflow(page, label) {
     await page.addInitScript(() => { window.ReactNativeWebView = { postMessage() {} }; });
     await page.addInitScript(coachingTab);
     await prepare(page, base);
-    // Filters affect both the histogram and actual records, retaining the selected measure.
-    await page.locator('#semaines button[data-range="distance"]').click();
     const bike = page.getByRole('navigation', { name: 'Filtrer les activités par sport' }).getByRole('link', { name: 'Vélo', exact: true });
-    assert.match(await bike.getAttribute('href'), /m=distance/);
     await bike.click();
-    // the measure toggle already wrote ?m= into the URL: wait for the filter's own
     await page.waitForURL(url => new URL(url).searchParams.get('sport') === 'bike');
-    assert.match(page.url(), /m=distance/);
     assert.ok(await page.locator('.pf-activity-row').filter({ hasText: 'Boucle des villages' }).isVisible());
     assert.equal(await page.locator('.pf-activity-row').filter({ hasText: 'Footing au bord du lac' }).count(), 0);
-    assert.ok(await page.locator('#semaines [data-range-panel="distance"] figure').isVisible());
     await page.screenshot({ path: `${output}/after-filter-bike.png` });
     await prepare(page, base);
     const initialRows = await page.locator('[id^="activity-row-"]').count();
@@ -249,7 +209,6 @@ async function noOverflow(page, label) {
     await page.evaluate(() => window.paceforgeRefresh.refresh(false));
     assert.equal(await page.locator('[id^="activity-row-"]').count(), rows, 'Refresh retains loaded history');
     await prepare(page, empty);
-    assert.equal(await page.locator('#semaines').count(), 0, 'Empty history does not fabricate a graph');
     assert.match(await page.locator('#main-content').innerText(), /Aucune activité/);
     assert.ok(await page.getByRole('link', { name: 'Choisir une connexion' }).isVisible());
     await noOverflow(page, 'empty');
@@ -258,16 +217,15 @@ async function noOverflow(page, label) {
     const desktop = await browser.newPage({ viewport: { width: 1280, height: 900 } });
     await prepare(desktop, base);
     await noOverflow(desktop, 'desktop');
-    assert.ok(await desktop.locator('#semaines svg.pf-viz-svg').filter({ visible: true }).isVisible());
     await desktop.screenshot({ path: `${output}/after-desktop.png` });
     await desktop.close();
     assert.deepEqual(placementFailures, [], 'First activity must be fully visible in the native content viewport');
     fs.writeFileSync(`${output}/verification.json`, JSON.stringify({ synthetic: true, day: fixture.day,
       configurations: 8, widths: [320, 393], font_scales: [1, 2], themes: ['light', 'dark'],
       native_content_height: 700, desktop: [1280, 900], measurements,
-      checked: ['visible histogram', 'first activity visible without scrolling', 'duration for mobility and strength',
-        'chart selection and week navigation', 'sport filter and measure retention', 'pagination after refresh',
-        'no provider or planner clutter', 'empty history without fabricated graph', 'no horizontal overflow',
+      checked: ['first activity visible without scrolling', 'duration for mobility and strength',
+        'sport filter', 'pagination after refresh',
+        'no provider or planner clutter', 'empty history', 'no horizontal overflow',
         'laps chart above its table: tap, arrow keys, row marked, stable plot, 240 laps, ride power'] }, null, 2));
     console.log('Activities: 8 mobile layouts, desktop, filters, charts, pagination, empty state and the laps chart (8 layouts) passed.');
   } finally { await browser.close(); }
