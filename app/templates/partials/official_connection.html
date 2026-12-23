@@ -35,6 +35,8 @@
         Garmin's consent again as one button — the same link, authorised again. Brand: « Garmin Connect ». -#}
     {% if oc.provider == 'garmin' and watch is defined and watch and not watch.allowed %}
     <div id="garmin-workouts" class="pf-srow-actions"><a href="/connect/garmin?next=workouts" id="garmin-workouts-allow" class="pf-btn pf-btn-secondary pf-btn-sm">Envoyer mes séances sur ma montre</a></div>
+    {% elif oc.provider == 'wahoo' and watch_wahoo is defined and watch_wahoo and not watch_wahoo.allowed %}
+    <div id="wahoo-workouts" class="pf-srow-actions"><a href="/connect/wahoo?next=workouts" class="pf-btn pf-btn-secondary pf-btn-sm">Envoyer mes séances sur mon Wahoo</a></div>
     {% endif %}
     {% endif %}
     {% if oc.connected %}
