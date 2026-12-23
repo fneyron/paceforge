@@ -19,15 +19,37 @@ et autorise. Claude lit alors son plan et y écrit des séances. Une séance éc
 
 | Outil | Ce qu’il fait |
 | --- | --- |
+| `get_training_context` | tout ce qu’il faut avant d’écrire une séance, en une réponse (plus bas) |
 | `get_training_plan` | course visée, jours disponibles, séances (7 jours passés, 21 à venir par défaut) |
-| `list_activities`, `get_activity` | les activités COROS et Polar, leurs kilomètres |
-| `get_health`, `get_recovery` | mesures par source et forme du jour, si l’athlète a coché la case à part |
+| `list_activities`, `get_activity` | les activités COROS et Polar, une ligne par sortie, leurs tours et leurs kilomètres |
+| `get_health`, `get_recovery` | une mesure par jour (avec sa source) et forme du jour, si l’athlète a coché la case à part |
 | `get_running_form` | vitesse critique, temps possibles |
 | `list_races`, `get_race` | courses, points de passage, prévisions |
-| `add_session`, `update_session`, `move_session` | par les fonctions de Coaching (`services/coaching`), mêmes règles et mêmes refus |
+| `add_session`, `update_session`, `move_session` | par les fonctions de Coaching (`services/coaching`), mêmes règles et mêmes refus ; intensité et allure comme dans « Modifier » |
 | `delete_session` | seulement une séance ajoutée par l’athlète, encore à faire |
 
 60 changements par heure et par compte, 60 appels par minute, 2 000 par jour.
+
+## Des données propres, fusionnées, complètes
+
+Propriétaire, 23 déc. 2026 : « Vérifie aussi que le mcp accède bien à des données nettoyés fusionnés et complètes pour
+pouvoir générer des séances efficacement ». `app/services/mcp_context.py` :
+
+- **Une ligne par sortie**, comme sur Activités (`activity_dedupe` : doublons et faux départs écartés) ; une FC ou une allure
+  impossible ne part pas, ni une distance ou un D+ à 0 (la source ne l’a pas donné).
+- **Une mesure de santé par jour**, choisie par la règle de Santé (`health_sources.select_metrics` : source préférée, puis les
+  montres, le téléphone en dernier) parmi les sources ouvertes. Une valeur impossible n’en cache jamais une autre.
+- **`get_training_context`** : course, phase des semaines, jours disponibles et refusés, FC maximale et FC par intensité, allures,
+  séances de 28 jours passés et 21 à venir avec le ressenti, activités de 28 jours (tours des séances dures), charge de
+  7 semaines, forme du matin si la santé est partagée.
+- **Ce qui manque est dit**, jamais remplacé par une estimation : `complete: false` quand une sortie n’est pas partagée, et un
+  `missing` par référence absente. La FC maximale prédite par l’âge ne part pas (elle dirait l’âge).
+- **Les allures** (vitesse critique) ne partent que si toutes les courses de leur fenêtre sont ouvertes : calculées sans les
+  autres, elles seraient fausses. Sinon Claude choisit une intensité, et PaceForge applique lui-même les cibles de
+  l’athlète, dans l’app et sur la montre.
+- **La copie COROS d’une sortie que Strava a aussi** porte aussi ses tours, son D+ et sa FC maximale
+  (`coros_sessions.apply_details`, 90 jours, 10 séances par synchronisation). La clé d’historique `v2` (`coros._history_key`)
+  fait relire une fois les 180 jours de chaque lien : les copies n’étaient écrites que pour les sorties récentes.
 
 ## Ce qui part, source par source
 
