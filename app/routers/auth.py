@@ -74,6 +74,15 @@ def garmin_training_active() -> bool:
 templates.env.globals["garmin_training_active"] = garmin_training_active
 
 
+def wahoo_plans_active() -> bool:
+    from app.services import watch_targets
+
+    return watch_targets.enabled("wahoo")
+
+
+templates.env.globals["wahoo_plans_active"] = wahoo_plans_active
+
+
 def agenda_accounts_active() -> list[str]:
     """Google Agenda and Outlook in « Mon agenda », each only while its connector is configured and Coaching on: /privacy
     names them then, and only then (partials/coaching_privacy.html, partials/agenda_privacy.html)."""

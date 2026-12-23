@@ -1,6 +1,6 @@
 """Wahoo Cloud API: the athlete's workouts, pushed by Wahoo when one is saved (webhook) and read back after connecting
-and twice a day (docs/official-connectors.md says what is verified and what is assumed). Read only: nothing is ever
-written to Wahoo. Activities only: no health data, so no consent to health data is asked for (as Strava).
+and twice a day (docs/official-connectors.md says what is verified and what is assumed). Read only here: the plan's
+sessions go the other way through wahoo_plans, with scopes of their own. Activities only: no health data, so no consent to health data is asked for (as Strava).
 
 What Wahoo publishes (cloud-api.wahooligan.com, public): OAuth 2.0 authorization code at
 api.wahooligan.com/oauth/authorize (client_id, redirect_uri, response_type=code, scope, state), the code exchanged
@@ -60,8 +60,19 @@ SYNC_EVERY = timedelta(hours=12)  # the webhook brings each new workout; the pul
 CLAIM_TTL = timedelta(minutes=15)
 
 
+def api_root() -> str:
+    return settings.WAHOO_CLOUD_BASE_URL.rstrip("/")
+
+
+def scopes() -> str:
+    """What the consent page asks: writing the plan's sessions too, once the app is allowed to (WAHOO_PLANS_ENABLED)."""
+    from app.connectors import wahoo_plans
+
+    return f"{SCOPES} {wahoo_plans.SCOPES}" if settings.WAHOO_PLANS_ENABLED else SCOPES
+
+
 def urls() -> dict[str, str]:
-    root = settings.WAHOO_CLOUD_BASE_URL.rstrip("/")
+    root = api_root()
     return base.endpoints({key: root + path for key, path in API_PATHS.items()}, settings.WAHOO_CLOUD_URLS)
 
 
@@ -69,7 +80,7 @@ def urls() -> dict[str, str]:
 
 def authorize_url(state: str, challenge: str | None = None) -> str:
     params = {"client_id": settings.WAHOO_CLOUD_CLIENT_ID, "redirect_uri": base.redirect_uri(PROVIDER),
-              "response_type": "code", "scope": SCOPES, "state": state}
+              "response_type": "code", "scope": scopes(), "state": state}
     url = urls()["authorize"]
     return url + ("&" if "?" in url else "?") + urlencode(params, quote_via=quote)
 
@@ -102,7 +113,7 @@ async def identify(client: httpx.AsyncClient, tokens: dict,
     except (ValueError, AttributeError):
         return None, None
     scope = tokens.get("scope")
-    return (str(uid)[:128] if uid not in (None, "") else None), (str(scope) if scope else SCOPES)
+    return (str(uid)[:128] if uid not in (None, "") else None), (str(scope) if scope else scopes())
 
 
 async def deregister(client: httpx.AsyncClient, conn, token: str) -> None:
@@ -196,6 +207,8 @@ def workout_fields(rec: dict) -> dict | None:
     """The Activity columns of one workout (field names as Wahoo publishes them, units assumed), in Strava's units;
     None when unreadable (no id, no start, no duration)."""
     workout, summary = split(rec)
+    if not summary:  # planned, not done (the plan's own sessions sent there: wahoo_plans)
+        return None
     try:
         wid = int(str(workout.get("id")))
     except (TypeError, ValueError):

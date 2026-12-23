@@ -98,6 +98,7 @@ async def _settings_context(request: Request, user: User, db: AsyncSession, **fl
     from app.services import watch_targets
 
     flags.setdefault("watch", await watch_targets.block(db, user))
+    flags.setdefault("watch_wahoo", await watch_targets.block(db, user, "wahoo"))
     # today's session on the COROS watch (services/coros_watch): its switch, with a usable COROS link and a plan
     from app.services import coros_watch
 
