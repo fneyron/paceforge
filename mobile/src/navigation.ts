@@ -26,6 +26,13 @@ export function messagePageUrl(transport: string, logical: string, frame: string
   return refreshable(transport) && refreshable(logical) && sameScreen(transport, frame) && data?.page_url === logical
     ? logical : transport;
 }
+// The pages know their own way back and what a second touch on the active tab does (the site's static/js/back.js). An
+// older page, without it: the tab's page.
+export function tabAgainScript(path: string): string {
+  return `if (typeof window.paceforgeTabAgain === 'function') window.paceforgeTabAgain(${JSON.stringify(path)}); else if (location.pathname !== ${JSON.stringify(path)}) location.href = ${JSON.stringify(path)}; true;`;
+}
+// Android's back key: the page's « Retour » when it has one, else it says so and the app decides.
+export const backScript = `if (!window.paceforgeBack?.()) window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'page-back', none: true })); true;`;
 export function presentationScript(fontScale: number, healthName: string): string {
   return `window.paceforgeConfigurePage = () => {
     document.documentElement.style.fontSize = ${JSON.stringify(16 * fontScale + 'px')};

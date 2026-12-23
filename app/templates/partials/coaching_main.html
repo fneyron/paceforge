@@ -171,7 +171,7 @@
 <p class="pf-cal-sday" aria-hidden="true">{{ dt.title }}</p>
 {%- endmacro %}
 {% set head = p.head %}
-<div id="coach-main" class="pf-coach-main pf-cal-page{% if p.moving %} is-moving{% endif %}"{% if p.vue %} data-vue="{{ p.vue }}"{% endif %}>
+<div id="coach-main" data-at="{{ base }}{% if p.selected != p.today or not p.week.has_today or not p.month.has_today %}?jour={{ p.selected }}{{ wq }}{{ mq }}{{ vq }}{% endif %}" class="pf-coach-main pf-cal-page{% if p.moving %} is-moving{% endif %}"{% if p.vue %} data-vue="{{ p.vue }}"{% endif %}>
     {% if error %}<p class="pf-coach-error" role="alert">{{ error }}</p>{% endif %}
 
     {#- ── the plan at a glance ── -#}

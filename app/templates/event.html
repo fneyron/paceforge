@@ -14,7 +14,7 @@
     <a href="{{ base }}" class="pf-back">{{ icon("chev-l", "w-4 h-4") }}Événements</a>
     <header class="pf-ev-headline">
         <span class="pf-ev-kind is-{{ event.kind }}">{{ kinds[event.kind] }}</span>
-        <h1 class="pf-h1">{{ event.title }}</h1>
+        <h1 class="pf-h1 pf-h1-sub">{{ event.title }}</h1>
         <p class="pf-ev-when-big">{{ icon("calendar", "w-4 h-4") }}<span>{{ when }}</span></p>
         {% if event.place %}<p class="pf-ev-when-big">{{ icon("map", "w-4 h-4") }}<span>{{ event.place }}</span></p>{% endif %}
     </header>
@@ -25,7 +25,7 @@
     {% if facts or event.details or route %}
     <section class="pf-card pf-ev-card" aria-label="Infos">
         {% if facts %}<dl class="pf-ev-facts">{% for f in facts %}<div><dt>{{ f.label }}</dt><dd>{{ f.value }}</dd></div>{% endfor %}</dl>{% endif %}
-        {% if route %}<p class="pf-ev-route">{{ icon("flag", "w-4 h-4") }}{% if route_mine %}<a href="/simulator/route/{{ route.id }}">{{ route.name }}</a>{% else %}<span>{{ route.name }}</span>{% endif %}</p>{% endif %}
+        {% if route %}<p class="pf-ev-route">{{ icon("flag", "w-4 h-4") }}{% if route_mine %}<a href="/simulator/routes/{{ route.id }}">{{ route.name }}</a>{% else %}<span>{{ route.name }}</span>{% endif %}</p>{% endif %}
         {% if event.details %}<p class="pf-ev-details">{{ event.details }}</p>{% endif %}
     </section>
     {% endif %}

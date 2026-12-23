@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
-import { agendaReturnUrl, agendaScheme, agendaSheetUrl, appShellScript, calendarFeedUrl, calendarOrigin, destinations, isBridgeUrl, messagePageUrl, prepareNavigationScript, refreshable, reloadable, sameScreen, screenUrl, tabForUrl, tabNavigationScript, tabs } from './navigation';
+import { agendaReturnUrl, agendaScheme, agendaSheetUrl, appShellScript, backScript, calendarFeedUrl, calendarOrigin, destinations, isBridgeUrl, messagePageUrl, prepareNavigationScript, refreshable, reloadable, sameScreen, screenUrl, tabAgainScript, tabForUrl, tabNavigationScript, tabs } from './navigation';
 
 test('internal detail pages keep the right native tab; external URLs cannot change it', () => {
   assert.equal(tabForUrl('https://paceforge.fr/accueil'), 'health');
@@ -173,4 +173,21 @@ test('« Mon agenda »: only the site\'s agenda sheet with a ticket opens the sy
   assert.equal(agendaReturnUrl('google', 'paceforge://devices?connexion=google&resultat=ok'), `${base}annule#agenda`);
   assert.equal(agendaReturnUrl('microsoft', `${agendaScheme}?connexion=microsoft&resultat=panne`),
     '/settings?outil=agenda&connexion=microsoft&resultat=panne#agenda');
+});
+
+test('the active tab again and the back key are the page\'s to answer, with a way out for an older page', () => {
+  const calls: unknown[] = [];
+  const page = { location: { pathname: '/coaching/evenements', href: '' }, window: {} as Record<string, unknown> };
+  page.window.ReactNativeWebView = { postMessage: (m: string) => calls.push(JSON.parse(m)) };
+  vm.runInNewContext(tabAgainScript('/coaching'), page);
+  assert.equal(page.location.href, '/coaching');
+  vm.runInNewContext(backScript, page);
+  assert.equal(JSON.stringify(calls), '[{"type":"page-back","none":true}]');
+  page.window.paceforgeTabAgain = (path: string) => calls.push(path);
+  page.window.paceforgeBack = () => true;
+  page.location.href = '';
+  vm.runInNewContext(tabAgainScript('/coaching'), page);
+  vm.runInNewContext(backScript, page);
+  assert.equal(page.location.href, '');
+  assert.equal(JSON.stringify(calls.slice(1)), '["/coaching"]');
 });
