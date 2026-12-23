@@ -156,7 +156,8 @@ def test_an_eased_week_keeps_the_club_session_with_its_line():
 BEFORE_FIXED = (3840, "a7dfecb78d9e765ffac04928151d5f6bf782ecb3bc835269e62811d8b32fea8e")
 
 
-def test_plans_without_a_fixed_session_write_exactly_what_they_wrote_before():
+def test_plans_without_a_fixed_session_write_exactly_what_they_wrote_before(monkeypatch):
+    monkeypatch.setattr(cp, "is_long", lambda minutes, others: True)  # what the long day's run is called: is_long's own test
     today = date(2026, 11, 21)
     m0 = cp.monday_of(today)
     goals = [cp.Goal(), cp.Goal(m0 + timedelta(weeks=10, days=6), 55.0, False, None, "10 km", "objectif"),

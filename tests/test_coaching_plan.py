@@ -72,7 +72,7 @@ PRACTICAL = {
 # the value is a study's: its line names it, and the study is in the document's sources with its DOI
 CITED = {
     "MIN_SESSION": (30, "Garber 2011"), "SPIKE": (0.10, "Frandsen 2025"), "SPIKE_DAYS": (30, "that study"),
-    "HARD_SHARE": (0.20, "Muñoz 2014"), "RECUP_CAP": (70, "Haugen 2022"),
+    "HARD_SHARE": (0.20, "Muñoz 2014"), "RECUP_CAP": (70, "Haugen 2022"), "LONG_NAMED": ((45, 75), "Haugen 2022"),
 }
 
 
@@ -355,7 +355,8 @@ def test_the_real_runs_of_the_last_thirty_days_hold_the_first_week_and_the_plan_
     assert was[0].limit is None and max(s.minutes for s in was[0].sessions) == 70
     assert now[0].limit == 45 == cp.session_limit(40), "the run of 45 days ago is outside the window"
     assert [s.minutes for s in now[0].sessions] == [45, 45, 45] and now[0].minutes == 135 < now[0].target == 180
-    assert [s.kind for s in now[0].sessions] == [s.kind for s in was[0].sessions], "its quality session stays"
+    assert [s.kind for s in now[0].sessions] == [cp.FOOTING, was[0].sessions[1].kind, cp.FOOTING], "its quality session stays"
+    assert was[0].sessions[2].kind == cp.LONG, "45 min like the other run is no long run (is_long)"
     # then each week reads the sessions the plan wrote before it: 10 % at most, week after week, up to the plan's own
     longest = [max(s.minutes for s in w.sessions) for w in now]
     assert longest[:6] == [45, 50, 55, 60, 65, 70] == [w.limit for w in now[:6]], "5 min a week, here"
@@ -758,3 +759,17 @@ def test_share_out_gives_what_a_day_cannot_take_to_the_others():
     assert cp.share_out(200, {1: 60, 3: None}) == {1: 60, 3: 140}
     assert cp.share_out(200, {1: 60, 3: 60}) == {1: 60, 3: 60}, "what no day can take is left out"
     assert cp.share_out(65, {1: None, 3: None}) == {1: 35, 3: 30}
+
+
+def test_a_run_as_short_as_the_others_is_not_called_long():
+    """« C’est normal sortie longue 30’ » (owner, 23 Dec 2026, on a week of 1 h: Thursday 30 min, Sunday 30 min)."""
+    inp = cp.Inputs((3, 6), 6, 60, M0, cp.Goal(), intent=cp.PROGRESSER, level=cp.DEBUTANT)
+    weeks = cp.build(inp, M0)
+    assert [(s.kind, s.minutes) for s in weeks[0].sessions] == [(cp.FOOTING, 30), (cp.FOOTING, 30)]
+    for w in weeks:
+        for s in w.sessions:
+            if s.kind == cp.LONG:
+                assert s.minutes >= 45 and (s.minutes >= 75 or all(
+                    s.minutes > o.minutes for o in w.sessions if o.kind in (cp.FOOTING, cp.RECUP)))
+    assert any(s.kind == cp.LONG for w in weeks for s in w.sessions), "it comes back once it is longer"
+    assert not cp.is_long(40, [30]) and cp.is_long(50, [45]) and not cp.is_long(60, [60]) and cp.is_long(75, [75])
