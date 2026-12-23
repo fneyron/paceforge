@@ -9,7 +9,7 @@
     <p class="pf-sante-note">Des tests simples pour voir si un côté est plus faible que l’autre, et quoi renforcer.</p>
     {% if current and not edit %}
     <section class="pf-health-panel pf-lactate-result" aria-labelledby="test-title">
-        <div class="pf-lactate-head"><h2 id="test-title" class="pf-h2">{{ current.tested_on.strftime('%d/%m/%Y') }}</h2><a class="pf-link" href="/sante/muscles/{{ current.id }}/modifier">Modifier</a></div>
+        <div class="pf-lactate-head"><h2 id="test-title" class="pf-h2">{{ current.tested_on|d_full }}</h2><a class="pf-link" href="/sante/muscles/{{ current.id }}/modifier">Modifier</a></div>
         {% set legs = rows|selectattr('sides')|list %}
         {% if legs %}
         <figure class="pf-muscle-plot">
@@ -28,7 +28,7 @@
                 {% endfor %}
             </svg>
         </figure>
-        <p class="pf-viz-cap">Barre foncée : le côté plus faible de plus de 10 % (5 % pour la planche).{% if legs|selectattr('chart.mid')|list %} Pointillés : le repère publié.{% endif %}{% if previous %} Trait fin : le {{ previous.tested_on.strftime('%d/%m/%Y') }}.{% endif %}</p>
+        <p class="pf-viz-cap">Barre foncée : le côté plus faible de plus de 10 % (5 % pour la planche).{% if legs|selectattr('chart.mid')|list %} Pointillés : le repère publié.{% endif %}{% if previous %} Trait fin : le {{ previous.tested_on|d_full }}.{% endif %}</p>
         {% endif %}
         {% if ratios %}
         <div class="pf-muscle-ratios">
@@ -45,7 +45,7 @@
         {% if to_work %}<div class="pf-muscle-work"><h3 class="pf-card-h">À travailler</h3><ul>{% for item in to_work %}<li>{{ item }}</li>{% endfor %}</ul></div>
         {% else %}<p class="pf-viz-cap">Aucun écart au-delà des seuils publiés sur ces tests.</p>{% endif %}
         <div class="pf-ntable-wrap" tabindex="0" role="region" aria-label="Résultats des tests">
-            <table class="pf-ntable"><caption class="sr-only">Tests du {{ current.tested_on.strftime('%d/%m/%Y') }}</caption><thead><tr><th scope="col">Test</th><th scope="col">Gauche</th><th scope="col">Droite</th><th scope="col">Écart</th></tr></thead>
+            <table class="pf-ntable"><caption class="sr-only">Tests du {{ current.tested_on|d_full }}</caption><thead><tr><th scope="col">Test</th><th scope="col">Gauche</th><th scope="col">Droite</th><th scope="col">Écart</th></tr></thead>
             <tbody>{% for r in rows %}<tr><th scope="row">{{ r.name }}</th>{% if r.sides %}<td>{{ number_label(r.left) }} {{ r.unit }}</td><td>{{ number_label(r.right) }} {{ r.unit }}</td><td>{{ number_label(r.gap) }} %</td>{% else %}<td colspan="2">{{ number_label(r.value) }} {{ r.unit }}</td><td>—</td>{% endif %}</tr>{% endfor %}</tbody></table>
         </div>
         <details class="pf-fold"><summary>Repères utilisés</summary>{% for r in rows %}<p><strong>{{ r.name }}</strong> · {{ r.ref }}</p>{% endfor %}<p>{{ current.notes or 'Aucun contexte ajouté.' }}</p></details>
@@ -61,7 +61,7 @@
                 <label>Date<input class="pf-input" type="date" name="tested_on" required value="{{ values.tested_on }}"></label>
                 <div class="pf-muscle-intro">
                     <p><strong>Choisis les tests que tu veux.</strong> Laisse les autres vides. Sur les dessins, l’orange montre le muscle qui travaille.</p>
-                    <p>Fais-les reposé, sans séance dure la veille, après 5 à 10 minutes d’échauffement facile. Repose-toi au moins 2 minutes entre deux tests et entre les deux côtés. En cas de douleur, arrête.</p>
+                    <p>Fais-les reposé, sans séance intense la veille, après 5 à 10 minutes d’échauffement facile. Repose-toi au moins 2 minutes entre deux tests et entre les deux côtés. En cas de douleur, arrête.</p>
                 </div>
                 {% for t in catalog %}
                 <fieldset class="pf-lactate-stage pf-muscle-test"><legend>{{ t.name }}<small>{{ t.how }}</small></legend>
@@ -81,7 +81,7 @@
             </form>
         </div>
     </details>
-    {% if tests %}<details class="pf-health-panel"><summary>Historique</summary><div class="pf-panel-body"><ul class="pf-lactate-history">{% for test in tests %}<li><a href="/sante/muscles/{{ test.id }}">{{ test.tested_on.strftime('%d/%m/%Y') }}<span>{{ test.results|length }} test{{ 's' if test.results|length > 1 }}</span></a></li>{% endfor %}</ul></div></details>{% endif %}
+    {% if tests %}<details class="pf-health-panel"><summary>Historique</summary><div class="pf-panel-body"><ul class="pf-lactate-history">{% for test in tests %}<li><a href="/sante/muscles/{{ test.id }}">{{ test.tested_on|d_full }}<span>{{ test.results|length }} test{{ 's' if test.results|length > 1 }}</span></a></li>{% endfor %}</ul></div></details>{% endif %}
     <details class="pf-fold"><summary>Lire mes tests</summary>
         <p>Pour les jambes, on compare le côté faible au côté fort. Au-delà de 10 % d’écart, la plupart des critères de reprise du sport le jugent à travailler. Pour la planche latérale, McGill retient 5 %.</p>
         <p>Pour le tronc, McGill a mesuré des personnes sans mal de dos : leurs abdominaux tenaient moins longtemps que leur dos, et chaque planche latérale moins de trois quarts du temps du dos. Les ratios montrent si ton équilibre s’en écarte.</p>

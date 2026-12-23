@@ -70,7 +70,7 @@ def chart(metric: str, key: str, name: str, days: list[date], values: list, mean
         notes=notes, daytime=daytime, zero_base=metric == "steps", compact=True, show_source=False,
         mean_label=LEGEND[metric][1], count_word=COUNT_WORD[metric])
     c["legend"] = [("is-dot", LEGEND[metric][0])] + ([("is-mean", "moyenne glissante")] if c["mean"] else [])
-    c["period_label"] = f"{n} jours · {days[0]:%d/%m} – {days[-1]:%d/%m}"
+    c["period_label"] = f"{n} jours · {viz.d_short(days[0])} – {viz.d_short(days[-1])}"
     return viz.card_average(c, [v for i, v in enumerate(values)
                                 if not notes or notes[i] != "journée en cours"], unit=unit, digits=digits)
 
@@ -109,6 +109,6 @@ def night_trend(nights, today: date) -> dict | None:
         return None
     last, value = max((i, v) for i, v in enumerate(values) if v is not None)
     return {"key": "hr_night", "title": "FC de nuit", "chart": c, "delta": delta(means, 0, "bpm"),
-            "value": viz.num(value, unit="bpm"), "latest": days[last].strftime("%d/%m/%Y"),
+            "value": viz.num(value, unit="bpm"), "latest": viz.d_full(days[last]),
             "stale": False}
 

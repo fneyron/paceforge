@@ -151,6 +151,11 @@ def d_long(d: date) -> str:
     return f"{JOURS_L[d.weekday()]} {d.day} {MOIS_L[d.month - 1]}"
 
 
+def d_full(d: date) -> str:
+    """A past day as every page writes it: « 19 nov. 2026 » (never « 19/11/2026 »)."""
+    return f"{d.day} {MOIS[d.month - 1]} {d.year}"
+
+
 def d_day(d: date) -> str:
     """Axis label: « mar. 6 »."""
     return f"{JOURS[d.weekday()]} {d.day}"

@@ -45,7 +45,7 @@
             Ce calcul ne mesure pas ta FC maximale physiologique.</p>
         <ul>
             {% for activity in z.evidence %}
-            <li>{% if follower %}{{ activity.day.strftime('%d/%m/%Y') }} · {{ activity.peak }} bpm{% else %}<a class="pf-link" href="/activity/{{ activity.id }}">{{ activity.day.strftime('%d/%m/%Y') }} · {{ activity.peak }} bpm</a>{% endif %}</li>
+            <li>{% if follower %}{{ activity.day|d_full }} · {{ activity.peak }} bpm{% else %}<a class="pf-link" href="/activity/{{ activity.id }}">{{ activity.day|d_full }} · {{ activity.peak }} bpm</a>{% endif %}</li>
             {% endfor %}
         </ul>
         {% if not follower %}<p><a class="pf-link" href="/settings#max-heart-rate">Utiliser une FC maximale confirmée</a></p>{% endif %}

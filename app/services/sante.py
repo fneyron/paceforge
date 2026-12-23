@@ -143,6 +143,11 @@ def verdict(page: dict) -> dict | None:
         return None
     if state.get("text"):
         return {"tone": state["tone"], "word": state["word"], "text": state["text"]}
+    # a morning to watch says what is out of its usual values, never what is in them (owner, 23 Dec 2026: « que ça soit
+    # cohérent »: « Signaux à surveiller. FC de nuit dans tes valeurs habituelles. » read as a contradiction)
+    out = [r["label"] for r in state.get("reasons") or [] if r.get("label")]
+    if out:
+        return {"tone": state["tone"], "word": state["word"], "text": ". ".join(out) + "."}
     usual = [c["title"] for c in (page.get("vfc"), page.get("fc")) if c and c["status"]["key"] == "in"]
     resp = page.get("respiration")
     # breathing is said usual only on a day without any reason (its fast-breathing flag is one of them)

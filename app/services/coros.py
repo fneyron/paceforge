@@ -65,7 +65,7 @@ from app.config import settings
 from app.crypto import decrypt_secret, encrypt_secret
 from app.models.coros import CorosConnection, OAuthClient
 from app.models.health import HealthMetric
-from app.services import activity_env, health_consent
+from app.services import activity_env, health_consent, viz
 from app.services.coros_nights import (  # noqa: F401  (also read as coros.X: night_stages, sleep_dailies…)
     SOURCE,
     build_daily,
@@ -1303,9 +1303,9 @@ async def coros_status(db: AsyncSession, user_id: int) -> dict:
     counts, latest = await _synced_measurements(db, user_id, SOURCE)
     sleep, hrv = latest.get("sleep"), latest.get("hrv")
     needs_reauth, error = link_flags(conn)
-    hrv_note = f"Dernière VFC reçue : {hrv.strftime('%d/%m/%Y')}." if hrv else None
+    hrv_note = f"Dernière VFC reçue : {viz.d_full(hrv)}." if hrv else None
     if sleep and (hrv is None or hrv < sleep):
-        hrv_note = f"VFC de la nuit du {sleep.strftime('%d/%m')} pas encore reçue." + (f" {hrv_note}" if hrv_note else "")
+        hrv_note = f"VFC de la nuit du {viz.d_full(sleep)} pas encore reçue." + (f" {hrv_note}" if hrv_note else "")
     return {
         "connected": True,
         "needs_reauth": needs_reauth,

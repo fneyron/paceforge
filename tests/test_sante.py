@@ -460,7 +460,7 @@ async def test_the_latest_lactate_thresholds_on_sante(as_user: AsyncClient, db_s
     card = main.split('<section id="seuils"')[1].split("</section>")[0]
     assert "<dt>S1</dt><dd>4:58<small>147 bpm</small>" in card and "<dt>S2</dt><dd>4:13<small>164 bpm</small>" in card
     assert 'class="pf-lactate-spark"' in card and card.count('class="pf-lactate-mark"') == 2
-    assert "min/km · test du 01/10/2026" in card and 'href="/coaching/tests">Seuils lactate</a>' in card
+    assert "min/km · test du 1 oct. 2026" in card and 'href="/coaching/tests">Seuils lactate</a>' in card
     assert "/sante/muscles" not in card and "Mes tests de seuil" not in card
     row = await db_session.scalar(select(LactateTest))
     detail = (await as_user.get(f"/sante/lactate/{row.id}")).text
@@ -949,6 +949,11 @@ def test_the_verdict_never_calls_breathing_usual_on_a_flagged_day():
     flagged = sante.verdict({**page, "state": {"tone": "warn", "word": "Signaux à surveiller", "text": None,
                                                "reasons": [{"key": "resp", "tone": "warn"}]}})
     assert "respiration" not in flagged["text"] and flagged["text"] == "VFC et FC de nuit dans tes valeurs habituelles."
+    # what is out of its usual values is what the sentence says, never the signals that are fine (owner, 23 Dec 2026)
+    low = sante.verdict({**page, "state": {"tone": "warn", "word": "Signaux à surveiller", "text": None, "reasons": [
+        {"key": "hrv", "tone": "warn", "label": "VFC plus basse que d'habitude"},
+        {"key": "short", "tone": "warn", "label": "Sommeil court"}]}})
+    assert low["text"] == "VFC plus basse que d'habitude. Sommeil court."
     assert sante.verdict({"state": None}) is None
 
 

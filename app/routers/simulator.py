@@ -312,8 +312,8 @@ def _route_card(rt: Route, real_s: int | None = None, plan_s: int | None = None,
         out["date"] = _date_fr(d, d.year != today.year or d < today)
     days = getattr(rt, "days_to", None)
     if days is not None and days >= 0:
-        out["when"] = ("aujourd'hui" if days == 0 else "demain" if days == 1 else f"J-{days}" if days <= 14
-                       else f"dans {round(days / 7)} sem." if days < 63 else f"dans {round(days / 30.4)} mois")
+        out["when"] = ("aujourd'hui" if days == 0 else "demain" if days == 1 else f"J\u2011{days}" if days < 100
+                       else f"dans {round(days / 30.4)} mois")
     if obj := _objective_s(rt, legacy_s=getattr(rt, "legacy_estimate_s", 0), imported_s=getattr(rt, "imported_estimate_s", 0)):
         out["objective"] = _hm(obj)
     if estimate_s and estimate_s > 0:

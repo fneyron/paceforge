@@ -8,6 +8,8 @@ Log-Poly-ModDmax (Jamnick 2018: the closest estimate of the maximal lactate stea
 import math
 from datetime import date, timedelta
 
+from app.services import viz
+
 # The test the methods were validated on (Jamnick 2018: 3- to 10-min stages, the best MLSS estimate with 4 min;
 # a cubic fit and two log-log segments need enough points): below these, no threshold is drawn.
 MIN_STAGES = 5  # (H) a cubic has 4 coefficients; one point more than it needs
@@ -112,7 +114,7 @@ def chart(test, previous=None, levels=None):
     for t in tests:
         pts = [dict(x=x(r['intensity']), y=y(r['lactate']), **r, label=number_label(r['intensity'])) for r in t.stages]
         curves.append(dict(points=pts, path=' '.join(f"{'M' if i == 0 else 'L'} {p['x']} {p['y']}" for i,p in enumerate(pts)),
-                           date=t.tested_on.strftime('%d/%m/%Y'), previous=t is previous))
+                           date=viz.d_full(t.tested_on), previous=t is previous))
     unit = 'W' if test.mode == 'power' else 'km/h'
     ticks = sorted({efforts[round(i*(len(efforts)-1)/3)] for i in range(4)})
     # the two thresholds of this test, as vertical marks (the comparison test keeps its own on its own page)

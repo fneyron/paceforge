@@ -25,12 +25,13 @@ from app.services.activity_dedupe import sport_group
 from app.services import coros_data, garmin_data
 from app.services.activity_laps import auto_laps, lap_chart
 from app.services.coaching_plan import RESSENTI
-from app.services.viz import fr_int, fr_num
+from app.services.viz import d_short, fr_int, fr_num
 
 logger = logging.getLogger(__name__)
 templates = Jinja2Templates(directory="app/templates")
 templates.env.filters["fr_num"] = fr_num
 templates.env.filters["fr_int"] = fr_int
+templates.env.filters["d_short"] = d_short
 
 router = APIRouter(tags=["activity"])
 

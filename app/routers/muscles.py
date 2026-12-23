@@ -9,9 +9,11 @@ from app.dependencies import get_current_user, get_db
 from app.models.muscles import MuscleTest
 from app.models.user import User
 from app.services import health_consent, muscles
+from app.services.viz import d_full
 
 router = APIRouter(prefix='/sante/muscles', tags=['muscles'])
 templates = Jinja2Templates(directory='app/templates')
+templates.env.filters["d_full"] = d_full
 FIELDS: tuple[str, ...] = ('tested_on', 'notes', *(f"{t['key']}_{side}" if t['sides'] else str(t['key'])
                                                    for t in muscles.TESTS
                                                    for side in (('left', 'right') if t['sides'] else ('',))))

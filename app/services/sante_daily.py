@@ -86,7 +86,7 @@ def daily_card(metric: str, rows: list[HealthMetric], today: date) -> dict | Non
         meaning = "Estimation de la source indiquée, à lire avec ton ressenti."
     stale = (today - last.date).days > (14 if metric in ("weight", "body_fat") else 2)
     out = {"key": metric, "title": name, "meaning": meaning, "source": viz.source_label(_source(last)),
-           "latest": last.date.strftime("%d/%m/%Y"), "stale": stale,
+           "latest": viz.d_full(last.date), "stale": stale,
            "value": viz.num(last.value, digits, unit), "chart": None, "trend": None}
     days = [today - timedelta(days=29-i) for i in range(30)]
     by_day = {r.date: r for r in valid if r.date in days}
@@ -252,7 +252,7 @@ async def _weight_card(db: AsyncSession, user_id: int, rows: list, today: date, 
     typed = reading.source == "Saisie manuelle"
     if zone is None:
         zone = await st.athlete_clock(db, user_id, user)
-    latest = timezones.local_date(reading.at, zone).strftime("%d/%m/%Y") if reading.at else None
+    latest = viz.d_full(timezones.local_date(reading.at, zone)) if reading.at else None
     row = None if typed else next((r for r in rows if _valid(r) and _measured_at(r) == reading.at), None)
     out = {"key": "weight", "title": "Poids du profil" if typed else "Poids", "value": viz.num(reading.kg, 1, "kg"),
            "source": viz.source_label(_source(row) if row else reading.source), "latest": latest, "stale": reading.stale,
