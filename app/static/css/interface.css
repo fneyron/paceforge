@@ -3181,3 +3181,10 @@ select:is(.pf-input, .pf-coach-select):focus-visible { border-radius: 14px; }
     .pf-adjust-undo { color: ButtonText; }
 }
 /* ── end of the plan's AI adjustments ─────────────────────────────────────────────────────────────────────── */
+
+/* An activity's tables on a phone: every column in view, the heart rate no longer cut at the edge */
+@media (max-width: 899px) {
+    .pf-activity-page table :is(th, td) { padding-left: 6px; padding-right: 6px; }
+    .pf-activity-page table :is(th, td):first-child { padding-left: 0; }
+    .pf-activity-page table :is(th, td):last-child { padding-right: 0; }
+}
