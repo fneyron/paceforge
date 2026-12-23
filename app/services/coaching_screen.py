@@ -834,7 +834,7 @@ def _detail_session(r, ctx: Ctx, base: str) -> dict:
                 planned, picture = _plain_plan(name, length), None
             elif co.planned_minutes(r) != r.minutes:  # the same kind, its minutes set to the run's
                 planned, picture = _plain_plan(title, hm(co.planned_minutes(r))), None
-        elif cp.is_declared(r.structure):
+        elif cp.is_declared(r.structure) or ((r.structure or {}).get("answer") or {}).get("created"):
             was = {"title": NOTHING_PLANNED, "dur": None}
             planned, picture = _plain_plan(NOTHING_PLANNED, None), None
         did = run.minutes if run is not None else (r.done_minutes or r.minutes)
