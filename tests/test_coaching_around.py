@@ -103,7 +103,7 @@ def test_the_race_and_the_fixed_session_stay():
     assert after[SUN].kind == cp.RACE
     fixed = (cp.Fixed(2, 75),)
     after = week(inputs(outing(TUE, 120), fixed=fixed))
-    assert cp.is_fixed(after[WED].structure)
+    assert cp.is_weekly(after[WED].structure) and after[WED].kind in cp.HARD
 
 
 def test_a_ride_in_a_running_plan_is_no_long_run():

@@ -420,16 +420,30 @@ fixes il peut y en avoir plusieurs et est ce vraiment utile ? », puis « Ou alo
 simplement dans le planning en récurent ? » et « Et plus besoin de séance fixe »). « Ma séance fixe », un réglage, une
 seule par plan, n’existe plus : ni ligne dans Réglages, ni routes `/coaching/fixe`.
 
-- **Ajouter** : le jour voulu, « Séance », puis « Chaque mercredi ». Le sport et le type s’effacent (c’est une séance
-  dure à elle), un nom facultatif apparaît (« Séance intense » par défaut). L’athlète le fait, ou la personne qui suit le
+- **Le plan écrit son contenu** (23 décembre 2026, au soir ; propriétaire, devant une séance de chaque semaine sans aucun
+  bloc : « Il n’y a pas de vrai séance fractionné etc ? », puis « L’état de l’art »). Sans nom (`Fixed.written`), c’est
+  la séance de qualité que le plan aurait écrite cette semaine-là (`weekly_session`) : côtes courtes ou fartlek en Base,
+  seuil, côtes longues ou intervalles en Spécifique, rappels en Affûtage, une répétition de plus toutes les deux
+  semaines, avec ses allures et son cardio. Hors semaine légère, affûtage et débutant, elle a au moins de quoi rendre dur
+  un quart de sa durée (`FIXED_HARD_SHARE`, ce que le plan compte déjà pour une telle séance ; (H)), sans dépasser le
+  plus grand nombre de répétitions du format ni les 20 % de la semaine : 1 h 35 fait 10 × 1 min en côte, pas 6. Elle garde le jour et la durée de l’athlète : le temps qui reste autour des
+  efforts est un footing facile (`fitted` ; Seiler 2010), une durée courte raccourcit l’échauffement et le retour au
+  calme (`WARM_LEAST`, `COOL_LEAST`, (H)). La seconde séance de la semaine est l’autre séance de la phase. Semaine
+  allégée par le ressenti, la forme ou une récupération : un footing. Matin de récupération basse : allégée comme les
+  autres séances du plan. La notification du matin, le calendrier et la montre lisent ses blocs.
+- **« Contenu libre (club) »**, d’un appui dans « Modifier », ou un nom donné à l’ajout : le contenu reste celui de
+  l’athlète, et tout ce qui suit s’applique (« Son contenu est le tien », le quart de la durée compté dur, etc.).
+  « Séance écrite par le plan » fait l’inverse. Une séance d’avant, sans nom, est écrite par le plan.
+- **Ajouter** : le jour voulu, « Séance », puis « Chaque mercredi ». Le sport et le type s’effacent, le nom d’une séance
+  de club peut être donné. L’athlète le fait, ou la personne qui suit le
   plan avec le droit de le modifier.
-- **Changer** : « Modifier » sur n’importe lequel de ses jours change le jour, la durée et le nom de toutes les
+- **Changer** : « Modifier » sur n’importe lequel de ses jours change le jour, la durée (et le nom, si elle en a un) de toutes les
   semaines à venir ; « Déplacer » ne vaut que pour cette semaine ; « Pas cette semaine » enlève ce jour-là seulement ;
   « Ne plus répéter » l’arrête.
 - **Deux au plus** (`FIXED_MAX`), en plus de la sortie longue : une troisième est refusée, la phrase dit pourquoi.
 - **La séance fixe d’avant est reprise telle quelle** : `fixed_of` lit l’ancienne forme (`day`, `minutes`, `name` à la
   racine) et l’écrit dans la nouvelle (`weekly`, une liste) au premier changement. Aucune migration.
-- **« Comment tu adaptes à des séances club ? »** (propriétaire) : le plan ne connaît pas leur contenu. Il tient le
+- **« Comment tu adaptes à des séances club ? »** (propriétaire), pour une séance au contenu libre : le plan ne connaît pas leur contenu. Il tient le
   jour, compte une séance intense estimée au quart de sa durée, écrit le reste autour, puis lit la sortie réelle (tours,
   cardio, allure) une fois courue.
 
@@ -437,6 +451,9 @@ Demande d’origine, 23 novembre 2026 : « Moi j’ai des séances vma club le m
 comment articuler le plan autour du coup ? » (`Fixed`, `week_sessions`, `coaching_plans.fixed`). **Aucune étude** n’a
 été trouvée sur la façon d’écrire un plan autour d’une séance imposée : chaque règle ci-dessous applique une règle du
 plan déjà sourcée, ou porte sa marque.
+
+Les règles d’une séance **au contenu libre** (celle que le plan écrit suit les mêmes pour son jour, sa durée et sa
+place dans la semaine) :
 
 | Règle | Valeur | Source |
 |---|---|---|
@@ -457,9 +474,9 @@ l’arrêter** passe par le seul chemin de régénération (`coaching.put_fixed`
 peut réécrire suivent, à partir d’aujourd’hui ; ce qu’une personne a épinglé, déplacé, modifié ou fait reste.
 
 **Ses mots ne supposent pas de club** (26 novembre 2026 : l’app ne sait pas ce qu’est la séance ; le club n’est qu’un
-exemple dans la phrase d’ajout). Le nom par défaut est « Séance intense » (les anciens, « Séance club » et « Séance
-fixe », se lisent ainsi), sa ligne « Son contenu est le tien. », le mot de son jour dans le tableau est le premier mot
-de son nom, et une sortie au lieu d’elle dit « au lieu de ta séance intense de 1h15 ».
+exemple dans la phrase d’ajout). Le nom par défaut d’une séance au contenu libre est « Séance
+libre », sa ligne « Son contenu est le tien. », le mot de son jour dans le tableau est le premier mot de son nom, et une
+sortie au lieu d’elle dit « au lieu de ta séance libre de 1h15 ».
 
 **Posée toute seule, d’après l’habitude** (26 novembre 2026). Le 25, après une sortie lue comme une séance intense, la
 carte demandait « Tu cours tous les mercredis avec ton club ? ». Le propriétaire : « On ne sait pas si c'est une

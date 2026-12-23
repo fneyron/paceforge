@@ -252,7 +252,7 @@ def steps(row, *, reference: float | None, critical=None, goal=None, pace_on: bo
                 words.append(f"Cardio {_bpm(hr)}.")
             if not words:
                 words.append(cs_.WARM_FEEL if t == "echauffement" else cs_.COOL_FEEL if t == "retour"
-                             else cv.feel(kind, structure))
+                             else cp.FEEL[level] if blocs else cv.feel(kind, structure))
             out.append(_step(nxt(), intensity, " ".join(words), minutes * 60, hr, speed))
     if not out:  # a structure without steps: the session's duration, open
         out.append(_step(nxt(), "ACTIVE", cv.feel(kind, structure), row.minutes * 60))

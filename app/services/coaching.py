@@ -587,7 +587,8 @@ def fixed_of(plan: CoachingPlan) -> tuple[cp.Fixed, ...]:
         if not 0 <= day <= 6 or not cp.FIXED_RANGE[0] <= minutes <= cp.FIXED_RANGE[1]:
             continue
         name = str(one.get("name") or "").strip()
-        out[day] = cp.Fixed(day, minutes, cp.FIXED_NAME if name in ("", *cp.FIXED_NAMES_BEFORE) else name)
+        before = (*cp.FIXED_NAMES_BEFORE, *(() if kept.get("weekly") else (cp.FIXED_NAME_FIRST,)))
+        out[day] = cp.Fixed(day, minutes, cp.FIXED_NAME if name in ("", *before) else name)
     return tuple(out[d] for d in sorted(out))
 
 
@@ -1051,8 +1052,8 @@ def replaceable(row: CoachingSession, today: date) -> bool:
 
 
 def yields(row: CoachingSession, today: date) -> bool:
-    """A session the plan may move, ease or give the place of to another: `replaceable`, and neither the fixed session
-    nor an event (their day is the athlete's)."""
+    """A session the plan may move, ease or give the place of to another: `replaceable`, and neither a weekly
+    session whose content is the athlete's nor an event."""
     return replaceable(row, today) and not cp.is_held(row.structure)
 
 
@@ -1075,6 +1076,15 @@ async def apply(db: AsyncSession, plan: CoachingPlan, rows: list[CoachingSession
         if (r.auto_day is not None and r.auto_day != r.day and replaceable(r, today)
                 and (r.auto_day in events or r.day in events)):
             r.day, r.slot_min, r.slot_flag, r.slot_chosen = r.auto_day, None, None, False
+            touch(r, now)
+    # a weekly session a person moved keeps its new day, and its content still follows (the plan's, or « Contenu libre »)
+    written = {s.day: s for w in weeks for s in w.sessions if cp.is_weekly(s.structure)}
+    for r in rows:
+        w = written.get(r.auto_day) if r.auto_day is not None and r.auto_day != r.day else None
+        if (w is not None and r.status == PLANNED and r.day >= today and not r.form and cp.is_weekly(r.structure)
+                and not {"why", "ai", "cible", "not", "answer"} & set(r.structure or {})
+                and (r.kind, r.minutes, r.structure) != (w.kind, w.minutes, w.structure)):
+            r.kind, r.minutes, r.structure = w.kind, w.minutes, w.structure
             touch(r, now)
     out = list(rows)
     for day, g in generated.items():
@@ -1173,7 +1183,7 @@ async def sync(db: AsyncSession, plan: CoachingPlan, user: User, now: datetime |
     local = c.now.astimezone(c.zone)
 
     def movable(row: CoachingSession) -> bool:  # a weekly session keeps its day: it is the athlete's
-        return yields(row, c.today)
+        return yields(row, c.today) and not cp.is_weekly(row.structure)
 
     def changed(row: CoachingSession) -> None:
         touch(row, c.now)
@@ -1338,7 +1348,7 @@ def lighten_today(db: AsyncSession, plan: CoachingPlan, rows: list[CoachingSessi
     is left alone (the page offers « Alléger aujourd'hui »); in a taper week only the swap to a footing, its
     duration kept. Both rows are marked (`form`): a regeneration leaves them, a second reading changes nothing."""
     today, out = c.today, list(rows)
-    for row in [r for r in rows if r.day == today and r.kind in HARD_KINDS and yields(r, today)]:  # the fixed session is the athlete's: « Alléger aujourd'hui »
+    for row in [r for r in rows if r.day == today and r.kind in HARD_KINDS and yields(r, today)]:  # a club's session is the athlete's: « Alléger aujourd'hui »
         taper = _taper(inp, today)
         was = (row.kind, row.minutes, row.structure)
         target = None
@@ -1356,11 +1366,11 @@ def lighten_today(db: AsyncSession, plan: CoachingPlan, rows: list[CoachingSessi
                                                           cp.LIGHTENED)
         touch(row, c.now)
         if there is not None:
-            there.kind, there.minutes, there.structure, there.form = *was, cp.MOVED
+            there.kind, there.minutes, there.structure, there.form = was[0], was[1], cp.once(was[2]), cp.MOVED
             touch(there, c.now)
         elif target is not None:
             moved = CoachingSession(plan_id=plan.id, user_id=plan.user_id, day=target, auto_day=None, kind=was[0],
-                                    minutes=was[1], structure=was[2], status=PLANNED, origin="auto", manual=False,
+                                    minutes=was[1], structure=cp.once(was[2]), status=PLANNED, origin="auto", manual=False,
                                     pinned=False, seq=0, updated_at=c.now, form=cp.MOVED)
             db.add(moved)
             out.append(moved)

@@ -328,8 +328,9 @@ def plan_lines(row, *, critical=None, reference=None, goal: cp.Goal | None = Non
                     km += (reps - 1) * recov * 60 / easy_s
         elif step.get("min"):
             m = float(step["min"])
-            word = STEP_WORD.get(t) or (cp.KINDS_BIKE.get(kind, "Vélo") if cp.is_bike(structure) else
-                                        KIND_WORD.get(kind, "Footing"))
+            of = cp.FOOTING if blocs else kind  # the easy running left beside the efforts of a longer session
+            word = STEP_WORD.get(t) or (cp.KINDS_BIKE.get(of, "Vélo") if cp.is_bike(structure) else
+                                        KIND_WORD.get(of, "Footing"))
             targets = []
             main = t not in STEP_WORD and not blocs  # the session's own effort, not its warm-up nor its cool-down
             easy = _easy_pace(critical, bool(climb)) if level <= 2 else None
@@ -350,7 +351,7 @@ def plan_lines(row, *, critical=None, reference=None, goal: cp.Goal | None = Non
                 targets.append(_bpm(hr))
             if not targets:
                 targets.append(WARM_FEEL if t == "echauffement" else COOL_FEEL if t == "retour" else
-                               cv.feel(kind, structure))
+                               cp.FEEL[level] if blocs else cv.feel(kind, structure))
             lines.append({"what": word, "dur": hm(m) if m == int(m) else short_dur(m), "targets": targets,
                           "level": level, "hr": hr})
             if easy:
@@ -896,7 +897,7 @@ def _detail_session(r, ctx: Ctx, base: str) -> dict:
             actions.append({"kind": "move", "label": info["move_word"]})
         # a weekly session: « Modifier » opens, in place, its day, its duration, its name and « Retirer » (opened from
         # the session itself, owner, 8 Dec 2026; the only place it is set since 23 Dec 2026, no row in Réglages)
-        if r.status == co.PLANNED and r.day >= today and cp.is_fixed(r.structure):
+        if r.status == co.PLANNED and r.day >= today and cp.is_weekly(r.structure):
             actions.append({"kind": "fixed", "label": "Modifier"})
         elif info["can_edit"]:
             actions.append({"kind": "edit", "label": "Modifier",
@@ -911,7 +912,7 @@ def _detail_session(r, ctx: Ctx, base: str) -> dict:
             actions.append({"kind": "note", "label": ("Commenter" if coach else
                                                       ("Modifier ma note" if own else "Ajouter une note"))})
     aim = info["target"] or {}
-    weekly = f"Chaque {JOURS_L[co.weekly_day(r)]}" if cp.is_fixed(r.structure) else None
+    weekly = f"Chaque {JOURS_L[co.weekly_day(r)]}" if cp.is_weekly(r.structure) else None
     return {"id": r.id, "title": title, "weekly": weekly, "cls": cv.KIND_CLASS.get(r.kind, "easy"), "status": r.status,
             "hr_missing": aim.get("missing"), "hr_href": aim.get("href"),
             "kind": r.kind, "minutes": r.minutes, "planned": planned, "picture": picture,

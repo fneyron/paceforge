@@ -375,7 +375,7 @@ async def test_a_session_never_says_changed_by_you(client, people, db_session, c
     await co.sync(db_session, plan, athlete)
     wednesday, friday = MONDAY + timedelta(days=2), MONDAY + timedelta(days=4)
     row = next(r for r in await _rows(db_session, athlete) if r.day == wednesday)
-    assert cp.is_fixed(row.structure)
+    assert cp.is_weekly(row.structure)
     co.set_off(plan, wednesday, True, MONDAY)
     await co.sync(db_session, plan, athlete)
     await db_session.refresh(row)
@@ -385,3 +385,10 @@ async def test_a_session_never_says_changed_by_you(client, people, db_session, c
     assert (row.day, row.origin) == (friday, "athlete")
     for page in (r.text, (await client.get(f"/coaching?d={friday}")).text):
         assert "Déplacée de mercredi" in page and "Modifiée par" not in page
+    # moved while it still had no content (before the plan wrote it): the blocks come, the day chosen stays
+    row.kind, row.structure = cp.QUALITY, cp.fixed_structure(cp.Fixed(2, 95))
+    await co.sync(db_session, plan, athlete)
+    assert row.day == friday and row.structure["weekly"] and row.structure["text"] and not cp.is_fixed(row.structure)
+    r = await client.post(f"/coaching/sessions/{row.id}/weekly/content", data={"value": "free"}, headers=HTMX)
+    await db_session.refresh(row)
+    assert row.day == friday and cp.title(row.kind, row.structure) == cp.FREE_NAME

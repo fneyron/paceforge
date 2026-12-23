@@ -736,7 +736,7 @@ def test_a_weekday_limit_holds_every_week_and_the_weekend_takes_the_rest(sport, 
     weeks = cp.build(inp, M0)
     for w in weeks:
         for s in w.sessions:
-            assert s.day.weekday() >= 5 or cp.is_fixed(s.structure) or s.minutes <= weekday, (w.monday, s)
+            assert s.day.weekday() >= 5 or cp.is_weekly(s.structure) or s.minutes <= weekday, (w.monday, s)
         hard = sum(cp.hard_minutes(s.structure) for s in w.sessions)
         assert w.phase == "affutage" or hard <= cp.HARD_SHARE * w.minutes + 1e-6
     top = max(weeks, key=lambda w: w.minutes)
