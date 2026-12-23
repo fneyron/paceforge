@@ -791,7 +791,7 @@ def clean_peak(value, base: int, sport: str = cp.RUN) -> int | None:
 
 def clean_weekday(value, sport: str = cp.RUN) -> int | None:
     """« En semaine, par jour »: the most a session from Monday to Friday may last — one of the choices offered (the
-    nearest below, never under the shortest); empty or unreadable: None (no limit)."""
+    nearest below, never under the shortest); empty or unreadable: None (« Auto »)."""
     try:
         minutes = int(float(value))
     except (TypeError, ValueError, OverflowError):
@@ -825,7 +825,7 @@ async def save_plan(db: AsyncSession, user: User, c: Clock, *, route_id: int | N
     a Route. The weekly sessions stay; answers they do not fit are refused (`check_fixed`). `peak`:
     « Semaines de pic » as typed (empty: the plan's own), KEEP: as it was (a screen opened before it). `sport`:
     « course » or « velo » (docs/coaching.md › « Le vélo »), KEEP: as it was (a screen opened before it). `weekday`:
-    « En semaine, par jour » as typed (empty: no limit), KEEP: as it was."""
+    « En semaine, par jour » as typed (empty: « Auto »), KEEP: as it was."""
     days, long_day, base = clean_answers(days, long_day, base)
     plan = await get_plan(db, user.id)
     sport = plan_sport(plan) if sport is KEEP else clean_sport(sport)

@@ -103,7 +103,7 @@ LONG_SHARE = 0.35  # (H) the long run: about 35 % of the week (no study fixes th
 LONG_RACE_SHARE = 0.55  # (H) never longer than 55 % of the expected race time… (no study)
 LONG_CAP_RANGE = (120, 210)  # (H) …that cap itself between 2 h and 3 h 30 (no study)
 FREE_LONG_CAP = 150  # (H) without a race: 2 h 30 (no study)
-PEAK_LONG_CAP = 360  # (H) a peak chosen by the athlete: the long run may reach LONG_SHARE of it, 6 h at most, still under LONG_RACE_SHARE of the race (no study)
+PEAK_LONG_CAP = 300  # (H) a peak chosen by the athlete: the long run may reach LONG_SHARE of it, 5 h at most, still under LONG_RACE_SHARE of the race: it comes back every week of the peak (no study)
 LONG_NAMED = (45, 75)  # the shortest runs world-class runners call long: 45 min on the track, 75 min for marathoners (Haugen 2022); under the first the day's run is a footing, between the two it is one unless it is longer than the week's other easy runs (`is_long`)
 RECUP_CAP = 70  # a recovery jog never longer: the easy runs of world-class runners last 40 to 70 min (Haugen 2022)
 SECOND_DAY = 0.7  # (H) an easy run lasts 70 % of the long run at most, and in a week the other days cannot hold, the weekend day after the long run becomes one. The principle: training grouped on two days in a row did as well as spread over five (Meyer 2006, 38 untrained adults); no study fixes the share
@@ -192,6 +192,7 @@ BIKE_LONG_RACE_SHARE = 0.8  # (H) the long ride: never longer than 80 % of the e
 BIKE_LONG_CAP_RANGE = (120, 360)  # (H) …that cap itself between 2 h and 6 h (no study)
 BIKE_FREE_LONG_CAP = 180  # (H) without a race: 3 h (no study)
 BIKE_RECUP_CAP = 120  # (H) a recovery ride never longer than 2 h (no study)
+BIKE_WEEKDAY_AUTO = 120  # (H) « En semaine, par jour » left on « Auto », on a bike (no study); running's is RECUP_CAP
 BIKE_SECOND_DAY = 1.0  # (H) …and the other easy rides of a week that size as long as the long ride: no impact to spread (no study)
 BIKE_KMH = 25  # (H) a cycling race without a time aimed at: 25 km/h on the flat… (no study: a rough guess)
 BIKE_CLIMB_H = 1000  # (H) …and one hour more per 1 000 m of climb (no study)
@@ -371,7 +372,7 @@ class Inputs:
     fixed: tuple[Fixed, ...] = ()
     # the peak weeks' volume the athlete chose (« Semaines de pic », PEAK_RANGE); None: `ceiling`'s, scaled to the race
     peak: int | None = None
-    # the most a session from Monday to Friday may last (« En semaine, par jour »); None: no limit
+    # the most a session from Monday to Friday may last (« En semaine, par jour »); None: « Auto » (`weekday_of`)
     weekday: int | None = None
     # the sport the plan trains: RUN, or BIKE (docs/coaching.md › « Le vélo »)
     sport: str = RUN
@@ -609,6 +610,19 @@ def within_days(inp: Inputs) -> bool:
     """The athlete chose a peak or a weekday limit: each day holds what it can (`_within_days`). Without either, the
     plan is written as before; « Garder la forme », whose volume is held, and a plan made before the profiles too."""
     return bool(inp.peak or inp.weekday) and inp.intent is not None and rule_set(inp) != HOLD
+
+
+def weekday_of(inp: Inputs) -> int | None:
+    """The most a session from Monday to Friday lasts: what the athlete said, else as long as an easy run usually is
+    (RECUP_CAP; BIKE_WEEKDAY_AUTO on a bike), or the first of the choices whose week holds the starting volume: « Auto »
+    never takes from what the athlete runs today. None for a plan not written `within_days`."""
+    if not within_days(inp):
+        return None
+    if inp.weekday:
+        return inp.weekday
+    usual = BIKE_WEEKDAY_AUTO if inp.sport == BIKE else RECUP_CAP
+    choices = [usual, *(m for m in weekday_choices(inp.sport) if m > usual)]
+    return next((m for m in choices if (week_holds(replace(inp, weekday=m)) or 0) >= inp.base), choices[-1])
 
 
 def week_holds(inp: Inputs) -> int | None:
@@ -1283,7 +1297,7 @@ def week_sessions(monday: date, inp: Inputs, info: dict, phase: str, index: int,
     wanted = _wanted(inp, info, phase, index, writable, count, volume, race_week)
     keys = _quality_keys(phase, index, goal.trail, inp.sport)
     cap = long_cap_of(inp) if limit is None else min(long_cap_of(inp), limit)
-    weekday = inp.weekday if within_days(inp) else None
+    weekday = weekday_of(inp)
 
     def day_cap(wd: int) -> int | None:  # « En semaine, par jour »
         return weekday if wd < 5 else None
@@ -1431,19 +1445,19 @@ def _within_days(inp: Inputs, rest: int, long_minutes: int, free: list[int], rec
     """The easy minutes (`rest`) on the `free` days, each within what its day takes: a recovery jog RECUP_CAP, an easy
     run SECOND_DAY of the long run, a weekday « En semaine, par jour ». What they cannot hold goes, in this order, to
     the weekend day after the long run (an easy run instead of a jog), to the long run up to its cap (`long_cap`, 0:
-    no long run), to the other days after a hard one, then, when the athlete set no weekday limit, to easy runs as
-    long as the long run; what is still left is not asked for. An eased week keeps its jogs and its long run.
+    no long run), to the other days after a hard one; what is still left is not asked for: no easy run is made
+    longer to reach a volume (4 h 10 on three weekdays, the owner's week on the 23rd of December). An eased week keeps its jogs and its long run.
     (the shares, the long run, the recovery days)"""
     jog = BIKE_RECUP_CAP if inp.sport == BIKE else RECUP_CAP
     part = BIKE_SECOND_DAY if inp.sport == BIKE else SECOND_DAY
     total = rest + long_minutes
 
-    def shares(whole: bool = False) -> dict[int, int]:
+    def shares() -> dict[int, int]:
         caps: dict[int, int | None] = {}
         for d in sorted(free, key=lambda d: (d in recov, d)):
             most = [m for m in (limit, long_minutes or None, day_cap(d), jog if d in recov else None,
-                                floor5(part * long_minutes) if long_minutes and d not in recov and not whole else None) if m is not None]
-            caps[d] = min(most) if most else None
+                                floor5(part * (long_minutes or long_cap_of(inp)))) if m is not None]
+            caps[d] = min(most)
         return share_out(total - long_minutes, caps)
 
     got = shares()
@@ -1463,8 +1477,6 @@ def _within_days(inp: Inputs, rest: int, long_minutes: int, free: list[int], rec
             if short() and (day_cap(d) or jog + 1) > jog:
                 recov = recov - {d}
                 got = shares()
-    if short() and inp.weekday is None:
-        got = shares(whole=True)
     return got, long_minutes, recov
 
 

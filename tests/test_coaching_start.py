@@ -484,7 +484,9 @@ def test_the_start_screen_says_where_the_weeks_climb_to_or_that_the_peak_is_out_
     assert far["peak"] == "1200" and far["peak_line"].startswith("Ton pic de 20h00 ne sera pas atteint avant ta course")
     # no race: 12 weeks written, a peak beyond them is said as still to come, never as reached
     free = cv.first_week((1, 2, 3, 4, 5, 6), 5, 120, cp.Goal(), today, intent=cp.PROGRESSER, peak=1200)
-    assert free["peak_line"] == "Tes semaines monteront de 2h00 vers 20h00, +10\u00a0% par semaine."
+    assert free["peak_line"] == (
+        "Tes semaines monteront de 2h00 vers 12h45, +10\u00a0% par semaine : c’est ce que tiennent 6 jours par semaine "
+        "et 1h10 au plus du lundi au vendredi, pas 20h00. Plus de temps en semaine les ferait monter.")
     hold = cv.first_week((1, 3, 6), 6, 120, cp.Goal(), today, intent=cp.ENTRETIEN)
     assert hold["peaks"] == [] and hold["peak_line"] is None, "« Garder la forme » holds its volume"
 
@@ -522,8 +524,8 @@ async def test_the_peak_is_offered_kept_with_the_plan_and_made_again(client, peo
 def test_the_choices_stop_at_what_the_sport_and_the_days_hold():
     today, days = MONDAY + timedelta(days=5), (1, 2, 3, 4, 5, 6)
     run = cv.first_week(days, 5, 430, ULTRA, today, intent=cp.COURSE)
-    assert run["peaks"][-1] == ("1500", "25h00") and run["weekday"] == ""
-    assert run["weekdays"][:2] == [("", "Sans limite"), ("45", "45 min au plus")]
+    assert 600 < int(run["peaks"][-1][0]) < 1000 and run["weekday"] == ""
+    assert run["weekdays"][:2] == [("", "Auto"), ("45", "45 min au plus")]
     held = cv.first_week(days, 5, 430, ULTRA, today, intent=cp.COURSE, peak=1200, weekday=60)
     assert held["weekday"] == "60" and held["peak_line"].startswith("Tes semaines iront jusqu’à ")
     assert "1h00 au plus du lundi au vendredi, pas 20h00." in held["peak_line"]

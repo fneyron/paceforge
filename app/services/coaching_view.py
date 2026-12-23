@@ -900,6 +900,7 @@ def peak_view(inp: cp.Inputs, weeks: list) -> dict:
     if cp.rule_set(inp) == cp.HOLD or not weeks:
         return {"peaks": [], "peak": None, "peak_line": None, "weekdays": [], "weekday": None}
     auto = cp.ceiling_of(dataclasses.replace(inp, peak=None), inp.base)
+    auto_limit = cp.weekday_of(dataclasses.replace(inp, weekday=None))
     auto_free = cp.ceiling_of(dataclasses.replace(inp, peak=None, weekday=None), inp.base)
     lo, hi = cp.peak_range(inp.sport)
     # no choice above what the days hold (the long run grows with the peak: read at the highest one)
@@ -913,19 +914,21 @@ def peak_view(inp: cp.Inputs, weeks: list) -> dict:
     race = inp.goal.race_day is not None
     whole = race and any(w.phase == "affutage" for w in weeks)  # the weeks written reach the race
     holds = cp.week_holds(inp)
-    # the days hold less than the peak, and the weeks reach what they hold
-    if holds is not None and holds < (inp.peak or auto_free) - cp.STEP and top >= holds - cp.STEP * 2:
-        days = f"{len(cp.days_used(inp))} jours par semaine"
-        if inp.weekday:
-            days += f" et {hm(inp.weekday)} au plus du lundi au vendredi"
-        line = (f"Tes semaines iront jusqu’à {hm(top)} : c’est ce que tiennent {days}"
-                + (f", pas {hm(inp.peak)}." if inp.peak else "."))
+    # the days hold less than the peak: said whether the weeks written reach it or still climb to it
+    short = holds is not None and holds < (inp.peak or auto_free) - cp.STEP
+    days = f"{len(cp.days_used(inp))} jours par semaine"
+    if limit := cp.weekday_of(inp):
+        days += f" et {hm(limit)} au plus du lundi au vendredi"
+    held = (f" : c’est ce que tiennent {days}" + (f", pas {hm(inp.peak)}." if inp.peak else ".")
+            + (" Plus de temps en semaine les ferait monter." if inp.peak and not inp.weekday else ""))
+    if holds is not None and short and top >= holds - cp.STEP * 2:
+        line = f"Tes semaines iront jusqu’à {hm(top)}{held}"
     elif inp.peak and whole and top < min(inp.peak, holds or inp.peak) - cp.STEP:
         line = (f"Ton pic de {hm(inp.peak)} ne sera pas atteint avant ta course : à +10{NBSP}% par semaine, "
                 f"tu monteras jusqu’à {hm(top)}.")
     elif not whole and top < cp.ceiling_of(inp, inp.base) - cp.STEP:  # weeks not written yet: still climbing
         line = (f"Tes semaines monteront de {hm(inp.base)} vers {hm(cp.ceiling_of(inp, inp.base))}, "
-                f"+10{NBSP}% par semaine.")
+                f"+10{NBSP}% par semaine" + (held if short else "."))
     elif top > inp.base:
         reached = next(w for w in climb if w.minutes == top)
         line = (f"Tes semaines monteront de {hm(inp.base)} à {hm(top)} (pic atteint la semaine du "
@@ -933,7 +936,8 @@ def peak_view(inp: cp.Inputs, weeks: list) -> dict:
     else:
         line = f"Tes semaines resteront autour de {hm(inp.base)}."
     return {"peaks": peaks, "peak": str(inp.peak) if inp.peak else "", "peak_line": line,
-            "weekdays": [("", "Sans limite")] + [(str(m), f"{hm(m)} au plus") for m in cp.weekday_choices(inp.sport)],
+            "weekdays": [("", f"Auto{NBSP}· {hm(auto_limit)}" if auto_limit else "Auto"),
+                         *((str(m), f"{hm(m)} au plus") for m in cp.weekday_choices(inp.sport))],
             "weekday": str(inp.weekday) if inp.weekday else ""}
 
 

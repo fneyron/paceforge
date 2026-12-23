@@ -69,14 +69,14 @@ def _facts(state: co.State) -> list[tuple[str, str]]:
 def summary(state: co.State) -> dict:
     """Réglages › « Mon plan » (owner, 23 Dec 2026: « Je comprends pas ce que ça veut dire »): what the plan is made of,
     as chosen: the race and its day, else the intent; the days to run and the long run's; how the volume evolves."""
-    goal, plan = state.goal, state.plan
+    goal, plan, limit = state.goal, state.plan, cp.weekday_of(state.inputs)
     if goal.race_day is not None:
         word, when = goal.name or "Ma course", rp.fr(d_long(goal.race_day))
     else:
         word, when = next((w for key, w, _ in cv.INTENT_CARDS if key == plan.intent), "Progresser"), None
     return {"goal": word, "when": when, "days": ", ".join(JOURS[d].rstrip(".") for d in plan.weekdays),
             "long": JOURS_L[plan.long_day],
-            "weekday": hm(plan.weekday_minutes) if plan.weekday_minutes and cp.within_days(state.inputs) else None,
+            "weekday": hm(limit) if limit else None,
             "volume": cs.volume_line(state)}
 
 

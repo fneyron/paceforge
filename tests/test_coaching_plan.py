@@ -60,7 +60,7 @@ FIGURES = {
     # the profiles (docs/coaching.md › « Les profils »)
     "FORME_FLOOR": 75, "FORME_GROWTH": 0.0, "FORME_LIGHT": None, "FORME_LONG_CAP": 90, "FORME_REPS": "fewest",
     "DOSE_CEILING": 0.10, "DOSE_REPS": 1, "DOSE_MAX": 2, "NOVICE": (8, 75), "TRAINED": (10, 3, 240, 90), "NOVICE_EASY_WEEKS": 8, "NOVICE_MAX_DAYS": 4,
-    "PEAK_LONG_CAP": 360, "SECOND_DAY": 0.7, "BIKE_RECUP_CAP": 120, "BIKE_SECOND_DAY": 1.0,
+    "PEAK_LONG_CAP": 300, "BIKE_WEEKDAY_AUTO": 120, "SECOND_DAY": 0.7, "BIKE_RECUP_CAP": 120, "BIKE_SECOND_DAY": 1.0,
 }
 # not a training decision: how far ahead to write, a rounding, a stable reading — its line says « choix pratique »
 PRACTICAL = {
@@ -718,15 +718,26 @@ def _big(**kw):
                      fixed=(cp.Fixed(2, 95),), **kw)
 
 
-def test_a_twenty_hour_week_keeps_its_jogs_short_and_no_run_longer_than_the_long_one():
-    """The owner's week at 20 h read « Récup 3h45 » twice and footings longer than the long run."""
-    weeks = cp.build(_big(peak=1200), M0)
-    assert max(w.minutes for w in weeks) == 1200, "the peak is still reached"
+@pytest.mark.parametrize("peak", (1200, 1500))
+def test_a_big_peak_makes_no_weekday_run_longer_to_reach_it(peak):
+    """The owner's weeks on 23 Dec 2026: at 20 h « Récup 3h45 » twice; at 25 h « Footing 4h10 » on three weekdays."""
+    inp = _big(peak=peak)
+    assert cp.weekday_of(inp) == cp.RECUP_CAP
+    weeks = cp.build(inp, M0)
     for w in weeks:
         longest = max((s.minutes for s in w.sessions if s.kind == cp.LONG), default=None)
         for s in w.sessions:
-            assert s.kind != cp.RECUP or s.minutes <= cp.RECUP_CAP
+            weekly = s.day.weekday() == 2  # the athlete's own, at its length
+            assert s.day.weekday() >= 5 or weekly or s.minutes <= cp.RECUP_CAP, (w.monday, s)
+            assert s.kind != cp.LONG or s.minutes <= cp.PEAK_LONG_CAP
             assert s.kind not in cp.EASY or longest is None or s.minutes <= longest
+    assert max(w.minutes for w in weeks) == cp.week_holds(inp) < 900, "what the days hold, not what was asked"
+
+
+def test_auto_never_takes_from_what_the_athlete_runs_today():
+    inp = replace(_big(peak=1200), base=900)
+    assert cp.weekday_of(inp) > cp.RECUP_CAP and cp.week_holds(inp) >= 900
+    assert cp.weekday_of(replace(inp, weekday=60)) == 60, "a limit the athlete set stands"
 
 
 @pytest.mark.parametrize("sport", (cp.RUN, cp.BIKE))
