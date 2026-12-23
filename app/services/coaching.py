@@ -846,6 +846,8 @@ async def save_plan(db: AsyncSession, user: User, c: Clock, *, route_id: int | N
         plan = CoachingPlan(user_id=user.id)
         db.add(plan)
         new_feed_token(plan)
+    else:
+        await forget_ai(db, plan, c.today, c.now)
     plan.route_id, plan.days, plan.long_day, plan.base_minutes = route_id, ",".join(map(str, days)), long_day, base
     if peak is not KEEP:
         plan.peak_minutes = clean_peak(peak, base, sport)
@@ -864,6 +866,26 @@ async def save_plan(db: AsyncSession, user: User, c: Clock, *, route_id: int | N
         ag.set_moments(plan, moments)
     await db.flush()
     return plan
+
+
+async def forget_ai(db: AsyncSession, plan: CoachingPlan, today: date, now: datetime) -> None:
+    """« Refaire le plan » writes every session to come from the new answers: those the AI adjustment had changed for
+    the former plan too. Kept, they left the first two weeks as they were (its horizon), whatever volume was chosen.
+    Their mark goes and they come back to the day the generator gave them; a session it had added goes. What a
+    person edited, did, missed or removed stays."""
+    for row in own_rows(plan, await sessions_of(db, plan)):
+        structure = row.structure or {}
+        if (not structure.get("ai") or row.origin != "auto" or row.pinned or row.status != PLANNED or row.day < today
+                or row.form or marked(row)):
+            continue
+        if row.auto_day is None:
+            await db.delete(row)
+            continue
+        row.structure = {k: v for k, v in structure.items() if k != "ai"}
+        if row.day != row.auto_day and row.auto_day >= today:
+            row.day, row.slot_min, row.slot_flag, row.slot_chosen = row.auto_day, None, None, False
+        touch(row, now)
+    await db.flush()
 
 
 async def delete_plan(db: AsyncSession, user_id: int) -> None:
