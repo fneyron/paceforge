@@ -986,3 +986,98 @@ async def test_a_run_outside_the_plan_becomes_the_session_from_its_page(client, 
     refused = await client.post(action, data={"to": "2020-01-01", "activite": run_id})
     assert refused.headers["location"] == f"/activity/{run_id}?refus=1#seance"
     assert "Ça n’a pas été enregistré." in (await client.get(f"/activity/{run_id}?refus=1")).text
+
+
+async def _feel(client, db, athlete, run_id: int, level: int) -> None:
+    row = next(r for r in await _rows(db, athlete) if r.activity_id == run_id)
+    r = await client.post(f"/coaching/sessions/{row.id}/ressenti",
+                          data={"value": str(level), "activite": str(run_id)}, headers=HTMX)
+    assert r.status_code == 303 and "refus" not in r.headers["location"]
+
+
+async def test_a_run_read_hard_and_felt_easy_counts_as_an_easy_outing(client, people, db_session, clock):
+    """Owner, 23 Dec 2026: « je veux limiter les saisies utilisateur »: the ressenti alone corrects the reading."""
+    athlete, _p = await _owner(client, db_session, people, clock)
+    before = await _before(db_session, athlete)
+    await client.get("/coaching")
+    hard = _state_of(await _rows(db_session, athlete), answers=False)
+    tue = next(r for r in await _rows(db_session, athlete) if r.day == TUE)
+    run_id = tue.activity_id
+
+    def rated(state, level):
+        return [x if x[0] != tue.id else x[:9] + (level,) + x[10:] for x in state]
+
+    for level in (3, 4, 5):  # « Bien » and harder: the reading holds
+        await _feel(client, db_session, athlete, run_id, level)
+        assert _state_of(await _rows(db_session, athlete), answers=False) == rated(hard, level)
+    for level in (2, 1):  # « Facile », « Très facile »: the footing again, Wednesday's fartlek back
+        await _feel(client, db_session, athlete, run_id, level)
+        await client.get("/coaching")
+        assert _state_of(await _rows(db_session, athlete), answers=False) == rated(before, level)
+    card = await _seance(client, db_session, athlete)
+    assert ">Footing</h2>" in card and "devient" not in card and 'id="seance-r-1" data-feel aria-pressed="true"' in card
+    await _feel(client, db_session, athlete, run_id, 4)  # a change of mind: the first reading, as it was
+    assert _state_of(await _rows(db_session, athlete), answers=False) == rated(hard, 4)
+
+
+async def test_felt_easy_on_a_day_with_no_session_stays_rated(client, people, db_session, clock):
+    athlete = people.athlete
+    _as(client, athlete)
+    await _plan(client, db_session, athlete, days=("1", "3", "6"), base="180")
+    clock.day = WED
+    db_session.add(_club(athlete, WED, 1, 50, INTERVALS))
+    await db_session.flush()
+    before = await _before(db_session, athlete)
+    await client.get("/coaching")
+    run_id = next(r for r in await _rows(db_session, athlete) if r.day == WED).activity_id
+    assert next(r for r in await _rows(db_session, athlete) if r.day == THU).kind == cp.RECUP
+    await _feel(client, db_session, athlete, run_id, 2)
+    await client.get("/coaching")
+    rows = await _rows(db_session, athlete)
+    wed = next(r for r in rows if r.activity_id == run_id)
+    assert (wed.kind, wed.status, wed.ressenti) == (cp.FOOTING, co.DONE, 2)
+    assert [x for x in _state_of(rows, answers=False) if x[0] != wed.id] == before, "Thursday's fartlek is back"
+    card = await _seance(client, db_session, athlete)
+    assert "Rien ce jour-là" in card and card.count("data-feel") == 5, "the ressenti can still change"
+    await _feel(client, db_session, athlete, run_id, 5)
+    rows = await _rows(db_session, athlete)
+    wed = next(r for r in rows if r.activity_id == run_id)
+    assert cp.is_declared(wed.structure) and wed.ressenti == 5
+    assert next(r for r in rows if r.day == THU).kind == cp.RECUP
+
+
+@pytest.mark.parametrize("day", [TUE, WED])  # a footing ticked « Pas faite », a quality session ticked so
+async def test_felt_easy_after_a_session_ticked_not_done(day, client, people, db_session, clock):
+    athlete = people.athlete
+    _as(client, athlete)
+    await _plan(client, db_session, athlete, days=("1", "2", "4", "5", "6"), base="300")
+    clock.day = day
+    planned = next(r for r in await _rows(db_session, athlete) if r.day == day)
+    kind = planned.kind
+    await client.post(f"/coaching/sessions/{planned.id}/status", data={"value": "missed"}, headers=HTMX)
+    db_session.add(_club(athlete, day, 1, laps=INTERVALS))
+    await db_session.flush()
+    await client.get("/coaching")
+    run_id = next(r for r in await _rows(db_session, athlete) if r.id == planned.id).activity_id
+    assert run_id is not None
+    hard = _state_of(await _rows(db_session, athlete), answers=False)
+    await _feel(client, db_session, athlete, run_id, 2)
+    await client.get("/coaching")
+    row = next(r for r in await _rows(db_session, athlete) if r.id == planned.id)
+    assert (row.status, row.activity_id, row.ressenti, row.done_minutes) == (co.DONE, run_id, 2, 95)
+    assert row.kind == (cp.FOOTING if kind == cp.FOOTING or (cr.answer_of(row)["report"] or {}).get("state") == cr.YES
+                        else kind)
+    assert (await _seance(client, db_session, athlete)).count("data-feel") == 5
+    await _feel(client, db_session, athlete, run_id, 4)
+    back = _state_of([r for r in await _rows(db_session, athlete)], answers=False)
+    assert back == [x if x[0] != planned.id else x[:9] + (4,) + x[10:] for x in hard]
+
+
+async def test_the_ressenti_of_an_older_run_leaves_its_week(client, people, db_session, clock):
+    athlete, _p = await _owner(client, db_session, people, clock)
+    await client.get("/coaching")
+    run_id = next(r for r in await _rows(db_session, athlete) if r.day == TUE).activity_id
+    clock.day = TUE + timedelta(days=co.DEBRIEF_DAYS + 1)
+    await _feel(client, db_session, athlete, run_id, 1)
+    tue = next(r for r in await _rows(db_session, athlete) if r.activity_id == run_id)
+    assert cp.is_declared(tue.structure) and tue.ressenti == 1

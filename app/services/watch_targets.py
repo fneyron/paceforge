@@ -4,7 +4,8 @@ day, kept in step with the plan (docs/official-connectors.md › « Contrat Garm
 
 The watch targets: Garmin's Training API first (app/connectors/garmin_training); another platform is one more entry
 in TARGETS, a module with the same names (PROVIDER, granted, workout, digest, Api and its errors), and, when it takes
-less than Garmin, `sends` (which sessions) and WINDOW_DAYS: MyWhoosh through Intervals.icu (app/connectors/mywhoosh),
+less than Garmin, `sends` (which sessions) and WINDOW_DAYS: Wahoo (app/connectors/wahoo_plans), 7 days, never a race;
+MyWhoosh through Intervals.icu (app/connectors/mywhoosh),
 the rides of the next 7 days.
 
 Who: an athlete whose official link is active, grants the platform's permission (Garmin: WORKOUT_IMPORT) and who
@@ -35,12 +36,12 @@ from sqlalchemy import delete, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
-from app.connectors import base, garmin_training, mywhoosh, ready
+from app.connectors import base, garmin_training, mywhoosh, ready, wahoo_plans
 from app.models.official_connection import OfficialConnection, WatchWorkout
 
 logger = logging.getLogger(__name__)
 
-TARGETS = {"garmin": garmin_training, "mywhoosh": mywhoosh}
+TARGETS = {"garmin": garmin_training, "wahoo": wahoo_plans, "mywhoosh": mywhoosh}
 WINDOW_DAYS = 14  # choix pratique: two weeks ahead, what a watch's calendar shows usefully; extended each day
 DELAY_S = 60  # choix pratique: the task a minute after a change (several changes, one run)
 RETRY_S = 10 * 60  # a run Garmin stopped (429, 5xx, timeout): tried again 10, 20, 30 min later…
@@ -52,6 +53,8 @@ LET_GO_S = 5  # disconnecting: the sessions sent are deleted within 5 s at most,
 def enabled(provider: str = "garmin") -> bool:
     if provider == "garmin":
         return bool(settings.GARMIN_TRAINING_ENABLED) and ready("garmin")
+    if provider == "wahoo":
+        return bool(settings.WAHOO_PLANS_ENABLED) and ready("wahoo")
     return provider in TARGETS and ready(provider)
 
 
@@ -195,6 +198,7 @@ async def wanted(db: AsyncSession, user, spec, now: datetime | None = None) -> t
     session of the plan, today)."""
     from app import features
     from app.services import coaching as co
+    from app.services import health_consent
 
     c = await co.clock(db, user, now)
     plan = await co.get_plan(db, user.id) if features.coaching_for(user) else None
@@ -206,6 +210,8 @@ async def wanted(db: AsyncSession, user, spec, now: datetime | None = None) -> t
     if chosen:
         goal = await co.goal_light(db, plan)
         reference, critical = await targets_of(db, user)
+        if spec is wahoo_plans and not health_consent.given(user):
+            reference = None  # the Wahoo link asks no consent to health data: no heart-rate target without it
         for row in chosen:
             payload = spec.workout(row, reference=reference, critical=critical, goal=goal,
                                    pace_on=bool(settings.GARMIN_TRAINING_PACE))
@@ -286,6 +292,8 @@ async def _apply(db, conn, spec, records: list[WatchWorkout], want: dict, rows: 
                 await db.commit()
             for sid, (row, payload, digest, source) in sorted(want.items(), key=lambda x: (x[1][0].day, x[0])):
                 found = have.get(sid)
+                api.payload = payload  # what a schedule may repeat of its session (Wahoo's)
+                rewritten = False
                 now = datetime.now(timezone.utc)
                 if found is None:
                     wid = await api.create(payload)
@@ -307,9 +315,10 @@ async def _apply(db, conn, spec, records: list[WatchWorkout], want: dict, rows: 
                                     pass
                             w.workout_id, w.schedule_id = await api.create(payload), None
                         w.payload_hash = digest
+                        rewritten = getattr(spec, "SCHEDULE_SAYS", False)
                 if w.schedule_id is None:
                     w.schedule_id, w.day = await api.schedule(w.workout_id, row.day), row.day
-                elif w.day != row.day:
+                elif w.day != row.day or rewritten:
                     try:
                         await api.reschedule(w.schedule_id, w.workout_id, row.day)
                     except spec.Gone:

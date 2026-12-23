@@ -331,3 +331,25 @@ async def test_a_month_draws_without_a_stream_and_without_a_query_per_session(cl
     assert len(laps) == 1, laps
     assert len(seen) < 60, len(seen)
     print(f"queries for a month of {sessions} sessions: {len(seen)}")
+
+
+async def test_a_session_never_says_changed_by_you(client, people, db_session, clock):
+    """Owner, 23 Dec 2026, on « Modifiée par toi » (a weekly session, moved from a Wednesday marked « Indispo »): « Ça
+    dit modifié par moi mais je n’ai rien créé ». One's own change is not told back; the day it came from is."""
+    athlete = people.athlete
+    _as(client, athlete)
+    plan = await _plan(client, db_session, athlete, days=("1", "2", "4", "5", "6"), base="300")
+    co.put_fixed(plan, (cp.Fixed(2, 95, cp.FIXED_NAME),))
+    await co.sync(db_session, plan, athlete)
+    wednesday, friday = MONDAY + timedelta(days=2), MONDAY + timedelta(days=4)
+    row = next(r for r in await _rows(db_session, athlete) if r.day == wednesday)
+    assert cp.is_fixed(row.structure)
+    co.set_off(plan, wednesday, True, MONDAY)
+    await co.sync(db_session, plan, athlete)
+    await db_session.refresh(row)
+    assert (row.day, row.origin) == (wednesday, "auto"), "the plan never moves a weekly session by itself"
+    r = await client.post(f"/coaching/sessions/{row.id}/move", data={"to": friday.isoformat()}, headers=HTMX)
+    await db_session.refresh(row)
+    assert (row.day, row.origin) == (friday, "athlete")
+    for page in (r.text, (await client.get(f"/coaching?d={friday}")).text):
+        assert "Déplacée de mercredi" in page and "Modifiée par" not in page

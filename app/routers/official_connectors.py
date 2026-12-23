@@ -158,7 +158,8 @@ async def callback(provider: str, request: Request, code: str | None = None, sta
         if watch_targets.follow(conn):
             watch_targets.queue(user.id)
         if pending.get("workouts"):  # back from « Envoyer mes séances sur ma montre »: said either way
-            said = WORKOUTS_ON if conn.workouts_on_at is not None else WORKOUTS_REFUSED
+            on, refused = WORKOUTS_SAID.get(provider, (spec.CONNECTED, spec.CONNECTED))
+            said = on if conn.workouts_on_at is not None else refused
     await db.commit()  # the worker reads the link from its own session
     if spec.BACKFILL:  # Garmin pushes what is new only (no history on this program)
         _queue_backfill(provider, conn.id)
@@ -168,6 +169,11 @@ async def callback(provider: str, request: Request, code: str | None = None, sta
 WORKOUTS_ON = "Tes prochaines séances arrivent sur ta montre Garmin."
 WORKOUTS_REFUSED = ("Garmin Connect n’autorise toujours pas l’envoi des séances : coche-le sur la page de Garmin "
                     "Connect.")
+WORKOUTS_SAID = {
+    "garmin": (WORKOUTS_ON, WORKOUTS_REFUSED),
+    "wahoo": ("Tes séances des 7 prochains jours arrivent sur ton Wahoo.",
+              "Wahoo n’autorise toujours pas l’envoi des séances : accepte-le sur la page de Wahoo."),
+}
 
 
 def _watch_offered(provider: str) -> bool:

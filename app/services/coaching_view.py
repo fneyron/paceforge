@@ -673,8 +673,10 @@ def _session(row, state: co.State, reference, runs_by_id: dict, coach: bool, nam
     form = _form(row, state, not sees, sante=follower_sante(state.plan.user_id) if health else "/sante")
     why = why_line(row)
     moved = moved_line(row, coach) if planned else None
-    edited = ({"coach": f"Modifiée par {follower or FOLLOWER}", "athlete": "Modifiée par toi"}.get(row.origin)
-              if not coach else {"coach": "Modifiée par toi", "athlete": f"Modifiée par {athlete}"}.get(row.origin))
+    # who changed it, only when it is somebody else: one's own change is known (owner, 23 Dec 2026, « Modifiée par
+    # toi » on a session he did not remember touching: « Ça dit modifié par moi mais je n’ai rien créé »)
+    edited = (f"Modifiée par {follower or FOLLOWER}" if row.origin == "coach" and not coach
+              else f"Modifiée par {athlete}" if row.origin == "athlete" and coach else None)
     # under the ticket, at most one line about what changed for this session: the form's, a run's answer's, the
     # agenda's, else who changed it
     if form:
