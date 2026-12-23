@@ -618,7 +618,7 @@ def check_fixed(fixed: tuple[cp.Fixed, ...], days: tuple[int, ...], long_day: in
         if taken.count(day) > 1:
             raise Invalid(f"Tu as déjà une séance chaque {JOURS_L[day]}.")
     if len(fixed) > cp.FIXED_MAX:
-        raise Invalid("Deux séances dures par semaine au plus, en plus de ta sortie longue : une troisième fatigue "
+        raise Invalid("Deux séances intenses par semaine au plus, en plus de ta sortie longue : une troisième fatigue "
                       "sans faire progresser davantage.")
     if len(set(days) | set(taken)) > 6:
         raise Invalid("Garde un jour de repos : 6 jours au plus, tes séances de chaque semaine comprises.")
@@ -1030,7 +1030,7 @@ def replaceable(row: CoachingSession, today: date) -> bool:
     """What a regeneration may rewrite: a generated session still to come that nobody edited, did or missed."""
     return (row.origin == "auto" and not row.pinned and row.status == PLANNED and row.day >= today
             and not row.form  # what a low morning lightened or moved stays (services/coaching.lighten)
-            and not marked(row)  # … and what a run read « une séance dure » changed (coaching_runs)
+            and not marked(row)  # … and what a run read « une séance intense » changed (coaching_runs)
             and not (row.structure or {}).get("ai"))  # … and what the AI adjustment changed (services/plan_ai)
 
 
@@ -1675,7 +1675,7 @@ def read_built(form) -> tuple[str, int, dict]:
     if str(form.get("sport") or "").strip() in cp.SPORTS:  # « Course à pied » / « Vélo » (docs: « Le vélo »)
         structure = cp.with_sport(structure, str(form.get("sport")).strip())
     if not MINUTES_RANGE[0] <= minutes <= MINUTES_RANGE[1]:
-        raise Invalid(f"Une séance dure de {MINUTES_RANGE[0]} min à {MINUTES_RANGE[1] // 60} h.")
+        raise Invalid(f"Une séance intense de {MINUTES_RANGE[0]} min à {MINUTES_RANGE[1] // 60} h.")
     return kind, minutes, structure
 
 

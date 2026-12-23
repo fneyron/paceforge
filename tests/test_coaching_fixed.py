@@ -56,7 +56,7 @@ def test_the_owners_club_wednesday_week_by_week():
     for w in weeks[:-1]:
         club = _fixed(w)
         assert [(s.day.weekday(), s.minutes, s.kind) for s in club] == [(2, 75, cp.QUALITY)], w.monday
-        assert club[0].structure["name"] == "Séance dure" and club[0].structure["text"].startswith(cp.FIXED_TEXT)
+        assert club[0].structure["name"] == "Séance intense" and club[0].structure["text"].startswith(cp.FIXED_TEXT)
         assert "bloc" not in json.dumps(club[0].structure), "no repetition written: its content is the athlete's"
         # no hard session of the plan's on Tuesday or Thursday, beside the club's
         assert not [s for s in w.sessions if s.kind in cp.HARD and s.day.weekday() in (1, 3)], w.monday
@@ -239,7 +239,7 @@ def test_what_is_typed_is_cleaned_and_what_cannot_be_is_said():
         co.check_fixed((club,), (0, 1, 3, 4, 5, 6), 6)
     with pytest.raises(co.Invalid, match="déjà une séance chaque mercredi"):
         co.check_fixed((club, cp.Fixed(2, 60)), (1, 3, 6), 6)
-    with pytest.raises(co.Invalid, match="Deux séances dures par semaine au plus"):
+    with pytest.raises(co.Invalid, match="Deux séances intenses par semaine au plus"):
         co.check_fixed((club, cp.Fixed(4, 60), cp.Fixed(0, 60)), (1, 6), 6)
     assert co.fixed_warnings((cp.Fixed(5, 75),), 6) == [
         "Ta séance du samedi est la veille de ta sortie longue : deux jours durs de suite."]
@@ -255,7 +255,7 @@ def test_the_fixed_session_of_before_is_carried_over():
                            weekdays=(1, 6), long_day=6)
     assert co.fixed_of(plan) == (cp.Fixed(2, 75, "Piste"),)
     co.add_fixed(plan, cp.Fixed(0, 60))
-    assert plan.fixed == {"weekly": [{"day": 0, "minutes": 60, "name": "Séance dure"},
+    assert plan.fixed == {"weekly": [{"day": 0, "minutes": 60, "name": "Séance intense"},
                                      {"day": 2, "minutes": 75, "name": "Piste"}],
                           "declined": [4], "off": ["2026-12-01"]}
 
@@ -286,7 +286,7 @@ async def test_added_changed_skipped_and_stopped_from_the_calendar(client, peopl
     r = await client.post("/coaching/sessions", data={"day": tue.isoformat(), **add}, headers=HTMX)
     assert r.status_code == 200 and "Chaque mardi, le plan s’écrit autour." in r.text
     await db_session.refresh(plan)
-    assert plan.fixed == {"weekly": [{"day": 1, "minutes": 75, "name": "Séance dure"}]}
+    assert plan.fixed == {"weekly": [{"day": 1, "minutes": 75, "name": "Séance intense"}]}
     rows = await _rows(db_session, athlete)
     club = _weekly(rows, same_today, 1)
     assert club[0].day <= tue and all((r.minutes, r.kind) == (75, cp.QUALITY) for r in club)
@@ -301,9 +301,9 @@ async def test_added_changed_skipped_and_stopped_from_the_calendar(client, peopl
     r = await client.post("/coaching/sessions", data={"day": (tue + timedelta(days=2)).isoformat(), **add,
                                                       "name": "Club"}, headers=HTMX)
     r = await client.post("/coaching/sessions", data={"day": (tue + timedelta(days=4)).isoformat(), **add}, headers=HTMX)
-    assert "Deux séances dures par semaine au plus" in r.text
+    assert "Deux séances intenses par semaine au plus" in r.text
     await db_session.refresh(plan)
-    assert co.fixed_of(plan) == (cp.Fixed(1, 75, "Séance dure"), cp.Fixed(3, 75, "Club"))
+    assert co.fixed_of(plan) == (cp.Fixed(1, 75, "Séance intense"), cp.Fixed(3, 75, "Club"))
     # changed from one of its days, for every week
     one = next(r for r in club if r.day == tue)
     card = (await client.get(f"/coaching?d={tue.isoformat()}")).text
@@ -441,11 +441,11 @@ def test_its_words_assume_no_club():
     """The owner, 26 Nov 2026: « On ne sait pas si c'est une sortie club ». The name given by default, its line,
     its board word say nothing of a club; a plan kept with a name of before (« Séance club », « Séance fixe »)
     reads as today's."""
-    assert (cp.FIXED_NAME, cp.FIXED_TEXT) == ("Séance dure", "Son contenu est le tien.")
+    assert (cp.FIXED_NAME, cp.FIXED_TEXT) == ("Séance intense", "Son contenu est le tien.")
     s = cp.fixed_structure(cp.Fixed(2, 75))
-    assert cp.title(cp.QUALITY, s) == "Séance dure" and cv.short_title(cp.QUALITY, s) == "Séance"
-    for before in ("Séance club", "Séance fixe"):
-        assert cp.title(cp.QUALITY, {**s, "name": before}) == "Séance dure"
+    assert cp.title(cp.QUALITY, s) == "Séance intense" and cv.short_title(cp.QUALITY, s) == "Séance"
+    for before in ("Séance club", "Séance fixe", "Séance dure"):
+        assert cp.title(cp.QUALITY, {**s, "name": before}) == "Séance intense"
         plan = SimpleNamespace(fixed={"day": 2, "minutes": 75, "name": before})
         assert co.fixed_of(plan) == (cp.Fixed(2, 75, cp.FIXED_NAME),)
     plan.fixed["name"] = "Piste du mercredi"

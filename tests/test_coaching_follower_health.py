@@ -324,7 +324,7 @@ def test_the_column_is_a_nullable_date_off_by_default():
 
 async def test_the_runs_readings_follow_the_switch_never_their_corrections(client, people, db_session, clock):
     """Tuesday's 1 h 35 club run instead of the footing (tests/test_coaching_runs._owner): « Le plan l’a comptée
-    comme une séance dure. » — read by the follower only with the switch on, never the corrections (her taps)."""
+    comme une séance intense. » — read by the follower only with the switch on, never the corrections (her taps)."""
     from app.services import health_consent
     from tests.test_coaching_runs import TUE, _owner
     from tests.test_coaching_start import MONDAY
@@ -342,7 +342,7 @@ async def test_the_runs_readings_follow_the_switch_never_their_corrections(clien
     assert "comptée comme" not in off and "/runs/" not in off
     await _on(client, db_session, athlete, coach)
     on = _main((await _as(client, coach).get(url)).text)
-    assert "Le plan l’a comptée comme une séance dure." in on
+    assert "Le plan l’a comptée comme une séance intense." in on
     assert "/runs/" not in on and "Corriger" not in on and "Pas tous les" not in on
 
 

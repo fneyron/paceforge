@@ -456,7 +456,7 @@ def _fixed_by_excluded(state: co.State, fixed, garmin: Garmin) -> bool:
 
 def blank(row: CoachingSession, garmin: Garmin) -> bool:
     """A session whose content may be the Garmin run's own (a run outside the plan made a session, or read « une
-    séance dure » and written over the planned one: its type and minutes are the run's): said without them."""
+    séance intense » and written over the planned one: its type and minutes are the run's): said without them."""
     return row.origin != "auto" and from_garmin(row, garmin)
 
 

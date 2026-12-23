@@ -460,24 +460,24 @@ def _form(row, state: co.State, coach: bool, sante: str = "/sante") -> dict | No
 # line a session it changed carries on its ticket, and the line of the week it concerns (the follower reads the two
 # last, never the card)
 RUN_NOT = "Ce n’est pas cette séance"
-RUN_AS = {runs_.HARD: "comptée comme une séance dure", runs_.EASY: "comptée comme une sortie tranquille"}
-RUN_FLIP = {runs_.HARD: "C’était une sortie tranquille", runs_.EASY: "C’était une séance dure"}
+RUN_AS = {runs_.HARD: "comptée comme une séance intense", runs_.EASY: "comptée comme une sortie tranquille"}
+RUN_FLIP = {runs_.HARD: "C’était une sortie tranquille", runs_.EASY: "C’était une séance intense"}
 # a hard session the same weekday most weeks (coaching_runs.habit): what the plan did, and its one way back
-RUN_HABIT = "Le plan garde une séance dure chaque {day}."
+RUN_HABIT = "Le plan garde une séance intense chaque {day}."
 RUN_HABIT_BACK = "Pas tous les {days}"
 # what the plan changed after a run read hard, one short sentence each (said only when it changed something)
 RUN_SAID = {"eased": "{Day} devient un footing", "recup": "{Day} devient une récup",
             "reps": "{Day} garde moins de répétitions", "moved": "La séance de {day} passe à {to}",
             "postponed": "La séance de {day} passe à {to}"}
-WHY_TICKET = {"eased": "Footing : la séance dure de {decl} compte pour la semaine.",
-              "recup": "Récup : lendemain de la séance dure de {decl}.",
-              "reps": "Moins de répétitions : la séance dure de {decl} compte pour la semaine.",
-              "moved": "Séance reportée de {frm}, lendemain de la séance dure de {decl}.",
+WHY_TICKET = {"eased": "Footing : la séance intense de {decl} compte pour la semaine.",
+              "recup": "Récup : lendemain de la séance intense de {decl}.",
+              "reps": "Moins de répétitions : la séance intense de {decl} compte pour la semaine.",
+              "moved": "Séance reportée de {frm}, lendemain de la séance intense de {decl}.",
               "swapped": "Séance déplacée de {frm}.", "postponed": "Séance reportée de {frm}."}
-WHY_WEEK = {"eased": "{Day} devient un footing : la séance dure de {decl} compte pour la semaine.",
-            "recup": "{Day} devient une récup : c’est le lendemain de la séance dure de {decl}.",
-            "reps": "{Day} garde moins de répétitions : la séance dure de {decl} compte pour la semaine.",
-            "moved": "{Frm} est le lendemain de la séance dure de {decl} : sa séance passe à {day}."}
+WHY_WEEK = {"eased": "{Day} devient un footing : la séance intense de {decl} compte pour la semaine.",
+            "recup": "{Day} devient une récup : c’est le lendemain de la séance intense de {decl}.",
+            "reps": "{Day} garde moins de répétitions : la séance intense de {decl} compte pour la semaine.",
+            "moved": "{Frm} est le lendemain de la séance intense de {decl} : sa séance passe à {day}."}
 OF_KIND = {cp.FOOTING: "du footing", cp.RECUP: "de la récup", cp.LONG: "de la sortie longue",
            cp.QUALITY: "de la séance", cp.HILLS: "de la séance de côtes", cp.RACE: "de la course"}
 OF_KEY = {"fartlek": "du fartlek", "seuil": "de la séance au seuil", "intervalles": "des intervalles",
@@ -505,7 +505,7 @@ def _wd(value) -> str:
 
 
 def why_line(row) -> str | None:
-    """The line a session changed by a run's answer carries on its ticket (« Footing : la séance dure de mercredi
+    """The line a session changed by a run's answer carries on its ticket (« Footing : la séance intense de mercredi
     compte pour la semaine. »); said the same to the athlete and to the person who follows the plan."""
     why = (row.structure or {}).get("why")
     if not isinstance(why, dict) or why.get("what") not in WHY_TICKET:
@@ -518,7 +518,7 @@ def why_line(row) -> str | None:
 
 
 def _of_session(was: dict) -> str:
-    """« du footing de 40 min », « de ta séance dure de 1h15 »: the session planned, after « au lieu »."""
+    """« du footing de 40 min », « de ta séance intense de 1h15 »: the session planned, after « au lieu »."""
     structure, minutes = was.get("structure"), int(was.get("minutes") or 0)
     if cp.is_fixed(structure):
         name = cp.title(cp.QUALITY, structure)
@@ -550,9 +550,9 @@ def _sentence(text: str) -> str:
 
 def run_card(state: co.State, card: "runs_.Card") -> dict:
     """The notice at the top for a run the plan read by itself: one sentence — what happened and how it was read
-    (« Hier, 1h35 au lieu du fartlek de 45 min : comptée comme une séance dure. ») —, a second short one only when
+    (« Hier, 1h35 au lieu du fartlek de 45 min : comptée comme une séance intense. ») —, a second short one only when
     the plan changed something (« Jeudi devient une récup. », or, when it just kept that weekday's hard session as
-    a fixed session (coaching_runs.habit), « Le plan garde une séance dure chaque mercredi. »); the ressenti; behind
+    a fixed session (coaching_runs.habit), « Le plan garde une séance intense chaque mercredi. »); the ressenti; behind
     « Corriger », the ways back: the reading flipped, « Pas tous les mercredis », « Ce n’est pas cette séance » (a
     run linked to the day's session) or « C’est ma séance de … » (a run on a day with no session); « × »."""
     run, today, a = card.run, state.clock.today, card.answer or {}

@@ -511,11 +511,11 @@
                 <div class="pf-f is-once"><label for="coach-add-sport">Sport</label><select id="coach-add-sport" name="sport" class="pf-coach-select" data-sport-select>{% for k, word in p.sports %}<option value="{{ k }}"{% if k == p.sport %} selected{% endif %}>{{ word }}</option>{% endfor %}</select></div>
                 <div class="pf-f is-once"><label for="coach-add-kind">Type</label><select id="coach-add-kind" name="kind" class="pf-coach-select">{% for k, word in p.kinds %}<option value="{{ k }}" data-run="{{ p.kinds_run[k] }}" data-bike="{{ p.kinds_bike[k] }}">{{ word }}</option>{% endfor %}</select></div>
                 {% call field("coach-add-dur", "Durée", true) %}<select id="coach-add-dur" name="minutes" class="pf-coach-select">{{ durations(20, 45) }}</select>{% endcall %}
-                <div class="pf-f is-wide is-weekly"><label for="coach-add-name">Nom (facultatif)</label><input id="coach-add-name" name="name" class="pf-coach-select" maxlength="40" placeholder="Séance dure" autocomplete="off"></div>
+                <div class="pf-f is-wide is-weekly"><label for="coach-add-name">Nom (facultatif)</label><input id="coach-add-name" name="name" class="pf-coach-select" maxlength="40" placeholder="Séance intense" autocomplete="off"></div>
                 </div>
                 {#- ticked, it is a hard session of the athlete's own (a club's), its content theirs: no sport nor type to
                     give, a name instead (interface.css, no script) -#}
-                <label class="pf-weekly" for="coach-add-weekly"><span>Chaque {{ dt.weekday }}<small>Une séance dure, comme un club. Le plan s’écrit autour.</small></span><input type="checkbox" role="switch" id="coach-add-weekly" name="weekly" value="1"><span class="pf-switch" aria-hidden="true"></span></label>
+                <label class="pf-weekly" for="coach-add-weekly"><span>Chaque {{ dt.weekday }}<small>Une séance intense, comme un club. Le plan s’écrit autour.</small></span><input type="checkbox" role="switch" id="coach-add-weekly" name="weekly" value="1"><span class="pf-switch" aria-hidden="true"></span></label>
                 <button type="submit" id="coach-add-ok" class="pf-btn pf-btn-primary pf-btn-sm">Ajouter</button>
             </form>
             <div class="pf-edit-blocs" id="coach-add-buildfold">

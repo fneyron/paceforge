@@ -344,7 +344,7 @@ async def test_no_garmin_sourced_value_ever_reaches_the_dossier(client, db_sessi
     by_day = {day["date"]: day for day in d["last_28_days"]}
     assert {p["status"] for p in by_day[yesterday.isoformat()]["planned"]} == {plan_ai.NOT_TOLD}
     assert by_day[yesterday.isoformat()]["done"] == []
-    # the run read « une séance dure » wrote its own type and minutes over that session: said without them
+    # the run read « une séance intense » wrote its own type and minutes over that session: said without them
     assert {(p["kind"], p["minutes"]) for p in by_day[yesterday.isoformat()]["planned"]} <= {(None, None),
                                                                                              ("footing", 70)}
     assert plan_ai.NOT_TOLD not in {p["status"] for p in by_day[before.isoformat()]["planned"]}

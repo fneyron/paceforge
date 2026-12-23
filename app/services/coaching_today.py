@@ -15,6 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.coaching import CoachingPlan, CoachingSession
 from app.services import coaching_plan as cp
+from app.services import coaching_view as cv
 from app.services.viz import hm
 
 AHEAD_DAYS = 7  # a rest day names the next session within a week
@@ -40,7 +41,31 @@ class Today:
 
 
 def _name(row: CoachingSession) -> str:
-    return f"{cp.title(row.kind, row.structure)} {hm(row.minutes)}"
+    return f"{cv.session_name(row)} {hm(row.minutes)}"
+
+
+FIXED_SAID = "fractionné, côtes ou club, à toi de choisir."  # no name typed: the plan does not know its content
+FIXED_NAMED_SAID = "une séance intense, son contenu est le tien."
+
+
+def announce(row: CoachingSession) -> str:
+    """The session said so that the lock screen is enough to know what to do (owner, 2026-12-23, on « Séance dure
+    1h35 », which also reads « the session lasts 1h35 »: « Ça veut rien dire séance dure »): its name, its duration,
+    then its content (« Séance au seuil de 55 min : 3 × 8 min soutenu, récup 2 min. ») or, for a steady one, how it
+    feels. Nothing about health, as `_name`."""
+    said, text = f"{cv.session_name(row)} de {hm(row.minutes)}", cp.describe(row.kind, row.structure).strip()
+    if cp.is_fixed(row.structure):
+        structure = row.structure or {}
+        unnamed = cp.title(row.kind, structure) == cp.FIXED_NAME
+        note = structure.get("note")
+        return f"{said} : {FIXED_SAID if unnamed else FIXED_NAMED_SAID}" + (f" {note}" if note else "")
+    if cp.is_event(row.structure):
+        return f"{said}. {text}".strip()
+    if row.kind == cp.RACE:
+        return f"Course : {text}" if text else said
+    if text:
+        return f"{said} : {text.rstrip('.')}."
+    return f"{said}. {cp.FEEL.get(cp.main_level(row.kind, row.structure), cp.FEEL[2])}"
 
 
 def _when(day: date, today: date) -> str:
