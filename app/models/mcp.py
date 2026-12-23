@@ -42,5 +42,11 @@ class McpGrant(Base):
         return "all" in (self.scopes or "").split()
 
     @property
+    def polar_health(self) -> bool:
+        """Polar's nights too: its agreement (§3.1.1) wants the athlete's explicit permission, and a link made before
+        they were read never named them."""
+        return "polar" in (self.scopes or "").split()
+
+    @property
     def health(self) -> bool:
         return "health" in (self.scopes or "").split()

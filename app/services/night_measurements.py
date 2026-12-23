@@ -46,7 +46,7 @@ def series_source(source: str | None, details: dict | None, metric: str) -> str 
             return "Garmin (sommeil)"
         if details.get("scope") == WINDOW:
             return "Garmin (nuit sans phases)"
-    if source in ("Oura", "Withings"):  # their readings selected as Garmin's (connectors/oura.py, withings.py)
+    if source in ("Oura", "Withings", "Polar"):  # their readings selected as Garmin's (connectors/oura.py, withings.py, polar_accesslink.py)
         if details.get("scope") == ASLEEP:
             return f"{source} (sommeil)"
         if details.get("scope") == WINDOW:
@@ -64,7 +64,7 @@ def measurement_note(source: str | None, details: dict | None, metric: str) -> s
         if details.get("scope") == WINDOW:
             return "éveils possibles : phases indisponibles"
         return "éveils possibles : ancien calcul"
-    if source in ("Oura", "Withings"):
+    if source in ("Oura", "Withings", "Polar"):
         if details.get("scope") == ASLEEP:
             return "éveils détectés et périodes sans phase exclus"
         if details.get("scope") == WINDOW:

@@ -197,8 +197,8 @@ async def _health_sources(db: AsyncSession, user_id: int, flags: dict) -> list[s
     if (flags.get("coros") or {}).get("connected"):
         found.add("COROS")
     linked = {o.get("provider") for o in flags.get("official") or [] if o.get("connected")}
-    found.update(name for provider, name in (("garmin", "Garmin"), ("oura", "Oura"), ("whoop", "WHOOP"),
-                                             ("withings", "Withings"))
+    found.update(name for provider, name in (("garmin", "Garmin"), ("polar", "Polar"), ("oura", "Oura"),
+                                             ("whoop", "WHOOP"), ("withings", "Withings"))
                  if provider in linked)
     if flags.get("phones_linked"):
         found.add("Apple Santé")
@@ -500,7 +500,7 @@ async def _revoke_links(db: AsyncSession, user: User, strava: bool = True) -> No
     revocation), the official links let go at their provider (app.connectors). A provider that fails or does not answer in time never stops
     the deletion: the session is then rolled back to a clean state (nothing is
     deleted yet), the explicit deletions follow. `strava=False`: the health
-    sources only (the consent to health data withdrawn: the official Wahoo and Polar links, activities only, stay
+    sources only (the consent to health data withdrawn: the official Wahoo link, activities only, stays
     as Strava does)."""
     user_id = user.id
     steps = []
@@ -546,7 +546,7 @@ async def withdraw_health_consent(
     """« Retirer mon consentement » (GDPR art. 7.3), and « Refuser et effacer » for an account that holds health data
     without having consented (Santé's card, Réglages): COROS and Garmin disconnected as account deletion does it,
     the phones unpaired, the health data erased and the consent cleared. Activities, plans, Strava and the official
-    Wahoo and Polar links (activities only) stay. Both
+    Wahoo link (activities only) stay. Both
     pages confirm first (partials/_erase_confirm.html)."""
     from app.models.coros import CorosConnection
     from app.models.garmin import GarminConnection

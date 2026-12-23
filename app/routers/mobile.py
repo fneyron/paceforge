@@ -173,13 +173,13 @@ async def session(request: Request, nonce: str, user: User = Depends(get_current
 
 # the names the app is sent (its results, the sign-in sheet's pages): Garmin's app in full, « Garmin Connect »
 # (app.connectors.NAMES); plain text, an older app prints it as it comes
-PROVIDERS = {"coros": "COROS", "garmin": "Garmin Connect", "strava": "Strava", "oura": "Oura", "whoop": "WHOOP",
-             "withings": "Withings"}
-HEALTH_PROVIDERS = ("coros", "garmin", "oura", "whoop", "withings")  # their connection asks for the consent to health data
+PROVIDERS = {"coros": "COROS", "garmin": "Garmin Connect", "strava": "Strava", "polar": "Polar", "oura": "Oura",
+             "whoop": "WHOOP", "withings": "Withings"}
+HEALTH_PROVIDERS = ("coros", "garmin", "polar", "oura", "whoop", "withings")  # their connection asks for the consent to health data
 # Oura and WHOOP: their official link only, offered in the app while it is active for the account (16 Dec. 2026);
 # an older app ignores their keys
-OFFICIAL_ONLY = ("garmin", "oura", "whoop", "withings")  # Withings likewise (20 Dec. 2026)
-Provider = Literal["coros", "garmin", "strava", "oura", "whoop", "withings"]
+OFFICIAL_ONLY = ("garmin", "polar", "oura", "whoop", "withings")  # Withings (20 Dec. 2026), Polar (23 Dec.) likewise
+Provider = Literal["coros", "garmin", "strava", "polar", "oura", "whoop", "withings"]
 TICKET_TTL_S = 120  # the app opens its sign-in sheet at once: a ticket older than this was never used for it
 TICKET_SALT = "mobile-oauth"
 
@@ -403,7 +403,7 @@ async def _redeem(db: AsyncSession, ticket: str, provider: str) -> User | None:
 
 
 # Garmin, Oura and WHOOP only through their official flow, while it is active
-SheetProvider = Literal["coros", "strava", "garmin", "oura", "whoop", "withings"]
+SheetProvider = Literal["coros", "strava", "garmin", "polar", "oura", "whoop", "withings"]
 
 
 def _sheet_open(provider: str) -> None:

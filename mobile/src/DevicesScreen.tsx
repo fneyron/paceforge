@@ -20,6 +20,7 @@ const healthName = Platform.OS === 'ios' ? 'Apple Santé' : 'Health Connect';
 // what each one brings (docs/official-connectors.md › « Oura et WHOOP »: nights only, never their scores)
 const imported: Record<Provider, string> = { coros: 'Activités, sommeil, VFC et fréquence cardiaque.',
   garmin: 'Activités, sommeil, VFC, fréquence cardiaque, respiration, stress et pas.',
+  polar: 'Activités, sommeil et phases, VFC et fréquence cardiaque de nuit, respiration, fréquence cardiaque du jour.',
   oura: 'Sommeil et phases, siestes, VFC et fréquence cardiaque de nuit, respiration et poids du profil. Aucune activité.',
   whoop: 'Sommeil et phases, siestes, VFC, respiration et poids du profil. Aucune activité.',
   withings: 'Sommeil et phases, siestes, VFC et fréquence cardiaque de nuit, respiration, poids et masse grasse. Aucune activité.',

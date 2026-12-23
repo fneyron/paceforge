@@ -1,6 +1,6 @@
 """The official Wahoo Cloud API and Polar AccessLink v3 connectors (app.connectors, docs/official-connectors.md): off,
-nothing shows, runs or calls out; on, the OAuth flows (state, every error, no consent to health data asked: they
-bring activities only), Wahoo's tokens refreshed with rotation, Polar's user registered (409 included), the webhooks
+nothing shows, runs or calls out; on, the OAuth flows (state, every error; no consent to health data asked for
+Wahoo, activities only; Polar's nights are in tests/test_official_connectors_polar_health.py), Wahoo's tokens refreshed with rotation, Polar's user registered (409 included), the webhooks
 checked (Wahoo's token, Polar's HMAC signature) and queued, the workouts and exercises mapped to one Activity each
 (source « wahoo » / « polar », the FIT file's values first), disconnecting at the provider, the pages, the privacy
 page, the schedule, the migration.
@@ -666,21 +666,21 @@ async def test_the_privacy_page_names_them_only_while_active(client, wahoo_on, m
     assert "Polar</strong> (Polar Electro Oy, Finlande)" in page and "identifiant anonyme" in page
 
 
-async def test_withdrawing_the_health_consent_keeps_them_as_strava(as_user, db_session, test_user, wahoo_on, polar_on,
+async def test_withdrawing_the_health_consent_keeps_wahoo_and_lets_polar_go(as_user, db_session, test_user, wahoo_on, polar_on,
                                                                    fake):
     await _link(db_session, test_user)
     await _link(db_session, test_user, "polar")
     r = await as_user.post("/settings/health-consent/withdraw")
     assert r.status_code == 303
     providers = sorted((await db_session.execute(select(OfficialConnection.provider))).scalars())
-    assert providers == ["polar", "wahoo"] and not fake.deleted
+    assert providers == ["wahoo"] and fake.deleted == ["polar Bearer polar-at"]  # Polar brings nights too
 
 
 async def test_the_polar_webhook_is_created_once_by_the_owner(polar_on, fake, capsys):
     data = await polar_accesslink.create_webhook()
     assert data["signature_secret_key"] == "the-secret-key"
     call = next(c for c in fake.calls if str(c.url) == f"{POLAR_API}/webhooks")
-    assert json.loads(call.content) == {"events": ["EXERCISE"],
+    assert json.loads(call.content) == {"events": ["EXERCISE", "SLEEP", "NIGHTLY_RECHARGE", "CONTINUOUS_HEART_RATE"],
                                         "url": f"{settings.BASE_URL.rstrip('/')}/webhook/polar"}
     assert call.headers["authorization"] == "Basic " + base64.b64encode(b"polar-client:polar-secret").decode()
 

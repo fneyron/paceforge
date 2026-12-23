@@ -11,7 +11,8 @@ sees and can start them (a first try on the owner's own account); links already 
 - base: OAuth (state, PKCE where the provider wants it), encrypted tokens and their refresh (rotation safe),
   disconnecting (the provider's deregistration too), the link's status, activities into Activity (one row per outing).
 - coros_partner, garmin_connect, wahoo_cloud, polar_accesslink, oura, whoop, withings: what each provider says and how
-  it maps into PaceForge. Wahoo and Polar bring activities only (no health data: no consent to health data asked for them);
+  it maps into PaceForge. Wahoo brings activities only (no health data: no consent to health data asked for it);
+  Polar brings activities, nights and the day's heart rate (the consent first; its data stays when the link goes);
   Oura and WHOOP bring nights only (health data: the consent first, their data erased when the link goes); Withings
   brings nights and weigh-ins (health data: the consent first; its data stays when the link goes, as Garmin's).
 - mywhoosh: brings nothing, sends the plan's coming rides (a target of services/watch_targets).
@@ -28,9 +29,9 @@ PROVIDERS = ("coros", "garmin", "wahoo", "polar", "oura", "whoop", "withings", "
 NAMES = {"coros": "COROS", "garmin": "Garmin Connect", "wahoo": "Wahoo", "polar": "Polar", "oura": "Oura",
          "whoop": "WHOOP", "withings": "Withings", "mywhoosh": "MyWhoosh"}
 # the ones that bring health data (nights, HRV, daily data): the consent to health data before connecting, and
-# withdrawing it lets them go; Wahoo and Polar bring activities only, as Strava; Oura and WHOOP bring nights only;
+# withdrawing it lets them go; Wahoo brings activities only, as Strava; Oura and WHOOP bring nights only;
 # Withings nights and weigh-ins
-HEALTH_PROVIDERS = ("coros", "garmin", "oura", "whoop", "withings")
+HEALTH_PROVIDERS = ("coros", "garmin", "polar", "oura", "whoop", "withings")
 # the ones whose data goes with the link (their terms: services/wearable_data; COROS has its own, services/coros_data)
 ERASED_WITH_LINK = ("oura", "whoop")
 

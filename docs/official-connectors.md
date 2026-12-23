@@ -7,8 +7,8 @@ to you soon » ; aucune réponse au 4 déc., relance envoyée ce jour par le for
 Cloud API (contrat signé au nom de Hello Stay, réponse sous deux semaines). Wahoo Cloud API, app de production
 « PaceForge » en lecture seule (`user_read`, `workouts_read`, `offline_data`, webhook `/webhook/wahoo`), **approuvée
 le 20 nov.** ; Polar AccessLink (libre-service), client « PaceForge » créé le 20 nov. (exercices, activité du jour,
-informations physiques ; redirect `/connect/polar/callback`) : **code prêt, désactivé, le 21 nov.** (activités
-seulement, voir « Wahoo et Polar » plus bas). Comptes au nom de contact@paceforge.fr ; secrets hors
+informations physiques ; redirect `/connect/polar/callback`) : **actif en production** (constaté le 23 déc. ;
+séances, et depuis ce jour nuits et FC du jour : voir « Polar : nuits et FC du jour »). Comptes au nom de contact@paceforge.fr ; secrets hors
 dépôt, sur le Mac du propriétaire. Strava : compte « PaceForge App » créé, mais l’API Strava exige un abonnement payant
 pour créer l’app. Tant que les identifiants ne sont pas arrivés et
 posés dans Coolify, rien ne change pour personne : aucune route (404), aucune page, aucune tâche planifiée, aucun
@@ -568,6 +568,44 @@ logo ni de « partenaire » sans accord (§4 iii : ne pas retirer les mentions d
 3. Connecter son compte depuis Réglages › Connexions › Withings et vérifier une vraie nuit (les points SUPPOSÉ du
    module : RMSSD en ms sur une fenêtre courte, fenêtre de la nuit, date des pesées en UTC).
 
+## Polar : nuits et FC du jour (23 déc. 2026)
+
+Demande du propriétaire (« Étends polar alors déjà »), en vue d’un bracelet porté jour et nuit. Même connexion, même
+droit (`accesslink.read_all`) : AccessLink **v3** suffit. La v4 ajoute les intervalles battement par battement, mais
+avec un autre serveur OAuth, sans webhook et sans fichier FIT : non retenue.
+
+### Ce qui est lu, et comment c’est écrit
+
+| Chez Polar | Chez nous |
+| --- | --- |
+| `GET /v3/users/sleep` (28 jours) ou `/{date}` : horaires, phases, hypnogramme, FC par 5 min | `sleep`, phases (`health_samples`), `hr_night` calculée sur les minutes dormies |
+| `GET /v3/users/nightly-recharge` ou `/{date}` : `hrv_samples` (RMSSD par 5 min), `breathing_rate_avg` | `hrv` par la même méthode que Garmin, Oura et Withings (jamais la moyenne de Polar) ; `resp_night` |
+| `GET /v3/users/continuous-heart-rate/{date}` | `hr_day` (moyenne pondérée par le temps, min, max) ; les points ne sont pas gardés |
+
+- **Consentement aux données de santé** demandé avant la connexion. Sans lui, rien de tout cela n’est demandé à Polar et
+  les séances arrivent quand même. Le retirer déconnecte Polar, comme Garmin.
+- Première lecture : 28 jours. Ensuite, le tour des 12 h relit les nuits et 3 jours de FC ; un push relit son seul jour.
+- Une mesure par jour, par la règle de `health_sources`. Polar passe après COROS, Garmin, Oura, WHOOP et Withings : VFC
+  de nuit moins juste (CCC 0,82 contre 0,97 à 0,99 pour Oura et 0,94 pour WHOOP ; Dial et al. 2025, PMC12367097, montre
+  Grit X Pro, 13 adultes) et mesurée sur 4 h seulement. L’athlète peut préférer Polar dans Réglages.
+- Un 403 sur ces lectures est dit dans Réglages (autorisation à accepter sur account.polar.com) sans couper la connexion.
+
+### Conditions qui nous lient (Polar API Agreement du 22 août 2025, lues le 23 déc. 2026)
+
+- 3.1.1 : rien vers l’extérieur sans l’accord explicite de l’athlète. Vers Claude (MCP) : seulement par un lien dont la
+  page a nommé Polar dans la case santé (`polar` dans `mcp_grants.scopes`) ; les liens d’avant n’envoient pas ces nuits.
+- 3.1.5 : citer Polar comme source (pied de la page Santé). 7.4 : ni logo ni annonce sans leur accord.
+- 2.2 : pas de service « similar to or competing with » l’écosystème Polar. Clause large, qui valait déjà pour les séances.
+- 3.3 et 8.4 : accès retiré à la déconnexion ; données effacées si l’accord avec Polar prend fin.
+
+### Vérifié, supposé
+
+- Vérifié : la spécification publiée (`www.polar.com/accesslink-api/swagger.yaml`), et le tout sur des réponses inventées
+  à son format (`tests/test_official_connectors_polar_health.py`).
+- **Supposé, à relire sur une vraie nuit** : heures des points à l’horloge de l’appareil, point = début de ses 5 minutes,
+  délai d’arrivée après la synchronisation, et si le client créé le 20 nov. doit cocher le sommeil dans admin.polaraccesslink.com.
+- Non lu : intervalles battement par battement, activité du jour, informations physiques, température.
+
 ## Les séances du plan sur Wahoo (23 déc. 2026)
 
 Demandé par le propriétaire (« ça peut être garmin wahoo amazfit etc », puis « connecte tout le monde »). Code :
@@ -708,7 +746,7 @@ Toutes sont dans `docker-compose.prod.yml` et `.env.example`.
 | Wahoo | Redirection OAuth | `https://paceforge.fr/connect/wahoo/callback` |
 | Wahoo | Webhook (`workout_summary`), avec son jeton | `https://paceforge.fr/webhook/wahoo` |
 | Polar | Redirection OAuth | `https://paceforge.fr/connect/polar/callback` |
-| Polar | Webhook du client (`EXERCISE`), créé par la commande ci-dessous | `https://paceforge.fr/webhook/polar` |
+| Polar | Webhook du client (`EXERCISE`, `SLEEP`, `NIGHTLY_RECHARGE`, `CONTINUOUS_HEART_RATE`), créé par la commande ci-dessous | `https://paceforge.fr/webhook/polar` |
 | Oura (à déclarer) | Redirection OAuth | `https://paceforge.fr/connect/oura/callback` |
 | Oura (à déclarer) | Webhook (abonnements `sleep` × create/update/delete, créés par `python -m app.connectors.oura create-webhooks`) | `https://paceforge.fr/webhook/oura` |
 | WHOOP (à déclarer) | Redirection OAuth | `https://paceforge.fr/connect/whoop/callback` |
@@ -781,7 +819,7 @@ AccessLink v3 (www.polar.com/accesslink-api), telles que résumées dans la dema
 | Polar : `flow.polar.com/oauth2/authorization` (`scope=accesslink.read_all`), jetons à `polarremote.com/v2/oauth2/token` en Basic, réponse `access_token`, `expires_in` (années), `x_user_id`, **pas de refresh** | Doc publique, non relue ici | Doc Polar |
 | Polar : `POST /v3/users {"member-id"}` (409 = déjà inscrit, accepté), `DELETE /v3/users/{x_user_id}`, `GET /v3/exercises` (30 derniers jours), `GET /v3/exercises/{id}`, `GET /v3/exercises/{id}/fit` | Doc publique, non relue ici | Doc Polar |
 | Polar : `member-id` = `pf-` + 32 caractères hex de HMAC-SHA256(`SECRET_KEY`, id du compte) : opaque, jamais l’e-mail ; change si `SECRET_KEY` change (409 alors impossible à relier : sans effet, Polar renvoie l’identifiant par `x_user_id`) | Choix PaceForge | — |
-| Polar : webhook `POST /v3/webhooks {events: ["EXERCISE"], url}` (Basic), réponse `data.signature_secret_key` ; push `{event, user_id, entity_id, timestamp, url}`, en-tête `Polar-Webhook-Signature` = HMAC-SHA256 hex du corps brut | Doc publique, non relue ici (enveloppe `data` supposée ; un objet nu est lu aussi) | Doc Polar |
+| Polar : webhook `POST /v3/webhooks {events: ["EXERCISE", "SLEEP", "NIGHTLY_RECHARGE", "CONTINUOUS_HEART_RATE"], url}` (Basic), réponse `data.signature_secret_key` ; push `{event, user_id, entity_id, timestamp, url}`, en-tête `Polar-Webhook-Signature` = HMAC-SHA256 hex du corps brut | Doc publique, non relue ici (enveloppe `data` supposée ; un objet nu est lu aussi) | Doc Polar |
 | Polar : un PING est acquitté sans vérifier sa signature (envoyé à la création, avant que PaceForge ait la clé ; il ne porte rien) ; l’`url` du push est ignorée, PaceForge reconstruit l’adresse depuis `entity_id` (lettres, chiffres, `_`, `-`, 64 au plus) | Choix PaceForge | — |
 | Polar : champs d’un exercice (`id` chaîne courte, `start_time` à l’heure locale + `start_time_utc_offset` en minutes, `duration` ISO 8601, `distance` m, `sport`, `detailed_sport_info`, `heart_rate {average, maximum}`, `calories`, `ascent`) ; table des sports (`SPORTS` : RUNNING, ROAD_RUNNING, TRAIL_RUNNING, TREADMILL_RUNNING, TRACK_AND_FIELD_RUNNING, INDOOR_RUNNING… ; inconnu → « Workout ») | Supposé ; **le FIT l’emporte** | — |
 | `user_id` d’un push Polar = `x_user_id` de l’échange de jetons | Supposé | — |
@@ -815,8 +853,9 @@ abandonnée.
 
 Consentement : sans consentement aux données de santé, un push de santé Garmin est écarté dès la requête web (rien
 n’est mis en file) et `health.store_daily` / `store_samples` refusent de toute façon ; la lecture COROS ne demande
-même pas les données du jour. Les activités arrivent toujours. Wahoo et Polar n’apportent que des activités : la
-connexion ne demande pas le consentement aux données de santé (comme Strava), et le retirer ne les déconnecte pas.
+même pas les données du jour. Les activités arrivent toujours. Wahoo n’apporte que des activités : la
+connexion ne demande pas le consentement aux données de santé (comme Strava), et le retirer ne la déconnecte pas.
+Polar le demande depuis le 23 déc. (nuits et FC du jour), et le retirer la déconnecte.
 
 Idempotence : même résumé deux fois → une ligne (identifiant d’activité unique ; une valeur par jour, métrique et
 source).
@@ -977,9 +1016,8 @@ Affiché dans « Qui reçoit quoi » de `/privacy` **seulement** quand le connec
 - **Polar** (Polar Electro Oy, Finlande), si tu relies Polar par sa connexion officielle : tu autorises PaceForge sur
   la page de Polar, en lecture seule, sans lui donner ton mot de passe, et PaceForge t’inscrit auprès de Polar sous
   un identifiant anonyme (jamais ton e-mail). Polar signale ensuite à PaceForge chaque nouvelle séance, que PaceForge
-  lit avec son fichier (date, durée, distance, dénivelé, fréquence cardiaque, tours) ; seulement tes activités : ni
-  ton activité du jour, ni ton sommeil, ni tes informations physiques. « Déconnecter » ou la suppression de ton
-  compte retirent cet accès chez Polar.
+  lit avec son fichier. Depuis le 23 déc., aussi les nuits et la FC du jour, avec le consentement aux données de santé :
+  texte en place dans `partials/official_privacy.html` et une ligne du tableau de `privacy.html`.
 
 La ligne du tableau « Activités importées de Strava, COROS ou Garmin » nomme aussi Wahoo et Polar, chacun seulement
 quand il est actif. Rien d’autre à changer : cette ligne et la liste des données de
