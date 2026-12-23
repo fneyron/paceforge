@@ -868,7 +868,7 @@ def short_race(inp: cp.Inputs, weeks: list) -> str | None:
     if inp.intent is None or inp.goal.race_day is None or not inp.goal.race_minutes:
         return None
     longest = max((s.minutes for w in weeks if w.phase not in ("affutage", "apres") for s in w.sessions
-                   if s.kind == cp.LONG), default=0)
+                   if s.kind == cp.LONG or (s.kind == cp.FOOTING and s.day.weekday() == inp.long_day)), default=0)
     race = int(round(inp.goal.race_minutes))
     if longest >= race - cp.STEP:
         return None

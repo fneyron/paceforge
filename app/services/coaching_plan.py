@@ -104,6 +104,7 @@ LONG_RACE_SHARE = 0.55  # (H) never longer than 55 % of the expected race time�
 LONG_CAP_RANGE = (120, 210)  # (H) …that cap itself between 2 h and 3 h 30 (no study)
 FREE_LONG_CAP = 150  # (H) without a race: 2 h 30 (no study)
 PEAK_LONG_CAP = 360  # (H) a peak chosen by the athlete: the long run may reach LONG_SHARE of it, 6 h at most, still under LONG_RACE_SHARE of the race (no study)
+LONG_NAMED = (45, 75)  # the shortest runs world-class runners call long: 45 min on the track, 75 min for marathoners (Haugen 2022); under the first the day's run is a footing, between the two it is one unless it is longer than the week's other easy runs (`is_long`)
 RECUP_CAP = 70  # a recovery jog never longer: the easy runs of world-class runners last 40 to 70 min (Haugen 2022)
 SECOND_DAY = 0.7  # (H) an easy run lasts 70 % of the long run at most, and in a week the other days cannot hold, the weekend day after the long run becomes one. The principle: training grouped on two days in a row did as well as spread over five (Meyer 2006, 38 untrained adults); no study fixes the share
 SHORT_RACE_LONG = (1.5, 60)  # (H) a plan made with the profiles: the long run stops at 1.5 × the expected race time (the race distance and a little more at an easy pace: Fokkema 2020, half-marathon), never under 1 h; a race of 1 h 20 or more keeps LONG_CAP_RANGE
@@ -1407,7 +1408,8 @@ def week_sessions(monday: date, inp: Inputs, info: dict, phase: str, index: int,
         shares, long_minutes, recov = _within_days(inp, rest, long_minutes, free, recov, hard, cap if has_long else 0,
                                                    limit, day_cap, eased=least or bool(info.get("easy")))
     if has_long:
-        out.append(Planned(monday + timedelta(days=inp.long_day), LONG, long_minutes, steady(long_minutes, 2)))
+        out.append(Planned(monday + timedelta(days=inp.long_day), LONG if is_long(long_minutes, shares.values()) else FOOTING,
+                           long_minutes, steady(long_minutes, 2)))
     for wd, minutes in shares.items():
         kind = RECUP if wd in recov else FOOTING
         out.append(Planned(monday + timedelta(days=wd), kind, minutes, steady(minutes, 1 if kind == RECUP else 2)))
@@ -1416,6 +1418,12 @@ def week_sessions(monday: date, inp: Inputs, info: dict, phase: str, index: int,
         for s in out:
             s.structure = with_sport(s.structure, BIKE)
     return sorted((with_climb(s, goal, share) for s in out), key=lambda s: s.day)
+
+
+def is_long(minutes: int, others) -> bool:
+    """Whether the long day's run is one in name: a week of 1 h on two days came out as « Footing 30 min » and
+    « Sortie longue 30 min » (the owner, on the 23rd of December). Its minutes stay: only what it is called changes."""
+    return minutes >= LONG_NAMED[1] or (minutes >= LONG_NAMED[0] and minutes > max(others, default=0))
 
 
 def _within_days(inp: Inputs, rest: int, long_minutes: int, free: list[int], recov: set[int], hard: set[int],
