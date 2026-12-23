@@ -1,0 +1,41 @@
+{#- One drawing per muscle test (muscles.html): the body in ink, what works in the accent, the start position or the
+    movement dashed. Decorative: the text beside it says the same. -#}
+{% macro figure(key) %}
+<svg class="pf-muscle-fig" viewBox="0 0 120 90" width="120" height="90" aria-hidden="true" focusable="false">
+    <path class="is-ground" d="M4 82H116"/>
+    {% if key == 'calf' %}
+    <path class="is-ground" d="M94 8V82"/>
+    <circle cx="59" cy="13" r="6"/><path d="M58 23L57 45M58 26L76 32L93 27M57 45L62 59L50 66"/>
+    <path class="is-work" d="M57 45L55 70L65 80"/>
+    <path class="is-move" d="M34 74V50M29 56L34 50L39 56"/>
+    {% elif key == 'bridge' %}
+    <path class="is-prop" d="M88 52H112V82H88Z"/>
+    <path class="is-ghost" d="M24 77L54 78L74 60L92 49"/>
+    <circle cx="13" cy="74" r="6"/><path d="M23 75L55 56L57 16M34 68L42 58L36 60"/>
+    <path class="is-work" d="M55 56L75 48L93 48"/>
+    <path class="is-move" d="M66 76V62M61 67L66 62L71 67"/>
+    {% elif key == 'hop' %}
+    <circle cx="25" cy="25" r="6"/><path d="M23 35L19 53M23 38L34 46M19 53L10 62L4 58"/>
+    <path class="is-work" d="M19 53L25 66L19 78H27"/>
+    <circle cx="97" cy="25" r="6"/><path d="M95 35L89 53M95 38L108 42M89 53L82 65L73 62"/>
+    <path class="is-work" d="M89 53L99 65L93 78H101"/>
+    <path class="is-move" d="M38 34Q60 8 82 30M81 22L82 30L74 29"/>
+    <path class="is-move is-solid" d="M28 88H92M28 85V91M92 85V91"/>
+    {% elif key == 'side' %}
+    <circle cx="19" cy="40" r="6"/><path d="M30 48L31 79H45M30 48L48 45L58 59M62 61L106 79"/>
+    <path class="is-work" d="M30 48L62 61"/>
+    <path class="is-move" d="M66 78V67M61 72L66 67L71 72"/>
+    {% elif key == 'extensor' %}
+    <path class="is-prop" d="M52 53H112V59H52ZM60 59V82M104 59V82"/>
+    <circle cx="13" cy="47" r="6"/><path d="M56 48H108M26 48L34 57L40 50"/>
+    <path class="is-work" d="M23 48H56"/>
+    <path class="is-move is-solid" d="M98 34V43M94 39L98 43L102 39"/>
+    <path class="is-move" d="M6 62H46"/>
+    {% elif key == 'flexor' %}
+    <path class="is-prop" d="M34 82L6 34"/>
+    <circle cx="27" cy="27" r="6"/><path d="M51 77L77 60L89 80H97M34 42L46 48L42 56"/>
+    <path class="is-work" d="M51 77L31 37"/>
+    <path class="is-move is-solid" d="M93 62V73M89 69L93 73L97 69"/>
+    {% endif %}
+</svg>
+{% endmacro %}

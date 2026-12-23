@@ -2971,6 +2971,21 @@ html[data-pf-pointer] .pf-cal-weeklink:focus-visible { outline: none; }
 .pf-muscle-work { margin: 16px 0; padding: 14px; border: 1px solid rgb(var(--pf-line)); border-radius: 14px; }
 .pf-muscle-work ul { margin: 8px 0 0; padding-left: 18px; }
 .pf-muscle-work li { margin-block: 4px; font-size: 0.9375rem; }
+/* the form: each test drawn and said in a sentence, its steps one touch away */
+.pf-muscle-intro { font-size: 0.9375rem; line-height: 1.5; color: rgb(var(--pf-gray-700)); }
+.pf-muscle-intro p + p { margin-top: 6px; }
+.pf-muscle-test > legend small { display: block; margin-top: 2px; font-size: 0.875rem; font-weight: 500; color: rgb(var(--pf-gray-600)); }
+.pf-muscle-test > .pf-muscle-how, .pf-muscle-test > .pf-fold { grid-column: 1 / -1; min-width: 0; }
+.pf-muscle-how { display: grid; grid-template-columns: 120px minmax(0, 1fr); align-items: center; gap: 14px; font-size: 0.9375rem; line-height: 1.45; color: rgb(var(--pf-ink)); }
+.pf-muscle-test > .pf-fold { margin-block: -10px; }
+.pf-muscle-test ol { margin: 0 0 12px; padding-left: 20px; list-style: decimal; font-size: 0.9375rem; line-height: 1.5; color: rgb(var(--pf-gray-700)); }
+.pf-muscle-test li + li { margin-top: 6px; }
+.pf-muscle-fig { display: block; width: 100%; height: auto; padding: 6px; border-radius: 14px; background: rgb(var(--pf-soft)); fill: none; stroke: rgb(var(--pf-ink)); stroke-width: 3.5; stroke-linecap: round; stroke-linejoin: round; }
+.pf-muscle-fig circle { fill: rgb(var(--pf-ink)); stroke: none; }
+.pf-muscle-fig .is-work { stroke: rgb(var(--pf-accent)); stroke-width: 5; }
+.pf-muscle-fig :is(.is-ground, .is-prop) { stroke: rgb(var(--pf-gray-400)); stroke-width: 2; }
+.pf-muscle-fig .is-ghost { stroke: rgb(var(--pf-gray-400)); stroke-width: 2; stroke-dasharray: 1 5; }
+.pf-muscle-fig .is-move { stroke: rgb(var(--pf-accent)); stroke-width: 2; }
 @media (forced-colors: active) { .pf-muscle-bar { fill: CanvasText; } .pf-muscle-bar.is-weak { fill: Highlight; } .pf-muscle-prev, .pf-muscle-axis { stroke: CanvasText; } }
 /* ── Coaching › Événements (docs/evenements.md) ─────────────────────────── */
 .pf-ev { max-width: 760px; }
@@ -3025,9 +3040,10 @@ html[data-pf-pointer] .pf-cal-weeklink:focus-visible { outline: none; }
 @media (min-width: 700px) { .pf-ev-grid { grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); } }
 .pf-ev-grid > label { min-width: 0; }
 .pf-ev-form .pf-input { min-width: 0; max-width: 100%; box-sizing: border-box; }
+.pf-lactate-form .pf-input { min-width: 0; max-width: 100%; box-sizing: border-box; }
 /* iOS draws date and time fields at their own width, past their column: held to it */
-.pf-ev-form input[type="date"], .pf-ev-form input[type="time"] { -webkit-appearance: none; appearance: none; display: block; width: 100%; text-align: left; }
-.pf-ev-form input[type="date"]::-webkit-date-and-time-value, .pf-ev-form input[type="time"]::-webkit-date-and-time-value { text-align: left; }
+:is(.pf-ev-form, .pf-lactate-form) input[type="date"], .pf-ev-form input[type="time"] { -webkit-appearance: none; appearance: none; display: block; width: 100%; text-align: left; }
+:is(.pf-ev-form, .pf-lactate-form) input[type="date"]::-webkit-date-and-time-value, .pf-ev-form input[type="time"]::-webkit-date-and-time-value { text-align: left; }
 .pf-ev-formnote { margin: -4px 0 0; }
 .pf-ev-grid > [hidden] { display: none; }
 .pf-ev-kinds { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; border: 0; }
