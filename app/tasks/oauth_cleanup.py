@@ -5,6 +5,7 @@
   wizard holds them, encrypted, until it is purged.
 - API keys revoked more than 30 days ago go (api_tokens.KEPT_REVOKED: until
   then a call with one is told it was revoked).
+- An assistant's code never used, and a link it has not refreshed for 60 days, go (mcp_grants.purge).
 - Strava tokens still stored in clear (written before they were encrypted)
   are written again, encrypted: a refresh token Strava hands back unchanged is
   never rewritten by the refresh itself. Done once; nothing to do afterwards.
@@ -23,12 +24,14 @@ def purge_oauth_attempts() -> int:
 
 async def _run() -> int:
     from app.database import get_task_session
+    from app.services import mcp_grants
     from app.services.api_tokens import purge_revoked
     from app.services.oauth_attempts import purge_expired
 
     async with get_task_session() as db:
         purged = await purge_expired(db)
         await purge_revoked(db)
+        await mcp_grants.purge(db)
         await db.commit()
         await encrypt_clear_strava_tokens(db)
     return purged

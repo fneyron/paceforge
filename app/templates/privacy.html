@@ -80,6 +80,14 @@
                     <td data-label="Base légale">Contrat&nbsp;; pour les données de santé, ton consentement explicite</td>
                     <td data-label="Durée">Jusqu’à la révocation (la clé est effacée 30 jours après) ou la suppression du compte</td>
                 </tr>
+                {% if request.app.state.mcp_on() %}
+                <tr>
+                    <th scope="row">Assistants reliés (Claude)</th>
+                    <td data-label="Données">Seulement si tu en relies un&nbsp;: son nom, ses droits (plan, données de santé), l’empreinte de ses accès (jamais les accès eux-mêmes), les dates de liaison et de dernière utilisation</td>
+                    <td data-label="Base légale">Contrat&nbsp;; pour les données de santé, ton consentement explicite, donné à part en reliant l’assistant</td>
+                    <td data-label="Durée">Jusqu’à ce que tu le déconnectes, 60 jours sans utilisation ou la suppression du compte</td>
+                </tr>
+                {% endif %}
                 {% include "partials/coaching_privacy.html" %}
                 <tr>
                     <th scope="row">Sécurité</th>
@@ -110,6 +118,17 @@
         <p>Une clé d’API ne lit tes données de santé que si tu l’as créée avec «&nbsp;Inclure mes données de santé&nbsp;», et tant que ton consentement est donné&nbsp;: le retirer retire cet accès à toutes tes clés.</p>
         <p>PaceForge n’est pas un dispositif médical et ne pose aucun diagnostic. Ce qu’il tire de tes données est pour la forme et la performance uniquement&nbsp;: ce n’est pas un avis médical. Les montres COROS ne sont pas des dispositifs médicaux.</p>
     </section>
+
+    {% if request.app.state.mcp_on() %}
+    <section aria-labelledby="assistants">
+        {#- docs/mcp.md: what services/mcp_tools gives an assistant, and what it leaves out -#}
+        <h2 id="assistants">Relier Claude à ton compte</h2>
+        <p>Tu peux relier Claude, l’assistant d’Anthropic, à ton compte PaceForge. Rien ne lui est envoyé tant que tu ne l’as pas autorisé, puis seulement quand il le demande pour te répondre&nbsp;: ton plan (course visée, jours disponibles, séances, ton ressenti et tes notes) et les activités enregistrées par ta montre (sport, date, durée, distance, dénivelé, allure, fréquence cardiaque, kilomètres). Il peut aussi ajouter, modifier et déplacer des séances, et supprimer celles que tu as ajoutées.</p>
+        <p>Tes données de santé (sommeil, VFC, fréquence cardiaque de nuit et autres mesures de ta montre COROS) ne lui sont ouvertes que si tu coches la case à part au moment de le relier. Retirer ton consentement aux données de santé retire cet accès.</p>
+        <p>Jamais transmis&nbsp;: ton e-mail, ta date de naissance, tes tracés GPS, les activités venues de Garmin ou que seul Strava a, et toute mesure de santé qui ne vient pas de ta montre COROS.</p>
+        <p>Ce qu’il lit part chez Anthropic, qui peut le traiter hors de l’Union européenne, selon les conditions de ton propre compte Claude, où se règle aussi l’usage de tes conversations pour l’entraînement de ses modèles. Pour arrêter&nbsp;: Réglages › Connexions › Claude › Déconnecter. Ce que Claude a déjà lu reste dans tes conversations, à effacer chez lui.</p>
+    </section>
+    {% endif %}
 
     {% if plan_ai_active is defined and plan_ai_active() %}
     {#- the plan adjusted by an AI (services/plan_ai, docs/coaching.md › « L’ajustement par une IA »): said only while the

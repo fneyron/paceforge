@@ -251,6 +251,7 @@ def create_app() -> FastAPI:
     from app import features
 
     app.state.coaching_for = features.coaching_for
+    app.state.mcp_on = features.mcp_enabled  # Réglages and the privacy policy ask it per request
     app.state.api_visible = features.personal_api_visible  # the footer and Réglages ask it per request
     # the access log's lines without the tokens some links carry (?token=, ?code=…): in each worker, after uvicorn
     # has set its logging up (it does so before it imports the app)
@@ -306,6 +307,9 @@ def create_app() -> FastAPI:
     app.include_router(sante.router)      # Santé: recovery, load, trends from the watch
     app.include_router(webhook.router)
     app.include_router(api_v1.router)     # the personal API: read-only, a key per use (Réglages › Accès API)
+    from app.routers import mcp
+
+    app.include_router(mcp.router)        # Claude linked to an account (docs/mcp.md): /mcp and its OAuth
     app.include_router(api_v1.pages)      # its documentation, /developpeurs
     # the official COROS, Garmin, Wahoo and Polar connectors: every route 404 while it is off (app.connectors)
     app.include_router(official_connectors.router)
@@ -334,7 +338,7 @@ def create_app() -> FastAPI:
     async def robots():
         private = ("/api/", "/mobile/", "/partials/", "/webhook", "/setup", "/landing", "/accueil",
                    "/dashboard", "/sante", "/activities", "/activity/", "/settings", "/simulator", "/connections",
-                   "/coros", "/garmin")
+                   "/coros", "/garmin", "/mcp", "/oauth/")
         if features.coaching_enabled():  # Coaching (beta): its pages too, while it exists
             private += ("/coaching",)
         body = "User-agent: *\n" + "".join(f"Disallow: {p}\n" for p in private)

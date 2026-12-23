@@ -107,7 +107,9 @@ class SecurityHeadersMiddleware:
 
 
 UNSAFE_METHODS = frozenset({"POST", "PUT", "PATCH", "DELETE"})
-EXEMPT_PATHS = frozenset({"/webhook/strava", "/api/mobile/exchange"})
+# the MCP server and its OAuth endpoints (routers.mcp): an assistant's own server calls them, no cookie is read there,
+# and /mcp checks the Origin itself
+EXEMPT_PATHS = frozenset({"/webhook/strava", "/api/mobile/exchange", "/mcp", "/oauth/register", "/oauth/token"})
 # the official connectors' pushes (app.connectors): server to server, checked by their own credentials
 EXEMPT_PREFIXES = ("/webhook/coros", "/webhook/garmin", "/webhook/wahoo", "/webhook/polar", "/webhook/withings")
 OWN_SITE = frozenset({"same-origin", "none"})

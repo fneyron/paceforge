@@ -1,0 +1,40 @@
+"""An assistant (Claude) linked to an athlete's account through PaceForge's MCP server (docs/mcp.md): one row per
+connection, made when the athlete says yes on the consent page, deleted when they disconnect it.
+
+The row holds the state of its OAuth link, hashes only (SHA-256): the one-time code (`code_*`, five minutes), then the
+access token (an hour) and the refresh token, a new one at every refresh; the one just replaced stays known, so that its
+reuse is seen. ``scopes``: « plan » (the plan read and written, the activities read), « plan health » once the athlete
+also ticked the health data.
+"""
+from datetime import datetime
+
+from sqlalchemy import DateTime, ForeignKey, Integer, String, func
+from sqlalchemy.orm import Mapped, mapped_column
+
+from app.database import Base
+
+
+class McpGrant(Base):
+    __tablename__ = "mcp_grants"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    client_name: Mapped[str] = mapped_column(String(60))
+    client_hash: Mapped[str] = mapped_column(String(64))  # the client_id's, checked at every token request
+    scopes: Mapped[str] = mapped_column(String(40), default="plan", server_default="plan")
+    redirect_uri: Mapped[str] = mapped_column(String(300))
+    code_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    code_challenge: Mapped[str] = mapped_column(String(64))
+    code_expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    access_hash: Mapped[str | None] = mapped_column(String(64), unique=True, nullable=True)  # None: code not used yet
+    access_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    refresh_hash: Mapped[str | None] = mapped_column(String(64), unique=True, nullable=True)
+    previous_hash: Mapped[str | None] = mapped_column(String(64), index=True, nullable=True)
+    refreshed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    # written at most every few minutes (mcp_grants.SEEN_EVERY), never on each call
+    last_used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+    @property
+    def health(self) -> bool:
+        return "health" in (self.scopes or "").split()

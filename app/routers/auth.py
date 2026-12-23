@@ -19,7 +19,7 @@ from app.crypto import encrypt_secret
 from app.dependencies import get_current_user, get_db, get_optional_user, sign_in
 from app.models.mobile import MobileDevice
 from app.models.user import User
-from app.services import api_tokens, sessions
+from app.services import api_tokens, mcp_grants, sessions
 from app.services.app_return import app_return, is_app_return, with_result
 from app.services.auth import (
     ACCOUNT,
@@ -87,9 +87,11 @@ templates.env.globals["today"] = lambda: datetime.now(timezone.utc).date()  # th
 HOME = "/sante"  # Santé is the main dashboard
 # Where a sign-in may lead instead of Santé: a connection page asked for before the login, or the race plans (the
 # method page's « Créer mon plan », carried through sign-up and the email check in the session) or an event's
-# invitation (« evenement »: its link waits in a cookie, routers/events). Nothing else.
+# invitation (« evenement »: its link waits in a cookie, routers/events), or the page
+# that links an assistant (« assistant »: its request waits in a cookie, routers/mcp). Nothing else.
 AFTER_LOGIN = {"coros": "/connections/coros", "garmin": "/connections/garmin", "strava": "/connections/strava",
-               "simulator": "/simulator", "evenement": "/coaching/evenements/invitation"}
+               "simulator": "/simulator", "evenement": "/coaching/evenements/invitation",
+               "assistant": "/oauth/reprendre"}
 _AFTER_LOGIN_KEY = "after_login"
 
 
@@ -472,6 +474,7 @@ async def reset_password(
     # they sent stay (mobile_daily.device_id is set to NULL)
     await db.execute(delete(MobileDevice).where(MobileDevice.user_id == user.id))
     await api_tokens.revoke_all(db, user.id)  # and every API key: refused at once, new ones made in Réglages
+    await mcp_grants.disconnect(db, user.id)  # and every assistant linked: it asks again
     await db.commit()  # before the redirect: the request that follows it already checks the new session version
     # an account the per-account login cap holds can sign in again: whoever reset it holds its mailbox
     await forget_account_attempts("login", (user.email or "").strip().lower())

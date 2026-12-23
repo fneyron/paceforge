@@ -44,6 +44,7 @@
             {#- the former Garmin link, closed on 4 Dec. 2026: one line where its row was, for an athlete it served -#}
             {% if garmin_closed %}<div id="garmin" class="pf-srow scroll-mt-20">{{ ic('watch') }}<span class="pf-srow-label">Garmin <small>{{ garmin_closed }}</small></span></div>{% endif %}
             {% for oc in official or [] %}{% include "partials/official_connection.html" %}{% endfor %}
+            {% if request.app.state.mcp_on() %}{% include "partials/mcp_settings.html" %}{% endif %}
             {#- Apple Santé: the phones linked to the account (/mobile/devices lists and unpairs them) -#}
             {#- Apple Santé: unfolds in place like every other connection (owner, 21 Dec. 2026: « des fois ça déroule,
                 des fois ça ouvre une autre page »); /mobile/devices, where phones are revoked, is a link inside -#}

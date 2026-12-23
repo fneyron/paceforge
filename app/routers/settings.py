@@ -21,7 +21,7 @@ from app.models.user import User
 from app.services import api_tokens
 from app.services import coros as coros_service
 from app.services import garmin as garmin_service
-from app.services import health_consent
+from app.services import health_consent, mcp_grants
 from app.services.coros import coros_status
 from app.services.strava import disconnect as strava_disconnect_link
 from app.services.strava import strava_status
@@ -87,6 +87,8 @@ async def _settings_context(request: Request, user: User, db: AsyncSession, **fl
     flags.setdefault("consent_kept", health_consent.KEPT)
     flags.setdefault("api_tokens", await _api_rows(db, user))
     flags.setdefault("api_max", api_tokens.MAX_ACTIVE)
+    flags.setdefault("assistants", await _assistant_rows(db, user))
+    flags.setdefault("mcp_url", mcp_grants.mcp_url())
     flags.setdefault("csrf_token", csrf(request))
     # the plan adjusted by an AI (services/plan_ai): the switch, only while the feature is on and offered to the account
     from app.services import plan_ai
@@ -210,6 +212,15 @@ async def _api_rows(db: AsyncSession, user: User) -> list[dict]:
              "last_used": _when(t.last_used_at, zone, with_time=True)} for t in await api_tokens.active(db, user.id)]
 
 
+async def _assistant_rows(db: AsyncSession, user: User) -> list[dict]:
+    """Réglages › Connexions › Claude: the assistants linked to the account (services/mcp_grants)."""
+    from app.services.timezones import athlete_zone
+
+    zone = athlete_zone(user)
+    return [{"id": g.id, "name": g.client_name, "health": g.health, "created": _when(g.created_at, zone),
+             "last_used": _when(g.last_used_at, zone, with_time=True)} for g in await mcp_grants.active(db, user.id)]
+
+
 @router.get("/settings", response_class=HTMLResponse)
 async def settings_page(
     request: Request,
@@ -241,6 +252,7 @@ async def settings_page(
         api_new=api_tokens.take_flash(request.session),
         api_ok=request.session.pop("api_ok", None),
         api_error=request.session.pop("api_error", None),
+        mcp_ok=request.session.pop("mcp_ok", None),
     )
     return templates.TemplateResponse(request, "settings.html", context=ctx)
 
@@ -300,6 +312,18 @@ async def revoke_api_token(
         request.session["api_ok"] = "Clé révoquée : elle ne fonctionne plus."
         logger.info("User %d revoked API key %d", user.id, token_id)
     return RedirectResponse(API_TARGET, status_code=303)
+
+
+@router.post("/settings/assistants/{grant_id}/disconnect")
+async def disconnect_assistant(grant_id: int, request: Request, csrf_token: str = Form(default=""),
+                               user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    """« Déconnecter » an assistant: refused at its next call."""
+    check_csrf(request, csrf_token)
+    if await mcp_grants.disconnect(db, user.id, grant_id):
+        await db.commit()
+        request.session["mcp_ok"] = "Assistant déconnecté : il n’a plus accès à ton compte."
+        logger.info("User %d disconnected assistant %d", user.id, grant_id)
+    return RedirectResponse("/settings#assistants", status_code=303)
 
 
 @router.post("/settings", response_class=HTMLResponse)
