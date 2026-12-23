@@ -217,7 +217,7 @@ async def _assistant_rows(db: AsyncSession, user: User) -> list[dict]:
     from app.services.timezones import athlete_zone
 
     zone = athlete_zone(user)
-    return [{"id": g.id, "name": g.client_name, "health": g.health, "created": _when(g.created_at, zone),
+    return [{"id": g.id, "name": g.client_name, "health": g.health, "wide": g.wide, "created": _when(g.created_at, zone),
              "last_used": _when(g.last_used_at, zone, with_time=True)} for g in await mcp_grants.active(db, user.id)]
 
 

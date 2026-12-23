@@ -78,6 +78,8 @@ def _strava_lap(lap) -> bool:
 def _strip(act: Activity) -> None:
     """A row another service owns: its COROS id, COROS's payload and what COROS may have filled in go."""
     act.coros_activity_id = None
+    if (act.watch_json or {}).get("source") == PROVIDER:
+        act.watch_json = None
     raw = dict(act.raw_data or {})
     coros_own = raw.get("source") == "coros"
     for key in COROS_KEYS:

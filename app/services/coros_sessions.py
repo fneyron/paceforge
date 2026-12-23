@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.activity import Activity
 from app.services import activity_env
-from app.services.activity_sources import find_twin, merge_twins
+from app.services.activity_sources import find_twin, merge_twins, watch_copy
 from app.services.coros_parse import MULTISPORT, RECORD_FORMAT, session_fields
 
 logger = logging.getLogger(__name__)
@@ -54,6 +54,7 @@ async def import_sessions(db: AsyncSession, user_id: int, records: list[dict],
                                    Activity.coros_activity_id.is_(None))
             if twin is not None:
                 twin.coros_activity_id = f["coros_activity_id"]
+                _keep_copy(twin, f)
                 linked += 1
             else:
                 db.add(Activity(user_id=user_id, **f))
@@ -70,6 +71,8 @@ async def import_sessions(db: AsyncSession, user_id: int, records: list[dict],
             act.raw_data = {**f["raw_data"], **{k: old[k] for k in KEPT if k in old}}
             _revise_session(act, before)
             updated += 1
+        else:
+            _keep_copy(act, f)
     await db.flush()
     merged = await merge_twins(db, user_id, min(starts)) if starts else 0
     rows = (await db.execute(select(Activity).where(
@@ -98,6 +101,15 @@ async def sessions_upgraded(db: AsyncSession, user_id: int) -> bool:
     if not old:
         return True
     return bool((await db.execute(select(func.count(Activity.id)).where(*base, fmt == RECORD_FORMAT))).scalar())
+
+
+def _keep_copy(act: Activity, f: dict) -> None:
+    """COROS's own values of an outing Strava has too (Activity.watch_json); another watch's copy stays."""
+    if act.strava_activity_id is None or (act.watch_json or {}).get("source") not in (None, "coros"):
+        return
+    copy = watch_copy("coros", f)
+    if act.watch_json != copy:
+        act.watch_json = copy
 
 
 def _coros_only(act: Activity) -> bool:
