@@ -138,7 +138,7 @@
     event.preventDefault();
     if (history.state && history.state.pfSheet) history.back(); else hide();
   });
-  window.addEventListener('popstate', function () { if (sheet && !(history.state && history.state.pfSheet)) hide(); });
+  window.addEventListener('popstate', function () { if (sheet && !(history.state && history.state.pfSheet)) hide(); address(); });
   document.addEventListener('keydown', function (event) {
     if (event.key === 'Escape' && sheet) { if (history.state && history.state.pfSheet) history.back(); else hide(); }
   });
@@ -154,8 +154,18 @@
     target.scrollIntoView({ block: 'start' });
   }
   rateFromNotification();
+  // back from a page opened inside a session (its activity, its race): that session is open again
+  if (history.state && history.state.pfSheet && !sheet) {
+    if (PHONE.matches && articleOf(history.state.pfSheet)) show(articleOf(history.state.pfSheet), false);
+    else history.replaceState(null, '', location.href);
+  }
   window.addEventListener('hashchange', rateFromNotification);
 
+  // the address follows what the calendar shows: a page opened from here comes back to this day and this week
+  function address() {
+    var p = page(), at = p && p.getAttribute('data-at');
+    if (at && history.replaceState && at !== location.pathname + location.search) history.replaceState(history.state, '', at);
+  }
   document.addEventListener('htmx:afterSettle', function () {
     // « Déplacer » tapped in the open session: it closes, the days to choose from are in the calendar under it (owner,
     // 23 Dec 2026: « Quand je clique sur déplacer ça plante »: the calendar waited, hidden by the session)
@@ -163,6 +173,7 @@
       hide();
       if (history.state && history.state.pfSheet && history.replaceState) history.replaceState(null, '', location.href);
     }
+    address();
     if (sheet) {  // the swap of an action inside the open session: it stays open, as it is now
       var art = articleOf(sheet);
       if (art && PHONE.matches) {

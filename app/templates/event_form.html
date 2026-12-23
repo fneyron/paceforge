@@ -6,7 +6,7 @@
 
 {% block content %}
 <div class="pf-coach pf-ev">
-    <a href="{{ base ~ '/' ~ event.id if event else base }}" class="pf-back">{{ icon("chev-l", "w-4 h-4") }}{{ event.title if event else "Événements" }}</a>
+    <a href="{{ base ~ '/' ~ event.id if event else '/coaching' }}" class="pf-back">{{ icon("chev-l", "w-4 h-4") }}{{ event.title if event else "Coaching" }}</a>
     <div class="pf-head pf-coach-head"><h1 class="pf-h1 pf-h1-sub">{{ "Modifier l’événement" if event else "Nouvel événement" }}</h1></div>
     <form method="post" action="{{ base ~ '/' ~ event.id if event else base }}" class="pf-ev-form" id="ev-form">
         <input type="hidden" name="csrf_token" value="{{ csrf }}">
@@ -31,7 +31,7 @@
         {% if routes %}<label>Parcours de Courses<select class="pf-input" name="route_id"><option value="">Aucun</option>{% for r in routes %}<option value="{{ r.id }}"{% if values.route_id == r.id|string %} selected{% endif %}>{{ r.name }} · {{ "%.1f"|format(r.total_distance_km)|replace(".", ",") }} km</option>{% endfor %}</select><small class="pf-ev-hint">Les membres voient son nom, sa distance et son dénivelé, pas ta trace ni ton plan.</small></label>{% endif %}
         <label>Infos pratiques<textarea class="pf-input" name="details" rows="4" maxlength="1000" placeholder="Programme, ravitaillement, covoiturage, ce qu’il faut emporter…">{{ values.details }}</textarea></label>
         <div class="pf-ev-actions"><button type="submit" class="pf-btn pf-btn-primary" id="ev-save">{{ "Enregistrer" if event else "Créer l’événement" }}</button>
-            <a class="pf-link" href="{{ base ~ '/' ~ event.id if event else base }}">Annuler</a></div>
+            <a class="pf-link" data-back href="{{ base ~ '/' ~ event.id if event else '/coaching' }}">Annuler</a></div>
     </form>
 </div>
 {% endblock content %}

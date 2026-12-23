@@ -11,6 +11,8 @@
 {% block content %}
 {% from "partials/_settings_ui.html" import ic, chev %}
 <div class="pf-settings">
+    {#- back to the page that opened Réglages (static/js/back.js shows and names it); none when opened from nowhere -#}
+    {% from "partials/_icons.html" import icon %}<a class="pf-back" href="/sante" hidden>{{ icon("chev-l", "w-4 h-4") }}Santé</a>
     <div class="pf-head">
         <h1 class="pf-h1">Réglages</h1>
     </div>

@@ -1,6 +1,7 @@
 // Presentation only; measurements stay out of persistent browser storage.
 (function () {
     'use strict';
+    var MENUS = ['plan-more', 'coach-addmenu'];   // a menu is closed again on a return
     function currentMain() { return document.getElementById('main-content'); }
     function key() {
         var main = currentMain(), url = new URL(location.href); url.searchParams.delete('app_nav');
@@ -10,7 +11,7 @@
         var main = currentMain(), folds = {}, charts = {};
         if (!main) return null;
         main.querySelectorAll('details[id]').forEach(function (el) {
-            if (!el.hasAttribute('data-transient') && !el.closest('[role="dialog"]') && el.id !== 'plan-more') folds[el.id] = el.open;
+            if (!el.hasAttribute('data-transient') && !el.closest('[role="dialog"]') && !MENUS.includes(el.id)) folds[el.id] = el.open;
         });
         main.querySelectorAll('figure[data-viz-key].is-inspecting').forEach(function (fig) {
             try {
@@ -38,9 +39,13 @@
     function restore(state, returning) {
         var main = currentMain();
         if (!main) return;
-        if (returning === undefined) returning = new URL(location.href).searchParams.has('app_nav');
+        var first = state === undefined;
+        if (returning === undefined) returning = new URL(location.href).searchParams.has('app_nav') || !!window.paceforgeReturning;
         try {
             if (state === undefined) state = JSON.parse(sessionStorage.getItem(key()));
+            var nav = performance.getEntriesByType?.('navigation')[0];
+            // back in the history: where the page was left, not the anchor it was first opened at
+            if (first && state && nav && nav.type === 'back_forward') returning = true;
             if (state) {
                 Object.keys(state.folds || {}).forEach(function (id) {
                     var el = document.getElementById(id);
@@ -68,7 +73,7 @@
                     scrollTo({ top: scrollY + target.getBoundingClientRect().top - margin - padding, behavior: 'instant' });
                 }
             } else if (state) {
-                var list = document.getElementById('activity-list'), y = state.y, nav = performance.getEntriesByType?.('navigation')[0];
+                var list = document.getElementById('activity-list'), y = state.y;
                 var back = returning || (nav && nav.type === 'back_forward');   // a return, not a new visit
                 if (list && back && state.weeks > list.children.length) olderWeeks(state.weeks, function () { scrollTo({ top: y, behavior: 'instant' }); }, 0);
                 else scrollTo({ top: y, behavior: 'instant' });
