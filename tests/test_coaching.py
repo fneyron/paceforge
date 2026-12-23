@@ -974,3 +974,29 @@ async def test_the_activities_are_a_view_of_coaching(client, people, db_session)
     assert '<h1 class="pf-h1">Coaching</h1>' in page and '<a href="/activities" aria-current="true">Liste</a>' in page
     assert '<a href="/coaching?vue=semaine">Semaine</a>' in page and '<a href="/coaching?vue=mois">Mois</a>' in page
     assert '<a href="/coaching" class="pf-back">' not in page, "a view of the tab: no way back"
+
+
+async def test_a_plan_made_again_rewrites_what_the_ai_had_changed(people, beta, db_session, same_today):
+    """The owner's plan, on the 23rd of December: made again with another volume, its first two weeks stayed as the AI
+    had left them for the former one. What a person edited stays."""
+    athlete = people.athlete
+    c = await co.clock(db_session, athlete)
+    answers = {"route_id": None, "days": [1, 3, 5, 6], "long_day": 6, "intent": cp.PROGRESSER}
+    plan = await co.save_plan(db_session, athlete, c, base=300, **answers)
+    await co.sync(db_session, plan, athlete)
+    ahead = [r for r in await _rows(db_session, athlete) if r.day > same_today and r.kind == cp.FOOTING]
+    changed, edited = ahead[0], ahead[1]
+    changed.minutes, changed.structure = 175, {**cp.steady(175, 2), "ai": True}
+    edited.minutes, edited.structure, edited.origin, edited.pinned = 175, {**cp.steady(175, 2), "ai": True}, "athlete", True
+    day = max(r.day for r in ahead) + timedelta(days=400)
+    db_session.add(CoachingSession(plan_id=plan.id, user_id=athlete.id, day=day, auto_day=None, kind=cp.FOOTING,
+                                   minutes=30, structure={**cp.steady(30, 2), "ai": True}, status="planned", origin="auto"))
+    await db_session.flush()
+    await co.sync(db_session, plan, athlete)
+    assert changed.minutes == 175, "between two plans, the AI's change stays"
+    plan = await co.save_plan(db_session, athlete, c, base=120, **answers)
+    await co.sync(db_session, plan, athlete)
+    rows = {r.id: r for r in await _rows(db_session, athlete)}
+    assert changed.id not in rows or (rows[changed.id].minutes < 175 and "ai" not in rows[changed.id].structure)
+    assert rows[edited.id].minutes == 175
+    assert day not in {r.day for r in rows.values()}, "the session the AI had added goes with the former plan"
