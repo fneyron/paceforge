@@ -107,11 +107,9 @@ def switch_text() -> str:
     return text.replace(SESSIONS, SESSIONS_GARMIN) if settings.PLAN_AI_GARMIN_DATA else text
 SWITCH_ON = "Activé le {day}."
 SWITCH_OFF = "Désactivé : ton plan est ajusté par ses règles seules."
-# « Comment ça marche » (coaching_view.METHOD), one more line for an athlete who turned it on (to wire with the page)
-METHOD_LINE = ("Ajustement par une IA, si tu l’actives dans Réglages : après une sortie, une séance manquée, un "
-               "ressenti, un matin de récupération basse ou un changement de tes jours, une IA compare le prévu et le "
-               "fait et ajuste tes séances des 14 prochains jours, dans les règles du plan. Chaque ajustement dit "
-               "pourquoi et s’annule d’un geste. La personne qui suit ton plan ne voit jamais pourquoi.")
+# « Comment ton plan est écrit » (services/coaching_method), one more line while the feature exists for the athlete
+METHOD_LINE = ("Ajustement par une IA, si tu l’actives : elle compare le prévu et le fait, et ajuste tes séances des 14 "
+               "prochains jours dans les règles du plan. Chaque ajustement dit pourquoi et s’annule d’un geste.")
 UNDO = "Annuler cet ajustement"
 WHEN = "Ajustée automatiquement le {day}"
 LABELS = {"day": "Jour", "minutes": "Durée", "kind": "Type", "reps": "Répétitions", "pace": "Allure",

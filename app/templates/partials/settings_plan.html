@@ -121,11 +121,33 @@
                 </form>
             </div>
         </details>
-        {#- « Comment ça marche »: this plan first (its phases with their dates, its volume and its cap), then the rules -#}
-        <details class="pf-srow-d pf-method" id="methode"{{ opened('how') }}>
+        {#- this plan first (its phases with their dates, its volume), three figures, then the rules by question, each
+            folded (services/coaching_method; owner, 23 Dec 2026: twenty paragraphs in a list « pas dingue ») -#}
+        {% set how = tools.method %}
+        {% if how %}
+        <details class="pf-srow-d pf-how" id="methode"{{ opened('how') }}>
             <summary class="pf-srow">{{ ic('info') }}<span class="pf-srow-label">Comment ton plan est écrit</span>{{ chev() }}</summary>
-            <div class="pf-srow-body"><ul>{% for line in tools.method %}<li>{{ line }}</li>{% endfor %}</ul></div>
+            <div class="pf-srow-body">
+                {% if how.phases %}
+                <ol class="pf-how-phases" aria-label="Les phases de ton plan">
+                    {% for p in how.phases %}<li class="is-{{ p.cls }}"{% if p.now %} aria-current="step"{% endif %}><i aria-hidden="true"></i><b>{{ p.word }}{% if p.now %} <small>en ce moment</small>{% endif %}</b><span>{{ p.span }}</span></li>{% endfor %}
+                </ol>
+                {% endif %}
+                {% if how.volume %}<p class="pf-srow-msg">{{ how.volume }}</p>{% endif %}
+                <ul class="pf-how-facts">
+                    {% for figure, words in how.facts %}<li><b>{{ figure }}</b><span>{{ words }}</span></li>{% endfor %}
+                </ul>
+                <div class="pf-how-topics">
+                    {% for title, lines in how.topics %}
+                    <details class="pf-how-q">
+                        <summary>{{ title }}{{ chev() }}</summary>
+                        <div>{% for line in lines %}<p>{{ line }}</p>{% endfor %}</div>
+                    </details>
+                    {% endfor %}
+                </div>
+            </div>
         </details>
+        {% endif %}
         {% endif %}
     </div>
 </section>
