@@ -369,7 +369,7 @@ async def test_a_coros_only_run_keeps_its_laps(as_user: AsyncClient, db_session:
     conn = await _link(db_session, test_user)
     assert (await coros.run_sync(db_session, conn))["ok"]
     names = [n for n, _ in fake.tool_calls]
-    assert names.count("queryActivityLapData") == names.count("getActivityDetail") == 1
+    assert names.count("queryActivityLapData") == names.count("queryActivitySummary") == 1
     act = (await db_session.execute(select(Activity).where(Activity.coros_activity_id == 701))).scalar_one()
     assert act.laps == [{"moving_time": 300, "average_heartrate": 160 if i % 2 else 124,
                          "max_heartrate": 171 if i % 2 else 130, "distance": 1000} for i in range(6)]

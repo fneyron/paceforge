@@ -326,7 +326,8 @@ def sport_records_readable(text: str | None, records: list[dict]) -> bool:
 
 
 def parse_activity_detail(text: str) -> dict:
-    """getActivityDetail: what the session list lacks (D+, total and moving time, cadence, power)."""
+    """queryActivitySummary (getActivityDetail until December 2026, the same text): what the session list lacks (D+,
+    total and moving time, cadence, power)."""
     out: dict[str, float] = {}
     m = re.search(r"Elevation Gain(?:\s*/\s*Loss)?:\s*" + _NUM + r"\s*m", text or "")
     if m:
@@ -346,6 +347,29 @@ def parse_activity_detail(text: str) -> dict:
         v = _field(text or "", label)
         if v is not None:
             out[key] = v
+    return out
+
+
+RACES = {"5km": "5 km", "10km": "10 km", "half_marathon": "Half Marathon", "marathon": "Marathon"}
+
+
+def parse_fitness(text: str) -> dict:
+    """queryEvoLab's overview (live 2026-12-23): COROS's own estimate of the threshold pace (s/km) and heart rate, and of
+    the race times (s), {"threshold_pace", "threshold_hr", "races"} with what it has. Its VO2max is not kept."""
+    out: dict = {}
+    m = re.search(r"^\s*Threshold Pace:\s*(\d+):(\d{2})\s*/km", text or "", re.M)
+    if m and 125 <= (pace := int(m.group(1)) * 60 + int(m.group(2))) <= 720:  # choix pratique: a runner's
+        out["threshold_pace"] = pace
+    hr = _field(text or "", "Threshold HR")
+    if hr is not None and 80 <= hr <= 220:
+        out["threshold_hr"] = round(hr)
+    races = {}
+    for key, name in RACES.items():
+        m = re.search(r"^\s*" + name + r" Prediction:\s*([\d:]+)", text or "", re.M)
+        if m and (secs := _clock_s(m.group(1))):
+            races[key] = secs
+    if races:
+        out["races"] = races
     return out
 
 
@@ -389,13 +413,30 @@ def _strava_lap(lap) -> dict | None:
     return out
 
 
+TOTAL_TOL = 0.02  # choix pratique: a total and its laps differ by the seconds of a pause
+
+
+def without_total(laps: list[dict]) -> list[dict]:
+    """Laps without the one that covers all the others: COROS lists a run's whole time among its laps (a « lap » pressed
+    at the end of a 10 km: live 2026-12-23), which counted every minute twice. Three laps at least: two equal halves
+    are laps."""
+    def covers(lap: dict) -> bool:
+        for key in ("moving_time", "distance"):
+            rest = sum(x.get(key) or 0 for x in laps) - (lap.get(key) or 0)
+            if not rest or abs((lap.get(key) or 0) - rest) > TOTAL_TOL * rest:
+                return False
+        return True
+
+    return laps if len(laps) < 3 else [x for x in laps if not covers(x)]
+
+
 def _block_laps(block: dict) -> list[dict]:
     """One record's (or one leg's) laps in Strava's shape: its first lap group other than the whole-activity row
     whose laps carry a time and an average HR (COROS's auto laps), else that whole-activity row (type −1)."""
     groups = [g for g in block.get("lapGroups") or [] if isinstance(g, dict)]
     for g in sorted(groups, key=lambda g: g.get("type") == -1):  # the whole-activity row last
         rows = g.get("laps")
-        laps = [x for x in map(_strava_lap, rows if isinstance(rows, list) else []) if x]
+        laps = without_total([x for x in map(_strava_lap, rows if isinstance(rows, list) else []) if x])
         if laps:
             return laps
     return []

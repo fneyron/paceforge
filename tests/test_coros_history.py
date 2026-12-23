@@ -1,4 +1,5 @@
 """COROS coverage is proved by parsed windows and advances only after commit."""
+import json
 from datetime import date, datetime, timedelta, timezone
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
@@ -7,7 +8,7 @@ import pytest
 from sqlalchemy import select
 
 from app.models.activity import Activity
-from app.services import coros
+from app.services import coros, health_consent
 from tests import test_coros
 
 _link, fake, no_commit = test_coros._link, test_coros.fake, test_coros.no_commit
@@ -293,3 +294,30 @@ async def test_real_corrections_increment_revision_but_noop_syncs_do_not(db_sess
     assert act.raw_data[coros.REVISION] == 2
     await coros.apply_details(db_session, test_user.id, {}, {303: {"hr_max": 180, "laps": [{"moving_time": 1800, "average_heartrate": 145}]}})
     assert act.raw_data[coros.REVISION] == 2
+
+
+async def test_the_threshold_coros_estimates_is_read_once_a_day(db_session, test_user, fake, no_commit):
+    conn = await _link(db_session, test_user)
+    for _ in range(2):
+        assert (await coros.run_sync(db_session, conn))["ok"]
+    assert [n for n, _ in fake.tool_calls].count("queryEvoLab") == 1
+    assert conn.fitness_json == {
+        "threshold_pace": 220, "threshold_hr": 168, "read_on": datetime.now(timezone.utc).date().isoformat(),
+        "races": {"5km": 1050, "10km": 2170, "half_marathon": 4770, "marathon": 9900}}
+    assert coros.parse_fitness("Threshold Pace: 0:00 /km\nThreshold HR: 0 bpm") == {}
+    await health_consent.erase_health_data(db_session, test_user.id)
+    await db_session.refresh(conn)
+    assert conn.fitness_json is None
+
+
+def test_a_lap_that_covers_the_run_is_not_counted_twice():
+    def lap(seconds, metres):
+        return {"time": seconds, "distance": metres * 100, "avgHr": 150, "maxHr": 160}
+
+    def read(*laps):
+        text = json.dumps({"lapGroups": [{"type": 2, "laps": list(laps)}, {"type": -1, "laps": [lap(1, 1)]}]})
+        return [x["moving_time"] for x in coros.parse_laps(text)["laps"]]
+
+    assert read(lap(200, 1000), lap(210, 1000), lap(412, 2010), lap(3, 10)) == [200, 210, 3]
+    assert read(lap(200, 1000), lap(200, 1000)) == [200, 200]
+    assert read(lap(120, 300), lap(60, 300), lap(60, 100)) == [120, 60, 60]  # a warm-up as long as the rest
