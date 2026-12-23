@@ -1311,8 +1311,9 @@ NIGHT_ROWS = ("sleep", "nap", "hrv", "hr_night", "resp_night")  # never the form
 
 
 async def read_rows(db: AsyncSession, user_id: int, lo: date, hi: date,
-                    metrics: tuple[str, ...] = NIGHT_ROWS) -> dict[str, dict[date, tuple]]:
-    """{metric: {day: (value, details, source)}} of the nightly rows."""
+                    metrics: tuple[str, ...] = NIGHT_ROWS, valid=None) -> dict[str, dict[date, tuple]]:
+    """{metric: {day: (value, details, source)}} of the nightly rows. `valid`: a caller's own test of a row, before a
+    source is chosen (a row refused never hides another source's)."""
     from app.services.health_sources import preference, select_metrics
 
     rows = (await db.scalars(
@@ -1323,7 +1324,8 @@ async def read_rows(db: AsyncSession, user_id: int, lo: date, hi: date,
     sleep_rows = {(r.date, r.source): r for r in rows if r.metric == "sleep"}
     usable = [r for r in rows if apple_usable(r, sleep_rows) and
               (r.metric != "sleep" or main_window(r.date, r.details) is not None)
-              and (r.metric != "hrv" or supported_hrv(r.source, r.details))]
+              and (r.metric != "hrv" or supported_hrv(r.source, r.details))
+              and (valid is None or valid(r))]
     chosen = select_metrics(usable, await preference(db, user_id))
     out: dict[str, dict[date, tuple]] = defaultdict(dict)
     for (d, metric), row in chosen.items():

@@ -41,15 +41,23 @@ def watch_copy(source: str, fields: dict) -> dict:
             **{k: fields[k] for k in WATCH_FIELDS if fields.get(k)}}
 
 
+# what else a copy may hold: the watch's laps, its sport code (COROS's calls ask for it), what was read once for it
+COPY_EXTRAS = ("laps", "code", "detail", "lap_data")
+
+
 def copy_of_row(row: Activity) -> dict | None:
     """The copy of a row Strava never wrote on; None when a value on it may be Strava's (its payload names itself:
-    `resource_state`) or no watch brought it."""
+    `resource_state`) or no watch brought it. COROS's keeps its laps and what was read once for the session."""
     if row.strava_activity_id is not None or "resource_state" in (row.raw_data or {}):
         return None
     source = next((k.removesuffix("_activity_id") for k in WATCH_IDS if getattr(row, k) is not None), None)
     if source is None:
         return None
-    return watch_copy(source, {k: getattr(row, k) for k in ("sport_type", "start_date", *WATCH_FIELDS)})
+    copy = watch_copy(source, {k: getattr(row, k) for k in ("sport_type", "start_date", *WATCH_FIELDS)})
+    if source == "coros":
+        held = {**(row.raw_data or {}), "laps": row.laps}
+        copy |= {k: held[k] for k in COPY_EXTRAS if held.get(k) is not None}
+    return copy
 
 
 def same_outing(a_sport: str, a_dist: float | None, a_time: float | None,
