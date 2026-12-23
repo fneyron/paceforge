@@ -66,6 +66,11 @@ def personal_api_visible() -> bool:
     return bool(settings.PERSONAL_API_VISIBLE)
 
 
+def mcp_enabled() -> bool:
+    """Whether an assistant can be linked to an account (config.MCP_ENABLED, docs/mcp.md)."""
+    return bool(settings.MCP_ENABLED)
+
+
 def coaching_for(user) -> bool:
     """Whether this account has Coaching: any signed-in account by default, the listed emails when restricted."""
     if user is None:

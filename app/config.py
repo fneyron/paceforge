@@ -166,6 +166,10 @@ class Settings(BaseSettings):
     # the personal API (routers/api_v1) stays served; its option is hidden unless this is on: no « API » link in the
     # public footer, no « Accès API » in Réglages (owner, 5 Dec 2026: « c'est juste masquer l'option »)
     PERSONAL_API_VISIBLE: bool = False
+    # the MCP server (routers/mcp, docs/mcp.md): Claude linked to an account reads the plan and writes sessions in it.
+    # Off, its routes answer 404 and Réglages no longer names it; the links already made are kept. The production
+    # compose turns it on
+    MCP_ENABLED: bool = False
 
     # Coaching › « Mon agenda »: Google Agenda and Outlook connected by OAuth to read the athlete's busy time, nothing
     # else (app.services.coaching_accounts, docs/official-connectors.md › « Agendas »). Dark until configured, as
