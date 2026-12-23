@@ -73,9 +73,10 @@ class ConnectorKeyError(ConnectorError):
 
 
 class TokenError(ConnectorError):
-    def __init__(self, code: str):
+    def __init__(self, code: str, description: str = ""):
         super().__init__(f"Le service a refusé le jeton ({code}).")
         self.code = code
+        self.description = description  # the provider's own words, for the log only
 
 
 class AlreadyLinkedError(ConnectorError):
@@ -177,7 +178,8 @@ async def token_request(client: httpx.AsyncClient, url: str, data: dict,
     if r.status_code == 200 and isinstance(body, dict) and body.get("access_token"):
         return body
     code = (body.get("error") or body.get("result")) if isinstance(body, dict) else None
-    raise TokenError(str(code or f"http_{r.status_code}")[:40])
+    description = body.get("error_description") if isinstance(body, dict) else None
+    raise TokenError(str(code or f"http_{r.status_code}")[:40], str(description or "")[:300])
 
 
 def _seconds(value) -> int:

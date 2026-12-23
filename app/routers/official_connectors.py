@@ -109,8 +109,8 @@ async def withings_callback_check():
 
 @router.get("/connect/{provider}/callback")
 async def callback(provider: str, request: Request, code: str | None = None, state: str | None = None,
-                   error: str | None = None, user: User = Depends(get_current_user),
-                   db: AsyncSession = Depends(get_db)):
+                   error: str | None = None, error_description: str | None = None,
+                   user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
     _known(provider)
     name, spec = NAMES[provider], base.module(provider)
     pending = request.session.pop(_pending_key(provider), None) or {}
@@ -122,25 +122,29 @@ async def callback(provider: str, request: Request, code: str | None = None, sta
     if spec.PKCE and not verifier:
         return _back(request, provider, target, error=expired, result="expired")
     if error:
-        logger.info("%s official authorization error for user %d: %s", name, user.id, str(error)[:40])
         if error == "access_denied":
+            logger.info("%s official authorization declined by user %d", name, user.id)
             return _back(request, provider, target, error=f"Connexion à {name} annulée.", result="cancelled")
+        # ERROR, as the refusals below: mailed (app.error_alerts), or the athlete's « n'a pas abouti » leaves no trace
+        logger.error("%s official authorization refused for user %d: %r %r", name, user.id, error[:60],
+                     (error_description or "")[:300])
         return _back(request, provider, target, error=f"{name} a refusé la connexion. Réessaie.")
     if not code:
+        logger.error("%s official callback without a code for user %d", name, user.id)
         return _back(request, provider, target, error=f"{name} n’a pas renvoyé d’autorisation. Réessaie.")
     try:
         async with base.http_client() as client:
             tokens = await spec.exchange(client, code, verifier)
             provider_user_id, scopes = await spec.identify(client, tokens, user.id)
     except base.TokenError as e:
-        logger.warning("%s official code exchange failed for user %d: %s", name, user.id, e.code)
+        logger.error("%s official code exchange refused for user %d: %s %r", name, user.id, e.code, e.description)
         return _back(request, provider, target, error=f"La connexion à {name} a échoué. Réessaie.")
     except (base.ConnectorError, httpx.HTTPError, ValueError, KeyError):
         logger.exception("%s official code exchange failed for user %d", name, user.id)
         return _back(request, provider, target,
                      error=f"{name} ne répond pas pour l’instant. Réessaie dans quelques minutes.")
     if not provider_user_id:
-        logger.warning("%s official link of user %d: no provider user id", name, user.id)
+        logger.error("%s official link of user %d: no provider user id", name, user.id)
         return _back(request, provider, target, error=f"La connexion à {name} a échoué. Réessaie.")
     try:
         conn = await base.store_connection(db, user.id, provider, provider_user_id, tokens, scopes)

@@ -396,6 +396,31 @@ async def test_oura_callback_stores_the_link_and_queues_the_backfill(as_user, db
     assert "expiré" in (await as_user.get("/settings")).text and len(fake.token_calls) == 1
 
 
+async def test_a_refused_connection_says_why_in_an_error_log(as_user, whoop_on, fake, caplog, monkeypatch):
+    """Owner, 23 Dec 2026: « La connexion n'a pas abouti » in the app, and nothing said why: every refusal that is
+    not the athlete's own is logged at ERROR (mailed by app.error_alerts) with the provider's reason, no secret."""
+    async def back(query: str) -> str:
+        caplog.clear()
+        state = _q((await as_user.get("/connect/whoop?next=app")).headers["location"])["state"]
+        r = await as_user.get(f"/connect/whoop/callback?{query}&state={state}")
+        assert r.headers["location"].endswith("result=cancelled" if "access_denied" in query else "result=failed")
+        return " ".join(rec.getMessage() for rec in caplog.records if rec.levelname == "ERROR")
+
+    said = await back("error=request_forbidden&error_description=not+allowed")
+    assert "request_forbidden" in said and "not allowed" in said
+    assert "without a code" in await back("x=1")
+    assert await back("error=access_denied") == ""
+    fake.token_error = "invalid_grant"
+    said = await back("code=the-code")
+    assert "invalid_grant" in said and "the-code" not in said and "whoop-secret" not in said
+    fake.token_error = None
+    handler = fake.handler
+    monkeypatch.setattr(base, "_transport", httpx.MockTransport(
+        lambda q: httpx.Response(403, text="no") if q.url.path.endswith("/profile/basic") else handler(q)))
+    said = await back("code=the-code")
+    assert "exchange failed" in said and any("WHOOP profile answered 403" in m for m in caplog.messages)
+
+
 async def test_callback_refusals(as_user, db_session, test_user, oura_on, whoop_on, fake, queued):
     # a forged state
     await as_user.get("/connect/oura")
