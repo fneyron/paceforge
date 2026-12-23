@@ -30,13 +30,13 @@ async def render(request, user, db, *, selected=None, edit=None, values=None, er
     tests = (await db.scalars(select(MuscleTest).where(MuscleTest.user_id == user.id)
                              .order_by(MuscleTest.tested_on.desc(), MuscleTest.id.desc()).limit(200))).all()
     current = selected or (tests[0] if tests else None)
-    # the session before it: its values drawn as a mark on each bar, to see the progress
+    # the session before it: its values beside today's, to see the progress
     previous = next((t for t in tests if current and (t.tested_on, t.id) < (current.tested_on, current.id)), None)
+    rows = muscles.rows(current, previous) if current else []
     return templates.TemplateResponse(request, 'muscles.html', context=dict(
         user=user, tests=tests, current=current, previous=previous,
-        rows=muscles.rows(current, previous) if current else [],
-        ratios=muscles.trunk_ratios(current) if current else [],
-        to_work=muscles.to_work(current) if current else [], catalog=muscles.TESTS, number_label=muscles.number_label,
+        rows=rows, exercises=muscles.exercises(rows), weak_points=muscles.weak_points(rows),
+        catalog=muscles.TESTS, number_label=muscles.number_label,
         values=values or muscles.form_values(edit), edit=edit, error=error, csrf=csrf(request),
         **(health_consent.texts() if not health_consent.given(user) else {})),
         status_code=400 if error else 200, headers={'Cache-Control': 'no-store'})

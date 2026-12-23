@@ -7,12 +7,14 @@ One leg (or one side) at a time, to see a gap between the two, and a published r
 - trunk: side bridge, back extension (Biering-Sørensen) and flexion holds, read by McGill's ratios (McGill 1999).
 A gap of more than 10 % between the legs is flagged (the limb symmetry index of 90 % used in return-to-sport
 criteria); McGill's side-to-side gap is 5 %. These tests find gaps and follow progress; alone they predict injury
-poorly, which the page says. No score, no injury risk, nothing estimated: only what was measured.
+poorly, which the page says. No score, no injury risk, nothing estimated: only what was measured. Each weak point gets
+one exercise from the literature; the training plan never changes.
 """
 import math
 from datetime import date, timedelta
 
 LEG_GAP = 10.0  # % between the legs (limb symmetry index below 90 %)
+CALF_ERROR = 6  # heel raises: a smaller difference can be the measure's own (Hébert-Losier 2024)
 SIDE_GAP = 5.0  # % between the two side bridges (McGill 1999: right/left within 0.05 of 1)
 
 TESTS = (
@@ -69,6 +71,7 @@ TESTS = (
          ref='Lu avec les deux autres tenues du tronc (ratios de McGill).'),
 )
 BY_KEY = {t['key']: t for t in TESTS}
+STATES = {'weak': 'À renforcer', 'uneven': 'Écart entre les côtés', 'ok': 'Bon', 'noted': 'Noté'}
 SIDES = (('left', 'gauche'), ('right', 'droite'))
 
 
@@ -127,44 +130,87 @@ def gap(left, right):
     return 0.0 if strong <= 0 else round((strong - min(left, right)) / strong * 100, 1)
 
 
+def _reading(t, got, before):
+    """One measured test in plain words: its state ('weak', 'uneven', 'ok' or 'noted') and the sentence that says it."""
+    left, right = got['left'], got['right']
+    g, weak = gap(left, right), 'gauche' if left < right else 'droite'
+    uneven = g > t['gap']
+    low = [word for side, word in SIDES if t['low'] is not None and got[side] < t['low']]
+    limb = 'côté' if t['key'] == 'side' else 'jambe'
+    other = {'gauche': 'droite', 'droite': 'gauche'}[weak]
+    said = []
+    if low:
+        said.append(f"{'Tes deux jambes sont' if len(low) == 2 else f'Ta jambe {low[0]} est'} sous le repère de "
+                    f"{t['low']} montées.")
+    if uneven:
+        said.append(f"Ta jambe {weak} fait {number_label(g)} % de moins que la {other}." if limb == 'jambe' else
+                    f"Ton côté {weak.replace('droite', 'droit')} tient {number_label(g)} % de moins que l’autre.")
+        if t['key'] == 'calf' and abs(left - right) < CALF_ERROR:
+            said.append(f"Un écart de moins de {CALF_ERROR} montées peut venir de la mesure : refais le test pour le "
+                        "confirmer.")
+    if not said:
+        near = 'Tes deux jambes sont proches' if limb == 'jambe' else 'Tes deux côtés sont proches'
+        said.append(f"{near} et au-dessus du repère de {t['low']} montées." if t['low'] is not None else f'{near}.')
+    return dict(state='weak' if low else 'uneven' if uneven else 'ok', text=' '.join(said), uneven=uneven, below=low,
+                gap=g, weak=weak if left != right else None)
+
+
+def _trunk_reading(key, test):
+    """The back and the abdominals, read against each other and the side bridges (McGill 1999)."""
+    r = test.results or {}
+    ratios = trunk_ratios(test)
+    off = [q for q in ratios if not q['ok']]
+    if key == 'flexor':
+        if not any(q['label'].startswith('Flexion') for q in ratios):
+            return dict(state='noted', text='À comparer avec le test du dos, quand tu l’auras fait.')
+        if ratios[0] in off:
+            return dict(state='ok', label='Bon',
+                        text='Ils tiennent plus longtemps que ton dos : c’est lui qu’il faut renforcer.')
+        return dict(state='ok', text='Ils tiennent moins longtemps que ton dos : c’est l’équilibre attendu.')
+    if not ratios:
+        return dict(state='noted', text='À comparer avec la planche et les abdominaux, quand tu les auras faits.')
+    if not off:
+        return dict(state='ok', text='Il tient plus longtemps que le reste du tronc : c’est l’équilibre attendu.')
+    if off[0]['label'].startswith('Flexion'):
+        return dict(state='weak', text=f"Il tient {number_label(r['extensor']['value'])} s, tes abdominaux "
+                    f"{number_label(r['flexor']['value'])} s. Sans mal de dos, c’est d’habitude le dos qui tient "
+                    'le plus longtemps.')
+    return dict(state='weak', text='Il tient peu par rapport à ta planche latérale. Sans mal de dos, la planche dure '
+                'd’habitude moins des trois quarts du temps du dos.')
+
+
 def rows(test, previous=None):
-    """The measured tests, each with its gap between sides, its reference and the previous session's values."""
+    """The measured tests, each read in plain words; what needs work first, then in the order of the tests."""
     out = []
     for t in TESTS:
         got = (test.results or {}).get(t['key'])
         if not got:
             continue
         before = ((previous.results or {}).get(t['key']) if previous else None) or {}
-        row = dict(key=t['key'], name=t['name'], how=t['how'], unit=t['unit'], ref=t['ref'], sides=t['sides'],
+        row = dict(key=t['key'], name=t['name'], unit=t['unit'], ref=t['ref'], sides=t['sides'],
                    previous=before or None)
         if t['sides']:
-            left, right = got['left'], got['right']
-            g = gap(left, right)
-            row.update(left=left, right=right, gap=g, uneven=g > t['gap'], limit=t['gap'],
-                       weak=None if left == right else ('gauche' if left < right else 'droite'))
-            if t['low'] is not None:
-                row['below'] = [word for side, word in SIDES if got[side] < t['low']]
-            row['chart'] = _bars(t, left, right, before)
+            top = max([got['left'], got['right'], t['low'] or 0]) or 1
+            row.update(_reading(t, got, before), left=got['left'], right=got['right'], low=t['low'],
+                       bars=[dict(word=word.capitalize(), value=got[side], before=before.get(side),
+                                  width=round(got[side] / top * 100, 1)) for side, word in SIDES],
+                       mark=round(t['low'] / top * 100, 1) if t['low'] else None)
         else:
-            row['value'] = got['value']
+            row.update(_trunk_reading(t['key'], test), value=got['value'])
+        row['label'] = row.get('label') or (
+            STATES[row['state']] if row['state'] != 'ok' or t['low'] is not None else 'Équilibré')
         out.append(row)
-    return out
+    return sorted(out, key=lambda row: {'weak': 0, 'uneven': 1}.get(row['state'], 2))
 
 
-def _bars(t, left, right, before):
-    """A butterfly row: the left leg to the left of the middle, the right to the right, on the same scale."""
-    span = max([left, right, t['mid'] or 0] + [before.get(s, 0) for s, _ in SIDES]) * 1.15 or 1
-    half = 130  # px either side of the middle (x = 166) of a 332-wide row
-
-    def w(v):
-        return round(v / span * half, 1)
-    bars = dict(left=w(left), right=w(right), mid=w(t['mid']) if t['mid'] else None,
-                prev_left=w(before['left']) if 'left' in before else None,
-                prev_right=w(before['right']) if 'right' in before else None)
-    # each value written beyond everything drawn on its side, never over a mark
-    for side in ('left', 'right'):
-        bars[f'{side}_text'] = max(v for v in (bars[side], bars['mid'], bars[f'prev_{side}']) if v is not None)
-    return bars
+def weak_points(rows):
+    """The weak points named in one phrase: « ischio-jambiers, mollets (gauche), dos »."""
+    names = []
+    for row in rows:
+        if row['state'] in ('weak', 'uneven'):
+            side = row['below'][0] if len(row.get('below') or []) == 1 else row['weak'] if row.get('uneven') else None
+            names.append(row['name'].lower() + (f' ({side})' if side else ''))
+    return ', '.join(names)
 
 
 def trunk_ratios(test):
@@ -182,21 +228,66 @@ def trunk_ratios(test):
                 out.append(dict(label=f'Planche {word} / extension', value=round(side[s] / ext, 2), target=0.75))
     for item in out:
         item['ok'] = item['value'] < item['target']
-        item['text'] = number_label(item['value'])
-        item['target_text'] = number_label(item['target'])
+    return out
+
+
+# One exercise per weak point (sources and doses: docs/tests-musculaires.md). `figure`: its drawing.
+EXERCISES = {
+    'calf': dict(figure='step', name='Montées sur un pied, au bord d’une marche', dose='3 à 5 séries de 10 par jambe',
+                 often='2 fois par semaine',
+                 steps=('Debout sur une jambe, l’avant du pied sur une marche, genou tendu, une main au mur.',
+                        'Descends le talon sous la marche, puis monte le plus haut possible : 2 secondes pour monter, '
+                        '2 pour descendre.',
+                        'Quand 10 deviennent faciles, ajoute du poids dans un sac à dos.'),
+                 why='Debout, jambe tendue, le mollet grossit nettement plus qu’assis (Kinoshita 2023, 12 semaines).'),
+    'hinge': dict(figure='hinge', name='Bascule sur une jambe', dose='3 séries de 8 par jambe',
+                  often='2 fois par semaine',
+                  steps=('Debout sur une jambe, genou à peine plié, un poids dans la main.',
+                         'Penche le buste en avant, dos droit, pendant que l’autre jambe monte derrière.',
+                         'Remonte en poussant la hanche vers l’avant.'),
+                  why='Les extensions de hanche allongent et grossissent les ischios (Bourne 2017). '
+                      'Une jambe à la fois, '
+                      'pour travailler l’écart.'),
+    'nordic': dict(figure='nordic', name='Nordic', dose='2 séries de 4', often='1 à 2 fois par semaine',
+                   steps=('À genoux sur un tapis, quelqu’un tient tes chevilles.',
+                          'Laisse-toi descendre vers l’avant le plus lentement possible, '
+                          'le corps droit des genoux à la tête.',
+                          'Rattrape-toi avec les mains, puis repousse-toi pour remonter.'),
+                   why='Les programmes qui l’incluent divisent par deux les blessures aux ischios, surtout chez des '
+                       'footballeurs (van Dyk 2019). Peu de répétitions suffisent (Ripley 2021).'),
+    'hop': dict(figure='hop', name='Sauts sur une jambe', dose='3 séries de 5 par jambe', often='2 fois par semaine',
+                steps=('Saute vers l’avant et atterris sur le même pied, genou souple.',
+                       'Reste stable 2 secondes avant de repartir.',
+                       'Commence par de petits sauts, puis allonge-les.'),
+                why='L’entraînement réduit l’écart entre les jambes au saut (Bettariga 2022). Les sauts aident aussi '
+                    'l’économie de course (Blagrove 2018).'),
+    'side': dict(figure='side', name='Planche latérale courte',
+                 dose='3 séries de 5 fois 10 secondes, chaque côté', often='4 fois par semaine',
+                 steps=('En appui sur l’avant-bras, corps aligné, tiens 10 secondes.',
+                        'Repose la hanche un instant, puis recommence.',
+                        'Trop dur : garde les genoux au sol.'),
+                 why='Des tenues de 10 secondes rendent le tronc plus rigide en 6 semaines (Lee et McGill 2015).'),
+    'back': dict(figure='birddog', name='Bras et jambe opposés',
+                 dose='3 séries de 5 fois 10 secondes, chaque côté', often='4 fois par semaine',
+                 steps=('À quatre pattes, dos plat.',
+                        'Tends un bras devant et la jambe opposée derrière, sans creuser le dos.',
+                        'Tiens 10 secondes, puis change de côté.'),
+                 why='Même programme de tenues courtes que la planche (Lee et McGill 2015).'),
+}
+
+
+def exercises(rows):
+    """The exercise of each weak point, in the order of the rows."""
+    out = []
+    for row in rows:
+        if row['state'] not in ('weak', 'uneven'):
+            continue
+        key = {'bridge': 'hinge' if row.get('uneven') else 'nordic', 'extensor': 'back'}.get(row['key'], row['key'])
+        out.append(dict(EXERCISES[key], key=key, muscle=row['name']))
     return out
 
 
 def to_work(test):
-    """What the session says to work on, in the order of the tests: a gap beyond its limit, a side below the
-    reference, a trunk ratio off McGill's target. Empty when nothing stands out."""
-    out = []
-    for row in rows(test):
-        if row.get('uneven'):
-            out.append(f"{row['name']} : côté {row['weak']} {number_label(row['gap'])} % en dessous")
-        elif row.get('below'):
-            out.append(f"{row['name']} : sous le repère ({', '.join(row['below'])})")
-    for item in trunk_ratios(test):
-        if not item['ok']:
-            out.append(f"Tronc : {item['label'].lower()} {item['text']} (visé : moins de {item['target_text']})")
-    return out
+    """The weak points in one line each (Mes tests). Empty when nothing stands out."""
+    return [f"{row['name']} : {row['text'][0].lower()}{row['text'][1:].split('. ')[0].rstrip('.')}"
+            for row in rows(test) if row['state'] in ('weak', 'uneven')]
