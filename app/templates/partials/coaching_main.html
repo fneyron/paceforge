@@ -257,13 +257,18 @@
     </section>
 
     {#- ── the day chosen ── -#}
-    <section class="pf-cal-detail" id="jour" aria-labelledby="coach-day-h" tabindex="-1">
+    {#- on a phone's week the sessions are not said again under it (owner, 23 Dec 2026: « Pourquoi remettre la séance en
+        dessous ? On la déjà en cliquant dessus »): the card keeps the day's actions and what the week does not say;
+        `data-bare`: a day with nothing of that shows no card at all -#}
+    {% set asks = dt.sessions|selectattr("status", "equalto", "done")|selectattr("ressenti", "none")|list|length > 0 and not scope.coach %}
+    {% set bare = not (asks or note or p.moving or dt.can_off or dt.can_add or dt.away or dt.went or dt.rest or (p.events or {}).get(p.selected)) %}
+    <section class="pf-cal-detail" id="jour"{{ ' data-bare' if bare }} aria-labelledby="coach-day-h" tabindex="-1">
         {% if not dt.rate_id %}<span id="ressenti" class="pf-cal-anchor"></span>{% endif %}
         <h2 class="pf-cal-dtitle" id="coach-day-h">{{ dt.title }}</h2>
         {% if note %}<p class="pf-cal-change" role="status">{{ note }}</p>{% endif %}
         {#- an AI adjustment is not said on the day (owner, 17 Dec 2026: « Met pas que c'est ajusté en fait on s'en fiche
             de cette information »): « Prévu » shows the session as it is now -#}
-        {% if dt.off %}<p class="pf-cal-offline"><b>Indispo</b></p>
+        {% if dt.off %}<p class="pf-cal-offline is-off"><b>Indispo</b></p>
         {% elif dt.away %}<p class="pf-cal-offline"><b>Indispo</b> · ton agenda est plein ce jour.</p>{% endif %}
         {% for g in dt.went %}<p class="pf-cal-wentline">{{ g.title }} {{ g.dur }} déplacée au <a href="{{ base }}?jour={{ g.iso }}{{ vq }}#jour" hx-get="{{ base }}/calendar?jour={{ g.iso }}{{ vq }}" {{ swap|safe }} id="coach-went-{{ g.iso }}">{{ g.to }}</a>.</p>{% endfor %}
 

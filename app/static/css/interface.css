@@ -2594,6 +2594,13 @@ html[data-pf-pointer] .pf-cal-weeklink:focus-visible { outline: none; }
     .pf-cal-sopen-l { font-size: 0.9375rem; font-weight: 600; font-variant-numeric: tabular-nums; color: rgb(var(--pf-gray-700)); }
     .pf-cal-sopen-ask { justify-self: start; margin-top: 4px; padding: 2px 8px; border-radius: 999px; background: rgb(var(--pf-accent-soft)); font-size: 0.8125rem; font-weight: 600; color: rgb(var(--pf-ink)); }
     html.pf-cal-js .pf-cal-session:not(.is-open) > .pf-cal-sbody { display: none; }
+    /* the week shows the sessions already, a tap opens them: under it, only the one whose ressenti is asked; the others
+       stay for a keyboard and a screen reader (a day's link opens one session, not each of several) */
+    html.pf-cal-js:not([data-coach-vue="mois"]) .pf-cal-page:not([data-vue]) .pf-cal-sopen:not(:has(.pf-cal-sopen-ask), :focus-visible), html.pf-cal-js .pf-cal-page[data-vue="semaine"] .pf-cal-sopen:not(:has(.pf-cal-sopen-ask), :focus-visible) { position: absolute; width: 1px; height: 1px; min-height: 0; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+    html.pf-cal-js:not([data-coach-vue="mois"]) .pf-cal-page:not([data-vue]) .pf-cal-session:not(:has(.pf-cal-sopen-ask)), html.pf-cal-js .pf-cal-page[data-vue="semaine"] .pf-cal-session:not(:has(.pf-cal-sopen-ask)) { margin: 0; }
+    html.pf-cal-js:not([data-coach-vue="mois"]) .pf-cal-page:not([data-vue]) .pf-cal-offline.is-off, html.pf-cal-js .pf-cal-page[data-vue="semaine"] .pf-cal-offline.is-off { display: none; }
+    html.pf-cal-js:not([data-coach-vue="mois"]) .pf-cal-page:not([data-vue]) .pf-cal-detail[data-bare], html.pf-cal-js .pf-cal-page[data-vue="semaine"] .pf-cal-detail[data-bare] { padding: 0; border: 0; background: none; }
+    html.pf-cal-js:not([data-coach-vue="mois"]) .pf-cal-page:not([data-vue]) .pf-cal-detail[data-bare] > .pf-cal-dtitle, html.pf-cal-js .pf-cal-page[data-vue="semaine"] .pf-cal-detail[data-bare] > .pf-cal-dtitle { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); }
     html.pf-cal-js .pf-cal-session.is-open > .pf-cal-sopen { display: none; }
     html.pf-cal-js .pf-cal-session.is-open > .pf-cal-sbody { position: fixed; inset: 0; z-index: 70; overflow-y: auto; overscroll-behavior: contain; padding: max(16px, env(safe-area-inset-top)) 16px max(24px, env(safe-area-inset-bottom)); background: rgb(var(--pf-surface)); }
     html.pf-cal-js .pf-cal-session.is-open .pf-cal-sclose { display: inline-flex; }

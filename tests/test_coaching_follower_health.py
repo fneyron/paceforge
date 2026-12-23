@@ -36,8 +36,9 @@ HEALTH_WORDS = ("bpm", "Cardio moyen", "récupération basse", "Récupération b
 
 
 def _main(html: str) -> str:
-    """The page's content (the follower's own navigation aside)."""
-    return html.split('id="main-content"')[-1].split("<footer")[0].split('<nav aria-label="Navigation mobile"')[0]
+    """The page's content (the follower's own navigation aside), after the tag that opens it: its data-build is a hash
+    of the assets, which may hold any seeded number by chance (« …f163d… », 23 Dec 2026)."""
+    return html.split('id="main-content"')[-1].partition(">")[2].split("<footer")[0].split('<nav aria-label="Navigation mobile"')[0]
 
 
 def _no_health(html: str) -> None:

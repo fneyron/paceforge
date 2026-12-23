@@ -1445,6 +1445,10 @@ d’état qu’il faut expliquer est un défaut. Aucune règle du plan n’a cha
 **`/coaching`, de haut en bas** (`partials/coaching_main.html`, la partie remplacée sur place à chaque toucher ;
 `services/coaching_screen.py` fait chaque chaîne) :
 
+Sur un téléphone, en semaine, la carte du jour ne redit pas les séances (propriétaire, 23 déc. 2026 : « Pourquoi
+remettre la séance en dessous ? ») : elles s’ouvrent en touchant la semaine. Elle garde les actions du jour, et la séance
+faite dont le ressenti manque ; un jour passé sans rien de cela n’a pas de carte. En mois, la carte courte reste.
+
 1. **L’en-tête** : une ligne, « J‑54 · Trail des Crêtes · 5h00 » (le temps est le lien de la page de course ; sans
    course, le mot de l’intention), et « Options » (un bouton qui dit son nom).
 2. **Le plan d’un coup d’œil** : une barre par semaine, haute comme son temps prévu, colorée par sa phase ; la
