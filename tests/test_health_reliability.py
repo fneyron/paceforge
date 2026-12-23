@@ -77,8 +77,8 @@ async def test_a_card_whose_30_days_are_all_out_of_range_keeps_its_latest_valid_
     await db_session.flush()
     cards = {c['key']: c for c in await daily_context(db_session, test_user.id, today)}
     assert (cards['hr_day']['value'], cards['hr_day']['latest'], cards['hr_day']['stale']) == \
-        ('62\u202fbpm', '04/09/2026', True)
-    assert (cards['steps']['value'], cards['steps']['latest']) == ('8000\u202fpas', '04/09/2026')
+        ('62\u202fbpm', '4 sept. 2026', True)
+    assert (cards['steps']['value'], cards['steps']['latest']) == ('8000\u202fpas', '4 sept. 2026')
 
 
 async def test_the_weight_card_names_its_scale_and_never_ages_an_undated_typed_value(db_session, test_user):
@@ -99,7 +99,7 @@ async def test_the_weight_card_names_its_scale_and_never_ages_an_undated_typed_v
     card = next(c for c in await daily_context(db_session, test_user.id, today, now=at + timedelta(days=43))
                 if c['key'] == 'weight')
     assert (card['title'], card['value'], card['latest'], card['source'], card['stale'], card['chart']) == \
-        ('Poids', '70,2\u202fkg', '01/09/2026', 'Apple Santé · Balance', True, None)
+        ('Poids', '70,2\u202fkg', '1 sept. 2026', 'Apple Santé · Balance', True, None)
 
 
 async def test_mobile_changes_refresh_sante_even_within_one_second(db_session, test_user):

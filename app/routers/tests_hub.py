@@ -14,9 +14,11 @@ from app.models.muscles import MuscleTest
 from app.models.user import User
 from app.routers.coaching import coaching_user
 from app.services import lactate, muscles
+from app.services.viz import d_full
 
 router = APIRouter(prefix='/coaching/tests', tags=['tests'])
 templates = Jinja2Templates(directory='app/templates')
+templates.env.filters["d_full"] = d_full
 
 
 def ago(day: date, today: date | None = None) -> str:

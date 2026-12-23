@@ -193,7 +193,7 @@ def study_examples() -> list[dict]:
          "rule": f"Aucune séance ne dépasse de plus de {pct(cp.SPIKE)}\u00a0% ta plus longue sortie "
                  f"des {cp.SPIKE_DAYS} derniers jours."},
         {"who": "Muñoz et al., 2014", "plan": True, "about": "30 coureurs amateurs, 10 semaines",
-         "rule": f"Au plus {pct(cp.HARD_SHARE)}\u00a0% du temps de la semaine en efforts durs."},
+         "rule": f"Au plus {pct(cp.HARD_SHARE)}\u00a0% du temps de la semaine en efforts intenses."},
         {"who": "Smyth et Muniz-Pumares, 2020", "plan": True,
          "about": f"carnets de plus de {fmt_int(25000)} marathoniens amateurs",
          "rule": f"Tes allures cibles viennent de tes meilleurs efforts de 400\u00a0m à 5\u00a0km "

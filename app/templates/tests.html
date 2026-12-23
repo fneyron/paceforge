@@ -16,12 +16,12 @@
             <div><dt>S1</dt><dd>{{ levels.lt1.label }} <small>{{ levels.unit }}{% if levels.lt1.hr %} · {{ levels.lt1.hr }} bpm{% endif %}</small></dd></div>
             <div><dt>S2</dt><dd>{{ levels.lt2.label }} <small>{{ levels.unit }}{% if levels.lt2.hr %} · {{ levels.lt2.hr }} bpm{% endif %}</small></dd></div>
         </dl>
-        {% if history and history.change %}<p class="pf-test-change">S2 : <strong>{{ history.change }}</strong> depuis le {{ history.since.strftime('%d/%m/%Y') }}</p>{% endif %}
+        {% if history and history.change %}<p class="pf-test-change">S2 : <strong>{{ history.change }}</strong> depuis le {{ history.since|d_full }}</p>{% endif %}
         {% if history and history.rows|length > 1 %}
         <div class="pf-ntable-wrap" tabindex="0" role="region" aria-label="Seuils des tests comparables">
             <table class="pf-ntable"><caption class="sr-only">Seuils des tests au même protocole, du plus récent au plus ancien</caption>
             <thead><tr><th scope="col">Test</th><th scope="col">S1</th><th scope="col">S2</th></tr></thead>
-            <tbody>{% for r in history.rows %}<tr><th scope="row"><a href="/sante/lactate/{{ r.test.id }}">{{ r.test.tested_on.strftime('%d/%m/%Y') }}</a></th><td>{{ r.lt1 }}</td><td>{{ r.lt2 }}</td></tr>{% endfor %}</tbody></table>
+            <tbody>{% for r in history.rows %}<tr><th scope="row"><a href="/sante/lactate/{{ r.test.id }}">{{ r.test.tested_on|d_full }}</a></th><td>{{ r.lt1 }}</td><td>{{ r.lt2 }}</td></tr>{% endfor %}</tbody></table>
         </div>
         <p class="pf-viz-cap">Seuls les tests au même protocole, au même lecteur et aux mêmes durées de palier sont comparés.</p>
         {% endif %}

@@ -41,7 +41,7 @@ from app.services import coros_watch
 from app.services import health_consent
 from app.services import race_prep as rp
 from app.services import watch_targets
-from app.services.viz import d_short, fr_int, fr_num, hm
+from app.services.viz import d_full, d_short, fr_int, fr_num, hm
 from app.routers.settings import TOOL_ANCHORS, tool_url
 from app.routers.settings import render as render_settings
 
@@ -49,6 +49,7 @@ logger = logging.getLogger(__name__)
 templates = Jinja2Templates(directory="app/templates")
 templates.env.filters["fr_num"] = fr_num
 templates.env.filters["fr_int"] = fr_int
+templates.env.filters["d_full"] = d_full
 
 router = APIRouter(tags=["coaching"])
 

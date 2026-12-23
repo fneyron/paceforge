@@ -1317,13 +1317,13 @@ def _weeks(html: str) -> list[tuple[str, str, list[str]]]:
     out = []
     for key, label, body in re.findall(r'<section id="week-([\d-]+)">\s*<div class="pf-week-heading">\s*'
                                        r'<h2 class="pf-h3" tabindex="-1">([^<]+)</h2>(.*?)</section>', html, re.S):
-        out.append((key, label.strip(), re.findall(r'<span class="pf-item-sub block">(\w+ \d\d/\d\d)', body)))
+        out.append((key, label.strip(), re.findall(r'<span class="pf-item-sub block">(\w+\. \d+ \w+\.)', body)))
     return out
 
 
 async def test_activites_weeks_are_the_athletes(as_user, db_session, test_user, frozen):
     """Base code: UTC Mondays — a run at 00:30 on Monday in Paris (Sunday 22:30 UTC) was in the week before, its row
-    saying « dim 04/10 »."""
+    saying « dim. 4 oct. »."""
     db_session.add_all([
         _run(test_user, 780_001, datetime(2026, 10, 4, 22, 30, tzinfo=timezone.utc), "Minuit lundi"),
         _run(test_user, 780_002, datetime(2026, 10, 4, 20, 0, tzinfo=timezone.utc), "Dimanche soir"),
@@ -1332,8 +1332,8 @@ async def test_activites_weeks_are_the_athletes(as_user, db_session, test_user, 
     await db_session.flush()
     frozen.at = datetime(2026, 10, 8, 10, tzinfo=timezone.utc)  # Thursday
     assert _weeks((await as_user.get("/activities")).text) == [
-        ("2026-10-05", "Cette semaine", ["mar 06/10", "lun 05/10"]),
-        ("2026-09-28", "Semaine dernière", ["dim 04/10"]),
+        ("2026-10-05", "Cette semaine", ["mar. 6 oct.", "lun. 5 oct."]),
+        ("2026-09-28", "Semaine dernière", ["dim. 4 oct."]),
     ]
     # Monday 00:30 in Paris: already the new week (« today » too)
     frozen.at = datetime(2026, 10, 4, 22, 45, tzinfo=timezone.utc)
@@ -1344,8 +1344,8 @@ async def test_activites_weeks_are_the_athletes(as_user, db_session, test_user, 
     await db_session.flush()
     frozen.at = datetime(2026, 10, 8, 10, tzinfo=timezone.utc)
     weeks = _weeks((await as_user.get("/activities")).text)
-    assert weeks == [("2026-10-05", "Cette semaine", ["mar 06/10"]),
-                     ("2026-09-28", "Semaine dernière", ["dim 04/10", "dim 04/10"])]
+    assert weeks == [("2026-10-05", "Cette semaine", ["mar. 6 oct."]),
+                     ("2026-09-28", "Semaine dernière", ["dim. 4 oct.", "dim. 4 oct."])]
     # the « load more » partial reads the same weeks
     part = (await as_user.get("/partials/activities?page=1")).text
     assert [w[:2] for w in _weeks(part)] == [w[:2] for w in weeks]

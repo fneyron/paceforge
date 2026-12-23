@@ -773,6 +773,12 @@ a.pf-ring:active { background: rgb(var(--pf-soft)); }
 .pf-fold { margin-top: 4px; }
 .pf-fold > summary { cursor: pointer; font-size: 0.875rem; font-weight: 600; color: rgb(var(--pf-gray-600)); min-height: 44px; display: flex; align-items: center; list-style: none; }
 .pf-fold > summary::-webkit-details-marker { display: none; }
+/* An activity's tables on a phone: every column in view, the heart rate no longer cut at the edge */
+@media (max-width: 899px) {
+    .pf-activity-page table :is(th, td) { padding-left: 6px; padding-right: 6px; }
+    .pf-activity-page table :is(th, td):first-child { padding-left: 0; }
+    .pf-activity-page table :is(th, td):last-child { padding-right: 0; }
+}
 .pf-ntable-wrap { overflow-x: auto; margin-top: 4px; border-radius: 6px; }
 .pf-ntable-wrap:focus-visible { outline: 2px solid rgb(var(--pf-accent)); outline-offset: 2px; }
 .pf-ntable { border-collapse: collapse; font-size: 0.8125rem; font-variant-numeric: tabular-nums; white-space: nowrap; }

@@ -9,9 +9,11 @@ from app.dependencies import get_current_user, get_db
 from app.models.lactate import LactateTest
 from app.models.user import User
 from app.services import health_consent, lactate
+from app.services.viz import d_full
 
 router = APIRouter(prefix='/sante/lactate', tags=['lactate'])
 templates = Jinja2Templates(directory='app/templates')
+templates.env.filters["d_full"] = d_full
 
 
 async def owned(db, user, test_id):

@@ -29,10 +29,12 @@ from app.services import (block_response, coaching, coaching_today, coros, d_pri
                           late_speed, runner_form)
 from app.services.sante import health_page
 from app.services.watch_sync_status import sync_notice
+from app.services.viz import d_full
 from app.routers.garmin import garmin_offered
 
 logger = logging.getLogger(__name__)
 templates = Jinja2Templates(directory="app/templates")
+templates.env.filters["d_full"] = d_full
 templates.env.globals["garmin_offered"] = garmin_offered  # Garmin only through its official connection
 # the plan adjusted by an AI exists (features.plan_ai_enabled): the COROS notice and /privacy say so, never before
 templates.env.globals["plan_ai_active"] = plan_ai_enabled

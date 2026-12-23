@@ -30,10 +30,10 @@ PACES = ("L’allure vient de tes meilleurs efforts du 400 m au 5 km des 16 dern
          "Pas assez de sorties : rien n’est affiché, et la sensation reste le repère.")
 WATTS = "Avec ta FTP, les efforts ont une cible en watts."
 CHANGES = ("Il se relit chaque nuit et à chaque ouverture. Ce que tu as fait, modifié ou déplacé, il n’y touche jamais.",
-           "Une sortie imprévue : il lit si elle était dure ou tranquille, et réorganise la semaine. Il l’a crue "
-           "dure ? Un ressenti « Facile » la rend tranquille.",
+           "Une sortie imprévue : il lit si elle était intense ou tranquille, et réorganise la semaine. Il l’a crue "
+           "intense ? Un ressenti « Facile » la rend tranquille.",
            "Le facile te paraît dur, ou des séances sautent : la semaine suivante s’allège.")
-FORM = ("« Adapter à ma forme », si tu l’actives : après une nuit de récupération basse (VFC, sommeil, FC de repos), ta "
+FORM = ("« Adapter à ma forme », si tu l’actives : après une nuit de récupération basse (VFC, sommeil, FC de nuit), ta "
         "séance intense devient un footing et se décale.")
 RACE = ("Il vise ton objectif, sinon l’estimation de la page de ta course.",
         "Deux semaines d’affûtage avant : le volume baisse, quelques efforts courts restent.")

@@ -5,7 +5,7 @@ import pytest
 
 from app.models.health import HealthMetric
 from app.models.mobile import MobileDaily
-from app.services import nights as nt, sante, sante_explain, sante_load
+from app.services import nights as nt, sante, sante_explain, sante_load, viz
 from app.services.sante_daily import daily_card, daily_context
 from tests.test_sante_score import D, _nights, _rich, night_rows
 from tests.test_viz import _env
@@ -139,7 +139,7 @@ async def test_actual_nightly_respiration_moves_unchanged_and_phone_day_respirat
     expected = next(c for c in original if c["key"] == "resp_night")
     p = await sante.health_page(db_session, test_user.id, today=D, now=now)
     assert p["respiration"] == expected
-    assert p["respiration"]["latest"] == last_night.strftime("%d/%m/%Y")
+    assert p["respiration"]["latest"] == viz.d_full(last_night)
     assert p["respiration"]["source"] == "Garmin (résumé)"
     assert "daily" not in p and not any(t["key"] == "resp_day" for t in p["trends"])
     item = next(i for i in p["explanations"]["items"] if i["key"] == "resp_night")

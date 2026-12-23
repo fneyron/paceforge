@@ -227,12 +227,12 @@
                 <div><dt>S1</dt><dd>{{ lt.lt1.label }}{% if lt.lt1.hr %}<small>{{ lt.lt1.hr }} bpm</small>{% endif %}</dd></div>
                 <div><dt>S2</dt><dd>{{ lt.lt2.label }}{% if lt.lt2.hr %}<small>{{ lt.lt2.hr }} bpm</small>{% endif %}</dd></div>
             </dl>
-            {% if ch %}<svg class="pf-lactate-spark" viewBox="{{ ((ch.curves[0].points|selectattr('intensity', 'gt', 0)|map(attribute='x')|min) - 10)|round(1) }} 10 {{ (314 - (ch.curves[0].points|selectattr('intensity', 'gt', 0)|map(attribute='x')|min))|round(1) }} 152" preserveAspectRatio="none" width="150" height="82" role="img" aria-label="Courbe du lactate du test du {{ lactate_card.test.tested_on.strftime('%d/%m/%Y') }}, S1 et S2 marqués">
+            {% if ch %}<svg class="pf-lactate-spark" viewBox="{{ ((ch.curves[0].points|selectattr('intensity', 'gt', 0)|map(attribute='x')|min) - 10)|round(1) }} 10 {{ (314 - (ch.curves[0].points|selectattr('intensity', 'gt', 0)|map(attribute='x')|min))|round(1) }} 152" preserveAspectRatio="none" width="150" height="82" role="img" aria-label="Courbe du lactate du test du {{ lactate_card.test.tested_on|d_full }}, S1 et S2 marqués">
                 {% for m in ch.marks %}<line x1="{{ m.x }}" x2="{{ m.x }}" y1="20" y2="158" class="pf-lactate-mark"/>{% endfor %}
                 {% for curve in ch.curves if not curve.previous %}{% set pts = curve.points|selectattr('intensity', 'gt', 0)|list %}<polyline points="{% for pt in pts %}{{ pt.x }},{{ pt.y }} {% endfor %}" class="pf-spark-line"/>{% for pt in pts %}<circle cx="{{ pt.x }}" cy="{{ pt.y }}" r="5" class="pf-lactate-dot"/>{% endfor %}{% endfor %}
             </svg>{% endif %}
         </div>
-        <p class="pf-viz-cap">{{ lt.unit }} · test du {{ lactate_card.test.tested_on.strftime('%d/%m/%Y') }}</p>
+        <p class="pf-viz-cap">{{ lt.unit }} · test du {{ lactate_card.test.tested_on|d_full }}</p>
         {% endif %}
     </div>
 </section>

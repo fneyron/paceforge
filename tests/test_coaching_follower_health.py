@@ -30,7 +30,7 @@ LEAD = ("La personne à qui tu donnes le code voit ton plan. Tu choisis si elle 
 QUIET = "ne partage pas"  # the line the owner had removed (8 Dec 2026): never on any screen
 # distinctive values seeded for the athlete: none may reach a follower while the switch is off
 RUN_HR, LAP_HR, MAX_HR, WEIGHT = 163, 171, 197, 61.7
-HEALTH_WORDS = ("bpm", "Cardio moyen", "récupération basse", "Récupération basse", "allégée", "VFC", "FC de repos",
+HEALTH_WORDS = ("bpm", "FC moyenne", "récupération basse", "Récupération basse", "allégée", "VFC", "FC de repos",
                 "Santé de", "comptée comme", "/sante", "pf-fitness-only", "Données fournies par COROS",
                 "average_heartrate", "battements")
 
@@ -195,7 +195,7 @@ async def test_on_the_follower_reads_the_heart_rate_the_recovery_and_the_reading
     # « Fait »: the average and the laps' heart rate; the readings; never her controls nor the activity's page
     done = (await client.get(f"{base}?jour={tue}")).text
     tue_detail = done.split('<section class="pf-cal-detail" id="jour"')[1].split("</section>\n    </div>")[0]
-    assert f"{RUN_HR} bpm" in tue_detail and "Cardio moyen" in tue_detail
+    assert f"{RUN_HR} bpm" in tue_detail and "FC moyenne" in tue_detail
     assert f'{LAP_HR}' in tue_detail, "the laps chart's heart rate"
     assert "/activity/" not in tue_detail and "/runs/" not in tue_detail and "data-feel" not in tue_detail
     # nothing of the agenda, the weight, another follower — whatever the switch
@@ -211,7 +211,7 @@ async def test_turned_off_it_is_gone_at_the_next_page_load(client, people, db_se
     _plan, tue = await _scene(client, db_session, people, clock)
     await _on(client, db_session, athlete, coach)
     base = f"/coaching/athletes/{athlete.id}"
-    assert "Cardio moyen" in (await _as(client, coach).get(f"{base}?jour={tue}")).text
+    assert "FC moyenne" in (await _as(client, coach).get(f"{base}?jour={tue}")).text
     shared = await client.get(f"{base}/sante")
     assert shared.status_code == 200
     for js in ("/static/js/pf-viz.js", "/static/js/sante-charts.js"):  # the same charts as /sante, drawn here too
@@ -257,7 +257,7 @@ async def test_the_athletes_health_consent_withdrawn_takes_it_all_and_clears_the
     athlete.health_consent_version = "old"
     await db_session.flush()
     assert (await _as(client, coach).get(f"/coaching/athletes/{athlete.id}/sante")).status_code == 404
-    assert "Cardio moyen" not in (await client.get(f"/coaching/athletes/{athlete.id}?jour={tue}")).text
+    assert "FC moyenne" not in (await client.get(f"/coaching/athletes/{athlete.id}?jour={tue}")).text
     from app.services import health_consent
 
     health_consent.record(athlete)  # given again: an older choice does not come back by itself

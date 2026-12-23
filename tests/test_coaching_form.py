@@ -94,7 +94,7 @@ async def test_the_option_is_offered_only_with_the_consent_and_an_index_and_is_o
     page = (await client.get("/settings")).text
     switch = re.search(r'<button[^>]*id="coach-form-switch"[^>]*>', page).group(0)
     assert 'role="switch"' in switch and 'aria-checked="false"' in switch and 'value="on"' in switch
-    assert ">Adapter à ma forme<small>" in page and "(VFC, sommeil, FC de repos)" in page
+    assert ">Adapter à ma forme<small>" in page and "(VFC, sommeil, FC de nuit)" in page
     assert "Activé le" not in page
     await db_session.refresh(plan)
     assert plan.form_on_at is None, "seeing the switch turns nothing on"
@@ -108,7 +108,7 @@ async def test_the_option_is_offered_only_with_the_consent_and_an_index_and_is_o
     assert 'aria-checked="true"' in switch and 'value="off"' in switch
     # the switch alone: what it reads and that the follower never sees why are said in « Comment ça marche »
     how = page.split('id="methode"')[1]
-    assert "En savoir plus" not in page and "VFC, sommeil, FC de repos" in how
+    assert "En savoir plus" not in page and "VFC, sommeil, FC de nuit" in how
     assert "La personne qui suit ton plan ne voit jamais pourquoi." in how
     # the privacy policy says it, while Coaching exists
     policy = (await client.get("/privacy")).text

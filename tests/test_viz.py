@@ -39,7 +39,9 @@ NN = " "
 
 
 def _env():
-    return Environment(loader=FileSystemLoader(str(ROOT / "app" / "templates")), autoescape=select_autoescape())
+    env = Environment(loader=FileSystemLoader(str(ROOT / "app" / "templates")), autoescape=select_autoescape())
+    env.filters["d_full"] = viz.d_full  # as the routers register it
+    return env
 
 
 def render(src: str, **ctx) -> str:

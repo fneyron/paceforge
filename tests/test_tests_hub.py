@@ -50,7 +50,7 @@ async def test_page_with_and_without_tests(client, db_session, test_user):
                               results={'calf': {'left': 20, 'right': 30}}))
     await db_session.flush()
     page = (await client.get('/coaching/tests')).text
-    assert '<dt>S1</dt>' in page and 'depuis le 01/10/2026' in page and page.count('href="/sante/lactate/') == 3
+    assert '<dt>S1</dt>' in page and 'depuis le 1 oct. 2026' in page and page.count('href="/sante/lactate/') == 3
     assert 'À travailler' in page and 'Voir les résultats' in page
     lac_page = (await client.get('/sante/lactate')).text
     assert 'href="/coaching/tests">' in lac_page and 'Mes tests</a>' in lac_page

@@ -24,7 +24,7 @@ from app.services.strava import StravaService
 from app.services.strava_activities import adopt_zone, import_recent
 from app.services.timezones import athlete_zone, local_date, zone_of
 from app.services.training_view import spike_ids
-from app.services.viz import fr_int, fr_num, hm
+from app.services.viz import d_short, fr_int, fr_num, hm
 from app.services.viz import dplus as dplus_fmt
 from app.routers.garmin import garmin_offered
 
@@ -39,6 +39,8 @@ templates.env.globals["garmin_offered"] = garmin_offered  # Garmin only through 
 templates.env.globals["named_publicly"] = named_publicly
 templates.env.filters["fr_num"] = fr_num
 templates.env.filters["fr_int"] = fr_int
+templates.env.filters["d_short"] = d_short
+templates.env.filters["hm"] = hm
 
 router = APIRouter(tags=["dashboard"])
 

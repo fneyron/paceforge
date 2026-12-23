@@ -3,7 +3,6 @@
    in words under its date (v4.3: no ▲ on the chart any more). #}
 {% set dim = activity.is_duplicate or activity.is_false_start %}
 {% set distance_first = activity.distance > 0 and activity.sport_type not in ['WeightTraining', 'Workout', 'Crossfit', 'Yoga', 'Pilates', 'Stretching', 'Mobility'] %}
-{% set days = ['lun', 'mar', 'mer', 'jeu', 'ven', 'sam', 'dim'] %}
 <a href="/activity/{{ activity.id }}"
    id="activity-row-{{ activity.id }}"
    class="pf-activity-row {% if dim %}opacity-60{% endif %}">
@@ -31,15 +30,15 @@
                   title="Enregistrement très court">faux départ</span>
             {% endif %}
         </span>
-        <span class="pf-item-sub block">{{ days[activity.start_date.weekday()] }} {{ activity.start_date.strftime('%d/%m') }}{% if activity.source %} · <span class="pf-source-inline" data-source="{{ activity.source.source }}">{{ activity.source.name }}</span>{% endif %}</span>
+        <span class="pf-item-sub block">{{ activity.start_date|d_short }}{% if activity.source %} · <span class="pf-source-inline" data-source="{{ activity.source.source }}">{{ activity.source.name }}</span>{% endif %}</span>
         {% if spikes and activity.id in spikes %}<span class="pf-item-flag">plus longue que d'habitude</span>{% endif %}
     </span>
     <span class="pf-activity-mobile-stats tabular-nums">
         {% if distance_first %}
         <b class="pf-activity-primary">{{ activity.distance_km|fr_num }}<small> km</small></b>
-        <span>{{ activity.duration_formatted }}</span>
+        <span>{{ (activity.moving_time / 60)|hm }}</span>
         {% else %}
-        <b class="pf-activity-primary">{{ activity.duration_formatted }}</b>
+        <b class="pf-activity-primary">{{ (activity.moving_time / 60)|hm }}</b>
         {% if activity.average_heartrate %}<span>{{ activity.average_heartrate|int }} bpm</span>{% endif %}
         {% endif %}
         {% if activity.elevation_m %}<span>+{{ activity.elevation_m|fr_int }} m</span>{% endif %}
@@ -49,7 +48,7 @@
     <span class="pf-act-stats hidden sm:flex items-center gap-6 shrink-0 text-right tabular-nums">
         <span class="w-16">{% if distance_first %}<b class="block text-[16px] font-semibold text-ink">{{ activity.distance_km|fr_num }}<small class="pf-act-u"> km</small></b><span class="pf-label">km</span>{% else %}<b class="pf-act-none block text-[16px] font-semibold text-gray-300">—</b><span class="pf-label">km</span>{% endif %}</span>
         <span class="pf-act-dplus w-14">{% if activity.elevation_m %}<b class="block text-[16px] font-semibold text-ink">+{{ activity.elevation_m|fr_int }}<small class="pf-act-u"> m</small></b>{% else %}<b class="pf-act-none block text-[16px] font-semibold text-gray-300">—</b>{% endif %}<span class="pf-label">D+</span></span>
-        <span class="w-16"><b class="block text-[16px] font-semibold text-ink">{{ activity.duration_formatted }}</b><span class="pf-label">durée</span></span>
+        <span class="w-16"><b class="block text-[16px] font-semibold text-ink">{{ (activity.moving_time / 60)|hm }}</b><span class="pf-label">durée</span></span>
         {% set pace = activity.pace_formatted %}{% if pace %}{% set pv, pu = pace.rsplit(' ', 1) if ' ' in pace else pace.split('/', 1) %}{% set pu = (' ' if ' ' in pace else '/') ~ pu %}{% endif %}
         <span class="pf-act-pace hidden md:block w-20">{% if pace %}<b class="block text-[16px] font-semibold text-ink">{{ pv }}<span class="pf-act-pu">{{ pu }}</span></b>{% else %}<b class="pf-act-none block text-[16px] font-semibold text-ink">—</b>{% endif %}<span class="pf-label">{% if activity.sport_group == 'bike' %}vitesse{% else %}allure{% endif %}</span></span>
         <span class="pf-act-hr hidden lg:block w-12">{% if activity.average_heartrate %}<b class="block text-[16px] font-semibold text-ink">{{ activity.average_heartrate|int }}<small class="pf-act-u"> bpm</small></b><span class="pf-label">bpm</span>{% endif %}</span>

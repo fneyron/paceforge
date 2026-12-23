@@ -82,7 +82,7 @@ def test_habit_follows_the_coaching_level():
 def test_lactate_is_shown_never_rated():
     assert ap.lactate(0, None).verdict is None and ap.lactate(0, None).missing
     q = ap.lactate(2, date(2026, 12, 1))
-    assert q.verdict is None and q.value == "Dernier test le 01/12/2026"
+    assert q.verdict is None and q.value == "Dernier test le 1 déc. 2026"
 
 
 async def test_santé_no_longer_shows_the_matrix(client, db_session, test_user):

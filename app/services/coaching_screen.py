@@ -60,8 +60,9 @@ def short_dur(minutes: float) -> str:
 
 
 BUILD_LEVELS = {2: "Facile (endurance)", 3: "Soutenu (seuil)", 4: "Vite (VMA, PMA à vélo)"}
+KIND_CHOICE = {cp.QUALITY: "Séance intense"}  # a type to pick: « Séance » alone says nothing beside « Footing »
 BUILD_OPTIONS = {
-    "kinds": [(k, cp.KINDS[k]) for k in co.BUILT_KINDS],
+    "kinds": [(k, KIND_CHOICE.get(k, cp.KINDS[k])) for k in co.BUILT_KINDS],
     "levels": [(n, BUILD_LEVELS[n]) for n in cp.CUSTOM_LEVELS],
     "reps": list(range(cp.CUSTOM_REPS[0], cp.CUSTOM_REPS[1] + 1)),
     "efforts": [(x, cp.secs(x)) for x in cp.CUSTOM_EFFORTS],
@@ -761,7 +762,7 @@ def _done_block(run, ctx: Ctx, row=None) -> dict:
     facts = []
     if run.km > 0:
         facts.append({"label": "Distance", "value": f"{viz.fr_num(run.km, 1)}{NNBSP}km"})
-    facts.append({"label": "Temps", "value": hm(run.minutes)})
+    facts.append({"label": "Durée", "value": hm(run.minutes)})
     ride = load_family(run.sport) == "bike"  # a ride: its speed, not a pace (docs/coaching.md › « Le vélo »)
     speed = run.speed or (run.km * 1000 / (run.minutes * 60) if run.km and run.minutes else None)
     p = None if ride else pace_of(speed) if speed else None
@@ -770,10 +771,10 @@ def _done_block(run, ctx: Ctx, row=None) -> dict:
     elif ride and speed:
         facts.append({"label": "Vitesse moyenne", "value": f"{viz.fr_num(speed * 3.6, 1)}{NNBSP}km/h"})
     if run.hr and ctx.sees:
-        facts.append({"label": "Cardio moyen", "value": f"{int(round(run.hr))}{NNBSP}bpm"})
+        facts.append({"label": "FC moyenne", "value": f"{int(round(run.hr))}{NNBSP}bpm"})
     if run.dplus >= 1:
         climb = cv.climb_of(row) if row is not None else None
-        facts.append({"label": "Dénivelé", "value": viz.dplus(run.dplus) + (f" (visé {viz.dplus(climb)})"
+        facts.append({"label": "D+", "value": viz.dplus(run.dplus) + (f" (visé {viz.dplus(climb)})"
                                                                               if climb else "")})
     laps = ctx.laps.get(run.id)
     if not ctx.sees and isinstance(laps, list):
@@ -1093,7 +1094,8 @@ def page(state: co.State, *, d: date | None = None, w: date | None = None, m: da
         # the plan's sport and the other one (docs/coaching.md › « Le vélo »): a session added says which; the kinds
         # in the plan's words, each with its two words for the select that follows « Sport »
         "sport": co.plan_sport(state.plan), "sports": [(k, cp.SPORT_WORD[k]) for k in cp.SPORTS],
-        "kinds": [(k, (cp.KINDS_BIKE if co.plan_sport(state.plan) == cp.BIKE else cp.KINDS)[k]) for k in cp.EDITABLE],
+        "kinds": [(k, (cp.KINDS_BIKE if co.plan_sport(state.plan) == cp.BIKE else {**cp.KINDS, **KIND_CHOICE})[k])
+                  for k in cp.EDITABLE],
         "kinds_run": cp.KINDS, "kinds_bike": cp.KINDS_BIKE,
         "build": BUILD_OPTIONS,
         "weekdays": list(JOURS),

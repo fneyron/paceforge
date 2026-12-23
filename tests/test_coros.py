@@ -27,7 +27,7 @@ from app.dependencies import get_current_user
 from app.models.coros import CorosConnection, OAuthClient
 from app.models.health import HealthMetric, HealthSample
 from app.models.user import User
-from app.services import coros
+from app.services import coros, viz
 from app.services.health import Daily, current_form, hrv_same_scale
 from tests import owner_coros as oc
 
@@ -1168,8 +1168,8 @@ async def test_latest_hrv_status_uses_accepted_measurement_date_not_sync_or_othe
                                    source=source, details=details))
     await db_session.flush()
     status = await coros.coros_status(db_session, test_user.id)
-    assert f"nuit du {today.strftime('%d/%m')} pas encore reçue" in status["hrv_note"]
-    assert f"Dernière VFC reçue : {(today - timedelta(days=1)).strftime('%d/%m/%Y')}" in status["hrv_note"]
+    assert f"nuit du {viz.d_full(today)} pas encore reçue" in status["hrv_note"]
+    assert f"Dernière VFC reçue : {viz.d_full(today - timedelta(days=1))}" in status["hrv_note"]
     from app.services.sante import _night_state
     assert (await _night_state(db_session, test_user.id, today, {"COROS"}))["COROS"]["hrv_pending"]
     current = (await db_session.execute(select(HealthMetric).where(

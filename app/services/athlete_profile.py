@@ -22,6 +22,7 @@ from datetime import date, timedelta
 from app.services import coaching_pace as pace
 from app.services import coaching_plan as cp
 from app.services import sante_training as st
+from app.services import viz
 
 FORCE, MOYENNE, FAIBLESSE = "force", "moyenne", "faiblesse"
 
@@ -178,7 +179,7 @@ def lactate(tests: int, last: date | None) -> Quality:
     if not tests or last is None:
         return Quality("lactate", "Seuils au lactate", None, reference=reference,
                        missing="Un test au lactate (Santé › Seuils lactate).")
-    return Quality("lactate", "Seuils au lactate", None, f"Dernier test le {last.strftime('%d/%m/%Y')}", reference)
+    return Quality("lactate", "Seuils au lactate", None, f"Dernier test le {viz.d_full(last)}", reference)
 
 
 def build(critical, runs, level, tests: int = 0, last_test: date | None = None, sex: str | None = None) -> Profile:

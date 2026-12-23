@@ -167,7 +167,7 @@ async def test_revoke_and_delete_are_scoped_to_current_user(client, db_session, 
 def test_old_steps_have_a_date_no_fake_current_chart_and_no_trend():
     today = date(2026, 10, 10)
     c = daily_card('steps', [HealthMetric(date=date(2026, 8, 17), metric='steps', value=4000, source='Garmin')], today)
-    assert c['stale'] and c['latest'] == '17/08/2026' and c['chart'] is None and c['trend'] is None
+    assert c['stale'] and c['latest'] == '17 août 2026' and c['chart'] is None and c['trend'] is None
 
 
 def test_steps_axis_starts_at_zero_and_preserves_large_and_small_measurements():
