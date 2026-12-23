@@ -106,9 +106,9 @@ async def test_by_default_every_account_has_coaching(client: AsyncClient, people
     _as(client, people.outsider)  # any account: no list names it
     page = (await client.get("/activities")).text
     top = page.split('class="pf-nav"')[1].split("</nav>")[0]
-    bar = page.split('class="pf-tabbar is-four"')[1].split("</nav>")[0]
+    bar = page.split('class="pf-tabbar"')[1].split("</nav>")[0]
     for nav in (top, bar):
-        assert re.findall(r"<span>([^<]+)</span>", nav) == ["Santé", "Coaching", "Courses", "Activités"]
+        assert re.findall(r"<span>([^<]+)</span>", nav) == ["Santé", "Coaching", "Courses"]
     onboarding = await client.get("/coaching")
     assert onboarding.status_code == 200 and "Créer mon plan" in onboarding.text
     assert 'href="/coaching" aria-current="page"' in onboarding.text
@@ -195,10 +195,11 @@ async def test_only_the_accounts_of_the_list_have_it(client: AsyncClient, people
         assert (await client.get(path)).status_code == 404, path
     page = (await client.get("/activities")).text
     assert "/coaching" not in page
+    assert page.count('<a href="/activities" aria-current="page"') == 2, "without Coaching, Activités keeps its entry"
     _as(client, people.athlete)
     page = (await client.get("/activities")).text
     assert 'href="/coaching" class="pf-coach-entry pf-old-shell-only"' in page, "the entry card at the top of Activités"
-    assert page.count('<a href="/coaching"') == 3 and "pf-tabbar is-four" in page, "the 4th entry, header and bar"
+    assert page.count('<a href="/coaching"') == 4, "header, bar, the entry card, the way back"
     assert page.index("pf-coach-entry") < page.index('id="sync-msg"') + 2000
     onboarding = await client.get("/coaching")
     assert onboarding.status_code == 200 and "Créer mon plan" in onboarding.text
@@ -953,3 +954,20 @@ async def test_the_page_prints_each_number_once_and_explains_in_one_fold(client,
     assert f'id="coach-m-{easy.day}"' in month and f'id="coach-w-{easy.day}"' in month
     assert (await client.get("/coaching/calendar?d=nonsense", headers=HTMX)).status_code == 200
     assert (await client.get("/coaching/calendar?d=2026-11-21")).status_code == 303, "a partial opened by itself"
+
+
+async def test_the_activities_are_a_view_of_coaching(client, people, db_session):
+    """Owner, 23 Dec 2026: « Garde juste coaching pour voir les activités ». « Liste » beside « Semaine | Mois », on the
+    athlete's own plan; without a plan, « Mes activités » on Coaching's questions and the way back on the list."""
+    _as(client, people.outsider)
+    assert 'id="coach-activities-link" href="/activities"' in (await client.get("/coaching")).text
+    page = (await client.get("/activities")).text
+    assert '<a href="/coaching" class="pf-back">' in page and "pf-cal-switch" not in page
+    assert '<h1 class="pf-h1 pf-h1-sub">Activités</h1>' in page
+    assert page.count('<a href="/coaching" aria-current="page"') == 2, "Coaching is the tab lit"
+    await _plan(client, db_session, people.athlete)
+    assert 'id="coach-vue-liste" href="/activities">Liste</a>' in (await client.get("/coaching")).text
+    page = (await client.get("/activities")).text
+    assert '<h1 class="pf-h1">Coaching</h1>' in page and '<a href="/activities" aria-current="true">Liste</a>' in page
+    assert '<a href="/coaching?vue=semaine">Semaine</a>' in page and '<a href="/coaching?vue=mois">Mois</a>' in page
+    assert '<a href="/coaching" class="pf-back">' not in page, "a view of the tab: no way back"

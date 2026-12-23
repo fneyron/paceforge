@@ -10,7 +10,7 @@ from starlette.templating import Jinja2Templates
 from app.config import GOOGLE_SITE_VERIFICATION
 from app.connectors import named_publicly
 from app.dependencies import get_current_user, get_db, get_optional_user
-from app.features import coaching_for_everyone, cycling_enabled, plan_ai_enabled
+from app.features import coaching_for, coaching_for_everyone, cycling_enabled, plan_ai_enabled
 from app.models.activity import Activity
 from app.models.user import User
 from app.schemas.activity import ActivitySummary
@@ -18,6 +18,7 @@ from app.services import coros_data, garmin_data
 from app.services import sante_training as st
 from app.services import strava_state
 from app.services.activity_dedupe import SPORT_GROUPS, find_duplicate_ids, is_false_start
+from app.services.coaching import get_plan
 from app.services.model_stats import athlete_figures, load_model_stats, study_examples
 from app.services.strava import StravaService
 from app.services.strava_activities import adopt_zone, import_recent
@@ -142,10 +143,12 @@ async def activities_page(
     sport = sport if sport in _FILTER_KEYS else None
     m = m if m in {k for k, _, _ in MEASURES} else None
     now, zone, today = await _clock(db, user)  # one day and clock for every part of this request
+    # Coaching › « Liste »: the way to « Semaine | Mois » for who has a plan
+    has_plan = coaching_for(user) and await get_plan(db, user.id) is not None
     recent = await _recent(db, user.id, depuis, zone) if depuis else None
     if recent is not None:
         return templates.TemplateResponse(request, "activities.html", context={
-            "user": user, "recent": recent, "weeks": [], "has_more": False,
+            "user": user, "has_plan": has_plan, "recent": recent, "weeks": [], "has_more": False,
             "page": 1, "sport": None, "filters": FILTERS, "training": None, "spikes": set(),
             "coros": await coros_data.uses_coros(db, user.id, since_days=40),
             "garmin": await garmin_data.uses_garmin(db, user.id, since_days=40)})
@@ -166,6 +169,7 @@ async def activities_page(
         request, "activities.html",
         context={
             "user": user,
+            "has_plan": has_plan,
             "weeks": weeks,
             "has_more": has_more,
             "page": page,

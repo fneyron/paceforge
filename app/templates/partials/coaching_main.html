@@ -201,6 +201,9 @@
             <div class="pf-cal-switch" role="group" aria-label="Affichage">
                 <a id="coach-vue-semaine" data-vue-link="semaine" href="{{ base }}?jour={{ p.selected }}&vue=semaine" {% if p.vue == "semaine" %}aria-current="true"{% endif %}>Semaine</a>
                 <a id="coach-vue-mois" data-vue-link="mois" href="{{ base }}?jour={{ p.selected }}&vue=mois" {% if p.vue == "mois" %}aria-current="true"{% endif %}>Mois</a>
+                {#- every activity, all sports, back to the first one: a page of its own (activities.html), the
+                    athlete's own plan only -#}
+                {% if not scope.coach %}<a id="coach-vue-liste" href="/activities">Liste</a>{% endif %}
             </div>
             <div class="pf-cal-navs pf-cal-week-nav" data-for="semaine">
                 <div class="pf-cal-nav">

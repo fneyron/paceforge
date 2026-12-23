@@ -1,9 +1,10 @@
 import { ORIGIN, trusted } from './api';
 
-export type Tab = 'health' | 'activities' | 'courses' | 'coaching' | 'devices';
-// The site's order (its header and its phone bar): Santé first, the app's first screen, then Coaching, Courses, Activités.
-export const tabs = [['health', 'Santé'], ['coaching', 'Coaching'], ['courses', 'Courses'], ['activities', 'Activités']] as const;
-export const destinations: Record<Exclude<Tab, 'devices'>, string> = { health: '/sante', activities: '/activities', courses: '/simulator', coaching: '/coaching' };
+export type Tab = 'health' | 'courses' | 'coaching' | 'devices';
+// The site's order (its header and its phone bar): Santé first, the app's first screen, then Coaching, Courses. The
+// activities are in Coaching (its « Liste » is /activities, an activity's page too): no tab of their own.
+export const tabs = [['health', 'Santé'], ['coaching', 'Coaching'], ['courses', 'Courses']] as const;
+export const destinations: Record<Exclude<Tab, 'devices'>, string> = { health: '/sante', courses: '/simulator', coaching: '/coaching' };
 export function prepareNavigationScript(nonce: string): string {
   return `Promise.resolve().then(() => window.paceforgeBeforeLeave?.()).then(() => window.paceforgeTabs?.beforeLeave?.()).then(() => {
     window.paceforgeRememberPage?.();
@@ -110,9 +111,8 @@ export function tabForUrl(url: string): Tab | null {
   // the lactate and muscle tests live under /sante but are opened from Coaching › Mes tests (the site lights Coaching too)
   if (/^\/sante\/(lactate|muscles)(\/|$)/.test(path)) return 'coaching';
   if (path === '/sante' || path.startsWith('/sante/')) return 'health';
-  if (path === '/activities' || path.startsWith('/activity/')) return 'activities';
   if (path === '/simulator' || path.startsWith('/simulator/')) return 'courses';
-  if (path === '/coaching' || path.startsWith('/coaching/')) return 'coaching';
+  if (path === '/coaching' || path.startsWith('/coaching/') || path === '/activities' || path.startsWith('/activity/')) return 'coaching';
   if (path === '/settings' || path.startsWith('/connections/') || path.startsWith('/mobile/')) return 'devices';
   return null;
 }

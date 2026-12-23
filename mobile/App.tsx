@@ -29,10 +29,9 @@ import { PageStatusBar } from './src/status-bar';
 import healthIcon from './assets/tabs/health.png';
 import coachingIcon from './assets/tabs/coaching.png';
 import coursesIcon from './assets/tabs/courses.png';
-import activitiesIcon from './assets/tabs/activities.png';
 
 // the site's own tab icons (templates/base.html), tinted with the tab
-const tabIcons = { health: healthIcon, coaching: coachingIcon, courses: coursesIcon, activities: activitiesIcon };
+const tabIcons = { health: healthIcon, coaching: coachingIcon, courses: coursesIcon };
 
 const random = () => Array.from(Crypto.getRandomBytes(32), b => b.toString(16).padStart(2, '0')).join('');
 

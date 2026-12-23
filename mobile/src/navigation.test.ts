@@ -5,7 +5,7 @@ import { agendaReturnUrl, agendaScheme, agendaSheetUrl, appShellScript, backScri
 
 test('internal detail pages keep the right native tab; external URLs cannot change it', () => {
   assert.equal(tabForUrl('https://paceforge.fr/accueil'), 'health');
-  assert.equal(tabForUrl('https://paceforge.fr/activity/42'), 'activities');
+  assert.equal(tabForUrl('https://paceforge.fr/activity/42'), 'coaching');
   assert.equal(tabForUrl('https://paceforge.fr/simulator/route/42'), 'courses');
   assert.equal(tabForUrl('https://paceforge.fr/sante?s=7j'), 'health');
   assert.equal(tabForUrl('https://paceforge.fr/sante/lactate'), 'coaching');
@@ -16,17 +16,16 @@ test('internal detail pages keep the right native tab; external URLs cannot chan
   assert.equal(tabForUrl('https://paceforge.fr/auth/login'), null);
 });
 
-test('four native tabs in the site\'s order, Santé first, each with its destination; Coaching keeps its own pages', () => {
+test('three native tabs in the site\'s order, Santé first, each with its destination; Coaching keeps its own pages', () => {
   assert.deepEqual(tabs.map(([key, label]) => [key, label, destinations[key]]), [
-    ['health', 'Santé', '/sante'], ['coaching', 'Coaching', '/coaching'], ['courses', 'Courses', '/simulator'],
-    ['activities', 'Activités', '/activities']]);
-  for (const path of ['/coaching', '/coaching?d=2026-11-21&v=mois', '/coaching?refaire=1', '/coaching/athletes', '/coaching/athletes/12']) {
+    ['health', 'Santé', '/sante'], ['coaching', 'Coaching', '/coaching'], ['courses', 'Courses', '/simulator']]);
+  for (const path of ['/coaching', '/coaching?d=2026-11-21&v=mois', '/coaching?refaire=1', '/coaching/athletes', '/coaching/athletes/12', '/activities?sport=trail']) {
     assert.equal(tabForUrl('https://paceforge.fr' + path), 'coaching', path);
   }
   assert.equal(tabForUrl('https://paceforge.fr/coachings'), null);
   assert.equal(tabForUrl('https://paceforge.fr.evil.test/coaching'), null);
-  // an activity opened from a session belongs to Activités; the saved Coaching screen is where its tab returns
-  assert.equal(tabForUrl('https://paceforge.fr/activity/42'), 'activities');
+  // an activity belongs to Coaching, where the activities are; the saved Coaching screen is where its tab returns
+  assert.equal(tabForUrl('https://paceforge.fr/activity/42'), 'coaching');
   assert.equal(screenUrl('https://paceforge.fr/coaching/athletes/12'), 'https://paceforge.fr/coaching/athletes/12');
 });
 
