@@ -11,6 +11,7 @@ from sqlalchemy import select
 
 from app.models.coaching import CoachingPlan
 from app.services import coaching as co
+from app.services import coaching_method
 from app.services import coaching_plan as cp
 from app.services import coaching_view as cv
 from app.services import sante_training
@@ -105,9 +106,9 @@ def test_each_intent_is_a_word_and_the_rules_are_said_in_comment_ca_marche():
     perform = cv.first_week((1, 3, 6), 6, 120, cp.Goal(RACE, 52, False, None, "10 km", "objectif"), TODAY,
                             intent=cp.COURSE)
     assert finish["lines"] == perform["lines"] == [] and "level" not in finish
-    how = " ".join(cv.METHOD)
-    assert "Trois choix au départ" in how and "une seule séance de qualité par semaine ; deux, au plus, avec un temps " \
-        "visé" in how and "Si tu débutes : huit semaines en aisance" in how
+    # … only this plan's rules, never the other intents' (owner, 23 Dec 2026)
+    assert set(coaching_method.INTENT_LINES) == {cp.BEFORE, cp.HOLD, cp.ONE, cp.TODAY}
+    assert "huit semaines en aisance" in coaching_method.BEGINNER
 
 
 # ── the screens ─────────────────────────────────────────────────────────────
@@ -461,7 +462,7 @@ def test_two_days_say_what_they_give_and_what_a_third_would_add():
     assert rp_fr(cv.SIDE_BY_SIDE) in side["lines"]
     three = cv.first_week((1, 3, 6), 6, 120, cp.Goal(), STORY_TODAY, intent=cp.PROGRESSER)
     assert three["lines"] == []
-    assert all(line in " ".join(cv.METHOD) for line in cv.TWO_DAYS)
+    assert len(cv.TWO_DAYS) == 2
     close = cv.first_week((1, 6), 6, 60, co.custom_goal("10 km", STORY_TODAY + timedelta(days=24), 10.0, None),
                           STORY_TODAY, intent=cp.COURSE, level=cp.Level(cp.DEBUTANT, history=False, base=60))
     assert any(line.startswith("Ta course arrive vite") for line in close["lines"]), close["lines"]
@@ -509,7 +510,7 @@ async def test_two_days_side_by_side_say_why_there_is_no_session_with_rhythm(cli
     page = (await client.get("/coaching")).text
     main = page[page.index('id="coach-main"'):]
     assert rp_fr(cv.SIDE_BY_SIDE) not in main, "the road carries no note: the start screen said it"
-    assert cv.SIDE_BY_SIDE in (await client.get("/settings")).text.split('id="methode"')[1]
+    assert rp_fr(cv.SIDE_BY_SIDE) in (await client.get("/settings")).text.split('id="methode"')[1]
 
 
 def test_the_short_race_cap_is_for_plans_made_with_the_profiles_and_leaves_long_races_alone():
