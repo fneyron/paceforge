@@ -33,6 +33,11 @@
         <label for="coach-peak">Semaines de pic</label>
         <select id="coach-peak" name="peak" class="pf-coach-select">{% for m, word in pv.peaks %}<option value="{{ m }}"{% if m == pv.peak %} selected{% endif %}>{{ word }}</option>{% endfor %}</select>
     </div>
+    {#- the time a weekday leaves (Monday to Friday); the long run and the weekly sessions keep theirs -#}
+    <div class="pf-coach-row">
+        <label for="coach-weekday">En semaine, par jour</label>
+        <select id="coach-weekday" name="weekday" class="pf-coach-select">{% for m, word in pv.weekdays %}<option value="{{ m }}"{% if m == pv.weekday %} selected{% endif %}>{{ word }}</option>{% endfor %}</select>
+    </div>
     {% endif %}
 </div>
 {% endif %}

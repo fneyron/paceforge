@@ -898,16 +898,29 @@ def peak_view(inp: cp.Inputs, weeks: list) -> dict:
     the peak chosen is out of reach before the race, the climb held to GROWTH a week. « Garder la forme » holds its
     volume: nothing is offered."""
     if cp.rule_set(inp) == cp.HOLD or not weeks:
-        return {"peaks": [], "peak": None, "peak_line": None}
+        return {"peaks": [], "peak": None, "peak_line": None, "weekdays": [], "weekday": None}
     auto = cp.ceiling_of(dataclasses.replace(inp, peak=None), inp.base)
-    first = max(cp.PEAK_RANGE[0], math.ceil(inp.base / cp.PEAK_STEP) * cp.PEAK_STEP)
-    values = sorted({*range(first, cp.PEAK_RANGE[1] + 1, cp.PEAK_STEP), *([inp.peak] if inp.peak else [])})
+    auto_free = cp.ceiling_of(dataclasses.replace(inp, peak=None, weekday=None), inp.base)
+    lo, hi = cp.peak_range(inp.sport)
+    # no choice above what the days hold (the long run grows with the peak: read at the highest one)
+    most = cp.week_holds(dataclasses.replace(inp, peak=hi))
+    hi = hi if most is None else min(hi, max(lo, math.ceil(most / cp.PEAK_STEP) * cp.PEAK_STEP))
+    first = max(lo, math.ceil(inp.base / cp.PEAK_STEP) * cp.PEAK_STEP)
+    values = sorted({*range(first, hi + 1, cp.PEAK_STEP), *([inp.peak] if inp.peak else [])})
     peaks = [("", f"Auto{NBSP}· {hm(auto)}")] + [(str(m), hm(m)) for m in values]
     climb = [w for w in weeks if w.phase != "affutage" and w.minutes]  # what the sessions hold, not the target
     top = max((w.minutes for w in climb), default=0)
     race = inp.goal.race_day is not None
     whole = race and any(w.phase == "affutage" for w in weeks)  # the weeks written reach the race
-    if inp.peak and whole and top < inp.peak - cp.STEP:
+    holds = cp.week_holds(inp)
+    # the days hold less than the peak, and the weeks reach what they hold
+    if holds is not None and holds < (inp.peak or auto_free) - cp.STEP and top >= holds - cp.STEP * 2:
+        days = f"{len(cp.days_used(inp))} jours par semaine"
+        if inp.weekday:
+            days += f" et {hm(inp.weekday)} au plus du lundi au vendredi"
+        line = (f"Tes semaines iront jusqu’à {hm(top)} : c’est ce que tiennent {days}"
+                + (f", pas {hm(inp.peak)}." if inp.peak else "."))
+    elif inp.peak and whole and top < min(inp.peak, holds or inp.peak) - cp.STEP:
         line = (f"Ton pic de {hm(inp.peak)} ne sera pas atteint avant ta course : à +10{NBSP}% par semaine, "
                 f"tu monteras jusqu’à {hm(top)}.")
     elif not whole and top < cp.ceiling_of(inp, inp.base) - cp.STEP:  # weeks not written yet: still climbing
@@ -919,7 +932,9 @@ def peak_view(inp: cp.Inputs, weeks: list) -> dict:
                 f"{week_label(reached.monday)})" + (", puis baisseront avant ta course." if race else "."))
     else:
         line = f"Tes semaines resteront autour de {hm(inp.base)}."
-    return {"peaks": peaks, "peak": str(inp.peak) if inp.peak else "", "peak_line": line}
+    return {"peaks": peaks, "peak": str(inp.peak) if inp.peak else "", "peak_line": line,
+            "weekdays": [("", "Sans limite")] + [(str(m), f"{hm(m)} au plus") for m in cp.weekday_choices(inp.sport)],
+            "weekday": str(inp.weekday) if inp.weekday else ""}
 
 
 # « Modifier le plan de <Prénom> » (owner, 21 Dec 2026): the start screen's lines are written to the athlete (« ta
@@ -952,14 +967,14 @@ def first_week_about(pv: dict, name: str) -> dict:
 
 def first_week(days: tuple[int, ...], long_day: int, base: int, goal: cp.Goal, today: date,
                intent: str | None = None, level: cp.Level | None = None, fixed: tuple[cp.Fixed, ...] = (),
-               peak: int | None = None, sport: str = cp.RUN) -> dict:
+               peak: int | None = None, sport: str = cp.RUN, weekday: int | None = None) -> dict:
     """The onboarding's preview: the first complete week of the plan these answers would make — this week on a
     Monday, the next one otherwise (the only week left before a race this week) — drawn day by day, and the first
     session to come. The sessions are the generator's own (coaching_plan.build, the call sync makes for a plan
     saved now, with the intent's rules); nothing is read or written."""
     inp = cp.Inputs(tuple(days), long_day, base, cp.monday_of(today), goal, {}, intent=intent,
                     level=level.level if level is not None and intent is not None else None, fixed=fixed, peak=peak,
-                    sport=sport)
+                    sport=sport, weekday=weekday)
     weeks = cp.build(inp, today)
     ahead = [s for w in weeks for s in w.sessions if s.day >= today]
     week = weeks[0] if weeks and (today.weekday() == 0 or len(weeks) == 1) else weeks[1] if len(weeks) > 1 else None
