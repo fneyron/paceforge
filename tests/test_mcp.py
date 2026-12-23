@@ -345,9 +345,12 @@ async def _as_before(db, scopes):
 
 
 async def test_strava_garmin_and_wahoo_stay_out(client, athlete, db_session):  # noqa: F811
+    hours = iter(range(24, 200, 3))  # one outing each
+
     def run(name, **ids):
         raw = ids.pop("raw_data", {})
-        a = Activity(user_id=athlete.id, sport_type="Run", name=name, start_date=NOW - timedelta(days=1), distance=8000,
+        start = NOW - timedelta(hours=next(hours))
+        a = Activity(user_id=athlete.id, sport_type="Run", name=name, start_date=start, distance=8000,
                      moving_time=2400, elapsed_time=2400, total_elevation_gain=20, raw_data=raw,
                      splits_metric=[{"distance": 1000, "moving_time": 300}], **ids)
         db_session.add(a)
@@ -361,7 +364,7 @@ async def test_strava_garmin_and_wahoo_stay_out(client, athlete, db_session):  #
            run("strava", strava_activity_id=13), run("strava et garmin", strava_activity_id=14, garmin_activity_id=9)]
     copied = run("Nom Strava", coros_activity_id=20, strava_activity_id=15,
                  watch_json=watch_copy("coros", {"sport_type": "TrailRun", "distance": 7777.0, "moving_time": 2222,
-                                                 "start_date": NOW - timedelta(days=1)}))
+                                                 "start_date": NOW - timedelta(hours=100, minutes=30)}))
     await db_session.flush()
     _id, tokens = await _link(client, athlete)
     read, _ = await _tool(client, tokens["access_token"], "list_activities", sport="running")
@@ -490,6 +493,11 @@ async def test_health_needs_its_box_and_the_consent_and_leaves_oura_out(client, 
     today = datetime.now(timezone.utc).date()
     for source, value in (("COROS", 55), ("Garmin", 66), ("Oura", 77), ("WHOOP", 88), ("Withings", 99)):
         db_session.add(HealthMetric(user_id=athlete.id, date=today - timedelta(days=1), metric="hrv", value=value,
+                                    source=source, details={"method": HRV_METHOD, "n": 90}))
+    for back, metric, source, value in ((2, "hrv", "COROS", 50), (2, "weight", "Withings", 70), (2, "weight", "COROS", 0),
+                                        (3, "hr_night", "WHOOP", 48), (3, "hr_night", "Garmin", 44),
+                                        (4, "hr_night", "COROS", 250)):  # an HRV without its method, impossible values
+        db_session.add(HealthMetric(user_id=athlete.id, date=today - timedelta(days=back), metric=metric, value=value,
                                     source=source))
     await db_session.flush()
     _id, plain = await _link(client, athlete)
@@ -498,15 +506,124 @@ async def test_health_needs_its_box_and_the_consent_and_leaves_oura_out(client, 
     _id, tokens = await _link(client, athlete, health="1")
     assert tokens["scope"] == "plan all health"
     read, refused = await _tool(client, tokens["access_token"], "get_health")
-    [rows] = read["days"].values()
-    assert not refused and [(r["source"], r["value"]) for r in rows] == [
-        ("COROS", 55.0), ("WHOOP", 88.0), ("Withings", 99.0)]
+    assert not refused
+    days = [read["days"][(today - timedelta(days=i)).isoformat()] for i in (1, 2, 3)]
+    # one value a day, by the app's rule among the sources allowed: the preferred one, then the watches in order
+    assert [[(r["metric"], r["source"], r["value"]) for r in rows] for rows in days] == [
+        [("hrv", "COROS", 55.0)], [("weight", "Withings", 70.0)], [("hr_night", "WHOOP", 48.0)]]
     # the consent withdrawn, and given again: the assistant's box went with it
     await health_consent.erase_health_data(db_session, athlete.id)
     await db_session.commit()
     db_session.expire_all()
     assert (await _tool(client, tokens["access_token"], "get_health"))[1]
     assert {g.scopes for g in (await db_session.scalars(select(McpGrant))).all()} == {"plan all"}
+
+
+async def test_the_intensity_and_the_pace_are_the_app_s(client, athlete, db_session, same_today):  # noqa: F811
+    await _plan(client, db_session, athlete)
+    _id, tokens = await _link(client, athlete)
+    token, day = tokens["access_token"], (same_today + timedelta(days=2)).isoformat()
+    out, refused = await _tool(client, token, "add_session", date=day, kind="easy", minutes=50, intensity="very_easy",
+                               pace_s_per_km=345)
+    assert not refused, out
+    assert (out["session"]["intensity"], out["session"]["target_pace_s_per_km"]) == ("very_easy", [345, 345])
+    row = await db_session.get(CoachingSession, out["session"]["id"])
+    assert row.structure["cible"] == {"pace": [345, 345]}  # what « Prévu » and the watch read
+    sid = out["session"]["id"]
+    out, refused = await _tool(client, token, "update_session", session_id=sid, pace_s_per_km=0)
+    assert not refused and "target_pace_s_per_km" not in out["session"]
+    out, refused = await _tool(client, token, "update_session", session_id=sid, kind="quality", intensity="fast")
+    assert not refused and (out["session"]["kind"], out["session"]["intensity"]) == ("quality", "fast")
+    for more, why in (({"kind": "long", "intensity": "fast"}, "one of easy, very_easy"),
+                      ({"kind": "hills", "pace_s_per_km": 300}, "not for hills"), ({"pace_s_per_km": 60}, "from 150"),
+                      ({"kind": "easy", "intensity": "threshold", "minutes": 90}, "une heure au plus"),
+                      ({"intensity": "fast", "blocks": [{"repetitions": 3, "effort_s": 60, "intensity": "fast"}]},
+                       "With blocks")):
+        said, refused = await _tool(client, token, "update_session", session_id=sid, **more)
+        assert refused and why in said, said
+    said, refused = await _tool(client, token, "add_session", date=day, kind="easy", minutes=60, sport="cycling",
+                                pace_s_per_km=300)
+    assert refused and "cycling" in said
+
+
+async def test_one_line_per_outing_and_no_impossible_value(client, athlete, db_session):  # noqa: F811
+    def run(hours, distance=10_000, moving=3000, hr=150, **ids):
+        a = Activity(user_id=athlete.id, sport_type="Run", name="x", start_date=NOW - timedelta(hours=hours),
+                     distance=distance, moving_time=moving, elapsed_time=moving, total_elevation_gain=0,
+                     average_heartrate=hr, average_speed=distance / moving, raw_data={}, **ids)
+        db_session.add(a)
+        return a
+
+    kept, double = run(30, coros_activity_id=1), run(30, distance=10_300, hr=None, polar_activity_id="1")
+    run(50, distance=200, moving=60, coros_activity_id=2)  # a false start
+    odd = run(60, distance=30_000, moving=1800, hr=250, coros_activity_id=3)
+    run(30, strava_activity_id=5)  # the phone's recording of the first: nothing is missing
+    await db_session.flush()
+    _id, tokens = await _link(client, athlete)
+    read, _ = await _tool(client, tokens["access_token"], "list_activities")
+    assert [a["id"] for a in read["activities"]] == [kept.id, odd.id] and double.id and read["complete"]
+    assert read["activities"][0]["average_pace_s_per_km"] == 300 and "elevation_gain_m" not in read["activities"][0]
+    assert not {"average_pace_s_per_km", "average_speed_mps", "average_heartrate_bpm"} & read["activities"][1].keys()
+    run(90, strava_activity_id=6)
+    await db_session.commit()
+    read, _ = await _tool(client, tokens["access_token"], "list_activities")
+    assert not read["complete"] and len(read["activities"]) == 2
+
+
+async def test_the_context_says_what_a_session_needs(client, athlete, db_session, same_today):  # noqa: F811
+    _id, tokens = await _link(client, athlete)
+    token = tokens["access_token"]
+    assert (await _tool(client, token, "get_training_context"))[1]  # no plan yet
+    await db_session.refresh(athlete)
+    plan = await _plan(client, db_session, athlete)
+    plan.fixed = {**(plan.fixed or {}), "off": [(same_today + timedelta(days=4)).isoformat()]}
+    noon = datetime.combine(same_today, datetime.min.time(), timezone.utc) + timedelta(hours=10)
+    laps = [{"moving_time": 180, "distance": 800.0, "average_heartrate": 177.0 + i % 2, "max_heartrate": 180.0}
+            for i in range(8)]
+    for i, peak in ((2, 186), (9, 184)):  # COROS's own copy: two hard runs show the maximum
+        db_session.add(Activity(
+            user_id=athlete.id, strava_activity_id=50 + i, coros_activity_id=50 + i, sport_type="Run", name="Nom Strava",
+            start_date=noon - timedelta(days=i), distance=9999, moving_time=1999, elapsed_time=1999,
+            total_elevation_gain=99, max_heartrate=222, laps=[{"moving_time": 77, "distance": 77}] * 3,
+            raw_data={"resource_state": 3, "utc_offset": 0}, watch_json={**watch_copy("coros", {
+                "sport_type": "Run", "distance": 6400.0, "moving_time": 1440, "average_heartrate": 171.0,
+                "max_heartrate": peak, "start_date": noon - timedelta(days=i)}), "laps": laps}))
+    await db_session.commit()
+    got, refused = await _tool(client, token, "get_training_context")
+    assert not refused, got
+    assert got["race"] is None and got["plan"]["weeks"][0]["phase"] and got["missing"] == []
+    assert got["plan"]["unavailable_days"] == [(same_today + timedelta(days=4)).isoformat()]
+    heart = got["references"]["heart_rate"]
+    assert (heart["maximum_bpm"], heart["maximum_is"]) == (185, "seen on their hard runs")
+    assert set(heart["bpm_by_intensity"]) == {"very_easy", "easy", "threshold", "fast"}
+    assert "Do not invent one" in got["references"]["paces"]["missing"]
+    first = got["activities_last_28_days"][0]
+    assert (first["average_pace_s_per_km"], len(first["laps"]), first["laps"][0]["pace_s_per_km"]) == (225, 8, 225)
+    assert all(w["complete"] for w in got["weekly_load"]) \
+        and sum(w.get("running", {}).get("minutes", 0) for w in got["weekly_load"]) == 48
+    assert got["sessions"] and all("intensity" in s for s in got["sessions"]
+                                   if s["status"] == "planned" and s["kind"] != "race")
+    assert "did not share" in got["recovery"]["missing"]
+    told = json.dumps(got)
+    assert "Nom Strava" not in told and "9999" not in told and "222" not in told and '"time_s": 77' not in told
+    # an outing only Strava has: said to be missing, never shown; the athlete's typed maximum goes first
+    db_session.add(Activity(user_id=athlete.id, strava_activity_id=70, sport_type="Run", name="Nom Strava",
+                            start_date=noon - timedelta(days=4), distance=12345, moving_time=4000, elapsed_time=4000,
+                            total_elevation_gain=0, raw_data={"resource_state": 3, "utc_offset": 0}))
+    athlete.max_heart_rate = 190
+    await db_session.commit()
+    got, _ = await _tool(client, token, "get_training_context")
+    assert "real load is higher" in got["missing"][0] and not all(w["complete"] for w in got["weekly_load"])
+    assert got["references"]["heart_rate"]["maximum_is"] == "typed by the athlete" and "12345" not in json.dumps(got)
+
+
+async def test_an_age_based_maximum_is_never_told(client, athlete, db_session, same_today):  # noqa: F811
+    await _plan(client, db_session, athlete)
+    athlete.birth_date = same_today - timedelta(days=365 * 40)
+    await db_session.commit()
+    _id, tokens = await _link(client, athlete)
+    got, _ = await _tool(client, tokens["access_token"], "get_training_context")
+    assert set(got["references"]["heart_rate"]) == {"missing"}
 
 
 async def test_reglages_lists_and_disconnects(client, athlete, other, db_session):  # noqa: F811
