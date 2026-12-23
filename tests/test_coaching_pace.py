@@ -312,6 +312,7 @@ async def test_without_data_one_quiet_line_leads_to_the_maximum(client, people, 
     easy = next(r for r in rows if r.day > same_today and r.kind == cp.FOOTING)
     ticket = _ticket((await _as(client, athlete).get(f"/coaching?d={easy.day}")).text, easy.id)
     assert '<a class="pf-cal-link" href="/settings#max-heart-rate">Confirme ta FC max</a>' in ticket
+    ticket = re.sub(r"<option.*?</option>", "", ticket)  # « Modifier » offers paces to choose from: not a target
     assert "/km" not in ticket and "bpm" not in ticket and "D’où viennent" not in ticket
     # no number at all: the talk test stays, so nobody is left without guidance
     assert re.search(r'<p class="pf-cal-one-t">Facile\s: tu peux tenir une conversation\.</p>', ticket)
