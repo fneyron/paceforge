@@ -251,6 +251,8 @@ def target(kind: str, structure: dict | None, *, reference: float | None = None,
             add_pace(f"Allure, {FLAT}", pace_range(*pace.threshold(critical)))
         elif bloc is None and kind in (cp.FOOTING, cp.RECUP, cp.LONG) and level <= 2 and not climb:
             add_pace(f"Pas plus vite que, {FLAT}", pace_label(pace.easy_cap(critical)), pre="max")
+        elif bloc is None and kind == cp.FOOTING and level == 3:  # a footing a person made « soutenu »
+            add_pace(f"Allure, {FLAT}", pace_range(*pace.threshold(critical)))
     if watts:
         values.append(watts)
     hr_rule = (bloc is not None and level >= 4) or (level in cp.HR_ZONES)

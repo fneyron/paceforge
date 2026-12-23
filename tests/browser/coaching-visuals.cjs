@@ -426,6 +426,15 @@ async function sheet(page) {
       await page.locator(`.pf-cal-week-view button.pf-cal-day[value="${targetsFree[0]}"]`).focus();
       await swap(page, () => page.keyboard.press('Enter'));
       assert.match(await page.locator('#coach-day-h').innerText(), new RegExp(String(Number(targetsFree[0].slice(8)))));
+      // « Déplacer » tapped in the session open over the page: it closes, the days are there to be tapped (owner,
+      // 23 Dec 2026: « Quand je clique sur déplacer ça plante »)
+      await swap(page, () => page.locator('.pf-cal-week-view a.pf-cal-day.is-selected [data-open]').first().click());
+      await swap(page, () => page.locator('.pf-cal-session.is-open [id^="coach-move-"]').click());
+      assert.equal(await page.locator('.pf-cal-session.is-open').count(), 0, 'the session no longer covers the calendar');
+      const free = page.locator('.pf-cal-week-view button.pf-cal-day:not([disabled])').first();
+      const goes = await free.getAttribute('value');
+      await swap(page, () => free.click());
+      assert.match(await page.locator('#coach-day-h').innerText(), new RegExp(String(Number(goes.slice(8)))));
       assert.deepEqual(page.errors, [], 'moving: browser errors');
       await page.close();
       const wide = await open(browser, { width: 1280, height: 900 });

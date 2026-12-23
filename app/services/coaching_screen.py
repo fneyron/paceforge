@@ -254,9 +254,12 @@ def plan_lines(row, *, critical=None, reference=None, goal: cp.Goal | None = Non
     # a target set by the AI adjustment (services/plan_ai: structure « cible », inside the athlete's own bands):
     # « Prévu » prints it for the session's own effort; its heart rate only where one is shown (never to a follower)
     cible = structure.get("cible") or {}
-    aim_pace = tuple(int(x) for x in cible["pace"]) if len(cible.get("pace") or ()) == 2 else None
+    aim_pace: tuple[float, ...] | None = tuple(int(x) for x in cible["pace"]) if len(cible.get("pace") or ()) == 2 else None
     aim_hr = tuple(int(x) for x in cible["hr"]) if len(cible.get("hr") or ()) == 2 else None
     blocs = any(st.get("t") == "bloc" for st in structure.get("steps") or [])
+    if kind == cp.FOOTING and not blocs and critical is not None and not aim_pace \
+            and cp.main_level(kind, structure) == 3:  # a footing a person made « soutenu »: the threshold's pace
+        aim_pace = pace.threshold(critical)
     lines: list[dict] = []
     km, timed = 0.0, True
     if kind == cp.RACE:
@@ -294,7 +297,7 @@ def plan_lines(row, *, critical=None, reference=None, goal: cp.Goal | None = Non
             if effort < cp.LAG_MIN:
                 targets.append(SHORT_HR)
             else:
-                hr = _hr_level(3, reference) if level == 3 else _hr_level(4, reference, fast_bloc=True)
+                hr = _hr_level(4, reference, fast_bloc=True) if fast else _hr_level(level, reference)
                 if aim_hr and reference:
                     hr = (aim_hr[0], aim_hr[1])
                 if hr:
@@ -762,6 +765,30 @@ def _done_block(run, ctx: Ctx, row=None) -> dict:
             "href": None if ctx.coach else f"/activity/{run.id}"}
 
 
+def edit_form(r, critical, bike: bool) -> dict:
+    """« Modifier » › « Simple »: the session's intensity and pace, and what may be chosen — {level, levels: [(n, word,
+    offered)], allowed: {kind: its levels, its own first}, pace, paces: [(value, label)], climb}. The paces offered
+    around the athlete's own (from « vite » to 2 min slower than easy), all of cp.PACE_RANGE without a critical speed."""
+    allowed = {k: cp.levels_of(k, bike) for k in cp.EDITABLE}
+    level = cp.main_level(r.kind, r.structure)
+    lo, hi = cp.PACE_RANGE
+    if critical is not None:
+        lo = max(lo, int(pace.vo2max(critical)[0]) - 30)
+        hi = min(hi, int(pace.easy_cap(critical)) + 120)
+    lo, hi = lo - lo % cp.PACE_STEP, hi - hi % cp.PACE_STEP
+    paces = [(str(s), f"{cv.pace_label(s)}{NNBSP}/km") for s in range(lo, hi + 1, cp.PACE_STEP)]
+    aim = [int(x) for x in ((r.structure or {}).get("cible") or {}).get("pace") or ()]
+    chosen = ""
+    if len(aim) == 2:
+        chosen = str(aim[0]) if aim[0] == aim[1] else f"{aim[0]}-{aim[1]}"
+        if chosen not in {value for value, _ in paces}:
+            paces.insert(0, (chosen, f"{cv.pace_range(*aim)}{NNBSP}/km"))
+    return {"level": level, "allowed": allowed, "pace": chosen, "paces": [] if bike else paces,
+            "climb": r.kind == cp.HILLS,
+            "levels": [(n, word[:1].upper() + word[1:], n in allowed.get(r.kind, ()) or n == level)
+                       for n, word in cp.LEVELS.items()]}
+
+
 def _detail_session(r, ctx: Ctx, base: str) -> dict:
     state, coach, today = ctx.state, ctx.coach, ctx.today
     run = ctx.runs.get(r.activity_id) if r.activity_id else None
@@ -831,7 +858,8 @@ def _detail_session(r, ctx: Ctx, base: str) -> dict:
             actions.append({"kind": "edit", "label": "Modifier",
                             "build": None if r.kind == cp.RACE else {
                                 **cp.custom_form(r.structure), "sport": co.row_sport(r, ctx.state.plan)},
-                            "built": cp.is_custom(r.structure)})
+                            "built": cp.is_custom(r.structure),
+                            "form": edit_form(r, ctx.critical, cp.is_bike(r.structure))})
         if info["can_unlink"]:
             actions.append({"kind": "status", "value": "missed", "label": "Ce n’est pas cette séance", "unlink": True})
         if info["undo"]:
