@@ -234,6 +234,5 @@
     }
 })();
 </script>
-{% if tools %}<script defer src="/static/js/coaching-agenda.js?v={{ request.app.state.asset_v('js/coaching-agenda.js') }}"></script>
-<script defer src="/static/js/coaching-fixed.js?v={{ request.app.state.asset_v('js/coaching-fixed.js') }}"></script>{% endif %}
+{% if tools %}<script defer src="/static/js/coaching-agenda.js?v={{ request.app.state.asset_v('js/coaching-agenda.js') }}"></script>{% endif %}
 {% endblock content %}

@@ -44,24 +44,6 @@
                 <div class="pf-srow-actions"><a class="pf-btn pf-btn-secondary pf-btn-sm" id="coach-redo" href="/coaching?refaire=1">Modifier</a></div>
             </div>
         </details>
-        {#- « Ma séance fixe »: only while one is set (the plan guesses it from a habit) -#}
-        {% set fixed = tools.fixed %}
-        {% if fixed and fixed.set %}
-        <details class="pf-srow-d" id="seance-fixe"{{ opened('fixed') }}>
-            <summary class="pf-srow">{{ ic('repeat') }}<span class="pf-srow-label">Séance fixe<small>{{ fixed.said }}</small></span>{{ chev() }}</summary>
-            <div class="pf-srow-body pf-coach-fixed" data-fixed>
-                {% if fixed_error is defined and fixed_error %}<p class="pf-coach-error" role="alert">{{ fixed_error }}</p>{% endif %}
-                {% if fixed.warning %}<p class="pf-srow-msg">{{ fixed.warning }}</p>{% endif %}
-                <form method="post" action="/coaching/fixe" class="pf-coach-fixed-form">
-                    {% include "partials/coaching_fixed_fields.html" %}
-                    <div class="pf-srow-actions"><button type="submit" id="coach-fixed-save" class="pf-btn pf-btn-primary pf-btn-sm">Enregistrer</button></div>
-                </form>
-                <form method="post" action="/coaching/fixe/retirer">
-                    <button type="submit" id="coach-fixed-remove" class="pf-coach-textbtn text-danger">Retirer</button>
-                </form>
-            </div>
-        </details>
-        {% endif %}
         {#- « Éviter mes rendez-vous »: direct connections only (owner, 24 Nov 2026: « on ne va pas rentrer d'URL à la
             main »). Google Agenda and Outlook by OAuth (in the app, the system's sign-in sheet: coaching-agenda.js;
             an older app hides them); the iPhone's calendar read on the phone (.pf-native-calendar). The addresses

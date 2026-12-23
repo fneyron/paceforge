@@ -68,7 +68,7 @@ Ce que tu fais :
 2. Propose seulement les changements que ces faits justifient, sur les séances marquées changeable=true des 14
    prochains jours. Aucun changement est une bonne réponse quand le plan colle à ce qui a été fait.
 3. Reste dans l'enveloppe : chaque borne est vérifiée, un changement qui en sort est jeté. Ne dépasse jamais le volume
-   de la semaine, ne mets jamais deux jours durs de suite, ne touche ni à la course ni à la séance fixe, ne mets rien
+   de la semaine, ne mets jamais deux jours durs de suite, ne touche ni à la course ni aux séances de chaque semaine, ne mets rien
    dans le passé ni un jour indisponible. Pour une cible, reste dans les zones et allures données (tolérance
    indiquée) ; sans allures ou sans zones dans le dossier, ne propose pas de cible de ce type.
 4. Préfère alléger, décaler ou préciser une cible plutôt qu'ajouter. Après une absence ou une fatigue, reprends en

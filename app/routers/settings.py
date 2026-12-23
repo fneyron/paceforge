@@ -132,10 +132,10 @@ async def _plan_tools(db: AsyncSession, user: User) -> dict | None:
 
 
 # ?outil=… (the plan's forms come back with it, and the app's agenda sign-in): the row of Réglages that opens
-TOOL_ROWS = {"agenda": "agenda", "agenda-lu": "agenda", "forme": "form", "fixe": "fixed", "calendrier": "feed",
+TOOL_ROWS = {"agenda": "agenda", "agenda-lu": "agenda", "forme": "form", "fixe": None, "calendrier": "feed",
              "partage": "share", "methode": "how", "suivre": "follow", "montre": None, "options": None}
 # where each row is, for a form's redirect: /settings?outil=<key>#<anchor>
-TOOL_ANCHORS = {"agenda": "agenda", "agenda-lu": "agenda", "forme": "entrainement", "fixe": "seance-fixe",
+TOOL_ANCHORS = {"agenda": "agenda", "agenda-lu": "agenda", "forme": "entrainement", "fixe": "entrainement",
                 "calendrier": "calendrier", "partage": "partage", "methode": "methode", "suivre": "suivre",
                 "montre": "entrainement", "options": "entrainement"}
 

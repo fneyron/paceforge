@@ -281,6 +281,7 @@
             <div class="pf-cal-sbody" id="coach-sbody-s{{ s.id }}">
             {{ back() }}
             <h3 class="pf-cal-stitle" id="coach-s-{{ s.id }}">{{ s.title }}{% if s.status_line %} <span class="pf-cal-status">{{ s.status_line }}</span>{% endif %}</h3>
+            {% if s.weekly %}<p class="pf-cal-came">{{ icon("repeat", "w-4 h-4") }}{{ s.weekly }}</p>{% endif %}
             {% if s.came %}<p class="pf-cal-came">{{ s.came }}</p>{% endif %}
 
             {#- « Prévu »: the session as a small table, one line per block with its targets. Owner, 17 Dec 2026 (« Trop
@@ -408,24 +409,26 @@
                     </div>
                 </details>
                 {% elif a.kind == "fixed" %}
-                {#- the weekly session (owner, 21 Dec 2026: « Pour la séance fixe tu trouves ça bien dans Réglages ? »):
-                    changed where it is seen, for every week to come; Réglages › Entraînement keeps the same row -#}
-                <details class="pf-cal-fold pf-cal-editfold" id="coach-fixedfold-{{ s.id }}">
+                {#- a weekly session (owner, 23 Dec 2026: « programmer des séances dures simplement dans le planning en
+                    récurrent »): changed where it is seen, for every week to come; nowhere else, no row in Réglages -#}
+                {% set fx = s.fixed %}
+                <details class="pf-cal-fold pf-cal-editfold" id="coach-weekly-{{ s.id }}">
                     <summary class="pf-btn pf-btn-secondary pf-btn-sm"><span class="pf-fold-shut">{{ a.label }}</span><span class="pf-fold-open">{{ icon("close", "w-4 h-4") }}Fermer</span></summary>
-                    <div class="pf-edit pf-coach-fixed" data-fixed>
-                        <p class="pf-edit-lead">Ta séance fixe revient chaque semaine : ce que tu changes ici vaut pour toutes les semaines à venir. Pour cette semaine seulement, ferme et choisis «&nbsp;Déplacer&nbsp;».</p>
-                        {% if p.fixed and p.fixed.warning %}<p class="pf-srow-msg">{{ p.fixed.warning }}</p>{% endif %}
-                        {% if p.fixed %}{% set fixed = p.fixed %}
-                        <form method="post" action="/coaching/fixe" class="pf-coach-fixed-form">
-                            <input type="hidden" name="retour" value="{{ p.selected }}">
-                            {% include "partials/coaching_fixed_fields.html" %}
-                            <button type="submit" id="coach-fixed-save" class="pf-btn pf-btn-primary pf-btn-sm">Enregistrer pour chaque semaine</button>
+                    <div class="pf-edit">
+                        {% for w in fx.warnings %}<p class="pf-edit-lead">{{ w }}</p>{% endfor %}
+                        <form method="post" action="{{ base }}/sessions/{{ s.id }}/weekly" hx-post="{{ base }}/sessions/{{ s.id }}/weekly" {{ swap|safe }} class="pf-coach-form pf-edit-simple">
+                            {{ keep() }}
+                            <div class="pf-fgrid">
+                            {% call field("coach-weekly-day-" ~ s.id, "Chaque") %}<select id="coach-weekly-day-{{ s.id }}" name="fixed_day" class="pf-coach-select">{% for i, (word, long) in fx.weekdays %}<option value="{{ i }}"{% if i == fx.day %} selected{% endif %}>{{ long }}</option>{% endfor %}</select>{% endcall %}
+                            {% call field("coach-weekly-min-" ~ s.id, "Durée") %}<select id="coach-weekly-min-{{ s.id }}" name="fixed_minutes" class="pf-coach-select">{% for m, word in fx.durations %}<option value="{{ m }}"{% if m == fx.minutes %} selected{% endif %}>{{ word }}</option>{% endfor %}</select>{% endcall %}
+                            {% call field("coach-weekly-name-" ~ s.id, "Nom (facultatif)", true) %}<input id="coach-weekly-name-{{ s.id }}" name="fixed_name" class="pf-coach-select" maxlength="{{ fx.name_max }}" value="{{ fx.name }}" placeholder="{{ fx.placeholder }}" autocomplete="off">{% endcall %}
+                            </div>
+                            <button type="submit" id="coach-weekly-ok-{{ s.id }}" class="pf-btn pf-btn-primary pf-btn-sm">Enregistrer pour chaque semaine</button>
                         </form>
-                        <form method="post" action="/coaching/fixe/retirer" class="pf-edit-del">
-                            <input type="hidden" name="retour" value="{{ p.selected }}">
-                            <button type="submit" id="coach-fixed-remove" class="pf-btn pf-btn-ghost pf-btn-sm text-danger">Retirer la séance fixe</button>
-                        </form>
-                        {% endif %}
+                        <div class="pf-edit-outs">
+                        <form method="post" action="{{ base }}/sessions/{{ s.id }}/delete" hx-post="{{ base }}/sessions/{{ s.id }}/delete" {{ swap|safe }}>{{ keep() }}<button type="submit" id="coach-weekly-skip-{{ s.id }}" class="pf-btn pf-btn-secondary pf-btn-sm">Pas cette semaine</button></form>
+                        <form method="post" action="{{ base }}/sessions/{{ s.id }}/weekly/stop" hx-post="{{ base }}/sessions/{{ s.id }}/weekly/stop" {{ swap|safe }}>{{ keep() }}<button type="submit" id="coach-weekly-stop-{{ s.id }}" class="pf-btn pf-btn-ghost pf-btn-sm text-danger">Ne plus répéter</button></form>
+                        </div>
                     </div>
                 </details>
                 {% elif a.kind == "note" %}
@@ -492,23 +495,23 @@
         <details class="pf-cal-fold pf-cal-editfold" id="coach-add"{% if p.add_open %} open{% endif %}>
             <summary class="pf-cal-dayact"><span class="pf-fold-shut">{{ icon("plus", "w-5 h-5") }}<span><span class="sr-only">Ajouter une </span>Séance</span></span><span class="pf-fold-open">{{ icon("close", "w-4 h-4") }}Fermer</span></summary>
             <div class="pf-edit">
-            {% if dt.add_simple %}
             {{ modes("coach-add-mode") }}
             <form method="post" action="{{ base }}/sessions" hx-post="{{ base }}/sessions" {{ swap|safe }} class="pf-coach-form pf-edit-simple">
                 {{ keep() }}<input type="hidden" name="day" value="{{ p.selected }}">
                 <div class="pf-fgrid">
-                {% call field("coach-add-sport", "Sport") %}<select id="coach-add-sport" name="sport" class="pf-coach-select" data-sport-select>{% for k, word in p.sports %}<option value="{{ k }}"{% if k == p.sport %} selected{% endif %}>{{ word }}</option>{% endfor %}</select>{% endcall %}
-                {% call field("coach-add-kind", "Type") %}<select id="coach-add-kind" name="kind" class="pf-coach-select">{% for k, word in p.kinds %}<option value="{{ k }}" data-run="{{ p.kinds_run[k] }}" data-bike="{{ p.kinds_bike[k] }}">{{ word }}</option>{% endfor %}</select>{% endcall %}
+                <div class="pf-f is-once"><label for="coach-add-sport">Sport</label><select id="coach-add-sport" name="sport" class="pf-coach-select" data-sport-select>{% for k, word in p.sports %}<option value="{{ k }}"{% if k == p.sport %} selected{% endif %}>{{ word }}</option>{% endfor %}</select></div>
+                <div class="pf-f is-once"><label for="coach-add-kind">Type</label><select id="coach-add-kind" name="kind" class="pf-coach-select">{% for k, word in p.kinds %}<option value="{{ k }}" data-run="{{ p.kinds_run[k] }}" data-bike="{{ p.kinds_bike[k] }}">{{ word }}</option>{% endfor %}</select></div>
                 {% call field("coach-add-dur", "Durée", true) %}<select id="coach-add-dur" name="minutes" class="pf-coach-select">{{ durations(20, 45) }}</select>{% endcall %}
+                <div class="pf-f is-wide is-weekly"><label for="coach-add-name">Nom (facultatif)</label><input id="coach-add-name" name="name" class="pf-coach-select" maxlength="40" placeholder="Séance dure" autocomplete="off"></div>
                 </div>
+                {#- ticked, it is a hard session of the athlete's own (a club's), its content theirs: no sport nor type to
+                    give, a name instead (interface.css, no script) -#}
+                <label class="pf-weekly" for="coach-add-weekly"><span>Chaque {{ dt.weekday }}<small>Une séance dure, comme un club. Le plan s’écrit autour.</small></span><input type="checkbox" role="switch" id="coach-add-weekly" name="weekly" value="1"><span class="pf-switch" aria-hidden="true"></span></label>
                 <button type="submit" id="coach-add-ok" class="pf-btn pf-btn-primary pf-btn-sm">Ajouter</button>
             </form>
             <div class="pf-edit-blocs" id="coach-add-buildfold">
                 {{ builder(base ~ "/sessions/build", dt.build_new, "coach-add-build", "seance", p.selected) }}
             </div>
-            {% else %}
-            {{ builder(base ~ "/sessions/build", dt.build_new, "coach-add-build", "seance", p.selected) }}
-            {% endif %}
             </div>
         </details>
         {% endif %}

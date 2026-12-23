@@ -692,13 +692,13 @@ async def test_the_coach_sees_the_plan_and_edits_it_never_more(client, people, b
     assert not [r for r in await _rows(db_session, athlete) if r.auto_day == generated.auto_day and r.status != "cancelled"]
     await client.post(f"{base}/sessions/{added.id}/delete", headers=HTMX)
     assert await db_session.get(CoachingSession, added.id) is None
-    # what stays the athlete's: the status and the ressenti; what stays the coach's: add and delete
+    # what stays the athlete's: the status and the ressenti; the coach's: deleting a session of the plan's
     assert (await client.post(f"{base}/sessions/{past.id}/status", data={"value": "missed"})).status_code == 404
     assert (await client.post(f"{base}/sessions/{past.id}/ressenti", data={"value": "1"})).status_code == 404
     _as(client, athlete)
     assert (await client.post(f"/coaching/sessions/{past.id}/delete")).status_code == 404
     assert (await client.post("/coaching/sessions", data={"day": target.isoformat(), "kind": "footing",
-                                                          "minutes": "30"})).status_code == 404
+                                                          "minutes": "30"})).status_code == 303, "theirs to add too"
     page = (await client.get(f"/coaching?d={past.day}")).text
     assert '<p class="pf-coach-said"><b>Florent</b> Bien joué</p>' in page, "signed with the follower's first name"
 

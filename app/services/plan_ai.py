@@ -330,7 +330,7 @@ def _why(row: CoachingSession, today: date, garmin: Garmin | None = None) -> str
     if row.kind == cp.RACE:
         return "course"
     if cp.is_fixed(row.structure):
-        return "seance_fixe"
+        return "seance_chaque_semaine"
     if cp.is_event(row.structure):
         return "evenement"
     if row.status != co.PLANNED:
@@ -682,16 +682,15 @@ async def dossier(db: AsyncSession, state: co.State, user: User) -> tuple[rules.
                 "km": goal.km, "trail": goal.trail,
                 "dplus_m": int(round(goal.climb_rate * (goal.race_minutes or 0) / 60)) if goal.climb_rate else None,
                 "expected_minutes": int(round(goal.race_minutes or 0)) or None, "time_is": goal.time_kind or None}
-    fixed = co.fixed_of(plan)
-    if fixed is not None and _fixed_by_excluded(state, fixed, g):
-        fixed = None  # set by the habit after a Garmin run left out (coaching_runs._hard): what it is is that run's
+    # one set by the habit after a Garmin run left out (coaching_runs._hard): what it is is that run's
+    fixed = [f for f in co.fixed_of(plan) if not _fixed_by_excluded(state, f, g)]
     out = {
         "dossier_id": uuid.uuid4().hex,
         "today": today.isoformat(), "weekday_today": today.weekday(),
         "weekdays": "0 = lundi … 6 = dimanche",
         "athlete": {"level": inp.level, "intent": inp.intent, "aim": cp.aim(goal), "beginner": beginner,
                     "running_weekdays": list(frame.days), "long_run_weekday": plan.long_day,
-                    "fixed_session": {"weekday": fixed.day, "minutes": fixed.minutes} if fixed else None,
+                    "weekly_sessions": [{"weekday": f.day, "minutes": f.minutes} for f in fixed],
                     "unavailable_days": sorted(d.isoformat() for d in unavailable)},
         "race": race,
         "plan": {"phase_this_week": weeks[m0].phase if m0 in weeks else None,

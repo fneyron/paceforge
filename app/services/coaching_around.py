@@ -48,8 +48,8 @@ class _Week:
         rd = inp.goal.race_day
         if rd is not None:
             self.outside.add(rd)
-        # the hard weekdays of the weeks on either side: the long run's and the fixed session's
-        around = {inp.long_day} | ({inp.fixed.day} if inp.fixed is not None else set())
+        # the hard weekdays of the weeks on either side: the long run's and the weekly sessions'
+        around = {inp.long_day} | {f.day for f in inp.fixed}
         if 6 in around:
             self.outside.add(monday - ONE)
         if 0 in around:

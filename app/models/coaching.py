@@ -26,8 +26,8 @@
 - the sport (docs/coaching.md › « Le vélo »): `sport` on the plan, « velo » for a cycling plan, None for running; a
   session of the other sport (a ride in a running plan, a run in a cycling one) carries its own in its structure
   (`structure["sport"]`, coaching_plan.sport_of).
-- the fixed session (docs/coaching.md › « La séance fixe »): `fixed` on the plan, the one weekly session the athlete
-  brings (a club's) — its weekday, its duration, its name; None: none. Its sessions are ordinary rows.
+- the weekly sessions (docs/coaching.md › « Les séances de chaque semaine »): `fixed` on the plan, the one or two hard
+  sessions the athlete brings every week (a club's), each its weekday, duration and name. Their sessions are ordinary rows.
 No pain, injury or illness field anywhere: the ressenti is how hard the session felt (1–5), nothing else.
 """
 from datetime import date, datetime
@@ -84,8 +84,9 @@ class CoachingPlan(Base):
     form_state: Mapped[dict | None] = mapped_column(JSONType, nullable=True)
     # the athlete's day « Séance du jour » was last sent by push (services/push_matin): never twice the same morning
     morning_push_on: Mapped[date | None] = mapped_column(Date, nullable=True)
-    # « Ma séance fixe »: {"day": 0–6, "minutes", "name"} — a session of the athlete's own (a club's) every week,
-    # around which the plan is written; None: none
+    # {"weekly": [{"day": 0–6, "minutes", "name"}, …], "declined": […], "off": […]}: the hard sessions of the athlete's
+    # own (a club's) every week, around which the plan is written, and the days refused; read by coaching.fixed_of
+    # (before 23 Dec 2026 a single one, at the root)
     fixed: Mapped[dict | None] = mapped_column(JSONType, nullable=True)
     # when the athlete can run: « matin,midi,soir » (None: all three)
     moments: Mapped[str | None] = mapped_column(String(24), nullable=True)
