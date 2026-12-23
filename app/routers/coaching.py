@@ -333,12 +333,32 @@ async def _after(request: Request, db: AsyncSession, scope: Scope, *, d: date | 
     w, back, m = _day(str(form.get("w") or "")), _day(str(form.get("back") or "")), _month(str(form.get("m") or ""))
     vue = _vue(form.get("vue"))
     d = d if follow and not error else back or d  # a session moved: its new day opens
+    # asked from the run's own page (its ressenti, its note…: partials/activity_session.html): back to it, read again
+    activity = _int(form.get("activite"))
+    if activity is not None and not scope.coach:
+        await db.commit()
+        return RedirectResponse(f"/activity/{activity}{'?refus=1' if error else ''}#seance", status_code=303)
     state = await _state(db, scope)
     await db.commit()
     if not _htmx(request):
         query = _query(d, w, m, vue)
         return RedirectResponse(scope.base + (f"?{query}" if query else "") + "#jour", status_code=303)
     return await _main(request, db, scope, state, d=d, w=w, m=m, vue=vue, error=error, note=note)
+
+
+async def activity_session(db: AsyncSession, user: User, activity_id: int, started: datetime | None) -> dict | None:
+    """What the activity's page says of its session (coaching_screen.activity_card): None without Coaching, without a
+    plan, for a run from before the plan. The plan is read again first, as on its own page. Committed here."""
+    if not features.coaching_for(user):
+        return None
+    plan = await co.get_plan(db, user.id)
+    if plan is None or started is None or started.date() < plan.start_monday - timedelta(days=1):
+        return None
+    scope = Scope(user, user, False)
+    state = await _state(db, scope)
+    card = cs_.activity_card(state, activity_id, names=await _names(db, scope), **await _targets(db, scope, state))
+    await db.commit()
+    return card
 
 
 async def _row(db: AsyncSession, scope: Scope, session_id: int) -> tuple[CoachingPlan, CoachingSession]:
@@ -901,7 +921,8 @@ async def coaching_run(run_id: int, action: str, request: Request, scope: Scope 
                        db: AsyncSession = Depends(get_db)):
     """« C’était une sortie tranquille » / « C’était une séance intense » (`corriger`), « Pas tous les mercredis »
     (`pas-chaque-semaine`: the weekly session the plan set by itself taken back for good), « Ce n’est pas cette
-    séance » (`pas-celle`), « C’est ma séance de … » (`seance`: the session's id), « Fermer »."""
+    séance » (`pas-celle`), « C’est ma séance de … » (`seance`: the session's id), « Fermer ». `corriger` and
+    `pas-celle` have no button since 23 Dec 2026 (owner); a page still open from before gets its answer."""
     if action not in RUN_ACTIONS:
         raise HTTPException(status_code=404)
     value = str((await request.form()).get("value") or "")

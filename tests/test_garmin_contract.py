@@ -156,9 +156,8 @@ async def test_a_garmin_run_is_attributed_in_fait_and_the_calendar_for_both_read
     page = (await _as(client, athlete).get(f"/coaching?jour={row.day}")).text
     linked = (await db_session.execute(select(CoachingSession.activity_id).where(CoachingSession.id == row.id))).scalar()
     assert linked is not None
-    fait = page.split('<h4 class="pf-cal-bh">Fait</h4>')[1]
-    assert fait.lstrip().startswith('<p class="pf-source')  # right under « Fait »
-    assert "Données fournies par Garmin Forerunner 965</p>" in fait.split("</div>")[0]
+    card = page.split('id="ressenti" href="/activity/')[1].split("</article>")[0]
+    assert "Données fournies par Garmin Forerunner 965</p>" in card  # right under the card's figures
     week = page.split('data-view="semaine"')[1].split('class="pf-cal-week"')[0]
     assert "Données fournies par Garmin Forerunner 965" in week  # the week draws its laps: its header says it
     # the person who follows the plan sees the run (name, time, distance): attributed, never a health word

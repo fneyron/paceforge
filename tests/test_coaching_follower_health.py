@@ -93,7 +93,9 @@ async def test_off_by_default_no_health_value_reaches_any_follower_page(client, 
     assert link.health_shared_at is None, "off by default"
     # the athlete reads them (the scene is real)
     mine = (await _as(client, athlete).get(f"/coaching?jour={tue}")).text
-    assert f"{RUN_HR} bpm" in mine and "Cardio moyen" in mine
+    run_id = re.search(r'id="ressenti" href="/activity/(\d+)', mine).group(1)
+    run_page = (await client.get(f"/activity/{run_id}")).text
+    assert f">{RUN_HR} <" in run_page and "FC moyenne" in run_page
     assert "récupération basse" in (await client.get(f"/coaching?jour={wed}")).text
     pages = await _follower_pages(client, athlete, coach, wed, tue)
     for html in pages:
@@ -323,8 +325,8 @@ def test_the_column_is_a_nullable_date_off_by_default():
 
 
 async def test_the_runs_readings_follow_the_switch_never_their_corrections(client, people, db_session, clock):
-    """Tuesday's 1 h 35 club run instead of the footing (tests/test_coaching_runs._owner): « Le plan l’a comptée
-    comme une séance intense. » — read by the follower only with the switch on, never the corrections (her taps)."""
+    """Tuesday's 1 h 35 club run instead of the footing (tests/test_coaching_runs._owner): what it
+    changed is said to the follower, never as an action (her taps)."""
     from app.services import health_consent
     from tests.test_coaching_runs import TUE, _owner
     from tests.test_coaching_start import MONDAY
@@ -336,13 +338,13 @@ async def test_the_runs_readings_follow_the_switch_never_their_corrections(clien
     db_session.add(CoachingLink(athlete_id=athlete.id, coach_id=coach.id))
     await db_session.flush()
     mine = (await _as(client, athlete).get(f"/coaching?jour={TUE}")).text
-    assert "comptée comme" in mine and "coach-run-corriger" in mine
+    assert "comptée comme" not in mine and "Corriger" not in mine and "Remplacée" in mine
     url = f"/coaching/athletes/{athlete.id}?jour={TUE}"
     off = _main((await _as(client, coach).get(url)).text)
     assert "comptée comme" not in off and "/runs/" not in off
     await _on(client, db_session, athlete, coach)
     on = _main((await _as(client, coach).get(url)).text)
-    assert "Le plan l’a comptée comme une séance intense." in on
+    assert "Mercredi devient une récup." in on
     assert "/runs/" not in on and "Corriger" not in on and "Pas tous les" not in on
 
 
@@ -402,11 +404,17 @@ async def test_a_run_s_automatic_kilometre_laps_draw_no_chart(client, people, db
     """Owner, 22 Dec 2026: « Je n'ai jamais appuyé sur lap et pourtant tu as split par km »."""
     _plan, tue = await _scene(client, db_session, people, clock)
     url = f"/coaching?jour={tue}"
-    assert "pf-cal-laps" in (await _as(client, people.athlete).get(url)).text  # pressed laps: drawn
+    page = (await _as(client, people.athlete).get(url)).text
+    cell = page.split(f'id="coach-w-{tue}"')[1].split("</a>")[0]
+    assert cell.count("<rect ") > 4 and "is-plain" not in cell  # pressed laps: drawn
+    run_url = f"/activity/{re.search(r'id=.ressenti. href=./activity/([0-9]+)', page).group(1)}"
+    assert "pf-laps-chart" in (await client.get(run_url)).text
     run = (await db_session.execute(select(Activity).where(Activity.user_id == people.athlete.id,
                                                            Activity.average_heartrate == RUN_HR))).scalars().one()
     run.laps = [{"distance": 1000, "moving_time": 282 + 30 * (i % 3)} for i in range(8)] + [
         {"distance": 499.11, "moving_time": 173}]
     await db_session.flush()
     page = (await client.get(url)).text
-    assert "Allure moyenne" in page and "pf-cal-laps" not in page
+    cell = page.split(f'id="coach-w-{tue}"')[1].split("</a>")[0]
+    assert cell.count("<rect ") == 1 and "is-plain" in cell, "one block in the calendar too (owner, 23 Dec 2026)"
+    assert "pf-laps-chart" not in (await client.get(run_url)).text

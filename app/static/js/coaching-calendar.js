@@ -7,7 +7,8 @@
    - A day opened on a phone: its detail, under the calendar, comes into view; each session there is a short card
      whose tap opens its whole detail over the page (owner, 21 Dec 2026: « Carte courte, détail au toucher »);
      « Retour » or the phone's back closes it; it stays open through the swaps of its own actions; a notification's
-     « C'était comment ? » (#ressenti) opens the session to rate.
+     « C'était comment ? » (#ressenti) opens the session to rate. A session done with a run has no such detail: its
+     card and its block in the calendar open the run's page (owner, 23 Dec 2026).
    - By hand: a session is held (a finger HOLD ms, a mouse MOUSE px) and dropped on another day — the move
      « Déplacer » posts, to the same address. The days that take it and those that would put two hard days side by
      side are the server's (data-to, data-warn, coaching_view.drops). A run outside the plan dropped on a session of
@@ -145,9 +146,30 @@
   (PHONE.addEventListener ? PHONE.addEventListener.bind(PHONE, 'change') : PHONE.addListener.bind(PHONE))(function () {
     if (!PHONE.matches && sheet) hide();
   });
+  // a run's page opened by the script: a real link followed, so that its « Retour » knows where it comes from (back.js)
+  function goTo(href) {
+    var a = document.createElement('a');
+    a.href = href; a.hidden = true;
+    document.body.appendChild(a); a.click(); a.remove();
+  }
+  // the address names one session: « #seance-12 » (Santé's line of the day) opens it, « #ressenti » (a notification)
+  // the one to rate — on its run's page once done
   function rateFromNotification() {
-    if (location.hash !== '#ressenti' || !PHONE.matches) return;
+    var one = /^#seance-(\d+)$/.exec(location.hash);
+    if (one) {
+      history.replaceState(history.state, '', location.pathname + location.search);
+      var asked = articleOf('s' + one[1]), link = asked && asked.querySelector('a.pf-cal-sopen');
+      if (link) goTo(link.href); else if (asked && PHONE.matches) show(asked, true);
+      return;
+    }
+    if (location.hash !== '#ressenti') return;
     var target = document.getElementById('ressenti');
+    if (target && target.matches('a[href]')) {
+      history.replaceState(history.state, '', location.pathname + location.search);
+      goTo(target.href);
+      return;
+    }
+    if (!PHONE.matches) return;
     var art = target && target.closest('.pf-cal-session');
     if (!art) return;
     show(art, true);
@@ -310,7 +332,17 @@
   root.addEventListener('pointerup', up);
   root.addEventListener('pointercancel', up);
   root.addEventListener('click', function (event) {
-    if (Date.now() < quietUntil && cellOf(event.target)) { event.preventDefault(); event.stopPropagation(); }
+    var cell = cellOf(event.target);
+    if (!cell) return;
+    if (Date.now() < quietUntil) { event.preventDefault(); event.stopPropagation(); return; }
+    // a session done, touched on a phone: its run's page, the one page it has (a wide screen opens the day beside)
+    if (!PHONE.matches || event.metaKey || event.ctrlKey || event.shiftKey) return;
+    var item = event.target.closest('[data-open]'), all = cell.querySelectorAll('[data-open]');
+    if (!item && all.length === 1 && cell.closest('.pf-cal-month')) item = all[0];
+    if (!item || !item.dataset.href) return;
+    event.preventDefault(); event.stopPropagation();
+    wanted = null;
+    goTo(item.dataset.href);
   }, true);
   document.addEventListener('keydown', function (event) { if (event.key === 'Escape' && drag) finish(true); });
   // a link's own drag (the browser's) would take the pointer: the calendar's hand does

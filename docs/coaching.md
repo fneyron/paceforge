@@ -481,7 +481,7 @@ Les chemins du retour, tous sans question :
 - **« Pas tous les mercredis »** (le lien discret de la carte) : la séance fixe part, la semaine redevient ce que la
   lecture ponctuelle en faisait (le plan relu sans elle, puis les règles de la séance fixe pour cette semaine
   seulement), et ce jour de la semaine est refusé pour de bon (`declined`) ;
-- **« C’était une sortie tranquille »** : la lecture est reprise avec la séance fixe qu’elle avait posée (le jour
+- **« C’était une sortie tranquille »** (sans bouton depuis le 23 décembre 2026) : la lecture est reprise avec la séance fixe qu’elle avait posée (le jour
   n’est pas refusé : relue dure, l’habitude tient de nouveau) ;
 - **son propre jour** dans le calendrier : « Modifier » la change comme toute séance de chaque semaine. « Ne plus
   répéter » fait ce que fait « Pas tous les mercredis » ; la **changer de jour** refuse le jour qu’elle quitte.
@@ -1021,9 +1021,8 @@ le retrait du consentement aux données de santé n’y touche pas (l’agenda n
   (`coaching.FIT`, choix pratique, aucune étude) : elle reste liée — la sortie du jour est la charge du jour — mais la
   séance dit « **Fait autrement** » et l’écart (« 3h17 au lieu de 45 min »), au lieu de « Fait », et le plan la lit
   tout seul, séance intense ou sortie tranquille, puis se met à jour (voir « Une sortie qui n’est pas la séance
-  prévue »). Jamais pour la course. Sous toute
-  séance faite avec une sortie, « **Ce n’est pas cette séance** » la détache : la sortie redevient
-  « hors plan », la séance « Pas faite » (elle peut être reportée), et une lecture suivante ne la reprend pas.
+  prévue »). Jamais pour la course. Le bouton « Ce n’est pas cette séance », qui détachait la sortie, est
+  retiré depuis le 23 décembre 2026 (voir « La page d’une séance faite »).
 - Une sortie sans séance ce jour-là apparaît « hors plan » dans le calendrier et compte dans le temps fait de la
   semaine ; le plan la lit de la même façon (lue tranquille, elle reste hors plan).
 - Sans montre : « C’est fait » (durée réelle modifiable) et « Pas faite ». Un « Pas faite » coché à la main n’est
@@ -1055,6 +1054,31 @@ plus courte quand elle dépassait de plus de 10 % la plus longue sortie réelle 
 semaine qui demande un peu moins), puis des séances qui remontent de 10 % au plus par semaine ; pour une course
 sur route en phase spécifique, « *n* × 3 min vite » à la place de « soutenu ».
 
+### La page d’une séance faite
+
+Propriétaire, 23 décembre 2026 : « Retire ce n'est pas cette séance je ne comprends pas à quoi ça sert ? », « corriger
+c'était une sortie tranquille sert à quoi vu qu'on met déjà le ressenti ? », « Voir l'activité sert à quoi je suis déjà
+sur l'activité non ? On ne peut pas tout avoir sur la même page et uniformiser ? ».
+
+**Une séance faite avec une sortie n’a qu’une page : celle de l’activité** (`/activity/{id}`), d’où qu’on vienne —
+la semaine, le mois, la carte du jour, la ligne « Aujourd’hui » de Santé, la notification du ressenti. Les chiffres, la
+carte et les graphiques y étaient déjà ; une carte en haut (`partials/activity_session.html`,
+`coaching_screen.activity_card`) y ajoute ce que le plan en sait : la séance, ce qui était prévu et l’écart, ce que le
+plan a changé, le ressenti, la note, le mot du coach. Chaque bouton répond sur place (`activite` dans le formulaire).
+
+- **Retirés** : « Voir l’activité » (on y est), « Ce n’est pas cette séance » (détachait une sortie liée à la mauvaise
+  séance), « Corriger : c’était une sortie tranquille / une séance intense » (changeait la lecture de la sortie, donc
+  les jours suivants). Le ressenti, lui, ajuste les semaines suivantes mais **ne change pas cette lecture** : une
+  sortie mal lue ne se corrige plus à la main. Les adresses répondent encore, pour une page ouverte avant.
+- **Restent** : « Pas tous les mercredis » (une séance de chaque semaine que le plan a posée seul) et « C’est ma séance
+  de mardi » (une sortie un jour sans séance).
+- **Prévu** est la séance d’avant, jamais la durée de la sortie : « Prévu Fartlek · 45 min » quand la sortie l’a
+  remplacée, « Rien ce jour-là » sans séance.
+- **Pas de kilomètres dans les petits dessins du calendrier** : une sortie que la montre a coupée seule à chaque
+  kilomètre est un bloc uni (`activity_laps.auto_laps`), comme sur sa page.
+- La fiche de Coaching reste pour une séance prévue, manquée ou cochée sans montre, et pour la personne qui suit le plan.
+- Si le plan ne se lit pas, la page de l’activité s’affiche sans la carte.
+
 ### Une sortie enregistrée en plusieurs morceaux
 
 Le propriétaire, 21 décembre 2026 : une course de 27 min puis, 2 min après, 8 min rapides (la montre arrêtée entre
@@ -1077,7 +1101,7 @@ utilisateurs quand tu vois que ce n'est pas la séance attendu car tu ne peux pa
 (`services/coaching_runs.py`).
 
 **Quelles sorties.** Une sortie enregistrée dans les `DEBRIEF_DAYS` = 7 derniers jours, à partir du premier jour du
-plan, jamais la course, jamais une sortie déjà lue ou détachée par « Ce n’est pas cette séance » :
+plan, jamais la course, jamais une sortie déjà lue ou détachée (avant le 23 décembre 2026) :
 
 | Cas | Ce que la sortie est |
 |---|---|
@@ -1153,17 +1177,18 @@ l’activité les portent). Puis, dans la même carte :
 
 - **le ressenti** habituel en cinq niveaux, quand la sortie est portée par une séance faite (c’est le débrief de
   cette sortie : demandé une fois, jamais deux) — une sortie restée hors plan n’en a pas, comme avant ;
-- **un seul lien discret, « Corriger »**, qui déplie sur place les retours ci-dessous ;
-- **le retour qui dit ce qu’il fait** : « C’était une sortie tranquille » (après une séance intense) ou « C’était
+- **les retours ci-dessous** ; depuis le 23 décembre 2026 seuls « Pas tous les mercredis » et « C’est ma séance de … »
+  ont un bouton, sur la page de l’activité (« La page d’une séance faite ») ;
+- **le retour qui dit ce qu’il fait** (sans bouton depuis) : « C’était une sortie tranquille » (après une séance intense) ou « C’était
   une séance intense » (après une sortie tranquille). Il remet exactement ce que la première lecture avait changé (les
   séances changées, la séance qui porte la sortie — son type, sa durée, son lien —, une séance fixe posée par
   l’habitude, le report) puis applique l’autre lecture, avec ses règles ; le ressenti déjà dit reste. Une
   séance changée que l’athlète a déplacée, modifiée ou faite depuis est à lui : elle reste. La carte dit la
   nouvelle lecture et son lien dit l’inverse ;
-- **la sortie discrète**, où elle existait : « Ce n’est pas cette séance » (cas a et b : la lecture est reprise, la
+- **la sortie discrète**, où elle existait : « Ce n’est pas cette séance » (sans bouton depuis ; cas a et b : la lecture est reprise, la
   sortie redevient hors plan, la séance « Pas faite », et rien n’est relu pour elle) ; « C’est ma séance de … » (cas
   d : la lecture est reprise, cette séance de la semaine va au jour de la sortie, la lecture suivante les lie) ;
-- **« Pas tous les mercredis »**, après la phrase de l’habitude seulement, sous « Corriger » aussi : la séance fixe
+- **« Pas tous les mercredis »**, après la phrase de l’habitude seulement : la séance fixe
   qu’elle a posée part, la semaine redevient ce que la lecture ponctuelle en faisait, et ce jour de la semaine n’est
   plus jamais posé tout seul (voir « Les séances de chaque semaine ») ;
 - **« × »** dans le coin de la carte (nommé « Fermer »).
@@ -1189,11 +1214,10 @@ mercredi, les côtes courtes du vendredi) : mardi, 1h35 de VMA en club au lieu d
 à chaque effort. À la lecture suivante, sans un toucher : la sortie est la séance intense du mardi ; les côtes du
 vendredi restent (ce ne sont pas des intervalles courts en vitesse, et le budget tient) ; le fartlek du mercredi, le
 lendemain, ne peut pas rester ni aller samedi (veille de la sortie longue) : une récup. La carte : « Aujourd’hui,
-1h35 au lieu du footing de 55 min : comptée comme une séance intense. Mercredi devient une récup. », le ressenti,
-« Corriger » (« C’était une sortie tranquille », « Ce n’est pas cette séance »), « × ». S’il fait une séance intense
+1h35 au lieu du footing de 55 min : comptée comme une séance intense. Mercredi devient une récup. », le ressenti. S’il fait une séance intense
 presque tous les mardis (3 des 8 semaines d’avant au moins, avec une sortie le mardi dans 5), le plan garde le mardi
 chaque semaine à la place de la récup du mercredi : « Le plan garde une séance intense chaque mardi. », et « Pas tous
-les mardis » sous « Corriger ».
+les mardis ».
 
 ## L’ajustement par une IA
 
@@ -1519,7 +1543,8 @@ faite dont le ressenti manque ; un jour passé sans rien de cela n’a pas de ca
      le cardio de la FC max, à l’athlète seul ; la sensation seulement quand aucun nombre n’existe. Puis « Total
      45 min » et « Distance prévue ≈ 8,3 km » (le temps aux allures visées, quand chaque bloc en a une). La séance fixe
      dit que son contenu est celui de l’athlète, à sa durée habituelle. Le créneau de l’agenda et « Autre créneau ».
-   - **« Fait »** : la sortie réelle — distance, temps, allure moyenne, cardio moyen (l’athlète seul), dénivelé (et le
+   - **« Fait »** (depuis le 23 décembre 2026, sur la page de l’activité : « La page d’une séance faite » ; ici pour la
+     personne qui suit le plan) : la sortie réelle — distance, temps, allure moyenne, cardio moyen (l’athlète seul), dénivelé (et le
      dénivelé visé) —, le graphique de ses tours (celui de la page de l’activité ; aucun quand la montre les a coupés
      toute seule à chaque kilomètre, `activity_laps.auto_laps` : personne n’a appuyé sur « lap »), le lien de l’activité ; puis la
      comparaison en **une phrase** (« 19 min de moins que prévu. », « Durée prévue tenue. ») et ce que le plan a
@@ -1529,9 +1554,9 @@ faite dont le ressenti manque ; un jour passé sans rien de cela n’a pas de ca
      (« Ton ressenti ajuste les semaines suivantes. » retiré le 8 décembre 2026, propriétaire : texte inutile). Il vit
      sur la séance faite.
    - **Les actions, en mots**, seulement celles qui s’appliquent, la principale en bouton plein : « C’est fait »,
-     « Pas faite », « Déplacer » (« Reporter » pour une séance manquée), « Modifier », « Ce n’est pas cette séance »
-     (une sortie liée), « Ajouter une note », « Corriger : c’était une séance intense » (la lecture d’une sortie), « Pas
-     tous les mercredis » (la séance fixe posée par l’habitude), « C’est ma séance de mardi » (une sortie hors plan).
+     « Pas faite », « Déplacer » (« Reporter » pour une séance manquée), « Modifier », « Ajouter une note ».
+     « Pas tous les mercredis » (la séance fixe posée par l’habitude) et « C’est ma séance de mardi » (une sortie hors
+     plan) sont sur la page de l’activité.
    - **« Je ne suis pas disponible ce jour »** (et « Finalement, je suis disponible » ; à l’écran « Indispo » et « Disponible » depuis le
      22 déc. 2026, la phrase entière pour un lecteur d’écran) sur chaque jour à venir : la date
      est gardée avec le plan (`coaching_plans.fixed`, sous « off », à côté des jours refusés à la séance fixe —
@@ -2245,8 +2270,8 @@ Dit sans détour, pour que cette page reste vraie :
   temps couru en plus : **aucune étude** ; l’écart de 20 % (`FIT`) et les 7 jours de la carte sont des choix
   pratiques. L’habitude qui pose la séance fixe toute seule — une sortie ce jour-là dans 5 des 8 semaines d’avant,
   dont 3 lues comme une séance intense, la durée à la médiane des sorties dures — est un choix pratique, **aucune
-  étude**. Le plan décide seul, à la demande du propriétaire ; un
-  lien de la carte permet toujours à l’athlète de corriger la lecture.
+  étude**. Le plan décide seul, à la demande du propriétaire ;
+  depuis le 23 décembre 2026 aucun bouton ne corrige plus la lecture.
 - **Aucune étude du tout** : le plafond hebdomadaire, le rythme d’une répétition de plus toutes les 2 semaines, les
   deux séances manquées qui allègent la semaine suivante. Le retour au calme de 10 min n’a pas de bénéfice
   démontré. Ces règles ne font que limiter ou enlever de la charge ; elles restent marquées.

@@ -130,8 +130,8 @@ async function scenario(browser, name, { app, noHistoryApi }) {
     await slide(240); await settle('/coaching');
     // at a tab's own page there is nothing to slide
     await slide(240); await page.waitForTimeout(300); assert.equal(at(), '/coaching');
-    // a session open over the page: the slide closes it
-    await page.locator('.pf-cal-week-view .pf-cal-item:visible').first().click();
+    // a planned session open over the page: the slide closes it
+    await page.locator('.pf-cal-week-view .pf-cal-item:not([data-href]):visible').first().click();
     await page.locator('.pf-cal-session.is-open [data-sclose]').waitFor();
     const opened = at();
     await slide(240); await page.waitForFunction(() => !document.querySelector('.pf-cal-session.is-open'));
@@ -147,17 +147,15 @@ async function scenario(browser, name, { app, noHistoryApi }) {
     await page.waitForFunction(() => scrollY === 0);
   }
 
-  // a run opened inside a session: back, that session is open again
+  // a session done opens its run's page, the one page it has: back, the week it was opened from
   await page.goto(base + '/coaching', { waitUntil: 'networkidle' });
-  const done = page.locator('.pf-cal-week-view a.pf-cal-day:has(.is-done):visible').first();
+  const done = page.locator('.pf-cal-week-view a.pf-cal-day [data-href]:visible').first();
   if (await done.count()) {
-    await done.locator('.is-done').first().click();
-    await page.locator('.pf-cal-session.is-open [data-sclose]').waitFor();
-    const run = page.locator('.pf-cal-session.is-open a[href^="/activity/"]').first(), sid = await page.locator('.pf-cal-session.is-open').getAttribute('data-sid');
-    await run.click(); await settle(/^\/activity\/\d+/);
+    await done.click(); await settle(/^\/activity\/\d+/);
+    assert.equal(await page.locator('#seance').isVisible(), true);
     assert.equal((await link().innerText()).trim(), 'Coaching');
     await link().click(); await settle(/^\/coaching/);
-    if (!noHistoryApi) assert.equal(await page.locator('.pf-cal-session.is-open').getAttribute('data-sid'), sid);
+    assert.equal(await page.locator('.pf-cal-session.is-open').count(), 0);
   } else throw new Error('no run in the week shown');
   assert.deepEqual(errors, []);
   await context.close();

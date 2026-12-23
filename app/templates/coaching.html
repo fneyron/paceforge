@@ -80,11 +80,5 @@ document.addEventListener("change", function (event) {
         o.textContent = o.getAttribute(bike ? "data-bike" : "data-run");
     });
 });
-// Instant feedback before the server answers: the ressenti tapped is shown as chosen at once. The server's answer
-// then replaces the swapped part (htmx).
-document.addEventListener("click", function (event) {
-    var feel = event.target.closest && event.target.closest("[data-feel]");
-    if (feel) feel.parentNode.querySelectorAll("[data-feel]").forEach(function (b) { b.setAttribute("aria-pressed", String(b === feel)); });
-});
 </script>
 {% endblock scripts %}

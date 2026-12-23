@@ -154,7 +154,7 @@ async def ask_after_run(db: AsyncSession, user_id: int, now: datetime | None = N
     from app.services.viz import hm
 
     name = f"{cv.session_name(row)} {hm(row.done_minutes or row.minutes)}"
-    url = link(f"/coaching?d={row.day.isoformat()}#ressenti")
+    url = link(f"/activity/{row.activity_id}#ressenti")  # the session's one page, at its ressenti
     messages = [{"to": t.token, "title": TITLE, "body": f"{name} : dis comment tu l’as sentie, en un toucher.",
                  "data": {"url": url}, "sound": "default"} for t in tokens]
     dead = await send(messages)
