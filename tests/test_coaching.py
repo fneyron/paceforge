@@ -666,7 +666,7 @@ async def test_the_coach_sees_the_plan_and_edits_it_never_more(client, people, b
     listing = (await client.get("/coaching/athletes")).text
     assert 'name="code"' in listing and "Stella" not in listing and "Footing" not in listing
     page = (await client.get(f"{base}?d={past.day}")).text
-    assert f'<a href="{base}" aria-current="page">Stella</a>' in page and 'id="coach-follow-add" href="/coaching/athletes"' in page
+    assert f'<a href="{base}" aria-current="page">Stella</a>' in page
     assert '<h1 class="pf-h1">Coaching</h1>' in page and "Plans suivis" not in page and "Stella" in page and "Footing du matin" in page and "Jambes lourdes" in page
     assert ">4 · Dur<" in page and "/activity/" not in page, "the activity's summary, never its page"
     assert not re.search(r"VFC|Sommeil|sommeil|FC de nuit|/sante\?|Poids", page.split('id="main-content"')[1].split("pf-tabbar")[0])

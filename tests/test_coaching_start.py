@@ -346,14 +346,14 @@ async def test_a_day_without_a_session_names_the_next_one(client, people, db_ses
 async def test_the_plans_settings_are_in_reglages_and_open_where_a_link_lands(client, people, db_session, clock):
     """One settings menu (owner, 21 Dec. 2026: « entre réglages et les options coaching tout est séparé ce n'est
     pas clair, pas mieux un seul menu settings bien fait ? »): the plan's settings are rows of Réglages › Entraînement
-    and Partage; Coaching keeps the plan, and « Mes tests » at the top. Every former ?outil=…#… address of the options
+    and Partage; Coaching keeps the plan, and « Mes tests » in « + ». Every former ?outil=…#… address of the options
     lands on its row there, open."""
     athlete = people.athlete
     await _plan(client, db_session, athlete)
     page = (await client.get("/coaching")).text
-    button = re.search(r'<a class="pf-coach-optbtn" id="coach-tests-btn"[^>]*>', page).group(0)
-    assert 'href="/coaching/tests"' in button and ">Mes tests</span></a>" in page
-    assert page.index("coach-tests-btn") < page.index('id="coach-main"')
+    menu = page[page.index('id="coach-addmenu"'):page.index("</details>", page.index('id="coach-addmenu"'))]
+    assert 'id="coach-tests-link" href="/coaching/tests"' in menu and "<span>Mes tests</span></a>" in menu
+    assert "coach-follow-add" not in menu, "she follows nobody: Réglages › « Suivre un plan » is enough"
     for gone in ("coach-options", "Options du plan", "coaching-sheet.js", "coach-tool-", "Refaire le plan",
                  "Arrêter le coaching", "Partager mon plan", "Comment ça marche"):
         assert gone not in page, gone
@@ -384,7 +384,7 @@ async def test_the_plans_settings_are_in_reglages_and_open_where_a_link_lands(cl
     db_session.add(co.CoachingLink(athlete_id=athlete.id, coach_id=people.coach.id))
     await db_session.flush()
     theirs = (await _as(client, people.coach).get(f"/coaching/athletes/{athlete.id}")).text
-    assert "coach-tests-btn" not in theirs and "C’est fait" not in theirs
+    assert "coach-tests-link" not in theirs and "C’est fait" not in theirs
     assert 'id="jour"' in theirs and "pf-cal-month-view" in theirs
     mine = (await client.get("/settings")).text
     assert 'id="entrainement"' not in mine and 'id="partage"' not in mine and 'id="suivre"' in mine
