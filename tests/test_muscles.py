@@ -51,21 +51,44 @@ def test_gaps_references_and_mcgill_ratios():
     ratios = {r['label']: r for r in muscles.trunk_ratios(test)}
     assert ratios['Flexion / extension']['value'] == 0.83 and ratios['Flexion / extension']['ok']
     assert ratios['Planche gauche / extension']['value'] == 0.67 and ratios['Planche gauche / extension']['ok']
-    assert muscles.to_work(test) == ['Mollets : côté gauche 18,5 % en dessous']
-    weak = SimpleNamespace(**muscles.parse(FormData(fields(bridge_left='15', bridge_right='16', flexor='150'))))
-    work = muscles.to_work(weak)
-    assert 'Ischio-jambiers : sous le repère (gauche, droite)' in work
-    assert 'Tronc : flexion / extension 1,25 (visé : moins de 1)' in work
+    assert muscles.to_work(test) == ['Mollets : ta jambe gauche fait 18,5 % de moins que la droite']
 
 
-def test_chart_scales_both_sides_alike_with_reference_and_previous():
-    test = SimpleNamespace(**muscles.parse(FormData(fields())))
-    before = SimpleNamespace(**muscles.parse(FormData(fields(calf_left='20', calf_right='30'))))
-    calf = next(r for r in muscles.rows(test, before) if r['key'] == 'calf')['chart']
-    assert calf['right'] > calf['left'] and calf['mid'] is not None and calf['prev_right'] <= 130
-    assert calf['prev_left'] < calf['left']
-    hop = muscles.rows(SimpleNamespace(results={'hop': {'left': 150, 'right': 160}}))[0]['chart']
-    assert hop['mid'] is None and hop['prev_left'] is None
+def reading(**overrides):
+    return {r['key']: r for r in muscles.rows(SimpleNamespace(**muscles.parse(FormData(fields(**overrides)))))}
+
+
+def test_each_test_is_read_in_plain_words():
+    rows = reading()
+    assert next(iter(rows)) == 'calf'  # what needs work comes first
+    assert rows['calf']['state'] == 'uneven' and 'refais le test' in rows['calf']['text']
+    assert 'refais le test' not in reading(calf_left='20', calf_right='30')['calf']['text']
+    assert rows['bridge']['label'] == 'Bon' and 'au-dessus du repère de 20 montées' in rows['bridge']['text']
+    assert rows['side']['label'] == rows['extensor']['label'] == 'Équilibré'
+    both = reading(bridge_left='15', bridge_right='16')['bridge']
+    assert both['state'] == 'weak' and both['text'] == 'Tes deux jambes sont sous le repère de 20 montées.'
+    assert 'Ton côté droit tient' in reading(side_left='80', side_right='60')['side']['text']
+    back = reading(flexor='150')
+    assert back['extensor']['state'] == 'weak' and 'tes abdominaux 150 s' in back['extensor']['text']
+    assert back['flexor']['state'] == 'ok' and 'c’est lui qu’il faut renforcer' in back['flexor']['text']
+    assert 'planche latérale' in reading(side_left='100', side_right='100')['extensor']['text']
+    alone = reading(side_left='', side_right='', flexor='')['extensor']
+    assert alone['state'] == 'noted'
+    names = muscles.weak_points(list(reading(bridge_left='15', bridge_right='16', flexor='150').values()))
+    assert names == 'ischio-jambiers, dos, mollets (gauche)'  # weak first, then the gaps
+    zero = reading(calf_left='0', calf_right='0')['calf']
+    assert zero['state'] == 'weak' and [b['width'] for b in zero['bars']] == [0, 0]
+
+
+def test_one_exercise_per_weak_point():
+    def keys(**overrides):
+        return [e['key'] for e in muscles.exercises(list(reading(**overrides).values()))]
+    assert keys() == ['calf'] and keys(calf_left='26') == []
+    assert keys(calf_left='26', bridge_left='15', bridge_right='16') == ['nordic']  # both weak: the strongest evidence
+    assert keys(calf_left='26', bridge_left='20', bridge_right='30') == ['hinge']  # a gap: one leg at a time
+    assert keys(calf_left='26', flexor='150') == ['back']
+    figures = Path('app/templates/partials/_muscle_figures.html').read_text(encoding='utf-8')
+    assert all(f"key == '{e['figure']}'" in figures for e in muscles.EXERCISES.values())
 
 
 async def test_crud_keeps_owner_csrf_and_escaped_context(client, db_session, test_user):
@@ -86,7 +109,7 @@ async def test_crud_keeps_owner_csrf_and_escaped_context(client, db_session, tes
     assert row.user_id == test_user.id and row.results['calf'] == {'left': 22, 'right': 27}
     response = await client.get(url)
     assert response.status_code == 200 and '&lt;script&gt;' in response.text and '<script>alert' not in response.text
-    assert 'écart 18,5 %' in response.text and 'À travailler' in response.text
+    assert '18,5 % de moins' in response.text and 'Tes exercices' in response.text
     bad = {**f, 'test_id': str(row.id), 'calf_left': 'beaucoup'}
     response = await client.post('/sante/muscles', data=bad)
     assert response.status_code == 400 and 'value="beaucoup"' in response.text and row.results['calf']['left'] == 22
@@ -152,5 +175,5 @@ def test_the_drawings_are_those_the_script_writes():
     spec = importlib.util.spec_from_file_location('muscle_figures', Path('scripts/muscle_figures.py'))
     figures = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(figures)
-    assert [f[0] for f in figures.FIGURES] == [t['key'] for t in muscles.TESTS]
+    assert [f[0] for f in figures.FIGURES][:len(muscles.TESTS)] == [t['key'] for t in muscles.TESTS]
     assert figures.OUT.read_text(encoding='utf-8') == figures.build()

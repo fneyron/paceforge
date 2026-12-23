@@ -247,10 +247,95 @@ def flexor(stop):
     return out
 
 
+def step(up):
+    """Calf raises on the edge of a step, a bag on the back."""
+    lift = 8 if up else -5
+    ankle, hip, sh = (72, 85 - lift), (71, 37.5 - lift), (72, 7.5 - lift)
+    foot = ((68, 87 - lift), (79, 88.6), (83, 89))
+    free = (56, 66 - lift)
+    far, _ = leg(hip, free, 1, turned(free, 75), far=True)
+    near, knee = leg(hip, ankle, 1, foot)
+    out = [ground(), prop(f'M76 91H134V{GROUND + 1}H76Z'), prop('M116 -14H121V91H116Z'),
+           *arm(sh, (112, 10 - lift), -1, far=True), *far, *near,
+           muscle(knee, ankle, .02, .72, -3.3, 5.5), *torso(sh, hip, 1), *head(sh, (73.5, -5.5 - lift), 0),
+           path('is-shoe', taper((62, 13 - lift), (63, 28 - lift), 6, 6.5)), *arm(sh, (112.5, 15 - lift), -1)]
+    out.append(arrow((46, 98), (46, 82)) if up else arrow((46, 82), (46, 98)))
+    return out
+
+
+def hinge(down):
+    """The single-leg hip hinge, a weight in the hand."""
+    ankle = (76, 103)
+    if down:
+        hip, sh, far_ankle, hand = (66, 58), (94, 47), (21, 49), (93, 79)
+        hd, look, far_foot = (106, 41), 40, turned((21, 49), 100)
+    else:
+        hip, sh, far_ankle, hand = (74, 55.5), (75, 25.5), (66, 101), (80, 57)
+        hd, look, far_foot = (76.5, 12.5), 0, turned((66, 101), 35)
+    far, _ = leg(hip, far_ankle, 1, far_foot, far=True)
+    near, knee = leg(hip, ankle, 1, flat(ankle))
+    out = [ground(), *far, *near, muscle(hip, knee, .1, .95, -3.2, 5.5), *torso(sh, hip, 1), *head(sh, hd, look),
+           *arm(sh, hand, -1),
+           path('is-shoe', taper((hand[0] - 5, hand[1] + 3), (hand[0] + 5, hand[1] + 3), 3.4, 3.41))]
+    if down:
+        out.append(arrow((122, 34), (122, 48)))
+    return out
+
+
+def nordic(down):
+    """Kneeling, ankles held, the body lowered straight from the knees."""
+    knee, a = (62, 103), math.radians(38 if down else 84)
+    hip = (knee[0] + THIGH * math.cos(a), knee[1] - THIGH * math.sin(a))
+    sh = (hip[0] + 30 * math.cos(a), hip[1] - 30 * math.sin(a))
+    hd = (sh[0] + 13 * math.cos(a), sh[1] - 13 * math.sin(a))
+    ankle = (knee[0] - SHIN, 104)
+    hand = (sh[0] + 13, sh[1] + 20) if down else (sh[0] + 14, sh[1] + 17)
+    heel = ((ankle[0] - 1, ankle[1] - 2), (ankle[0] - 7, ankle[1] + 2), (ankle[0] - 10, ankle[1] + 2.6))
+    out = [ground(), path('is-skin', taper(knee, ankle, 4, 2.5)),
+           path('is-skin', taper(along(knee, ankle, .32, 1), along(knee, ankle, .66), 3.9, 2.7)),
+           path('is-shoe', taper(heel[0], heel[1], 2.6, 2.2) + taper(heel[1], heel[2], 2.2, 1.7)
+                + taper(ankle, heel[1], 2.6, 2)),
+           path('is-skin', taper(hip, knee, 6.6, 4.1)), path('is-shorts', taper(hip, along(hip, knee, .52), 7, 6)),
+           muscle(hip, knee, .1, .95, -3.2, 5.5), *torso(sh, hip, 1), *head(sh, hd, 90 - math.degrees(a)),
+           *arm(sh, hand, -1), path('is-strap', f'M{n(ankle[0] + 3)} 96V{GROUND}')]
+    if down:
+        out.append(path('is-move is-dash', 'M80 34Q104 38 118 52'))
+        out.append(path('is-move', 'M111 50.5L118 52L117 45'))
+    return out
+
+
+def birddog(out_):
+    """On hands and knees, then the opposite arm and leg held out."""
+    hip, sh = (58, 75), (88, 73)
+    hd = (100.5, 69)
+    near_knee, far_hand = (58, 103), (90, 105)
+
+    def kneeling(far):
+        skin = 'is-far' if far else 'is-skin'
+        toe = (near_knee[0] - 23, 104.5)
+        return [path(skin, taper(near_knee, toe, 4, 2.5)), path('is-shoe', taper(toe, (toe[0] - 7, 106), 2.6, 1.8)),
+                path(skin, taper(hip, near_knee, 6.6, 4.1)),
+                path('is-shorts-far' if far else 'is-shorts', taper(hip, along(hip, near_knee, .5), 7, 6))]
+    out = [ground(), *arm(sh, far_hand, 1, far=True, l2=17), *kneeling(True)]
+    if out_:
+        near, _ = leg(hip, (10.5, 73), -1, turned((10.5, 73), 100))
+        out += [*near, *torso(sh, hip, -1), muscle(sh, hip, .15, 1.05, -3.6, 5), *head(sh, hd, 50)]
+        # the arm held out is the far one: the near one stays on the ground
+        out = [ground(), *arm(sh, (120, 66), 1, far=True), *kneeling(True), *out[len(out) - len(near) - 7:]]
+        out += arm(sh, far_hand, 1, l2=17)
+        out.append(path('is-guide', 'M12 60H122'))
+        return out
+    return [*out, *kneeling(False), *torso(sh, hip, -1), muscle(sh, hip, .15, 1.05, -3.6, 5), *head(sh, hd, 50),
+            *arm(sh, far_hand, 1, l2=17)]
+
+
 # key, top of the frame, drawing, its two captions
 FIGURES = (('calf', -7, calf, 'Départ', 'En haut'), ('bridge', 34, bridge, 'Départ', 'En haut'),
            ('hop', -7, hop, 'Départ', 'Arrivée'), ('side', 56, side, 'Tiens', 'Stop'),
-           ('extensor', 40, extensor, 'Tiens', 'Stop'), ('flexor', 46, flexor, 'Tiens', 'Stop'))
+           ('extensor', 40, extensor, 'Tiens', 'Stop'), ('flexor', 46, flexor, 'Tiens', 'Stop'),
+           # the exercises (services/muscles.EXERCISES) that no test already draws
+           ('step', -28, step, 'En bas', 'En haut'), ('hinge', -2, hinge, 'Départ', 'En bas'),
+           ('nordic', 8, nordic, 'Départ', 'Descends'), ('birddog', 48, birddog, 'Départ', 'Tiens'))
 
 
 def build():

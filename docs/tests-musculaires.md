@@ -33,3 +33,24 @@ dans `TESTS` (`goal`, `steps`, `count`).
 
 Laissé de côté : le squat sur une jambe filmé (Crossley 2011), dont la cotation demande un œil entraîné et n'a pas
 de version d'auto-évaluation validée.
+
+## L'écran de résultat et les exercices (23 déc. 2026)
+
+Le propriétaire veut ces tests « pour connaître les faiblesses ». L'écran nomme d'abord les points faibles, puis dit
+chaque test en une phrase avec un état (À renforcer, Écart entre les côtés, Bon, Équilibré, Noté). Les ratios de McGill
+ne sont plus affichés en chiffres : hors cible, c'est le dos qui est à renforcer. Un écart de moins de 6 montées aux
+mollets est signalé comme pouvant venir de la mesure.
+
+Un exercice par point faible (`EXERCISES`), jamais ajouté au plan de course :
+
+| Point faible | Exercice | Dose | Source |
+|---|---|---|---|
+| Mollets | Montées sur un pied au bord d'une marche | 3 à 5 × 10, 2/sem. | Kinoshita et al. 2023, Front Physiol : debout, une jambe, 5 × 10, 2/sem., 12 semaines ; gastrocnémiens +9 et +12 % contre moins de 2 % assis (adultes non entraînés) |
+| Ischios, écart | Bascule sur une jambe | 3 × 8, 2/sem. | Bourne et al. 2017, BJSM (extension de hanche, 10 semaines) ; dose dans la plage de Blagrove 2018 |
+| Ischios, deux côtés faibles | Nordic | 2 × 4, 1 à 2/sem. | van Dyk et al. 2019, BJSM (RR 0,49, surtout des footballeurs) ; dose : Ripley et al. 2021, IJERPH |
+| Puissance | Sauts sur une jambe | 3 × 5, 2/sem. | Bettariga et al. 2022, Strength Cond J (réduction petite à modérée de l'écart) ; Blagrove et al. 2018, Sports Med |
+| Gainage latéral | Planche latérale, tenues de 10 s | 3 × 5 × 10 s, 4/sem. | Lee et McGill 2015, J Strength Cond Res |
+| Dos | Bras et jambe opposés, tenues de 10 s | 3 × 5 × 10 s, 4/sem. | Lee et McGill 2015 |
+
+Limites : la bascule sur une jambe remplace l'extension de hanche sur banc de Bourne (choix maison, faisable chez soi) ;
+Lee et McGill ont mesuré la rigidité du tronc, pas la durée de tenue.

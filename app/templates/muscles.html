@@ -10,46 +10,41 @@
     {% if current and not edit %}
     <section class="pf-health-panel pf-lactate-result" aria-labelledby="test-title">
         <div class="pf-lactate-head"><h2 id="test-title" class="pf-h2">{{ current.tested_on|d_full }}</h2><a class="pf-link" href="/sante/muscles/{{ current.id }}/modifier">Modifier</a></div>
-        {% set legs = rows|selectattr('sides')|list %}
-        {% if legs %}
-        <figure class="pf-muscle-plot">
-            <figcaption class="sr-only">Pour chaque test, la jambe ou le côté gauche à gauche, le droit à droite. Toutes les valeurs figurent dans le tableau ci-dessous.</figcaption>
-            <svg class="pf-muscle-svg" viewBox="0 0 332 {{ 22 + legs|length * 46 }}" role="img" aria-label="Gauche et droite de chaque test, repère publié en pointillés{% if previous %}, séance précédente en trait fin{% endif %}.">
-                <text x="36" y="12" text-anchor="middle">Gauche</text><text x="296" y="12" text-anchor="middle">Droite</text>
-                {% for r in legs %}{% set y = 20 + loop.index0 * 46 %}{% set c = r.chart %}
-                <text x="166" y="{{ y + 11 }}" text-anchor="middle" class="pf-muscle-name">{{ r.name }} <tspan class="pf-muscle-unit">{{ r.unit }}</tspan>{% if r.uneven %} · écart {{ number_label(r.gap) }} %{% endif %}</text>
-                <rect x="{{ 166 - c.left }}" y="{{ y + 17 }}" width="{{ c.left }}" height="16" rx="3" class="pf-muscle-bar{% if r.uneven and r.weak == 'gauche' %} is-weak{% endif %}"/>
-                <rect x="166" y="{{ y + 17 }}" width="{{ c.right }}" height="16" rx="3" class="pf-muscle-bar{% if r.uneven and r.weak == 'droite' %} is-weak{% endif %}"/>
-                <text x="{{ 162 - c.left_text }}" y="{{ y + 29 }}" text-anchor="end">{{ number_label(r.left) }}</text>
-                <text x="{{ 170 + c.right_text }}" y="{{ y + 29 }}">{{ number_label(r.right) }}</text>
-                {% if c.mid %}<line x1="{{ 166 - c.mid }}" x2="{{ 166 - c.mid }}" y1="{{ y + 14 }}" y2="{{ y + 36 }}" class="pf-lactate-mark"/><line x1="{{ 166 + c.mid }}" x2="{{ 166 + c.mid }}" y1="{{ y + 14 }}" y2="{{ y + 36 }}" class="pf-lactate-mark"/>{% endif %}
-                {% if c.prev_left is not none %}<line x1="{{ 166 - c.prev_left }}" x2="{{ 166 - c.prev_left }}" y1="{{ y + 15 }}" y2="{{ y + 35 }}" class="pf-muscle-prev"/><line x1="{{ 166 + c.prev_right }}" x2="{{ 166 + c.prev_right }}" y1="{{ y + 15 }}" y2="{{ y + 35 }}" class="pf-muscle-prev"/>{% endif %}
-                <line x1="166" x2="166" y1="{{ y + 14 }}" y2="{{ y + 36 }}" class="pf-muscle-axis"/>
-                {% endfor %}
-            </svg>
-        </figure>
-        <p class="pf-viz-cap">Barre foncée : le côté plus faible de plus de 10 % (5 % pour la planche).{% if legs|selectattr('chart.mid')|list %} Pointillés : le repère publié.{% endif %}{% if previous %} Trait fin : le {{ previous.tested_on|d_full }}.{% endif %}</p>
-        {% endif %}
-        {% if ratios %}
-        <div class="pf-muscle-ratios">
-            {% for q in ratios %}
-            <div class="pf-muscle-ratio{% if not q.ok %} is-off{% endif %}">
-                <p class="pf-viz-cap">{{ q.label }}</p>
-                <p class="pf-muscle-ratio-value">{{ q.text }} <small>cible &lt; {{ q.target_text }}</small></p>
-                <svg viewBox="0 0 120 14" width="100%" height="14" aria-hidden="true"><rect x="0" y="4" width="120" height="6" rx="3" class="pf-muscle-track"/><rect x="0" y="4" width="{{ [q.value / (q.target * 2) * 120, 120]|min|round(1) }}" height="6" rx="3" class="pf-muscle-bar{% if not q.ok %} is-weak{% endif %}"/><line x1="60" x2="60" y1="0" y2="14" class="pf-lactate-mark"/></svg>
-            </div>
+        <p class="pf-muscle-sum">{% if weak_points %}<strong>Tes points faibles : {{ weak_points }}.</strong>{% else %}<strong>Aucun point faible</strong> sur ces tests.{% endif %}</p>
+        <ul class="pf-muscle-rows">
+            {% for r in rows %}
+            <li>
+                <div class="pf-muscle-row-head"><h3 class="pf-card-h">{{ r.name }}</h3><span class="pf-muscle-state is-{{ r.state }}">{{ r.label }}</span></div>
+                <p>{{ r.text }}</p>
+                {% if r.sides %}
+                <dl class="pf-muscle-sides">
+                    {% for b in r.bars %}
+                    <dt>{{ b.word }}</dt>
+                    <dd><span class="pf-muscle-track" aria-hidden="true"><i class="{{ 'is-weak' if b.word|lower in r.below or (r.uneven and r.weak == b.word|lower) }}" style="width: {{ b.width }}%"></i>{% if r.mark %}<b style="left: {{ r.mark }}%"></b>{% endif %}</span><span class="pf-muscle-value"><strong>{{ number_label(b.value) }}</strong> {{ r.unit }}{% if b.before is not none %}<small>avant : {{ number_label(b.before) }}</small>{% endif %}</span></dd>
+                    {% endfor %}
+                </dl>
+                {% else %}<p class="pf-muscle-value"><strong>{{ number_label(r.value) }}</strong> {{ r.unit }}{% if r.previous %}<small>avant : {{ number_label(r.previous.value) }}</small>{% endif %}</p>{% endif %}
+            </li>
             {% endfor %}
-        </div>
-        <p class="pf-viz-cap">Ratios de McGill (1999) : le trait marque la cible.</p>
-        {% endif %}
-        {% if to_work %}<div class="pf-muscle-work"><h3 class="pf-card-h">À travailler</h3><ul>{% for item in to_work %}<li>{{ item }}</li>{% endfor %}</ul></div>
-        {% else %}<p class="pf-viz-cap">Aucun écart au-delà des seuils publiés sur ces tests.</p>{% endif %}
-        <div class="pf-ntable-wrap" tabindex="0" role="region" aria-label="Résultats des tests">
-            <table class="pf-ntable"><caption class="sr-only">Tests du {{ current.tested_on|d_full }}</caption><thead><tr><th scope="col">Test</th><th scope="col">Gauche</th><th scope="col">Droite</th><th scope="col">Écart</th></tr></thead>
-            <tbody>{% for r in rows %}<tr><th scope="row">{{ r.name }}</th>{% if r.sides %}<td>{{ number_label(r.left) }} {{ r.unit }}</td><td>{{ number_label(r.right) }} {{ r.unit }}</td><td>{{ number_label(r.gap) }} %</td>{% else %}<td colspan="2">{{ number_label(r.value) }} {{ r.unit }}</td><td>—</td>{% endif %}</tr>{% endfor %}</tbody></table>
-        </div>
+        </ul>
+        {% if rows|selectattr('mark', 'defined')|selectattr('mark')|list %}<p class="pf-viz-cap">Le trait vertical marque le repère à dépasser.</p>{% endif %}
         <details class="pf-fold"><summary>Repères utilisés</summary>{% for r in rows %}<p><strong>{{ r.name }}</strong> · {{ r.ref }}</p>{% endfor %}<p>{{ current.notes or 'Aucun contexte ajouté.' }}</p></details>
     </section>
+    {% if exercises %}
+    <section class="pf-health-panel pf-lactate-result" aria-labelledby="exercises-title">
+        <h2 id="exercises-title" class="pf-h2">Tes exercices</h2>
+        <p class="pf-muscle-sum">Un exercice par point faible.{% if exercises|length > 2 %} Commence par les deux premiers.{% endif %} Évite la veille d’une séance intense, et arrête en cas de douleur. Ton plan de course ne change pas.</p>
+        {% for e in exercises %}
+        <article class="pf-muscle-ex">
+            <h3 class="pf-card-h">{{ e.name }}<small>{{ e.muscle }}</small></h3>
+            {{ figure(e.figure) }}
+            <p><strong>{{ e.dose }}</strong>, {{ e.often }}.</p>
+            <details class="pf-fold"><summary>Comment faire</summary><ol>{% for step in e.steps %}<li>{{ step }}</li>{% endfor %}</ol><p class="pf-viz-cap">{{ e.why }}</p></details>
+        </article>
+        {% endfor %}
+        <p class="pf-viz-cap">Refais les tests après 6 à 12 semaines, la durée des programmes étudiés.</p>
+    </section>
+    {% endif %}
     {% endif %}
     <details id="nouveau-test" class="pf-health-panel"{% if not current or edit or error %} open{% endif %}>
         <summary><span>{{ 'Modifier les tests' if edit else 'Saisir des tests' }}</span></summary>
