@@ -5,12 +5,14 @@ from datetime import UTC, datetime, time, timedelta
 
 from sqlalchemy import delete, select
 
+from app.models.coaching import CoachingSession
 from app.models.health import HealthMetric
 from app.models.push import PushToken
 from app.services import coaching_plan as cp
 from app.services import coaching_today as ct
 from app.services import push_matin as pm
 from app.services import push_ressenti as pr
+from app.services.viz import hm
 from tests.test_coaching import _as, _plan, _rows, people  # noqa: F401
 from tests.test_coaching_form import _wednesday
 from tests.test_coaching_goal import clock  # noqa: F401
@@ -42,7 +44,7 @@ async def test_the_morning_sends_todays_session_once(client, people, db_session,
     assert await pm.morning(db_session, plan, athlete, _at(first.day, 7, 20)) == 0, "before 7:30"
     assert await pm.morning(db_session, plan, athlete, _at(first.day, 7, 34)) == 1
     today = next(r for r in await _rows(db_session, athlete) if r.day == first.day and r.status == "planned")
-    assert sent == [{"to": TOKEN, "title": "Séance du jour", "body": ct._name(today),
+    assert sent == [{"to": TOKEN, "title": "Séance du jour", "body": ct.announce(today),
                      "data": {"url": pr.link(f"/coaching?d={first.day.isoformat()}")}, "sound": "default"}]
     assert await pm.morning(db_session, plan, athlete, _at(first.day, 7, 44)) == 0, "never twice the same morning"
     assert plan.morning_push_on == first.day
@@ -80,7 +82,7 @@ async def test_a_low_morning_announces_the_lightened_session(client, people, db_
     assert await pm.morning(db_session, plan, athlete, _at(clock.day, 7, 34)) == 1
     today = next(r for r in await _rows(db_session, athlete) if r.day == clock.day and r.status == "planned")
     assert today.form == cp.LIGHTENED and today.kind == cp.FOOTING
-    assert sent[0]["body"] == ct._name(today) and sent[0]["body"].startswith("Footing")
+    assert sent[0]["body"] == ct.announce(today) and sent[0]["body"].startswith("Footing")
     for word in ("allégée", "récupération", "forme"):
         assert word not in sent[0]["body"].lower(), "nothing about health on the lock screen"
 
@@ -121,3 +123,23 @@ def test_the_round_is_scheduled():
     from app import features
 
     assert features.coaching_beat_schedule()["push-morning"]["task"] == "paceforge.push_morning"
+
+
+def _said(kind, minutes, structure):
+    return ct.announce(CoachingSession(kind=kind, minutes=minutes, structure=structure))
+
+
+def test_the_announcement_says_what_to_do():
+    """Owner, 2026-12-23, on « Séance dure 1h35 »: « Ça veut rien dire séance dure »."""
+    fixed = cp.fixed_structure(cp.Fixed(2, 95))
+    assert _said(cp.QUALITY, 95, fixed) == "Séance intense de 1h35 : fractionné, côtes ou club, à toi de choisir."
+    assert _said(cp.QUALITY, 95, {**fixed, "name": "Séance dure"}) == _said(cp.QUALITY, 95, fixed), "a row kept from before"
+    light = cp.fixed_structure(cp.Fixed(2, 75, "Piste"), cp.FIXED_NOTE["light"])
+    assert _said(cp.QUALITY, 75, light) == ("Piste de 1h15 : une séance intense, son contenu est le tien. "
+                                            "Semaine légère : la moitié des répétitions suffit.")
+    kind, minutes, seuil = cp.quality_session("seuil", 3)
+    assert _said(kind, minutes, seuil) == f"Séance au seuil de {hm(minutes)} : 3 × 8 min soutenu, récup 2 min."
+    minutes, built = cp.custom_session("", 15, [cp.Bloc(5, 180, 120, 4)], 0, 10)
+    assert _said(cp.QUALITY, minutes, built) == "Séance construite de 48 min : 5 × 3 min vite, récup 2 min."
+    assert _said(cp.FOOTING, 40, cp.steady(40, 2)) == "Footing de 40 min. Facile : tu peux tenir une conversation."
+    assert _said(cp.RACE, 300, {**cp.steady(300, 3, "course"), "text": "Trail du lac"}) == "Course : Trail du lac"

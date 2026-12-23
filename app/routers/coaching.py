@@ -899,7 +899,7 @@ RUN_ACTIONS = ("corriger", "pas-chaque-semaine", "pas-celle", "seance", "fermer"
 @router.post("/coaching/runs/{run_id}/{action}", response_class=HTMLResponse)
 async def coaching_run(run_id: int, action: str, request: Request, scope: Scope = Depends(own_scope),
                        db: AsyncSession = Depends(get_db)):
-    """« C’était une sortie tranquille » / « C’était une séance dure » (`corriger`), « Pas tous les mercredis »
+    """« C’était une sortie tranquille » / « C’était une séance intense » (`corriger`), « Pas tous les mercredis »
     (`pas-chaque-semaine`: the weekly session the plan set by itself taken back for good), « Ce n’est pas cette
     séance » (`pas-celle`), « C’est ma séance de … » (`seance`: the session's id), « Fermer »."""
     if action not in RUN_ACTIONS:

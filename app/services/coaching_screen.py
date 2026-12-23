@@ -605,7 +605,7 @@ def adjusted(row) -> bool:
 
 
 def _said(r, ctx: Ctx) -> str:
-    """What a screen reader says of a session in its cell: « séance dure faite, 1 h 03, prévu 1 h 35 »."""
+    """What a screen reader says of a session in its cell: « séance intense faite, 1 h 03, prévu 1 h 35 »."""
     name = cp.title(r.kind, r.structure)
     name = name if cp.is_fixed(r.structure) or cp.is_declared(r.structure) else name.lower()
     run = ctx.runs.get(r.activity_id) if r.activity_id else None

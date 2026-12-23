@@ -25,7 +25,7 @@ round) reads such a run by itself and updates the plan, then the athlete's page 
   (its ways: held onto a session, « C’est ma séance de … »), its reading kept on a note (a cancelled row, `note`);
 - the reading is kept on the session that holds the run (`structure["answer"]`, with the state of every session it
   changed before the change): a later reading never applies it again; the one correction link (« C’était une sortie
-  tranquille » / « C’était une séance dure ») puts everything back, then applies the other reading.
+  tranquille » / « C’était une séance intense ») puts everything back, then applies the other reading.
 The card is the athlete's: the person who follows the plan sees only the sessions and their lines. No AI.
 """
 import statistics
@@ -199,7 +199,7 @@ def hr_floor(hr_max: float | None) -> int | None:
 
 def reading(*, laps=None, hr: float | None = None, hr_max: float | None = None, speed: float | None = None,
             km: float = 0.0, dplus: float | None = None, cs: float | None = None) -> tuple[str, str | None]:
-    """A run read as « une séance dure » or « une sortie tranquille », and the criterion that decided (« tours »,
+    """A run read as « une séance intense » or « une sortie tranquille », and the criterion that decided (« tours »,
     « cardio », « allure », None for an easy outing):
     - its laps show repeated fast efforts (`looks_like_intervals`);
     - its average heart rate reaches the « soutenu » zone (`hr_floor`, from the athlete's known maximum);
@@ -280,7 +280,7 @@ def _pieces(run) -> list[int]:
 
 async def _rejoin(db: AsyncSession, state: co.State) -> None:
     """A reading made before the outing's other piece arrived (coaching.outings: owner, 21 Dec 2026, the 8 fast
-    minutes after a 27-min run read alone as « Séance dure 8 min »): taken back — the session it made removed, what
+    minutes after a 27-min run read alone as « Séance intense 8 min »): taken back — the session it made removed, what
     it changed put back —, the whole outing read again. A reading names the pieces it read (`pieces`; none before 21
     Dec 2026: its run alone)."""
     now = {p: run for run in state.runs for p in _pieces(run)}
@@ -297,7 +297,7 @@ async def _rejoin(db: AsyncSession, state: co.State) -> None:
 
 async def settle(db: AsyncSession, state: co.State, user: User) -> int:
     """Every run of `candidates` read and applied, the oldest first (each week's rules see what came before): a hard
-    session as « Une séance dure » did, an easy one as « Une sortie tranquille » did, the postponement included. Called
+    session as « Une séance intense » did, an easy one as « Une sortie tranquille » did, the postponement included. Called
     by every reading of the plan (coaching.sync); idempotent — a run read is never read again. 0: nothing written;
     WRITTEN; AGAIN: a fixed session was just set by the habit — the reading stops there, the plan is written again
     around it (coaching.sync) and the runs left are read after."""
@@ -520,7 +520,7 @@ async def habit(db: AsyncSession, state: co.State, user: User, day: date) -> cp.
     """The fixed session the plan sets by itself after a run read hard on `day`, or None: never with a weekly
     session already (a second one is the athlete's to add), never on a declined weekday, never where the calendar would refuse it (`check_fixed`: the long
     run's day, a seventh day). Its duration: the median of those hard runs, rounded as the option rounds (5 min, 30
-    min to 3 h); its name: the option's default (FIXED_NAME, « Séance dure »). The past runs are read only here: one
+    min to 3 h); its name: the option's default (FIXED_NAME, « Séance intense »). The past runs are read only here: one
     query for their laps (`facts`), no stream."""
     plan = state.plan
     if co.fixed_of(plan) or day.weekday() in co.declined_days(plan) \
@@ -643,7 +643,7 @@ def _read(state: co.State, run_id: int) -> tuple[CoachingSession, dict, Card]:
 
 
 async def correct(db: AsyncSession, state: co.State, user: User, run_id: int) -> None:
-    """« C’était une sortie tranquille » / « C’était une séance dure »: the reading flipped — what the first one
+    """« C’était une sortie tranquille » / « C’était une séance intense »: the reading flipped — what the first one
     changed put back, then the other one applied; the ressenti already said stays."""
     holder, a, card = _read(state, run_id)
     feel = holder.ressenti

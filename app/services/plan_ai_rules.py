@@ -155,7 +155,7 @@ def envelope(frame: Frame, beginner: bool) -> dict:
 
 def is_hard(slot: Slot) -> bool:
     """A hard day as the rules count it (coaching_plan.HARD: quality, hills, long run, race); the fixed session and a
-    run declared « une séance dure » are quality sessions."""
+    run declared « une séance intense » are quality sessions."""
     return slot.status in ("planned", "done") and slot.kind in cp.HARD
 
 

@@ -196,8 +196,8 @@ NOVICE_MAX_DAYS = 4  # (H) …and at most 4 running days used, a day off between
 # sortie club »). « Fixed » is their name in the code, from when a plan had one at most.
 FIXED_MAX = 2  # about two high-intensity sessions a week are enough to progress; a third gave no further gain (Seiler & Tønnessen 2009): as TWO_QUALITY, the long run beside them
 FIXED_KEY = "fixe"  # its structure's key
-FIXED_NAME = "Séance dure"  # choix pratique: its name when none is typed
-FIXED_NAMES_BEFORE = ("Séance club", "Séance fixe")  # the names given by default before this one: read as it
+FIXED_NAME = "Séance intense"  # choix pratique: its name when none is typed
+FIXED_NAMES_BEFORE = ("Séance club", "Séance fixe", "Séance dure")  # the names given by default before this one: read as it
 FIXED_NAME_MAX = 40  # choix pratique: what a typed name is held to
 FIXED_TEXT = "Son contenu est le tien."
 FIXED_RANGE = (30, 180)  # choix pratique: what a duration is held to (MIN_SESSION to 3 h)
@@ -207,7 +207,7 @@ FIXED_NOTE = {"affutage": "Affûtage : la moitié des répétitions suffit.",
               "light": "Semaine légère : la moitié des répétitions suffit.",
               "debutant": "Pour l’instant, la moitié des répétitions suffit.",
               # (H) one more than the rules give the week: its intensity kept, half its volume (HARD_SHARE's 20 %)
-              "deuxieme": "Deuxième séance dure de la semaine : la moitié des répétitions suffit."}
+              "deuxieme": "Deuxième séance intense de la semaine : la moitié des répétitions suffit."}
 # (H) beside it, the plan's second quality session takes the phase's session that is not short intervals at speed
 # when the phase offers one (threshold, long hills): the club session already is that work (aucune étude; « two at
 # most »: Seiler & Tønnessen 2009). The lower, the sooner; a tie keeps the week's parity.
@@ -215,12 +215,12 @@ BESIDE_FIXED = {"seuil": 0, "cotes_longues": 0, "rappels": 0, "cotes_courtes": 1
                 "v_seuil": 0, "v_montees": 0, "v_rappels": 0, "v_pma": 2}
 
 # ── a run that was not the session planned (docs/coaching.md › « Les séances et les activités ») ──
-# The athlete says what it was. « Une séance dure »: the run is the day's hard session and one of the week's quality
+# The athlete says what it was. « Une séance intense »: the run is the day's hard session and one of the week's quality
 # sessions — the fixed session's rules for that week only (`after_hard`): the week's count (`week_quality`, TWO_QUALITY
 # at most: Seiler & Tønnessen 2009), its hard budget (HARD_SHARE, the run counted as FIXED_HARD_SHARE of it), the
 # plan's own session kept beside it by BESIDE_FIXED, never two hard days in a row (`move_day`; Stanley 2013).
 DECLARED_KEY = "dure"  # its structure's key
-DECLARED_NAME = "Séance dure"
+DECLARED_NAME = "Séance intense"
 
 PHASES = {"base": "Base", "specifique": "Spécifique", "affutage": "Affûtage", "progression": "Progression",
           "entretien": "Entretien", "apres": "Après la course"}
@@ -773,7 +773,7 @@ def quality_session(key: str, reps: int) -> tuple[str, int, dict]:
 
 def hard_minutes(structure: dict | None) -> float:
     """Minutes of hard effort (level 3 or more) in a session's structure; the fixed session's and a run declared
-    « une séance dure »: their estimate."""
+    « une séance intense »: their estimate."""
     if is_held(structure) or is_declared(structure):
         return float((structure or {}).get("hard") or 0)
     total = 0.0
@@ -801,12 +801,12 @@ def is_held(structure: dict | None) -> bool:
 
 
 def is_declared(structure: dict | None) -> bool:
-    """A run the athlete declared « une séance dure » (a club's, intervals, hills): the day's hard session."""
+    """A run the athlete declared « une séance intense » (a club's, intervals, hills): the day's hard session."""
     return (structure or {}).get("key") == DECLARED_KEY
 
 
 def declared_structure(minutes: int) -> dict:
-    """A run declared « une séance dure », as its session keeps it: the fixed session's shape (no repetition: its
+    """A run declared « une séance intense », as its session keeps it: the fixed session's shape (no repetition: its
     content was the athlete's) and the hard minutes it counts for, a quarter of it (FIXED_HARD_SHARE, as the fixed
     session: the same estimate for the same kind of evening)."""
     return {"key": DECLARED_KEY, "name": DECLARED_NAME, "text": "", "hard": fixed_hard(minutes),
@@ -909,7 +909,7 @@ def custom_form(structure: dict | None) -> dict:
 
 
 def title(kind: str, structure: dict | None) -> str:
-    """A session's name: the fixed session's own (and a run declared « une séance dure »), else its kind's."""
+    """A session's name: the fixed session's own (and a run declared « une séance intense »), else its kind's."""
     if is_declared(structure):
         return DECLARED_NAME
     if is_event(structure) and (structure or {}).get("race"):
@@ -1084,7 +1084,7 @@ def _wanted(inp: Inputs, info: dict, phase: str, index: int, writable: tuple[int
 def week_quality(monday: date, inp: Inputs, info: dict, phase: str, index: int) -> int:
     """The number of quality sessions the rules give the week of `monday` — what week_sessions writes, the fixed
     session counted among them (`_wanted`, on the same frame: its days, its sessions, its volume). What a run
-    declared « une séance dure » is held to (docs/coaching.md › « Les séances et les activités »)."""
+    declared « une séance intense » is held to (docs/coaching.md › « Les séances et les activités »)."""
     rd = inp.goal.race_day
     race_in_week = rd if rd is not None and monday_of(rd) == monday else None
     if phase == "apres":
@@ -1455,7 +1455,7 @@ def with_form(adaptation: dict | None) -> dict:
     return adaptation
 
 
-# ── a run declared « une séance dure » (docs/coaching.md › « Les séances et les activités ») ──
+# ── a run declared « une séance intense » (docs/coaching.md › « Les séances et les activités ») ──
 
 @dataclass(frozen=True)
 class Held:
@@ -1517,7 +1517,7 @@ def ease(held: Held, hard_days: set[date]) -> Change:
 
 def after_hard(day: date, minutes: int, held: list[Held], wanted: int | None, today: date, days: tuple[int, ...],
                race_day: date | None = None) -> list[Change]:
-    """What a run of `minutes` on `day`, declared « une séance dure », changes among the sessions still to do that the
+    """What a run of `minutes` on `day`, declared « une séance intense », changes among the sessions still to do that the
     plan may change (`held`: the live sessions around it, the declared one left out). The fixed session's rules,
     for that week only:
     - it counts as one of the week's quality sessions: of the plan's own ones still to do, as many stay as the week's

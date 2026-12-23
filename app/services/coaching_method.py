@@ -19,7 +19,7 @@ INTENT_LINES = {
 INTENT_LINES[cp.TODAY] = INTENT_LINES[cp.BEFORE] = INTENT_LINES[cp.ONE]
 IN_TIME = "Il est en temps, pas en kilomètres."
 LEVEL_READ = "Ton niveau est lu sur tes 12 dernières semaines, jamais demandé."
-BEGINNER = "Tu débutes : huit semaines en aisance d’abord, puis une séance dure courte par semaine et quatre jours au plus."
+BEGINNER = "Tu débutes : huit semaines en aisance d’abord, puis une séance intense courte par semaine et quatre jours au plus."
 WEEK = ("Une sortie longue et du facile, avec une séance plus soutenue dès deux séances par semaine.",
         "Aucune séance de moins de 30 minutes, et seulement tes jours disponibles.")
 HOLD_WEEK = "Ta sortie longue ne dépasse pas 1 h 30."
@@ -33,13 +33,13 @@ CHANGES = ("Il se relit chaque nuit et à chaque ouverture. Ce que tu as fait, m
            "jour, change sa lecture.",
            "Le facile te paraît dur, ou des séances sautent : la semaine suivante s’allège.")
 FORM = ("« Adapter à ma forme », si tu l’actives : après une nuit de récupération basse (VFC, sommeil, FC de repos), ta "
-        "séance dure devient un footing et se décale.")
+        "séance intense devient un footing et se décale.")
 RACE = ("Il vise ton objectif, sinon l’estimation de la page de ta course.",
         "Deux semaines d’affûtage avant : le volume baisse, quelques efforts courts restent.")
 RACE_TRAIL = "En trail, tes sorties longues visent aussi un dénivelé, qui monte au fil des semaines."
 AROUND = ("Ajoute ta séance de club dans Coaching et coche « Chaque mercredi » : il garde ce jour et écrit le reste autour. "
           "Deux par semaine au plus.",
-          "Une séance dure que tu fais déjà le même jour la plupart des semaines : il la garde tout seul.",
+          "Une séance intense que tu fais déjà le même jour la plupart des semaines : il la garde tout seul.",
           "Un événement où tu as répondu « Je viens » compte comme ta séance du jour.",
           "Agenda relié : chaque séance prend un créneau libre, et un jour plein décale la sienne.")
 RIDE = "Une sortie à vélo ajoutée se coche toute seule, sans compter dans tes semaines de course."
@@ -59,8 +59,8 @@ def _phases(state: co.State) -> list[dict]:
 def _facts(state: co.State) -> list[tuple[str, str]]:
     two = cp.rule_set(state.inputs) in (cp.TODAY, cp.BEFORE)
     return [("80 %", "de la semaine au moins en aisance"),
-            ("2 max" if two else "1 max", "séances dures par semaine, jamais deux jours de suite" if two
-             else "séance dure par semaine, jamais à côté d’un autre jour dur"),
+            ("2 max" if two else "1 max", "séances intenses par semaine, jamais deux jours de suite" if two
+             else "séance intense par semaine, jamais à côté d’un autre jour dur"),
             ("+10 % max", "par sortie, comparé à la plus longue des 30 derniers jours")]
 
 
