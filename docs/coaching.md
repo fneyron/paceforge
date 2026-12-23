@@ -1450,8 +1450,7 @@ d’état qu’il faut expliquer est un défaut. Aucune règle du plan n’a cha
    et **la phrase tirée du plan** sur son volume (`coaching_screen.volume_line`) — « De 3h00 à 8h15 par semaine ; une
    semaine plus légère sur quatre. », et quand il cesse de monter sa vraie raison : « Plafonné à 11h25 : le plafond
    pour une course de 12h49. » ou « Plafonné à 8h35 : trois jours de course, sortie longue de 3h30 au plus. » — sont
-   les deux premières lignes d’Options › « Comment ça marche » (`coaching_screen.plan_story` : « Ton plan : Base du
-   9 nov. au 29 nov., Spécifique du …, la course le 26 janv. »), plus sous les barres (propriétaire, 6 déc. 2026 :
+   en tête de Réglages › « Comment ton plan est écrit » (`services/coaching_method`), plus sous les barres (propriétaire, 6 déc. 2026 :
    « Il faut alléger la partie coaching il y a trop d'informations »).
 3. **Le calendrier, en semaine ou en mois.** Les deux vues sont dans la page ; la feuille de style en montre une : le
    **mois sur un écran large, la semaine sur un téléphone** (propriétaire, 18 déc. 2026 : « Met la vue mois par
@@ -1562,6 +1561,13 @@ courir, ta sortie longue. » (l’écran de départ, les séances faites restent
 propriétaire : texte inutile), « Envoyer mes séances dans mon calendrier — Apple, Google ou Outlook. » (ex « Dans mon
 calendrier »), « Partager mon plan », « Suivre un plan », « Comment ça marche » ; puis « Refaire le plan » et
 « Arrêter le coaching ».
+
+**« Comment ton plan est écrit »** (Réglages › Entraînement ; ailleurs dans ce document, son ancien nom : « Comment ça
+marche »). Refait le 23 décembre 2026 (propriétaire : « pas dingue en terme d’ux » ; c’était une liste d’une vingtaine
+de paragraphes). D’abord le plan de l’athlète : ses phases, leur couleur, leurs dates, celle du moment, et la phrase
+du volume. Puis trois chiffres : 80 % en aisance, une ou deux séances dures au plus, +10 % au plus par sortie. Puis les
+règles par question, repliées. Seules celles de ce plan sont dites (intention, niveau, sport, nombre de jours, course) :
+`services/coaching_method.method`.
 
 **Les mots.** La fonction et son onglet s’appellent « Coaching » ; l’onglet « Courses » garde son nom. **À
 l’intérieur, les écrans ne disent jamais « coach »** (propriétaire, 22 novembre 2026 : « décide ce qui est le

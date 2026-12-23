@@ -10,7 +10,7 @@ What this module gives the template (`page`):
 - `head`: « J‑176 · MaaXi 26 · 12h49 » (coaching_view.header);
 - `strip`: the plan at a glance — one bar per week as tall as its planned time, the current week and the tallest
   labelled with their hours, the phases present under it as a one-line legend of their names (their dates and how
-  the volume evolves — `plan_story`, `volume_line` — are in Options › « Comment ça marche »: owner, 6 Dec 2026);
+  the volume evolves — `volume_line` — are in Réglages › « Comment ton plan est écrit »: owner, 6 Dec 2026);
 - `week` and `month`: the same days twice — the week shown (seven days, each with its sessions in full: what is
   planned with its targets, what was done) and the month shown (Monday-to-Sunday rows, each week's « Base · 3h59 /
   8h15 » and the one sentence of an automatic change). The page shows one of them (CSS: the month on wide screens,
@@ -484,35 +484,13 @@ def strip(state: co.State, shown: set[date], selected: date | None = None) -> di
             legend.append(dict(s))
         else:
             same["last"] = s["last"]
+    today = state.clock.today
+    now = next((s for s in reversed(legend) if s["first"] <= today <= s["last"]), None)
     for s in legend:
         s["span"] = (f"{s['first'].day}{NBSP}{MOIS[s['first'].month - 1]}" if s["first"] == s["last"]
                      else span(s["first"], s["last"]))
-    return {"bars": bars, "legend": [{"word": s["word"], "cls": s["cls"], "span": s["span"]} for s in legend],
+    return {"bars": bars, "legend": [{"word": s["word"], "cls": s["cls"], "span": s["span"], "now": s is now} for s in legend],
             "aria": f"Le plan, {n} semaine{'s' if n > 1 else ''} : touche une semaine pour l’ouvrir"}
-
-
-def plan_story(state: co.State) -> list[str]:
-    """What the page no longer says under the bars, for Options › « Comment ça marche » (owner, 6 Dec 2026): each
-    phase with its dates, then how the volume evolves and, when it stops rising, why (`volume_line`: the cap and its
-    reason, with the plan's real numbers)."""
-    out = []
-    s = strip(state, set())
-    if s and s["legend"]:
-        parts = []
-        for x in s["legend"]:
-            dates = x["span"]
-            if x["cls"] == "race":
-                parts.append(f"la course le {dates}")
-            elif "–" in dates:
-                first, last = (t.strip() for t in dates.split("–", 1))
-                parts.append(f"{x['word']} du {first} au {last}")
-            else:
-                parts.append(f"{x['word']} le {dates}")
-        out.append(rp.fr("Ton plan : " + ", ".join(parts) + ".") or "")
-    sentence = volume_line(state)
-    if sentence:
-        out.append(sentence)
-    return [x for x in out if x]
 
 
 # ── the days ────────────────────────────────────────────────────────────────

@@ -480,7 +480,7 @@ async def test_no_session_runs_ten_percent_past_the_longest_run_of_the_last_thir
     assert {r.id: r.seq for r in await _rows(db_session, athlete)} == seqs
     # the athlete's fold says the rule, in her words (Réglages › « Comment ton plan est écrit »)
     page = (await client.get("/settings")).text
-    assert "Aucune séance ne dépasse de plus de 10 % ta plus longue sortie des 30 derniers jours" in page
+    assert "+10\u202f% max" in page and "par sortie, comparé à la plus longue des 30 derniers jours" in page
 
 
 async def test_moving_a_session_swaps_with_the_one_already_there(client, people, beta, db_session, same_today):
@@ -941,7 +941,7 @@ async def test_the_page_prints_each_number_once_and_explains_in_one_fold(client,
         "the week's planned time on its line"
     settings = (await client.get("/settings")).text  # « Comment ton plan est écrit »: Réglages › Entraînement
     assert settings.count(">Comment ton plan est écrit<") == 1 and "Comment ça marche" not in page, "its row, once"
-    assert "10 %" in settings.split('id="methode"')[1]
+    assert re.search(r"10\s%", settings.split('id="methode"')[1])
     assert not re.search(r"Bosquet|Mujika|Seiler|\(H\)", page), "sources and (H) stay in the docs and the code"
     # a heart-rate range once a maximum is known (the app's zones), none without
     easy = next(r for r in await _rows(db_session, athlete) if r.day > same_today and r.kind == cp.FOOTING)

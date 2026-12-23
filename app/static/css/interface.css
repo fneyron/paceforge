@@ -795,8 +795,6 @@ a.pf-ring:active { background: rgb(var(--pf-soft)); }
 .pf-ntable :is(th, td) { padding: 7px 10px 7px 0; text-align: left; border-bottom: 1px solid rgb(var(--pf-line)); color: rgb(var(--pf-ink)); }
 .pf-ntable thead th { font-weight: 600; color: rgb(var(--pf-gray-500)); }
 .pf-ntable tbody th { font-weight: 600; }
-.pf-method ul { list-style: disc; padding-left: 18px; font-size: 0.875rem; line-height: 1.45; color: rgb(var(--pf-gray-600)); }
-.pf-method li + li { margin-top: 6px; }
 .pf-method-src { display: inline-block; min-height: 44px; padding: 12px 0; font-size: 0.8125rem; font-weight: 600; line-height: 1.25rem; color: rgb(var(--pf-accent-strong)); }   /* « Sources », a 44 px target */
 .dark .pf-method-src { color: rgb(var(--pf-accent)); }
 /* Santé › Sources: each fold's references, the official texts then the studies, one per line, each a 44 px target */
@@ -933,7 +931,29 @@ a.pf-ring:active { background: rgb(var(--pf-soft)); }
 .pf-srow-body .pf-coach-switch small { margin-top: 2px; }
 .pf-srow-body .pf-coach-follower, .pf-srow-body .pf-coach-coachrow { max-width: none; }
 .pf-srow-body .pf-coach-follower:last-of-type { border-bottom: 0; }
-.pf-srow-body .pf-method ul, .pf-srow-d.pf-method ul { margin: 0; }
+/* « Comment ton plan est écrit »: the plan's phases (colour, name, dates), three figures, then the rules by question */
+.pf-how .pf-srow-body { justify-items: stretch; gap: 14px; }
+.pf-how-phases, .pf-how-facts { display: grid; margin: 0; padding: 0; list-style: none; }
+.pf-how-phases { gap: 8px; }
+.pf-how-phases li { --p: var(--pf-gray-300); display: flex; align-items: baseline; gap: 8px; }
+.pf-how-phases .is-base { --p: var(--pf-tone-easy); }   /* Coaching's own colours for its bars */
+.pf-how-phases .is-specifique { --p: var(--pf-tone-hard); }
+.pf-how-phases .is-affutage { --p: var(--pf-tone-long); }
+.pf-how-phases .is-race { --p: var(--pf-tone-race); }
+.pf-how-phases i { flex: none; width: 12px; height: 12px; border-radius: 3px; background: rgb(var(--p)); transform: translateY(1px); forced-color-adjust: none; }
+.pf-how-phases b { font-weight: 600; color: rgb(var(--pf-ink)); }
+.pf-how-phases small { display: block; font-size: 0.75rem; font-weight: 600; color: rgb(var(--pf-accent-strong)); }
+.dark .pf-how-phases small { color: rgb(var(--pf-accent)); }
+.pf-how-phases span { margin-left: auto; text-align: right; color: rgb(var(--pf-gray-600)); font-variant-numeric: tabular-nums; }
+.pf-how-facts { gap: 10px; padding: 14px 0; border-block: 1px solid rgb(var(--pf-line)); }
+.pf-how-facts li { display: grid; grid-template-columns: 5.25rem minmax(0, 1fr); align-items: baseline; gap: 10px; color: rgb(var(--pf-gray-600)); }
+.pf-how-facts b { font-size: 1rem; font-weight: 700; color: rgb(var(--pf-ink)); white-space: nowrap; }
+.pf-how-topics { margin-top: -14px; }
+.pf-how-q + .pf-how-q { border-top: 1px solid rgb(var(--pf-line)); }
+.pf-how-q > summary { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 6px 0; font-weight: 500; color: rgb(var(--pf-ink)); list-style: none; cursor: pointer; }
+.pf-how-q > summary::-webkit-details-marker { display: none; }
+.pf-how-q[open] > summary .pf-srow-chev { transform: rotate(90deg); }
+.pf-how-q > div { display: grid; gap: 8px; padding: 0 26px 14px 0; color: rgb(var(--pf-gray-600)); }
 /* the legal pages: one quiet centred line at the bottom, each link a 44 px target */
 .pf-set-legal { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; column-gap: 6px; margin-top: 14px; font-size: 0.8125rem; color: rgb(var(--pf-gray-500)); }
 .pf-set-legal a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 4px; color: rgb(var(--pf-gray-600)); }
@@ -2030,7 +2050,6 @@ html.pf-coach-locked, html.pf-coach-locked body { overflow: hidden; }
 .pf-coach-panel-h { margin-bottom: 10px; font-family: var(--pf-font-display); font-size: 1.0625rem; font-weight: 600; color: rgb(var(--pf-ink)); }
 .pf-coach-panel-h:focus { outline: none; }
 .pf-coach-panel-h small { display: block; font-family: var(--pf-font-text); font-size: 0.84375rem; font-weight: 400; color: rgb(var(--pf-gray-600)); }
-.pf-coach-panel.pf-method ul { padding: 0 0 0 18px; }
 .pf-coach-tool-body { display: grid; gap: 12px; justify-items: start; }
 .pf-coach-sheetend { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
 .pf-coach-redo { display: inline-flex; align-items: center; gap: 10px; min-height: 48px; padding: 0 18px; border-radius: 18px; background: rgb(var(--pf-soft)); color: rgb(var(--pf-ink)); font-weight: 600; text-decoration: none; }
