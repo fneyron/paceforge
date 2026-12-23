@@ -332,11 +332,11 @@
                 </table>
                 {% endif %}
                 {% if s.hr_missing %}<p class="pf-cal-text"><a class="pf-cal-link" href="{{ s.hr_href }}">Confirme ta FC max</a> pour voir tes zones de cardio.</p>{% endif %}
-                {#- the athlete's COROS watch (services/coros_watch.shown): their own page only, one muted line; the switch
-                    off, the way to turn it on from here -#}
-                {% if s.watch == "off" %}
-                <form class="pf-cal-slot pf-cal-sent" method="post" action="/settings/coros/workouts"><input type="hidden" name="jour" value="{{ dt.iso }}">{{ icon("watch", "w-4 h-4") }}<button type="submit" name="value" value="on" class="pf-cal-linkbtn">Envoyer mes séances sur ma COROS</button></form>
-                {% elif s.watch %}<p class="pf-cal-slot pf-cal-sent">{{ icon("watch", "w-4 h-4") }}<span>{{ {"sent": "Envoyée sur ta COROS", "soon": "Part sur ta COROS dans quelques minutes", "late": "Pas encore sur ta COROS, nouvel essai dans l’heure", "morning": "Part sur ta COROS le matin même"}[s.watch] }}</span></p>{% endif %}
+                {#- the athlete's own page, the sending off (services/coros_watch.offered): turned on from here. Nothing is
+                    said while it is on, and no brand: the watch is the athlete's -#}
+                {% if s.watch %}
+                <form class="pf-cal-slot pf-cal-sent" method="post" action="/settings/coros/workouts"><input type="hidden" name="jour" value="{{ dt.iso }}">{{ icon("watch", "w-4 h-4") }}<button type="submit" name="value" value="on" class="pf-cal-linkbtn">Envoyer mes séances sur ma montre</button></form>
+                {% endif %}
                 {% if s.slot and s.can_slot and not p.moving %}
                 <form class="pf-cal-slot" method="post" action="{{ base }}/sessions/{{ s.id }}/slot" hx-post="{{ base }}/sessions/{{ s.id }}/slot" {{ swap|safe }}>{{ keep() }}<span>Créneau {{ s.slot }}</span> <button type="submit" id="coach-slot-{{ s.id }}" class="pf-cal-linkbtn">Autre créneau</button></form>
                 {% elif s.slot %}<p class="pf-cal-slot"><span>Créneau {{ s.slot }}</span></p>

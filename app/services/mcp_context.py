@@ -25,6 +25,7 @@ from app.services.activity_sources import _DUP_WINDOW_S, same_outing
 
 logger = logging.getLogger(__name__)
 
+FITNESS_DAYS = 28  # choix pratique: an estimate read before that is not today's
 PAST_DAYS, AHEAD_DAYS, WEEKS_BEHIND = 28, 21, 6  # the chronic load's 4 weeks, as plan_ai's dossier
 LAPS_MAX = 40  # choix pratique
 LAPS_IN_CONTEXT = 16  # plan_ai.LAPS_MAX: a quality session's first laps
@@ -59,6 +60,14 @@ def cleaned(activity: dict) -> dict:
         elif "average_speed_mps" in out:  # a GPS or a treadmill error: the time stays
             del out["average_speed_mps"]
     return out
+
+
+def raw_laps(row) -> list | None:
+    """The watch's own laps, without one that covers the whole run (kept by syncs before 24 Dec 2026)."""
+    from app.services.coros_parse import without_total
+
+    laps = (row.watch_json or {}).get("laps") if row.of_strava else row.laps
+    return without_total([x for x in laps if isinstance(x, dict)]) if isinstance(laps, list) else None
 
 
 def laps_of(raw: Any, sport: str | None, most: int = LAPS_MAX) -> dict:
@@ -101,7 +110,7 @@ async def outings(db: AsyncSession, c: tools.Caller, first: date, last: date, zo
     found = {}
     for row in rows:
         one = cleaned(tools._activity(row, zone))
-        one["_laps"] = (row.watch_json or {}).get("laps") if row.of_strava else row.laps
+        one["_laps"] = raw_laps(row)
         one["_splits"] = None if row.of_strava else row.splits_metric
         found[row.id] = one
     seen = [SimpleNamespace(
@@ -181,7 +190,7 @@ HIDDEN_RUNS = "their recent runs include some from Strava, Garmin or Wahoo, whos
 FEW_RUNS = "there are not enough recent runs with a detailed recording."
 
 
-async def _heart_rate(db: AsyncSession, c: tools.Caller, today: date, zone) -> dict:
+async def _heart_rate(db: AsyncSession, c: tools.Caller, today: date, zone, watch: dict) -> dict:
     """The maximum the athlete typed, else the one seen on the outings an assistant may read; never the one predicted
     from the age, which would tell the age (as plan_ai). The app's own zones, by intensity."""
     from app.services import heart_rate_reference, plan_ai_rules
@@ -201,24 +210,56 @@ async def _heart_rate(db: AsyncSession, c: tools.Caller, today: date, zone) -> d
     found = heart_rate_reference.resolve(runs, today, c.user.max_heart_rate)
     zones = running_zones(found["reference"]) if found["reference"] else None
     levels = plan_ai_rules.hr_levels(zones["rows"] if zones and zones["ready"] else None, found["reference"])
+    threshold = {"threshold_bpm_estimated_by_coros": watch["threshold_hr"]} if watch.get("threshold_hr") else {}
     if not levels:
-        return {"missing": NO_HR}
-    return {"maximum_bpm": round(found["reference"]),
+        return {**threshold, "missing": NO_HR}
+    return {**threshold, "maximum_bpm": round(found["reference"]),
             "maximum_is": "typed by the athlete" if found["source"] == "confirmed" else "seen on their hard runs",
             "bpm_by_intensity": {name: list(levels[level]) for name, level in tools.INTENSITIES.items()},
             "note": "Heart rate lags: no heart-rate target on efforts under 3 minutes."}
 
 
-async def _paces(db: AsyncSession, c: tools.Caller, today: date) -> dict:
-    """The paces the plan uses, from the critical speed, when every run it is computed from may be read: without the
-    others, the fastest efforts may be missing and the paces would be wrong."""
+async def _watch_estimate(db: AsyncSession, c: tools.Caller, today: date) -> dict:
+    """COROS's own estimate of the threshold and the race times (CorosConnection.fitness_json), or {}: none, or read
+    more than FITNESS_DAYS ago."""
+    from app.models.coros import CorosConnection
+
+    found = await db.scalar(select(CorosConnection.fitness_json).where(CorosConnection.user_id == c.user.id))
+    if not isinstance(found, dict) or not found.get("read_on"):
+        return {}
+    return found if today - date.fromisoformat(found["read_on"]) <= timedelta(days=FITNESS_DAYS) else {}
+
+
+def _from_threshold(watch: dict) -> dict:
+    """The paces by intensity from the threshold pace COROS estimates. The threshold is where PaceForge puts it, 93 to
+    97 % of the critical speed (coaching_pace.THRESHOLD: Nixon 2021), COROS's pace in the middle; easy stays under the
+    first threshold, 82.3 % of the critical speed (EASY_CAP: Hunter 2024). Reading COROS's threshold as that middle is
+    (H). No « fast » band: it needs the athlete's own D′; the 5 km pace COROS predicts is said instead."""
     from app.services import coaching_pace as pace
 
-    if await tools._hidden_since(db, c, pace.WINDOW_DAYS + 1):
-        return {"missing": NO_PACE.format(why=HIDDEN_RUNS)}
-    critical = await pace.for_athlete(db, c.user.id, today)
+    at = watch["threshold_pace"]
+    critical = at * sum(pace.THRESHOLD) / 2  # s/km
+    races = watch.get("races") or {}
+    paces: dict[str, Any] = {"easy_not_faster_than": round(critical / pace.EASY_CAP),
+                             "threshold": [round(critical / x) for x in reversed(sorted(pace.THRESHOLD))]}
+    if races.get("5km"):
+        paces["predicted_5km_race"] = round(races["5km"] / 5)
+    return {"s_per_km": paces, **({"race_times_predicted_by_coros_s": races} if races else {}),
+            "from": f"the threshold pace COROS estimates ({at} s/km, read on {watch['read_on']}); easy is deduced from "
+                    "it. PaceForge's own targets may differ by a few seconds."}
+
+
+async def _paces(db: AsyncSession, c: tools.Caller, today: date, watch: dict) -> dict:
+    """The paces the plan uses, from the critical speed, when every run it is computed from may be read: without the
+    others, the fastest efforts may be missing and the paces would be wrong. Else those of the watch's own estimate."""
+    from app.services import coaching_pace as pace
+
+    hidden = await tools._hidden_since(db, c, pace.WINDOW_DAYS + 1)
+    critical = None if hidden else await pace.for_athlete(db, c.user.id, today)
     if critical is None:
-        return {"missing": NO_PACE.format(why=FEW_RUNS)}
+        if watch.get("threshold_pace"):
+            return _from_threshold(watch)
+        return {"missing": NO_PACE.format(why=HIDDEN_RUNS if hidden else FEW_RUNS)}
     return {"s_per_km": {"easy_not_faster_than": round(pace.easy_cap(critical)),
                          "threshold": [round(x) for x in pace.threshold(critical)],
                          "fast": [round(x) for x in pace.vo2max(critical)]},
@@ -278,6 +319,7 @@ async def read(db: AsyncSession, c: tools.Caller) -> dict:
         laps = laps_of(o["_laps"], o.get("sport"), LAPS_IN_CONTEXT)
         cut = "laps_cut_by_the_watch_each_km" in laps
         recent.append({**shown(o), **(laps if laps and (o["id"] in hard or not cut) else {})})
+    watch = await _watch_estimate(db, c, today)
     race = None
     if goal.race_day:
         race = {"name": goal.name, "date": goal.race_day.isoformat(), "days_left": (goal.race_day - today).days,
@@ -299,7 +341,8 @@ async def read(db: AsyncSession, c: tools.Caller) -> dict:
                  "long_session_weekday": tools.WEEKDAYS[plan.long_day],
                  "unavailable_days": sorted(d.isoformat() for d in plan_ai._off_days(plan) if d >= today)},
         "race": race,
-        "references": {"heart_rate": await _heart_rate(db, c, today, zone), "paces": await _paces(db, c, today)},
+        "references": {"heart_rate": await _heart_rate(db, c, today, zone, watch),
+                       "paces": await _paces(db, c, today, watch)},
         "sessions": [tools._session(r, plan, shared) for r in sessions],
         "activities_last_28_days": recent,
         "weekly_load": _weeks(rows, hidden, today),

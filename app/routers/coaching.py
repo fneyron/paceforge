@@ -261,8 +261,8 @@ async def _view(db: AsyncSession, scope: Scope, state: co.State, *, d: date | No
     adjustments = await plan_ai.adjustments(db, scope.athlete, day=day, coach=scope.coach,
                                             shared=scope.health) if ai else []
     ids = cs_.run_ids(state, d, w, m)
-    # what each coming session says of the athlete's COROS watch: their own page only
-    watch = None if scope.coach else await coros_watch.shown(db, scope.athlete, state.rows, state.clock)
+    # today's session proposes to be sent to the athlete's watch, the switch off: their own page only
+    watch = None if scope.coach else await coros_watch.offered(db, scope.athlete, state.rows, state.clock.today)
     page = cs_.page(state, d=d, w=w, m=m, vue=vue, move=move, coach=scope.coach, health=scope.health,
                     **await _targets(db, scope, state),
                     names=await _names(db, scope), laps=await _outing_laps(db, state, ids),

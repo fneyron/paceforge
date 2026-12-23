@@ -191,7 +191,7 @@ Sleep Summary:
 
 D30, D29, D28 = date(2026, 9, 30), date(2026, 9, 29), date(2026, 9, 28)
 
-# the owner's real getActivityDetail answer (2026-09-30)
+# the owner's real queryActivitySummary answer (2026-09-30)
 DETAIL = """🏃 Outdoor Run Activity Details
 ========================================
 
@@ -206,6 +206,20 @@ Average Power: 266 W
 Elevation Gain / Loss: 110 m / 121 m
 Calories: 436 kcal
 Training Load: 73"""
+
+
+# the shape of the owner's queryEvoLab answer (2026-12-23), other values
+EVOLAB = """Fitness Assessment Overview
+========================
+
+VO2max: 55
+Running Level: 90
+Threshold Pace: 3:40 /km
+5 km Prediction: 17:30
+10 km Prediction: 36:10
+Half Marathon Prediction: 1:19:30
+Marathon Prediction: 2:45:00
+Threshold HR: 168 bpm"""
 
 
 # the owner's real queryActivityLapData answer for that run (2026-10-08, laps trimmed): its whole-activity row
@@ -395,7 +409,7 @@ class FakeCoros:
 
     def __init__(self, shift_days: int = 0):
         self.texts = {name: _shift(t, shift_days) for name, t in (
-            ("querySleepOverview", SLEEP_OVERVIEW), ("queryDailyHealthData", DAILY))}
+            ("querySleepOverview", SLEEP_OVERVIEW), ("queryDailyHealthData", DAILY), ("queryEvoLab", EVOLAB))}
         # the raw HRV readings of the two nights, on the shifted dates (UTC+9, as captured in Korea)
         ov = coros.parse_sleep_overview(self.texts["querySleepOverview"])
         self.texts["querySleepHrv"] = hrv_text({d: (n["start"], n["end"]) for d, n in ov.items()}, tz=36)
@@ -485,12 +499,12 @@ class FakeCoros:
         if limit and args.get("days", 0) > limit:
             return self._reply(msg["id"], {"content": [{"type": "text", "text": f"days must be <= {limit}"}],
                                            "isError": True})
-        if name not in self.texts and name not in ("querySportRecords", "getActivityDetail", "queryActivityLapData"):
+        if name not in self.texts and name not in ("querySportRecords", "queryActivitySummary", "queryActivityLapData"):
             # what COROS answers a tool it does not have (queryAvgHeartRate, removed 17 Dec 2026)
             body = {"jsonrpc": "2.0", "id": msg["id"],
                     "error": {"code": -32602, "message": "Unknown tool: invalid_tool_name"}}
             return httpx.Response(200, json=body)
-        text = (self.records(args) if name == "querySportRecords" else DETAIL if name == "getActivityDetail"
+        text = (self.records(args) if name == "querySportRecords" else DETAIL if name == "queryActivitySummary"
                 else self.laps if name == "queryActivityLapData" else self.texts[name])
         return self._reply(msg["id"], {"content": [{"type": "text", "text": text}], "isError": False})
 
@@ -953,7 +967,7 @@ async def test_a_timeout_or_a_5xx_loses_that_call_not_the_night(db_session: Asyn
     assert outcome["ok"], outcome
     assert [a for n, a in fake.tool_calls if n == "queryDailyHealthData"] == [{"days": 60}, {"days": 7}]
     names = [n for n, _ in fake.tool_calls]
-    assert "queryDailyHealthData" in names and names[-1] == "querySportRecords"  # the sync went on to the end
+    assert "queryDailyHealthData" in names and names[-2:] == ["querySportRecords", "queryEvoLab"]  # the sync went on to the end
     today = datetime.now(timezone.utc).date()
     rows = (await db_session.execute(select(HealthMetric).where(HealthMetric.user_id == test_user.id))).scalars().all()
     by = {(m.metric, m.date): m.value for m in rows}
