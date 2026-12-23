@@ -353,7 +353,7 @@ async def test_strava_garmin_and_wahoo_stay_out(client, athlete, db_session):  #
         db_session.add(a)
         return a
 
-    kept = [run("Footing COROS", coros_activity_id=1), run("Polar", polar_activity_id=2)]
+    kept = [run("Footing COROS", coros_activity_id=1), run("Polar", polar_activity_id="2")]
     closed = [run("wahoo", wahoo_activity_id=2), run("coros et wahoo", wahoo_activity_id=3, coros_activity_id=30),
               run("garmin", garmin_activity_id=3), run("les deux", garmin_activity_id=4, coros_activity_id=5)]
     out = [run("Nom Strava", coros_activity_id=2, strava_activity_id=12),
