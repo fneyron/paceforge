@@ -14,7 +14,7 @@ source goes but those whose terms forbid it (read again that day, docs/mcp.md):
 - Garmin (agreement §5.2(o): no interface giving its users' data to a third-party service Garmin has not approved in
   writing) and Wahoo (API agreement: no disclosure to a third party, « even if […] users consents »): never, nor what
   is computed from them;
-- WHOOP (terms §4: explicit opt-in), Withings and the phone: with a link made on the page that names them
+- WHOOP (terms §4: explicit opt-in), Withings, Polar (§3.1.1, `McpGrant.polar_health`) and the phone: with a link made on the page that names them
   (`McpGrant.wide`);
 - health, whatever the source: with the box the athlete ticked and their consent to health data, read at every call.
 """
@@ -444,6 +444,7 @@ async def get_activity(db: AsyncSession, c: Caller, args: dict) -> dict:
 
 COROS_ONLY = (coros_data.SOURCE,)
 HEALTH_SOURCES = (coros_data.SOURCE, "WHOOP", "Withings")  # named one by one: never Oura nor Garmin
+POLAR = "Polar"  # only a link whose page named its nights (McpGrant.polar_health)
 PHONE = "Apple Santé"  # « Apple Santé:<device> »
 NO_HEALTH = ("The athlete did not share their health data with this assistant. To do so, they disconnect it in "
              "PaceForge › Réglages › Connexions, then connect again and tick « mes données de santé ».")
@@ -456,8 +457,10 @@ def _health_open(c: Caller) -> None:
         raise ToolError(NO_HEALTH)
 
 
-def _readable(source, wide: bool) -> ColumnElement[bool]:
-    return or_(source.in_(HEALTH_SOURCES), source.startswith(PHONE)) if wide else source.in_(COROS_ONLY)
+def _readable(source, grant: McpGrant) -> ColumnElement[bool]:
+    if not grant.wide:
+        return source.in_(COROS_ONLY)
+    return or_(source.in_((*HEALTH_SOURCES, POLAR) if grant.polar_health else HEALTH_SOURCES), source.startswith(PHONE))
 
 
 async def get_health(db: AsyncSession, c: Caller, args: dict) -> dict:
@@ -483,8 +486,8 @@ def _only_shared(db: AsyncSession, c: Caller) -> Iterator[None]:
     return."""
     session = db.sync_session
     options = (with_loader_criteria(Activity, _shareable(c), include_aliases=True),
-               with_loader_criteria(HealthMetric, _readable(HealthMetric.source, c.grant.wide), include_aliases=True),
-               with_loader_criteria(HealthSample, _readable(HealthSample.source, c.grant.wide), include_aliases=True))
+               with_loader_criteria(HealthMetric, _readable(HealthMetric.source, c.grant), include_aliases=True),
+               with_loader_criteria(HealthSample, _readable(HealthSample.source, c.grant), include_aliases=True))
 
     def narrow(query) -> None:
         if query.is_select:

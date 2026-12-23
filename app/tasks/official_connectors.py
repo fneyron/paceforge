@@ -144,7 +144,8 @@ def withings_push(entries: list[dict]) -> None:
 
 @celery_app.task(name="paceforge.official_polar_push", ignore_result=True)
 def polar_push(entries: list[dict]) -> None:
-    """One Polar webhook event: an exercise id for its link ({"conn": id, "user": Polar id, "item": {entity_id}})."""
+    """One Polar webhook event for its link ({"conn": id, "user": Polar id, "item": …}): an exercise's {entity_id},
+    or the {event, date} of a night or of a day's heart rate."""
     if not ready("polar"):
         return
     asyncio.run(_push("polar", entries))
@@ -188,7 +189,7 @@ def wahoo_sync(conn_id: int, backfill: bool = False) -> dict | None:
 
 @celery_app.task(name="paceforge.official_polar_sync", ignore_result=True)
 def polar_sync(conn_id: int, backfill: bool = False) -> dict | None:
-    """One Polar link's pull: the exercises Polar lists (its last 30 days)."""
+    """One Polar link's pull: the exercises Polar lists (its last 30 days), the nights and the day's heart rate."""
     if not ready("polar"):
         return None
     return asyncio.run(_sync("polar", conn_id, backfill))

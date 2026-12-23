@@ -505,7 +505,7 @@ async def test_health_needs_its_box_and_the_consent_and_leaves_oura_out(client, 
     said, refused = await _tool(client, plain["access_token"], "get_health")
     assert refused and "did not share" in said
     _id, tokens = await _link(client, athlete, health="1")
-    assert tokens["scope"] == "plan all health"
+    assert tokens["scope"] == "plan all polar health"
     read, refused = await _tool(client, tokens["access_token"], "get_health")
     assert not refused
     days = [read["days"][(today - timedelta(days=i)).isoformat()] for i in (1, 2, 3)]
@@ -517,7 +517,7 @@ async def test_health_needs_its_box_and_the_consent_and_leaves_oura_out(client, 
     await db_session.commit()
     db_session.expire_all()
     assert (await _tool(client, tokens["access_token"], "get_health"))[1]
-    assert {g.scopes for g in (await db_session.scalars(select(McpGrant))).all()} == {"plan all"}
+    assert {g.scopes for g in (await db_session.scalars(select(McpGrant))).all()} == {"plan all polar", "plan all"}
 
 
 async def test_the_intensity_and_the_pace_are_the_app_s(client, athlete, db_session, same_today):  # noqa: F811
@@ -703,19 +703,32 @@ async def test_the_privacy_policy_says_what_leaves_and_what_never_does(client):
         assert "Claude" not in (await client.get(path)).text
 
 
+async def test_polar_nights_go_only_with_a_link_whose_page_named_them(client, athlete, db_session):  # noqa: F811
+    day = datetime.now(timezone.utc).date() - timedelta(days=1)
+    db_session.add(HealthMetric(user_id=athlete.id, date=day, metric="hrv", value=44, source="Polar",
+                                details={"method": HRV_METHOD, "n": 40}))
+    await db_session.flush()
+    _id, tokens = await _link(client, athlete, health="1")
+    read, _ = await _tool(client, tokens["access_token"], "get_health")
+    assert [(r["source"], r["value"]) for r in read["days"][day.isoformat()]] == [("Polar", 44.0)]
+    await _as_before(db_session, "plan all health")  # a link made before 23 Dec 2026's page named Polar's nights
+    read, refused = await _tool(client, tokens["access_token"], "get_health")
+    assert not refused and not read["days"].get(day.isoformat())
+
+
 async def test_each_connector_s_paragraph_says_what_claude_receives(client, monkeypatch):
     from app.routers import auth
 
     monkeypatch.setitem(auth.templates.env.globals, "official_connectors_active",
-                        lambda: ["garmin", "oura", "whoop", "withings"])
+                        lambda: ["garmin", "polar", "oura", "whoop", "withings"])
 
     async def paragraphs():
         html = (await client.get("/privacy")).text
         return {name: next(line for line in html.split("\n") if line.startswith(f"<li><strong>{name}"))
-                for name in ("Garmin", "Oura", "WHOOP", "Withings")}
+                for name in ("Garmin", "Polar", "Oura", "WHOOP", "Withings")}
 
     on = await paragraphs()
-    assert {name for name, text in on.items() if "Claude les reçoit aussi" in text} == {"WHOOP", "Withings"}
+    assert {name for name, text in on.items() if "Claude les reçoit aussi" in text} == {"Polar", "WHOOP", "Withings"}
     assert "ni partagées" not in on["WHOOP"] + on["Withings"]
     monkeypatch.setattr(settings, "MCP_ENABLED", False)
     off = await paragraphs()

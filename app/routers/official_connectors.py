@@ -63,13 +63,13 @@ def _back(request: Request, provider: str, target: str | None, *, error: str | N
 
 
 # the connections the phone app offers in its sign-in sheet (mobile/src/connections.ts)
-APP_SHEET = ("coros", "garmin", "oura", "whoop", "withings")
+APP_SHEET = ("coros", "garmin", "polar", "oura", "whoop", "withings")
 
 
 def _next(provider: str, next_: str | None) -> str:
     if next_ == "app" and provider in APP_SHEET:  # started from the app's screen of that connection, in its sheet
         return app_return(provider)
-    if provider not in base.LEGACY:  # Wahoo and Polar: Réglages only; Oura, WHOOP, Withings: Réglages or the app's sheet
+    if provider not in base.LEGACY:  # Wahoo: Réglages only; Polar, Oura, WHOOP, Withings: Réglages or the app's sheet
         return _settings_anchor(provider)
     if next_ == "devices":
         return f"/connections/{provider}"
@@ -79,8 +79,8 @@ def _next(provider: str, next_: str | None) -> str:
 @router.get("/connect/{provider}")
 async def connect(provider: str, request: Request, next: str | None = None, user: User = Depends(get_current_user)):
     """Send the athlete to the provider's consent page (state, and PKCE for Garmin and Oura). The consent to health
-    data first for COROS, Garmin, Oura and WHOOP: they bring nights, HRV, heart rate (Wahoo and Polar bring activities
-    only, as Strava: not asked)."""
+    data first for the ones that bring nights, HRV, heart rate (spec.HEALTH; Wahoo brings activities only, as
+    Strava: not asked)."""
     _known(provider)
     if not visible_to(provider, user.id):
         raise HTTPException(status_code=404)
@@ -343,8 +343,9 @@ async def wahoo_webhook(request: Request, db: AsyncSession = Depends(get_db)):
 @router.post("/webhook/polar")
 async def polar_webhook(request: Request, db: AsyncSession = Depends(get_db)):
     """Polar's events: a PING answered (Polar sends one when the webhook is created, before PaceForge holds its key;
-    it carries nothing), an EXERCISE only with a valid Polar-Webhook-Signature (HMAC-SHA256 of the raw body,
-    constant time), its athlete matched to a link, the exercise id queued (the worker reads it from Polar)."""
+    it carries nothing), the others only with a valid Polar-Webhook-Signature (HMAC-SHA256 of the raw body,
+    constant time), the athlete matched to a link, the exercise's id queued or, for one who consents to health data,
+    the day of a night or of a heart rate (the worker reads it from Polar)."""
     from app.connectors import polar_accesslink as polar
     from app.tasks.official_connectors import polar_push
 
@@ -359,15 +360,18 @@ async def polar_webhook(request: Request, db: AsyncSession = Depends(get_db)):
     try:
         event = polar.parse_push(body)
     except polar.PayloadError:
-        logger.warning("Polar push refused: not an exercise event")
+        logger.warning("Polar push refused: not an event it can name")
         return JSONResponse({"detail": "Bad request"}, status_code=400)
-    if event["event"] != "EXERCISE":
+    if event["event"] not in polar.EVENTS:
         return JSONResponse({"status": "ok"})
-    links = await base.connections_of(db, "polar", [event["user_id"]])
+    health = event["event"] in polar.HEALTH_EVENTS
+    links = await (_health_links(db, "polar", event["user_id"]) if health
+                   else base.connections_of(db, "polar", [event["user_id"]]))
     if event["user_id"] not in links:
-        logger.info("Polar push: an exercise of an unknown user ignored")
+        logger.info("Polar push: an event of an unknown%s user ignored", " or not consenting" if health else "")
         return JSONResponse({"status": "ok"})
-    entry = {"conn": links[event["user_id"]].id, "user": event["user_id"], "item": {"entity_id": event["entity_id"]}}
+    item = {"event": event["event"], "date": event["date"]} if health else {"entity_id": event["entity_id"]}
+    entry = {"conn": links[event["user_id"]].id, "user": event["user_id"], "item": item}
     if not _queue(polar_push, [entry]):
         return JSONResponse({"detail": "Try again later"}, status_code=503)
     return JSONResponse({"status": "ok"})

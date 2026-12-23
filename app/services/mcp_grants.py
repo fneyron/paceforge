@@ -124,7 +124,7 @@ async def approve(db: AsyncSession, user_id: int, *, client_id: str, name: str, 
     """The athlete's yes: a grant waiting for its code, and the code. Not committed."""
     code = secrets.token_urlsafe(32)
     db.add(McpGrant(user_id=user_id, client_name=name[:NAME_MAX], client_hash=digest(client_id),
-                    scopes="plan all health" if health else "plan all", redirect_uri=redirect_uri, code_hash=digest(code),
+                    scopes="plan all polar health" if health else "plan all", redirect_uri=redirect_uri, code_hash=digest(code),
                     code_challenge=challenge, code_expires_at=_now() + CODE_TTL))
     await db.flush()
     return code

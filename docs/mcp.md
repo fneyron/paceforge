@@ -63,7 +63,7 @@ Propriétaire, 23 déc. 2026 : « Non il faut tout car tout est fusionne dans pa
 | Source | Vers Claude | Pourquoi |
 | --- | --- | --- |
 | COROS | oui | le texte signé n’est pas au dépôt : à vérifier par le propriétaire. COROS a son propre MCP |
-| Polar | oui | accord 3.1.1 : rien vers l’extérieur « without the explicit Member permission » |
+| Polar | oui | accord 3.1.1 : rien vers l’extérieur « without the explicit Member permission ». Ses nuits et sa FC du jour (23 déc. 2026) : seulement par un lien fait depuis que la page les nomme (`polar` dans les droits) ; sinon, relier de nouveau |
 | Garmin | **non** | contrat, art. 5.2(o) (versions publiques de 2023 et 2026) : pas d’interface « to provide End User Data to third-party […] services […] that have not been approved by Garmin in writing ». Le consentement (15.10) ne suffit pas ; s’ouvre avec un accord écrit |
 | Wahoo | **non** | accord d’API : ne pas « disclose […] any Wahoo Data to any third party […] even if your Developer Applications' users consents » |
 | WHOOP | oui | conditions du 6 oct. 2026, §4 : un tiers avec l’accord explicite de l’athlète ; interdit de créer, tester ou entraîner une IA, pas d’en consulter une. Lecture moyennement sûre : le §3 interdit de « redistribute ». L’ajustement du plan par une IA garde sa lecture stricte |

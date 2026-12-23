@@ -62,6 +62,14 @@
                     <td data-label="Durée">Tant que ton compte existe et que ton consentement aux données de santé tient. Déconnecter Withings arrête la lecture et garde ce qui est reçu&nbsp;; retirer ton consentement ou «&nbsp;Effacer mes données de santé&nbsp;» les supprime.</td>
                 </tr>
                 {% endif %}
+                {% if 'polar' in official_active %}
+                <tr>
+                    <th scope="row">Données Polar (sommeil, VFC, fréquence cardiaque de nuit, respiration, fréquence cardiaque du jour)</th>
+                    <td data-label="Données">Ce que Polar transmet, lu chez Polar avec ton autorisation (jamais ton mot de passe Polar)&nbsp;; elles servent à Santé, rien d’autre&nbsp;: ni vente, ni partage{% if coaching_active is defined and coaching_active() %} (sauf, si tu le décides, ton cardio et ta récupération montrés à une personne qui suit ton plan&nbsp;: voir Coaching){% endif %}, ni entraînement d’un modèle d’IA</td>
+                    <td data-label="Base légale">Ton consentement explicite (art.&nbsp;9.2.a RGPD)</td>
+                    <td data-label="Durée">Tant que ton compte existe et que ton consentement aux données de santé tient. Déconnecter Polar arrête la lecture et garde ce qui est reçu&nbsp;; retirer ton consentement ou «&nbsp;Effacer mes données de santé&nbsp;» les supprime.</td>
+                </tr>
+                {% endif %}
                 <tr>
                     <th scope="row">Profil sportif (Réglages)</th>
                     <td data-label="Données">Poids, sexe, date de naissance et FC maximale que tu saisis, FTP, source de santé préférée, tous facultatifs</td>

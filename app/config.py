@@ -102,7 +102,7 @@ class Settings(BaseSettings):
     # the Coaching plan's sessions sent to Wahoo (app/connectors/wahoo_plans): only once the app's page in Wahoo's
     # developer portal lists workouts_write, plans_read and plans_write, which the consent page then asks for
     WAHOO_PLANS_ENABLED: bool = False
-    # Polar AccessLink v3 (www.polar.com/accesslink-api): read-only, exercises only
+    # Polar AccessLink v3 (www.polar.com/accesslink-api): read-only: exercises, nights, the day's heart rate
     POLAR_ACCESSLINK_ENABLED: bool = False
     POLAR_ACCESSLINK_CLIENT_ID: str = ""
     POLAR_ACCESSLINK_CLIENT_SECRET: str = ""
