@@ -39,7 +39,7 @@ def test_the_volume_sentence_says_how_it_evolves_and_why_it_stops():
     race = MONDAY + timedelta(weeks=25, days=5)
     goal = cp.Goal(race, 769, True, 1, "MaaXi", "objectif", 250.0, 80.0)
 
-    def state_of(days, fixed=None):
+    def state_of(days, fixed=()):
         inp = cp.Inputs(days, 6, 300, MONDAY, goal, {}, intent=cp.COURSE, level=cp.REGULIER, fixed=fixed)
         weeks = cp.build(inp, MONDAY)
         rows = [CoachingSession(day=s.day, kind=s.kind, minutes=s.minutes, structure=s.structure, status=co.PLANNED)
@@ -50,7 +50,7 @@ def test_the_volume_sentence_says_how_it_evolves_and_why_it_stops():
     five = screen.volume_line(state_of((1, 2, 3, 5, 6)))
     assert five == "De 5h00 à 11h25 par semaine ; une semaine plus légère sur quatre. Plafonné à 11h25\u00a0: le " \
                    "plafond pour une course de 12h49."
-    three = screen.volume_line(state_of((0, 2, 6), cp.Fixed(2, 95)))
+    three = screen.volume_line(state_of((0, 2, 6), (cp.Fixed(2, 95),)))
     assert three.endswith("Plafonné à 8h35\u00a0: trois jours de course, sortie longue de 3h30 au plus.")
 
 
@@ -230,7 +230,7 @@ async def test_a_day_off_moves_its_session_and_back(client, people, db_session, 
     assert "is-off" in cell and '<span class="pf-cal-off">Indispo</span>' in cell and "→" in cell
     assert "indisponible" in cell
     detail = _detail(r.text)
-    assert '<p class="pf-cal-offline"><b>Indispo</b></p>' in detail and "tu as dit ne pas pouvoir courir" not in detail
+    assert '<p class="pf-cal-offline is-off"><b>Indispo</b></p>' in detail and "tu as dit ne pas pouvoir courir" not in detail
     assert "Finalement, je suis disponible</span></span></button>" in detail
     assert "séance déplacée à" not in r.text, "the week says nothing of an automatic change (owner, 9 Dec 2026): the cell's arrow and the day say it"
     # idempotent

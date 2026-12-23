@@ -1858,20 +1858,17 @@ a.pf-health-status { min-height: 44px; display: inline-flex; align-items: center
 .pf-coach-plans { display: flex; gap: 8px; margin: 0 0 12px; overflow-x: auto; scrollbar-width: none; }
 .pf-coach-plans a { flex: none; display: inline-flex; align-items: center; min-height: 40px; padding: 0 14px; border-radius: 999px; background: rgb(var(--pf-soft)); color: rgb(var(--pf-gray-700)); font-weight: 600; font-size: 0.9375rem; }
 .pf-coach-plans a[aria-current] { background: rgb(var(--pf-ink)); color: rgb(var(--pf-bg)); }
-.pf-coach-plans .pf-coach-plans-add { width: 40px; padding: 0; justify-content: center; }
 .pf-coach-plans a:focus-visible { outline: 3px solid rgb(var(--pf-accent)); outline-offset: 2px; }
 /* a phone, with plans to switch between: the calendar higher (owner, 19 Dec 2026, « Garder et compacter le haut »):
-   no « Coaching » title (the tab bar says it), « Options » a round icon at the end of the plans' row */
+   no « Coaching » title (the tab bar says it), « + » at the end of the plans' row */
 @media (max-width: 639.98px) {
     .pf-coach-head.has-plans { position: relative; height: 0; padding: 0; }
     .pf-coach-head.has-plans .pf-h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
     .pf-coach-head.has-plans .pf-coach-headbtns { position: absolute; top: 0; right: 0; z-index: 2; }
-    .pf-coach-head.has-plans .pf-coach-optbtn { width: 44px; height: 44px; min-height: 44px; padding: 0; justify-content: center; border-radius: 999px; }
-    .pf-coach-head.has-plans .pf-coach-optbtn span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-    .pf-coach-head.has-plans + .pf-coach-plans { min-height: 44px; align-items: center; margin-right: 104px; }
+    .pf-coach-head.has-plans + .pf-coach-plans { min-height: 44px; align-items: center; margin-right: 52px; }
 }
 .pf-coach-optbtn:hover { background: rgb(var(--pf-line)); }
-/* the head's buttons: « Mes tests » and « + » (a small menu: a session, an event, the events' list) */
+/* the head's one button, « + »: a small menu (a session, an event, the events' list, the tests, one more plan) */
 .pf-coach-headbtns { display: flex; align-items: center; gap: 8px; flex: none; }
 .pf-coach-addmenu { position: relative; }
 .pf-coach-addmenu > summary { list-style: none; cursor: pointer; position: relative; width: 44px; height: 44px; padding: 0; justify-content: center; border-radius: 999px; background: rgb(var(--pf-ink)); color: rgb(var(--pf-bg)); }
@@ -1881,6 +1878,7 @@ a.pf-health-status { min-height: 44px; display: inline-flex; align-items: center
 .pf-coach-addmenu[open] > summary svg { transform: rotate(45deg); }
 .pf-coach-dot { position: absolute; top: 6px; right: 6px; width: 10px; height: 10px; border-radius: 999px; background: rgb(var(--pf-danger)); border: 2px solid rgb(var(--pf-bg)); }
 .pf-coach-menu { position: absolute; top: calc(100% + 8px); right: 0; z-index: 30; width: min(300px, calc(100vw - 32px)); padding: 6px; border-radius: 18px; background: rgb(var(--pf-surface)); border: 1px solid rgb(var(--pf-line)); box-shadow: 0 12px 32px rgb(0 0 0 / .16); display: grid; }
+.pf-native-compact .pf-coach-menu { width: min(300px, calc(100vw - 78px)); }   /* Réglages stands to its right */
 .pf-coach-menu a { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 8px 12px; border-radius: 12px; color: rgb(var(--pf-ink)); font-weight: 600; text-decoration: none; }
 .pf-coach-menu a:hover, .pf-coach-menu a:focus-visible { background: rgb(var(--pf-soft)); outline: none; }
 .pf-coach-menu a > svg { flex: none; color: rgb(var(--pf-accent-strong)); }
@@ -1948,7 +1946,7 @@ a.pf-coach-step:hover { background: rgb(var(--pf-line)); }
 /* the session's editor (owner, 21 Dec 2026, « l'expérience est pas terrible »): one panel, « Simple | Par blocs »
    (two radios before it, one way shown at a time), each label over its field, short fields side by side */
 .pf-edit { margin-top: 8px; padding: 14px; border-radius: 18px; background: rgb(var(--pf-soft)); display: grid; gap: 12px; min-width: 0; }
-.pf-edit > .pf-coach-form, .pf-edit .pf-coach-fixed-form { margin: 0; padding: 0; background: none; border-radius: 0; }
+.pf-edit > .pf-coach-form { margin: 0; padding: 0; background: none; border-radius: 0; }
 .pf-edit-r { position: absolute; opacity: 0; width: 1px; height: 1px; pointer-events: none; }
 .pf-edit-tabs { display: grid; grid-template-columns: 1fr 1fr; padding: 4px; border-radius: 999px; background: rgb(var(--pf-line)); }
 .pf-edit-tabs label { display: flex; align-items: center; justify-content: center; min-height: 40px; border-radius: 999px; font-size: 0.9375rem; font-weight: 600; color: rgb(var(--pf-gray-700)); cursor: pointer; }
@@ -1959,6 +1957,19 @@ a.pf-coach-step:hover { background: rgb(var(--pf-line)); }
 .pf-edit-r:nth-of-type(1):checked ~ .pf-edit-blocs, .pf-edit-r:nth-of-type(2):checked ~ .pf-edit-simple { display: none; }
 .pf-edit-lead { margin: 0; font-size: 0.875rem; line-height: 1.4; color: rgb(var(--pf-gray-700)); }
 .pf-edit-del { margin: 0; }
+/* « Chaque semaine » on a session added: a switch; on, the sport and the type step aside for the name */
+.pf-weekly { position: relative; display: flex; align-items: center; gap: 12px; min-height: 52px; padding-top: 12px; border-top: 1px solid rgb(var(--pf-line)); cursor: pointer; }
+.pf-weekly > span:first-child { font-size: 0.9375rem; font-weight: 600; color: rgb(var(--pf-ink)); }
+.pf-weekly small { display: block; margin-top: 2px; font-size: 0.8125rem; font-weight: 500; line-height: 1.35; color: rgb(var(--pf-gray-700)); }
+.pf-weekly input { position: absolute; right: 0; width: 51px; height: 31px; margin: 0; opacity: 0; cursor: pointer; }
+.pf-weekly input:checked + .pf-switch { background: rgb(var(--pf-accent)); }
+.pf-weekly input:checked + .pf-switch::after { transform: translateX(20px); }
+.pf-weekly input:focus-visible + .pf-switch { outline: 3px solid rgb(var(--pf-accent)); outline-offset: 2px; }
+.pf-f.is-weekly, .pf-edit-simple:has([name="weekly"]:checked) .pf-f.is-once { display: none; }
+.pf-edit-simple:has([name="weekly"]:checked) .pf-f.is-weekly { display: grid; }
+.pf-edit-outs { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; padding-top: 12px; border-top: 1px solid rgb(var(--pf-line)); }
+.pf-edit-outs form { margin: 0; }
+.pf-cal-came svg { display: inline-block; margin-right: 6px; vertical-align: -3px; }
 .pf-coach-form.pf-edit-simple, .pf-coach-form.pf-build { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
 .pf-fgrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; min-width: 0; }
 .pf-fgrid.is-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -2134,20 +2145,6 @@ html.pf-coach-locked, html.pf-coach-locked body { overflow: hidden; }
 .pf-coach-days-hint { margin-top: 8px; }
 .pf-coach-days-hint:empty { margin: 0; }
 .pf-coach-days-hint.pf-coach-error { padding: 8px 12px; }
-/* « Ma séance fixe »: one quiet line under the days that opens its weekday, duration and name (and the same three in
-   « Options du plan ») */
-.pf-coach-fixed { margin-top: 10px; padding-top: 6px; border-top: 1px solid rgb(var(--pf-line)); }
-.pf-coach-fixed-toggle { display: flex; align-items: center; gap: 10px; min-height: 44px; cursor: pointer; font-size: 0.9375rem; font-weight: 600; color: rgb(var(--pf-ink)); }
-.pf-coach-fixed-toggle input { width: 20px; height: 20px; margin: 0; flex: none; accent-color: rgb(var(--pf-ink)); }
-.pf-coach-fixed-body { padding-bottom: 2px; }
-.pf-coach-fixed-days { margin: 4px 0 0; padding: 0; border: 0; min-width: 0; }
-.pf-coach-fixed-days legend { padding: 0; margin-bottom: 6px; }
-.pf-coach-fixed .pf-coach-row label small { font-weight: 500; }
-.pf-coach-fixed-name { width: auto; flex: 0 1 12rem; min-width: 0; min-height: 44px; }
-.pf-coach-tool-body.pf-coach-fixed { justify-items: stretch; margin-top: 0; padding-top: 0; border-top: 0; }
-.pf-coach-fixed-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; min-width: 0; }
-.pf-coach-fixed-body { min-width: 0; }
-.pf-coach-fixed-form > .pf-btn { justify-self: start; margin-top: 12px; }
 .pf-coach-pv-more .pf-coach-legend { margin-top: 10px; }
 .pf-coach-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 10px; padding-top: 10px; border-top: 1px solid rgb(var(--pf-line)); }
 .pf-coach-row label { font-size: 0.9375rem; font-weight: 600; color: rgb(var(--pf-ink)); }
@@ -2213,7 +2210,6 @@ html.pf-coach-locked, html.pf-coach-locked body { overflow: hidden; }
 .pf-coach-joinrow .pf-input { min-width: 0; flex: 1; text-transform: uppercase; letter-spacing: .04em; }
 .pf-coach-joinrow .pf-input::placeholder { text-transform: none; letter-spacing: 0; }
 @media (max-width: 359px) {
-    .pf-coach-tool-body.pf-coach-fixed { padding-left: 0; }  /* seven weekdays: the whole width */
     .pf-coach-card { padding: 14px 10px; }
     /* seven days across 288 px: the columns touch, the words shrink */
     .pf-coach-todaybtn { padding: 0 10px; }
@@ -2596,6 +2592,13 @@ html[data-pf-pointer] .pf-cal-weeklink:focus-visible { outline: none; }
     .pf-cal-sopen-l { font-size: 0.9375rem; font-weight: 600; font-variant-numeric: tabular-nums; color: rgb(var(--pf-gray-700)); }
     .pf-cal-sopen-ask { justify-self: start; margin-top: 4px; padding: 2px 8px; border-radius: 999px; background: rgb(var(--pf-accent-soft)); font-size: 0.8125rem; font-weight: 600; color: rgb(var(--pf-ink)); }
     html.pf-cal-js .pf-cal-session:not(.is-open) > .pf-cal-sbody { display: none; }
+    /* the week shows the sessions already, a tap opens them: under it, only the one whose ressenti is asked; the others
+       stay for a keyboard and a screen reader (a day's link opens one session, not each of several) */
+    html.pf-cal-js:not([data-coach-vue="mois"]) .pf-cal-page:not([data-vue]) .pf-cal-sopen:not(:has(.pf-cal-sopen-ask), :focus-visible), html.pf-cal-js .pf-cal-page[data-vue="semaine"] .pf-cal-sopen:not(:has(.pf-cal-sopen-ask), :focus-visible) { position: absolute; width: 1px; height: 1px; min-height: 0; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+    html.pf-cal-js:not([data-coach-vue="mois"]) .pf-cal-page:not([data-vue]) .pf-cal-session:not(:has(.pf-cal-sopen-ask)), html.pf-cal-js .pf-cal-page[data-vue="semaine"] .pf-cal-session:not(:has(.pf-cal-sopen-ask)) { margin: 0; }
+    html.pf-cal-js:not([data-coach-vue="mois"]) .pf-cal-page:not([data-vue]) .pf-cal-offline.is-off, html.pf-cal-js .pf-cal-page[data-vue="semaine"] .pf-cal-offline.is-off { display: none; }
+    html.pf-cal-js:not([data-coach-vue="mois"]) .pf-cal-page:not([data-vue]) .pf-cal-detail[data-bare], html.pf-cal-js .pf-cal-page[data-vue="semaine"] .pf-cal-detail[data-bare] { padding: 0; border: 0; background: none; }
+    html.pf-cal-js:not([data-coach-vue="mois"]) .pf-cal-page:not([data-vue]) .pf-cal-detail[data-bare] > .pf-cal-dtitle, html.pf-cal-js .pf-cal-page[data-vue="semaine"] .pf-cal-detail[data-bare] > .pf-cal-dtitle { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); }
     html.pf-cal-js .pf-cal-session.is-open > .pf-cal-sopen { display: none; }
     html.pf-cal-js .pf-cal-session.is-open > .pf-cal-sbody { position: fixed; inset: 0; z-index: 70; overflow-y: auto; overscroll-behavior: contain; padding: max(16px, env(safe-area-inset-top)) 16px max(24px, env(safe-area-inset-bottom)); background: rgb(var(--pf-surface)); }
     html.pf-cal-js .pf-cal-session.is-open .pf-cal-sclose { display: inline-flex; }
@@ -3079,13 +3082,8 @@ html[data-pf-pointer] .pf-cal-weeklink:focus-visible { outline: none; }
     .pf-native .pf-coach-head.has-plans { min-height: 0; padding: 0; }
     .pf-native-compact .pf-coach-head.has-plans .pf-app-settings { position: absolute; top: 0; right: 0; z-index: 2; }
     .pf-native-compact .pf-coach-head.has-plans .pf-coach-headbtns { right: 38px; }
-    .pf-native-compact .pf-coach-head.has-plans + .pf-coach-plans { margin-right: 142px; }
+    .pf-native-compact .pf-coach-head.has-plans + .pf-coach-plans { margin-right: 90px; }
     .pf-native-compact .pf-coach-head.has-plans:not(:has(.pf-coach-headbtns)) + .pf-coach-plans { margin-right: 46px; }   /* a followed plan: Réglages alone */
-}
-/* the narrowest phones: « Mes tests » by its icon, the line stays one */
-@media (max-width: 374px) {
-    .pf-native-compact #coach-tests-btn { width: 44px; padding: 0; justify-content: center; }
-    .pf-native-compact #coach-tests-btn span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 }
 
 /* ── drop-down lists (owner, 22 Dec 2026: « les listes déroulantes ne s'affichent pas très bien ») ──────────────

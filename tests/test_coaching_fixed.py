@@ -1,11 +1,10 @@
-"""Coaching, « Ma séance fixe » (docs/coaching.md › « La séance fixe »): one weekly session the athlete brings — a
-club's intervals — on its weekday, at its duration, around which the plan is written. The owner's case week by week,
+"""Coaching, the hard sessions of every week (docs/coaching.md › « Les séances de chaque semaine »): one or two the
+athlete brings — a club's intervals — on their weekday, at their duration, around which the plan is written. The owner's case week by week,
 the profiles beside it, a plan without one unchanged, the screens and the routes."""
 import hashlib
 import itertools
 import json
 from datetime import date, timedelta
-from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -13,9 +12,7 @@ from sqlalchemy import select
 
 from app.models.coaching import CoachingPlan
 from app.services import coaching as co
-from app.services import coaching_method
 from app.services import coaching_plan as cp
-from app.services import coaching_start as cst
 from app.services import coaching_view as cv
 from tests.test_coaching import HTMX, _as, _plan, _rows, _run, beta, people  # noqa: F401
 
@@ -24,7 +21,7 @@ TRAIL = date(2027, 5, 23)  # a Sunday, 26 weeks on
 CLUB = cp.Fixed(2, 75)  # Wednesday, 1 h 15
 
 
-def _owner(fixed=CLUB, **more) -> cp.Inputs:
+def _owner(fixed=(CLUB,), **more) -> cp.Inputs:
     """The owner's case: Tuesday, Wednesday, Friday, Saturday, Sunday; the long run on Sunday; base 5 h; a trail
     race with a time aimed at (« pour performer »), 2 000 m of climb in 6 h."""
     goal = cp.Goal(TRAIL, 360.0, True, 1, "Trail", "objectif", 2000 / 6)
@@ -59,7 +56,7 @@ def test_the_owners_club_wednesday_week_by_week():
     for w in weeks[:-1]:
         club = _fixed(w)
         assert [(s.day.weekday(), s.minutes, s.kind) for s in club] == [(2, 75, cp.QUALITY)], w.monday
-        assert club[0].structure["name"] == "Séance fixe" and club[0].structure["text"].startswith(cp.FIXED_TEXT)
+        assert club[0].structure["name"] == "Séance dure" and club[0].structure["text"].startswith(cp.FIXED_TEXT)
         assert "bloc" not in json.dumps(club[0].structure), "no repetition written: its content is the athlete's"
         # no hard session of the plan's on Tuesday or Thursday, beside the club's
         assert not [s for s in w.sessions if s.kind in cp.HARD and s.day.weekday() in (1, 3)], w.monday
@@ -99,7 +96,7 @@ def test_the_club_session_counts_for_the_days_ahead_and_is_never_shortened():
 
 
 def test_the_second_quality_session_takes_what_is_left_of_the_hard_budget():
-    without = {w.monday: w for w in _weeks(_owner(fixed=None))}
+    without = {w.monday: w for w in _weeks(_owner(fixed=()))}
     for w in _weeks(_owner()):
         if _own_quality(w) and _own_quality(without[w.monday]):
             mine = sum(cp.hard_minutes(s.structure) for s in _own_quality(w))
@@ -110,7 +107,7 @@ def test_the_second_quality_session_takes_what_is_left_of_the_hard_budget():
 
 def test_two_days_a_week_with_the_club_session_and_a_long_run():
     inp = cp.Inputs((2, 6), 6, 150, M0, cp.Goal(), {}, intent=cp.PROGRESSER, level=cp.REGULIER,
-                    fixed=cp.Fixed(2, 60, "Piste"))
+                    fixed=(cp.Fixed(2, 60, "Piste"),))
     weeks = cp.build(inp, M0)
     assert cp.ceiling_of(inp, 150) == cp.long_cap_of(inp) + 60, "the week tops at the long run's cap and the club's"
     for w in weeks:
@@ -119,14 +116,14 @@ def test_two_days_a_week_with_the_club_session_and_a_long_run():
     assert not cv.side_by_side(inp)
     # its weekday joins the days available when it was not among them
     joined = cp.Inputs((1, 6), 6, 150, M0, cp.Goal(), {}, intent=cp.PROGRESSER, level=cp.REGULIER,
-                       fixed=cp.Fixed(3, 60))
+                       fixed=(cp.Fixed(3, 60),))
     assert cp.days_used(joined) == (1, 3, 6)
     assert {s.day.weekday() for s in cp.build(joined, M0)[1].sessions} == {1, 3, 6}
 
 
 def test_a_debutant_keeps_the_club_session_at_half_and_gets_no_quality_session_of_the_plans():
     inp = cp.Inputs((0, 1, 2, 4, 5, 6), 6, 90, M0, cp.Goal(), {}, intent=cp.PROGRESSER, level=cp.DEBUTANT,
-                    fixed=cp.Fixed(2, 60))
+                    fixed=(cp.Fixed(2, 60),))
     assert 2 in cp.days_used(inp) and len(cp.days_used(inp)) == cp.NOVICE_MAX_DAYS, "the club's day is kept"
     for w in cp.build(inp, M0):
         assert [s.structure["note"] for s in _fixed(w)] == [cp.FIXED_NOTE["debutant"]]
@@ -135,7 +132,7 @@ def test_a_debutant_keeps_the_club_session_at_half_and_gets_no_quality_session_o
 
 def test_garder_la_forme_keeps_the_club_session_whole_and_writes_no_other():
     inp = cp.Inputs((1, 2, 4, 6), 6, 180, M0, cp.Goal(), {}, intent=cp.ENTRETIEN, level=cp.REGULIER,
-                    fixed=CLUB)
+                    fixed=(CLUB,))
     for w in cp.build(inp, M0):
         assert [s.structure["note"] for s in _fixed(w)] == [None] and _own_quality(w) == []
         assert w.minutes == 180 or w.minutes <= 180
@@ -188,154 +185,186 @@ def test_plans_without_a_fixed_session_write_exactly_what_they_wrote_before():
     assert (n, h.hexdigest()) == BEFORE_FIXED
 
 
-# ── the prefilled duration, read on the history ─────────────────────────────
+# ── two of them (owner, 23 Dec 2026: « Séances fixes il peut y en avoir plusieurs ») ──
 
-class _Run:
-    def __init__(self, day, minutes):
-        self.day, self.minutes = day, minutes
+TWO = (cp.Fixed(1, 60, "Piste"), cp.Fixed(3, 75, "Club"))  # Tuesday and Thursday, the long run on Sunday
 
 
-def test_the_duration_proposed_is_the_median_of_that_weekdays_runs_over_eight_complete_weeks():
-    today = date(2026, 11, 26)  # a Thursday: this week's Wednesday is not read
-    wednesdays = [cp.monday_of(today) - timedelta(weeks=w) + timedelta(days=2) for w in range(1, 9)]
-    runs = [_Run(d, m) for d, m in zip(wednesdays, (72, 78, 70, 74, 81, 69, 76, 300), strict=True)]
-    runs += [_Run(cp.monday_of(today) + timedelta(days=2), 20),  # this week: not complete
-             _Run(cp.monday_of(today) - timedelta(weeks=9, days=-2), 10),  # nine weeks back: not read
-             _Run(wednesdays[0], 3)]  # two runs that day: one day, their minutes added
-    assert cst.usual_minutes(runs, today, 2) == 75, "the median of 75, 78, 70, 74, 81, 69, 76, 300"
-    props = cst.fixed_proposals(runs, today)
-    assert props[2] == {"minutes": 75, "why": "Lu sur tes mercredis."}
-    assert props[3] == {"minutes": cp.FIXED_DEFAULT, "why": "Sans sortie ce jour-là : 1h15 par défaut."}
-    assert cst.usual_minutes([_Run(wednesdays[1], 400)], today, 2) == cp.FIXED_RANGE[1]
+def test_two_weekly_sessions_are_the_weeks_two_hard_ones():
+    """Both kept every week, whole duration, the plan writing no quality session of its own; never two hard days
+    side by side; past the week the rules give to one quality session only, the second is halved and says so."""
+    weeks = _weeks(_owner(fixed=TWO))
+    for w in weeks[:-1]:
+        assert [(s.day.weekday(), s.minutes, s.structure["name"]) for s in _fixed(w)] == [
+            (1, 60, "Piste"), (3, 75, "Club")], w.monday
+        assert _own_quality(w) == [], w.monday
+    assert _fixed(weeks[-1]) == [], "the race week: none"
+    days = _hard_days(weeks[:-1])
+    assert all((b - a).days >= 2 for a, b in zip(days, days[1:], strict=False))
+    light = next(w for w in weeks if w.light)
+    assert {s.structure["note"] for s in _fixed(light)} == {cp.FIXED_NOTE["light"]}
+    one = cp.Inputs((1, 3, 6), 6, 150, M0, cp.Goal(), {}, intent=cp.ENTRETIEN, level=cp.REGULIER, fixed=TWO)
+    for w in cp.build(one, M0):
+        if not w.light:
+            assert [s.structure["note"] for s in _fixed(w)] == [None, cp.FIXED_NOTE["deuxieme"]]
+
+
+def test_two_weekly_sessions_whatever_the_plan():
+    """Every pair of weekdays, profile and volume: both there, nothing hard of the plan's the day before or after
+    one, a rest day left, never more than one session a day."""
+    for a, b in itertools.combinations(range(6), 2):
+        for intent, level in itertools.product((cp.PROGRESSER, cp.ENTRETIEN), (cp.DEBUTANT, cp.REGULIER, cp.ENTRAINE)):
+            for base in (90, 240, 420):
+                inp = cp.Inputs((1, 3, 6), 6, base, M0, cp.Goal(), {}, intent=intent, level=level,
+                                fixed=(cp.Fixed(a, 60), cp.Fixed(b, 90)))
+                for w in cp.build(inp, M0)[:6]:
+                    days = [s.day.weekday() for s in w.sessions]
+                    assert len(days) == len(set(days)) <= 6
+                    assert [s.day.weekday() for s in _fixed(w)] == [a, b]
+                    assert not [s for s in _own_quality(w) if min(abs(s.day.weekday() - d) for d in (a, b)) <= 1]
 
 
 # ── the screens and the routes ──────────────────────────────────────────────
 
-def test_clean_fixed_says_what_is_wrong():
-    assert co.clean_fixed("2", "77", "  Club  du   jeudi ", (1, 3, 6), 6) == cp.Fixed(2, 75, "Club du jeudi")
-    assert co.clean_fixed("2", "500", "", (1, 3, 6), 6) == cp.Fixed(2, 180, cp.FIXED_NAME)
-    with pytest.raises(co.Invalid, match="sortie longue est ce jour-là"):
-        co.clean_fixed("6", "75", "", (1, 3, 6), 6)
+def test_what_is_typed_is_cleaned_and_what_cannot_be_is_said():
+    assert co.clean_fixed("2", "77", "  Club  du   jeudi ") == cp.Fixed(2, 75, "Club du jeudi")
+    assert co.clean_fixed("2", "500", "") == cp.Fixed(2, 180, cp.FIXED_NAME)
+    with pytest.raises(co.Invalid, match="le jour de cette séance"):
+        co.clean_fixed("", "75", "")
+    club = cp.Fixed(2, 75)
+    co.check_fixed((club, cp.Fixed(4, 60)), (1, 3, 6), 6)
+    with pytest.raises(co.Invalid, match="Ta sortie longue est le dimanche"):
+        co.check_fixed((cp.Fixed(6, 75),), (1, 3, 6), 6)
     with pytest.raises(co.Invalid, match="6 jours au plus"):
-        co.clean_fixed("2", "75", "", (0, 1, 3, 4, 5, 6), 6)
-    with pytest.raises(co.Invalid, match="le jour de ta séance fixe"):
-        co.clean_fixed("", "75", "", (1, 3, 6), 6)
-    assert co.fixed_warning(cp.Fixed(5, 75), 6) == "Ta séance fixe est la veille de ta sortie longue : deux jours " \
-                                                    "durs de suite."
-    assert co.fixed_warning(cp.Fixed(0, 75), 6).startswith("Ta séance fixe est le lendemain")
-    assert co.fixed_warning(cp.Fixed(2, 75), 6) is None
+        co.check_fixed((club,), (0, 1, 3, 4, 5, 6), 6)
+    with pytest.raises(co.Invalid, match="déjà une séance chaque mercredi"):
+        co.check_fixed((club, cp.Fixed(2, 60)), (1, 3, 6), 6)
+    with pytest.raises(co.Invalid, match="Deux séances dures par semaine au plus"):
+        co.check_fixed((club, cp.Fixed(4, 60), cp.Fixed(0, 60)), (1, 6), 6)
+    assert co.fixed_warnings((cp.Fixed(5, 75),), 6) == [
+        "Ta séance du samedi est la veille de ta sortie longue : deux jours durs de suite."]
+    assert co.fixed_warnings((cp.Fixed(0, 75),), 6)[0].startswith("Ta séance du lundi est le lendemain")
+    assert co.fixed_warnings((cp.Fixed(1, 60), club), 6) == [
+        "Tes séances du mardi et du mercredi se suivent : deux jours durs de suite."]
+    assert co.fixed_warnings((club, cp.Fixed(4, 60)), 6) == []
+
+
+def test_the_fixed_session_of_before_is_carried_over():
+    """One at most, at the root of the column, until 23 Dec 2026: read as it is, kept when a second one is added."""
+    plan = SimpleNamespace(fixed={"day": 2, "minutes": 75, "name": "Piste", "declined": [4], "off": ["2026-12-01"]},
+                           weekdays=(1, 6), long_day=6)
+    assert co.fixed_of(plan) == (cp.Fixed(2, 75, "Piste"),)
+    co.add_fixed(plan, cp.Fixed(0, 60))
+    assert plan.fixed == {"weekly": [{"day": 0, "minutes": 60, "name": "Séance dure"},
+                                     {"day": 2, "minutes": 75, "name": "Piste"}],
+                          "declined": [4], "off": ["2026-12-01"]}
 
 
 def _on(rows, today, weekday):
     return [r for r in rows if r.day >= today and r.day.weekday() == weekday and r.status != co.CANCELLED]
 
 
-async def test_the_option_is_set_changed_and_removed_through_its_row(client, people, beta, db_session, same_today):
+def _weekly(rows, today, weekday):
+    return [r for r in _on(rows, today, weekday) if cp.is_fixed(r.structure)]
+
+
+async def test_added_changed_skipped_and_stopped_from_the_calendar(client, people, beta, db_session, same_today):
     athlete = people.athlete
-    plan = await _plan(client, db_session, athlete)  # Tuesday, Thursday, Saturday, Sunday; a plan made before
+    plan = await _plan(client, db_session, athlete)  # Tuesday, Thursday, Saturday, Sunday
     before = [(r.day, r.kind, r.minutes, r.structure) for r in await _rows(db_session, athlete)]
-    page = (await client.get("/coaching")).text + (await client.get("/settings")).text
-    # nothing to define (owner, 8 Dec 2026: « pas besoin de définir les séances fixes vu que tu les devines »): no
-    # line in the options, no panel while none is set — the address and the form's route still answer
-    assert 'id="seance-fixe"' not in page and "coach-opt-fixed" not in page and "Ma séance fixe" not in page
-    assert [(r.day, r.kind, r.minutes, r.structure) for r in await _rows(db_session, athlete)] == before, \
-        "a plan without a fixed session: nothing moves at its next reading"
-    # a Tuesday to come that the athlete edited stays as it is
-    ahead = same_today + timedelta(days=7)
-    edited = [r for r in _on(await _rows(db_session, athlete), same_today, 1) if r.day >= ahead][0]
-    await client.post(f"/coaching/sessions/{edited.id}/edit", data={"kind": cp.FOOTING, "minutes": "40"})
-    r = await client.post("/coaching/fixe", data={"fixed_day": "1", "fixed_minutes": "75", "fixed_name": ""})
-    assert r.status_code == 303 and r.headers["location"] == "/settings?outil=fixe#seance-fixe"
-    await db_session.refresh(plan)
-    assert plan.fixed == {"day": 1, "minutes": 75, "name": "Séance fixe"}
-    rows = await _rows(db_session, athlete)
-    tuesdays = _on(rows, same_today, 1)
-    club = [r for r in tuesdays if cp.is_fixed(r.structure)]
-    assert club and all(r.minutes == 75 and r.kind == cp.QUALITY for r in club)
-    assert (edited.kind, edited.minutes, edited.pinned) == (cp.FOOTING, 40, True), "a person's edit stays"
-    assert {r.day for r in tuesdays if not cp.is_fixed(r.structure)} == {edited.day}, "every other Tuesday to come"
-    assert all(r.day >= same_today for r in rows if cp.is_fixed(r.structure)), "written from today on"
-    page = (await client.get("/settings?outil=fixe")).text
-    assert "Mardi · 1h15 · Séance fixe" in page and 'id="coach-fixed-remove"' in page
-    assert '<details class="pf-srow-d" id="seance-fixe" open>' in page
-    card = (await client.get(f"/coaching?d={club[0].day.isoformat()}")).text
-    assert '<p class="pf-cal-one"><span>1h15</span></p>' in card and '<p class="pf-cal-one-t">Son contenu est le tien</p>' in card
-    # one set: « Modifier » opens, in place on its own day, its day, its duration and « Retirer » (owner, 21 Dec
-    # 2026: no more a jump to Réglages); never the one-day editor
-    assert f'id="coach-fixedfold-{club[0].id}"' in card and 'action="/coaching/fixe"' in card
-    assert f'<input type="hidden" name="retour" value="{club[0].day.isoformat()}">' in card
-    assert 'id="coach-fixed-day-1" aria-label="mardi"' in card and 'id="coach-fixed-remove"' in card
-    assert "/settings?outil=fixe" not in card
-    assert f'id="coach-edit-{club[0].id}"' not in card and "coach-opt-fixed" not in card
-    # saved from there: back to that day in Coaching, not to Réglages
-    r = await client.post("/coaching/fixe", data={"fixed_day": "1", "fixed_minutes": "75", "fixed_name": "",
-                                                  "retour": club[0].day.isoformat()})
-    assert r.status_code == 303 and r.headers["location"] == f"/coaching?jour={club[0].day.isoformat()}#jour"
-
-    # changed: a new duration and a name
-    await client.post("/coaching/fixe", data={"fixed_day": "1", "fixed_minutes": "65", "fixed_name": "Piste"})
-    club = [r for r in _on(await _rows(db_session, athlete), same_today, 1) if cp.is_fixed(r.structure)]
-    assert club and {(r.minutes, r.structure["name"]) for r in club} == {(65, "Piste")}
-    # refused: the long run's day — said in its row, nothing written
-    r = await client.post("/coaching/fixe", data={"fixed_day": "6", "fixed_minutes": "65"})
-    assert r.status_code == 200 and "Ta sortie longue est ce jour-là" in r.text
-    await db_session.refresh(plan)
-    assert plan.fixed["day"] == 1
-    # the long run's eve: kept, and said where the option is set
-    await client.post("/coaching/fixe", data={"fixed_day": "5", "fixed_minutes": "65"})
-    page = (await client.get("/settings?outil=fixe")).text
-    assert "Ta séance fixe est la veille de ta sortie longue : deux jours durs de suite." in page
-    # removed: the plan places its own sessions again
-    r = await client.post("/coaching/fixe/retirer")
-    assert r.status_code == 303
-    await db_session.refresh(plan)
-    assert plan.fixed == {"declined": [1, 5]}, "moved off Tuesday, removed from Saturday: never set again by itself"
-    assert co.fixed_of(plan) is None
-    assert 'id="seance-fixe"' not in (await client.get("/settings")).text
-    assert not [r for r in await _rows(db_session, athlete) if cp.is_fixed(r.structure) and r.day >= same_today]
-
-
-async def test_the_start_screen_line_previews_and_saves_the_fixed_session(client, people, beta, db_session,
-                                                                         same_today):
-    athlete = people.athlete
-    _as(client, athlete)
-    m0 = cp.monday_of(same_today)
-    db_session.add_all([_run(athlete, m0 - timedelta(weeks=w) + timedelta(days=2), 70 + w, w) for w in range(1, 9)])
-    await db_session.flush()
     page = (await client.get("/coaching")).text
-    # the start screen does not ask (owner, 8 Dec 2026): the plan reads a weekly hard session by itself; the week's
-    # preview and the plan's route still take one (a screen opened before, a plan made again with one set)
-    assert "J’ai déjà une séance" not in page and "fixed_" not in page
+    settings_page = (await client.get("/settings")).text
+    assert "éance fixe" not in page + settings_page and 'id="seance-fixe"' not in settings_page
+    assert [(r.day, r.kind, r.minutes, r.structure) for r in await _rows(db_session, athlete)] == before
+    tue = cp.monday_of(same_today) + timedelta(weeks=1, days=1)
+    page = (await client.get(f"/coaching?d={tue.isoformat()}")).text
+    assert 'name="weekly"' in page and "Chaque mardi" in page
+    # a Tuesday to come that the athlete edited stays as it is
+    edited = next(r for r in await _rows(db_session, athlete) if r.day == tue + timedelta(weeks=1) and r.status == co.PLANNED)
+    await client.post(f"/coaching/sessions/{edited.id}/edit", data={"kind": cp.FOOTING, "minutes": "40"})
+    add = {"minutes": "75", "weekly": "1", "name": "", "kind": cp.FOOTING, "sport": "run"}
+    r = await client.post("/coaching/sessions", data={"day": tue.isoformat(), **add}, headers=HTMX)
+    assert r.status_code == 200 and "Chaque mardi, le plan s’écrit autour." in r.text
+    await db_session.refresh(plan)
+    assert plan.fixed == {"weekly": [{"day": 1, "minutes": 75, "name": "Séance dure"}]}
+    rows = await _rows(db_session, athlete)
+    club = _weekly(rows, same_today, 1)
+    assert club[0].day <= tue and all((r.minutes, r.kind) == (75, cp.QUALITY) for r in club)
+    assert (edited.kind, edited.minutes, edited.pinned) == (cp.FOOTING, 40, True), "a person's edit stays"
+    assert {r.day for r in _on(rows, same_today, 1) if not cp.is_fixed(r.structure)} == {edited.day}
+    # the same weekday twice, the long run's day: refused, nothing written
+    r = await client.post("/coaching/sessions", data={"day": tue.isoformat(), **add}, headers=HTMX)
+    assert "Tu as déjà une séance chaque mardi." in r.text
+    r = await client.post("/coaching/sessions", data={"day": (tue + timedelta(days=5)).isoformat(), **add}, headers=HTMX)
+    assert "Ta sortie longue est le dimanche" in r.text
+    # a second one; never a third
+    r = await client.post("/coaching/sessions", data={"day": (tue + timedelta(days=2)).isoformat(), **add,
+                                                      "name": "Club"}, headers=HTMX)
+    r = await client.post("/coaching/sessions", data={"day": (tue + timedelta(days=4)).isoformat(), **add}, headers=HTMX)
+    assert "Deux séances dures par semaine au plus" in r.text
+    await db_session.refresh(plan)
+    assert co.fixed_of(plan) == (cp.Fixed(1, 75, "Séance dure"), cp.Fixed(3, 75, "Club"))
+    # changed from one of its days, for every week
+    one = next(r for r in club if r.day == tue)
+    card = (await client.get(f"/coaching?d={tue.isoformat()}")).text
+    assert f'id="coach-weekly-{one.id}"' in card and f'id="coach-edit-{one.id}"' not in card
+    await client.post(f"/coaching/sessions/{one.id}/weekly", data={"fixed_day": "1", "fixed_minutes": "65",
+                                                                   "fixed_name": "Piste"}, headers=HTMX)
+    club = _weekly(await _rows(db_session, athlete), same_today, 1)
+    assert club and {(r.minutes, r.structure["name"]) for r in club} == {(65, "Piste")}
+    r = await client.post(f"/coaching/sessions/{club[0].id}/weekly", data={"fixed_day": "6", "fixed_minutes": "65"},
+                          headers=HTMX)
+    assert "Ta sortie longue est le dimanche" in r.text
+    # « Pas cette semaine »: that day only, and it does not come back at the next reading
+    one = next(r for r in club if r.day == tue)
+    await client.post(f"/coaching/sessions/{one.id}/delete", headers=HTMX)
+    await client.get("/coaching")
+    left = {r.day for r in _weekly(await _rows(db_session, athlete), same_today, 1)}
+    assert tue not in left and tue + timedelta(weeks=2) in left
+    # « Ne plus répéter »: the plan places its own sessions again, the other weekly one stays
+    other = next(r for r in _weekly(await _rows(db_session, athlete), same_today, 1) if r.day > tue)
+    await client.post(f"/coaching/sessions/{other.id}/weekly/stop", headers=HTMX)
+    await db_session.refresh(plan)
+    assert plan.fixed == {"weekly": [{"day": 3, "minutes": 75, "name": "Club"}], "declined": [1]}
+    rows = await _rows(db_session, athlete)
+    assert not _weekly(rows, same_today, 1) and _weekly(rows, same_today, 3)
+
+
+async def test_the_plan_made_again_keeps_them_and_refuses_what_they_do_not_fit(client, people, beta, db_session,
+                                                                               same_today):
+    athlete = people.athlete
+    plan = await _plan(client, db_session, athlete)
+    co.add_fixed(plan, cp.Fixed(2, 75, "Piste"))
+    await db_session.flush()
     query = {"intent": cp.PROGRESSER, "goal": "none", "days": ["1", "3", "5", "6"], "long_day": "6", "base": "240"}
-    fixed = {"fixed_on": "1", "fixed_day": "2", "fixed_minutes": "75", "fixed_name": ""}
-    r = await client.get("/coaching/apercu", params={**query, **fixed}, headers=HTMX)
-    pv = cv.first_week((1, 3, 5, 6), 6, 240, cp.Goal(), same_today, intent=cp.PROGRESSER,
-                       level=cp.read_level([], same_today, 240), fixed=cp.Fixed(2, 75))
-    assert r.status_code == 200 and "est ta séance de qualité de la semaine" not in r.text, "the rule: « Comment ça marche »"
-    assert "comme un club" in coaching_method.AROUND[0]
-    assert "mercredi : Séance fixe 1 heure 15" in pv["aria"]
-    r = await client.get("/coaching/apercu", params={**query, **fixed, "fixed_day": "6"}, headers=HTMX)
-    assert "Ta sortie longue est ce jour-là" in r.text
-    r = await client.get("/coaching/apercu", params={**query, "fixed_day": "2"}, headers=HTMX)
-    assert "Séance fixe est" not in r.text, "the box unticked: no fixed session"
-    r = await client.post("/coaching/plan", data={**query, **fixed, "fixed_asked": "1"})
-    assert r.status_code == 303
-    plan = (await db_session.execute(select(CoachingPlan))).scalar_one()
-    assert plan.fixed == {"day": 2, "minutes": 75, "name": "Séance fixe"}
-    redo = (await client.get("/coaching?refaire=1")).text
-    assert ('<input type="hidden" name="fixed_asked" value="1"><input type="hidden" name="fixed_on" value="1">'
-            '<input type="hidden" name="fixed_day" value="2"><input type="hidden" name="fixed_minutes" value="75">'
-            '<input type="hidden" name="fixed_name" value="">') in redo, "one already set is carried as it is"
-    assert "J’ai déjà une séance" not in redo
-    # a screen opened before it does not ask: the fixed session stays as it was
-    await client.post("/coaching/plan", data=query)
+    r = await client.get("/coaching/apercu", params=query, headers=HTMX)
+    assert "mercredi : Piste 1 heure 15" in r.text, "the week drawn follows them"
+    r = await client.get("/coaching/apercu", params={**query, "days": ["1", "2", "5"], "long_day": "2"}, headers=HTMX)
+    assert "Ta sortie longue est le mercredi" in r.text
+    assert (await client.post("/coaching/plan", data=query)).status_code == 303
     await db_session.refresh(plan)
-    assert plan.fixed == {"day": 2, "minutes": 75, "name": "Séance fixe"}
-    # unticked on a screen that asks: removed
-    await client.post("/coaching/plan", data={**query, "fixed_asked": "1", "fixed_day": "2"})
+    assert co.fixed_of(plan) == (cp.Fixed(2, 75, "Piste"),)
+
+
+async def test_a_follower_sets_one_only_where_they_may_edit(client, people, beta, db_session, same_today):
+    from app.models.coaching import CoachingLink
+
+    athlete, coach = people.athlete, people.coach
+    plan = await _plan(client, db_session, athlete)
+    link = CoachingLink(athlete_id=athlete.id, coach_id=coach.id, can_edit=False)
+    db_session.add(link)
+    await db_session.flush()
+    _as(client, coach)
+    wed = cp.monday_of(same_today) + timedelta(weeks=1, days=2)
+    data = {"day": wed.isoformat(), "minutes": "60", "weekly": "1", "name": "Club"}
+    base = f"/coaching/athletes/{athlete.id}/sessions"
+    assert (await client.post(base, data=data, headers=HTMX)).status_code in (403, 404)
+    assert co.fixed_of(plan) == ()
+    link.can_edit = True
+    await db_session.flush()
+    assert (await client.post(base, data=data, headers=HTMX)).status_code == 200
     await db_session.refresh(plan)
-    assert plan.fixed == {"declined": [2]}, "removed by hand: never set again by itself on that day"
-    assert co.fixed_of(plan) is None
+    assert co.fixed_of(plan) == (cp.Fixed(2, 60, "Club"),)
 
 
 async def test_a_follower_the_feed_and_the_export_see_it_like_any_session(client, people, beta, db_session,
@@ -346,15 +375,17 @@ async def test_a_follower_the_feed_and_the_export_see_it_like_any_session(client
 
     athlete, coach = people.athlete, people.coach
     plan = await _plan(client, db_session, athlete)
-    await client.post("/coaching/fixe", data={"fixed_day": "2", "fixed_minutes": "75", "fixed_name": "VMA club"})
+    co.add_fixed(plan, cp.Fixed(2, 75, "VMA club"))
+    await db_session.flush()
+    await client.get("/coaching")
     club = [r for r in _on(await _rows(db_session, athlete), same_today, 2) if cp.is_fixed(r.structure)][0]
-    assert (await data_export.coaching(db_session, athlete))["plan"]["fixed"] == {"day": 2, "minutes": 75,
-                                                                                  "name": "VMA club"}
+    assert (await data_export.coaching(db_session, athlete))["plan"]["fixed"] == {
+        "weekly": [{"day": 2, "minutes": 75, "name": "VMA club"}]}
     db_session.add(CoachingLink(athlete_id=athlete.id, coach_id=coach.id))
     await db_session.flush()
     _as(client, coach)
     followed = (await client.get(f"/coaching/athletes/{athlete.id}?d={club.day.isoformat()}")).text
-    assert '<p class="pf-cal-one"><span>1h15</span>' in followed and ">VMA club<" in followed and "Ma séance fixe" not in followed
+    assert '<p class="pf-cal-one"><span>1h15</span>' in followed and ">VMA club<" in followed and "Chaque mercredi" in followed
     client._transport.app.dependency_overrides.pop(get_current_user)
     feed = (await client.get(f"/coaching/cal/{plan.feed_token}.ics")).text
     assert "SUMMARY:VMA club 1h15" in feed
@@ -369,9 +400,11 @@ async def test_a_low_morning_leaves_the_club_session_alone(client, people, beta,
     decided it (« Alléger aujourd'hui » stays theirs to tap)."""
     athlete = people.athlete
     plan = await _plan(client, db_session, athlete)
-    await client.post("/coaching/fixe", data={"fixed_day": str(same_today.weekday()), "fixed_minutes": "75"})
     if plan.long_day == same_today.weekday() or len(set(plan.weekdays) | {same_today.weekday()}) > 6:
         pytest.skip("today is the long run's day")
+    co.add_fixed(plan, cp.Fixed(same_today.weekday(), 75))
+    await db_session.flush()
+    await client.get("/coaching")
     rows = await _rows(db_session, athlete)
     today_rows = [r for r in rows if r.day == same_today and cp.is_fixed(r.structure)]
     assert today_rows
@@ -406,17 +439,15 @@ def test_the_agenda_gives_the_club_session_no_time_and_offers_no_other():
 
 def test_its_words_assume_no_club():
     """The owner, 26 Nov 2026: « On ne sait pas si c'est une sortie club ». The name given by default, its line,
-    its board word say nothing of a club; a plan kept with the name of before (« Séance club ») reads as today's."""
-    assert (cp.FIXED_NAME, cp.FIXED_TEXT) == ("Séance fixe", "Son contenu est le tien.")
+    its board word say nothing of a club; a plan kept with a name of before (« Séance club », « Séance fixe »)
+    reads as today's."""
+    assert (cp.FIXED_NAME, cp.FIXED_TEXT) == ("Séance dure", "Son contenu est le tien.")
     s = cp.fixed_structure(cp.Fixed(2, 75))
-    assert cp.title(cp.QUALITY, s) == "Séance fixe" and cv.short_title(cp.QUALITY, s) == "Séance"
-    assert cp.title(cp.QUALITY, {**s, "name": "Séance club"}) == "Séance fixe"
-    plan = SimpleNamespace(fixed={"day": 2, "minutes": 75, "name": "Séance club"})
-    assert co.fixed_of(plan) == cp.Fixed(2, 75, cp.FIXED_NAME)
+    assert cp.title(cp.QUALITY, s) == "Séance dure" and cv.short_title(cp.QUALITY, s) == "Séance"
+    for before in ("Séance club", "Séance fixe"):
+        assert cp.title(cp.QUALITY, {**s, "name": before}) == "Séance dure"
+        plan = SimpleNamespace(fixed={"day": 2, "minutes": 75, "name": before})
+        assert co.fixed_of(plan) == (cp.Fixed(2, 75, cp.FIXED_NAME),)
     plan.fixed["name"] = "Piste du mercredi"
-    assert co.fixed_of(plan).name == "Piste du mercredi" and cv.short_title(
-        cp.QUALITY, cp.fixed_structure(co.fixed_of(plan))) == "Piste"
-    for path in ("app/templates/partials/settings_plan.html", "app/templates/coaching_onboarding.html",
-                 "app/templates/partials/coaching_fixed_fields.html"):
-        text = (Path(__file__).resolve().parents[1] / path).read_text(encoding="utf-8")
-        assert "ton club" not in text and "(club)" not in text, path
+    assert co.fixed_of(plan)[0].name == "Piste du mercredi" and cv.short_title(
+        cp.QUALITY, cp.fixed_structure(co.fixed_of(plan)[0])) == "Piste"

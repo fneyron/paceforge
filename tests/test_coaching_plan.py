@@ -326,7 +326,7 @@ def test_a_week_past_its_long_runs_cap_keeps_its_footings():
     fixed session and two runs of the long run's length: 8 h 35 a week, which the calendar explains."""
     race = M0 + timedelta(weeks=25, days=5)
     goal = cp.Goal(race, 769, True, 1, "MaaXi", "objectif", 250.0, 80.0)
-    inp = cp.Inputs((0, 2, 6), 6, 300, M0, goal, {}, intent=cp.COURSE, level=cp.REGULIER, fixed=cp.Fixed(2, 95))
+    inp = cp.Inputs((0, 2, 6), 6, 300, M0, goal, {}, intent=cp.COURSE, level=cp.REGULIER, fixed=(cp.Fixed(2, 95),))
     weeks = [w for w in cp.build(inp, M0) if w.phase != "affutage"]
     for w in weeks:
         assert len([s for s in w.sessions if s.kind != cp.RACE]) == 3, (w.monday, w.sessions)

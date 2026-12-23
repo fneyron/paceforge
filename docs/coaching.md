@@ -129,14 +129,9 @@ semaine-là). Sous le bouton, la première séance à venir : « Première séan
   au moins 2 jours. »). Un formulaire refusé répond lui aussi 200 : l’app remplace tout document répondu 4xx par
   « Écran indisponible ».
 - Sans JavaScript, le formulaire s’envoie tel quel ; l’aperçu reste celui de l’ouverture.
-- **« Ma séance fixe » n’est plus demandée ici** (propriétaire, 8 décembre 2026 : « Pas besoin de définir les
-  séances fixes vu que tu les devines avec ce qui est fait et quand ton plan n’est pas respecté tu le mets à
-  jour ? ») : le plan lit tout seul une séance dure qui revient (voir « La séance fixe ») ; sur « Refaire le
-  plan », celle déjà posée est portée telle quelle dans des champs cachés. Avant cette date : sous les jours, une ligne discrète, « J’ai déjà une séance chaque semaine », qui
-  ouvre le jour (les puces des jours, un seul choix), la durée (proposée pour le jour choisi, avec sa raison : « Lu
-  sur tes mercredis. ») et le nom (facultatif). Le jour choisi est coché parmi les jours ; la semaine dessinée la
-  suit, et une ligne dit « Séance fixe est ta séance de qualité de la semaine : le plan écrit le reste autour. ».
-  Décochée, aucune séance fixe. Un écran ouvert avant ce changement ne la demande pas : celle du plan reste.
+- **Les séances dures de chaque semaine ne sont pas demandées ici** (propriétaire, 8 décembre 2026) : elles s’ajoutent
+  dans le calendrier (voir « Les séances de chaque semaine »). Sur « Refaire le plan », celles du plan restent, la
+  semaine dessinée les suit, et une réponse qu’elles ne permettent pas est refusée avec sa raison.
 - Sur « Refaire le plan », l’aperçu montre ce que le générateur ferait des nouvelles réponses : les séances faites,
   passées ou modifiées par une personne restent, et un agenda relié peut encore déplacer une séance.
 
@@ -418,50 +413,53 @@ sorties par semaine en portent le bénéfice (Lee 2014 ; O’Donovan 2017). Le j
 ce qui a été lu (pour la santé, une activité en 1 ou 2 séances va avec la même mortalité plus basse : O’Donovan 2017 ;
 pour la performance, aucune étude).
 
-### La séance fixe
+### Les séances de chaque semaine
 
-**Depuis le 8 décembre 2026, plus rien à définir** (propriétaire : « Pas besoin de définir les séances fixes vu que
-tu les devines… ») : la question de l’écran de départ et la ligne « Ma séance fixe » des options sont retirées. Le
-plan pose la séance fixe tout seul (l’habitude, plus bas) et, en attendant, se met à jour après chaque sortie qui
-n’est pas la séance prévue. Une séance fixe posée s’ouvre **depuis son propre jour** : « Modifier » y mène à son
-jour, sa durée, son nom et « Retirer », ouverts sur place (21 décembre 2026 : plus de saut vers Réglages ; le
-formulaire renvoie au jour ouvert, champ `retour`). Réglages › Entraînement garde la même ligne (le panneau n’existe
-que tant qu’une séance fixe est posée). Les routes
-`/coaching/fixe`, `/coaching/fixe/retirer` et l’aperçu répondent comme avant ; ce qui suit décrit les règles,
-inchangées.
+**Depuis le 23 décembre 2026, une séance dure qui revient se programme dans le calendrier** (propriétaire : « Séances
+fixes il peut y en avoir plusieurs et est ce vraiment utile ? », puis « Ou alors il faut programmer des séances dur
+simplement dans le planning en récurent ? » et « Et plus besoin de séance fixe »). « Ma séance fixe », un réglage, une
+seule par plan, n’existe plus : ni ligne dans Réglages, ni routes `/coaching/fixe`.
 
-Demande du propriétaire, 23 novembre 2026 : « Moi j’ai des séances vma club le mercredi, tu vas le voir dans mon
-historique, comment articuler le plan autour du coup ? ». Jusque-là le plan décidait seul où allaient les séances de
-qualité et ce qu’elles contenaient. **« Ma séance fixe »** : une séance hebdomadaire que l’athlète apporte (un club,
-une piste, une séance qu’il fait seul), un jour, une durée, un nom facultatif (« Séance fixe » par défaut) ; le plan
-s’écrit autour
-(`Fixed`, `week_sessions`, `coaching_plans.fixed`). **Aucune étude** n’a été trouvée sur la façon d’écrire un plan
-autour d’une séance imposée : chaque règle ci-dessous applique une règle du plan déjà sourcée, ou porte sa marque.
+- **Ajouter** : le jour voulu, « Séance », puis « Chaque mercredi ». Le sport et le type s’effacent (c’est une séance
+  dure à elle), un nom facultatif apparaît (« Séance dure » par défaut). L’athlète le fait, ou la personne qui suit le
+  plan avec le droit de le modifier.
+- **Changer** : « Modifier » sur n’importe lequel de ses jours change le jour, la durée et le nom de toutes les
+  semaines à venir ; « Déplacer » ne vaut que pour cette semaine ; « Pas cette semaine » enlève ce jour-là seulement ;
+  « Ne plus répéter » l’arrête.
+- **Deux au plus** (`FIXED_MAX`), en plus de la sortie longue : une troisième est refusée, la phrase dit pourquoi.
+- **La séance fixe d’avant est reprise telle quelle** : `fixed_of` lit l’ancienne forme (`day`, `minutes`, `name` à la
+  racine) et l’écrit dans la nouvelle (`weekly`, une liste) au premier changement. Aucune migration.
+- **« Comment tu adaptes à des séances club ? »** (propriétaire) : le plan ne connaît pas leur contenu. Il tient le
+  jour, compte une séance dure estimée au quart de sa durée, écrit le reste autour, puis lit la sortie réelle (tours,
+  cardio, allure) une fois courue.
+
+Demande d’origine, 23 novembre 2026 : « Moi j’ai des séances vma club le mercredi, tu vas le voir dans mon historique,
+comment articuler le plan autour du coup ? » (`Fixed`, `week_sessions`, `coaching_plans.fixed`). **Aucune étude** n’a
+été trouvée sur la façon d’écrire un plan autour d’une séance imposée : chaque règle ci-dessous applique une règle du
+plan déjà sourcée, ou porte sa marque.
 
 | Règle | Valeur | Source |
 |---|---|---|
-| Ce qu’elle est | Une séance de qualité dont le contenu est celui de l’athlète : le plan n’écrit **aucune répétition**, seulement son nom, sa durée et une ligne, « Son contenu est le tien. ». Un jour dur comme toute séance de qualité. Une par plan. Son jour s’ajoute aux jours disponibles s’il n’y était pas (six au plus avec lui : un jour de repos reste). | choix pratique `FIXED_KEY`, `FIXED_NAME`, `FIXED_TEXT` ; le jour de repos : la règle « 2 à 6 jours » (Ristolainen 2014, (H)) |
+| Ce qu’elle est | Une séance de qualité dont le contenu est celui de l’athlète : le plan n’écrit **aucune répétition**, seulement son nom, sa durée et une ligne, « Son contenu est le tien. ». Un jour dur comme toute séance de qualité. **Deux par semaine au plus**, jamais deux le même jour. Son jour s’ajoute aux jours disponibles s’il n’y était pas (six au plus avec lui : un jour de repos reste). | Deux au plus, `FIXED_MAX` : Seiler & Tønnessen 2009 (« environ deux séances » de haute intensité par semaine suffisent ; passer à trois n’a rien apporté de plus dans l’essai de Billat qu’ils rapportent, et trois ou quatre abîment un temps la performance). Le reste : choix pratique `FIXED_KEY`, `FIXED_NAME`, `FIXED_TEXT` ; le jour de repos : la règle « 2 à 6 jours » (Ristolainen 2014, (H)) |
 | C’est la séance de qualité de la semaine | Chaque semaine où les règles permettent au moins une séance de qualité, elle prend cette place : la première séance de qualité du plan n’est pas écrite. Où elles en permettent deux (`TWO_QUALITY` : course « pour performer » ou « Progresser » entraîné, 5 jours, base de 4 h), la seconde reste celle du plan, placée par `place` — jamais la veille ni le lendemain d’un jour dur, la séance fixe comprise (Stanley 2013) — et c’est la séance de la phase qui **n’est pas** des intervalles courts en vitesse : seuil ou côtes longues d’abord, puis côtes courtes, fartlek et intervalles en dernier. | Deux au plus : Seiler & Tønnessen 2009. L’ordre est (H) chiffre `BESIDE_FIXED`, **aucune étude** : la séance de club est déjà le travail court en vitesse (VMA). |
 | Une semaine sans séance de qualité | Là où les règles n’en écriraient aucune (les 8 premières semaines d’un « débutant », une semaine allégée par le ressenti ou la forme, une semaine trop courte), et aussi en semaine légère et chez un « débutant » ensuite : **elle reste** — l’athlète l’a décidée — et le plan n’en ajoute aucune. Une ligne dit quoi en faire au lieu de la retirer : « Semaine légère : la moitié des répétitions suffit. » (« Pour l’instant, … » chez un débutant). Ses minutes dures comptées sont alors divisées par deux. « Garder la forme » la garde entière : c’est l’intensité qui tient la forme. | (H) chiffre `FIXED_HALF`, `FIXED_NOTE` : le principe, garder l’intensité quand le volume baisse, est celui de l’affûtage (Bosquet 2007) ; **aucune étude** pour la semaine légère. Garder la forme : Hickson 1985. |
 | Le temps dur | Elle compte pour **un quart de sa durée** dans les 20 % d’efforts durs (`HARD_SHARE`) : 19 min pour 1 h 15 (16 × 300 m à VMA dans une séance de club de 75 min font 16 à 19 min d’effort). La seconde séance du plan prend ce qui reste du budget (moins de répétitions), jamais l’inverse. | (H) chiffre `FIXED_HARD_SHARE`, **aucune étude** ; les 20 % : Seiler 2010, Muñoz 2014. |
-| La sortie longue et les voisins | Le plan n’écrit jamais une de ses séances dures à côté du jour fixe. Le jour fixe **ne peut pas** être celui de la sortie longue : refusé là où l’option est réglée (« Ta sortie longue est ce jour-là : choisis un autre jour pour l’une ou l’autre. ») — rien n’est déplacé en silence. Voisin de la sortie longue : accepté, une ligne le dit là où l’option est réglée (« Ta séance fixe est la veille de ta sortie longue : deux jours durs de suite. »), et l’avertissement des semaines s’affiche comme pour deux jours durs déplacés à la main. | choix pratique : la solution la plus simple qui ne réécrit rien de ce que l’athlète a choisi ; Stanley 2013 pour l’avertissement. |
-| Affûtage, semaine de la course | Dans les semaines d’affûtage, elle reste, avec « Affûtage : la moitié des répétitions suffit. ». La semaine de la course, le rappel du plan reste et la séance fixe **n’est pas écrite** ; la semaine le dit : « Semaine de la course : ta séance fixe laisse la place au rappel du plan. » | (H) chiffre `FIXED_NOTE`, l’affûtage garde l’intensité et baisse le volume (Bosquet 2007) ; la semaine de la course : (H), **aucune étude**. |
+| Deux séances de chaque semaine | Elles sont les séances de qualité de la semaine : le plan n’en écrit aucune à lui. Là où les règles n’en permettent qu’une, la seconde dit « Deuxième séance dure de la semaine : la moitié des répétitions suffit. » et compte pour moitié. Côte à côte, elles restent (l’athlète a choisi) et une ligne le dit. | Seiler & Tønnessen 2009 pour le nombre, Stanley 2013 pour l’avertissement ; la moitié : (H) chiffre `FIXED_HALF` |
+| La sortie longue et les voisins | Le plan n’écrit jamais une de ses séances dures à côté du jour fixe. Le jour fixe **ne peut pas** être celui de la sortie longue : refusé à l’ajout (« Ta sortie longue est le dimanche : choisis un autre jour pour l’une ou l’autre. ») — rien n’est déplacé en silence. Voisin de la sortie longue : accepté, une ligne le dit (« Ta séance du samedi est la veille de ta sortie longue : deux jours durs de suite. »), et l’avertissement des semaines s’affiche comme pour deux jours durs déplacés à la main. | choix pratique : la solution la plus simple qui ne réécrit rien de ce que l’athlète a choisi ; Stanley 2013 pour l’avertissement. |
+| Affûtage, semaine de la course | Dans les semaines d’affûtage, elle reste, avec « Affûtage : la moitié des répétitions suffit. ». La semaine de la course, le rappel du plan reste et la séance fixe **n’est pas écrite** ; la semaine le dit : « Semaine de la course : ta séance de chaque semaine laisse la place au rappel du plan. » | (H) chiffre `FIXED_NOTE`, l’affûtage garde l’intensité et baisse le volume (Bosquet 2007) ; la semaine de la course : (H), **aucune étude**. |
 | La règle « une séance » | Elle s’applique toujours : la durée de la séance fixe est celle de l’athlète, **jamais raccourcie**, mais elle compte comme une sortie pour les jours qui suivent, comme toute séance prévue. Les autres règles (plancher, plafond, sortie longue, ressenti, forme) restent ; à deux jours, la semaine plafonne au plafond de la sortie longue plus la durée de la séance fixe (au lieu des 55 min de `TWO_DAYS_QUALITY`). | Frandsen 2025 `SPIKE` ; le plafond à deux jours : (H) chiffre, comme `TWO_DAYS_QUALITY`. |
-| La durée proposée | La médiane des sorties de l’athlète ce jour de la semaine sur les **8 dernières semaines complètes** (deux sorties le même jour : un jour), arrondie à 5 min, entre 30 min et 3 h, avec sa raison (« Lu sur tes mercredis. ») ; sans sortie ce jour-là : 1 h 15. Le jour, lui, est choisi par l’athlète, jamais deviné. | (H) chiffre `FIXED_WEEKS` (comme les 8 semaines des jours habituels), `FIXED_DEFAULT` (**aucune étude**) ; `FIXED_RANGE` choix pratique |
 | Le reste | Une matinée de récupération basse ne la change pas (elle est à l’athlète : « Alléger aujourd’hui » reste à son toucher) ; un agenda relié lui donne une heure mais ne la change jamais de jour. La sortie enregistrée ce jour-là s’y lie comme à toute séance, et « Fait autrement » lit sa durée. La personne qui suit le plan la voit comme toute séance, avec son nom ; le flux calendrier et l’export la portent ; « Arrêter le coaching » la supprime. | choix pratique |
 
 **Un plan sans séance fixe ne change pas** : sur 3 840 plans (chaque intention et niveau, 2 à 6 jours, quatre
 volumes, sans course, course sur route, trail, avec et sans sorties réelles et une semaine allégée), le générateur
-écrit octet pour octet ce qu’il écrivait avant (`tests/test_coaching_fixed.py`). **La régler, la changer ou la
-retirer** passe par le seul chemin de régénération (`coaching.set_fixed` → `sync`) : les séances à venir que le plan
+écrit octet pour octet ce qu’il écrivait avant (`tests/test_coaching_fixed.py`). **L’ajouter, la changer ou
+l’arrêter** passe par le seul chemin de régénération (`coaching.put_fixed` → `sync`) : les séances à venir que le plan
 peut réécrire suivent, à partir d’aujourd’hui ; ce qu’une personne a épinglé, déplacé, modifié ou fait reste.
 
-**Ses mots ne supposent pas de club** (26 novembre 2026 : l’app ne sait pas ce qu’est la séance). L’option dit
-« Une séance qui revient chaque semaine » (au lieu de « Une séance de ton club »), l’écran de départ « J’ai déjà une
-séance chaque semaine » (sans « (club) »), le nom par défaut est « Séance fixe » (au lieu de « Séance club » ; un
-plan gardé avec l’ancien nom par défaut se lit avec le nouveau), sa ligne « Son contenu est le tien. » (au lieu de
-« Le contenu est celui de ton club. »), le mot de son jour dans le tableau est le premier mot de son nom
-(« Séance », au lieu de « Club »), et une sortie au lieu d’elle dit « au lieu de ta séance fixe de 1h15 ».
+**Ses mots ne supposent pas de club** (26 novembre 2026 : l’app ne sait pas ce qu’est la séance ; le club n’est qu’un
+exemple dans la phrase d’ajout). Le nom par défaut est « Séance dure » (les anciens, « Séance club » et « Séance
+fixe », se lisent ainsi), sa ligne « Son contenu est le tien. », le mot de son jour dans le tableau est le premier mot
+de son nom, et une sortie au lieu d’elle dit « au lieu de ta séance dure de 1h15 ».
 
 **Posée toute seule, d’après l’habitude** (26 novembre 2026). Le 25, après une sortie lue comme une séance dure, la
 carte demandait « Tu cours tous les mercredis avec ton club ? ». Le propriétaire : « On ne sait pas si c'est une
@@ -472,9 +470,9 @@ séance dure ce jour de la semaine comme une habitude**, le plan garde une séan
 
 | Règle | Valeur | Source |
 |---|---|---|
-| L’habitude | Sur les **8 semaines complètes** qui précèdent la semaine de la sortie, une sortie ce jour de la semaine dans **au moins 5** (`RECUR_FROM`, `weekly_habit`) **et**, dans **au moins 3** de ces semaines, une sortie lue comme une séance dure par la même lecture (`reading` : tours, cardio, allure ; `HABIT_HARD`). Moins de trois : pas d’habitude, rien n’est posé — un footing tranquille chaque mercredi n’est pas une séance dure. | choix pratique, **aucune étude** : la plupart des semaines, sur la fenêtre de la durée proposée |
-| Ce qui est posé | « Ma séance fixe » ce jour-là, exactement comme l’option la pose (`clean_fixed`, `fixed_state`, puis le plan relu et écrit autour comme par `set_fixed`) : la durée est la **médiane des sorties dures** de l’habitude, arrondie comme l’option (5 min, de 30 min à 3 h) ; le nom par défaut, « Séance fixe ». Les changements ponctuels que la lecture aurait faits cette semaine ne sont pas écrits : la règle de la séance fixe prend la semaine. | choix pratique |
-| Jamais | Quand une séance fixe existe ; un jour de la semaine refusé (`coaching_plans.fixed.declined`) ; là où l’option la refuserait (le jour de la sortie longue, un septième jour). | choix pratique |
+| L’habitude | Sur les **8 semaines complètes** qui précèdent la semaine de la sortie, une sortie ce jour de la semaine dans **au moins 5** (`RECUR_FROM`, `weekly_habit`) **et**, dans **au moins 3** de ces semaines, une sortie lue comme une séance dure par la même lecture (`reading` : tours, cardio, allure ; `HABIT_HARD`). Moins de trois : pas d’habitude, rien n’est posé — un footing tranquille chaque mercredi n’est pas une séance dure. | choix pratique, **aucune étude** : la plupart des semaines, sur 8 semaines |
+| Ce qui est posé | Une séance de chaque semaine ce jour-là, comme ajoutée dans le calendrier (`clean_fixed`, `fixed_state`, puis le plan relu et écrit autour) : la durée est la **médiane des sorties dures** de l’habitude, arrondie (5 min, de 30 min à 3 h) ; le nom par défaut, « Séance dure ». Les changements ponctuels que la lecture aurait faits cette semaine ne sont pas écrits : la règle de la séance fixe prend la semaine. | choix pratique |
+| Jamais | Quand une séance de chaque semaine existe déjà (la seconde est à l’athlète d’ajouter) ; un jour de la semaine refusé (`coaching_plans.fixed.declined`) ; là où le calendrier la refuserait (le jour de la sortie longue, un septième jour). | choix pratique |
 | Le coût | L’historique n’est lu que lorsqu’une sortie de ce jour vient d’être lue dure, sans séance fixe, et que 5 semaines sur 8 ont une sortie ce jour-là : une seule requête pour les tours de ces sorties (`facts`), aucun flux. | — |
 | Une fois | Lu à chaque lecture du plan (la page, celle de la personne qui suit le plan, la tâche quotidienne), posé une fois et gardé sur la lecture de la sortie (`answer.recur`, l’état d’avant compris) : une lecture suivante ne le refait pas. Les sorties encore à lire le sont juste après, le plan écrit autour. | — |
 
@@ -485,8 +483,8 @@ Les chemins du retour, tous sans question :
   seulement), et ce jour de la semaine est refusé pour de bon (`declined`) ;
 - **« C’était une sortie tranquille »** : la lecture est reprise avec la séance fixe qu’elle avait posée (le jour
   n’est pas refusé : relue dure, l’habitude tient de nouveau) ;
-- **« Ma séance fixe »** (Options du plan) la montre comme toute séance fixe ; la modifier y reste possible. La
-  **retirer** y fait ce que fait « Pas tous les mercredis » ; la **changer de jour** refuse le jour qu’elle quitte.
+- **son propre jour** dans le calendrier : « Modifier » la change comme toute séance de chaque semaine. « Ne plus
+  répéter » fait ce que fait « Pas tous les mercredis » ; la **changer de jour** refuse le jour qu’elle quitte.
   Sans cela, la séance dure du mercredi suivant la reposerait.
 
 Avant le 26 novembre, « Non, juste cette fois » gardait le jour dans `declined` : ces jours restent refusés. Une
@@ -535,7 +533,9 @@ Propriétaire, 21 décembre 2026 (« l’expérience est pas terrible ») : « M
 (type, durée, intensité et allure) ou « Par blocs » (le constructeur), un seul affiché à la fois ; pendant qu’il est ouvert, les autres
 boutons de la séance s’effacent et il devient « Fermer ». Chaque libellé est au-dessus de son champ, les champs courts
 côte à côte (répétitions, effort et récup d’un bloc sur une ligne), un seul « Ajouter le bloc N » à la fois. Le
-« + » en haut de Coaching ajoute une séance le jour choisi, un événement ce jour-là, ou ouvre « Mes événements ».
+« + » en haut de Coaching ajoute une séance le jour choisi, un événement ce jour-là, ou ouvre « Mes événements »,
+« Mes tests » et, pour qui suit déjà quelqu’un, « Suivre un autre plan ». C’est le seul bouton de la ligne
+(propriétaire, 23 décembre 2026 : « C’est un peu encombré l’entête »).
 
 Propriétaire, 23 décembre 2026 (« On ne peut pas modifier allure et intensité ? ») : « Simple » les propose aussi.
 
@@ -643,7 +643,7 @@ dépasser le budget d’efforts durs de la semaine ; le minimum en semaine lég�
 | Affûtage | Rappels : *n* × 2 min soutenu, récup 2 min | 3 à 5 | Le principe : l’affûtage garde l’intensité (Bosquet 2007 ; Mujika 2003). Le format est (H) chiffre. |
 
 Les semaines alternent les deux séances de leur phase ; sans course : fartlek, côtes courtes, seuil à tour de rôle
-(`TEMPLATES`, `BY_PHASE`). **Avec une séance fixe** (voir « La séance fixe »), elle est la séance de qualité de la
+(`TEMPLATES`, `BY_PHASE`). **Avec une séance fixe** (voir « Les séances de chaque semaine »), elle est la séance de qualité de la
 semaine, sans répétitions écrites ; la seconde, quand il y en a deux, est celle de la phase qui n’est pas des
 intervalles courts en vitesse (`BESIDE_FIXED`, (H)).
 
@@ -709,7 +709,7 @@ efforts (« pendant les efforts ») ; la récupération reste dans la phrase de 
 | Côtes longues : *n* × 4 min en côte | Aucune (côte) | 90–95 % de la FC max, en fin d’effort | Helgerud 2007 ; en côte, une transposition. |
 | Fartlek (2 min vite), rappels (2 min soutenu) | L’allure du niveau de l’effort, sur le plat : celle des intervalles pour « vite », celle du seuil pour « soutenu » | Aucune : « Cardio : à la sensation, l’effort est trop court. » | La FC monte en retard sur un effort court ; le seuil de 3 min `LAG_MIN` est (H) : la durée de nos intervalles (ceux de Helgerud 2007 duraient 4 min). L’allure, elle, ne tarde pas : celle du niveau est reprise telle quelle, (H) — **aucune étude** ne la fixe pour un effort de 2 min. **Changé le 23 novembre 2026** : les rappels (niveau 3) affichaient la zone 4. |
 | Côtes courtes (1 min) | Aucune (côte) | Aucune : « À la sensation : l’effort est trop court pour le cardio. » | Comme ci-dessus pour la FC ; en côte, pas d’allure. |
-| Séance fixe | Aucune | Aucune | Son contenu est celui de l’athlète. |
+| Séance de chaque semaine | Aucune | Aucune | Son contenu est celui de l’athlète. |
 | Course sur route avec un objectif | L’allure moyenne : le temps visé divisé par la distance | Aucune | Arithmétique. Aucune séance du plan n’est prévue à l’allure de course (les rappels sont « soutenus ») : aucun type de séance n’est ajouté, l’allure est sur le ticket de la course seulement. FC : l’intensité d’une course dépend de sa longueur, **aucune étude** ne donne une plage commune (**changé le 23 novembre 2026** : la zone 4 n’est plus dite le jour de la course). |
 | Trail, course sans objectif (une estimation) | Aucune | Aucune | Une estimation n’est pas une cible. |
 
@@ -1109,7 +1109,7 @@ précède). Chaque règle reprend une règle du plan déjà sourcée, ou porte s
 
 | Lecture | Ce que fait le plan | Source |
 |---|---|---|
-| Séance dure | La sortie devient la séance dure du jour (« Séance dure », sa durée réelle, la forme de la séance fixe : aucune répétition écrite, `declared_structure`) et compte pour **une des séances de qualité de la semaine** : les règles de la séance fixe, pour cette semaine seulement (`after_hard`). La séance du jour (liée, ou cochée « Pas faite ») devient cette séance ; une sortie hors plan devient une séance du jour (faite, liée). Quand ce jour de la semaine montre une habitude de séance dure, le plan pose « Ma séance fixe » ce jour-là à la place des changements ponctuels (voir « La séance fixe »). | La séance fixe (ci-dessus) : choix pratique pour la forme, (H) `FIXED_HARD_SHARE` pour son poids. |
+| Séance dure | La sortie devient la séance dure du jour (« Séance dure », sa durée réelle, la forme de la séance fixe : aucune répétition écrite, `declared_structure`) et compte pour **une des séances de qualité de la semaine** : les règles de la séance fixe, pour cette semaine seulement (`after_hard`). La séance du jour (liée, ou cochée « Pas faite ») devient cette séance ; une sortie hors plan devient une séance du jour (faite, liée). Quand ce jour de la semaine montre une habitude de séance dure, le plan pose « Ma séance fixe » ce jour-là à la place des changements ponctuels (voir « Les séances de chaque semaine »). | La séance fixe (ci-dessus) : choix pratique pour la forme, (H) `FIXED_HARD_SHARE` pour son poids. |
 | … le nombre | Des séances de qualité du plan encore à faire cette semaine, il en reste autant que le nombre de la semaine (`week_quality` : le compte même que le générateur écrit, `TWO_QUALITY` au plus) en laisse à côté d’elle et des séances faites, fixes ou touchées par une personne ; la séance de la phase qui n’est pas des intervalles courts en vitesse d’abord (`BESIDE_FIXED`), puis la plus tôt. Les autres deviennent **un footing de leur durée**. | Deux au plus : Seiler & Tønnessen 2009 ; l’ordre (H) `BESIDE_FIXED`, **aucune étude**. |
 | … le budget dur | Au plus 20 % de la semaine en efforts durs, la sortie comptée pour un quart de sa durée : une séance qui ne tient plus garde moins de répétitions (sa plus petite valeur au moins), à sa durée, le retour au calme prenant le reste (`fewer_reps`) ; sinon un footing de sa durée. | Seiler 2010 ; Muñoz 2014 `HARD_SHARE` ; le quart : (H) `FIXED_HARD_SHARE`, **aucune étude**. |
 | … le lendemain | Une séance dure que le plan peut changer, le lendemain, va au jour suivant de la semaine que le plan peut utiliser — un jour disponible, vide ou portant une séance facile du plan (qui prend sa place), jamais à côté d’un jour dur, pas de sortie longue à J-3 (`move_day`, la règle du matin de récupération basse) ; sinon elle devient un footing de sa durée — une « Récup » puisque c’est le lendemain d’un jour dur (la règle « Jours » du générateur), sauf une sortie longue, qui reste un footing (une récup est courte). | Stanley 2013 (au moins 48 h après un effort intense) ; la récup du lendemain : Stanley 2013, comme le générateur. |
@@ -1148,7 +1148,7 @@ passé et comment c’est lu, et **une seconde, courte, seulement quand le plan 
 
 Le jour se dit « Aujourd’hui », « Hier », le jour de la semaine, « Jeudi dernier » il y a sept jours ; la séance se
 nomme par son format (« du fartlek », « des intervalles », « des côtes courtes », « de la séance au seuil », « du
-footing », « de la sortie longue », « de ta séance fixe »). Les kilomètres ne sont plus dits (le ticket et
+footing », « de la sortie longue », « de ta séance dure »). Les kilomètres ne sont plus dits (le ticket et
 l’activité les portent). Puis, dans la même carte :
 
 - **le ressenti** habituel en cinq niveaux, quand la sortie est portée par une séance faite (c’est le débrief de
@@ -1165,7 +1165,7 @@ l’activité les portent). Puis, dans la même carte :
   d : la lecture est reprise, cette séance de la semaine va au jour de la sortie, la lecture suivante les lie) ;
 - **« Pas tous les mercredis »**, après la phrase de l’habitude seulement, sous « Corriger » aussi : la séance fixe
   qu’elle a posée part, la semaine redevient ce que la lecture ponctuelle en faisait, et ce jour de la semaine n’est
-  plus jamais posé tout seul (voir « La séance fixe ») ;
+  plus jamais posé tout seul (voir « Les séances de chaque semaine ») ;
 - **« × »** dans le coin de la carte (nommé « Fermer »).
 
 **Quand il n’y a pas de carte.** Elle reste jusqu’à « × » (ou la sortie plus vieille que 7 jours) tant qu’elle a
@@ -1456,6 +1456,10 @@ d’état qu’il faut expliquer est un défaut. Aucune règle du plan n’a cha
 **`/coaching`, de haut en bas** (`partials/coaching_main.html`, la partie remplacée sur place à chaque toucher ;
 `services/coaching_screen.py` fait chaque chaîne) :
 
+Sur un téléphone, en semaine, la carte du jour ne redit pas les séances (propriétaire, 23 déc. 2026 : « Pourquoi
+remettre la séance en dessous ? ») : elles s’ouvrent en touchant la semaine. Elle garde les actions du jour, et la séance
+faite dont le ressenti manque ; un jour passé sans rien de cela n’a pas de carte. En mois, la carte courte reste.
+
 1. **L’en-tête** : une ligne, « J‑54 · Trail des Crêtes · 5h00 » (le temps est le lien de la page de course ; sans
    course, le mot de l’intention), et « Options » (un bouton qui dit son nom).
 2. **Le plan d’un coup d’œil** : une barre par semaine, haute comme son temps prévu, colorée par sa phase ; la
@@ -1488,13 +1492,13 @@ d’état qu’il faut expliquer est un défaut. Aucune règle du plan n’a cha
      semaine dernière. », « Mardi est plein : séance déplacée à vendredi. », « Dimanche indispo : séance déplacée à
      vendredi. »), ou deux jours durs de suite qu’un déplacement a faits.
    - **Chaque jour** dit son état en mots, la couleur ne fait que le répéter : une séance **prévue** est entourée (son
-     mot — « Footing », « Seuil », « Côtes », « Longue », « Séance fixe » —, sa durée, le dessin de sa structure :
+     mot — « Footing », « Seuil », « Côtes », « Longue », « Séance dure » —, sa durée, le dessin de sa structure :
      échauffement, efforts, récupérations, retour au calme) ; **faite**, elle est pleine, avec la durée courue, le
      dessin de la sortie réelle (ses tours, `activity_laps` : aucun flux n’est lu ; un bloc uni sans tours) et
      « prévu 55′ » à côté quand elle diffère ; **pas faite** est en pointillés et le dit ; une séance **déplacée**
      laisse sur son jour « Footing → ven. 11 » ; un jour **indisponible** est hachuré, « Indispo » (une séance qu’aucun
      autre jour n’a prise y dit « à déplacer ») ; une sortie **hors plan** est faite, « Hors plan ». Le lecteur
-     d’écran entend chaque case en une phrase : « mercredi 2 décembre, séance fixe faite, 1 heure 03, prévu 1 heure
+     d’écran entend chaque case en une phrase : « mercredi 2 décembre, séance dure faite, 1 heure 03, prévu 1 heure
      35 ». Au clavier : un seul jour dans l’ordre de tabulation, les flèches se déplacent (une rangée = une semaine
      dans le mois), Début / Fin, Entrée ouvre le jour.
    - Il n’y a plus de rangée « semaine prochaine » ni de carte en haut de page : le calendrier montre la suite en
@@ -1571,8 +1575,7 @@ adresse, gardée pour les liens d’avant ; `?w=` une semaine, `?m=AAAA-MM` un m
 **Les options** (le bouton « Options » : une feuille avec JavaScript, la fin de la page sans) : une courte liste où
 chaque ligne a son titre **et une phrase qui dit ce qu’elle fait**, avec son icône — « Adapter à ma forme — Allège la
 séance du jour quand ta récupération est basse. » (l’interrupteur), « Mes jours de course — Les jours où tu peux
-courir, ta sortie longue. » (l’écran de départ, les séances faites restent), (« Ma séance fixe — Une séance qui
-revient chaque semaine (club, groupe). » : ligne retirée le 8 décembre 2026, voir « La séance fixe »), « Éviter mes rendez-vous — Le plan place tes séances hors de ton agenda. »
+courir, ta sortie longue. » (l’écran de départ, les séances faites restent), « Éviter mes rendez-vous — Le plan place tes séances hors de ton agenda. »
 (ex « Mon agenda » ; son panneau ne répète plus cette phrase sous son titre : retirée le 8 décembre 2026,
 propriétaire : texte inutile), « Envoyer mes séances dans mon calendrier — Apple, Google ou Outlook. » (ex « Dans mon
 calendrier »), « Partager mon plan », « Suivre un plan », « Comment ça marche » ; puis « Refaire le plan » et
@@ -1613,8 +1616,9 @@ les routes et les tables gardent « coach » pour le rôle : la personne qui sui
 - Chaque toucher remplace la partie du milieu sur place (htmx) ; sans JavaScript, les mêmes liens et formulaires
   renvoient à la page, sur `#jour`.
 - **Une seule navigation entre les plans** (propriétaire, 8 décembre 2026 : « On ne peut pas améliorer quand on suit
-  des gens l’interface, la simplifier ? ») : sous le titre « Coaching », la rangée « Mon plan · <Prénom> · + » —
-  « Mon plan » (ou l’écran de départ pour qui n’en a pas), chaque plan suivi, « + » pour un autre code. Plus de liste
+  des gens l’interface, la simplifier ? ») : sous le titre « Coaching », la rangée « Mon plan · <Prénom> » —
+  « Mon plan » (ou l’écran de départ pour qui n’en a pas), chaque plan suivi. Un autre code : « + » › « Suivre un autre
+  plan », ou Réglages › « Suivre un plan ». Plus de liste
   « Plans suivis » à traverser, plus de retour vers elle, plus de titre au prénom (la pastille pleine dit de qui est
   le plan). Sans plan à soi, `/coaching` mène au premier plan suivi ; « Ne plus suivre » ramène à `/coaching`.
 - `/coaching/athletes` (« Suivre un plan ») : le champ du code, rien d’autre. `/coaching/athletes/<id>` : **le même
@@ -1813,7 +1817,7 @@ migration : une source `provider = "iphone"` (la colonne est un texte), ses inte
 état « phone » quand le téléphone refuse l’accès ; rien d’autre n’est stocké (ni nom de calendrier, ni appareil).
 Migration `q8f9a0b1c2d3` :
 `coaching_plans.race_name`, `race_date`, `race_km`, `race_target_s` (une course sans fichier), dans l’export.
-Migration `t5d6e7f8a9b0` : `coaching_plans.fixed` (la séance fixe : jour, durée, nom), dans l’export ; ses séances
+Migration `t5d6e7f8a9b0` : `coaching_plans.fixed` (les séances de chaque semaine, `weekly` : jour, durée, nom), dans l’export ; ses séances
 sont des lignes ordinaires de `coaching_sessions`. La lecture d’une sortie qui n’est pas la séance prévue (25
 novembre 2026) n’a demandé aucune migration : la lecture et l’état d’avant des séances qu’elle a changées dans
 `coaching_sessions.structure` (`answer`, `why`, `not` ; pour une sortie restée hors plan, une ligne annulée qui ne
@@ -2221,10 +2225,10 @@ Dit sans détour, pour que cette page reste vraie :
   forme » et la séance de qualité unique « pour finir » n’ont **aucune étude**. Toutes ces règles enlèvent ou
   retiennent de la charge par rapport aux règles d’avant, sauf la séance avec du rythme à deux jours, qui en
   ajoute une : c’est la seule, et elle est la mieux appuyée de la revue pour un coureur qui a une habitude.
-- **La séance fixe** : aucune étude n’a été trouvée sur un plan écrit autour d’une séance imposée. Le quart de sa
+- **Les séances de chaque semaine** : aucune étude n’a été trouvée sur un plan écrit autour d’une séance imposée. Le quart de sa
   durée compté en efforts durs (`FIXED_HARD_SHARE`), la moitié des répétitions des semaines légères et de
-  l’affûtage (`FIXED_HALF`), l’ordre de la seconde séance (`BESIDE_FIXED`), la semaine de la course sans elle et
-  1 h 15 sans historique (`FIXED_DEFAULT`) sont (H) chiffre ; pour la semaine légère, **aucune étude**.
+  l’affûtage (`FIXED_HALF`), l’ordre de la seconde séance (`BESIDE_FIXED`) et la semaine de la course sans elle
+  sont (H) chiffre ; pour la semaine légère, **aucune étude**.
 - **Une sortie qui n’est pas la séance prévue** : aucune étude n’a été trouvée sur la façon de réécrire une semaine
   après une séance dure imprévue, ni sur la façon de reconnaître une séance dure d’après une sortie enregistrée. La
   lecture reprend les définitions du plan (le niveau « soutenu » et sa zone cardiaque, l’allure seuil de Nixon

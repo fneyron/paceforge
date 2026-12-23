@@ -62,9 +62,9 @@ INTENT_CARDS = (
 TWO_DAYS = ("Deux séances par semaine suffisent pour préparer un 10 km et progresser quand on court depuis peu.",
             "Pour aller plus loin, c’est une troisième séance, facile, qui aide le plus.")
 SIDE_BY_SIDE = "Deux jours de suite : la séance rythmée devient un footing."
-# the fixed session (docs/coaching.md › « La séance fixe »): the race week's line (the word its day carries in the
+# the weekly sessions (docs/coaching.md › « Les séances de chaque semaine »): the race week's line (the word its day carries in the
 # calendar: its name's first word, short_title)
-FIXED_RACE_WEEK = "Semaine de la course : ta séance fixe laisse la place au rappel du plan."
+FIXED_RACE_WEEK = "Semaine de la course : ta séance de chaque semaine laisse la place au rappel du plan."
 
 
 def short_title(kind: str, structure: dict | None) -> str:
@@ -518,7 +518,7 @@ def why_line(row) -> str | None:
 
 
 def _of_session(was: dict) -> str:
-    """« du footing de 40 min », « de ta séance fixe de 1h15 »: the session planned, after « au lieu »."""
+    """« du footing de 40 min », « de ta séance dure de 1h15 »: the session planned, after « au lieu »."""
     structure, minutes = was.get("structure"), int(was.get("minutes") or 0)
     if cp.is_fixed(structure):
         name = cp.title(cp.QUALITY, structure)
@@ -813,7 +813,7 @@ def week_note(state: co.State, monday: date, coach: bool = False) -> dict:
     rd = state.goal.race_day
     return {"phase": cp.PHASES.get(phase) if phase and phase != "apres" else None,
             "reason": COACH_WEEK if coach and reason == cp.FORM else cp.REASONS.get(reason),
-            "fixed": rp.fr(FIXED_RACE_WEEK) if state.inputs.fixed is not None and rd is not None
+            "fixed": rp.fr(FIXED_RACE_WEEK) if state.inputs.fixed and rd is not None
             and cp.monday_of(rd) == monday else None}
 
 
@@ -852,10 +852,10 @@ FIRST_EMPTY = "Aucune séance à placer cette semaine-là."
 
 def side_by_side(inp: cp.Inputs) -> bool:
     """Two days only, and they are neighbours (Sunday and Monday too): the plan writes no session with rhythm — a
-    fixed session stays where the athlete put it (co.fixed_warning says it instead)."""
+    fixed session stays where the athlete put it (co.fixed_warnings says it instead)."""
     days = cp.days_used(inp)
     return (inp.intent is not None and len(days) == 2 and cp.circular(*days) == 1 and not cp.novice(inp)
-            and inp.fixed is None)
+            and not inp.fixed)
 
 
 def short_race(inp: cp.Inputs, weeks: list) -> str | None:
@@ -879,10 +879,7 @@ def profile_lines(inp: cp.Inputs, weeks: list | None = None) -> list[str]:
     (the rules themselves are in « Comment ça marche »): the fixed session next to the long run; two days side by
     side (no session with rhythm); a race closer than the long run can grow."""
     lines = []
-    if inp.fixed is not None:
-        warning = co.fixed_warning(inp.fixed, inp.long_day)
-        if warning:
-            lines.append(rp.fr(warning) or warning)
+    lines += [rp.fr(warning) or warning for warning in co.fixed_warnings(inp.fixed, inp.long_day)]
     if side_by_side(inp):
         lines.append(rp.fr(SIDE_BY_SIDE) or SIDE_BY_SIDE)
     short = short_race(inp, weeks or [])
@@ -950,7 +947,7 @@ def first_week_about(pv: dict, name: str) -> dict:
 
 
 def first_week(days: tuple[int, ...], long_day: int, base: int, goal: cp.Goal, today: date,
-               intent: str | None = None, level: cp.Level | None = None, fixed: cp.Fixed | None = None,
+               intent: str | None = None, level: cp.Level | None = None, fixed: tuple[cp.Fixed, ...] = (),
                peak: int | None = None, sport: str = cp.RUN) -> dict:
     """The onboarding's preview: the first complete week of the plan these answers would make — this week on a
     Monday, the next one otherwise (the only week left before a race this week) — drawn day by day, and the first

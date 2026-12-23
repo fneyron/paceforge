@@ -479,17 +479,17 @@ async function sheet(page) {
         assert.doesNotMatch(main, word, 'the follower never reads ' + word);
       }
       assert.equal(await page.locator('#coach-main [data-feel]').count(), 0, 'no rating buttons');
-      // one way between the plans: « Mon plan », each plan followed, « + » — no list to go through, no way back to it
+      // one way between the plans: « Mon plan », each plan followed — no list to go through, no way back to it
       assert.equal(await page.locator('h1').innerText(), 'Coaching', 'follower: the same title');
       assert.equal(await page.locator('.pf-back:visible').count(), 0, 'follower: no way back to a list');
       const plans = page.locator('.pf-coach-plans a');
-      assert.deepEqual((await plans.allInnerTexts()).map(t => t.trim()), ['Mon plan', 'Stella', ''], 'follower: the row of plans');
+      assert.deepEqual((await plans.allInnerTexts()).map(t => t.trim()), ['Mon plan', 'Stella'], 'follower: the row of plans');
       assert.equal(await page.locator('.pf-coach-plans a[aria-current]').innerText(), 'Stella', 'follower: whose plan');
       for (const box of await plans.evaluateAll(all => all.map(a => a.getBoundingClientRect().height))) assert.ok(box >= 40, 'follower: a row one can tap');
       assert.doesNotMatch(await page.locator('.pf-coach').innerText(), /ne partage pas/, 'follower: nothing said about what is not shared');
       await noOverflow(page, 'follower');
       await shot(page, 'follower-393');
-      await page.locator('#coach-follow-add').click();
+      await page.goto(new URL('/coaching/athletes', page.url()).href);
       await page.waitForURL(/\/coaching\/athletes$/);
       assert.equal(await page.locator('h1').innerText(), 'Suivre un plan', 'follower: the code');
       assert.equal(await page.locator('.pf-coach-main article').count(), 0, 'follower: no list of plans there');
