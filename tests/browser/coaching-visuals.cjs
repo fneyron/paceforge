@@ -612,7 +612,7 @@ async function sheet(page) {
       // the entry card: only where nothing else leads to Coaching, an app from before its native tab
       assert.equal(await page.locator('a.pf-coach-entry').count(), 1);
       assert.equal(await page.locator('a.pf-coach-entry').isVisible(), app === 'old', `activities${suffix(app)}: the entry card`);
-      if (!app) assert.deepEqual(await page.locator('.pf-tabbar a').allInnerTexts(), ['Santé', 'Coaching', 'Courses', 'Activités']);
+      if (!app) assert.deepEqual(await page.locator('.pf-tabbar a').allInnerTexts(), ['Santé', 'Coaching', 'Courses']);
       await noOverflow(page, 'activities' + suffix(app));
       await shot(page, `activities-393${suffix(app) || '-site'}`);
       assert.deepEqual(page.errors, [], 'activities: browser errors');

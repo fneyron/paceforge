@@ -11,7 +11,9 @@ jamais visitée ; « ce n’est pas normal que la navigation soit aussi peu user
 - **Un formulaire envoyé n’est jamais une destination de retour.** La page qui suit reprend le retour du formulaire.
   « Annuler » (`data-back`) suit le même chemin que le retour.
 - **Réglages** montre un retour quand on y arrive depuis une page ; rien sinon.
-- **Une page d’onglet** (Santé, Coaching, Mes courses, Activités) n’a pas de retour.
+- **Une page d’onglet** (Santé, Coaching, Mes courses) n’a pas de retour.
+- **Les activités sont dans Coaching** (propriétaire, 23 déc. 2026 : « Garde juste coaching pour voir les activités ») :
+  la vue « Liste », à côté de « Semaine | Mois », est `/activities` ; sans plan, « Mes activités » y mène depuis Coaching.
 - **L’onglet actif, touché de nouveau** : le haut de la page, puis l’état de départ (Coaching : aujourd’hui) ; depuis
   une page ouverte dans l’onglet, retour à l’onglet.
 - **iPhone** : glisser depuis le bord gauche vaut le lien retour, et ferme une séance ouverte par-dessus la page.
