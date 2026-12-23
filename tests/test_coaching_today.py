@@ -3,11 +3,13 @@ day (services/coaching_today), and the race page without its taper chart once a 
 (race_prep.without_taper)."""
 from datetime import timedelta
 
+from sqlalchemy import select
+
 from app.models.coaching import CoachingSession
 from app.models.health import HealthMetric
 from app.services import coaching_today as ct
 from app.services.race_prep import without_taper
-from tests.test_coaching import _as, _plan, _rows, people  # noqa: F401
+from tests.test_coaching import _as, _plan, _rows, _run, people  # noqa: F401
 from tests.test_coaching_goal import _race, clock  # noqa: F401
 
 
@@ -21,7 +23,7 @@ async def test_today_session_or_the_next_one(client, people, db_session, clock):
     rows = [r for r in await _rows(db_session, athlete) if r.day >= clock.day and r.status == "planned"]
     first = rows[0]
     t = await ct.today_session(db_session, athlete.id, clock.day)
-    assert t is not None and t.day == first.day.isoformat() and t.href == f"/coaching?d={first.day.isoformat()}"
+    assert t is not None and t.day == first.day.isoformat() and t.href == f"/coaching?d={first.day.isoformat()}#seance-{first.id}"
     if first.day == clock.day:
         assert not t.rest and t.text.startswith("Aujourd'hui : ")
     else:
@@ -36,6 +38,15 @@ async def test_today_session_or_the_next_one(client, people, db_session, clock):
     await db_session.flush()
     t = await ct.today_session(db_session, athlete.id, clock.day)
     assert t.text == "Aujourd'hui : Footing 45 min" and t.done and not t.rest
+    done = (await db_session.scalars(select(CoachingSession).where(CoachingSession.day == clock.day,
+                                                                   CoachingSession.status == "done"))).one()
+    assert t.href.endswith(f"#seance-{done.id}"), "ticked without a watch: Coaching, the session open"
+    run = _run(athlete, clock.day, 45, 1)
+    db_session.add(run)
+    await db_session.flush()
+    done.activity_id = run.id
+    await db_session.flush()
+    assert (await ct.today_session(db_session, athlete.id, clock.day)).href == f"/activity/{run.id}", "the run's page"
 
 
 async def test_the_line_under_santes_rings(client, people, db_session, clock):

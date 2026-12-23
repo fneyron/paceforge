@@ -34,7 +34,7 @@ class Today:
     name: str           # « Footing 45 min »
     when: str           # « aujourd'hui », « demain », « jeudi »
     text: str           # the whole line: « Aujourd'hui : Footing 45 min »
-    href: str           # Coaching, at that day
+    href: str           # that session: its run's page once done, else Coaching with the session open
 
     def as_dict(self) -> dict:
         return asdict(self)
@@ -76,6 +76,14 @@ def _when(day: date, today: date) -> str:
     return WEEKDAYS[day.weekday()]
 
 
+def _href(row: CoachingSession) -> str:
+    """The session itself (owner, 23 Dec 2026: « Quand je clique sur la séance du jour 44 min ça me renvoie pas sur la
+    séance »): its run's page once done, else Coaching with that session open (coaching-calendar.js reads the anchor)."""
+    if row.status == "done" and row.activity_id is not None:
+        return f"/activity/{row.activity_id}"
+    return f"/coaching?d={row.day.isoformat()}#seance-{row.id}"
+
+
 async def today_session(db: AsyncSession, user_id: int, today: date) -> Today | None:
     plan = await db.scalar(select(CoachingPlan.id).where(CoachingPlan.user_id == user_id))
     if plan is None:
@@ -93,13 +101,13 @@ async def today_session(db: AsyncSession, user_id: int, today: date) -> Today | 
         done, missed = row.status == "done", row.status == "missed"
         return Today(day=today.isoformat(), rest=False, done=done, missed=missed, name=name, when="aujourd'hui",
                      text=f"Aujourd'hui : {name}" + (" · pas faite" if missed else ""),
-                     href=f"/coaching?d={today.isoformat()}")
+                     href=_href(row))
     nxt = next((r for r in rows if r.day > today and r.status == "planned"), None)
     if nxt is None:
         return None
     name, when = _name(nxt), _when(nxt.day, today)
     return Today(day=nxt.day.isoformat(), rest=True, done=False, missed=False, name=name, when=when,
-                 text=f"Repos aujourd'hui · {when} : {name}", href=f"/coaching?d={nxt.day.isoformat()}")
+                 text=f"Repos aujourd'hui · {when} : {name}", href=_href(nxt))
 
 
 REMINDER_DAYS = 7  # the phone schedules a week of reminders at a time (mobile/src/reminders.ts)

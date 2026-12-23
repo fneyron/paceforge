@@ -89,7 +89,11 @@ NAME_BY_KEY = {"seuil": "Séance au seuil", "fartlek": "Fartlek", "intervalles":
 def session_name(row) -> str:
     """« Séance au seuil », « Côtes longues »; the plan's own name otherwise (« Footing », « Sortie longue », the
     fixed session's)."""
-    return NAME_BY_KEY.get(str((row.structure or {}).get("key"))) or cp.title(row.kind, row.structure)
+    return name_of(row.kind, row.structure)
+
+
+def name_of(kind: str, structure: dict | None) -> str:
+    return NAME_BY_KEY.get(str((structure or {}).get("key"))) or cp.title(kind, structure)
 
 
 def week_label(monday: date) -> str:
@@ -552,9 +556,8 @@ def run_card(state: co.State, card: "runs_.Card") -> dict:
     """The notice at the top for a run the plan read by itself: one sentence — what happened and how it was read
     (« Hier, 1h35 au lieu du fartlek de 45 min : comptée comme une séance intense. ») —, a second short one only when
     the plan changed something (« Jeudi devient une récup. », or, when it just kept that weekday's hard session as
-    a fixed session (coaching_runs.habit), « Le plan garde une séance intense chaque mercredi. »); the ressenti; behind
-    « Corriger », the ways back: the reading flipped, « Pas tous les mercredis », « Ce n’est pas cette séance » (a
-    run linked to the day's session) or « C’est ma séance de … » (a run on a day with no session); « × »."""
+    a fixed session (coaching_runs.habit), « Le plan garde une séance intense chaque mercredi. »), and the ways back.
+    The page shows two of them since 23 Dec 2026: « Pas tous les mercredis » and « C’est ma séance de … »."""
     run, today, a = card.run, state.clock.today, card.answer or {}
     head = f"{run_when(run.day, today)}, {hm(int(round(run.minutes)))}"
     what, case = str(a.get("what") or runs_.EASY), a.get("case") or card.case
@@ -701,7 +704,6 @@ def _session(row, state: co.State, reference, runs_by_id: dict, coach: bool, nam
         # a run that does not look like the session (co.FIT): said, with the way to take it back out of the plan
         "misfit": f"{hm(int(round(run.minutes)))} au lieu de {hm(row.minutes)}"
         if run is not None and co.misfit(row, run) else None,
-        "can_unlink": not coach and run is not None and row.status == co.DONE and row.kind != cp.RACE,
         "done_manual": hm(row.done_minutes) if row.status == co.DONE and run is None and row.done_minutes else None,
         "done_min": row.done_minutes, "ressenti": row.ressenti, "note": row.note, "coach_comment": row.coach_comment,
         # the agenda: the time the session was given (a coach reads it too); for the athlete, the way to another

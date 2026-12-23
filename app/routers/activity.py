@@ -24,6 +24,7 @@ from app.schemas.activity import ActivityDetail
 from app.services.activity_dedupe import sport_group
 from app.services import coros_data, garmin_data
 from app.services.activity_laps import auto_laps, lap_chart
+from app.services.coaching_plan import RESSENTI
 from app.services.viz import fr_int, fr_num
 
 logger = logging.getLogger(__name__)
@@ -90,6 +91,20 @@ async def activity_detail(
     laps = detail.laps or []
     show_laps = len(laps) > 2 and not auto_laps(laps)
 
+    garmin_source = ((await garmin_data.sources_of(db, [activity_id])).get(activity_id)
+                     if activity.garmin_activity_id is not None else None)
+    # its session in the plan: what was planned, the ressenti, the note — the one page of a session done
+    # (docs/coaching.md › « La page d’une séance faite »). Last: a plan that fails to be read never hides the run
+    from app.routers.coaching import activity_session
+
+    session = None
+    try:
+        session = await activity_session(db, user, activity_id, activity.start_date)
+    except Exception:
+        logger.exception("Activity %d: its session could not be read", activity_id)
+        db.expunge(user)  # the page still reads the account: its values survive the rollback
+        await db.rollback()
+
     return templates.TemplateResponse(
         request, "activity_detail.html",
         context={
@@ -99,12 +114,14 @@ async def activity_detail(
             "show_laps": show_laps,
             # the laps as bars above their table, shown with it
             "laps_chart": lap_chart(detail.laps, detail.sport_group) if show_laps else None,
-            "back": _back(request),
+            "back": _back(request, session),
+            "seance": session,
+            "ressenti": list(enumerate(RESSENTI, start=1)),
+            "refused": request.query_params.get("refus") == "1",
             "coros_source": coros_data.activity_source(source) if source is not None else None,
             # the Garmin contract (services/garmin_data): « Données fournies par Garmin [modèle] » under the date and in
             # the laps' card (a fold: an expanded view says it too)
-            "garmin_source": (await garmin_data.sources_of(db, [activity_id])).get(activity_id)
-            if activity.garmin_activity_id is not None else None,
+            "garmin_source": garmin_source,
         },
     )
 
@@ -112,12 +129,14 @@ async def activity_detail(
 _BACK_LISTS = {"/activities": "Activités", "/sante": "Santé"}
 
 
-def _back(request: Request) -> dict:
+def _back(request: Request, session: dict | None = None) -> dict:
     """Where « ‹ » leads without JS: the list this page was opened from on this site (Activités with its filter, or
-    Santé), else Activités. With JS the link goes back in the history instead, so the list comes back as it was
+    Santé), else its session's day in Coaching, else Activités. With JS the link goes back in the history instead, so the list comes back as it was
     left (its loaded weeks, its scroll): activity_detail.html."""
     ref = urlsplit(request.headers.get("referer", ""))
     if ref.netloc != request.url.netloc or ref.path not in _BACK_LISTS:
+        if session is not None:
+            return {"href": f"/coaching?jour={session['day']}", "label": "Coaching"}
         return {"href": "/activities", "label": "Activités"}
     query = urlencode([(k, v) for k, v in parse_qsl(ref.query) if k != "app_nav"])
     return {"href": ref.path + (f"?{query}" if query else ""), "label": _BACK_LISTS[ref.path]}

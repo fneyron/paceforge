@@ -966,7 +966,9 @@ def replaced_title(row) -> str | None:
     was = answer.get("was") if isinstance(answer, dict) else None
     if not isinstance(was, dict) or not was.get("kind") or was.get("kind") == row.kind:
         return None
-    return cp.title(was["kind"], was.get("structure"))
+    from app.services import coaching_view as cv
+
+    return cv.name_of(was["kind"], was.get("structure"))
 
 
 def hors_plan(runs: list, rows: list) -> list:

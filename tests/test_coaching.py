@@ -390,12 +390,14 @@ async def test_an_activity_marks_its_session_done_and_another_is_out_of_the_plan
     assert (rows[today_row.id].status, rows[today_row.id].done_minutes) == ("done", today_row.minutes + 4)
     assert rows[today_row.id].activity_id is not None and not rows[today_row.id].manual
     assert rows[yesterday.id].status == "missed" and rows[before.id].status == "missed", "a ride is not a run"
-    assert "Footing du jour" in page and f'href="/activity/{rows[today_row.id].activity_id}"' in page
-    assert "Sortie hors plan" in page and "« Retour à pied »" in page
+    assert f'href="/activity/{rows[today_row.id].activity_id}"' in page
+    assert "Sortie hors plan" in page
     # the run arrived and its ressenti is not said yet: today's « Fait » and its five labelled levels (a second,
     # short run the same day is not rated: the day had its session)
     assert f"Fait · {viz.hm(today_row.minutes + 4)}" in page, "the time run"
-    assert page.count(f'id="coach-r-{today_row.id}-') == 5 and 'id="ressenti"' in page
+    assert "Dis ton ressenti" in page and 'id="ressenti" href="/activity/' in page
+    run_page = (await client.get(f"/activity/{rows[today_row.id].activity_id}")).text
+    assert run_page.count("data-feel") == 5 and "Footing du jour" in run_page and 'id="ressenti"' in run_page
     state = await co.sync(db_session, plan, athlete)
     done = co.done_by_week(state.runs, state.rows)
     assert sum(done.values()) == today_row.minutes + 4 + 15 + 33, "every run counts in the week's done time"
@@ -657,7 +659,7 @@ async def test_the_coach_sees_the_plan_and_edits_it_never_more(client, people, b
     db_session.add_all([_run(athlete, same_today - timedelta(days=1), 47, 1, name="Footing du matin"),
                         CoachingLink(athlete_id=athlete.id, coach_id=coach.id)])
     await db_session.flush()
-    assert "Footing du matin" in (await _as(client, athlete).get(f"/coaching?d={past.day}")).text  # matched
+    assert 'href="/activity/' in (await _as(client, athlete).get(f"/coaching?d={past.day}")).text  # matched
     await client.post(f"/coaching/sessions/{past.id}/ressenti", data={"value": "4"}, headers=HTMX)
     await client.post(f"/coaching/sessions/{past.id}/note", data={"note": "Jambes lourdes"}, headers=HTMX)
     base = f"/coaching/athletes/{athlete.id}"
@@ -699,7 +701,8 @@ async def test_the_coach_sees_the_plan_and_edits_it_never_more(client, people, b
     assert (await client.post(f"/coaching/sessions/{past.id}/delete")).status_code == 404
     assert (await client.post("/coaching/sessions", data={"day": target.isoformat(), "kind": "footing",
                                                           "minutes": "30"})).status_code == 303, "theirs to add too"
-    page = (await client.get(f"/coaching?d={past.day}")).text
+    await db_session.refresh(past)
+    page = (await client.get(f"/activity/{past.activity_id}")).text
     assert '<p class="pf-coach-said"><b>Florent</b> Bien joué</p>' in page, "signed with the follower's first name"
 
 

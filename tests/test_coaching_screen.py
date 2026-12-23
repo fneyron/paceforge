@@ -176,18 +176,23 @@ async def test_a_done_session_says_planned_and_done_with_its_laps_and_five_label
     assert "is-ran" in bar and "; --d: " in bar
     assert "40 minutes faites, 3 heures 55 prévues" in page.split(f'id="coach-bar-{MONDAY}"')[1].split("</a>")[0]
     detail = _detail(page)
-    assert detail.index(">Prévu</h4>") < detail.index(">Fait</h4>") < detail.index(">Ressenti</h4>")
-    assert "Raccourcie · 40 min sur 55 min prévues (73\u00a0%)" in detail and "15 min de moins que prévu." in detail
-    assert "<dt>Distance</dt>" in detail and "<dt>Allure moyenne</dt>" in detail and 'data-viz-key="intervalles"' in detail
-    assert f'href="/activity/{tue.activity_id}"' in detail
+    assert "Raccourcie · 40 min sur 55 min prévues (73\u00a0%)" in detail
+    # the card opens the run's page, the one page of a session done (owner, 23 Dec 2026): planned, done, ressenti, laps
+    assert f'id="ressenti" href="/activity/{tue.activity_id}#ressenti"' in detail and "data-feel" not in detail
+    assert f'data-href="/activity/{tue.activity_id}"' in cell
+    page = (await client.get(f"/activity/{tue.activity_id}")).text
+    detail = page.split('id="seance"')[1].split("</section>")[0]
+    assert re.search(r"<b>Prévu</b> 55.min", detail), detail[:900]
+    assert "15 min de moins que prévu." in detail
+    assert page.index('id="seance"') < page.index("Distance</p>") < page.index('data-viz-key="intervalles"')
     # the ressenti: five buttons, each with its word; #ressenti on it (no sentence saying what it is for: removed on
     # 8 Dec 2026, owner: texte inutile)
     assert "Ton ressenti ajuste les semaines suivantes." not in detail and 'id="ressenti"' in detail
-    words = re.findall(rf'id="coach-r-{tue.id}-\d" data-feel aria-pressed="false" style="--n: \d"><i aria-hidden="true">'
+    words = re.findall(r'id="seance-r-\d" data-feel aria-pressed="false"><i aria-hidden="true">'
                        r'\d</i><span>([^<]+)</span>', detail)
     assert words == ["Très facile", "Facile", "Bien", "Dur", "Très dur"]
     # the actions that apply, as words
-    assert ">Ce n’est pas cette séance</button>" in detail and ">Ajouter une note</summary>" in detail
+    assert "Ce n’est pas cette séance" not in page and ">Ajouter une note</summary>" in detail
 
 
 async def test_the_address_a_notification_opens(client, people, db_session, clock):
@@ -201,7 +206,8 @@ async def test_the_address_a_notification_opens(client, people, db_session, cloc
     page = (await client.get(f"/coaching?jour={TUE}")).text
     detail = _detail(page)
     assert "Mardi 17 novembre" in detail and detail.count('id="ressenti"') == 1
-    assert 'class="pf-cal-block pf-cal-rate" id="ressenti"' in detail
+    assert re.search(r'<a class="pf-cal-sopen is-link" id="ressenti" href="/activity/\d+#ressenti">', detail), \
+        "a notification of before: the script follows it to the run's page"
     assert '<h2 class="pf-cal-title" id="coach-month-h">Novembre 2026</h2>' in page
     assert page == (await client.get(f"/coaching?d={TUE}")).text, "the address of before"
     rest = _detail((await client.get(f"/coaching?jour={MONDAY}")).text)

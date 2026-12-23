@@ -58,6 +58,21 @@ def _card(text: str) -> str:
     return text.split('<section class="pf-cal-detail" id="jour"')[1].split("</section>")[0]
 
 
+def _names(text: str) -> list[str]:
+    """The day's cards, by their title."""
+    return [x.strip() for x in re.findall(r'class="pf-cal-sopen-t"[^>]*>([^<]+)<', _card(text))]
+
+
+async def _seance(client, db, athlete) -> str:
+    """The session's card on the page of the athlete's latest run (partials/activity_session.html): the one page of a
+    session done since 23 Dec 2026 (owner: « On ne peut pas tout avoir sur la même page et uniformiser ? »)."""
+    run_id = (await db.execute(select(Activity.id).where(Activity.user_id == athlete.id)
+                               .order_by(Activity.start_date.desc()))).scalars().first()
+    page = (await client.get(f"/activity/{run_id}")).text
+    assert "Ce n’est pas cette séance" not in page and "Corriger" not in page and "comptée comme" not in page
+    return page.split('id="seance"')[1].split("</section>")[0]
+
+
 def _held(sessions, today, free=True) -> list[cp.Held]:
     return [cp.Held(i, s.day, s.kind, s.minutes, s.structure, "planned", free and s.day >= today)
             for i, s in enumerate(sessions, start=1)]
@@ -257,16 +272,16 @@ async def test_the_owner_s_club_run_is_read_hard_on_the_page_and_said(client, pe
     assert cp.is_declared(tue.structure) and cr.answer_of(tue)["what"] == cr.HARD
     assert (wed.kind, wed.minutes, wed.status) == (cp.RECUP, 45, co.PLANNED) and co.marked(wed)
     assert fri.kind == cp.HILLS and not co.marked(fri), "Friday's short hills stay beside it"
-    # no notice at the top: the day's « Fait » says what the plan counted it as and what it changed
+    # no notice at the top; the day's card opens the run's page, which says what it replaced and what it changed
     card = _card(page)
+    assert f'href="/activity/{run_id}#ressenti"' in card and "Dis ton ressenti" in card and "Voir l’activité" not in card
     assert "pf-coach-runcard" not in page and 'id="debrief"' not in page
-    assert "Le plan l’a comptée comme une séance intense." in card and "Mercredi devient une récup." in card
     assert "Remplacée · 1h35 (prévu : footing)</span>" in card, "the run is the day's hard session, at its own duration, in place of the footing"
-    # the ressenti on the done session, the correction as a labelled action, « Ce n’est pas cette séance »
+    card = await _seance(client, db_session, athlete)
+    assert ">Séance intense</h2>" in card and "Mercredi devient une récup." in card
+    assert "<b>Prévu</b> Footing 55 min</p>" in card, "the session it replaced, at its own duration"
     assert "C’était quoi" not in page and "Fait autrement" not in page and 'aria-label="Autres actions"' not in page
     assert f'action="/coaching/sessions/{tue.id}/ressenti"' in card and card.count("data-feel") == 5
-    assert f'action="/coaching/runs/{run_id}/corriger"' in card
-    assert '>Corriger : c’était une sortie tranquille</button>' in card and '>Ce n’est pas cette séance</button>' in card
     assert "coach" not in re.sub(r"<[^>]+>", " ", card.split(">", 1)[1]).lower(), "never « coach » in the words"
     # Wednesday's own day says it; the week says nothing of an automatic change (owner, 9 Dec 2026)
     assert 'class="pf-cal-auto"' not in page
@@ -275,9 +290,11 @@ async def test_the_owner_s_club_run_is_read_hard_on_the_page_and_said(client, pe
 
     # the ressenti, stored on the tap
     r = await client.post(f"/coaching/sessions/{tue.id}/ressenti",
-                          data={"value": "4", "w": "2026-11-16", "back": "2026-11-17"}, headers=HTMX)
+                          data={"value": "4", "activite": str(run_id)}, headers=HTMX)
+    assert r.status_code == 303 and r.headers["location"] == f"/activity/{run_id}#seance", "back to the run's page"
     assert (await db_session.get(CoachingSession, tue.id)).ressenti == 4
-    assert f'id="coach-r-{tue.id}-4" data-feel aria-pressed="true"' in r.text
+    assert 'id="seance-r-4" data-feel aria-pressed="true"' in await _seance(client, db_session, athlete)
+    assert "Dis ton ressenti" not in _card((await client.get("/coaching")).text)
 
     # idempotent: the page, the calendar, the daily round read the plan again — nothing applied twice or undone
     from app.tasks import coaching as task
@@ -304,16 +321,16 @@ async def test_the_owner_s_club_run_is_read_hard_on_the_page_and_said(client, pe
     assert _state_of(rows, answers=False) == [x if x[0] != tue.id else x[:9] + (4,) + x[10:] for x in before]
     tue = next(x for x in rows if x.id == tue.id)
     assert (tue.kind, tue.minutes, tue.ressenti, cr.answer_of(tue)["what"]) == (cp.FOOTING, 55, 4, cr.EASY)
-    card = _card(r.text)
-    assert "Le plan l’a comptée comme une sortie tranquille." in card and "devient" not in card, "nothing changed"
-    assert '>Corriger : c’était une séance intense</button>' in card and 'aria-pressed="true"' in card
+    card = await _seance(client, db_session, athlete)
+    assert ">Footing</h2>" in card and "devient" not in card, "nothing changed"
+    assert 'aria-pressed="true"' in card
     # … and back: the hard reading again, exactly as the first time
     await client.post(f"/coaching/runs/{run_id}/corriger", data={}, headers=HTMX)
     assert _state_of(await _rows(db_session, athlete), answers=False) == [
         x[:4] + (_plain(x[4]),) + x[5:] for x in after]
     # « Fermer » (an address of before, still answered): the plan stays as it is
     r = await client.post(f"/coaching/runs/{run_id}/fermer", data={}, headers=HTMX)
-    assert r.status_code == 200 and "Le plan l’a comptée comme une séance intense." in _card(r.text)
+    assert r.status_code == 200 and "Séance intense" in _names(r.text)
     assert cp.is_declared((await db_session.get(CoachingSession, tue.id)).structure)
 
 
@@ -331,7 +348,7 @@ async def test_the_daily_round_reads_and_applies_without_the_page(client, people
     await task.run(db_session)
     assert _state_of(await _rows(db_session, athlete)) == first, "idempotent"
     page = _main((await client.get("/coaching")).text)
-    assert "comptée comme une séance intense" in _card(page)
+    assert "Séance intense" in _names(page)
 
 
 async def test_a_hard_session_the_day_after_is_moved_and_put_back(client, people, db_session, clock):
@@ -349,7 +366,7 @@ async def test_a_hard_session_the_day_after_is_moved_and_put_back(client, people
     wed, thu = (next(r for r in rows if r.day == d) for d in (WED, THU))
     # the content moved, each session kept on its day (its calendar event follows its day)
     assert (wed.kind, wed.minutes, thu.kind, thu.minutes) == (cp.RECUP, 50, cp.QUALITY, 45)
-    assert "La séance de mercredi passe à jeudi." in _card(page)
+    assert "La séance de mercredi passe à jeudi." in await _seance(client, db_session, athlete)
     assert "sa séance passe à jeudi" not in page, "the week says nothing of it; Thursday's day does"
     thu_page = (await client.get("/coaching/calendar?d=2026-11-19", headers=HTMX)).text
     assert "Séance reportée de mercredi, lendemain de la séance intense de mardi." in thu_page
@@ -380,9 +397,9 @@ async def test_an_easy_run_instead_of_a_quality_session_postpones_it(client, peo
                  and (x.structure or {}).get("key") == "fartlek")
     assert moved.kind == cp.QUALITY and co.marked(moved)
     to = cv.JOURS_L[moved.day.weekday()]
-    card = _card(page)
-    assert "Le plan l’a comptée comme une sortie tranquille." in card and f"Ton fartlek passe à {to}." in card
-    assert ">Corriger : c’était une séance intense</button>" in card and "Reporter" not in card
+    assert "Remplacée · 1h20 (prévu : fartlek)" in _card(page)
+    card = await _seance(client, db_session, athlete)
+    assert "<b>Prévu</b> Fartlek" in card and f"Ton fartlek passe à {to}." in card and "Reporter" not in card
     assert card.count("data-feel") == 5
     page = (await client.get(f"/coaching/calendar?d={moved.day.isoformat()}", headers=HTMX)).text
     assert "Séance reportée de jeudi." in page
@@ -392,7 +409,7 @@ async def test_an_easy_run_instead_of_a_quality_session_postpones_it(client, peo
     t = next(x for x in rows if x.id == thu.id)
     assert cp.is_declared(t.structure) and not any(((x.structure or {}).get("why") or {}).get("what") == "postponed"
                                                    for x in rows if x.status != co.CANCELLED)
-    assert "comptée comme une séance intense" in _card(r.text)
+    assert "Séance intense" in _names(r.text)
     await client.post(f"/coaching/runs/{thu.activity_id}/corriger", data={}, headers=HTMX)
     rows = await _rows(db_session, athlete)
     assert sorted(x[1:] for x in _state_of(rows, answers=False)) == first, "postponed again, as the first time"
@@ -409,8 +426,8 @@ async def test_with_no_day_the_quality_session_stays_not_done_and_it_is_said(cli
     db_session.add(_run(athlete, THU, 80, 1, name="Sortie avec Léa"))
     await db_session.flush()
     before = await _before(db_session, athlete)
-    page = _main((await client.get("/coaching")).text)
-    assert "Aucun autre jour ne peut accueillir ton fartlek cette semaine." in _card(page)
+    _main((await client.get("/coaching")).text)
+    assert "Aucun autre jour ne peut accueillir ton fartlek cette semaine." in await _seance(client, db_session, athlete)
     rows = await _rows(db_session, athlete)
     assert _state_of(rows, answers=False) == before, "nothing moved"
     assert next(r for r in rows if r.day == THU).kind == cp.QUALITY
@@ -428,26 +445,26 @@ async def test_a_run_on_a_day_with_no_session_stays_outside_the_plan(client, peo
     before = await _before(db_session, athlete)
     page = _main((await client.get("/coaching")).text)
     run_id = (await db_session.execute(select(Activity.id).where(Activity.user_id == athlete.id))).scalar_one()
-    card = _card(page)
-    assert "Le plan l’a comptée comme une sortie tranquille." in card and "Sortie hors plan" in card
-    assert "data-feel" not in card and "Ce n’est pas cette séance" not in card, "no session, no ressenti"
-    assert "C’est ma séance de mardi" in card and ">Corriger : c’était une séance intense</button>" in card
+    assert "Sortie hors plan" in _card(page) and f'href="/activity/{run_id}"' in _card(page)
+    card = await _seance(client, db_session, athlete)
+    assert "Sortie hors plan" in card and "data-feel" not in card, "no session, no ressenti"
+    assert "C’est ma séance de mardi" in card
     rows = await _rows(db_session, athlete)
-    assert _state_of(rows, answers=False) == before and "« Footing avec Léa »" in page
+    assert _state_of(rows, answers=False) == before
     assert [cr.answer_of(r)["what"] for r in rows if cr.is_note(r)] == [cr.EASY]
     # corrected: a hard session on Wednesday; Thursday's fartlek (the week's one) a récup
-    r = await client.post(f"/coaching/runs/{run_id}/corriger", data={}, headers=HTMX)
+    await client.post(f"/coaching/runs/{run_id}/corriger", data={}, headers=HTMX)
     rows = await _rows(db_session, athlete)
     made = next(x for x in rows if x.activity_id == run_id)
     thu = next(x for x in rows if x.day == THU)
     assert cp.is_declared(made.structure) and made.auto_day == WED and thu.kind == cp.RECUP
     assert not any(cr.is_note(x) for x in rows)
-    assert "Jeudi devient une récup." in _card(r.text)
+    assert "Jeudi devient une récup." in await _seance(client, db_session, athlete)
     await client.post(f"/coaching/runs/{run_id}/corriger", data={}, headers=HTMX)
     assert _state_of(await _rows(db_session, athlete), answers=False) == before
     # « C’est ma séance de mardi »: Tuesday's missed session moved to Wednesday, the run linked to it
     tue = next(x for x in await _rows(db_session, athlete) if x.day == TUE)
-    r = await client.post(f"/coaching/runs/{run_id}/seance", data={"value": str(tue.id)}, headers=HTMX)
+    await client.post(f"/coaching/runs/{run_id}/seance", data={"value": str(tue.id)}, headers=HTMX)
     await db_session.refresh(tue)
     assert (tue.day, tue.status, tue.activity_id) == (WED, co.DONE, run_id)
     assert not any(cr.is_note(x) for x in await _rows(db_session, athlete))
@@ -477,7 +494,7 @@ async def test_not_this_session_takes_the_run_out_once(client, people, db_sessio
     await db_session.refresh(tue)
     assert (tue.status, tue.activity_id, tue.manual, tue.kind) == (co.MISSED, None, True, cp.FOOTING)
     detail = _card(r.text)
-    assert "Sortie hors plan" in detail and "« VMA club »" in detail and "comptée comme" not in detail, "never read again"
+    assert "Sortie hors plan" in detail and f'href="/activity/{run_id}"' in detail
 
 
 async def test_a_session_ticked_not_done_then_a_run_arrives(client, people, db_session, clock):
@@ -491,7 +508,7 @@ async def test_a_session_ticked_not_done_then_a_run_arrives(client, people, db_s
     await db_session.flush()
     before = await _before(db_session, athlete)
     page = _main((await client.get("/coaching")).text)
-    assert "Le plan l’a comptée comme une sortie tranquille." in _card(page)
+    assert "Sortie hors plan" in _card(page) and "is-missed" in page
     run_id = (await db_session.execute(select(Activity.id).where(Activity.user_id == athlete.id))).scalar_one()
     await db_session.refresh(tue)
     assert (tue.status, tue.activity_id) == (co.MISSED, None), "easy: the session stays « Pas faite »"
@@ -529,10 +546,10 @@ async def test_a_run_of_its_duration_on_an_easy_session_reads_by_each_criterion(
     tue = next(r for r in await _rows(db_session, athlete) if r.day == TUE)
     assert cp.is_declared(tue.structure) is hard and (tue.kind == cp.QUALITY) is hard
     if hard:
-        assert "Le plan l’a comptée comme une séance intense." in _card(page)
+        assert "Séance intense" in _names(page)
         assert next(r for r in await _rows(db_session, athlete) if r.day == WED).kind == cp.RECUP
     else:
-        assert "comptée comme" not in page and "Ressenti" in _card(page)
+        assert "Séance intense" not in _names(page) and "Dis ton ressenti" in _card(page)
         assert cr.answer_of(tue)["open"] is False, "read once, never again"
     assert "C’était quoi" not in page
 
@@ -572,15 +589,14 @@ async def test_a_hard_session_most_tuesdays_is_kept_there_by_itself(client, peop
     option sets it — the median of the hard ones (93 min, not the 70 of all), to 5 min; the option's default name —
     the notice says so after its first sentence, with one quiet link; no question, no club."""
     athlete, _p = await _tuesdays(client, db_session, people, clock)
-    page = _main((await client.get("/coaching")).text)
+    _main((await client.get("/coaching")).text)
     plan = await _plan_of(db_session, athlete)
     assert co.fixed_of(plan) == (cp.Fixed(1, 95, cp.FIXED_NAME),) and cp.FIXED_NAME == "Séance intense"
-    card = _card(page)
+    card = await _seance(client, db_session, athlete)
     assert f'<p class="pf-cal-change">{HABIT}</p>' in card
-    assert card.index("comptée comme une séance intense") < card.index(HABIT) < card.index("coach-run-corriger")
     assert 'class="pf-btn pf-btn-secondary pf-btn-sm">Pas tous les mardis</button>' in card
     assert 'action="/coaching/runs/' in card and '/pas-chaque-semaine"' in card
-    assert "club" not in card.split('id="coach-add"')[0].lower().replace("vma club", ""), "no sentence assumes a club"
+    assert "club" not in card.lower(), "no sentence assumes a club"
     assert "coach-run-yes" not in card and "coach-run-offer" not in card and "Oui, tous les" not in card, "no question"
     rows = await _rows(db_session, athlete)
     tue = next(r for r in rows if r.day == TUE and r.status != co.CANCELLED)
@@ -608,7 +624,7 @@ async def test_the_habit_at_its_edges(weeks, hard, set_, client, people, db_sess
     """Five weeks of eight with a run on that weekday, not four; three of them read hard, not two; a weekly easy
     jog is no hard-session habit. Without the habit, the one-off reading of before."""
     athlete, _p = await _tuesdays(client, db_session, people, clock, weeks=weeks, hard=hard)
-    card = _card(_main((await client.get("/coaching")).text))
+    card = await _seance(client, db_session, athlete)
     plan = await _plan_of(db_session, athlete)
     assert bool(co.fixed_of(plan)) is set_ and (HABIT in card) is set_
     wed = next(r for r in await _rows(db_session, athlete) if r.day == WED)
@@ -621,7 +637,8 @@ async def test_no_habit_with_a_fixed_session_or_on_a_declined_weekday(client, pe
     athlete, plan = await _tuesdays(client, db_session, people, clock)
     co.add_fixed(plan, cp.Fixed(4, 60))
     page = (await client.get("/coaching")).text
-    assert "comptée comme une séance intense" in page and HABIT not in page
+    card = await _seance(client, db_session, athlete)
+    assert "Séance intense" in card and HABIT not in card and "Séance intense" in page
     assert co.fixed_of(await _plan_of(db_session, athlete)) == (cp.Fixed(4, 60, cp.FIXED_NAME),)
 
 
@@ -629,7 +646,7 @@ async def test_no_habit_on_a_declined_weekday(client, people, db_session, clock)
     athlete, plan = await _tuesdays(client, db_session, people, clock)
     plan.fixed = {"declined": [1]}
     await db_session.flush()
-    card = _card(_main((await client.get("/coaching")).text))
+    card = await _seance(client, db_session, athlete)
     assert ONE_OFF in card and HABIT not in card
     assert (await _plan_of(db_session, athlete)).fixed == {"declined": [1]}
 
@@ -657,7 +674,8 @@ async def test_not_every_tuesday_puts_the_week_back_and_never_sets_it_again(clie
     r = await client.post(f"/coaching/runs/{run_id}/pas-chaque-semaine", data={}, headers=HTMX)
     plan = await _plan_of(db_session, athlete)
     assert plan.fixed == {"declined": [1]} and co.fixed_of(plan) == ()
-    card = _card(r.text)
+    assert r.status_code == 200
+    card = await _seance(client, db_session, athlete)
     assert ONE_OFF in card and HABIT not in card and "coach-run-weekly" not in card
     rows = await _rows(db_session, athlete)
     wed = next(x for x in rows if x.day == WED)
@@ -670,7 +688,7 @@ async def test_not_every_tuesday_puts_the_week_back_and_never_sets_it_again(clie
     assert "Cette séance n’est plus fixée." in r.text
     await client.post(f"/coaching/runs/{run_id}/corriger", data={}, headers=HTMX)
     r = await client.post(f"/coaching/runs/{run_id}/corriger", data={}, headers=HTMX)
-    assert ONE_OFF in _card(r.text) and (await _plan_of(db_session, athlete)).fixed == {"declined": [1]}
+    assert ONE_OFF in await _seance(client, db_session, athlete) and (await _plan_of(db_session, athlete)).fixed == {"declined": [1]}
 
 
 async def test_the_correction_takes_the_habit_with_it(client, people, db_session, clock):
@@ -683,11 +701,11 @@ async def test_the_correction_takes_the_habit_with_it(client, people, db_session
     r = await client.post(f"/coaching/runs/{run_id}/corriger", data={}, headers=HTMX)
     plan = await _plan_of(db_session, athlete)
     assert plan.fixed is None
-    assert "comptée comme une sortie tranquille" in _card(r.text) and "coach-run-weekly" not in r.text
+    assert "Séance intense" not in _names(r.text) and "coach-run-weekly" not in r.text
     assert sorted(x[1:] for x in _state_of(await _rows(db_session, athlete), answers=False) if x[1] != TUE) == \
         sorted(x[1:] for x in before if x[1] != TUE), "every other session as it was (a regeneration may renumber)"
     r = await client.post(f"/coaching/runs/{run_id}/corriger", data={}, headers=HTMX)
-    assert HABIT in _card(r.text) and co.fixed_of(await _plan_of(db_session, athlete))
+    assert HABIT in await _seance(client, db_session, athlete) and co.fixed_of(await _plan_of(db_session, athlete))
 
 
 async def test_stopped_from_the_calendar_it_never_comes_back(client, people, db_session, clock):
@@ -701,13 +719,14 @@ async def test_stopped_from_the_calendar_it_never_comes_back(client, people, db_
     plan = await _plan_of(db_session, athlete)
     assert plan.fixed == {"declined": [1]}
     page = _main((await client.get("/coaching")).text)
-    assert ONE_OFF in _card(page) and HABIT not in page
+    card = await _seance(client, db_session, athlete)
+    assert ONE_OFF in card and HABIT not in card and HABIT not in page
     assert next(x for x in await _rows(db_session, athlete) if x.day == WED).kind == cp.RECUP
     clock.day = TUE + timedelta(weeks=1)
     db_session.add(_club(athlete, clock.day, 2, 95, INTERVALS))
     await db_session.flush()
     page = _main((await client.get("/coaching")).text)
-    assert "comptée comme une séance intense" in page and HABIT not in page
+    assert "Séance intense" in _names(page) and HABIT not in await _seance(client, db_session, athlete)
     assert (await _plan_of(db_session, athlete)).fixed == {"declined": [1]}
 
 
@@ -718,7 +737,7 @@ async def test_moved_to_another_weekday_the_day_it_leaves_is_declined(client, pe
     await client.post(f"/coaching/sessions/{ahead.id}/weekly", data={"fixed_day": "3", "fixed_minutes": "60", "fixed_name": ""})
     plan = await _plan_of(db_session, athlete)
     assert co.fixed_of(plan) == (cp.Fixed(3, 60, cp.FIXED_NAME),) and co.declined_days(plan) == [1]
-    assert HABIT not in _main((await client.get("/coaching")).text), "no longer its Tuesday: not said"
+    assert HABIT not in await _seance(client, db_session, athlete), "no longer its Tuesday: not said"
 
 
 async def test_the_follower_sees_the_sessions_never_the_notice(client, people, db_session, clock):
@@ -733,7 +752,7 @@ async def test_the_follower_sees_the_sessions_never_the_notice(client, people, d
     assert "Séance intense" in page
     first = _state_of(await _rows(db_session, athlete))
     _as(client, athlete)
-    assert HABIT in _card(_main((await client.get("/coaching")).text))
+    assert HABIT in await _seance(client, db_session, athlete)
     assert _state_of(await _rows(db_session, athlete)) == first
 
 
@@ -750,9 +769,10 @@ async def test_no_notice_once_nothing_is_left_to_say(client, people, db_session,
     athlete, _p = await _owner(client, db_session, people, clock, laps=None)
     page = _main((await client.get("/coaching")).text)
     tue = next(r for r in await _rows(db_session, athlete) if r.day == TUE)
-    assert "Le plan l’a comptée comme une sortie tranquille." in _card(page) and "devient" not in _card(page)
+    assert "devient" not in await _seance(client, db_session, athlete) and "Dis ton ressenti" in _card(page)
     r = await client.post(f"/coaching/sessions/{tue.id}/ressenti", data={"value": "2"}, headers=HTMX)
-    assert "pf-coach-runcard" not in r.text and f'id="coach-r-{tue.id}-2" data-feel aria-pressed="true"' in r.text
+    assert "pf-coach-runcard" not in r.text and "Dis ton ressenti" not in _card(r.text)
+    assert 'id="seance-r-2" data-feel aria-pressed="true"' in await _seance(client, db_session, athlete)
     assert (await db_session.get(CoachingSession, tue.id)).ressenti == 2
 
 
@@ -773,7 +793,7 @@ async def test_the_notice_waits_its_turn_with_the_debrief_and_never_for_a_follow
     assert 'id="ressenti"' in _card(page) and "Footing avec Léa" not in _card(page)
     # yesterday's run, read by the plan: said on its own day, its ressenti-free « Fait »
     wed = _card((await client.get(f"/coaching?jour={WED.isoformat()}")).text)
-    assert "Sortie hors plan" in wed and "Le plan l’a comptée comme une sortie tranquille." in wed
+    assert "Sortie hors plan" in wed and "comptée comme" not in wed
     assert "Avant le plan" not in page
     state = await co.sync(db_session, await co.get_plan(db_session, athlete.id), athlete)
     assert [c.run.name for c in cr.notices(state)] == ["Footing avec Léa"]
@@ -908,3 +928,62 @@ async def test_the_second_piece_of_an_outing_is_read_with_the_first(client, peop
     after = _state_of(await _rows(db_session, athlete))
     await co.sync(db_session, await co.get_plan(db_session, athlete.id), athlete)
     assert _state_of(await _rows(db_session, athlete)) == after
+
+
+async def test_both_pieces_of_an_outing_open_the_same_session(client, people, db_session, clock):
+    """One outing in two activities: either page shows the outing's session and leads to the other."""
+    athlete = people.athlete
+    _as(client, athlete)
+    await _plan(client, db_session, athlete, days=("1", "2", "4", "5", "6"), base="300")
+    clock.day = TUE
+    one, two = _piece(athlete, TUE, 1, 40, (16, 55)), _piece(athlete, TUE, 2, 15, (17, 37))
+    db_session.add_all([one, two])
+    await db_session.flush()
+    for mine, other in ((one, two), (two, one)):
+        card = (await client.get(f"/activity/{mine.id}")).text.split('id="seance"')[1].split("</section>")[0]
+        assert "Sortie en 2 activités, 55 min en tout" in card and f'href="/activity/{other.id}"' in card
+        assert card.count("data-feel") == 5
+
+
+async def test_a_run_without_a_session_to_say_keeps_its_page(client, people, db_session, clock, monkeypatch):
+    """No plan, a run from before the plan, a plan that fails to be read: the activity's page as it is, no card."""
+    from app.routers import coaching as router
+
+    athlete = people.athlete
+    _as(client, athlete)
+    before = _run(athlete, MONDAY - timedelta(days=30), 40, 1)
+    db_session.add(before)
+    await db_session.flush()
+    assert 'id="seance"' not in (await client.get(f"/activity/{before.id}")).text, "no plan"
+    await _plan(client, db_session, athlete, days=("1", "3", "6"), base="180")
+    assert 'id="seance"' not in (await client.get(f"/activity/{before.id}")).text, "before the plan"
+    clock.day = WED
+    run = _run(athlete, WED, 50, 2)
+    db_session.add(run)
+    await db_session.commit()
+    run_id = run.id
+
+    async def broken(*a, **k):
+        raise RuntimeError("boom")
+    monkeypatch.setattr(router, "activity_session", broken)
+    page = await client.get(f"/activity/{run_id}")
+    assert page.status_code == 200 and 'id="seance"' not in page.text and "Allure" in page.text
+
+
+async def test_a_run_outside_the_plan_becomes_the_session_from_its_page(client, people, db_session, clock):
+    athlete = people.athlete
+    _as(client, athlete)
+    await _plan(client, db_session, athlete, days=("1", "3", "6"), base="180")
+    clock.day = WED
+    db_session.add(_run(athlete, WED, 50, 1))
+    await db_session.flush()
+    card = await _seance(client, db_session, athlete)
+    action = re.search(r'action="(/coaching/sessions/\d+/move)"', card).group(1)
+    run_id = re.search(r'name="activite" value="(\d+)"', card).group(1)
+    r = await client.post(action, data={"to": str(WED), "activite": run_id})
+    assert r.headers["location"] == f"/activity/{run_id}#seance"
+    card = await _seance(client, db_session, athlete)
+    assert "Sortie hors plan" not in card and card.count("data-feel") == 5
+    refused = await client.post(action, data={"to": "2020-01-01", "activite": run_id})
+    assert refused.headers["location"] == f"/activity/{run_id}?refus=1#seance"
+    assert "Ça n’a pas été enregistré." in (await client.get(f"/activity/{run_id}?refus=1")).text

@@ -19,7 +19,10 @@ What this module gives the template (`page`):
   laps drawn, the comparison in one sentence, what the plan changed by itself), « Ressenti » (five labelled
   levels), the actions as words, and « Je ne suis pas disponible ce jour ».
 Every string is made here. A follower (the person who follows the plan) reads the same calendar without the
-heart-rate targets, the health words, the agenda's reasons, the ressenti's buttons or the readings' corrections.
+heart-rate targets, the health words, the agenda's reasons or the ressenti's buttons.
+
+A session done with a run has ONE page, the activity's (owner, 23 Dec 2026): its card and its block in the calendar
+open `/activity/{id}`, where `activity_card` gives what was planned, what it changed, the ressenti and the note.
 """
 import calendar as _cal
 from datetime import date, timedelta
@@ -82,6 +85,8 @@ OFF_WORD = "Indispo"
 OFF_ACTION = "Je ne suis pas disponible ce jour"
 ON_ACTION = "Finalement, je suis disponible"
 EXTRA_WORD = "Hors plan"
+EXTRA_TITLE = "Sortie hors plan"
+NOTHING_PLANNED = "Rien ce jour-là"
 OUTSIDE_WORD = "Hors phase"
 FIXED_LINE = "Son contenu est le tien"
 SHORT_HR = "cardio : trop court, à la sensation"
@@ -196,6 +201,14 @@ def laps_graph(laps) -> dict | None:
                        "effort": v >= mean * activity_laps.EFFORT})
         x += w + gap
     return {"blocks": blocks}
+
+
+def run_graph(run, laps) -> dict:
+    """A run in its cell: its laps when someone pressed « lap » (or a session set them), else one plain block — the
+    kilometres a watch cuts by itself are no structure (owner, 23 Dec 2026: « pourquoi il y a un découpage par km
+    alors que je n’ai jamais appuyé sur le lap »; activity_laps.auto_laps)."""
+    pieces = len(getattr(run, "pieces", ()) or (run.id,))
+    return (None if activity_laps.auto_laps(laps, pieces) else laps_graph(laps)) or block_graph()
 
 
 def block_graph() -> dict:
@@ -544,6 +557,12 @@ class Ctx:
         self.waiting = set() if coach else {r.id for r in co.awaiting_debrief(self.live, self.today)}
 
 
+def activity_href(run, ctx: Ctx) -> str | None:
+    """The one page of a run (owner, 23 Dec 2026: « On ne peut pas tout avoir sur la même page »): its activity's,
+    which holds its session too (`activity_card`). The athlete's own; a follower opens no activity."""
+    return None if ctx.coach or run is None else f"/activity/{run.id}"
+
+
 def _run_dur(run) -> int:
     return int(round(run.minutes))
 
@@ -572,7 +591,8 @@ def _session_item(r, ctx: Ctx, *, full: bool, shown: list[date]) -> dict:
             item["ratio"] = max(5, min(100, round(100 * did / meant)))
             item["planned"] = f"prévu {short(meant)}"
         laps = ctx.laps.get(run.id) if run is not None else None
-        item["graph"] = (laps_graph(laps) if run is not None else None) or block_graph()
+        item["graph"] = run_graph(run, laps) if run is not None else block_graph()
+        item["href"] = activity_href(run, ctx)
         item["note"] = "fait"
     else:
         item["dur"] = "" if r.kind == cp.RACE else short(r.minutes)
@@ -637,7 +657,8 @@ def cell(day: date, ctx: Ctx, selected: date, *, full: bool, shown: list[date], 
     for run in ctx.extras.get(day, []):
         laps = ctx.laps.get(run.id)
         items.append({"type": "run", "id": run.id, "cls": "extra", "status": co.DONE, "word": EXTRA_WORD,
-                      "dur": short(run.minutes), "graph": laps_graph(laps) or block_graph(), "note": None,
+                      "dur": short(run.minutes), "graph": run_graph(run, laps), "note": None,
+                      "href": activity_href(run, ctx),
                       "planned": None, "race": False,
                       "drag": day.isoformat() if not ctx.coach and ctx.moving is None else None})
         said.append(f"sortie hors plan, {hm_long(run.minutes)}")
@@ -701,15 +722,12 @@ def _card_for(state: co.State, run) -> "runs_.Card | None":
 
 
 def reading(state: co.State, card: "runs_.Card") -> list[str]:
-    """What the plan did with a run that was not the session planned, in plain sentences (the notice's sentence of
-    before — « Hier, 36 min au lieu du footing de 55 min : comptée comme une sortie tranquille. », owner, 2 Dec 2026:
-    « on ne sait pas ce qu'on doit faire et à quoi ça sert » — split into what it counted it as and what it moved):
-    « Le plan l’a comptée comme une sortie tranquille. », « Ton fartlek passe à vendredi. »."""
+    """What a run that was not the session planned moved in the plan, in one plain sentence: « Ton fartlek passe à
+    vendredi. ». What it was counted as is the session's own title (« Séance intense », in place of the footing):
+    never said again (owner, 23 Dec 2026: « C’est encore brouillon tout ça »)."""
     a = card.answer or {}
     what = str(a.get("what") or runs_.EASY)
-    if (a.get("case") or card.case) == runs_.BRISK and what == runs_.EASY and not runs_.worth_saying(a):
-        return []  # its footing, run as a footing: nothing to say
-    out = [f"Le plan l’a {cv.RUN_AS[what]}."] if what in cv.RUN_AS else []
+    out: list[str] = []
     report = a.get("report") or {}
     case = a.get("case") or card.case
     planned = (a.get("was") or (runs_.snapshot(card.row) if card.row is not None else None)) \
@@ -762,7 +780,7 @@ def _done_block(run, ctx: Ctx, row=None) -> dict:
     if chart is not None:
         chart["data"] = chart["data"].replace('"rows":"#laps-rows"', '"rows":null')
     return {"id": run.id, "name": run.name or "Sortie", "facts": facts, "chart": chart,
-            "href": None if ctx.coach else f"/activity/{run.id}"}
+            "href": activity_href(run, ctx)}
 
 
 def edit_form(r, critical, bike: bool) -> dict:
@@ -789,6 +807,12 @@ def edit_form(r, critical, bike: bool) -> dict:
                        for n, word in cp.LEVELS.items()]}
 
 
+def _plain_plan(title: str, dur: str | None) -> dict:
+    """« Prévu » of a session a run took the place of: its name and its duration, no target."""
+    return {"lines": [{"what": title, "dur": dur, "targets": []}], "total": dur, "distance": None, "feel": None,
+            "fixed": True}
+
+
 def _detail_session(r, ctx: Ctx, base: str) -> dict:
     state, coach, today = ctx.state, ctx.coach, ctx.today
     run = ctx.runs.get(r.activity_id) if r.activity_id else None
@@ -800,12 +824,26 @@ def _detail_session(r, ctx: Ctx, base: str) -> dict:
     picture = coaching_picture.of(r, planned, critical=ctx.critical, reference=ctx.reference if ctx.sees else None)
     done = None
     status_line = None
+    was: dict[str, str | None] | None = None
     if r.status == co.DONE:
+        # a run that took the place of the session planned, or came on a day with none: « Prévu » is the session of
+        # before, never the run's own duration
+        meant_was = ((r.structure or {}).get("answer") or {}).get("was")
+        if isinstance(meant_was, dict) and meant_was.get("kind"):
+            if meant_was["kind"] != r.kind or cp.is_declared(r.structure):
+                name, length = cv.name_of(meant_was["kind"], meant_was.get("structure")), hm(co.planned_minutes(r))
+                was = {"title": name, "dur": length}
+                planned, picture = _plain_plan(name, length), None
+            elif co.planned_minutes(r) != r.minutes:  # the same kind, its minutes set to the run's
+                planned, picture = _plain_plan(title, hm(co.planned_minutes(r))), None
+        elif cp.is_declared(r.structure):
+            was = {"title": NOTHING_PLANNED, "dur": None}
+            planned, picture = _plain_plan(NOTHING_PLANNED, None), None
         did = run.minutes if run is not None else (r.done_minutes or r.minutes)
         verdict = co.outcome(r, did)
-        was = co.replaced_title(r) if verdict == co.REMPLACEE else None
-        if was:  # the session a run took the place of, by its name
-            status_line = f"Remplacée · {hm(did)} (prévu : {was[:1].lower()}{was[1:]})"
+        instead = co.replaced_title(r) if verdict == co.REMPLACEE else None
+        if instead:  # the session a run took the place of, by its name
+            status_line = f"Remplacée · {hm(did)} (prévu : {instead[:1].lower()}{instead[1:]})"
         elif verdict == co.RACCOURCIE:
             meant = co.planned_minutes(r)
             status_line = f"Raccourcie · {hm(did)} sur {hm(meant)} prévues ({round(100 * did / meant)}{NBSP}%)"
@@ -813,7 +851,8 @@ def _detail_session(r, ctx: Ctx, base: str) -> dict:
             status_line = f"Fait · {hm(did)}" + (f" (prévu {hm(r.minutes)})" if r.kind != cp.RACE and
                                                    abs(did - r.minutes) > max(SAME * r.minutes, 2) else "")
         done = {"run": _done_block(run, ctx, r) if run is not None else None,
-                "manual": run is None, "compare": compare(did, r.minutes) if r.kind != cp.RACE else None}
+                "manual": run is None,
+                "compare": compare(did, co.planned_minutes(r)) if r.kind != cp.RACE and was is None else None}
     elif r.status == co.MISSED:
         status_line = "Pas faite"
     elif r.day < today:
@@ -824,16 +863,15 @@ def _detail_session(r, ctx: Ctx, base: str) -> dict:
         card = _card_for(state, run)
         if card is not None:
             rc = cv.run_card(state, card)
-            said = reading(state, card) if ctx.sees else []
-            changed += said
+            if ctx.sees:
+                changed += reading(state, card)
             if rc["said"]:
                 changed.append(rc["said"])
-            if said and not coach:  # the corrections are the athlete's own
-                if rc["flip"]:
-                    fixes.append({"action": "corriger", "label": f"Corriger : {rc['flip'][:1].lower()}{rc['flip'][1:]}",
-                                  "run": run.id})
-                if rc["back"]:
-                    fixes.append({"action": "pas-chaque-semaine", "label": rc["back"], "run": run.id})
+            # the athlete's own: a weekly session the plan set by itself, taken back. Neither « Ce n’est pas cette
+            # séance » nor « Corriger : c’était une sortie tranquille » since 23 Dec 2026 (owner: « je ne comprends pas
+            # à quoi ça sert », « on met déjà le ressenti »)
+            if rc["back"] and not coach:
+                fixes.append({"action": "pas-chaque-semaine", "label": rc["back"], "run": run.id})
     if info["why"] and info["why"] not in changed:
         changed.append(info["why"])
     if info["change"] and info["change"]["text"] not in changed and not info["why"] and not info["form"]:
@@ -860,8 +898,6 @@ def _detail_session(r, ctx: Ctx, base: str) -> dict:
                                 **cp.custom_form(r.structure), "sport": co.row_sport(r, ctx.state.plan)},
                             "built": cp.is_custom(r.structure),
                             "form": edit_form(r, ctx.critical, cp.is_bike(r.structure))})
-        if info["can_unlink"]:
-            actions.append({"kind": "status", "value": "missed", "label": "Ce n’est pas cette séance", "unlink": True})
         if info["undo"]:
             actions.append({"kind": "status", "value": "reset", "label": info["undo"]})
         if coach or r.status == co.DONE:
@@ -873,7 +909,7 @@ def _detail_session(r, ctx: Ctx, base: str) -> dict:
     return {"id": r.id, "title": title, "weekly": weekly, "cls": cv.KIND_CLASS.get(r.kind, "easy"), "status": r.status,
             "hr_missing": aim.get("missing"), "hr_href": aim.get("href"),
             "kind": r.kind, "minutes": r.minutes, "planned": planned, "picture": picture,
-            "status_line": status_line, "done": done,
+            "status_line": status_line, "done": done, "was": was, "href": activity_href(run, ctx),
             "changed": changed, "fixes": fixes, "came": came, "slot": info["slot"], "can_slot": info["can_slot"],
             "suggest": info["suggest"], "form": info["form"], "race_href": info["race_href"],
             "note": r.note, "coach_comment": r.coach_comment, "comment_by": info["comment_by"],
@@ -881,6 +917,52 @@ def _detail_session(r, ctx: Ctx, base: str) -> dict:
             "done_manual": info["done_manual"], "done_min": r.done_minutes, "text": info["text"],
             "can_tick": info["can_tick"], "ai": ctx.ai and adjusted(r),
             "on_watch": r.status == co.PLANNED and r.id in ctx.on_watch}
+
+
+def activity_card(state: co.State, activity_id: int, *, critical=None, hr_reference: float | None = None,
+                  ftp: float | None = None, names: dict | None = None) -> dict | None:
+    """A run's session, on its activity's page: the one page of a session done (owner, 23 Dec 2026: « On ne peut pas
+    tout avoir sur la même page et uniformiser ? »), opened from Coaching, Activités or Santé. The athlete's own.
+    {run, day, title, cls, plan, …} of the session that holds it, or of a run outside the plan (`extra`); `pieces`:
+    the other activities of the same outing (coaching.outings). None when Coaching has nothing to say of it."""
+    run = next((x for x in (*state.runs, *getattr(state, "others", ()))
+                if activity_id in (getattr(x, "pieces", ()) or (x.id,))), None)
+    if run is None:
+        return None
+    ctx = Ctx(state, coach=False, critical=critical, reference=hr_reference, laps={}, names=names, ftp=ftp)
+    pieces = getattr(run, "pieces", ()) or ()
+    out = {"run": run.id, "day": run.day.isoformat(), "extra": False,
+           "outing": {"n": len(pieces), "dur": hm(run.minutes),
+                      "others": [i for i in pieces if i != activity_id]} if len(pieces) > 1 else None}
+    row = next((r for r in ctx.live if r.activity_id == run.id and r.status == co.DONE), None)
+    if row is not None:
+        s = _detail_session(row, ctx, "/coaching")
+        climb = cv.climb_of(row) if s["was"] is None else None
+        lines = s["planned"]["lines"]
+        one = lines[0] if len(lines) == 1 else None
+        if s["was"]:
+            plan = [f"{s['was']['title']} {s['was']['dur']}" if s["was"]["dur"] else s["was"]["title"]]
+        elif row.kind == cp.RACE:
+            plan = []
+        elif s["planned"].get("fixed"):
+            plan = [s["planned"]["total"]]
+        else:
+            plan = [x for x in (s["planned"]["total"], s["planned"]["distance"],
+                                *(one["targets"] if one else [])) if x]
+        if climb:
+            plan.append(f"{viz.dplus(climb)} visés")
+        return {**out, "session": s, "title": s["title"], "cls": s["cls"], "plan": plan,
+                "lines": lines if one is None else [], "compare": (s["done"] or {}).get("compare"),
+                "changed": s["changed"], "attach": None}
+    if run not in ctx.extras.get(run.day, []) or not ctx.plan_from <= run.day:
+        return None
+    card = _card_for(state, run)
+    said = []
+    if card is not None:
+        rc = cv.run_card(state, card)
+        said = reading(state, card) + ([rc["said"]] if rc["said"] else [])
+    return {**out, "extra": True, "session": None, "title": EXTRA_TITLE, "cls": "extra", "plan": [], "lines": [],
+            "compare": None, "changed": said, "attach": cv._attach(run, ctx.live, ctx.today)}
 
 
 def detail(day: date, ctx: Ctx, base: str) -> dict:
@@ -893,16 +975,12 @@ def detail(day: date, ctx: Ctx, base: str) -> dict:
     for run in ctx.extras.get(day, []):
         block = _done_block(run, ctx)
         attach = None if ctx.coach else cv._attach(run, ctx.live, today)
-        fixes = []
         card = _card_for(state, run)
         said = []
         if card is not None and ctx.sees:
             rc = cv.run_card(state, card)
             said = reading(state, card) + ([rc["said"]] if rc["said"] else [])
-            if rc["flip"] and not ctx.coach:
-                fixes.append({"action": "corriger", "label": f"Corriger : {rc['flip'][:1].lower()}{rc['flip'][1:]}",
-                              "run": run.id})
-        extras.append({**block, "attach": attach, "fixes": fixes, "changed": said})
+        extras.append({**block, "attach": attach, "changed": said})
     went = [{"title": cp.title(r.kind, r.structure), "to": day_long(r.day), "iso": r.day.isoformat(),
              "dur": hm(r.minutes)} for r in ctx.away.get(day, [])]
     off = not ctx.coach and day in ctx.off

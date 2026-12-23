@@ -22,6 +22,8 @@
         {% import "partials/data_source.html" as data_src %}{{ data_src.line(garmin_source, "mt-1") }}
     </div>
 
+    {% if seance %}{% include "partials/activity_session.html" %}{% endif %}
+
     <!-- Metrics Grid (pf-activity-metrics: one column when a tile would be too narrow for its value, 200 % text) -->
     <div class="pf-activity-metrics grid grid-cols-2 md:grid-cols-4 gap-3">
         {#- a session without a distance (renforcement, mobilité) shows no « 0,0 km » -#}

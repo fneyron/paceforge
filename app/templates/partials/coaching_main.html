@@ -38,7 +38,7 @@
 {%- endmacro %}
 {#- one session (or a run outside the plan) inside a day: its word, its duration, its graph, its state in words -#}
 {% macro item(it, full=false) -%}
-<span class="pf-cal-item is-{{ it.cls }} is-{{ it.status }}{{ ' is-' ~ it.outcome if it.outcome }}{{ ' is-run' if it.type == 'run' }}"{% if it.ratio %} style="--r: {{ it.ratio }}"{% endif %} data-open="{{ 'x' if it.type == 'run' else 's' }}{{ it.id }}"{% if it.hand %} data-move="{{ base }}/sessions/{{ it.id }}/move" data-to="{{ it.hand.to }}" data-warn="{{ it.hand.warn }}" data-what="{{ it.hand.what }}"{% elif it.drag %} data-run="{{ it.drag }}"{% endif %}>
+<span class="pf-cal-item is-{{ it.cls }} is-{{ it.status }}{{ ' is-' ~ it.outcome if it.outcome }}{{ ' is-run' if it.type == 'run' }}"{% if it.ratio %} style="--r: {{ it.ratio }}"{% endif %} data-open="{{ 'x' if it.type == 'run' else 's' }}{{ it.id }}"{% if it.href %} data-href="{{ it.href }}"{% endif %}{% if it.hand %} data-move="{{ base }}/sessions/{{ it.id }}/move" data-to="{{ it.hand.to }}" data-warn="{{ it.hand.warn }}" data-what="{{ it.hand.what }}"{% elif it.drag %} data-run="{{ it.drag }}"{% endif %}>
     <span class="pf-cal-line"><b class="pf-cal-word">{% if it.race %}{{ icon("flag", "w-3.5 h-3.5", "2.2") }}{% elif it.outcome == "remplacee" %}{{ icon("repeat", "w-3.5 h-3.5", "2.2") }}{% endif %}{{ (it.name or it.word) if full else it.word }}</b>{% if it.dur %}<span class="pf-cal-dur">{{ it.dur }}</span>{% endif %}</span>
     {{ graph(it.graph, it.status == "done") }}
     {% if it.ratio %}<span class="pf-cal-ratio" aria-hidden="true"><i></i></span>{% endif %}
@@ -73,7 +73,6 @@
 </form>
 {% endmacro %}
 {% macro durations(first, chosen) %}{% for m in range(first, 365, 5) %}<option value="{{ m }}"{% if m == chosen %} selected{% endif %}>{% if m >= 60 %}{{ "%dh%02d"|format(m // 60, m % 60) }}{% else %}{{ m }} min{% endif %}</option>{% endfor %}{% endmacro %}
-{#- « Fait »: the run's figures, its laps drawn, the link to the activity -#}
 {#- « Construire la séance »: a warm-up, up to four blocks (repetitions, effort, recovery, intensity), the pause between
     blocks, a cool-down. Blocks 2 to 4 fold away until opened; a block left at « — » is not part of the session.
     Owner, 21 Dec 2026 (« l'expérience est pas terrible »): each label over its field, the short fields side by side
@@ -152,7 +151,7 @@
 <dl class="pf-cal-facts">{% for f in r.facts %}<div><dt>{{ f.label }}</dt><dd>{{ f.value }}</dd></div>{% endfor %}</dl>
 {% if r.chart %}<div class="pf-cal-laps">{{ vz.viz_laps(r.chart) }}</div>{% endif %}
 {% if coros and r.id in coros.runs and "coros" not in day_said.lines %}{% set day_said.lines = day_said.lines + ["coros"] %}{{ coros_src.line() }}{% endif %}
-{% if r.href %}<a class="pf-cal-link" href="{{ r.href }}">Voir l’activité « {{ r.name }} »{{ icon("chev-r", "pf-chev") }}</a>{% else %}<p class="pf-cal-runname">{{ r.name }}</p>{% endif %}
+<p class="pf-cal-runname">{{ r.name }}</p>
 {% endmacro %}
 {#- a session on a phone (owner, 21 Dec 2026: « il ne vaut pas mieux cliquer sur la séance ? », then « Carte courte,
     détail au toucher »): the day lists each session as a short card (its name, what became of it, three figures),
@@ -165,6 +164,19 @@
     {% if ask %}<span class="pf-cal-sopen-ask">Dis ton ressenti</span>{% endif %}
     {{ icon("chev-r", "pf-chev") }}
 </button>
+{%- endmacro %}
+{#- a session done with a run, or a run outside the plan (the athlete's own page): one card, on every screen, that
+    opens the run's page, where everything is (partials/activity_session.html). Owner, 23 Dec 2026: « Voir l’activité
+    sert à quoi je suis déjà sur l’activité non ? On ne peut pas tout avoir sur la même page et uniformiser ? » -#}
+{% macro runcard(id, href, title, status, r, ask=false, rated=false) -%}
+<a class="pf-cal-sopen is-link" id="{{ 'ressenti' if rated else 'coach-open-' ~ id }}" href="{{ href }}{{ '#ressenti' if ask }}">
+    <span class="pf-cal-sopen-t" id="coach-{{ id }}">{{ title }}{% if status %} <span class="pf-cal-status">{{ status }}</span>{% endif %}</span>
+    <span class="pf-cal-sopen-l">{{ r.facts[:3]|map(attribute="value")|join(" · ") }}</span>
+    {% if ask %}<span class="pf-cal-sopen-ask">Dis ton ressenti</span>{% endif %}
+    {{ icon("chev-r", "pf-chev") }}
+</a>
+{% if gar.runs and r.id in gar.runs and gar.runs[r.id].line not in day_said.lines %}{% set day_said.lines = day_said.lines + [gar.runs[r.id].line] %}{{ data_src.line(gar.runs[r.id], "pf-cal-source") }}{% endif %}
+{% if coros and r.id in coros.runs and "coros" not in day_said.lines %}{% set day_said.lines = day_said.lines + ["coros"] %}{{ coros_src.line() }}{% endif %}
 {%- endmacro %}
 {% macro back() -%}
 <a class="pf-back pf-cal-sclose" href="#jour" data-sclose>{{ icon("chev-l", "w-4 h-4") }}Retour</a>
@@ -278,6 +290,11 @@
         {% else %}<a class="pf-cal-evline is-{{ e.kind }}" id="coach-event-{{ e.id }}" href="/coaching/evenements/{{ e.id }}"><b>{{ e.kind_label }}</b> · {{ e.title }}{% if e.time %} · {{ e.time }}{% endif %}{% if e.place %} · {{ e.place }}{% endif %}{% if e.maybe %} · peut-être{% endif %}{{ icon("chev-r", "pf-chev") }}</a>{% endif %}
         {% endfor %}
         {% for s in dt.sessions %}
+        {% if s.href %}
+        <article class="pf-cal-session is-{{ s.cls }} is-{{ s.status }} is-page" aria-labelledby="coach-s-{{ s.id }}" data-sid="s{{ s.id }}">
+            {{ runcard("s-" ~ s.id, s.href, s.title, s.status_line, s.done.run, s.ressenti is none, dt.rate_id == s.id) }}
+        </article>
+        {% else %}
         {% set own_text = s.coach_comment if scope.coach else s.note %}
         {% if s.done and s.done.run and s.done.run.facts %}{% set line = s.done.run.facts[:3]|map(attribute="value")|list %}
         {% else %}{% set line = [s.planned.total, s.planned.distance]|select|list %}{% endif %}
@@ -376,11 +393,11 @@
             {% if s.coach_comment %}<p class="pf-coach-said"><b>{{ "Ton commentaire" if scope.coach else s.comment_by }}</b> {{ s.coach_comment }}</p>{% endif %}
 
             {#- the actions that apply, as words: the main one first -#}
-            {% if s.actions or s.fixes %}
+            {% if s.actions %}
             <div class="pf-cal-actions">
                 {% for a in s.actions %}
                 {% if a.kind == "status" %}
-                <form method="post" action="{{ base }}/sessions/{{ s.id }}/status" hx-post="{{ base }}/sessions/{{ s.id }}/status" {{ swap|safe }}>{{ keep() }}<button type="submit" name="value" value="{{ a.value }}" id="coach-{{ 'unlink' if a.unlink else a.value }}-{{ s.id }}" class="pf-btn {{ 'pf-btn-primary' if a.main else 'pf-btn-secondary' }} pf-btn-sm">{{ a.label }}</button></form>
+                <form method="post" action="{{ base }}/sessions/{{ s.id }}/status" hx-post="{{ base }}/sessions/{{ s.id }}/status" {{ swap|safe }}>{{ keep() }}<button type="submit" name="value" value="{{ a.value }}" id="coach-{{ a.value }}-{{ s.id }}" class="pf-btn {{ 'pf-btn-primary' if a.main else 'pf-btn-secondary' }} pf-btn-sm">{{ a.label }}</button></form>
                 {% elif a.kind == "move" %}
                 <a id="coach-move-{{ s.id }}" class="pf-btn pf-btn-secondary pf-btn-sm" href="{{ base }}?jour={{ p.selected }}{{ wq }}{{ mq }}{{ vq }}&move={{ s.id }}#jour" hx-get="{{ base }}/calendar?jour={{ p.selected }}{{ wq }}{{ mq }}{{ vq }}&move={{ s.id }}" {{ swap|safe }}>{{ a.label }}</a>
                 {% elif a.kind == "link" %}
@@ -452,17 +469,20 @@
                 </details>
                 {% endif %}
                 {% endfor %}
-                {% for f in s.fixes %}
-                <form method="post" action="{{ base }}/runs/{{ f.run }}/{{ f.action }}" hx-post="{{ base }}/runs/{{ f.run }}/{{ f.action }}" {{ swap|safe }}>{{ keep() }}<button type="submit" id="coach-run-{{ f.action }}-{{ f.run }}" class="pf-btn pf-btn-secondary pf-btn-sm">{{ f.label }}</button></form>
-                {% endfor %}
             </div>
             {% endif %}
             </div>
         </article>
+        {% endif %}
         {% endfor %}
 
         {#- the runs no session took: « Fait », and the week's session they may have been -#}
         {% for r in dt.extras %}
+        {% if r.href %}
+        <article class="pf-cal-session is-extra is-done is-page" aria-labelledby="coach-x-{{ r.id }}" data-sid="x{{ r.id }}">
+            {{ runcard("x-" ~ r.id, r.href, "Sortie hors plan", none, r) }}
+        </article>
+        {% else %}
         <article class="pf-cal-session is-extra is-done" aria-labelledby="coach-x-{{ r.id }}" data-sid="x{{ r.id }}">
             {{ opener("x" ~ r.id, "Sortie hors plan", none, r.facts[:3]|map(attribute="value")|list if r.facts else []) }}
             <div class="pf-cal-sbody" id="coach-sbody-x{{ r.id }}">
@@ -473,21 +493,9 @@
                 {{ done_run(r) }}
             </div>
             {% for c in r.changed %}<p class="pf-cal-change">{{ c }}</p>{% endfor %}
-            {% if (r.attach or r.fixes) and not p.moving %}
-            <div class="pf-cal-actions">
-                {% if r.attach %}
-                <form method="post" action="{{ base }}/sessions/{{ r.attach.id }}/move" hx-post="{{ base }}/sessions/{{ r.attach.id }}/move" {{ swap|safe }}>
-                    {{ keep() }}<input type="hidden" name="to" value="{{ r.attach.day }}">
-                    <button type="submit" id="coach-attach-{{ r.attach.id }}" class="pf-btn pf-btn-secondary pf-btn-sm">{{ r.attach.label }} · {{ r.attach.what }}</button>
-                </form>
-                {% endif %}
-                {% for f in r.fixes %}
-                <form method="post" action="{{ base }}/runs/{{ f.run }}/{{ f.action }}" hx-post="{{ base }}/runs/{{ f.run }}/{{ f.action }}" {{ swap|safe }}>{{ keep() }}<button type="submit" id="coach-run-{{ f.action }}-{{ f.run }}" class="pf-btn pf-btn-secondary pf-btn-sm">{{ f.label }}</button></form>
-                {% endfor %}
-            </div>
-            {% endif %}
             </div>
         </article>
+        {% endif %}
         {% endfor %}
 
         {% if dt.rest and not (p.events or {}).get(p.selected) %}

@@ -375,26 +375,20 @@ async function sheet(page) {
       const noBar = () => page.addStyleTag({ content: '.pf-tabbar, .pf-top { visibility: hidden !important; }' });
       await noBar();
       await page.locator('#jour').screenshot({ path: `${out}/detail-planned-393.png` });
-      // the address a notification opens: the day, its rating in view
+      // an old notification's address, the day and its rating: the run's page, its rating in view
       await page.goto(`${athlete}/coaching?jour=${monday}#ressenti`, { waitUntil: 'networkidle' });
+      await page.waitForURL(/\/activity\/\d+/);
       const rate = page.locator('#ressenti');
       assert.equal(await rate.isVisible(), true);
-      const r = await rate.boundingBox();
-      assert.ok(r.y >= 0 && r.y < 852, 'scrolled to the rating ' + r.y);
       assert.deepEqual(await page.locator('#ressenti [data-feel] span').allInnerTexts(), ['Très facile', 'Facile', 'Bien', 'Dur', 'Très dur']);
-      assert.doesNotMatch(await rate.innerText(), /Ton ressenti ajuste/);
-      assert.equal(await page.locator('#jour figure[data-viz-key="intervalles"]').count(), 1, 'the laps drawn');
-      assert.match(await page.locator('#jour .pf-viz-laps .pf-viz-read-txt').innerText(), /^6 tours/, 'kilometre laps are « tours »');
-      const refs = await page.locator('#jour .pf-viz-laps svg text').evaluateAll(all => all.map(t => t.getBoundingClientRect().left));
-      const bars = await page.locator('#jour .pf-viz-laps rect.pf-lap').evaluateAll(all => Math.max(...all.map(r => r.getBoundingClientRect().right)));
-      assert.ok(refs.every(x => x >= bars - 1), 'the reference labels beside the bars, never under them');
-      const words = (await page.locator('#jour').innerText()).replace(/\s+/g, ' ');
-      assert.match(words, /PRÉVU .*FAIT .*Distance .*Allure moyenne .*RESSENTI/i);
-      assert.doesNotMatch(words, /Fait autrement|⋯/);
+      const words = (await page.locator('#seance').innerText()).replace(/\s+/g, ' ');
+      assert.match(words, /Prévu .*TON RESSENTI/i);
+      assert.doesNotMatch(words, /Voir l’activité|Ce n’est pas cette séance|Corriger/);
       await noBar();
-      await page.locator('#jour').screenshot({ path: `${out}/detail-done-393.png` });
+      await page.locator('#seance').screenshot({ path: `${out}/detail-done-393.png` });
       // the rating, by touch: saved, shown chosen
-      await swap(page, () => page.locator('#ressenti [data-feel]').nth(2).click());
+      await Promise.all([page.waitForResponse(r => /\/ressenti$/.test(r.url())), page.locator('#ressenti [data-feel]').nth(2).click()]);
+      await page.waitForLoadState('networkidle');
       assert.equal(await page.locator('#ressenti [data-feel][aria-pressed="true"] span').innerText(), 'Bien');
       assert.deepEqual(page.errors, [], 'detail: browser errors');
       await page.close();
