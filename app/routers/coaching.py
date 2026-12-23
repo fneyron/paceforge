@@ -261,8 +261,8 @@ async def _view(db: AsyncSession, scope: Scope, state: co.State, *, d: date | No
     adjustments = await plan_ai.adjustments(db, scope.athlete, day=day, coach=scope.coach,
                                             shared=scope.health) if ai else []
     ids = cs_.run_ids(state, d, w, m)
-    # what each coming session says of the athlete's COROS watch: their own page only
-    watch = None if scope.coach else await coros_watch.shown(db, scope.athlete, state.rows, state.clock)
+    # today's session proposes to be sent to the athlete's watch, the switch off: their own page only
+    watch = None if scope.coach else await coros_watch.offered(db, scope.athlete, state.rows, state.clock.today)
     page = cs_.page(state, d=d, w=w, m=m, vue=vue, move=move, coach=scope.coach, health=scope.health,
                     **await _targets(db, scope, state),
                     names=await _names(db, scope), laps=await _outing_laps(db, state, ids),
@@ -1408,13 +1408,16 @@ def _session_routes(prefix: str, scope_of) -> APIRouter:
     @r.post(prefix + "/sessions/{session_id}/ressenti", response_class=HTMLResponse)
     async def session_ressenti(session_id: int, request: Request, value: str = Form(...), v: str = Form(default=""),
                                scope: Scope = Depends(scope_of), db: AsyncSession = Depends(get_db)):
-        """« C'était comment ? »: saved on the tap, changeable; the adaptation is read again."""
+        """« C'était comment ? »: saved on the tap, changeable; the adaptation is read again, and a run read as a
+        hard session but felt easy counts as an easy outing (coaching_runs.felt)."""
         if scope.coach:
             raise HTTPException(status_code=404)
         _plan, row = await _row(db, scope, session_id)
         error = None
         try:
             co.set_ressenti(row, value)
+            if cr.answer_of(row) is not None:
+                await cr.felt(db, await _state(db, scope), scope.athlete, session_id)
         except co.Invalid as e:
             error = str(e)
         return await _after(request, db, scope, d=row.day, v=v, error=error)

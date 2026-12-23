@@ -166,7 +166,8 @@ async def connections(db: AsyncSession, user: User) -> dict[str, Any]:
                    "application": ("la tienne" if user.has_own_strava_app else
                                    "celle de PaceForge" if user.strava_client_id else None),
                    "derniere_synchro": _plain(user.last_activity_poll_at)},
-        "coros": {field: _plain(getattr(coros, field)) for field in LINK_FIELDS} if coros else None,
+        "coros": ({field: _plain(getattr(coros, field)) for field in LINK_FIELDS + ("fitness_json",)}
+                  if coros else None),
         "garmin": ({field: _plain(getattr(garmin, field)) for field in LINK_FIELDS + ("display_name",)}
                    if garmin else None),
         # the links through the providers' official programs (COROS Partner API, Garmin Connect Developer Program),

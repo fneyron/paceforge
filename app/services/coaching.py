@@ -1647,9 +1647,9 @@ def edit(row: CoachingSession, now: datetime, *, kind: str, minutes, origin: str
             aims["pace"] = clean_pace(pace)
         structure = {k: v for k, v in structure.items() if k != "cible"} | ({"cible": aims} if aims else {})
     if (kind, minutes, structure) != (row.kind, row.minutes, before):
-        row.kind, row.minutes, row.structure = kind, minutes, structure
+        row.kind, row.minutes, row.structure, row.origin = kind, minutes, structure, origin
         touch(row, now)
-    row.pinned, row.origin = True, origin
+    row.pinned = True  # saved without a change: kept as it is, and nobody changed it
 
 
 BUILT_KINDS = (cp.QUALITY, cp.HILLS, cp.LONG, cp.FOOTING)  # what a built session may be (a « Récup » has no block)
@@ -1704,9 +1704,9 @@ def edit_built(row: CoachingSession, now: datetime, built: tuple[str, int, dict]
     if "sport" not in structure:  # a builder opened before the sport was asked: the session keeps its own
         structure = cp.keep_sport(row.structure, structure)
     if (kind, minutes, structure) != (row.kind, row.minutes, row.structure):
-        row.kind, row.minutes, row.structure = kind, minutes, structure
+        row.kind, row.minutes, row.structure, row.origin = kind, minutes, structure, origin
         touch(row, now)
-    row.pinned, row.origin = True, origin
+    row.pinned = True  # saved without a change: kept as it is, and nobody changed it
 
 
 def movable(row: CoachingSession, today: date) -> bool:

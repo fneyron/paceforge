@@ -3,16 +3,16 @@
 Adds coaching_plans.weekday_minutes (minutes, NULL: no limit). Owner, 2026-12-23: « J’ai pas autant de dispo en
 semaine il faut pouvoir ajuster ».
 
-Revision ID: a3b4c5d6e7f8
-Revises: f2a3b4c5d6e7
+Revision ID: c5e7a9b1d3f4
+Revises: a3b4c5d6e7f8
 """
 from typing import Union
 
 import sqlalchemy as sa
 from alembic import op
 
-revision: str = 'a3b4c5d6e7f8'
-down_revision: Union[str, None] = 'f2a3b4c5d6e7'
+revision: str = 'c5e7a9b1d3f4'
+down_revision: Union[str, None] = 'a3b4c5d6e7f8'
 branch_labels = None
 depends_on = None
 

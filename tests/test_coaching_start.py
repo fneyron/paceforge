@@ -435,7 +435,7 @@ async def test_the_pages_never_say_coach(client, people, db_session, clock):
     assert '<h1 class="pf-h1 pf-h1-sub">Suivre un plan</h1>' in listing and "Plans suivis" not in listing
     r = await client.post(f"/coaching/athletes/{athlete.id}/sessions/{today.id}/edit",
                           data={"kind": "footing", "minutes": "40"}, headers=HTMX)
-    assert r.status_code == 200 and "Modifiée par toi" in r.text
+    assert r.status_code == 200 and "Modifiée par" not in r.text, "one's own change is known"
     await _as(client, athlete).post(f"/coaching/sessions/{today.id}/edit", data={"kind": "footing", "minutes": "45"},
                                     headers=HTMX)
     theirs = (await _as(client, follower).get(f"/coaching/athletes/{athlete.id}")).text

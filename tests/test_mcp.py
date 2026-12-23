@@ -14,6 +14,7 @@ from app.config import settings
 from app.connectors import base as connectors_base
 from app.models.activity import Activity
 from app.models.coaching import CoachingSession
+from app.models.coros import CorosConnection
 from app.models.health import HealthMetric
 from app.models.mcp import McpGrant
 from app.models.route import Route
@@ -606,6 +607,20 @@ async def test_the_context_says_what_a_session_needs(client, athlete, db_session
     assert "did not share" in got["recovery"]["missing"]
     told = json.dumps(got)
     assert "Nom Strava" not in told and "9999" not in told and "222" not in told and '"time_s": 77' not in told
+    # COROS's own estimate, read with its sync: the paces and the heart rate at the threshold are deduced from it
+    link = CorosConnection(user_id=athlete.id, issuer="i", client_id="c", access_token_encrypted=b"x",
+                           resource_url="https://x", token_endpoint="https://x",
+                           fitness_json={"threshold_pace": 200, "threshold_hr": 160, "races": {"5km": 954},
+                                         "read_on": same_today.isoformat()})
+    db_session.add(link)
+    await db_session.commit()
+    refs = (await _tool(client, token, "get_training_context"))[0]["references"]
+    assert refs["paces"]["s_per_km"] == {"easy_not_faster_than": 231, "threshold": [196, 204],
+                                         "predicted_5km_race": 191}
+    assert "COROS estimates" in refs["paces"]["from"] and refs["heart_rate"]["threshold_bpm_estimated_by_coros"] == 160
+    link.fitness_json = {**link.fitness_json, "read_on": (same_today - timedelta(days=40)).isoformat()}
+    await db_session.commit()
+    assert "missing" in (await _tool(client, token, "get_training_context"))[0]["references"]["paces"]
     # an outing only Strava has: said to be missing, never shown; the athlete's typed maximum goes first
     db_session.add(Activity(user_id=athlete.id, strava_activity_id=70, sport_type="Run", name="Nom Strava",
                             start_date=noon - timedelta(days=4), distance=12345, moving_time=4000, elapsed_time=4000,

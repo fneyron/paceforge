@@ -26,6 +26,8 @@ round) reads such a run by itself and updates the plan, then the athlete's page 
 - the reading is kept on the session that holds the run (`structure["answer"]`, with the state of every session it
   changed before the change): a later reading never applies it again; the one correction link (« C’était une sortie
   tranquille » / « C’était une séance intense ») puts everything back, then applies the other reading.
+The ressenti is the one thing the athlete says, and it corrects a hard reading (`felt`): « Très facile » or « Facile »,
+the run counts as an easy outing (owner, 23 Dec 2026: « je veux limiter les saisies utilisateur »).
 The card is the athlete's: the person who follows the plan sees only the sessions and their lines. No AI.
 """
 import statistics
@@ -656,6 +658,62 @@ async def correct(db: AsyncSession, state: co.State, user: User, run_id: int) ->
     now_holder = holder_of(state, run_id)
     if feel is not None and now_holder is not None and now_holder.status == co.DONE:
         now_holder.ressenti = feel
+    await db.flush()
+
+
+# (H) « Très facile » and « Facile » are 1 and 2 on the 0–10 scale of a session's effort (Foster 2001: 2 « easy », 3
+# « moderate »), well under the 4 below which a session is at low intensity (Seiler & Kjerland 2006: under the first
+# ventilatory threshold). « Bien » (about 3) stays out: it says a session went well as much as it says it was light.
+FELT_EASY = 2
+
+
+async def felt(db: AsyncSession, state: co.State, user: User, session_id: int) -> None:
+    """The ressenti just said, against the reading: a run read as a hard session and felt easy counts as an easy
+    outing — what the reading changed is put back, a quality session it had taken the place of is postponed; felt
+    harder after all, the reading as it was. Nothing for a session the plan itself had as hard (no reading), for an
+    easy reading (« Dur » there is a sign of tiredness: coaching_plan.lighter_reason), nor for a run older than
+    DEBRIEF_DAYS (its week is behind)."""
+    row = next((r for r in state.rows if r.id == session_id), None)
+    a = answer_of(row) if row is not None else None
+    if row is None or a is None or row.status != co.DONE or row.ressenti is None:
+        return
+    run = next((s for s in state.runs if s.id == a.get("run")), None)
+    if run is None or run.day < state.clock.today - timedelta(days=co.DEBRIEF_DAYS):
+        return
+    light = row.ressenti <= FELT_EASY
+    if a.get("what") == HARD and light:
+        await _felt_easy(db, state, user, run, row, a)
+    elif a.get("felt") and not light:
+        await correct(db, state, user, run.id)
+        holder = holder_of(state, run.id)
+        if holder is not None:
+            _set_answer(holder, {**(answer_of(holder) or {}), "corrected": False})
+        await db.flush()
+
+
+async def _felt_easy(db: AsyncSession, state: co.State, user: User, run, row: CoachingSession, a: dict) -> None:
+    """The run stays held by a session done, whatever the case: its ressenti lives there, and can be changed."""
+    level, case = row.ressenti, a.get("case") or FREE
+    if case == FREE:  # no session was planned that day: the one the run made becomes an easy one
+        await _revert(db, state, [r for r in a.get("changes") or [] if "id" in r])
+        _unset(state.plan, a)
+        row.kind, row.structure = cp.FOOTING, cp.keep_sport(row.structure, cp.steady(row.minutes, 2))
+        co.touch(row, state.clock.now)
+        _set_answer(row, {"run": run.id, "what": EASY, "case": FREE, "row": None, "open": True, "corrected": True,
+                          "was": None, "created": True, "changes": [], "report": None})
+    elif case == MISSED:  # ticked « Pas faite », then this run: the day's easy run, in place of the session
+        await _undo(db, state, row, a)
+        was = snapshot(row)
+        row.status, row.manual, row.activity_id, row.done_minutes = co.DONE, False, run.id, int(round(run.minutes))
+        await _easy(db, state, Card(run, MISSED, row), True)
+        _set_answer(row, {**(answer_of(row) or {}), "was": was})
+    else:
+        await correct(db, state, user, run.id)
+    holder = holder_of(state, run.id)
+    if holder is not None:
+        pieces = {"pieces": _pieces(run)} if len(_pieces(run)) > 1 else {}  # for `_rejoin`
+        _set_answer(holder, {**(answer_of(holder) or {}), **pieces, "felt": True})
+        holder.ressenti = level
     await db.flush()
 
 

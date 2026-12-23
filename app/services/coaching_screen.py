@@ -523,8 +523,8 @@ class Ctx:
 
     def __init__(self, state: co.State, *, coach: bool, critical, reference, laps: dict, moving=None,
                  names: dict | None = None, ai: bool = False, health: bool = False, readonly: bool = False,
-                 ftp: float | None = None, watch: dict[int, str] | None = None):
-        self.watch = watch or {}  # {session id: what it says of the COROS watch} (services/coros_watch.shown)
+                 ftp: float | None = None, watch: set[int] | None = None):
+        self.watch = watch or set()  # the sessions that propose to be sent to the watch (services/coros_watch.offered)
         self.state, self.coach, self.critical, self.reference, self.laps = state, coach, critical, reference, laps
         self.ftp = ftp  # the athlete's FTP: a ride's watts (docs/coaching.md › « Le vélo »)
         # a person the athlete showed the plan to in read-only (« Voir seulement », owner, 20 Dec 2026): every
@@ -843,7 +843,7 @@ def _detail_session(r, ctx: Ctx, base: str) -> dict:
                 planned, picture = _plain_plan(name, length), None
             elif co.planned_minutes(r) != r.minutes:  # the same kind, its minutes set to the run's
                 planned, picture = _plain_plan(title, hm(co.planned_minutes(r))), None
-        elif cp.is_declared(r.structure):
+        elif cp.is_declared(r.structure) or ((r.structure or {}).get("answer") or {}).get("created"):
             was = {"title": NOTHING_PLANNED, "dur": None}
             planned, picture = _plain_plan(NOTHING_PLANNED, None), None
         did = run.minutes if run is not None else (r.done_minutes or r.minutes)
@@ -923,7 +923,7 @@ def _detail_session(r, ctx: Ctx, base: str) -> dict:
             "ressenti": r.ressenti, "rate": not coach and r.status == co.DONE, "actions": actions,
             "done_manual": info["done_manual"], "done_min": r.done_minutes, "text": info["text"],
             "can_tick": info["can_tick"], "ai": ctx.ai and adjusted(r),
-            "watch": ctx.watch.get(r.id)}
+            "watch": r.id in ctx.watch}
 
 
 def activity_card(state: co.State, activity_id: int, *, critical=None, hr_reference: float | None = None,
@@ -1051,7 +1051,7 @@ def page(state: co.State, *, d: date | None = None, w: date | None = None, m: da
          hr_reference: float | None = None,
          critical=None, names: dict | None = None, laps: dict | None = None, base: str = "/coaching",
          ai: bool = False, adjustments: list | None = None, readonly: bool = False, ftp: float | None = None,
-         watch: dict[int, str] | None = None) -> dict:
+         watch: set[int] | None = None) -> dict:
     """Everything the swapped part draws (see the module's docstring). `laps`: {activity id: laps} of the runs of
     the days shown (one query, coaching_screen.run_ids: no stream is read). `health`: a follower the athlete shows
     their heart rate and recovery to (routers/coaching.Scope.health). `readonly`: a follower who may only look

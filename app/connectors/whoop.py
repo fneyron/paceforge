@@ -124,7 +124,8 @@ async def identify(client: httpx.AsyncClient, tokens: dict,
     e-mail are not kept."""
     r = await client.get(urls()["profile"], headers=_bearer(str(tokens["access_token"])))
     if r.status_code != 200:
-        return None, None
+        logger.error("WHOOP profile answered %s: %r", r.status_code, r.text[:200])
+        raise base.ConnectorError(f"WHOOP ne donne pas le profil (erreur {r.status_code}).")
     try:
         uid = r.json().get("user_id")
     except (ValueError, AttributeError):

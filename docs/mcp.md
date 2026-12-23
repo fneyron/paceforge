@@ -45,8 +45,13 @@ pouvoir générer des séances efficacement ». `app/services/mcp_context.py` :
 - **Ce qui manque est dit**, jamais remplacé par une estimation : `complete: false` quand une sortie n’est pas partagée, et un
   `missing` par référence absente. La FC maximale prédite par l’âge ne part pas (elle dirait l’âge).
 - **Les allures** (vitesse critique) ne partent que si toutes les courses de leur fenêtre sont ouvertes : calculées sans les
-  autres, elles seraient fausses. Sinon Claude choisit une intensité, et PaceForge applique lui-même les cibles de
-  l’athlète, dans l’app et sur la montre.
+  autres, elles seraient fausses. Sinon elles sont déduites de ce que COROS estime lui-même (propriétaire, 23 déc. 2026 :
+  « Tu peux déduire tout ça non ? ») : allure et FC au seuil, temps prévus du 5 km au marathon, lus une fois par jour par
+  `queryEvoLab` (`coros_connections.fitness_json`, avec le consentement santé, effacé avec lui). Le seuil de COROS est placé
+  au milieu du nôtre (93 à 97 % de la vitesse critique), l’allure facile sous 82,3 % de celle-ci
+  (`mcp_context._from_threshold`). Sans COROS, Claude choisit une intensité. Dans tous les cas PaceForge applique lui-même ses
+  cibles, dans l’app et sur la montre.
+- **La FC maximale** : celle saisie, sinon celle vue sur les sorties dures que COROS a enregistrées (tours).
 - **La copie COROS d’une sortie que Strava a aussi** porte aussi ses tours, son D+ et sa FC maximale
   (`coros_sessions.apply_details`, 90 jours, 10 séances par synchronisation). La clé d’historique `v2` (`coros._history_key`)
   fait relire une fois les 180 jours de chaque lien : les copies n’étaient écrites que pour les sorties récentes.
