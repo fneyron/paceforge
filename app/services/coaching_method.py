@@ -10,7 +10,7 @@ from app.services import coaching_screen as cs
 from app.services import coaching_view as cv
 from app.services import plan_ai
 from app.services import race_prep as rp
-from app.services.viz import JOURS, JOURS_L, d_long
+from app.services.viz import JOURS, JOURS_L, d_long, hm
 
 INTENT_LINES = {
     cp.HOLD: "Garder la forme : le même volume chaque semaine, 75 minutes au moins, sans semaine allégée.",
@@ -74,7 +74,9 @@ def summary(state: co.State) -> dict:
     else:
         word, when = next((w for key, w, _ in cv.INTENT_CARDS if key == plan.intent), "Progresser"), None
     return {"goal": word, "when": when, "days": ", ".join(JOURS[d].rstrip(".") for d in plan.weekdays),
-            "long": JOURS_L[plan.long_day], "volume": cs.volume_line(state)}
+            "long": JOURS_L[plan.long_day],
+            "weekday": hm(plan.weekday_minutes) if plan.weekday_minutes and cp.within_days(state.inputs) else None,
+            "volume": cs.volume_line(state)}
 
 
 def method(state: co.State, *, ai: bool, shared: bool) -> dict:

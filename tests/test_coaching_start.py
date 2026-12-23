@@ -543,6 +543,8 @@ async def test_the_weekday_limit_is_kept_with_the_plan(client, people, db_sessio
     assert plan.weekday_minutes == 60 and co.inputs(plan, cp.Goal()).weekday == 60
     page = (await client.get("/coaching?refaire=1")).text
     assert re.search(r'<option value="60" selected>1h00 au plus', page)
+    settings = (await client.get("/settings")).text  # « Mon plan » says it
+    assert "<span>En semaine, par jour</span><b>1h00 au plus</b>" in settings
     await client.post("/coaching/plan", data=data)  # a screen opened before it: left as it was
     await db_session.refresh(plan)
     assert plan.weekday_minutes == 60

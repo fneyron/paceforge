@@ -21,6 +21,7 @@
             <div class="pf-srow-body">
                 <p class="pf-srow-kv"><span>Objectif</span><b>{{ mine.goal }}{% if mine.when %}<small>{{ mine.when }}</small>{% endif %}</b></p>
                 <p class="pf-srow-kv"><span>Je cours le</span><b>{{ mine.days }}<small>Sortie longue le {{ mine.long }}</small></b></p>
+                {% if mine.weekday %}<p class="pf-srow-kv"><span>En semaine, par jour</span><b>{{ mine.weekday }} au plus</b></p>{% endif %}
                 {% if mine.volume %}<p class="pf-srow-msg">{{ mine.volume }}</p>{% endif %}
                 <div class="pf-srow-actions"><a class="pf-btn pf-btn-secondary pf-btn-sm" id="coach-redo" href="/coaching?refaire=1">Modifier mon plan</a></div>
                 <p class="pf-srow-msg">Les séances à venir sont réécrites, celles déjà faites restent.</p>
