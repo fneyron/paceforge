@@ -364,7 +364,7 @@ async def test_the_plans_settings_are_in_reglages_and_open_where_a_link_lands(cl
     labels = re.findall(r'<span class="pf-srow-label">([^<]+)', group)
     assert labels == ["Objectif et jours de course", "Éviter mes rendez-vous", "Séances dans mon calendrier",
                       "Comment ton plan est écrit", "Partager mon plan", "Suivre un plan"], labels
-    assert 'href="/coaching?refaire=1">Modifier</a>' in group and "10 %" in group
+    assert 'href="/coaching?refaire=1">Modifier</a>' in group and "de la semaine au moins en aisance" in group
     assert settings.index('id="entrainement"') > settings.index('id="connections"')
     assert 'id="arreter"' in settings and 'action="/coaching/stop"' in settings
     # a form, or a former address of the options, comes back on its row, open

@@ -30,6 +30,7 @@ from app.services import coaching as co
 from app.services import coaching_accounts as accounts
 from app.services import coaching_agenda as ag
 from app.services import coaching_ics as ics
+from app.services import coaching_method
 from app.services import coaching_plan as cp
 from app.services import coaching_runs as cr
 from app.services import coaching_screen as cs_
@@ -620,7 +621,7 @@ async def _tools(db: AsyncSession, scope: Scope, plan: CoachingPlan, code: str |
     offer = await co.form_offer(db, plan, scope.athlete, c)
     from app.services import plan_ai
 
-    # the plan adjusted by an AI (services/plan_ai): its line in the options and in « Comment ça marche », only while
+    # the plan adjusted by an AI (services/plan_ai): its line in the options and in « Comment ton plan est écrit », only while
     # the feature exists for this athlete
     ai = await plan_ai.offer(db, scope.athlete)
     # « Partager mon plan »: each person who follows it, with the athlete's switch « Montrer aussi mon cardio et ma
@@ -629,14 +630,10 @@ async def _tools(db: AsyncSession, scope: Scope, plan: CoachingPlan, code: str |
     coaches = [{"id": u.id, "name": u.firstname or "Quelqu’un", "first": u.firstname or None,
                 "health": co.health_shared(link, scope.athlete), "edit": bool(link.can_edit)}
                for u, link in await co.followers_of(db, scope.athlete.id)]
-    method = tuple(cs_.plan_story(state) if state is not None else ()) + cv.METHOD + (
-        (plan_ai.METHOD_LINE,) if ai is not None else ())
-    if any(x["health"] for x in coaches):  # « ne voit jamais pourquoi » is no longer true for everyone
-        method = tuple(line.replace(cv.NEVER_WHY, cv.SHARED_WHY) for line in method)
+    method = coaching_method.method(state, ai=ai is not None, shared=any(x["health"] for x in coaches)) if state else None
     return {"feed": feed_urls(plan), "coaches": coaches, "health_consent": consent, "code": code,
             "form": offer, "agenda": await _agenda(db, plan, c), "fixed": await _fixed_tool(db, plan, c, runs),
-            # « Comment ça marche »: this plan first — its phases with their dates, how its volume evolves and its cap
-            # (what the page no longer says under the bars: owner, 6 Dec 2026), then the rules
+            # « Comment ton plan est écrit »: this plan first — its phases, its volume —, then its rules by question
             "method": method, "ai": ai,
             # « Mes séances sur ma montre » (services/watch_targets): its state and the way to its switch in Réglages,
             # only while it exists for this athlete (a Garmin link, the feature on); never a follower's

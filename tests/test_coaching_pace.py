@@ -263,7 +263,7 @@ async def test_the_ticket_shows_the_target_large_and_no_feel_beside_numbers(clie
     assert "conversation" not in ticket, "numbers: no talk test beside them"
     assert "D’où viennent" not in page and "data-tool-open" not in page, "the explanation lives in the tool"
     how = (await client.get("/settings")).text.split('id="methode"')[1]
-    assert "Les allures valent sur le plat" in how and "« max » sur un footing" in how, "« Comment ça marche » says it"
+    assert "Les allures valent sur le plat" in how and "«\u00a0max\u00a0» sur un footing" in how, "« Comment ça marche » says it"
     assert not re.search(r"Hunter|Nixon|Billat|Smyth|\(H\)", page), "sources stay in the docs"
     # a threshold session: the efforts' target
     q = next(r for r in await _rows(db_session, athlete) if r.day > easy.day and r.status == co.PLANNED

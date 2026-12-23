@@ -65,66 +65,6 @@ SIDE_BY_SIDE = "Deux jours de suite : la séance rythmée devient un footing."
 # the fixed session (docs/coaching.md › « La séance fixe »): the race week's line (the word its day carries in the
 # calendar: its name's first word, short_title)
 FIXED_RACE_WEEK = "Semaine de la course : ta séance fixe laisse la place au rappel du plan."
-METHOD = (
-    "Ton plan est en temps, pas en kilomètres. Il part de ton volume habituel (tes 4 dernières semaines de course) "
-    "et monte d’environ 10 % par semaine ; une semaine sur quatre est plus légère.",
-    "En haut, chaque barre est une semaine du plan, aussi haute que son temps prévu et colorée par sa phase (la "
-    "légende est dessous) : touche-la pour ouvrir sa semaine.",
-    "Ton niveau est lu sur tes 12 dernières semaines, jamais demandé. Si tu débutes : huit semaines en aisance "
-    "d’abord, puis une séance de qualité courte par semaine au plus, et quatre jours de course au plus.",
-    "Une sortie qui n’est pas la séance prévue : le plan la lit tout seul, séance dure ou sortie tranquille, "
-    "d’après tes tours, ton cardio et ton allure, se met à jour et te dit ce qu’il a fait. Une séance dure compte "
-    "comme une séance de qualité de la semaine : une autre peut devenir un footing ou changer de jour. Sur le "
-    "jour de la sortie, « Corriger » change sa lecture.",
-    "Une séance dure qui revient le même jour la plupart des semaines : le plan la garde ce jour-là et s’écrit "
-    "autour. « Pas tous les … », sur ce jour, l’annule.",
-    "Ta séance fixe (un club, un groupe) : le plan écrit ses séances autour, sans toucher à son jour ni à sa durée, "
-    "et elle compte comme ta séance de qualité de la semaine.",
-    "Un événement où tu as répondu « Je viens » compte comme ta séance du jour. S’il est assez long, il remplace ta "
-    "sortie longue ; une course remplace ta séance de qualité ; les jours d’un stage restent au stage. Le reste de "
-    "la semaine se réorganise autour. Sa durée est estimée d’après ta vitesse habituelle.",
-    "Le plan se recalcule tout seul, à chaque ouverture de la page et chaque nuit : il relie tes sorties aux séances, "
-    "allège la semaine suivante quand il le faut et réécrit les séances à venir que personne n’a touchées. Ce que tu "
-    "as fait, modifié ou déplacé, il n’y touche jamais.",
-    "Les chiffres d’une séance sont sa cible, tirée de tes données : l’allure, de ta vitesse critique, "
-    "calculée sur tes meilleurs efforts du 400 m au 5 km des 16 dernières semaines ; le cardio, de ta FC "
-    "max. Sans assez de sorties, rien n’est affiché, et la sensation reste le repère.",
-    "Les allures valent sur le plat : en côte, il n’y en a pas. Sur une séance à répétitions, la cible est celle des "
-    "efforts ; sur les efforts vifs, le cardio est celui de la fin de l’effort ; « max » sur un footing : pas plus "
-    "vite que cette allure. Sur les efforts de moins de 3 minutes, seule la sensation compte : le cardio n’a pas le "
-    "temps de monter.",
-    "Aucune séance ne dépasse de plus de 10 % ta plus longue sortie des 30 derniers jours : la semaine peut alors "
-    "demander un peu moins que prévu.",
-    "La semaine, c’est surtout du facile : au moins 80 % du temps en aisance, une sortie longue, et une séance "
-    "plus soutenue dès deux séances par semaine, jamais la veille ou le lendemain d’un autre jour dur.",
-    "Deux jours par semaine : une séance avec du rythme, une sortie plus longue et facile. " + TWO_DAYS[0] + " "
-    + TWO_DAYS[1] + " Deux jours de suite : la séance rythmée devient un footing.",
-    "Jamais deux jours durs de suite, pas de séance de moins de 30 minutes, et seulement tes jours disponibles.",
-    "Avant une course : deux semaines d’affûtage, le volume baisse et quelques efforts courts restent.",
-    "Trois choix au départ : garder la forme, progresser (ton volume monte peu à peu), ou préparer une course (le "
-    "plan monte jusqu’à elle). Garder la forme : le même volume chaque semaine (75 minutes au moins), sans semaine allégée, une séance "
-    "rythmée courte et une sortie longue d’1 h 30 au plus. Progresser, ou une course sans temps visé : une seule "
-    "séance de qualité par semaine ; deux, au plus, avec un temps visé.",
-    "Le plan vise le temps de ta course : ton objectif, sinon l’estimation de sa page. Pour un trail, tes sorties "
-    "longues visent aussi un dénivelé, qui monte au fil des semaines.",
-    "Après chaque séance, dis comment c’était, de 1 (très facile) à 5 (très dur). Si le facile te paraît dur, ou si "
-    "des séances sautent, la semaine suivante s’allège toute seule.",
-    "« Adapter à ma forme » : si tu l’actives, le plan lit ta récupération de Santé chaque matin (VFC, sommeil, FC "
-    "de repos) : basse, ta séance dure devient un footing et se décale. Une bonne récupération n’ajoute jamais rien. "
-    "La personne qui suit ton plan ne voit jamais pourquoi.",
-    "Tes sorties enregistrées cochent les séances du jour. Sans montre, touche « C’est fait ». Touche un jour pour "
-    "voir ce qui était prévu et ce qui a été fait, noter ton ressenti, déplacer la séance ou dire que tu n’es pas "
-    "disponible : le plan déplace alors la séance de ce jour. Avec une souris, tu peux aussi faire glisser une séance "
-    "sur un autre jour.",
-    "À vélo : choisis « Vélo » au départ. Le plan suit les mêmes règles avec des séances de cycliste — endurance, "
-    "sortie longue, seuil (4 × 8 min), PMA (efforts de 4 min) et montées —, des semaines et des sorties longues plus "
-    "longues qu’à pied, et il lit tes sorties vélo. Avec ta FTP (Réglages), les efforts ont une cible en watts. Dans "
-    "un plan de course à pied, tu peux aussi ajouter une séance vélo : elle se coche avec ta sortie vélo du jour, "
-    "sans compter dans tes semaines de course.",
-    "Si tu relies ton agenda, chaque séance prend un créneau libre, hors réunions et rendez-vous ; un jour plein "
-    "décale sa séance. Touche l’heure d’une séance pour en demander une autre. PaceForge n’en garde que tes heures "
-    "occupées.",
-)
 
 
 def short_title(kind: str, structure: dict | None) -> str:
@@ -667,8 +607,8 @@ def run_card(state: co.State, card: "runs_.Card") -> dict:
 # never shown: the plan is automatic, nobody needs a coach to have one)
 FOLLOWER = "la personne qui suit ton plan"
 COMMENT = "Commentaire"
-# « Comment ça marche »: what a follower never reads, said while the athlete shows nobody their heart rate and
-# recovery; once they show someone, the true sentence (routers/coaching._tools)
+# « Comment ton plan est écrit »: what a follower never reads, said while the athlete shows nobody their heart rate and
+# recovery; once they show someone, the true sentence (services/coaching_method)
 NEVER_WHY = "La personne qui suit ton plan ne voit jamais pourquoi."
 SHARED_WHY = "Seules les personnes à qui tu montres ton cardio et ta récupération voient pourquoi."
 

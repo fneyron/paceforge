@@ -134,8 +134,9 @@ async def test_the_page_is_the_plan_at_a_glance_and_a_calendar(client, people, d
     settings = (await client.get("/settings")).text  # Réglages › « Comment ton plan est écrit »
     how = settings[settings.index('id="methode"'):]
     how = how[:how.index("</details>")]
-    assert re.search(r"<li>Ton plan\u00a0: Progression du \d+\u00a0[a-zéû]+\.? au \d+\u00a0[a-zéû]+\.?", how)
-    assert re.search(r"<li>De \dh\d\d à \dh\d\d par semaine", how)
+    assert re.search(r'<li class="is-base" aria-current="step"><i aria-hidden="true"></i><b>Progression '
+                     r'<small>en ce moment</small></b><span>\d+[^<]*[a-zéû]+\.?</span></li>', how), "the phase of today"
+    assert re.search(r"<p class=\"pf-srow-msg\">De \dh\d\d à \dh\d\d par semaine", how)
     # « Semaine | Mois » and ‹ › on one row, the week's title under it, short; the week's line in words
     top = page[page.index('class="pf-cal-bar-top"'):page.index('data-view="semaine"')]
     assert 'id="coach-vue-semaine"' in top and 'id="coach-next-w"' in top and 'id="coach-next-m"' in top
