@@ -730,6 +730,23 @@ de blessure ni de maladie n’est collecté.
 
 Sur une séance **facile** (footing, sortie longue, récup), « Dur » ou « Très dur » est un signal.
 
+**Le ressenti corrige aussi la lecture d’une sortie** (propriétaire, 23 décembre 2026 : « je veux limiter les saisies
+utilisateur »). Une sortie que le plan a lue seul comme une séance intense, dite « Très facile » ou « Facile », compte
+comme une sortie tranquille (`coaching_runs.felt`) : les jours suivants reprennent leur contenu, et une séance de
+qualité dont elle avait pris la place est reportée. Dite plus dure ensuite, la première lecture revient. C’est la
+seule saisie, et elle reste facultative : sans ressenti, la lecture tient.
+
+- Le seuil : ces deux mots sont 1 et 2 sur l’échelle de 0 à 10 de l’effort d’une séance (2 « facile », 3 « modéré » :
+  Foster 2001), nettement sous le 4 en dessous duquel une séance est de basse intensité (Seiler & Kjerland 2006).
+  « Bien » ne change rien : il dit autant que la séance s’est bien passée. La correspondance des mots est (H).
+- Les limites : l’effort perçu classe plus de temps dans les hautes intensités que le cardio ou la puissance (15 cyclistes,
+  IJSPP 2017) et une séance facile est ressentie plus dure que voulu (Inoue 2022, certitude très faible). L’athlète
+  se trompe donc plutôt vers le haut : « Facile » est un signal prudent. Aucune étude n’a testé cette règle.
+- Dans l’autre sens, rien : « Dur » sur une sortie tranquille reste un signe de fatigue (ci-dessous).
+- Jamais une séance que le plan avait prévue intense, ni une sortie de plus de 7 jours.
+- Une séance de chaque semaine que cette lecture avait posée (« Chaque mercredi ») part avec elle ; l’habitude peut la
+  reposer.
+
 Le principe : ce que l’athlète rapporte suit la charge d’entraînement mieux que les mesures objectives courantes
 (Saw 2016, revue de 56 études) ; l’effort perçu d’une séance est une mesure valide de sa charge (Foster 2001) ; le
 consensus sur le surentraînement demande d’« ajuster l’intensité ou le volume, ou d’accorder un jour de repos,
@@ -1068,8 +1085,8 @@ plan a changé, le ressenti, la note, le mot du coach. Chaque bouton répond sur
 
 - **Retirés** : « Voir l’activité » (on y est), « Ce n’est pas cette séance » (détachait une sortie liée à la mauvaise
   séance), « Corriger : c’était une sortie tranquille / une séance intense » (changeait la lecture de la sortie, donc
-  les jours suivants). Le ressenti, lui, ajuste les semaines suivantes mais **ne change pas cette lecture** : une
-  sortie mal lue ne se corrige plus à la main. Les adresses répondent encore, pour une page ouverte avant.
+  les jours suivants). Le ressenti les remplace : « Facile » compte la sortie
+  comme tranquille (« Le ressenti et l’adaptation »). Les adresses répondent encore, pour une page ouverte avant.
 - **Restent** : « Pas tous les mercredis » (une séance de chaque semaine que le plan a posée seul) et « C’est ma séance
   de mardi » (une sortie un jour sans séance).
 - **Prévu** est la séance d’avant, jamais la durée de la sortie : « Prévu Fartlek · 45 min » quand la sortie l’a
@@ -1623,7 +1640,7 @@ les routes et les tables gardent « coach » pour le rôle : la personne qui sui
 | « Partager mon plan », avec une ligne : « La personne à qui tu donnes le code voit ton plan et peut l’ajuster. Tes données de santé : seulement si tu le décides, pour chaque personne. » (avant le 8 décembre 2026 : « … ; jamais tes données de santé. »), puis sous chaque « <Prénom> suit ton plan » l’interrupteur « Montrer aussi mon cardio et ma récupération à <Prénom> » | L’athlète |
 | Le lien « Santé de <Prénom> » (interrupteur allumé) ; éteint : rien du tout (la ligne « <Prénom> ne partage pas son cardio ni sa récupération. » a été retirée le 8 décembre 2026 à la demande du propriétaire : une information dont le lecteur ne peut rien faire) | Qui suit un plan |
 | « Suivre un plan » (la tuile des options), « Suivre le plan de quelqu’un » (le lien de l’écran de départ) ; l’écran du code s’appelle « Suivre un plan » (la liste « Plans suivis » est retirée le 8 décembre 2026) | Qui suit un plan |
-| Un commentaire et « Modifiée par … » sont signés d’un **prénom** : « Florent », « Modifiée par Florent » ; côté coach, « Modifiée par Stella ». L’auteur d’un commentaire n’est pas enregistré : le prénom n’est écrit que si une seule personne suit le plan ; sinon « Commentaire », « Modifiée par la personne qui suit ton plan ». | Les deux |
+| Un commentaire et « Modifiée par … » sont signés d’un **prénom** : « Florent », « Modifiée par Florent » ; côté coach, « Modifiée par Stella ». Jamais « Modifiée par toi » (retiré le 23 décembre 2026, propriétaire : « Ça dit modifié par moi mais je n’ai rien créé ») : on ne le dit que d’un changement fait par quelqu’un d’autre. L’auteur d’un commentaire n’est pas enregistré : le prénom n’est écrit que si une seule personne suit le plan ; sinon « Commentaire », « Modifiée par la personne qui suit ton plan ». | Les deux |
 | « La personne qui suit ton plan ne voit jamais pourquoi. » (l’option « forme », l’ajustement par une IA) ; dès que l’athlète montre son cardio et sa récupération à quelqu’un : « Seules les personnes à qui tu montres ton cardio et ta récupération voient pourquoi. » | L’athlète |
 | « la personne avec qui tu partages ton plan » : le rôle, dit en toutes lettres | La politique de confidentialité |
 
@@ -2082,6 +2099,13 @@ DOI vérifiés sur Crossref)
 - Foster C. (1998). Monitoring training in athletes with reference to overtraining syndrome. *Medicine & Science
   in Sports & Exercise*, 30(7), 1164–1168.
   [10.1097/00005768-199807000-00023](https://doi.org/10.1097/00005768-199807000-00023). 25 athlètes.
+- Seiler K. S., Kjerland G. Ø. (2006). Quantifying training intensity distribution in elite endurance athletes: is
+  there evidence for an “optimal” distribution? *Scandinavian Journal of Medicine & Science in Sports*, 16(1), 49-56.
+  Seuils repris du tableau 1 de Stöggl & Sperlich (2015), doi:10.3389/fphys.2015.00295.
+- Training-Intensity Distribution in Road Cyclists: Objective Versus Subjective Measures (2017). *International Journal
+  of Sports Physiology and Performance*, 12(9), 1232-1237, doi:10.1123/ijspp.2016-0523.
+- Inoue A., dos Santos Bunn P., do Carmo E. C. et al. (2022). Internal training load perceived by athletes and planned
+  by coaches: a systematic review and meta-analysis. *Sports Medicine - Open*, 8, 35, doi:10.1186/s40798-022-00420-3.
 - Meeusen R., Duclos M., Foster C. et al. (2013). Prevention, diagnosis and treatment of the overtraining syndrome:
   joint consensus statement of the European College of Sport Science and the American College of Sports Medicine.
   *European Journal of Sport Science*, 13(1), 1–24.
@@ -2271,7 +2295,7 @@ Dit sans détour, pour que cette page reste vraie :
   pratiques. L’habitude qui pose la séance fixe toute seule — une sortie ce jour-là dans 5 des 8 semaines d’avant,
   dont 3 lues comme une séance intense, la durée à la médiane des sorties dures — est un choix pratique, **aucune
   étude**. Le plan décide seul, à la demande du propriétaire ;
-  depuis le 23 décembre 2026 aucun bouton ne corrige plus la lecture.
+  depuis le 23 décembre 2026 seul le ressenti corrige la lecture.
 - **Aucune étude du tout** : le plafond hebdomadaire, le rythme d’une répétition de plus toutes les 2 semaines, les
   deux séances manquées qui allègent la semaine suivante. Le retour au calme de 10 min n’a pas de bénéfice
   démontré. Ces règles ne font que limiter ou enlever de la charge ; elles restent marquées.
