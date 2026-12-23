@@ -1063,6 +1063,15 @@ async def apply(db: AsyncSession, plan: CoachingPlan, rows: list[CoachingSession
                 and (r.auto_day in events or r.day in events)):
             r.day, r.slot_min, r.slot_flag, r.slot_chosen = r.auto_day, None, None, False
             touch(r, now)
+    # a weekly session a person moved keeps its new day, and its content still follows (the plan's, or « Contenu libre »)
+    written = {s.day: s for w in weeks for s in w.sessions if cp.is_weekly(s.structure)}
+    for r in rows:
+        w = written.get(r.auto_day) if r.auto_day is not None and r.auto_day != r.day else None
+        if (w is not None and r.status == PLANNED and r.day >= today and not r.form and cp.is_weekly(r.structure)
+                and not {"why", "ai", "cible", "not", "answer"} & set(r.structure or {})
+                and (r.kind, r.minutes, r.structure) != (w.kind, w.minutes, w.structure)):
+            r.kind, r.minutes, r.structure = w.kind, w.minutes, w.structure
+            touch(r, now)
     out = list(rows)
     for day, g in generated.items():
         row = by_auto.get(day)
