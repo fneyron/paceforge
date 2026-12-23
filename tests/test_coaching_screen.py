@@ -130,9 +130,10 @@ async def test_the_page_is_the_plan_at_a_glance_and_a_calendar(client, people, d
     assert plan.index('id="coach-road"') < plan.index('class="pf-cal-nowline"') < plan.index('class="pf-cal-legend"')
     assert '<li class="is-base"><i aria-hidden="true"></i>Progression</li>' in plan
     assert "pf-cal-sentence" not in page and "par semaine" not in plan and "nov." not in plan.split("pf-cal-legend")[1]
-    # … they are in Réglages › « Comment mon plan est écrit », with the plan's own numbers
-    settings = (await client.get("/settings")).text  # Réglages › « Comment mon plan est écrit »
-    how = settings[settings.index('id="methode"'):]
+    # … they are on « Modifier mon plan » › « Comment mon plan est écrit », with the plan's own numbers
+    settings = (await client.get("/settings")).text
+    edit = (await client.get("/coaching?refaire=1")).text
+    how = edit[edit.index('id="methode"'):]
     how = how[:how.index("</details>")]
     assert re.search(r'<li class="is-base" aria-current="step"><i aria-hidden="true"></i><b>Progression '
                      r'<small>en ce moment</small></b><span>\d+[^<]*[a-zéû]+\.?</span></li>', how), "the phase of today"

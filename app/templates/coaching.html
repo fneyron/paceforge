@@ -30,6 +30,7 @@
                     {% if not scope.coach %}<div class="pf-coach-menu-all is-plusonly">
                     <a id="coach-events-list" href="/coaching/evenements">{{ icon("calendar", "w-5 h-5", "1.9") }}<span>Mes événements{% if events and events.pending %}<small class="is-pending">{{ events.pending }} {{ "invitation" if events.pending == 1 else "invitations" }} à répondre</small>{% endif %}</span></a>
                     <a id="coach-tests-link" href="/coaching/tests">{{ icon("chart", "w-5 h-5", "1.9") }}<span>Mes tests</span></a>
+                    <a id="coach-follow-add" href="/coaching/athletes">{{ icon("eye", "w-5 h-5", "1.9") }}<span>Suivre un plan</span></a>
                     </div>{% endif %}
                 </div>
             </details>
@@ -37,7 +38,7 @@
         {% include "partials/_app_settings.html" %}
     </div>
     {#- whose plan is on screen, and the others one touch away: « Mon plan » (to make, for a person who has none),
-        then each plan followed; one more code: Réglages › « Suivre un plan » -#}
+        then each plan followed; one more code: « + », or under a followed plan -#}
     {% if followed %}<nav class="pf-coach-plans" aria-label="Plans">
         <a href="{{ '/coaching' if own_plan else '/coaching?refaire=1' }}"{% if not scope.coach %} aria-current="page"{% endif %}>Mon plan</a>
         {% for a in followed %}<a href="/coaching/athletes/{{ a.id }}"{% if scope.coach and scope.athlete.id == a.id %} aria-current="page"{% endif %}>{{ a.name }}</a>{% endfor %}
@@ -45,10 +46,9 @@
     {#- the follower: the way to « Santé de <Prénom> » when the athlete shows it to them (owner, 8 Dec 2026); else
         nothing at all — no line saying it is not shared, no button that asks (the athlete's choice, on their side) -#}
     {% if scope.coach and scope.health %}<a class="pf-coach-health" id="coach-health-link" href="{{ scope.base }}/sante">{{ icon("heart", "w-5 h-5", "1.9") }}<span>Santé de {{ scope.athlete.firstname or "la personne" }}</span>{{ icon("chev-r", "pf-chev") }}</a>{% endif %}
-    {#- the follower the athlete lets change the plan: its answers (goal, days, volume, peak weeks; owner, 20 Dec
-        2026); one who may only look reads it in one line, and no button of the calendar changes anything -#}
-    {% if scope.coach and scope.edit %}<a class="pf-coach-health" id="coach-settings-link" href="{{ scope.base }}/reglages">{{ icon("sliders", "w-5 h-5", "1.9") }}<span>Modifier le plan de {{ athlete_name }}</span>{{ icon("chev-r", "pf-chev") }}</a>
-    {% elif scope.readonly %}<p class="pf-cal-text" id="coach-readonly">{{ athlete_name }} te montre son plan : tu le vois, sans le modifier.</p>{% endif %}
+    {#- one who may only look reads it in one line, and no button of the calendar changes anything; one the athlete lets
+        change the plan has « Modifier » on the plan's line, as on their own (partials/coaching_main.html) -#}
+    {% if scope.readonly %}<p class="pf-cal-text" id="coach-readonly">{{ athlete_name }} te montre son plan : tu le vois, sans le modifier.</p>{% endif %}
 
     {#- Coaching › Événements (docs/evenements.md), above the calendar (owner, 22 Dec 2026: at the bottom « on ne sais
         même pas qu’il existe »): one line, only when something waits — an invitation to answer, else the next event.
@@ -61,6 +61,7 @@
     {% include "partials/coaching_main.html" %}
 
     {% if scope.coach %}
+    <a class="pf-btn pf-btn-ghost pf-btn-sm pf-coach-follow" id="coach-follow-add" href="/coaching/athletes">Suivre un autre plan</a>
     <form method="post" action="{{ scope.base }}/leave" class="pf-coach-leave" onsubmit="event.preventDefault(); var f = this; var msg = 'Ne plus suivre {{ athlete_name|e }} ? Tu ne verras plus son plan.'; if (window.pfConfirm) { pfConfirm(msg, function () { f.submit(); }, 'Ne plus suivre'); } else if (confirm(msg)) { f.submit(); }">
         <button type="submit" class="pf-btn pf-btn-ghost pf-btn-sm text-danger">Ne plus suivre {{ athlete_name }}</button>
     </form>
