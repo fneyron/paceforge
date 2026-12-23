@@ -124,6 +124,13 @@ async def _records(db, user) -> list[WatchWorkout]:
                                   .order_by(WatchWorkout.id).execution_options(populate_existing=True))).all())
 
 
+CLOCK = co.Clock(NOW, UTC, TODAY)
+
+
+async def _said(db, user, row) -> str | None:
+    return (await cw.shown(db, user, [row], CLOCK)).get(row.id)
+
+
 # ── the mapping ─────────────────────────────────────────────────────────────
 
 def _row(kind, minutes, structure=None):
@@ -189,7 +196,7 @@ async def test_today_s_session_is_sent_once_and_nothing_else(db_session, fake):
     assert (w.provider, w.session_id, w.workout_id, w.day) == ("coros", row.id, 6, TODAY) and w.payload_hash
     before = len(fake.calls)
     assert await cw.run(db_session, NOW + timedelta(hours=2)) == 0 and len(fake.calls) == before
-    assert await cw.on_watch(db_session, [row], user.id, TODAY) == {row.id}
+    assert await _said(db_session, user, row) == "sent"
 
 
 async def test_nothing_is_sent_when_it_should_not_be(db_session, fake):
@@ -207,6 +214,33 @@ async def test_nothing_is_sent_when_it_should_not_be(db_session, fake):
     assert await cw.run(db_session, NOW) == 0 and fake.calls == []
 
 
+async def test_the_session_of_a_day_marked_unavailable_is_sent_too(db_session, fake):
+    """23 Dec 2026: the owner's own, run that evening, had never left."""
+    _user, plan = await _athlete(db_session)
+    plan.fixed = {"off": [TODAY.isoformat()]}
+    await _session(db_session, plan)
+    assert await cw.run(db_session, NOW) == 1 and len(fake.calendar) == 1
+
+
+async def test_what_a_session_says_of_the_watch(db_session, fake):
+    user, plan = await _athlete(db_session, on=False)
+    row, later = await _session(db_session, plan), await _session(db_session, plan, day=TODAY + timedelta(days=2))
+    done = await _session(db_session, plan, status=co.DONE)
+    rows = [row, later, done]
+    assert await cw.shown(db_session, user, rows, CLOCK) == {row.id: "off", later.id: "off"}
+    await cw.turn(db_session, user, True)
+    await db_session.commit()
+    assert await cw.shown(db_session, user, rows, CLOCK) == {row.id: "soon", later.id: "morning"}
+    night = co.Clock(NOW.replace(hour=23), UTC, TODAY)
+    assert await cw.shown(db_session, user, rows, night) == {later.id: "morning"}
+    early = co.Clock(NOW.replace(hour=3), UTC, TODAY)
+    assert await cw.shown(db_session, user, rows, early) == {row.id: "morning", later.id: "morning"}
+    await cw.run(db_session, NOW)
+    assert await cw.shown(db_session, user, rows, CLOCK) == {row.id: "sent", later.id: "morning"}
+    await coros.disconnect(db_session, await coros.connection_for(db_session, user.id))
+    assert await cw.shown(db_session, user, rows, CLOCK) is None
+
+
 async def test_a_session_of_that_name_already_there_is_not_made_again(db_session, fake):
     user, plan = await _athlete(db_session)
     await _session(db_session, plan)
@@ -222,13 +256,13 @@ async def test_an_answer_lost_never_makes_a_second_one(db_session, fake):
     assert await cw.run(db_session, NOW) == 0 and len(fake.calendar) == 1
     await db_session.refresh(user)
     await db_session.refresh(row)
-    assert await cw.on_watch(db_session, [row], user.id, TODAY) == set()
+    assert await _said(db_session, user, row) != "sent"
     fake.lose = set()
     n = len(fake.calls)
     assert await cw.run(db_session, NOW + timedelta(minutes=10)) == 0 and len(fake.calls) == n  # not before RETRY
     await cw.run(db_session, NOW + cw.RETRY)
     assert len(fake.calendar) == 1 and (await _records(db_session, user))[0].workout_id == 6
-    assert await cw.on_watch(db_session, [row], user.id, TODAY) == {row.id}
+    assert await _said(db_session, user, row) == "sent"
 
 
 async def test_a_session_changed_that_day_is_rewritten_in_place(db_session, fake):
@@ -237,7 +271,7 @@ async def test_a_session_changed_that_day_is_rewritten_in_place(db_session, fake
     await cw.run(db_session, NOW)
     row.minutes, row.structure = 40, cp.default_structure(cp.FOOTING, 40)
     await db_session.commit()
-    assert await cw.on_watch(db_session, [row], user.id, TODAY) == set()
+    assert await _said(db_session, user, row) != "sent"
     assert await cw.run(db_session, NOW + timedelta(minutes=10)) == 1
     assert {i: c["courseName"] for i, c in fake.calendar.items()} == {6: "Footing 40 min"}
 
@@ -280,7 +314,7 @@ async def test_a_workout_deleted_or_locked_at_coros_is_left_alone(db_session, fa
     assert await cw.run(db_session, NOW + timedelta(minutes=10)) == 0 and fake.calendar == kept
     n = len(fake.calls)
     await cw.run(db_session, NOW + timedelta(hours=3))
-    assert len(fake.calls) == n and await cw.on_watch(db_session, [row], user.id, TODAY) == set()
+    assert len(fake.calls) == n and await _said(db_session, user, row) != "sent"
 
 
 async def test_a_refused_token_is_refreshed_once(db_session, fake):
@@ -316,7 +350,10 @@ async def test_the_switch_in_reglages(client, db_session, fake, monkeypatch):
         assert queued == [user.id] and (await cw.offer(db_session, user)) == {"on": True}
         await web.post("/settings/coros/workouts", data={"value": "on"})
         assert queued == [user.id]
-        await web.post("/settings/coros/workouts", data={"value": "off"})
+        r = await web.post("/settings/coros/workouts", data={"value": "on", "jour": "2026-12-10"})
+        assert r.headers["location"] == "/coaching?d=2026-12-10"
+        r = await web.post("/settings/coros/workouts", data={"value": "off", "jour": "//evil.example"})
+        assert r.headers["location"] == "/settings?outil=montre#entrainement"
         assert (await cw.offer(db_session, user)) == {"on": False}
 
 

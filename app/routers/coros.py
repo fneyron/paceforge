@@ -7,6 +7,7 @@ The OAuth state rides in the (signed, readable) session cookie between
 """
 import logging
 import secrets
+from datetime import date
 
 import httpx
 from cryptography.fernet import InvalidToken
@@ -142,17 +143,21 @@ async def coros_callback(
 
 
 @router.post("/settings/coros/workouts")
-async def coros_workouts(value: str = Form(""), user: User = Depends(get_current_user),
+async def coros_workouts(value: str = Form(""), jour: str = Form(""), user: User = Depends(get_current_user),
                          db: AsyncSession = Depends(get_db)):
     """« Séance du jour sur ma COROS » (services/coros_watch): the athlete's switch, off by default. On, today's
-    session leaves at once."""
+    session leaves at once. `jour`: turned on from a session in Coaching, back to its day."""
     from app.routers.settings import tool_url
 
     started = await coros_watch.turn(db, user, value == "on")
     await db.commit()
     if started:
         coros_watch.queue(user.id)
-    return RedirectResponse(tool_url("montre"), status_code=303)
+    try:
+        back = f"/coaching?d={date.fromisoformat(jour).isoformat()}"
+    except ValueError:
+        back = tool_url("montre")
+    return RedirectResponse(back, status_code=303)
 
 
 @router.post("/settings/coros/disconnect")
