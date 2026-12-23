@@ -416,8 +416,8 @@ def volume_line(state: co.State) -> str | None:
             holds = cp.week_holds(state.inputs)
             if holds is not None and holds <= ceiling and (state.inputs.peak or state.inputs.weekday):
                 why = "ce que tes jours de course tiennent"
-                if state.inputs.weekday:
-                    why += f", {hm(state.inputs.weekday)} au plus du lundi au vendredi"
+                if limit := cp.weekday_of(state.inputs):
+                    why += f", {hm(limit)} au plus du lundi au vendredi"
             elif state.inputs.peak:
                 why = "le pic que tu as choisi"
             elif race.race_day is not None and race.race_minutes:
