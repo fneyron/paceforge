@@ -101,7 +101,7 @@ def test_the_race_and_the_fixed_session_stay():
     goal = cp.Goal(SUN, 120, trail=False, time_kind="objectif")
     after = week(inputs(outing(SUN, 120, kind="course"), goal=goal))
     assert after[SUN].kind == cp.RACE
-    fixed = cp.Fixed(2, 75)
+    fixed = (cp.Fixed(2, 75),)
     after = week(inputs(outing(TUE, 120), fixed=fixed))
     assert cp.is_fixed(after[WED].structure)
 

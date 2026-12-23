@@ -372,14 +372,14 @@ async def test_a_fixed_session_set_after_a_garmin_run_is_not_said(client, db_ses
     plan.fixed = {"day": 2, "minutes": 50, "name": cp.FIXED_NAME}
     await db_session.flush()
     _f, _s, d = await plan_ai.dossier(db_session, await co.sync(db_session, plan, athlete), athlete)
-    assert d["athlete"]["fixed_session"] == {"weekday": 2, "minutes": 50}, "typed by the athlete: said"
+    assert d["athlete"]["weekly_sessions"] == [{"weekday": 2, "minutes": 50}], "typed by the athlete: said"
     db_session.add(CoachingSession(plan_id=plan.id, user_id=athlete.id, day=same_today - timedelta(days=1),
                                    kind=cp.QUALITY, minutes=50, structure={"answer": {"run": run.id,
                                    "recur": {"day": 2, "minutes": 50, "state": "yes"}}}, status=co.DONE,
                                    origin="athlete", manual=False, pinned=True, seq=0, updated_at=NOW))
     await db_session.flush()
     _f, _s, d = await plan_ai.dossier(db_session, await co.sync(db_session, plan, athlete), athlete)
-    assert d["athlete"]["fixed_session"] is None
+    assert d["athlete"]["weekly_sessions"] == []
 
 
 def test_a_session_only_garmin_saw_is_neither_done_nor_missed():
@@ -447,8 +447,8 @@ async def test_the_dossier_holds_no_name_email_place_title_nor_id(client, db_ses
     assert str(plan.id) not in {p["ref"][1:] for p in d["next_14_days"]} or True  # refs are positions, not ids
     _f2, _s2, d2 = await plan_ai.dossier(db_session, state, athlete)
     assert d2["dossier_id"] != d["dossier_id"], "one random id per call"
-    assert d["envelope"]["bounds"]["min_session_minutes"] == 30 and d["athlete"]["fixed_session"] == {
-        "weekday": 3, "minutes": 60}
+    assert d["envelope"]["bounds"]["min_session_minutes"] == 30 and d["athlete"]["weekly_sessions"] == [
+        {"weekday": 3, "minutes": 60}]
 
 
 # ── triggers, debounce, caps ────────────────────────────────────────────────

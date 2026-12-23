@@ -304,13 +304,13 @@ plateforme serait une entrée de plus dans `TARGETS`).
   l’envoi part. Elle n’est jamais dite « manquante » à un athlète qui ne veut pas de l’envoi (`missing_permissions`
   ne lit que ce que PaceForge lit ; `can_send` dit l’écriture).
 - **Le contenu d’une séance** : le nom tel que le calendrier le dit (« Footing 30 min », « Sortie longue 1h10 »,
-  « Fartlek 5 × 2 min », le nom et la durée de la séance fixe, le nom de la course), la description telle que la
+  « Fartlek 5 × 2 min », le nom et la durée d’une séance de chaque semaine, le nom de la course), la description telle que la
   ligne du flux de calendrier et « Prévu » (sa cible, sinon la sensation : « Facile : tu peux tenir une
   conversation. »), les étapes échauffement / répétitions (bloc « WorkoutRepeatStep », récupérations, pas de récup
   après la dernière) / retour au calme en temps. Cible de cardio sur les footings, sorties longues, échauffements,
   retours au calme et efforts « soutenus » ; les efforts « vite » gardent leur plage « en fin d’effort » dans les mots
   de l’étape (une cible ferait sonner la montre pendant les premières minutes) ; sous 3 min, la sensation. Côtes :
-  « En côte, à l’effort », jamais d’allure. Séance fixe : une étape de sa durée, ouverte, « Son contenu est le tien. ».
+  « En côte, à l’effort », jamais d’allure. Séance de chaque semaine : une étape de sa durée, ouverte, « Son contenu est le tien. ».
   Jour de course : une étape ouverte au nom de la course. **Aucune cible d’allure** tant que `GARMIN_TRAINING_PACE`
   est faux (défaut) : son unité (m/s, l’allure lente en valeur basse) est lue ainsi par deux intégrations publiques,
   mais pas encore vue sur une vraie montre ; l’allure reste dans les mots.

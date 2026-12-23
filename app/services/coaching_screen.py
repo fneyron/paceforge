@@ -602,7 +602,7 @@ def adjusted(row) -> bool:
 
 
 def _said(r, ctx: Ctx) -> str:
-    """What a screen reader says of a session in its cell: « séance fixe faite, 1 h 03, prévu 1 h 35 »."""
+    """What a screen reader says of a session in its cell: « séance dure faite, 1 h 03, prévu 1 h 35 »."""
     name = cp.title(r.kind, r.structure)
     name = name if cp.is_fixed(r.structure) or cp.is_declared(r.structure) else name.lower()
     run = ctx.runs.get(r.activity_id) if r.activity_id else None
@@ -823,9 +823,9 @@ def _detail_session(r, ctx: Ctx, base: str) -> dict:
             actions.append({"kind": "status", "value": "missed", "label": "Pas faite"})
         if info["can_move"]:
             actions.append({"kind": "move", "label": info["move_word"]})
-        # the weekly session the plan keeps on this weekday: « Modifier » opens, in place, its day, its duration and
-        # « Retirer » (opened from the session itself, owner, 8 Dec 2026; no more a jump to Réglages, 21 Dec 2026)
-        if not coach and r.status == co.PLANNED and r.day >= today and cp.is_fixed(r.structure):
+        # a weekly session: « Modifier » opens, in place, its day, its duration, its name and « Retirer » (opened from
+        # the session itself, owner, 8 Dec 2026; the only place it is set since 23 Dec 2026, no row in Réglages)
+        if r.status == co.PLANNED and r.day >= today and cp.is_fixed(r.structure):
             actions.append({"kind": "fixed", "label": "Modifier"})
         elif info["can_edit"]:
             actions.append({"kind": "edit", "label": "Modifier",
@@ -841,7 +841,8 @@ def _detail_session(r, ctx: Ctx, base: str) -> dict:
             actions.append({"kind": "note", "label": ("Commenter" if coach else
                                                       ("Modifier ma note" if own else "Ajouter une note"))})
     aim = info["target"] or {}
-    return {"id": r.id, "title": title, "cls": cv.KIND_CLASS.get(r.kind, "easy"), "status": r.status,
+    weekly = f"Chaque {JOURS_L[co.weekly_day(r)]}" if cp.is_fixed(r.structure) else None
+    return {"id": r.id, "title": title, "weekly": weekly, "cls": cv.KIND_CLASS.get(r.kind, "easy"), "status": r.status,
             "hr_missing": aim.get("missing"), "hr_href": aim.get("href"),
             "kind": r.kind, "minutes": r.minutes, "planned": planned, "picture": picture,
             "status_line": status_line, "done": done,
@@ -891,8 +892,8 @@ def detail(day: date, ctx: Ctx, base: str) -> dict:
             "off_label": ON_ACTION if off else OFF_ACTION,
             "rate_id": rate["id"] if rate else None,
             "rest": not sessions and not extras and not went,
-            # « Ajouter une séance »: a kind and a duration (a follower's), or built block by block (both)
-            "can_add": not ctx.readonly and day >= today, "add_simple": ctx.coach,
+            # « Ajouter une séance »: a kind and a duration, or built block by block; « Chaque semaine » ticked, a weekly one
+            "can_add": not ctx.readonly and day >= today, "weekday": JOURS_L[day.weekday()],
             "build_new": cp.custom_form(None)}
 
 

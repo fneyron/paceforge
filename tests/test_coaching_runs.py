@@ -215,10 +215,10 @@ def test_the_notice_names_the_day_and_the_session():
     assert cv._of_session({"kind": cp.HILLS, "minutes": 45, "structure": cp.quality_session("cotes_courtes", 6)[2]}) \
         == "des côtes courtes de 45 min"
     assert cv._of_session({"kind": cp.QUALITY, "minutes": 75, "structure": cp.fixed_structure(cp.Fixed(2, 75))}) \
-        == "de ta séance fixe de 1h15"
+        == "de ta séance dure de 1h15"
     assert cv._of_session({"kind": cp.QUALITY, "minutes": 75, "structure": {"key": cp.FIXED_KEY,
                                                                               "name": "Séance club"}}) \
-        == "de ta séance fixe de 1h15", "the name given by default before 26 Nov 2026 reads as today's"
+        == "de ta séance dure de 1h15", "the name given by default before 26 Nov 2026 reads as today's"
     assert cv._of_session({"kind": cp.QUALITY, "minutes": 60, "structure": cp.fixed_structure(cp.Fixed(2, 60, "Piste"))}) \
         == "de ta séance « Piste » de 1h00"
     assert cv._your_session({"kind": cp.QUALITY, "structure": cp.quality_session("intervalles", 6)[2]}) == (
@@ -574,13 +574,13 @@ async def test_a_hard_session_most_tuesdays_is_kept_there_by_itself(client, peop
     athlete, _p = await _tuesdays(client, db_session, people, clock)
     page = _main((await client.get("/coaching")).text)
     plan = await _plan_of(db_session, athlete)
-    assert co.fixed_of(plan) == cp.Fixed(1, 95, cp.FIXED_NAME) and cp.FIXED_NAME == "Séance fixe"
+    assert co.fixed_of(plan) == (cp.Fixed(1, 95, cp.FIXED_NAME),) and cp.FIXED_NAME == "Séance dure"
     card = _card(page)
     assert f'<p class="pf-cal-change">{HABIT}</p>' in card
     assert card.index("comptée comme une séance dure") < card.index(HABIT) < card.index("coach-run-corriger")
     assert 'class="pf-btn pf-btn-secondary pf-btn-sm">Pas tous les mardis</button>' in card
     assert 'action="/coaching/runs/' in card and '/pas-chaque-semaine"' in card
-    assert "club" not in card.lower().replace("vma club", ""), "no sentence assumes a club"
+    assert "club" not in card.split('id="coach-add"')[0].lower().replace("vma club", ""), "no sentence assumes a club"
     assert "coach-run-yes" not in card and "coach-run-offer" not in card and "Oui, tous les" not in card, "no question"
     rows = await _rows(db_session, athlete)
     tue = next(r for r in rows if r.day == TUE and r.status != co.CANCELLED)
@@ -589,7 +589,7 @@ async def test_a_hard_session_most_tuesdays_is_kept_there_by_itself(client, peop
     assert len([r for r in rows if r.day == TUE and r.status != co.CANCELLED]) == 1, "today: the run's session alone"
     nxt = [r for r in rows if r.day == TUE + timedelta(weeks=1) and r.status != co.CANCELLED]
     assert len(nxt) == 1 and cp.is_fixed(nxt[0].structure) and nxt[0].minutes == 95
-    assert cp.title(nxt[0].kind, nxt[0].structure) == "Séance fixe" and cv.short_title(nxt[0].kind, nxt[0].structure) \
+    assert cp.title(nxt[0].kind, nxt[0].structure) == "Séance dure" and cv.short_title(nxt[0].kind, nxt[0].structure) \
         == "Séance" and nxt[0].structure["text"] == "Son contenu est le tien."
     # applied once: the page, the plan read again, the daily round, the follower's page write nothing more
     first, fixed = _state_of(await _rows(db_session, athlete)), plan.fixed
@@ -598,9 +598,9 @@ async def test_a_hard_session_most_tuesdays_is_kept_there_by_itself(client, peop
     from app.tasks import coaching as task
     assert await task.run(db_session) == 1
     assert _state_of(await _rows(db_session, athlete)) == first and (await _plan_of(db_session, athlete)).fixed == fixed
-    # « Ma séance fixe » shows it as any fixed session
-    tools = (await client.get("/settings?outil=fixe")).text
-    assert "Mardi · 1h35 · Séance fixe" in tools and 'id="coach-fixed-remove"' in tools
+    # the calendar shows it as any weekly session, changed or stopped from there
+    shown = (await client.get(f"/coaching?d={nxt[0].day.isoformat()}")).text
+    assert "Chaque mardi" in shown and f'id="coach-weekly-stop-{nxt[0].id}"' in shown
 
 
 @pytest.mark.parametrize("weeks,hard,set_", [(4, 3, False), (5, 3, True), (5, 2, False), (8, 0, False)])
@@ -610,7 +610,7 @@ async def test_the_habit_at_its_edges(weeks, hard, set_, client, people, db_sess
     athlete, _p = await _tuesdays(client, db_session, people, clock, weeks=weeks, hard=hard)
     card = _card(_main((await client.get("/coaching")).text))
     plan = await _plan_of(db_session, athlete)
-    assert (co.fixed_of(plan) is not None) is set_ and (HABIT in card) is set_
+    assert bool(co.fixed_of(plan)) is set_ and (HABIT in card) is set_
     wed = next(r for r in await _rows(db_session, athlete) if r.day == WED)
     if not set_:
         assert plan.fixed is None and ONE_OFF in card and "coach-run-weekly" not in card
@@ -619,10 +619,10 @@ async def test_the_habit_at_its_edges(weeks, hard, set_, client, people, db_sess
 
 async def test_no_habit_with_a_fixed_session_or_on_a_declined_weekday(client, people, db_session, clock):
     athlete, plan = await _tuesdays(client, db_session, people, clock)
-    await co.set_fixed(db_session, plan, athlete, cp.Fixed(4, 60))
+    co.add_fixed(plan, cp.Fixed(4, 60))
     page = (await client.get("/coaching")).text
     assert "comptée comme une séance dure" in page and HABIT not in page
-    assert co.fixed_of(await _plan_of(db_session, athlete)) == cp.Fixed(4, 60, cp.FIXED_NAME)
+    assert co.fixed_of(await _plan_of(db_session, athlete)) == (cp.Fixed(4, 60, cp.FIXED_NAME),)
 
 
 async def test_no_habit_on_a_declined_weekday(client, people, db_session, clock):
@@ -656,7 +656,7 @@ async def test_not_every_tuesday_puts_the_week_back_and_never_sets_it_again(clie
     run_id = next(r for r in await _rows(db_session, athlete) if r.day == TUE).activity_id
     r = await client.post(f"/coaching/runs/{run_id}/pas-chaque-semaine", data={}, headers=HTMX)
     plan = await _plan_of(db_session, athlete)
-    assert plan.fixed == {"declined": [1]} and co.fixed_of(plan) is None
+    assert plan.fixed == {"declined": [1]} and co.fixed_of(plan) == ()
     card = _card(r.text)
     assert ONE_OFF in card and HABIT not in card and "coach-run-weekly" not in card
     rows = await _rows(db_session, athlete)
@@ -687,16 +687,17 @@ async def test_the_correction_takes_the_habit_with_it(client, people, db_session
     assert sorted(x[1:] for x in _state_of(await _rows(db_session, athlete), answers=False) if x[1] != TUE) == \
         sorted(x[1:] for x in before if x[1] != TUE), "every other session as it was (a regeneration may renumber)"
     r = await client.post(f"/coaching/runs/{run_id}/corriger", data={}, headers=HTMX)
-    assert HABIT in _card(r.text) and co.fixed_of(await _plan_of(db_session, athlete)) is not None
+    assert HABIT in _card(r.text) and co.fixed_of(await _plan_of(db_session, athlete))
 
 
-async def test_removed_from_ma_seance_fixe_it_never_comes_back(client, people, db_session, clock):
-    """« Retirer » in « Ma séance fixe »: as « Pas tous les mardis » — the week as the one-off reading has it, and
+async def test_stopped_from_the_calendar_it_never_comes_back(client, people, db_session, clock):
+    """« Ne plus répéter » on one of its days: as « Pas tous les mardis » — the week as the one-off reading has it, and
     the next Tuesday's hard run no longer sets it."""
     athlete, _p = await _tuesdays(client, db_session, people, clock)
     await client.get("/coaching")
-    r = await client.post("/coaching/fixe/retirer")
-    assert r.status_code == 303
+    ahead = next(x for x in await _rows(db_session, athlete) if x.day == TUE + timedelta(weeks=1) and cp.is_fixed(x.structure))
+    r = await client.post(f"/coaching/sessions/{ahead.id}/weekly/stop", headers=HTMX)
+    assert r.status_code == 200
     plan = await _plan_of(db_session, athlete)
     assert plan.fixed == {"declined": [1]}
     page = _main((await client.get("/coaching")).text)
@@ -710,12 +711,13 @@ async def test_removed_from_ma_seance_fixe_it_never_comes_back(client, people, d
     assert (await _plan_of(db_session, athlete)).fixed == {"declined": [1]}
 
 
-async def test_moved_in_ma_seance_fixe_the_day_it_leaves_is_declined(client, people, db_session, clock):
+async def test_moved_to_another_weekday_the_day_it_leaves_is_declined(client, people, db_session, clock):
     athlete, _p = await _tuesdays(client, db_session, people, clock)
     await client.get("/coaching")
-    await client.post("/coaching/fixe", data={"fixed_day": "3", "fixed_minutes": "60", "fixed_name": ""})
+    ahead = next(x for x in await _rows(db_session, athlete) if x.day == TUE + timedelta(weeks=1) and cp.is_fixed(x.structure))
+    await client.post(f"/coaching/sessions/{ahead.id}/weekly", data={"fixed_day": "3", "fixed_minutes": "60", "fixed_name": ""})
     plan = await _plan_of(db_session, athlete)
-    assert co.fixed_of(plan) == cp.Fixed(3, 60, cp.FIXED_NAME) and co.declined_days(plan) == [1]
+    assert co.fixed_of(plan) == (cp.Fixed(3, 60, cp.FIXED_NAME),) and co.declined_days(plan) == [1]
     assert HABIT not in _main((await client.get("/coaching")).text), "no longer its Tuesday: not said"
 
 
@@ -725,10 +727,10 @@ async def test_the_follower_sees_the_sessions_never_the_notice(client, people, d
     athlete, _p = await _tuesdays(client, db_session, people, clock, coach=True)
     _as(client, people.coach)
     page = (await client.get(f"/coaching/athletes/{athlete.id}?d={(TUE + timedelta(weeks=1)).isoformat()}")).text
-    assert co.fixed_of(await _plan_of(db_session, athlete)) == cp.Fixed(1, 95, cp.FIXED_NAME)
+    assert co.fixed_of(await _plan_of(db_session, athlete)) == (cp.Fixed(1, 95, cp.FIXED_NAME),)
     page = re.sub(r"<script.*?</script>", "", page, flags=re.S)  # the page's own scripts name the notice
     assert "pf-coach-runcard" not in page and "Pas tous les" not in page and "presque tous les" not in page
-    assert "Séance fixe" in page
+    assert "Séance dure" in page
     first = _state_of(await _rows(db_session, athlete))
     _as(client, athlete)
     assert HABIT in _card(_main((await client.get("/coaching")).text))
