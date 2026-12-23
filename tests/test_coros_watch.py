@@ -124,11 +124,10 @@ async def _records(db, user) -> list[WatchWorkout]:
                                   .order_by(WatchWorkout.id).execution_options(populate_existing=True))).all())
 
 
-CLOCK = co.Clock(NOW, UTC, TODAY)
-
-
-async def _said(db, user, row) -> str | None:
-    return (await cw.shown(db, user, [row], CLOCK)).get(row.id)
+async def _held(db, row) -> bool:
+    """COROS holds the session as the plan has it now."""
+    w = await db.scalar(select(WatchWorkout).where(WatchWorkout.session_id == row.id))
+    return bool(w and w.workout_id > 0 and w.payload_hash and w.source_hash == watch_targets.source_hash(row))
 
 
 # ── the mapping ─────────────────────────────────────────────────────────────
@@ -196,7 +195,7 @@ async def test_today_s_session_is_sent_once_and_nothing_else(db_session, fake):
     assert (w.provider, w.session_id, w.workout_id, w.day) == ("coros", row.id, 6, TODAY) and w.payload_hash
     before = len(fake.calls)
     assert await cw.run(db_session, NOW + timedelta(hours=2)) == 0 and len(fake.calls) == before
-    assert await _said(db_session, user, row) == "sent"
+    assert await _held(db_session, row)
 
 
 async def test_nothing_is_sent_when_it_should_not_be(db_session, fake):
@@ -222,23 +221,24 @@ async def test_the_session_of_a_day_marked_unavailable_is_sent_too(db_session, f
     assert await cw.run(db_session, NOW) == 1 and len(fake.calendar) == 1
 
 
-async def test_what_a_session_says_of_the_watch(db_session, fake):
+async def test_today_s_session_proposes_the_sending_only_while_it_is_off(db_session, fake, monkeypatch):
     user, plan = await _athlete(db_session, on=False)
     row, later = await _session(db_session, plan), await _session(db_session, plan, day=TODAY + timedelta(days=2))
-    done = await _session(db_session, plan, status=co.DONE)
-    rows = [row, later, done]
-    assert await cw.shown(db_session, user, rows, CLOCK) == {row.id: "off", later.id: "off"}
+    rows = [row, later, await _session(db_session, plan, status=co.DONE)]
+    assert await cw.offered(db_session, user, rows, TODAY) == {row.id}
+
+    async def garmin(_db, _user_id):
+        return [N(provider="garmin")]
+
+    with monkeypatch.context() as m:
+        m.setattr(watch_targets, "links", garmin)
+        assert await cw.offered(db_session, user, rows, TODAY) == set(), "already sent to a Garmin"
     await cw.turn(db_session, user, True)
     await db_session.commit()
-    assert await cw.shown(db_session, user, rows, CLOCK) == {row.id: "soon", later.id: "morning"}
-    night = co.Clock(NOW.replace(hour=23), UTC, TODAY)
-    assert await cw.shown(db_session, user, rows, night) == {later.id: "morning"}
-    early = co.Clock(NOW.replace(hour=3), UTC, TODAY)
-    assert await cw.shown(db_session, user, rows, early) == {row.id: "morning", later.id: "morning"}
-    await cw.run(db_session, NOW)
-    assert await cw.shown(db_session, user, rows, CLOCK) == {row.id: "sent", later.id: "morning"}
+    assert await cw.offered(db_session, user, rows, TODAY) == set(), "on: nothing said"
+    await cw.turn(db_session, user, False)
     await coros.disconnect(db_session, await coros.connection_for(db_session, user.id))
-    assert await cw.shown(db_session, user, rows, CLOCK) is None
+    assert await cw.offered(db_session, user, rows, TODAY) == set()
 
 
 async def test_a_session_of_that_name_already_there_is_not_made_again(db_session, fake):
@@ -256,13 +256,13 @@ async def test_an_answer_lost_never_makes_a_second_one(db_session, fake):
     assert await cw.run(db_session, NOW) == 0 and len(fake.calendar) == 1
     await db_session.refresh(user)
     await db_session.refresh(row)
-    assert await _said(db_session, user, row) != "sent"
+    assert not await _held(db_session, row)
     fake.lose = set()
     n = len(fake.calls)
     assert await cw.run(db_session, NOW + timedelta(minutes=10)) == 0 and len(fake.calls) == n  # not before RETRY
     await cw.run(db_session, NOW + cw.RETRY)
     assert len(fake.calendar) == 1 and (await _records(db_session, user))[0].workout_id == 6
-    assert await _said(db_session, user, row) == "sent"
+    assert await _held(db_session, row)
 
 
 async def test_a_session_changed_that_day_is_rewritten_in_place(db_session, fake):
@@ -271,7 +271,7 @@ async def test_a_session_changed_that_day_is_rewritten_in_place(db_session, fake
     await cw.run(db_session, NOW)
     row.minutes, row.structure = 40, cp.default_structure(cp.FOOTING, 40)
     await db_session.commit()
-    assert await _said(db_session, user, row) != "sent"
+    assert not await _held(db_session, row)
     assert await cw.run(db_session, NOW + timedelta(minutes=10)) == 1
     assert {i: c["courseName"] for i, c in fake.calendar.items()} == {6: "Footing 40 min"}
 
@@ -314,7 +314,7 @@ async def test_a_workout_deleted_or_locked_at_coros_is_left_alone(db_session, fa
     assert await cw.run(db_session, NOW + timedelta(minutes=10)) == 0 and fake.calendar == kept
     n = len(fake.calls)
     await cw.run(db_session, NOW + timedelta(hours=3))
-    assert len(fake.calls) == n and await _said(db_session, user, row) != "sent"
+    assert len(fake.calls) == n and not await _held(db_session, row)
 
 
 async def test_a_refused_token_is_refreshed_once(db_session, fake):

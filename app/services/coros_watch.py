@@ -350,32 +350,18 @@ async def forget(db: AsyncSession, user_id: int) -> None:
     await db.execute(delete(WatchWorkout).where(WatchWorkout.user_id == user_id, WatchWorkout.provider == PROVIDER))
 
 
-async def shown(db: AsyncSession, user: User, rows, c) -> dict[int, str] | None:
-    """What each coming session says of the watch, on the athlete's own page at `c` (coaching.Clock): « sent » (COROS
-    holds it as the plan has it now), « soon » (today's, it leaves at the next round), « late » (a sending that did not
-    end: tried again), « morning » (it leaves the morning of its day), « off » (the switch is off). None when nothing
-    can be sent; nothing for a session COROS no longer lets us change, nor for today's once the day's sending is over."""
+async def offered(db: AsyncSession, user: User, rows, today: date) -> set[int]:
+    """Today's sessions whose detail proposes to turn the sending on: the switch off, the link usable. Nothing is said
+    while it is on (owner, 23 Dec 2026, of « Part sur ta COROS le matin même »: « pas utile »), as for Garmin, nor to an athlete whose plan already goes to a Garmin."""
     from app.services import health_consent
 
-    offered = await offer(db, user)
-    if offered is None or not health_consent.given(user):
-        return None
-    hour = c.now.astimezone(c.zone).hour
-    coming = [r for r in rows if r.day >= c.today and _sendable(r)]
-    if not offered["on"]:
-        return {r.id: "off" for r in coming}
-    records = {w.session_id: w for w in await _records(db, user.id) if w.day == c.today}
-    out = {}
-    for row in coming:
-        record = records.get(row.id)
-        if row.day > c.today or (record is None and hour < FIRST_HOUR):
-            out[row.id] = "morning"
-        elif record is not None and record.payload_hash and record.source_hash == watch_targets.source_hash(row):
-            if record.workout_id > 0:
-                out[row.id] = "sent"
-        elif FIRST_HOUR <= hour < LAST_HOUR and (record is None or record.workout_id != LEFT):
-            out[row.id] = "late" if record is not None and not record.payload_hash else "soon"
-    return out
+    mine = {r.id for r in _todays(rows, today)}
+    if not mine or not health_consent.given(user):
+        return set()
+    switch = await offer(db, user)
+    if switch is None or switch["on"] or any(c.provider == "garmin" for c in await watch_targets.links(db, user.id)):
+        return set()
+    return mine
 
 
 def queue(user_id: int) -> None:
