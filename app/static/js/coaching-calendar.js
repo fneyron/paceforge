@@ -157,9 +157,20 @@
   window.addEventListener('hashchange', rateFromNotification);
 
   document.addEventListener('htmx:afterSettle', function () {
+    // « Déplacer » tapped in the open session: it closes, the days to choose from are in the calendar under it (owner,
+    // 23 Dec 2026: « Quand je clique sur déplacer ça plante »: the calendar waited, hidden by the session)
+    if (sheet && document.getElementById('coach-moving')) {
+      hide();
+      if (history.state && history.state.pfSheet && history.replaceState) history.replaceState(null, '', location.href);
+    }
     if (sheet) {  // the swap of an action inside the open session: it stays open, as it is now
       var art = articleOf(sheet);
-      if (art && PHONE.matches) { var id = sheet; show(art, false); sheet = id; }
+      if (art && PHONE.matches) {
+        var id = sheet; show(art, false); sheet = id;
+        // a change refused: said where it was asked, not on the page the session covers
+        var refused = document.querySelector('.pf-cal-page > .pf-coach-error'), head = art.querySelector('.pf-cal-stitle');
+        if (refused && head) { head.before(refused); art.querySelector('.pf-cal-sbody').scrollTop = 0; }
+      }
       else {
         sheet = null; document.documentElement.classList.remove('pf-sheet-open');
         if (history.state && history.state.pfSheet && history.replaceState) history.replaceState(null, '', location.href);
@@ -393,6 +404,21 @@
   }, true);
   document.querySelectorAll('.pf-build').forEach(total);
   document.body.addEventListener('htmx:afterSwap', function () { document.querySelectorAll('.pf-build').forEach(total); });
+
+  // ── « Modifier »: another type offers its own intensities, and either change gives the pace back to the plan ──
+  root.addEventListener('change', function (event) {
+    var kind = event.target.matches('[data-edit-kind]'), form = event.target.form;
+    if (!form || !kind && !event.target.matches('[data-edit-level]')) return;
+    var level = form.querySelector('[data-edit-level]'), pace = form.querySelector('[data-edit-pace]');
+    if (kind) {
+      var levels = event.target.selectedOptions[0].dataset.levels.split(' ');
+      Array.prototype.forEach.call(level.options, function (o) { o.disabled = levels.indexOf(o.value) < 0; });
+      level.value = levels[0];
+    }
+    if (!pace) return;
+    pace.value = '';
+    pace.disabled = form.querySelector('[data-edit-kind]').value === 'cotes';
+  });
 
   // the tap's own click (on whatever bar or gap was under the finger) is the one already followed
   root.addEventListener('click', function (event) {

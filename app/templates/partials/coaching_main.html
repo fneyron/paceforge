@@ -389,8 +389,12 @@
                     <form method="post" action="{{ base }}/sessions/{{ s.id }}/edit" hx-post="{{ base }}/sessions/{{ s.id }}/edit" {{ swap|safe }} class="pf-coach-form pf-edit-simple">
                         {{ keep() }}
                         <div class="pf-fgrid">
-                        {% call field("coach-kind-" ~ s.id, "Type") %}<select id="coach-kind-{{ s.id }}" name="kind" class="pf-coach-select">{% for k, word in p.kinds %}<option value="{{ k }}"{% if k == s.kind %} selected{% endif %}>{{ word }}</option>{% endfor %}</select>{% endcall %}
+                        {% call field("coach-kind-" ~ s.id, "Type") %}<select id="coach-kind-{{ s.id }}" name="kind" class="pf-coach-select" data-edit-kind>{% for k, word in p.kinds %}<option value="{{ k }}" data-levels="{{ a.form.allowed[k]|join(' ') }}"{% if k == s.kind %} selected{% endif %}>{{ word }}</option>{% endfor %}</select>{% endcall %}
                         {% call field("coach-dur-" ~ s.id, "Durée") %}<select id="coach-dur-{{ s.id }}" name="minutes" class="pf-coach-select">{{ durations(20, s.minutes) }}</select>{% endcall %}
+                        {#- the intensity and the pace (owner, 23 Dec 2026: « On ne peut pas modifier allure et
+                            intensité ? »): only the kind's own intensities, the pace « Automatique » unless chosen -#}
+                        {% call field("coach-level-" ~ s.id, "Intensité", not a.form.paces) %}<select id="coach-level-{{ s.id }}" name="level" class="pf-coach-select" data-edit-level>{% for n, word, offered in a.form.levels %}<option value="{{ n }}"{% if n == a.form.level %} selected{% endif %}{% if not offered %} disabled{% endif %}>{{ word }}</option>{% endfor %}</select>{% endcall %}
+                        {% if a.form.paces %}{% call field("coach-pace-" ~ s.id, "Allure") %}<select id="coach-pace-{{ s.id }}" name="pace" class="pf-coach-select" data-edit-pace{% if a.form.climb %} disabled{% endif %}><option value="">Automatique</option>{% for value, word in a.form.paces %}<option value="{{ value }}"{% if value == a.form.pace %} selected{% endif %}>{{ word }}</option>{% endfor %}</select>{% endcall %}{% endif %}
                         </div>
                         <button type="submit" id="coach-save-{{ s.id }}" class="pf-btn pf-btn-primary pf-btn-sm">Enregistrer</button>
                     </form>

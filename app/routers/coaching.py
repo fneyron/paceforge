@@ -1507,8 +1507,10 @@ def _session_routes(prefix: str, scope_of) -> APIRouter:
 
     @r.post(prefix + "/sessions/{session_id}/edit", response_class=HTMLResponse)
     async def session_edit(session_id: int, request: Request, kind: str = Form(...), minutes: str = Form(...),
-                           v: str = Form(default=""), scope: Scope = Depends(scope_of),
-                           db: AsyncSession = Depends(get_db)):
+                           level: str | None = Form(default=None), v: str = Form(default=""),
+                           scope: Scope = Depends(scope_of), db: AsyncSession = Depends(get_db)):
+        """« Modifier » › « Simple ». `pace` is read from the form itself: sent empty it means « Automatique », which
+        FastAPI would read as not sent."""
         _writable(scope)
         _plan, row = await _row(db, scope, session_id)
         c = await co.clock(db, scope.athlete)
@@ -1516,7 +1518,9 @@ def _session_routes(prefix: str, scope_of) -> APIRouter:
         try:
             if row.status != co.PLANNED:
                 raise co.Invalid("Cette séance ne se modifie plus.")
-            co.edit(row, c.now, kind=kind, minutes=minutes, origin=scope.origin)
+            pace = (await request.form()).get("pace")
+            co.edit(row, c.now, kind=kind, minutes=minutes, origin=scope.origin, level=level,
+                    pace=None if pace is None else str(pace).strip())
         except co.Invalid as e:
             error = str(e)
         return await _after(request, db, scope, d=row.day, v=v, error=error)

@@ -1558,8 +1558,24 @@ def set_ressenti(row: CoachingSession, value) -> None:
     row.ressenti = level
 
 
-def edit(row: CoachingSession, now: datetime, *, kind: str, minutes, origin: str) -> None:
-    """« Modifier »: the duration and the kind; the session is pinned (a regeneration never rewrites it)."""
+def clean_pace(value: str) -> list[int]:
+    """The pace chosen, in s/km: « 280 », or the « 275-285 » an AI adjustment had set and the form sends back."""
+    try:
+        ends = [int(x) for x in str(value).split("-")]
+    except ValueError as e:
+        raise Invalid("Allure inconnue.") from e
+    lo, hi = cp.PACE_RANGE
+    if len(ends) not in (1, 2) or not all(lo <= x <= hi for x in ends):
+        raise Invalid("Allure inconnue.")
+    return [min(ends), max(ends)]
+
+
+def edit(row: CoachingSession, now: datetime, *, kind: str, minutes, origin: str, level: str | None = None,
+         pace: str | None = None) -> None:
+    """« Modifier »: the kind, the duration, the intensity and the pace; the session is pinned (a regeneration never
+    rewrites it). `level`: one of the kind's (cp.levels_of), else the kind's own; None: not asked, kept. `pace`: s/km
+    (clean_pace), "" for the plan's own; None: not asked. It is the session's « cible », which « Prévu », the calendar
+    feed and the watch already read; never on a climb nor on a bike."""
     if row.kind == cp.RACE:
         raise Invalid("La course se modifie sur sa page.")
     if cp.is_event(row.structure):
@@ -1567,9 +1583,29 @@ def edit(row: CoachingSession, now: datetime, *, kind: str, minutes, origin: str
     if kind not in cp.EDITABLE:
         raise Invalid("Type de séance inconnu.")
     minutes = clean_minutes(minutes)
-    if (kind, minutes) != (row.kind, row.minutes):
-        sport = cp.sport_of(row.structure) if (row.structure or {}).get("sport") else None
-        row.kind, row.minutes, row.structure = kind, minutes, cp.default_structure(kind, minutes, sport)
+    before, bike = row.structure or {}, cp.is_bike(row.structure)
+    allowed, was = cp.levels_of(kind, bike), cp.main_level(row.kind, row.structure)
+    if level is not None and level not in ("1", "2", "3", "4"):
+        raise Invalid("Intensité inconnue.")
+    wanted = int(level) if level is not None else was if kind == row.kind else allowed[0]
+    if wanted not in allowed and (kind != row.kind or wanted != was):
+        wanted = allowed[0]
+    if kind == cp.FOOTING and wanted == 3 and minutes > cp.STEADY_HARD_MAX:
+        raise Invalid("Un effort soutenu d’une traite tient une heure au plus : raccourcis le footing, ou découpe-le "
+                      "avec «\u00a0Par blocs\u00a0».")
+    structure = dict(before)
+    if (kind, minutes, wanted) != (row.kind, row.minutes, was):
+        sport = cp.sport_of(before) if before.get("sport") else None
+        structure = cp.default_structure(kind, minutes, sport, wanted if wanted in allowed else None)
+        if (kind, minutes) == (row.kind, row.minutes) and before.get("climb"):  # the intensity alone: its climb stays
+            structure["climb"] = before["climb"]
+    if pace is not None:
+        aims = {k: v for k, v in (structure.get("cible") or {}).items() if k != "pace"}
+        if pace and not bike and kind != cp.HILLS:
+            aims["pace"] = clean_pace(pace)
+        structure = {k: v for k, v in structure.items() if k != "cible"} | ({"cible": aims} if aims else {})
+    if (kind, minutes, structure) != (row.kind, row.minutes, before):
+        row.kind, row.minutes, row.structure = kind, minutes, structure
         touch(row, now)
     row.pinned, row.origin = True, origin
 

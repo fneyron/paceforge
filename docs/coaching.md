@@ -532,10 +532,23 @@ aussi ? ». Le jour choisi, « Séance » (« Ajouter une séance » jusqu’au 
 séance à venir, « Modifier » › « Par blocs » écrivent une séance bloc par bloc.
 
 Propriétaire, 21 décembre 2026 (« l’expérience est pas terrible ») : « Modifier » ouvre un seul panneau, « Simple »
-(type et durée) ou « Par blocs » (le constructeur), un seul affiché à la fois ; pendant qu’il est ouvert, les autres
+(type, durée, intensité et allure) ou « Par blocs » (le constructeur), un seul affiché à la fois ; pendant qu’il est ouvert, les autres
 boutons de la séance s’effacent et il devient « Fermer ». Chaque libellé est au-dessus de son champ, les champs courts
 côte à côte (répétitions, effort et récup d’un bloc sur une ligne), un seul « Ajouter le bloc N » à la fois. Le
 « + » en haut de Coaching ajoute une séance le jour choisi, un événement ce jour-là, ou ouvre « Mes événements ».
+
+Propriétaire, 23 décembre 2026 (« On ne peut pas modifier allure et intensité ? ») : « Simple » les propose aussi.
+
+- **Intensité** : celles du type, la sienne d’abord (`coaching_plan.levels_of`). Un footing : facile, très facile ou
+  soutenu ; une sortie longue : facile ou très facile ; une récup : très facile ou facile ; une séance : soutenu
+  (efforts de 8 min au seuil, Seiler 2013) ou vite (efforts de 3 min, Esfarjani 2007 ; à vélo 4 min, Stepto 1999) ;
+  les côtes gardent la leur. Les zones de cardio et l’allure suivent. Un footing soutenu a l’allure du seuil, ses
+  minutes comptent comme dures, et il s’arrête à 1 h (`STEADY_HARD_MAX`) : à l’état stable maximal de lactate,
+  l’effort s’arrête au bout de 55 min environ (Baron 2008).
+- **Allure** : « Automatique » (celle tirée de la vitesse critique) ou une allure précise, à 5 s près, rangée dans la
+  « cible » de la séance (`structure.cible.pace`) que « Prévu », le calendrier et la montre lisent déjà ; jamais en
+  côte ni à vélo. Sur la montre, une allure seule devient une plage de ± 5 s/km (`PACE_ROOM_S`, choix pratique).
+  Changer le type ou l’intensité la remet sur « Automatique ».
 
 | Ce qui | Comment | D’où |
 |---|---|---|
@@ -2056,6 +2069,9 @@ DOI vérifiés sur Crossref)
   interactive effects of exercise intensity and total work duration. *Scandinavian Journal of Medicine & Science
   in Sports*, 23(1), 74–83. [10.1111/j.1600-0838.2011.01351.x](https://doi.org/10.1111/j.1600-0838.2011.01351.x).
   Essai randomisé, 35 cyclistes amateurs entraînés.
+- Baron B., Noakes T. D., Dekerle J., Moullan F., Robin S., Matran R., Pelayo P. (2008). Why does exercise terminate
+  at the maximal lactate steady state intensity? *British Journal of Sports Medicine*, 42(10), 828–833.
+  [PubMed 18070803](https://pubmed.ncbi.nlm.nih.gov/18070803/).
 - Seiler S., Hetlelid K. J. (2005). The impact of rest duration on work intensity and RPE during interval training.
   *Medicine & Science in Sports & Exercise*, 37(9), 1601–1607.
   [10.1249/01.mss.0000177560.18014.d8](https://doi.org/10.1249/01.mss.0000177560.18014.d8). 9 coureurs très

@@ -777,6 +777,8 @@ def hard_minutes(structure: dict | None) -> float:
     for step in (structure or {}).get("steps", []):
         if step.get("t") == "bloc" and step.get("level", 0) >= 3:
             total += step["reps"] * step["effort"]
+        elif step.get("t") == "continu" and step.get("level", 0) >= 3:  # a footing a person made « soutenu »
+            total += step.get("min") or 0
     return total
 
 
@@ -947,14 +949,34 @@ def keep_sport(old: dict | None, new: dict | None) -> dict:
     return with_sport(new, value) if value in SPORTS else dict(new or {})
 
 
-def default_structure(kind: str, minutes: int, sport: str | None = None) -> dict:
+# ── « Modifier » › « Simple »: the intensity and the pace a person sets ──
+STEADY_HARD_MAX = 60  # minutes: a « soutenu » footing in one go stops there — at the maximal lactate steady state exercise ends after about 55 min (Baron 2008)
+PACE_RANGE, PACE_STEP = (150, 720), 5  # choix pratique: a typed pace, from 2:30 to 12:00 /km, to 5 s
+
+
+def levels_of(kind: str, bike: bool = False) -> tuple[int, ...]:
+    """The intensities a session of this kind may have, its own first: an easy kind stays easy (only a footing may be
+    run « soutenu »), a « Séance » is run at the threshold or at « vite » (each with its own format: BY_LEVEL), a climb
+    at its template's."""
+    return {FOOTING: (2, 1, 3), LONG: (2, 1), RECUP: (1, 2), QUALITY: (3, 4),
+            HILLS: (3,) if bike else (4,)}.get(kind, (2,))
+
+
+# a « Séance » by its intensity: 8-min efforts at the threshold (Seiler 2013); « vite », held about 6 min in one go
+# (Billat 1994), in efforts of 3 min on foot (Esfarjani 2007) and 4 min on a bike (Stepto 1999)
+BY_LEVEL = {3: "seuil", 4: "intervalles"}
+BIKE_BY_LEVEL = {3: "v_seuil", 4: "v_pma"}
+
+
+def default_structure(kind: str, minutes: int, sport: str | None = None, level: int | None = None) -> dict:
     """What a session a person added or retyped is made of: a steady effort for the easy kinds; for a quality kind,
     its first template with as many repetitions as fit the duration (a ride's: the cycling ones). `sport`: said in
-    the structure when given (with_sport)."""
+    the structure when given (with_sport). `level`: the intensity asked, one of levels_of's (None: the kind's own)."""
     if sport is not None:
-        return with_sport(default_structure(kind, minutes), sport) if sport != BIKE else _bike_default(kind, minutes)
+        return with_sport(default_structure(kind, minutes, level=level), sport) if sport != BIKE \
+            else _bike_default(kind, minutes, level)
     if kind in (QUALITY, HILLS):
-        key = "seuil" if kind == QUALITY else "cotes_courtes"
+        key = BY_LEVEL.get(level or 3, "seuil") if kind == QUALITY else "cotes_courtes"
         _k, effort, recov, _l, lo, hi, _s, _r = TEMPLATES[key]
         room = minutes - WARM_UP - COOL_DOWN
         reps = int(clamp((room + recov) // (effort + recov), 1, hi)) if room >= effort else 0
@@ -965,13 +987,14 @@ def default_structure(kind: str, minutes: int, sport: str | None = None) -> dict
                 structure["steps"][-1]["min"] += pad
                 return structure
         return steady(minutes, 3)
-    return steady(minutes, 1 if kind == RECUP else 3 if kind == RACE else 2, "course" if kind == RACE else "continu")
+    return steady(minutes, level or (1 if kind == RECUP else 3 if kind == RACE else 2),
+                  "course" if kind == RACE else "continu")
 
 
-def _bike_default(kind: str, minutes: int) -> dict:
+def _bike_default(kind: str, minutes: int, level: int | None = None) -> dict:
     """default_structure for a ride: the cycling templates (v_seuil, v_montees), else a steady ride."""
     if kind in (QUALITY, HILLS):
-        key = "v_seuil" if kind == QUALITY else "v_montees"
+        key = BIKE_BY_LEVEL.get(level or 3, "v_seuil") if kind == QUALITY else "v_montees"
         _k, effort, recov, _l, lo, hi, _s, _r = TEMPLATES[key]
         room = minutes - WARM_UP - COOL_DOWN
         reps = int(clamp((room + recov) // (effort + recov), 1, hi)) if room >= effort else 0
@@ -982,7 +1005,7 @@ def _bike_default(kind: str, minutes: int) -> dict:
                 structure["steps"][-1]["min"] += pad
                 return structure
         return with_sport(steady(minutes, 3), BIKE)
-    return with_sport(steady(minutes, 1 if kind == RECUP else 3 if kind == RACE else 2,
+    return with_sport(steady(minutes, level or (1 if kind == RECUP else 3 if kind == RACE else 2),
                              "course" if kind == RACE else "continu"), BIKE)
 
 
