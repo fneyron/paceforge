@@ -115,7 +115,6 @@ async def health_page(db: AsyncSession, user_id: int, today: date | None = None,
     out["trends"] = [t for t in (trends.get("weight"), trends.get("body_fat")) if t]
     out["explanations"] = sante_explain.build(out)
     out["verdict"] = verdict(out)
-    out["radar"] = sante_charts.radar(out)
     return out
 
 
@@ -251,7 +250,6 @@ def _compute(nights, sessions, today: date, until: date, r, samples, has_watch: 
         hrv_days = out["vfc"]["by_day"] if out["vfc"] else {}
         out["orbit"] = sante_charts.orbit(nights, hrv_days, [x for x in sessions if x.end_day <= until], today)
         out["insights"] = sante_charts.insights(nights, hrv_days, [x for x in sessions if x.end_day <= until], today)
-        out["sleep_hrv"] = sante_charts.sleep_hrv(nights, today, out["vfc"]["usual_band"] if out["vfc"] else None)
         # one load for every view (sante_load): today's bounds, the nights' resting HR and the sessions' peak
         rest = nt.rest_hr(nights, until)
         load = st.loads(sessions, until, rest, peak, sex)
@@ -277,7 +275,6 @@ def _compute(nights, sessions, today: date, until: date, r, samples, has_watch: 
     out["hr_zones"] = running_zones(max_heart_rate, done, until)
     # the larger charts (owner, 2026-12-18: radars, clouds of points, bars): sante_charts
     out["volume"] = sante_charts.weeks(done, until, out["hr_zones"].get("reference"))
-    out["calendar"] = sante_charts.calendar(done, until)
     out["hr_reference"] = {k: out["hr_zones"][k] for k in ("reference", "source", "estimated", "evidence")}
     out["load"] = sante_load.card(sessions, until, load)
     out["fitness"] = training_view.footing(done, until, peak)
@@ -740,11 +737,7 @@ def _night_card(nights, metric: str, today: date, day: dict) -> dict | None:
     c["status"] = card_status(nights, metric, day)
     # « habituel 62–68 »: the band the last night is read against, as drawn (the « Cette nuit » row)
     c["usual"] = (f"{viz.num(bands[-1][0])}–{viz.num(bands[-1][1], unit=unit)}" if bands[-1] else None)
-    c["usual_band"] = bands[-1]
     c["by_day"] = {d: (v, b) for d, v, b in zip(days, values, bands)}  # sante_charts.orbit and insights
-    # the bullet gauge of « Cette nuit » (sante_charts.gauge): last night's value, the 7-night mean, the band
-    latest = max(i for i, v in enumerate(values) if v is not None)
-    c["gauge"] = sante_charts.gauge(values[latest], averages[-1].get("value"), bands[-1])
     current = nights.get(today)
     value = current.value(metric) if current else None
     # Keep today's value distinct from the most recent observation. The chart

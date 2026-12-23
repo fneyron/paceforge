@@ -54,12 +54,7 @@ def test_help_bubbles_sit_right_with_human_names_and_clear_the_tab_bar():
     # one place: last in its header (after the value or the status), on the right
     head = html.split('<section id="sommeil"')[1].split("</header>")[0]
     assert head.index("pf-panel-value") < head.index("pf-help")
-    trends = _env().get_template("partials/sante_trends.html").render(page={"trends": [
-        {"key": "weight", "title": "Poids", "delta": "−0,3 kg en 4 sem.", "value": "65 kg", "latest": ""}]})
-    head = trends.split('class="pf-measurement-head"')[1].split("</div>")[0]
-    assert head.index("pf-trend-delta") < head.index("pf-help") and 'aria-label="À propos du poids"' in head
     assert ":is(.pf-health-panel-heading, .pf-measurement-head, .pf-card-top) > :is(.pf-help, .pf-head-end) { margin-left: auto;" in CSS
-    assert head.count("pf-head-end") == 1  # the delta and the (i) wrap together, never the (i) alone on the left
     phone = CSS.split("@media (max-width: 480px) {\n    .pf-help-tip")[1].split("}\n}")[0]
     assert "z-index: 50" in phone and "bottom: calc(63px + 1.0625rem + env(safe-area-inset-bottom" in phone
     assert ".pf-native .pf-help-tip { bottom: calc(20px + env(safe-area-inset-bottom" in phone
@@ -245,7 +240,6 @@ def test_desktop_chart_text_keeps_its_size():
     # from 600 px (re-audit 2026-10-31: a 768 px tablet printed its axis at 19 px, over the card titles); a phone keeps
     # its 11 units
     assert "@media (min-width: 600px) {\n    .pf-viz-svg { font-size: calc(12px / var(--pf-viz-k, 1.0909)); }" in CSS
-    assert ".pf-activities .pf-activity-chart { max-width: calc(560px + 34px); }" in CSS
 
 
 # ── accessibility ───────────────────────────────────────────────────────────

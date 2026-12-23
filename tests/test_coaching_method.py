@@ -1,4 +1,4 @@
-"""Réglages › « Comment ton plan est écrit » (services/coaching_method): the plan first, and only its own rules."""
+"""Réglages › « Comment mon plan est écrit » (services/coaching_method): the plan first, and only its own rules."""
 from sqlalchemy import select
 
 from app.models.coaching import CoachingPlan
@@ -25,7 +25,7 @@ async def test_only_this_plans_rules_are_said(client, people, beta, db_session, 
     _as(client, athlete)
     await _plan(client, db_session, athlete)
     how = await _method(db_session, athlete, intent=cp.PROGRESSER, level="regulier")
-    assert sum(p["now"] for p in how["phases"]) == 1 and how["volume"]
+    assert sum(p["now"] for p in how["phases"]) == 1
     assert "10 % par semaine" in _said(how) and "Garder la forme" not in _said(how) and cm.BEGINNER not in _said(how)
     assert how["facts"][1][0] == "1 max" and "Ajustement par une IA" not in _said(how)
     held = await _method(db_session, athlete, intent=cp.ENTRETIEN)

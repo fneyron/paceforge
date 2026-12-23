@@ -28,13 +28,13 @@ def test_night_selection_dates_across_month_and_year():
 
 
 def test_page_shows_charge_and_no_list_of_activities():
-    """The 7 days' list left Santé (owner, 2026-12-18: « trop d'infos inutile »): Activités lists them; Entraînement
-    keeps its load chart and a link there."""
+    """The 7 days' list left Santé (owner, 2026-12-18: « trop d'infos inutile »): Coaching lists them; Entraînement
+    keeps its load chart."""
     sessions = [_session(D, 40, sid=2, name="Sortie récente"),
                 _session(D - timedelta(days=7), 40, sid=1, name="Sortie ancienne")]
     p = sante._compute(_nights(_rich(), sessions), sessions, D, D, None, {}, True, 190, {})
     html = _env().get_template("partials/sante_page.html").render(page=p)
-    assert '<section id="charge-detail"' in html and 'href="/activities"' in html
+    assert '<section id="charge-detail"' in html
     assert 'id="activites-recentes"' not in html and 'pf-recent-activities' not in html
     assert html.index('<section id="entrainement"') < html.index('id="zones-fc"')
     assert '<section id="courbes"' not in html  # no weigh-in: no Corps card

@@ -114,7 +114,7 @@ async def test_a_typed_weight_stays_a_value_without_a_chart(db_session, test_use
     p = await sante.health_page(db_session, test_user.id, today=TODAY, now=NOW)
     weight = next(t for t in p["trends"] if t["key"] == "weight")
     assert (weight["title"], weight["value"], weight["chart"]) == ("Poids du profil", "71,0 kg", None)
-    html = _env().get_template("partials/sante_trends.html").render(page=p)
+    html = _env().get_template("partials/sante_page.html").render(page=p)
     assert "71,0 kg" in html and "Valeur du profil" in html
 
 

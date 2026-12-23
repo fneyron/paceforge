@@ -106,6 +106,9 @@ async def _settings_context(request: Request, user: User, db: AsyncSession, **fl
     # Réglages › Connexions › Apple Santé: the phones linked (the same rows /mobile/devices lists)
     if "phones_linked" not in flags:
         flags["phones_linked"], flags["phones_last_sync"] = await _phones_linked(db, user.id)
+    # Profil › « FC maximale » left empty: the one every page uses, said instead of a bare « auto »
+    if "hr_auto" not in flags:
+        flags["hr_auto"] = None if user.max_heart_rate else await _hr_auto(db, user)
     # Profil › « Source prioritaire »: only with two sources or more to choose from
     flags.setdefault("health_sources", await _health_sources(db, user.id, flags))
     # Entraînement and Partage: the plan's settings (once Coaching's « Options du plan »), while Coaching exists
@@ -154,6 +157,19 @@ async def render(request: Request, user: User, db: AsyncSession, status_code: in
     """Réglages drawn again with a message on one of its rows (a form refused: answered 200 or its own status)."""
     ctx = await _settings_context(request, user, db, **flags)
     return templates.TemplateResponse(request, "settings.html", context=ctx, status_code=status_code)
+
+
+async def _hr_auto(db: AsyncSession, user: User) -> int | None:
+    """The maximum heart rate read from the runs, else from the age (heart_rate_reference.resolve); None: neither."""
+    from app.services import heart_rate_reference
+    from app.services.sante_training import athlete_today
+
+    try:
+        peak = (await heart_rate_reference.for_athlete(db, user.id, await athlete_today(db, user.id)))["reference"]
+    except Exception:
+        logger.exception("The maximum heart rate failed on the settings page")
+        return None
+    return round(peak) if peak else None
 
 
 async def _phones_linked(db: AsyncSession, user_id: int) -> tuple[int, str | None]:

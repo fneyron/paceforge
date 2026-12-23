@@ -610,7 +610,7 @@ def run_card(state: co.State, card: "runs_.Card") -> dict:
 # never shown: the plan is automatic, nobody needs a coach to have one)
 FOLLOWER = "la personne qui suit ton plan"
 COMMENT = "Commentaire"
-# « Comment ton plan est écrit »: what a follower never reads, said while the athlete shows nobody their heart rate and
+# « Comment mon plan est écrit »: what a follower never reads, said while the athlete shows nobody their heart rate and
 # recovery; once they show someone, the true sentence (services/coaching_method)
 NEVER_WHY = "La personne qui suit ton plan ne voit jamais pourquoi."
 SHARED_WHY = "Seules les personnes à qui tu montres ton cardio et ta récupération voient pourquoi."

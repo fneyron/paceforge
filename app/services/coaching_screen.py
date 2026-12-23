@@ -10,7 +10,7 @@ What this module gives the template (`page`):
 - `head`: « J‑176 · MaaXi 26 · 12h49 » (coaching_view.header);
 - `strip`: the plan at a glance — one bar per week as tall as its planned time, the current week and the tallest
   labelled with their hours, the phases present under it as a one-line legend of their names (their dates and how
-  the volume evolves — `volume_line` — are in Réglages › « Comment ton plan est écrit »: owner, 6 Dec 2026);
+  the volume evolves — `volume_line` — are in Réglages › « Comment mon plan est écrit »: owner, 6 Dec 2026);
 - `week` and `month`: the same days twice — the week shown (seven days, each with its sessions in full: what is
   planned with its targets, what was done) and the month shown (Monday-to-Sunday rows, each week's « Base · 3h59 /
   8h15 » and the one sentence of an automatic change). The page shows one of them (CSS: the month on wide screens,
@@ -82,8 +82,6 @@ WARM_FEEL = "Très facile, pour te chauffer."
 COOL_FEEL = "Très facile, pour finir."
 REST_WORD = "Repos"
 OFF_WORD = "Indispo"
-OFF_ACTION = "Je ne suis pas disponible ce jour"
-ON_ACTION = "Finalement, je suis disponible"
 EXTRA_WORD = "Hors plan"
 EXTRA_TITLE = "Sortie hors plan"
 NOTHING_PLANNED = "Rien ce jour-là"
@@ -995,7 +993,6 @@ def detail(day: date, ctx: Ctx, base: str) -> dict:
     return {"iso": day.isoformat(), "title": day_title(day, today), "sessions": sessions, "extras": extras,
             "went": went, "off": off, "away": away, "coming": coming,
             "can_off": not ctx.coach and day > today and day <= ctx.last + timedelta(days=6),
-            "off_label": ON_ACTION if off else OFF_ACTION,
             "rate_id": rate["id"] if rate else None,
             "rest": not sessions and not extras and not went,
             # « Ajouter une séance »: a kind and a duration, or built block by block; « Chaque semaine » ticked, a weekly one

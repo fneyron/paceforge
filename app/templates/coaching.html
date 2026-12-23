@@ -18,26 +18,26 @@
     {% if not scope.coach %}<a href="/activities" class="pf-back pf-old-shell-only">{{ icon("chev-l", "w-4 h-4") }}Activités</a>{% endif %}
     <div class="pf-head pf-coach-head{{ ' has-plans' if followed }}">
         <h1 class="pf-h1">Coaching</h1>
-        {% if not scope.coach %}<div class="pf-coach-headbtns">
-            {#- « + » (owner, 21 Dec 2026: « Événements en bas c'est un peu caché il faut peut-être un + pour ajouter
-                séances ou événements »): a session on the day open, an event, the events' list. The only button of the
-                line (owner, 23 Dec 2026: « C’est un peu encombré l’entête »): « Mes tests » and « Suivre un autre plan »,
-                rarely needed, are its last lines -#}
+        {#- « + », the head's one button (owner, 21 Dec 2026: « il faut peut-être un + pour ajouter séances ou
+            événements »; 23 Dec: « C’est un peu encombré l’entête »), and the only way to act on a day: the card under
+            the calendar has no button of its own (same day: « Tu as remis les boutons en bas je ne comprends pas ») -#}
+        {#- « + »; on a phone, the same block is the panel of the day tapped: a plan only looked at keeps that, without « + » -#}
+        <div class="{{ 'pf-coach-headbtns' if not scope.readonly else 'pf-coach-dayonly' }}">
             <details class="pf-coach-addmenu" id="coach-addmenu">
                 <summary class="pf-coach-optbtn pf-coach-plus" aria-label="Ajouter">{{ icon("plus", "w-5 h-5", "2.2") }}{% if events and events.pending %}<i class="pf-coach-dot" aria-hidden="true"></i>{% endif %}</summary>
-                <div class="pf-coach-menu">
-                    <a id="coach-add-session" data-add-session href="/coaching?jour={{ p.selected if p.detail.can_add else p.today }}&amp;ajout=1#coach-add">{{ icon("plus", "w-5 h-5", "2") }}<span>Une séance<small>Le jour choisi dans le calendrier</small></span></a>
-                    <a id="coach-add-event" data-add-event href="/coaching/evenements/nouveau?jour={{ p.selected }}">{{ icon("flag", "w-5 h-5", "1.9") }}<span>Un événement<small>Sortie de groupe, stage, course à plusieurs</small></span></a>
+                <div class="pf-coach-menu" tabindex="-1">
+                    {% include "partials/coaching_day_menu.html" %}
+                    {% if not scope.coach %}<div class="pf-coach-menu-all is-plusonly">
                     <a id="coach-events-list" href="/coaching/evenements">{{ icon("calendar", "w-5 h-5", "1.9") }}<span>Mes événements{% if events and events.pending %}<small class="is-pending">{{ events.pending }} {{ "invitation" if events.pending == 1 else "invitations" }} à répondre</small>{% endif %}</span></a>
                     <a id="coach-tests-link" href="/coaching/tests">{{ icon("chart", "w-5 h-5", "1.9") }}<span>Mes tests</span></a>
-                    {% if followed %}<a id="coach-follow-add" href="/coaching/athletes">{{ icon("eye", "w-5 h-5", "1.9") }}<span>Suivre un autre plan</span></a>{% endif %}
+                    </div>{% endif %}
                 </div>
             </details>
-        </div>{% endif %}
+        </div>
         {% include "partials/_app_settings.html" %}
     </div>
     {#- whose plan is on screen, and the others one touch away: « Mon plan » (to make, for a person who has none),
-        then each plan followed; one more code: « + » › « Suivre un autre plan », or Réglages › « Suivre un plan » -#}
+        then each plan followed; one more code: Réglages › « Suivre un plan » -#}
     {% if followed %}<nav class="pf-coach-plans" aria-label="Plans">
         <a href="{{ '/coaching' if own_plan else '/coaching?refaire=1' }}"{% if not scope.coach %} aria-current="page"{% endif %}>Mon plan</a>
         {% for a in followed %}<a href="/coaching/athletes/{{ a.id }}"{% if scope.coach and scope.athlete.id == a.id %} aria-current="page"{% endif %}>{{ a.name }}</a>{% endfor %}
@@ -52,7 +52,7 @@
 
     {#- Coaching › Événements (docs/evenements.md), above the calendar (owner, 22 Dec 2026: at the bottom « on ne sais
         même pas qu’il existe »): one line, only when something waits — an invitation to answer, else the next event.
-        Creating one: the day's « Événement » and « + »; the whole list: « + » › « Mes événements » -#}
+        Creating one: « + »; the whole list: « + » › « Mes événements » -#}
     {% if events and (events.pending or events.next) %}
     {% set e = none if events.pending else events.next[0] %}
     <a class="pf-ev-next{{ ' is-pending' if events.pending }}" id="coach-events-all" href="/coaching/evenements{% if e %}/{{ e.event.id }}{% endif %}">{{ icon("flag", "w-5 h-5", "1.9") }}<span>{% if e %}<b>{{ e.event.title }}</b><small>{{ e.when }}{% if e.member.answer == "peutetre" %} · peut-être{% endif %}</small>{% else %}<b>{{ events.pending }} {{ "invitation" if events.pending == 1 else "invitations" }} à répondre</b><small>Mes événements</small>{% endif %}</span>{{ icon("chev-r", "pf-chev") }}</a>

@@ -17,7 +17,7 @@
             <h1 class="pf-h1{{ ' pf-h1-sub' if in_coaching and not has_plan }}">{{ "Coaching" if has_plan else "Activités" }}</h1>
             <div id="sync-msg" role="status" aria-live="polite" class="pf-label"></div>
             {% if coros and coros.sessions %}{{ coros_src.line() }}{% endif %}
-            {#- the Garmin contract: once for the list (each Garmin entry names its device), and the chart under it -#}
+            {#- the Garmin contract: once for the list (each Garmin entry names its device) -#}
             {% if garmin and garmin.sessions %}{{ data_src.line(garmin.line) }}{% endif %}
         </div>
         {% if user.has_strava_linked and user.has_strava_app and user.strava_credentials_valid %}
@@ -43,22 +43,8 @@
     </div>
     {% endif %}
 
-    {#- Santé's Entraînement card's link (?depuis=): the activities it counts, its total, the way back to all -#}
-    {% if recent %}
-    <section id="recent" aria-labelledby="recent-h">
-        <div class="pf-week-heading">
-            <h2 id="recent-h" class="pf-h3">{{ recent.label }}</h2>
-            {% if recent.activities %}<p class="pf-label tabular-nums"><b class="text-gray-700">{{ recent.hours }}</b>{% if recent.km > 0 %} · {{ '%.0f'|format(recent.km) }} km{% endif %}{% if recent.dplus_formatted %} · {{ recent.dplus_formatted }}{% endif %}</p>{% endif %}
-        </div>
-        {% for activity in recent.activities %}{% include "partials/activity_row.html" %}{% endfor %}
-        {% if not recent.activities %}<p class="pf-sante-note">Aucune activité sur ces jours.</p>{% endif %}
-        <a class="pf-sum-link" href="/activities">Toutes tes activités</a>
-    </section>
-    {% else %}
-
-    {#- the sport filter: over the list, for the 12 weeks' chart under it too (page 1), whose measure it keeps -#}
-    {% set w = training.weeks if training else none %}
-    {% set keep_m = w.m if w and w.m != "duree" else none %}{% set carry = w and w.measures|length > 1 %}
+    {#- the weeks' chart and « FC en footing » are Santé's (owner, 23 Dec 2026: « supprime les doublons »): each week's
+        heading says its time, distance and climb -#}
     {% include "partials/activity_filters.html" %}
 
     {% if weeks %}
@@ -88,9 +74,6 @@
         <a href="/settings" class="pf-secondary-button">Choisir une connexion</a>
         {% endif %}
     </div>
-    {% endif %}
-    {% if training and training.weeks %}{% include "partials/activity_training.html" %}{% endif %}
-    {% if training and training.easy %}{% include "partials/activity_easy.html" %}{% if coros and coros.sessions %}{{ coros_src.fitness_only("mt-2") }}{% endif %}{% endif %}
     {% endif %}
 </div>
 {% endblock content %}

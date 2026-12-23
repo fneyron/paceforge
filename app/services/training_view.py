@@ -1,34 +1,9 @@
-"""Activités, top of the page (v3, moved from Santé › Entraînement and
-Tendances): how the weeks go and heart rate at easy pace — training, never
-recovery (v4.1, owner 2026-10-08: recovery lives on Santé only, like WHOOP
-and Oura keep it on their home; « ce ne doit pas être redondant ni trop
-compliqué »: no recovery line, no taper line, no fond et fatigue model here).
-From the activities alone, never a planned race, so it works without a watch
-at night and without a race in the app. partials/activity_training.html
-draws it on page 1, the sport filter (Tout · Course · Trail · Vélo · Autre)
-right under « Semaines », filtering the chart and the list alike.
+"""What training alone says, never recovery (v4.1, owner 2026-10-08), read from the activities, never a planned race:
 
-- A1 « Semaines » (v4.3, owner: « Base-toi sur l'état de l'art, là c'est
-  incompréhensible le schéma, il y a trop d'infos » — Strava's weekly
-  progress, Garmin Connect's weekly volume): ONE measure at a time, a
-  segmented control « Durée · Distance · D+ » (Distance only when some
-  activity has one, D+ only when the 12 weeks hold some: an activity
-  without D+ adds 0), « Durée » by default (every sport counts). 12 weekly
-  bars and nothing else: the current week lighter (hatched, « Semaine en
-  cours » in its readout, « semaine en cours » in the legend), one dashed line at the average of the
-  complete weeks, labelled « moy. ». The weeks as the list's headings count
-  them (week_totals: the athlete's local Mondays, the same sport filter, its duplicates and
-  false starts out, moving time): a week's own total only on a tap (its
-  heading prints it); the resting readout is the average, « 12h20 » under
-  « Moy. par semaine · 11 sem. » (the complete weeks since the first
-  activity): two lines, the context on the small top one. No band, no ◆, no ▲, no D+ marks: the single-run spike
-  (a run > 10 % longer, on distance, than the longest of the 30 days before
-  it, never a race nor an effort of 6 h or more; Frandsen 2025: 1.5–2.3×
-  overuse injuries) is a worded tag on its row in the list, « plus longue
-  que d'habitude » (spike_ids). The toggle and the filter work without JS
-  (a GET form, links).
-- A2 « FC en footing » (opens itself when flagged; under « Tout », « Course »
-  and « Trail »: its runs are runs): one dot per flat easy run, its HR and
+- the single-run spike (spike_ids), a worded tag on the run's row in the list (Coaching › Liste), « plus longue
+  que d'habitude »: a run > 10 % longer, on distance, than the longest of the 30 days before it, never a race nor
+  an effort of 6 h or more (Frandsen 2025: 1.5–2.3× overuse injuries);
+- « FC en footing » (footing), Santé's card: its runs are runs): one dot per flat easy run, its HR and
   speed from its km splits after the first 10 min within ± 2 % of grade when
   the athlete's runs have them (Vesterinen 2014; sante_training.comparable),
   its HR moved to the athlete's reference pace (one Theil–Sen slope over 12
@@ -46,21 +21,16 @@ right under « Semaines », filtering the chart and the list alike.
   fatigue » (Buchheit 2014): never « fatigue ».
 """
 import logging
-from datetime import date, datetime, time, timedelta, timezone
+from datetime import date, datetime, timedelta
 
-from sqlalchemy import String, and_, cast, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models.activity import Activity
-from app.services import race_prep as rp
 from app.services import sante_training as st
 from app.services import viz
-from app.services.activity_dedupe import SPORT_GROUPS, find_duplicate_ids, is_false_start
-from app.services.viz import MOIS, MOIS_L, NBSP, X1, d_long, hm, hm_long, num
+from app.services.viz import MOIS_L, num
 
 logger = logging.getLogger(__name__)
 
-WEEKS = 12
 SPIKE, SPIKE_DAYS = 1.10, 30  # Frandsen 2025
 FORM_DAYS = 120
 EASY_DAYS = 182  # the dots of 6 months
@@ -78,14 +48,9 @@ EASY_HELP = ("Chaque point est un footing sur du plat, sa FC ramenée à {pace} 
 FLAG_LINE = "Tes 2 dernières sorties faciles : cœur plus haut que d'habitude, à la même allure."
 AFTER_ULTRA = "après ultra"  # the fold's note instead of « à surveiller », 21 days after an ultra (H)
 SPIKE_TAG = "plus longue que d'habitude"  # the list row's tag of a single-run spike (v4.3)
-# « Durée · Distance · D+ »: (key, the toggle's word, the figure's title, the spoken unit)
-MEASURES = (("duree", "Durée", "Durée par semaine"), ("distance", "Distance", "Distance par semaine"),
-            ("dplus", "D+", "Dénivelé positif par semaine"))
-FLOOR = {"duree": 60, "distance": 10, "dplus": 100}  # the axis never shorter: a light week is no tall bar
-FOOTING_SPORTS = (None, "run", "trail")  # « FC en footing » under these filters: its dots are runs
 
 
-# ── A1 Semaines ─────────────────────────────────────────────────────────────
+# ── the list's spikes ───────────────────────────────────────────────────────
 
 def is_race(s: st.Session) -> bool:
     """A race, from the activity alone: marked so on Strava, or an effort of 6
@@ -121,150 +86,6 @@ async def spike_ids(db: AsyncSession, user_id: int, since: date, now: datetime |
     except Exception:
         logger.exception("Activités › spikes failed for user %d", user_id)
         return set()
-
-
-def _sport_where(sport: str | None):
-    """The list's sport filter (dashboard._sport_filter), as a where clause."""
-    if sport in SPORT_GROUPS:
-        return Activity.sport_type.in_(SPORT_GROUPS[sport])
-    if sport == "other":
-        return Activity.sport_type.not_in([t for types in SPORT_GROUPS.values() for t in types])
-    return None
-
-
-async def week_totals(db: AsyncSession, user_id: int, sport: str | None,
-                      now: datetime, zone=None) -> tuple[list[dict], date | None]:
-    """The last 12 weeks, oldest first, exactly as the list's week headings count them (dashboard._week_groups):
-    Monday to Sunday on the athlete's clock (sante_training.athlete_clock, the list's; 2026-10-14: they were UTC
-    Mondays, so a run at 00:30 on a Monday in Paris fell in the week before), the same sport filter, the duplicates
-    among those activities and the false starts left out, the moving time; {monday, current, count, minutes, km,
-    dplus}. And the Monday of the first activity of that filter ever (the average reads the complete weeks since).
-    `zone`: athlete_clock's, when the caller read it."""
-    if zone is None:
-        zone = await st.athlete_clock(db, user_id)
-    this_monday = st.local_monday(now, zone)
-    lo = this_monday - timedelta(weeks=WEEKS - 1)
-
-    def midnight(d: date) -> datetime:  # a local day's 00:00, in UTC (as activities are stored)
-        return datetime.combine(d, time.min, tzinfo=zone).astimezone(timezone.utc)
-    has_splits = and_(Activity.splits_metric.is_not(None), cast(Activity.splits_metric, String).not_in(("null", "[]")))
-    where = [Activity.user_id == user_id]
-    if (f := _sport_where(sport)) is not None:
-        where.append(f)
-    rows = (await db.execute(select(Activity.id, Activity.start_date, Activity.sport_type, Activity.distance,
-                                    Activity.moving_time, Activity.total_elevation_gain, has_splits,
-                                    Activity.average_heartrate)
-                             .where(*where, Activity.start_date >= midnight(lo),
-                                    Activity.start_date < midnight(this_monday + timedelta(weeks=1))))).all()
-    first = (await db.execute(select(func.min(Activity.start_date)).where(*where))).scalar()
-
-    class _Row:  # what activity_dedupe reads
-        def __init__(self, r):
-            self.id, self.start_date, self.sport_type, self.distance, self.moving_time = r[0], st._utc(r[1]), r[2], \
-                r[3] or 0, r[4] or 0
-            self.dplus, self.splits_metric, self.average_heartrate = r[5] or 0, bool(r[6]), r[7]
-
-    acts = [_Row(r) for r in rows]
-    skip = find_duplicate_ids(acts)
-    out = []
-    for i in range(WEEKS):
-        m = lo + timedelta(weeks=i)
-        week = [a for a in acts if a.id not in skip and not is_false_start(a)
-                and st.local_monday(a.start_date, zone) == m]
-        out.append({"monday": m, "current": m == this_monday, "count": len(week),
-                    "minutes": sum(a.moving_time for a in week) / 60, "km": sum(a.distance for a in week) / 1000,
-                    "dplus": sum(a.dplus for a in week)})
-    return out, (st.local_monday(first, zone) if first else None)
-
-
-def _big(v: float, key: str) -> str:
-    """A week's value as the readout prints it (a plain no-break space: the display font has no narrow one)."""
-    if key == "duree":
-        return hm(v)
-    if key == "distance":
-        return f"{num(v)}{NBSP}km"
-    return "+" + f"{int(round(v)):,}".replace(",", NBSP) + f"{NBSP}m"
-
-
-def _said(v: float, key: str) -> str:
-    if key == "duree":
-        return hm_long(v)
-    if key == "distance":
-        return f"{num(v)} kilomètre{'s' if round(v) > 1 else ''}"
-    return f"{int(round(v))} mètre{'s' if round(v) > 1 else ''} de dénivelé positif"
-
-
-def _avg_rounded(v: float, key: str) -> float:
-    """A mean: durations to 5 min, distances to 1 km, climbs to 10 m."""
-    return round(v / 5) * 5 if key == "duree" else round(v) if key == "distance" else round(v / 10) * 10
-
-
-def _chart(weeks: list[dict], key: str, title: str, n_avg: int, sport: str | None, this_monday: date) -> dict:
-    """One measure's 12 bars (see the module docstring)."""
-    field = {"duree": "minutes", "distance": "km", "dplus": "dplus"}[key]
-    values = [w[field] for w in weeks]
-    done = [v for w, v in zip(weeks, values) if not w["current"]][-n_avg:] if n_avg else []
-    avg = sum(done) / len(done) if done else None
-    n = len(weeks)
-    xs = viz.slot_x(n)
-    bw = round(min(18, X1 / n * 0.62), 1)
-    vmax = max(values + ([avg] if avg else []) + [FLOOR[key]]) * 1.08
-    y = viz.scale(0, vmax, 14, 132)
-    cols, r, a, h = [], [], [], []
-    for i, (w, v) in enumerate(zip(weeks, values)):
-        m = w["monday"]
-        col = {"i": i, "x": round(xs[i] - bw / 2, 1), "w": bw, "cx": xs[i], "cur": w["current"]}
-        if v > 0:
-            col.update(y=y(v), h=round(132 - y(v), 1))
-        cols.append(col)
-        # the readout's two lines: its context on the small top line, the value alone under it (« aucune activité »
-        # after a « — » only: short, it never wraps)
-        head = "Semaine en cours" if w["current"] else rp.week_label(m)
-        if not w["count"]:
-            r.append([head, "—", "aucune activité"])
-            a.append(f"Semaine du {d_long(m)}" + (", en cours" if w["current"] else "") + " : aucune activité")
-        else:
-            r.append([head, _big(v, key), ""])
-            a.append(f"Semaine du {d_long(m)}" + (", en cours" if w["current"] else "") + f" : {_said(v, key)}")
-        # the week in the list below (page 1 holds the last 6 weeks), the filter kept
-        weeks_ago = (this_monday - m).days // 7
-        href = f"#week-{m.isoformat()}" if weeks_ago < 6 else (
-            f"/activities?page={weeks_ago // 6 + 1}" + (f"&sport={sport}" if sport else "") + f"#week-{m.isoformat()}")
-        h.append({"href": href, "label": "Voir la semaine"} if w["count"] else None)
-    c = {"key": f"semaines-{key}", "n": n, "W": viz.W, "H": 156, "X1": X1, "cols": cols, "base": 132,
-         "avg": y(avg) if avg else None, "cur": bool(cols[-1].get("h")),
-         "xt": [{"x": xs[i], "label": f"{w['monday'].day} {MOIS[w['monday'].month - 1]}"}
-                for i, w in enumerate(weeks) if (n - 1 - i) % 3 == 0],
-         "summary": f"{title} sur 12 semaines. La semaine en cours est hachurée"
-                    + (", une ligne marque la moyenne des semaines complètes." if avg else "."),
-         "title": title, **viz._data(xs, [], [w["monday"] for w in weeks], r, a, h=h)}
-    # resting readout: the average (each week's own total is its list heading's: printed there, on a tap here); its
-    # context on the top line, short enough for one line from a 340 px phone (« Moy. », « sem. »: the app's own
-    # abbreviations), the value alone under it
-    if avg is not None:
-        mean = _avg_rounded(avg, key)
-        over = f"sur {n_avg} semaine{'s' if n_avg > 1 else ''}"
-        return viz.rest(c, [f"Moy. par semaine{NBSP}· {n_avg}{NBSP}sem.", _big(mean, key), ""],
-                        f"{_said(mean, key)} par semaine en moyenne, {over} complète{'s' if n_avg > 1 else ''}. "
-                        "Choisis une semaine pour voir son total.", back=n - 1)
-    return viz.rest(c, ["12 semaines", title, ""],
-                    f"{title} sur 12 semaines. Choisis une semaine pour voir son total.", back=n - 1)
-
-
-def semaines(weeks: list[dict], first: date | None, measure: str | None, sport: str | None = None) -> dict | None:
-    """« Semaines »: the measures offered, the one shown (`measure` when offered, else « Durée ») and one chart
-    per measure offered (the toggle switches them in place, ?m= without JS); None without any activity in the
-    12 weeks (for this filter). The average reads the complete weeks since the first activity's (H)."""
-    if not any(w["count"] for w in weeks):
-        return None
-    offered = [k for k, _, _ in MEASURES if k == "duree" or (k == "distance" and any(w["km"] > 0 for w in weeks))
-               or (k == "dplus" and any(round(w["dplus"]) >= 1 for w in weeks))]
-    this_monday = weeks[-1]["monday"]
-    since = max(weeks[0]["monday"], first) if first else weeks[0]["monday"]
-    n_avg = sum(1 for w in weeks if not w["current"] and w["monday"] >= since)
-    charts = {k: _chart(weeks, k, title, n_avg, sport, this_monday) for k, _, title in MEASURES if k in offered}
-    return {"measures": [(k, label) for k, label, _ in MEASURES if k in offered],
-            "m": measure if measure in offered else "duree", "charts": charts}
 
 
 # ── A2 FC en footing ────────────────────────────────────────────────────────
@@ -335,31 +156,3 @@ def footing(sessions: list[st.Session], today: date, peak: float | None) -> dict
     # its number is printed once: Santé › Forme rests on it (sante.py); Activités keeps its latest run and says the
     # word on its fold
     return c
-
-
-# ── the block ───────────────────────────────────────────────────────────────
-
-async def training_top(db: AsyncSession, user_id: int, now: datetime | None = None, sport: str | None = None,
-                       measure: str | None = None, zone=None, *, today: date | None = None,
-                       sessions: list[st.Session] | None = None) -> dict | None:
-    """What partials/activity_training.html draws for the sport filter `sport` (None: every sport), or None on a
-    failure (the list below never blanks for it): « Semaines » (None without an activity in its 12 weeks) and
-    « FC en footing » (under « Tout », « Course » and « Trail »). No planned race is read. `zone`:
-    sante_training.athlete_clock's, when the caller read it."""
-    try:
-        now = now or datetime.now(timezone.utc)
-        zone = zone if zone is not None else await st.athlete_clock(db, user_id)
-        weeks, first = await week_totals(db, user_id, sport, now, zone)
-        easy = None
-        if sport in FOOTING_SPORTS:
-            today = today if today is not None else await st.athlete_today(db, user_id, now, zone=zone)
-            sessions = sessions if sessions is not None else await st.load_sessions(db, user_id, today, zone=zone)
-            # their km splits: the same steady flat splits Santé › Forme reads (sante_training.comparable)
-            from app.services.heart_rate_reference import for_athlete
-
-            reference = await for_athlete(db, user_id, today, sessions=sessions, zone=zone)
-            easy = footing(sessions, today, reference["reference"]) if sessions else None
-        return {"weeks": semaines(weeks, first, measure, sport), "easy": easy}
-    except Exception:
-        logger.exception("Activités › training block failed for user %d", user_id)
-        return None

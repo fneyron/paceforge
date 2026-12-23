@@ -23,8 +23,9 @@ faire ».
   jours, un stage sur chacun de ses jours ; le jour choisi en donne la ligne avec un lien vers l’événement. Une
   personne qui suit le plan voit le type, le nom et l’heure, sans lien. Au-dessus du calendrier, une ligne
   donne les invitations à répondre, sinon le prochain événement ; rien quand il n’y a ni l’un ni l’autre (22 déc.
-  2026 : la section du bas passait inaperçue). Le jour choisi propose « Séance », « Événement » (à cette date) et
-  « Indispo ».
+  2026 : la section du bas passait inaperçue). « + », et le panneau du jour sur un téléphone,
+  proposent « Un événement » à la date choisie (23 déc. 2026). Le formulaire ne montre que type, nom, jour, heure et
+  lieu ; distance, D+, allure, places, parcours et infos sont dans « Plus de détails ».
 
 - **Le plan s’écrit autour** (21 déc. 2026) : « Je viens » fait de l’événement la séance du jour ; « Peut-être », « Je
   ne viens pas » ou une annulation rendent la semaine telle qu’elle était. Règles et sources : `docs/coaching.md` ›

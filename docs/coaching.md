@@ -533,8 +533,8 @@ Propriétaire, 21 décembre 2026 (« l’expérience est pas terrible ») : « M
 (type, durée, intensité et allure) ou « Par blocs » (le constructeur), un seul affiché à la fois ; pendant qu’il est ouvert, les autres
 boutons de la séance s’effacent et il devient « Fermer ». Chaque libellé est au-dessus de son champ, les champs courts
 côte à côte (répétitions, effort et récup d’un bloc sur une ligne), un seul « Ajouter le bloc N » à la fois. Le
-« + » en haut de Coaching ajoute une séance le jour choisi, un événement ce jour-là, ou ouvre « Mes événements »,
-« Mes tests » et, pour qui suit déjà quelqu’un, « Suivre un autre plan ». C’est le seul bouton de la ligne
+« + » en haut de Coaching ajoute une séance le jour choisi, un événement ce jour-là, rend ce jour indisponible ou
+disponible, ou ouvre « Mes événements » et « Mes tests ». C’est le seul bouton de la ligne
 (propriétaire, 23 décembre 2026 : « C’est un peu encombré l’entête »).
 
 Propriétaire, 23 décembre 2026 (« On ne peut pas modifier allure et intensité ? ») : « Simple » les propose aussi.
@@ -1497,9 +1497,21 @@ d’état qu’il faut expliquer est un défaut. Aucune règle du plan n’a cha
 **`/coaching`, de haut en bas** (`partials/coaching_main.html`, la partie remplacée sur place à chaque toucher ;
 `services/coaching_screen.py` fait chaque chaîne) :
 
-Sur un téléphone, en semaine, la carte du jour ne redit pas les séances (propriétaire, 23 déc. 2026 : « Pourquoi
-remettre la séance en dessous ? ») : elles s’ouvrent en touchant la semaine. Elle garde les actions du jour, et la séance
-faite dont le ressenti manque ; un jour passé sans rien de cela n’a pas de carte. En mois, la carte courte reste.
+**Ce qu’un toucher ouvre, sur un téléphone** (propriétaire, 23 déc. 2026 : « C’est quoi le mieux en ux ? […] faut peut
+être jour puis séance ? ») : la chose touchée. En semaine, une séance s’ouvre en plein écran, un événement ouvre sa page.
+La date, un jour vide ou un jour du mois (ses cases sont trop petites pour y viser une séance) ouvre **le panneau du
+jour**, qui monte du bas : les séances, sorties et événements du jour, puis « Une séance », « Un événement », « Je suis
+indisponible ». Il se ferme par ×, en touchant le calendrier, en le tirant vers le bas, par Échap ou la touche retour ;
+ouvrir une séance le ferme d’abord. C’est le bloc de « + » (`partials/coaching_day_menu.html`), pas un second. Sources :
+un panneau pour une tâche courte liée à l’écran, un seul à la fois, un bouton de fermeture visible, une vraie page pour
+ce qu’on lit longtemps ([NN/g](https://www.nngroup.com/articles/bottom-sheet/),
+[Apple](https://developer.apple.com/design/human-interface-guidelines/sheets)) ; l’ajout se fait depuis le jour dans
+[TrainingPeaks](https://help.trainingpeaks.com/hc/en-us/articles/360054734312) et
+[Runna](https://support.runna.com/en/articles/18483746-how-to-use-your-training-calendar).
+
+Sous le calendrier d’un téléphone, rien n’est redit (« Pourquoi remettre la séance en dessous ? », « Tu as remis les
+boutons en bas ») : seulement la séance faite dont le ressenti manque, un agenda plein, une séance partie ailleurs. Sur
+un écran large, le jour reste à côté du mois (sous la semaine), et « + » porte ses actions.
 
 1. **L’en-tête** : une ligne, « J‑54 · Trail des Crêtes · 5h00 » (le temps est le lien de la page de course ; sans
    course, le mot de l’intention), et « Options » (un bouton qui dit son nom).
@@ -1510,7 +1522,7 @@ faite dont le ressenti manque ; un jour passé sans rien de cela n’a pas de ca
    et **la phrase tirée du plan** sur son volume (`coaching_screen.volume_line`) — « De 3h00 à 8h15 par semaine ; une
    semaine plus légère sur quatre. », et quand il cesse de monter sa vraie raison : « Plafonné à 11h25 : le plafond
    pour une course de 12h49. » ou « Plafonné à 8h35 : trois jours de course, sortie longue de 3h30 au plus. » — sont
-   en tête de Réglages › « Comment ton plan est écrit » (`services/coaching_method`), plus sous les barres (propriétaire, 6 déc. 2026 :
+   en tête de Réglages › « Comment mon plan est écrit » (`services/coaching_method`), plus sous les barres (propriétaire, 6 déc. 2026 :
    « Il faut alléger la partie coaching il y a trop d'informations »).
 3. **Le calendrier, en semaine ou en mois.** Les deux vues sont dans la page ; la feuille de style en montre une : le
    **mois sur un écran large, la semaine sur un téléphone** (propriétaire, 18 déc. 2026 : « Met la vue mois par
@@ -1575,7 +1587,8 @@ faite dont le ressenti manque ; un jour passé sans rien de cela n’a pas de ca
      « Pas tous les mercredis » (la séance fixe posée par l’habitude) et « C’est ma séance de mardi » (une sortie hors
      plan) sont sur la page de l’activité.
    - **« Je ne suis pas disponible ce jour »** (et « Finalement, je suis disponible » ; à l’écran « Indispo » et « Disponible » depuis le
-     22 déc. 2026, la phrase entière pour un lecteur d’écran) sur chaque jour à venir : la date
+     22 déc. 2026 ; « Je suis indisponible » et « Je suis disponible » dans « + » et le panneau du jour depuis le 23)
+     pour chaque jour à venir : la date
      est gardée avec le plan (`coaching_plans.fixed`, sous « off », à côté des jours refusés à la séance fixe —
      `coaching.set_off`) et le plan déplace la séance de ce jour **par le chemin d’un jour plein de l’agenda**
      (`coaching_slots.place` : un autre jour libre de la même semaine, jamais deux jours durs de suite, seulement une
@@ -1614,19 +1627,18 @@ bas de la page.
 `#ressenti` est posé sur le ressenti de la séance faite de ce jour (sinon sur le jour lui-même). `?d=` est la même
 adresse, gardée pour les liens d’avant ; `?w=` une semaine, `?m=AAAA-MM` un mois, `?vue=semaine|mois` la vue.
 
-**Les options** (le bouton « Options » : une feuille avec JavaScript, la fin de la page sans) : une courte liste où
-chaque ligne a son titre **et une phrase qui dit ce qu’elle fait**, avec son icône — « Adapter à ma forme — Allège la
-séance du jour quand ta récupération est basse. » (l’interrupteur), « Mes jours de course — Les jours où tu peux
-courir, ta sortie longue. » (l’écran de départ, les séances faites restent), « Éviter mes rendez-vous — Le plan place tes séances hors de ton agenda. »
-(ex « Mon agenda » ; son panneau ne répète plus cette phrase sous son titre : retirée le 8 décembre 2026,
-propriétaire : texte inutile), « Envoyer mes séances dans mon calendrier — Apple, Google ou Outlook. » (ex « Dans mon
-calendrier »), « Partager mon plan », « Suivre un plan », « Comment ça marche » ; puis « Refaire le plan » et
-« Arrêter le coaching ».
+**Les réglages du plan** (Réglages › Entraînement et Partage). Chaque ligne se comprend seule et montre sa valeur.
+La première, **« Mon plan »**, est ouverte : l’objectif et sa date, les jours où l’athlète court, celui de la sortie
+longue, l’évolution du volume, puis « Modifier mon plan » (l’écran de départ ; les séances faites restent). Elle remplace
+« Objectif et jours de course » (propriétaire, 23 déc. 2026 : « Je comprends pas ce que ça veut dire » : rien n’y était
+montré, et « jours de course » se lisait aussi comme jours de compétition). Puis « Adapter à ma forme », « Envoyer mes
+séances sur ma montre » (sans marque), « Ajustement par une IA », « Éviter mes rendez-vous », « Voir mes séances dans
+mon agenda », « Comment mon plan est écrit » ; dans Partage, « Partager mon plan » et « Suivre un plan ».
 
-**« Comment ton plan est écrit »** (Réglages › Entraînement ; ailleurs dans ce document, son ancien nom : « Comment ça
+**« Comment mon plan est écrit »** (Réglages › Entraînement ; ailleurs dans ce document, son ancien nom : « Comment ça
 marche »). Refait le 23 décembre 2026 (propriétaire : « pas dingue en terme d’ux » ; c’était une liste d’une vingtaine
-de paragraphes). D’abord le plan de l’athlète : ses phases, leur couleur, leurs dates, celle du moment, et la phrase
-du volume. Puis trois chiffres : 80 % en aisance, une ou deux séances dures au plus, +10 % au plus par sortie. Puis les
+de paragraphes). D’abord le plan de l’athlète : ses phases, leur couleur, leurs dates, celle du moment (la phrase du
+volume est dans « Mon plan »). Puis trois chiffres : 80 % en aisance, une ou deux séances dures au plus, +10 % au plus par sortie. Puis les
 règles par question, repliées. Seules celles de ce plan sont dites (intention, niveau, sport, nombre de jours, course) :
 `services/coaching_method.method`.
 
@@ -1833,7 +1845,7 @@ Une app plus ancienne n’affiche pas « Calendrier Apple » : Google Agenda, Ou
 (Réglages iOS › Calendrier › Comptes › Ajouter un calendrier avec abonnement).
 
 **La séance du jour sur la montre COROS** (propriétaire, 22 déc. 2026 ; `services/coros_watch.py`). Réglages ›
-Entraînement › « Séance du jour sur ma COROS », éteint par défaut, proposé avec un plan et un lien COROS. Toutes les dix
+Entraînement › « Envoyer mes séances sur ma montre », éteint par défaut, proposé avec un plan et un lien COROS. Toutes les dix
 minutes (`paceforge.coros_workouts`), de 5 h à 22 h à l’heure de l’athlète, la séance prévue aujourd’hui part dans son
 calendrier COROS : ses blocs en durée, l’allure cible des efforts au seuil et « vite », sinon la fréquence cardiaque
 cible, les mêmes que « Prévu » (la correspondance de Garmin, `garmin_training.steps`). Aujourd’hui seulement : le serveur
