@@ -342,8 +342,10 @@ async def test_garmin_and_strava_stay_out(client, athlete, db_session):  # noqa:
         db_session.add(a)
         return a
 
-    kept = [run("Footing COROS", coros_activity_id=1), run("Nom Strava", coros_activity_id=2, strava_activity_id=12)]
-    out = [run("strava", strava_activity_id=13), run("garmin", garmin_activity_id=3),
+    kept = [run("Footing COROS", coros_activity_id=1), run("Wahoo", wahoo_activity_id=2)]
+    out = [run("Nom Strava", coros_activity_id=2, strava_activity_id=12),
+           run("effacée sur Strava", coros_activity_id=8, raw_data={"resource_state": 3}),
+           run("strava", strava_activity_id=13), run("garmin", garmin_activity_id=3),
            run("les deux", garmin_activity_id=4, coros_activity_id=5),
            run("marque", coros_activity_id=6, raw_data={"garmin_via": "garmin_connect_api"})]
     await db_session.flush()
@@ -355,6 +357,23 @@ async def test_garmin_and_strava_stay_out(client, athlete, db_session):  # noqa:
     assert not refused and one["kilometres"][0]["moving_time_s"] == 300
     for hidden in [a.id for a in out]:
         assert (await _tool(client, tokens["access_token"], "get_activity", activity_id=hidden))[1]
+
+
+async def test_a_session_done_by_a_strava_run_is_not_told(client, athlete, db_session, same_today):  # noqa: F811
+    plan = await _plan(client, db_session, athlete)
+    co.add(db_session, plan, same_today, same_today, NOW, kind="footing", minutes=45, origin="athlete")
+    run = Activity(user_id=athlete.id, strava_activity_id=9, coros_activity_id=9, sport_type="Run", name="x",
+                   start_date=NOW, distance=9000, moving_time=2820, elapsed_time=2820, total_elevation_gain=0,
+                   average_speed=3.2, raw_data={"utc_offset": 0, "resource_state": 3})
+    db_session.add(run)
+    await db_session.flush()
+    state = await co.sync(db_session, plan, athlete)
+    assert any(r.activity_id == run.id for r in state.rows)
+    await db_session.commit()
+    _id, tokens = await _link(client, athlete)
+    read, _ = await _tool(client, tokens["access_token"], "get_training_plan")
+    done = [s for s in read["sessions"] if s["date"] == same_today.isoformat()]
+    assert done and all(s["status"] == "non_communique" and "done_minutes" not in s for s in done)
 
 
 async def test_health_needs_its_box_and_the_consent_and_is_coros_only(client, athlete, db_session):  # noqa: F811

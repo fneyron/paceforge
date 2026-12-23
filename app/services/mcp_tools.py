@@ -7,7 +7,8 @@ session written here is the athlete's (pinned: the plan never rewrites it) and r
 What goes to an assistant goes to an AI, so what a source forbids to an AI stays out, as for the plan's own adjustment
 (services/plan_ai):
 - Garmin: no activity it linked, nor what a session took from one (`plan_ai.told`, `blank`);
-- Strava (API policy §5.3): no activity only Strava has, nor the name Strava gave to one a watch also recorded;
+- Strava (API policy §5.3): no activity Strava has, even one a watch also recorded: Strava's values replaced the
+  watch's on that row (activity_sources.adopt_watch_twin), and nothing derived from them goes (`_left_out`);
 - health: COROS's rows only (Oura §4(d) and WHOOP §4 refuse any AI; Garmin as above), with the health scope the
   athlete ticked and their consent to health data, both read at every call.
 """
@@ -104,7 +105,7 @@ def _session(row: CoachingSession, plan, garmin: plan_ai.Garmin) -> dict:
     out: dict[str, Any] = {
         "id": row.id, "date": row.day.isoformat(), "sport": SPORT_NAMES[co.row_sport(row, plan)],
         "status": plan_ai.told(row, garmin)}
-    if plan_ai.blank(row, garmin):  # written from a Garmin run
+    if plan_ai.blank(row, garmin):  # written from a run left out
         return {**out, "title": "non communiqué"}
     out |= {"title": cp.title(row.kind, row.structure), "kind": KIND_NAMES.get(row.kind, row.kind),
             "planned_minutes": row.minutes, "content": cp.describe(row.kind, row.structure) or None,
@@ -133,7 +134,7 @@ async def get_training_plan(db: AsyncSession, c: Caller, args: dict) -> dict:
     state = await _state(db, c.user)
     today = state.clock.today
     first, last = _span(args, today - timedelta(days=PLAN_DAYS[0]), today + timedelta(days=PLAN_DAYS[1]))
-    garmin = await plan_ai.garmin_of(db, c.user.id, state, health=False)
+    garmin = await _left_out(db, c, state)
     goal = state.goal
     race = {"name": goal.name, "date": goal.race_day.isoformat(), "distance_km": goal.km} if goal.race_day else None
     out = {"today": today.isoformat(), "sport": SPORT_NAMES[co.plan_sport(state.plan)], "race": race,
@@ -179,7 +180,7 @@ async def _written(db: AsyncSession, c: Caller, state: co.State, row: CoachingSe
     await db.flush()
     row_id = row.id
     state = await co.sync(db, state.plan, c.user)
-    garmin = await plan_ai.garmin_of(db, c.user.id, state, health=False)
+    garmin = await _left_out(db, c, state)
     now = next((r for r in state.rows if r.id == row_id), None)
     out = {"result": done, "session": _session(now, state.plan, garmin) if now is not None else None,
            "same_day": [_session(r, state.plan, garmin) for r in state.rows
@@ -265,10 +266,12 @@ async def delete_session(db: AsyncSession, c: Caller, args: dict) -> dict:
 # ── the activities ──────────────────────────────────────────────────────────
 
 def _shareable(user_id: int) -> tuple:
-    """The activities an assistant may read: a watch other than Garmin recorded them (the module's docstring)."""
+    """The activities an assistant may read: a watch other than Garmin recorded them, and Strava never wrote on the
+    row (its payload stays when the outing is deleted there: `resource_state`)."""
     from app.services import garmin_data
 
     return (Activity.user_id == user_id, Activity.garmin_activity_id.is_(None),
+            Activity.strava_activity_id.is_(None), Activity.raw_data["resource_state"].as_string().is_(None),
             Activity.raw_data["via"].as_string().is_distinct_from(garmin_data.VIA),
             Activity.raw_data[garmin_data.CARRY_VIA].as_string().is_distinct_from(garmin_data.VIA),
             or_(Activity.coros_activity_id.is_not(None), Activity.wahoo_activity_id.is_not(None),
@@ -280,15 +283,19 @@ def _activity(row, zone) -> dict:
 
     whole = api_v1._activity(row, zone)
     whole.pop("attribution"), whole.pop("sport_group")
-    if row.strava_activity_id is not None:
-        whole.pop("name")
-    whole["sources"] = [s for s in whole["sources"] if s.lower() != "strava"]
     whole["start"] = whole["start"].isoformat() if whole["start"] else None
     return {k: v for k, v in whole.items() if v is not None}
 
 
-LEFT_OUT = ("Activities only Strava or Garmin recorded are not shared with an assistant (their terms); they are in "
-            "PaceForge.")
+LEFT_OUT = ("Activities that Strava or Garmin has, even when the watch also recorded them, are not shared with an "
+            "assistant (their terms); they are in PaceForge.")
+
+
+async def _left_out(db: AsyncSession, c: Caller, state: co.State) -> plan_ai.Garmin:
+    """The activities no assistant reads, in plan_ai's terms: a session done by one of them is « non communiqué »."""
+    shared = set((await db.scalars(select(Activity.id).where(*_shareable(c.user.id)))).all())
+    ids = frozenset((await db.scalars(select(Activity.id).where(Activity.user_id == c.user.id))).all()) - shared
+    return plan_ai.Garmin(ids=ids, days=frozenset(s.day for s in state.runs if s.id in ids))
 
 
 async def list_activities(db: AsyncSession, c: Caller, args: dict) -> dict:
