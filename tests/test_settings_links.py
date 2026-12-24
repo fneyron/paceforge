@@ -377,15 +377,15 @@ async def test_a_typed_weight_is_dated_so_it_competes_with_weigh_ins(as_user: As
     from app.services.athlete_weight import athlete_weight
 
     now = datetime.now(timezone.utc)
-    db_session.add(MobileDaily(user_id=test_user.id, platform="ios", date=now.date(), metric="weight", value=74.0,
-                               sources=["Balance"], measured_at=now - timedelta(days=1)))
+    db_session.add(MobileDaily(user_id=test_user.id, platform="ios", date=now.date() - timedelta(days=40), metric="weight",
+                               value=74.0, sources=["Balance"], measured_at=now - timedelta(days=40)))
     test_user.weight_kg, test_user.weight_set_at = 72.0, None
     await db_session.flush()
     assert (await athlete_weight(db_session, test_user)).kg == 74.0  # an undated typed value loses
     assert (await as_user.post("/settings", data={"weight_kg": "70,5"})).status_code == 200
     assert test_user.weight_kg == 70.5 and now - timedelta(minutes=1) < test_user.weight_set_at.replace(
         tzinfo=timezone.utc) <= datetime.now(timezone.utc)
-    assert (await athlete_weight(db_session, test_user)).kg == 70.5  # typed after the weigh-in: it wins
+    assert (await athlete_weight(db_session, test_user)).kg == 70.5  # typed after an old weigh-in: it wins (test_athlete_weight: not over a recent one)
     typed_at = test_user.weight_set_at
     await as_user.post("/settings", data={"weight_kg": "70.5"})  # another field saved
     assert test_user.weight_set_at == typed_at  # same weight: not typed again
