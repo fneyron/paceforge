@@ -1583,10 +1583,18 @@ lues à travers le validateur de production. Sans option, il construit les dossi
 ## Discuter de mon plan
 
 Propriétaire, 24 décembre 2026 : « ajoute la discussion avec le coach ia aussi du coup ? ». Une page de Coaching
-(`/coaching/discussion`), ouverte depuis « + » › « Discuter de mon plan » ou depuis « Une question sur cette séance » dans le
+(`/coaching/discussion`), ouverte par la bulle à côté de « + » (`#coach-chat-link`) ou depuis « Une question sur cette séance » dans le
 détail d’une séance prévue. L’athlète écrit, le modèle de l’ajustement (`PLAN_AI_MODEL`) répond. Le mot « coach » n’y
 paraît pas, comme dans tout Coaching. La page n’existe que là où l’ajustement par une IA est offert
 (`features.plan_ai_for`), pour l’athlète seulement ; la personne qui suit son plan n’en sait rien.
+
+**Un vrai chat** (propriétaire, le même jour : « pour la discussion avec l’ia il faut que ce soit un chat non ? »). Sur
+téléphone, la conversation prend tout l’écran ; sur ordinateur, tout ce qui est sous la barre du site. Les messages
+défilent, le champ reste en bas. Le message envoyé s’affiche aussitôt, avec trois points tant que la réponse n’est pas là ; le
+champ n’est jamais remplacé, pour que le clavier du téléphone reste ouvert et qu’on puisse déjà écrire la suite
+(`static/js/plan-chat.js`). Le jour est écrit une fois au-dessus de ses messages. « ⋯ » porte « Ce qui est envoyé »,
+« Effacer la conversation » et « Désactiver et tout effacer » ; « L’IA peut se tromper… » reste sous le champ. Sans JavaScript,
+le formulaire envoie et la page revient.
 
 **L’IA propose, les règles bornent, l’athlète décide.** Une réponse peut porter des changements aux 14 prochains jours, ou
 une pause. Le validateur de l’ajustement (`plan_ai_rules`) les vérifie à l’arrivée : ce qui sort des bornes, ou ne

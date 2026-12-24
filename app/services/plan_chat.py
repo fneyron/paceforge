@@ -435,14 +435,23 @@ def _title(x: dict) -> str:
     return f"{cp.title(of['kind'], of.get('structure'))} · {viz.d_short(date.fromisoformat(of['day']))}"
 
 
+def _day(day: date, today: date) -> str:
+    """The day written once above its messages, as chats do."""
+    return {0: "Aujourd’hui", 1: "Hier"}.get((today - day).days, viz.d_short(day))
+
+
 def view(rows: list[PlanMessage], now: datetime, zone) -> list[dict]:
     """The bubbles. Only the last answer's proposal can still be applied; the ones before stay readable."""
     out: list[dict] = []
+    today, before = now.astimezone(zone).date(), None
     for m in rows:
+        day = _aware(m.created_at).astimezone(zone).date()
         failed = m.status == ERROR or (m.status == PENDING and not waiting(m, now))
         item: dict = {"id": m.id, "mine": m.role == USER, "text": FAILED if failed else plan_ai.tidy(m.text),
                 "failed": failed, "waiting": waiting(m, now), "changes": [], "pause": None, "can_apply": False,
-                "applied": m.applied_at is not None, "day": None, "weeks": None}
+                "applied": m.applied_at is not None, "day": None, "weeks": None,
+                "date": None if day == before else _day(day, today)}
+        before = day
         if m.proposal and not failed:
             for x in m.proposal.get("changes") or ():
                 versus = _versus(x["before"], x["after"])

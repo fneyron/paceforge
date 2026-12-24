@@ -107,7 +107,8 @@ async def test_a_question_and_its_answer(client, db_session, athlete, talking, q
     assert reply.status == "ok" and reply.proposal is None
     page = (await client.get(f"{URL}/fil", headers=HTMX)).text
     assert "3\u00a0h cette semaine" in page and "&lt;b&gt;" in page and "<b>Garde" not in page
-    assert "Appliquer" not in page and "chat-text" in page
+    assert "Appliquer" not in page and "Aujourd’hui" in page
+    assert 'id="chat-text"' not in page, "the field is never swapped: the phone's keyboard stays open"
     call = (await db_session.execute(select(PlanAiCall))).scalar_one()
     assert (call.trigger, call.status, call.output_tokens, call.proposal) == ("discussion", "ok", 1400, None)
 
@@ -265,3 +266,18 @@ async def test_thirty_days_and_gone_with_the_plan(client, db_session, athlete, t
     await client.post("/coaching/stop")
     await db_session.refresh(athlete)
     assert await _messages(db_session, athlete) == [] and athlete.plan_chat_consent_at is None
+
+
+async def test_it_is_a_chat(client, db_session, athlete, talking, queued):  # noqa: F811
+    """Owner, 24 Dec 2026: « il faut que ce soit un chat non ? » (the field under the messages, never swapped)."""
+    page = (await client.get("/coaching")).text
+    assert page.index('id="coach-chat-link"') < page.index('id="coach-addmenu"'), "beside « + », not inside its menu"
+    await _ask(client, db_session, athlete, queued, ai=FakeAI(_says()))
+    for m in await _messages(db_session, athlete):
+        m.created_at = m.created_at - timedelta(days=1)
+    await db_session.flush()
+    r = await client.post(URL, data={"text": "Et demain ?"}, headers=HTMX)
+    assert 'id="chat-form"' not in r.text and "pf-chat-dots" in r.text
+    assert r.text.count("pf-chat-date") == 2 and r.text.index("Hier") < r.text.index("Aujourd’hui")
+    page = (await client.get(URL)).text
+    assert page.index('id="chat"') < page.index('id="chat-form"') and "js/plan-chat.js" in page
