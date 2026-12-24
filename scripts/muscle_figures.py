@@ -263,6 +263,21 @@ def step(up):
     return out
 
 
+def split(down):
+    """The split squat, a weight in each hand."""
+    front, back = (100, 103), (50, 100)
+    hip, sh, hd = ((74, 80), (75, 50), (76.5, 37)) if down else ((74, 62), (75, 32), (76.5, 19))
+    toes = ((48, 97.5), (53.5, 104.5), (57, 105.5))
+    far, _ = leg(hip, back, 1, toes, far=True)
+    near, knee = leg(hip, front, 1, flat(front))
+    hand = (sh[0] + 3, sh[1] + 31)
+    bell = path('is-shoe', taper((hand[0] - 5, hand[1] + 3), (hand[0] + 5, hand[1] + 3), 3.4, 3.41))
+    out = [ground(), *far, *near, muscle(hip, knee, .2, .95, 2.6, 5.5), *torso(sh, hip, 1), *head(sh, hd, 0),
+           *arm(sh, hand, -1), bell]
+    out.append(arrow((122, 62), (122, 80)) if down else arrow((122, 80), (122, 62)))
+    return out
+
+
 def hinge(down):
     """The single-leg hip hinge, a weight in the hand."""
     ankle = (76, 103)
@@ -335,6 +350,7 @@ FIGURES = (('calf', -7, calf, 'Départ', 'En haut'), ('bridge', 34, bridge, 'Dé
            ('extensor', 40, extensor, 'Tiens', 'Stop'), ('flexor', 46, flexor, 'Tiens', 'Stop'),
            # the exercises (services/muscles.EXERCISES) that no test already draws
            ('step', -28, step, 'En bas', 'En haut'), ('hinge', -2, hinge, 'Départ', 'En bas'),
+           ('split', 4, split, 'En haut', 'En bas'),
            ('nordic', 8, nordic, 'Départ', 'Descends'), ('birddog', 48, birddog, 'Départ', 'Tiens'))
 
 

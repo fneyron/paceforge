@@ -18,6 +18,7 @@
     Every interactive element has an id: htmx puts the focus back on it after the swap. -#}
 {% import "partials/_viz.html" as vz %}
 {% from "partials/_icons.html" import icon %}
+{% from "partials/_muscle_figures.html" import figure %}
 {% import "partials/coros_source.html" as coros_src %}{% set coros_said = namespace(done=false) %}
 {#- the Garmin contract (services/garmin_data, routers/coaching._garmin): a Garmin run says it right under « Fait »
     (once per day shown: the same line is not said again in the same day), a week or a month drawing one says it
@@ -38,7 +39,7 @@
 {%- endmacro %}
 {#- one session (or a run outside the plan) inside a day: its word, its duration, its graph, its state in words -#}
 {% macro item(it, full=false) -%}
-<span class="pf-cal-item is-{{ it.cls }} is-{{ it.status }}{{ ' is-' ~ it.outcome if it.outcome }}{{ ' is-run' if it.type == 'run' }}"{% if it.ratio %} style="--r: {{ it.ratio }}"{% endif %} data-open="{{ 'x' if it.type == 'run' else 's' }}{{ it.id }}"{% if it.href %} data-href="{{ it.href }}"{% endif %}{% if it.hand %} data-move="{{ base }}/sessions/{{ it.id }}/move" data-to="{{ it.hand.to }}" data-warn="{{ it.hand.warn }}" data-what="{{ it.hand.what }}"{% elif it.drag %} data-run="{{ it.drag }}"{% endif %}>
+<span class="pf-cal-item is-{{ it.cls }} is-{{ it.status }}{{ ' is-' ~ it.outcome if it.outcome }}{{ ' is-run' if it.type == 'run' }}"{% if it.ratio %} style="--r: {{ it.ratio }}"{% endif %} data-open="{{ 'x' if it.type == 'run' else 'r' if it.type == 'strength' else 's' }}{{ it.id }}"{% if it.href %} data-href="{{ it.href }}"{% endif %}{% if it.hand %} data-move="{{ base }}/sessions/{{ it.id }}/move" data-to="{{ it.hand.to }}" data-warn="{{ it.hand.warn }}" data-what="{{ it.hand.what }}"{% elif it.drag %} data-run="{{ it.drag }}"{% endif %}>
     <span class="pf-cal-line"><b class="pf-cal-word">{% if it.race %}{{ icon("flag", "w-3.5 h-3.5", "2.2") }}{% elif it.outcome == "remplacee" %}{{ icon("repeat", "w-3.5 h-3.5", "2.2") }}{% endif %}{{ (it.name or it.word) if full else it.word }}</b>{% if it.dur %}<span class="pf-cal-dur">{{ it.dur }}</span>{% endif %}</span>
     {{ graph(it.graph, it.status == "done") }}
     {% if it.ratio %}<span class="pf-cal-ratio" aria-hidden="true"><i></i></span>{% endif %}
@@ -181,6 +182,32 @@
 <a class="pf-back pf-cal-sclose" href="#jour" data-sclose>{{ icon("chev-l", "w-4 h-4") }}Retour</a>
 <p class="pf-cal-sday" aria-hidden="true">{{ dt.title }}</p>
 {%- endmacro %}
+{#- « Renforcement » (docs/coaching.md › « Le renforcement »): its exercises folded, each with its drawing and steps -#}
+{% macro strength(g) %}
+<article class="pf-cal-session is-strength is-{{ g.status }}" aria-labelledby="coach-{{ g.id }}" data-sid="{{ g.id }}">
+    {{ opener(g.id, g.title, g.status_line, [g.dur]) }}
+    <div class="pf-cal-sbody" id="coach-sbody-{{ g.id }}">
+    {{ back() }}
+    <h3 class="pf-cal-stitle" id="coach-{{ g.id }}">{{ g.title }} <span class="pf-cal-status">{{ g.dur }}{{ " · " ~ g.status_line if g.status_line }}</span></h3>
+    {% if g.exercises %}
+    <div class="pf-renfo">
+        {% for e in g.exercises %}<details class="pf-renfo-ex" id="{{ g.id }}-{{ e.key }}"><summary><span><b>{{ e.name }}</b><small>{{ e.dose }}{% if e.weak %} · ton point faible{% endif %}</small></span>{{ icon("chev-r", "pf-chev") }}</summary>
+            {{ figure(e.figure) }}
+            <ol>{% for s in e.steps %}<li>{{ s }}</li>{% endfor %}</ol>
+            <p>{{ e.why }}</p>
+        </details>{% endfor %}
+    </div>
+    <p class="pf-cal-text">{{ g.load }} {{ g.care }}</p>
+    {% endif %}
+    {% if (g.acts or g.can_stop) and not p.moving %}
+    <form class="pf-renfo-acts" method="post" action="{{ base }}/renfo" hx-post="{{ base }}/renfo" {{ swap|safe }}>{{ keep() }}<input type="hidden" name="day" value="{{ g.iso }}">
+        {% for value, word in g.acts %}<button type="submit" name="value" value="{{ value }}" id="coach-renfo-{{ value }}" class="pf-btn {{ 'pf-btn-primary' if value == 'done' else 'pf-btn-secondary' }} pf-btn-sm">{{ word }}</button>{% endfor %}
+        {% if g.can_stop %}<button type="submit" name="value" value="off" id="coach-renfo-off" class="pf-cal-linkbtn">Retirer de mon plan</button>{% endif %}
+    </form>
+    {% endif %}
+    </div>
+</article>
+{% endmacro %}
 {% set head = p.head %}
 <div id="coach-main" data-at="{{ base }}{% if p.selected != p.today or not p.week.has_today or not p.month.has_today %}?jour={{ p.selected }}{{ wq }}{{ mq }}{{ vq }}{% endif %}" class="pf-coach-main pf-cal-page{% if p.moving %} is-moving{% endif %}"{% if p.vue %} data-vue="{{ p.vue }}"{% endif %}>
     {% if error %}<p class="pf-coach-error" role="alert">{{ error }}</p>{% endif %}
@@ -508,6 +535,7 @@
         {% endif %}
         {% endfor %}
 
+        {% if dt.strength %}{{ strength(dt.strength) }}{% endif %}
         {#- the runs no session took: « Fait », and the week's session they may have been -#}
         {% for r in dt.extras %}
         {% if r.href %}

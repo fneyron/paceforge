@@ -3209,6 +3209,24 @@ select:is(.pf-input, .pf-coach-select):focus-visible { border-radius: 14px; }
 .pf-quick b { font-size: 0.9375rem; font-weight: 650; }
 .pf-quick small { font-size: 0.8125rem; color: rgb(var(--pf-gray-600)); }
 
+/* ── Coaching › « Renforcement » (docs/coaching.md) ── */
+:is(.pf-cal-item, .pf-cal-session, .pf-coach-menu-list > *).is-strength { --c: var(--pf-gray-600); --cs: var(--pf-gray-600); }
+.pf-renfo { margin-top: 10px; }
+.pf-renfo-ex { border-top: 1px solid rgb(var(--pf-line)); }
+.pf-renfo-ex:first-child { border-top: 0; }
+.pf-renfo-ex > summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 56px; padding: 6px 0; cursor: pointer; list-style: none; }
+.pf-renfo-ex > summary::-webkit-details-marker { display: none; }
+.pf-renfo-ex > summary:focus-visible { outline: 2px solid rgb(var(--pf-accent)); outline-offset: 2px; border-radius: 4px; }
+.pf-renfo-ex b { display: block; font-size: 0.9375rem; font-weight: 650; color: rgb(var(--pf-ink)); }
+.pf-renfo-ex small { display: block; font-size: 0.875rem; color: rgb(var(--pf-gray-600)); }
+.pf-renfo-ex > summary > .pf-chev { flex: none; width: 18px; height: 18px; color: rgb(var(--pf-gray-500)); }
+.pf-renfo-ex[open] > summary > .pf-chev { transform: rotate(90deg); }
+.pf-renfo-ex > .pf-muscle-figs { max-width: 360px; }
+.pf-renfo-ex > ol { margin: 12px 0 8px; padding-left: 20px; list-style: decimal; font-size: 0.9375rem; line-height: 1.45; color: rgb(var(--pf-gray-700)); }
+.pf-renfo-ex > p { margin: 0 0 12px; font-size: 0.8125rem; line-height: 1.4; color: rgb(var(--pf-gray-600)); }
+.pf-renfo-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 14px 0 6px; }
+.pf-renfo-acts > .pf-btn { min-height: 44px; }
+
 /* ── Coaching › the plan adjusted by an AI: partials/coaching_adjustments.html (services/plan_ai) ─────────────
    One self-contained block: a card listing each adjustment — when (one line), before → after, why, the undo.
    The tones are the shared ones (theme.css): the « after » value in the accent, the undo a quiet outlined button. */

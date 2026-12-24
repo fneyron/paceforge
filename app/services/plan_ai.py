@@ -185,6 +185,11 @@ def _changed(kind: str, before, now: str) -> bool:
     return before != now
 
 
+def _constraints(plan: CoachingPlan) -> dict | None:
+    """plan.fixed without the strength sessions' ticks: they move no run, so they trigger no call."""
+    return {k: v for k, v in (plan.fixed or {}).items() if k != "strength"} or None
+
+
 def seen(state: co.State, garmin: Garmin | None = None) -> dict[str, str]:
     """What the plan's reading saw, kind by kind (hashes): a change in one of them is a trigger. The runs of the last
     2 days (matched or not), the sessions missed in the last 7, the ressentis of the last 7, this morning's recovery
@@ -203,7 +208,7 @@ def seen(state: co.State, garmin: Garmin | None = None) -> dict[str, str]:
         MISSED: _ids(r.id or 0 for r in recent if told(r, g) == co.MISSED),
         RESSENTI: _h(sorted((r.id or 0, r.ressenti) for r in recent if r.ressenti)),
         RECOVERY: _h(low),
-        AVAILABILITY: _h((plan.days, plan.long_day, plan.fixed, agenda_away)),
+        AVAILABILITY: _h((plan.days, plan.long_day, _constraints(plan), agenda_away)),
     }
 
 

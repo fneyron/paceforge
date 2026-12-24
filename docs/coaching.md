@@ -297,8 +297,8 @@ semaine : le reste en aisance. » ou « Avec un temps visé : jusqu’à deux s�
 **Ce qui n’est pas fait** (la revue le déconseille) : pas de plafond de volume « pour la santé » (la courbe en U
 repose sur une poignée de coureurs, Schnohr 2015 ; aucun excès de risque à dix fois le minimum, Arem 2015) ; pas de
 « 80/20 » comme cible (les répartitions testées chez des amateurs font aussi bien les unes que les autres) ; pas de
-séance de renforcement, de consigne de descente ni de phrase sur le sommeil pour l’instant (hors du périmètre de ce
-changement).
+consigne de descente ni de phrase sur le sommeil pour l’instant (hors du périmètre de ce changement). Le renforcement
+est dans le plan depuis le 24 décembre 2026 (« Le renforcement »).
 
 ### Le niveau, lu dans l’historique
 
@@ -841,6 +841,32 @@ calendrier dit la date de reprise, avec « Je reprends » et « Changer la date 
 
 La perte vient de deux revues (Mujika 2000 ; Barbieri 2024). Aucune étude ne fixe la meilleure façon de revenir. L’affûtage n’est jamais réduit
 davantage, et les baisses ne s’additionnent pas : la plus forte compte seule.
+
+### Le renforcement
+
+Demande du propriétaire, 24 décembre 2026 : « ajoute alors le renforcement ». Le plan écrit des séances courtes de
+renforcement à côté des sorties (`services/strength.py`). Elles ne comptent ni dans le volume de la semaine ni dans
+ses séances intenses, et rien n’est demandé à l’athlète.
+
+| Règle | Valeur | Appui |
+|---|---|---|
+| Combien | 2 par semaine en base et en progression ; 1 dès la phase spécifique | 2 à 3 par semaine (Blagrove 2018, 24 études) ; 1 par semaine garde l’acquis (Beattie 2017, 40 semaines chez des coureurs ; Rønnestad 2010, cyclistes) |
+| Contenu | Sauts, fente, bascule sur une jambe, mollets : 3 séries, charge lourde | Charges lourdes et méthodes combinées améliorent l’économie de course, effets petits à modérés ; les sauts à 12 km/h et moins (Llanos-Lagos 2024) ; aussi après 90 min de course (Zanini 2025). Le choix des quatre exercices, faisables chez soi : choix pratique |
+| Les 4 premières | 2 séries, sans sauts, 20 min au lieu de 30 | Les dommages musculaires baissent dès la deuxième séance (Doma 2015) ; le nombre 4 : (H) |
+| Quel jour | Jamais la veille d’une séance intense, d’une sortie longue ou de la course, ni le jour de la sortie longue ; 48 h entre deux | Course moins bonne pendant 24 h (Doma 2015) ; 48 h dans la plupart des essais (Blagrove 2018) |
+| Lequel d’abord | Un jour facile, sinon le jour d’une séance intense ; jamais un jour de repos | Choix pratique. Le même jour, plus de 3 h après la course (Blagrove 2018) |
+| Avant et après la course | Rien pendant 10 jours | (H) |
+| Après une pause de plus de 3 jours | 1 par semaine pendant 14 jours | (H) |
+
+- **Le test musculaire sert enfin au plan** : un point faible déjà travaillé est signalé, un autre ajoute un exercice (un
+  seul). La personne qui suit le plan voit la séance, jamais le point faible.
+- **Rien n’est stocké que ce que l’athlète dit** (`coaching_plans.fixed` › `strength`) : les jours faits, les jours
+  refusés, et « Retirer de mon plan ». Les jours sont recalculés à chaque lecture : une séance non faite passe au
+  prochain bon jour de la semaine, sans rattrapage la semaine suivante. Une séance de musculation enregistrée se coche seule.
+- **« Un autre jour »** écarte ce jour. « + » › « Remettre le renforcement » annule « Retirer de mon plan ».
+- Dans le calendrier synchronisé (journée entière, libre) et dans la notification du matin. Pas envoyé à la montre.
+- Limite : ces études portent sur des charges en salle, souvent encadrées ; chez soi, la charge est réglée au ressenti
+  (une ou deux répétitions en réserve).
 
 ### La réponse à chaque bloc
 
@@ -2353,6 +2379,21 @@ descriptive, pas une autorisation de s’entraîner : la règle ne fait qu’enl
 - Chtourou H., Souissi N. (2012). The effect of training at a specific time of day: a review. *Journal of Strength
   and Conditioning Research*, 26(7), 1984–2005.
   [10.1519/JSC.0b013e31825770a7](https://doi.org/10.1519/JSC.0b013e31825770a7). Revue.
+
+- Blagrove R. C., Howatson G., Hayes P. R. (2018). Effects of strength training on the physiological determinants of
+  middle- and long-distance running performance: a systematic review. Sports Med 48:1117–1149.
+  doi:10.1007/s40279-017-0835-7
+- Llanos-Lagos C., Ramirez-Campillo R., Moran J., Sáez de Villarreal E. (2024). Effect of strength training programs in
+  middle- and long-distance runners’ economy at different running speeds: a systematic review with meta-analysis.
+  Sports Med 54:895–932. doi:10.1007/s40279-023-01978-y
+- Zanini M. et al. (2025). Strength training improves running economy durability and fatigued high-intensity performance
+  in well-trained male runners: a randomized control trial. Med Sci Sports Exerc. doi:10.1249/MSS.0000000000003685
+- Beattie K. et al. (2017). The effect of strength training on performance indicators in distance runners. J Strength
+  Cond Res 31:9–23. doi:10.1519/JSC.0000000000001464
+- Rønnestad B. R., Hansen E. A., Raastad T. (2010). In-season strength maintenance training increases well-trained
+  cyclists’ performance. Eur J Appl Physiol 110:1269–1282. doi:10.1007/s00421-010-1622-4
+- Doma K. et al. (2015). The repeated bout effect of typical lower body strength training sessions on sub-maximal
+  running performance and hormonal response. Eur J Appl Physiol 115:1789–1799. doi:10.1007/s00421-015-3159-z
 
 ### Ce qui n’a pas d’étude
 

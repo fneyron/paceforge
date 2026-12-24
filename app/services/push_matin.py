@@ -44,7 +44,7 @@ async def morning(db: AsyncSession, plan: CoachingPlan, user: User, now: datetim
     from app import features
     from app.services import coaching as co
     from app.services import coaching_today as ct
-    from app.services import notifications, push_ressenti
+    from app.services import notifications, push_ressenti, strength
 
     now = now or datetime.now(UTC)
     at = notifications.morning_at(user)
@@ -58,16 +58,18 @@ async def morning(db: AsyncSession, plan: CoachingPlan, user: User, now: datetim
                                                       PushToken.morning.is_(True)))).all()
     if not tokens:
         return 0
-    await co.sync(db, plan, user, c.now)  # the morning's reading: matched runs, the form, the calendar
+    state = await co.sync(db, plan, user, c.now)  # the morning's reading: matched runs, the form, the calendar
     if co.form_on(plan, user) and since < WAIT and not _night_seen(plan, c.today):
         await db.commit()  # the night has not reached Santé yet: asked again at the next round
         return 0
     plan.morning_push_on = c.today  # decided for today, sent or not: never twice
     row = await _today(db, plan.id, c.today)
+    gym = strength.of_state(state).get(c.today)
+    extra = f" Et {strength.words(gym)[0].lower()}{strength.words(gym)[1:]}." if gym and gym.status == strength.PLANNED else ""
     await db.commit()
     if row is None:
         return 0
-    return await push_ressenti.deliver(db, [t.token for t in tokens], TITLE, ct.announce(row),
+    return await push_ressenti.deliver(db, [t.token for t in tokens], TITLE, ct.announce(row) + extra,
                                        f"/coaching?d={c.today.isoformat()}", ttl=int((LATE - since).total_seconds()))
 
 

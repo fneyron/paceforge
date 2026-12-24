@@ -118,7 +118,7 @@ def event_lines(item: dict, row, *, host: str, base: str, zone) -> list[str]:
 
 
 def render(rows: list, today: date, *, host: str, guidance=lambda row: "", zone=None, events: list | None = None,
-           base: str = "https://paceforge.fr") -> str:
+           base: str = "https://paceforge.fr", strength: list | None = None) -> str:
     """The feed's text. `rows`: the plan's sessions; `guidance(row)`: its line of advice; `zone`: the athlete's
     clock (None: every session is an all-day event); `events`: coaching_events.for_feed's, `base`: the site their
     links open."""
@@ -153,5 +153,12 @@ def render(rows: list, today: date, *, host: str, guidance=lambda row: "", zone=
         lines.append("END:VEVENT")
     for item in events:
         lines += event_lines(item, counted.get(item["event"].id), host=host, base=base, zone=zone)
+    at = datetime.combine(today, time(), timezone.utc)
+    for gym in sorted(strength or [], key=lambda d: d.day):  # services/strength: a whole day, shown as free
+        lines += ["BEGIN:VEVENT", f"UID:renforcement-{gym.day.isoformat()}@{host}", f"DTSTAMP:{stamp(at)}",
+                  f"DTSTART;VALUE=DATE:{gym.day.strftime('%Y%m%d')}",
+                  f"DTEND;VALUE=DATE:{(gym.day + timedelta(days=1)).strftime('%Y%m%d')}", "TRANSP:TRANSPARENT",
+                  f"SUMMARY:{escape(f'Renforcement {gym.minutes} min')}",
+                  f"DESCRIPTION:{escape(f'{base}/coaching?jour={gym.day.isoformat()}')}", "END:VEVENT"]
     lines.append("END:VCALENDAR")
     return "\r\n".join(fold(line) for line in lines) + "\r\n"

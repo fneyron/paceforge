@@ -18,6 +18,7 @@ from urllib.parse import quote, urlsplit
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from pydantic import BaseModel
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.templating import Jinja2Templates
 
@@ -25,6 +26,7 @@ from app import features
 from app.config import settings
 from app.dependencies import get_current_user, get_db
 from app.models.coaching import CoachingPlan, CoachingSession
+from app.models.muscles import MuscleTest
 from app.models.user import User
 from app.services import coaching as co
 from app.services import coaching_accounts as accounts
@@ -41,6 +43,7 @@ from app.services import coros_watch
 from app.services import health_consent
 from app.services import notifications
 from app.services import race_prep as rp
+from app.services import strength
 from app.services import watch_targets
 from app.services.viz import d_full, d_short, fr_int, fr_num, hm
 from app.routers.settings import TOOL_ANCHORS, tool_url
@@ -268,7 +271,8 @@ async def _view(db: AsyncSession, scope: Scope, state: co.State, *, d: date | No
     page = cs_.page(state, d=d, w=w, m=m, vue=vue, move=move, coach=scope.coach, health=scope.health,
                     **await _targets(db, scope, state),
                     names=await _names(db, scope), laps=await _outing_laps(db, state, ids),
-                    base=scope.base, ai=ai, adjustments=adjustments, readonly=scope.readonly, watch=watch)
+                    base=scope.base, ai=ai, adjustments=adjustments, readonly=scope.readonly, watch=watch,
+                    weak=None if scope.coach else await _weak(db, scope.athlete))
     page["garmin"] = await _garmin(db, scope, state, ids, d, w, m)
     # the events the athlete comes to (Coaching › Événements): on their days, around the day shown (a month on
     # either side covers the month drawn and its week rows)
@@ -281,6 +285,17 @@ async def _view(db: AsyncSession, scope: Scope, state: co.State, *, d: date | No
             row = next(r for r in state.rows if r.id == s["id"])
             s["fixed"] = _fixed_tool(state.plan, co.weekly_day(row), s)
     return page
+
+
+async def _weak(db: AsyncSession, user: User) -> list[dict]:
+    """The exercises of the athlete's last muscle test (health data: with their consent), for the strength session."""
+    from app.services import muscles
+
+    if not health_consent.given(user):
+        return []
+    test = await db.scalar(select(MuscleTest).where(MuscleTest.user_id == user.id)
+                           .order_by(MuscleTest.tested_on.desc(), MuscleTest.id.desc()).limit(1))
+    return muscles.exercises(muscles.rows(test)) if test is not None else []
 
 
 async def _garmin(db: AsyncSession, scope: Scope, state: co.State, ids: list[int], d: date | None, w: date | None,
@@ -419,12 +434,15 @@ async def calendar_feed(token: str, request: Request, db: AsyncSession = Depends
     goal = await co.goal_light(db, plan)
     from app.services import coaching_events
 
+    gym = strength.days_of(plan, rows, co.inputs(plan, goal), c.today,
+                           await strength.recorded(db, owner.id, c.today, c.zone), co.off_days(plan) | co.pause_days(plan))
     events = await coaching_events.for_feed(db, owner.id, c.today - timedelta(days=ics.PAST_DAYS))
     body = ics.render(rows, c.today, host=urlsplit(settings.BASE_URL).hostname or "paceforge.fr",
                       guidance=lambda row: cv.guidance(row.kind, row.structure, reference, critical, goal,
                                                        owner.ftp_watts)
                       if row.status in (co.PLANNED, co.MISSED) else cv.feel(row.kind, row.structure), zone=c.zone,
-                      events=events, base=settings.BASE_URL)
+                      events=events, base=settings.BASE_URL,
+                      strength=[d for d in gym.values() if d.status == strength.PLANNED])
     return Response(body, media_type="text/calendar; charset=utf-8", headers={
         "Content-Disposition": 'inline; filename="paceforge-coaching.ics"',
         "Cache-Control": "private, max-age=300", "Referrer-Policy": "no-referrer", "X-Robots-Tag": "noindex"})
@@ -1486,6 +1504,26 @@ def _session_routes(prefix: str, scope_of) -> APIRouter:
         except co.Invalid as e:
             error = str(e)
         return await _after(request, db, scope, d=None, error=error)
+
+    @r.post(prefix + "/renfo", response_class=HTMLResponse)
+    async def renfo(request: Request, value: str = Form(...), day: str = Form(default=""),
+                    scope: Scope = Depends(scope_of), db: AsyncSession = Depends(get_db)):
+        """The strength session of `day` done, taken back or put off (strength.tick), or none in the plan any more
+        and back (`off`, `on`). The athlete's own."""
+        plan = await co.get_plan(db, scope.athlete.id)
+        if scope.coach or plan is None:
+            raise HTTPException(status_code=404)
+        c = await co.clock(db, scope.athlete)
+        target = _day(day)
+        if value in ("on", "off"):
+            strength.turn(plan, value == "on")
+        elif value not in ("done", "undo", "skip") or target is None or not plan.start_monday <= target:
+            raise HTTPException(status_code=404)
+        elif value == "done" and target > c.today:
+            return await _after(request, db, scope, d=target, error="Tu pourras la cocher le jour même.")
+        else:
+            strength.tick(plan, target, value, c.today)
+        return await _after(request, db, scope, d=target)
 
     @r.post(prefix + "/pause/stop", response_class=HTMLResponse)
     async def pause_stop(request: Request, scope: Scope = Depends(scope_of), db: AsyncSession = Depends(get_db)):
