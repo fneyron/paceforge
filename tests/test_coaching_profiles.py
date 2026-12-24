@@ -468,10 +468,10 @@ def test_two_days_say_what_they_give_and_what_a_third_would_add():
     assert any(line.startswith("Ta course arrive vite") for line in close["lines"]), close["lines"]
 
 
-async def test_a_session_moved_next_to_the_long_run_is_kept_and_the_week_says_so(client, people, beta, db_session,
+async def test_a_session_moved_next_to_the_long_run_is_kept_and_the_week_says_nothing(client, people, beta, db_session,
                                                                                clock):
-    """« Déplacer » takes any day: next to the long run, nothing is refused or rewritten — the week says « deux jours
-    durs de suite » (that it may be run as a footing is said in « Comment ça marche »)."""
+    """« Déplacer » takes any day: next to the long run, nothing is refused or rewritten, and the week says
+    nothing of it (owner, 24 Dec 2026: « Retire le message »), to the athlete or to the coach."""
     from app.models.coaching import CoachingLink
 
     athlete, coach = people.athlete, people.coach
@@ -489,14 +489,14 @@ async def test_a_session_moved_next_to_the_long_run_is_kept_and_the_week_says_so
                                                                        "w": cp.monday_of(saturday).isoformat()},
                           headers=HTMX)
     assert r.status_code == 200
-    assert "Samedi et dimanche\u00a0: deux jours durs de suite.</p>" in r.text and "Tu peux courir" not in r.text
+    assert "deux jours durs de suite" not in r.text
     moved = next(x for x in await _rows(db_session, athlete) if x.id == quality.id)
     assert (moved.day, moved.kind, moved.pinned) == (saturday, quality.kind, True), "kept as she put it"
     db_session.add(CoachingLink(athlete_id=athlete.id, coach_id=coach.id))
     await db_session.flush()
     _as(client, coach)
     seen = (await client.get(f"/coaching/athletes/{athlete.id}?w={cp.monday_of(saturday).isoformat()}")).text
-    assert "deux jours durs de suite." in seen and "Tu peux courir la séance en footing" not in seen
+    assert "deux jours durs de suite" not in seen
 
 
 async def test_two_days_side_by_side_say_why_there_is_no_session_with_rhythm(client, people, beta, db_session, clock):
