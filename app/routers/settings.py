@@ -21,7 +21,7 @@ from app.models.user import User
 from app.services import api_tokens
 from app.services import coros as coros_service
 from app.services import garmin as garmin_service
-from app.services import health_consent, mcp_grants
+from app.services import health_consent, mcp_grants, notifications
 from app.services.coros import coros_status
 from app.services.strava import disconnect as strava_disconnect_link
 from app.services.strava import strava_status
@@ -89,6 +89,7 @@ async def _settings_context(request: Request, user: User, db: AsyncSession, **fl
     flags.setdefault("api_max", api_tokens.MAX_ACTIVE)
     flags.setdefault("assistants", await _assistant_rows(db, user))
     flags.setdefault("mcp_url", mcp_grants.mcp_url())
+    flags.setdefault("notif", await notifications.settings_block(db, user))
     flags.setdefault("csrf_token", csrf(request))
     # the plan adjusted by an AI (services/plan_ai): the switch, only while the feature is on and offered to the account
     from app.services import plan_ai
@@ -531,6 +532,16 @@ async def withdraw_health_consent(
     logger.warning("User %d %s the health data consent: health data erased", user_id,
                    "withdrew" if had_consented else "refused")
     return RedirectResponse(url="/settings#donnees", status_code=303)
+
+
+@router.post("/settings/notifications")
+async def notification_choice(kind: str = Form(default=""), value: str = Form(default=""),
+                              user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    """Réglages › Notifications: one choice (services/notifications.choose)."""
+    if not notifications.choose(user, kind, value):
+        return HTMLResponse("", status_code=422)
+    await db.commit()
+    return RedirectResponse("/settings#notifications", status_code=303)
 
 
 @router.post("/settings/plan-ai")

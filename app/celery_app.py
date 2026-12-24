@@ -117,6 +117,11 @@ celery_app.conf.include = [*celery_app.conf.include, "app.tasks.coaching"]
 # « C'était comment ? » by push after a run (services/push_ressenti): subscribes to new activities on import
 celery_app.conf.include = [*celery_app.conf.include, "app.tasks.push"]
 celery_app.conf.beat_schedule.update(coaching_beat_schedule())
+# what is to be told (services/notifications): sent within the minute; the events of the next day, in the evening
+celery_app.conf.beat_schedule["notifications-send"] = {
+    "task": "paceforge.notifications_send", "schedule": crontab(minute="*"), "options": {"expires": 55}}
+celery_app.conf.beat_schedule["notifications-eve"] = {
+    "task": "paceforge.notifications_eve", "schedule": crontab(minute="2-59/10")}
 
 # Coaching › the plan adjusted by an AI (services/plan_ai): one athlete's call, queued after a debounce by the plan's
 # reading, never by beat; the worker loads it only while the feature is configured (read once, when it starts)

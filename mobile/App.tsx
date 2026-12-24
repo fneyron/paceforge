@@ -21,8 +21,8 @@ import { purgeOfflinePlans } from './src/offline-storage';
 import { AccountRequest, accountScript, readAccount } from './src/page-account';
 import { busyIntervals, phoneCalendarShellScript, PhoneRequest, phoneRequest, phoneSendScript } from './src/phone-calendar';
 import { calendarAccess, openPhoneSettings, readPhoneEvents } from './src/phone-calendar-native';
-import { openedUrl, pushScript, readSessions } from './src/reminders';
-import { launchUrl, onTap, pushToken, scheduleReminders } from './src/reminders-native';
+import { accessScript, notificationsAsked, openedUrl, pushScript, readMorning, readSessions } from './src/reminders';
+import { access, launchUrl, onTap, pushToken, scheduleReminders, turnOn } from './src/reminders-native';
 import { readWidget } from './src/widget';
 import { clearWidget, writeWidget } from './src/widget-native';
 import { PageStatusBar } from './src/status-bar';
@@ -67,6 +67,7 @@ function Companion() {
   const [detail, setDetail] = useState<DeviceDetail>(null);
   const [pagePath, setPagePath] = useState('');
   const [settingsAsked, setSettingsAsked] = useState(false);
+  const [tapped, setTapped] = useState<string | null>(null);  // the page of a notification just tapped, not opened yet
   const detailRef = useRef<DeviceDetail>(null);
   const connectAfterCheck = useRef<Provider | null>(null);  // a web connect link, its state not read yet  // « Détails › » of a notice: the connections' list, where its cause is said
   detailRef.current = detail;
@@ -239,13 +240,21 @@ function Companion() {
   // Coaching's local reminders (src/reminders.ts): a tap opens Coaching at that day, also from a cold start
   const openReminder = useEffectEvent((data: unknown) => {
     const target = openedUrl(data);
-    if (!target || lock.current) return;
+    if (target) setTapped(target);
+  });
+  // A tap often comes while the app checks the account or syncs, as it does on opening: it waits for that, as a tab's
+  // tap does (openTab), and is never dropped.
+  const openTapped = useEffectEvent(() => {
+    const target = tapped;
+    if (!target || nextNavigation.current || (lock.current && (!inlineSync.current || pending.current))) return;
+    setTapped(null);
     afterSave(() => {
       setTab('coaching'); setShowWeb(false); setDetail(null); setError(''); setStatus('');
       tabLocations.current.coaching = target;
       loadScreen(target);
     });
   });
+  useEffect(() => { if (tapped) openTapped(); }, [tapped, busy, leaving, status]);
   useEffect(() => {
     launchUrl().then(data => { if (data) openReminder(data); }).catch(() => {});
     return onTap(data => openReminder(data));
@@ -578,16 +587,19 @@ function Companion() {
           if (sessions) {
             // with a push token, the server sends both: « Séance du jour » as the plan reads it that morning, and
             // « C'était comment ? » right after the run (nothing is scheduled on the phone)
-            void (sessions.length ? pushToken() : Promise.resolve(null)).then(token => {
+            // (without a plan: the invitations and the rest, on a phone that already lets notifications through)
+            void pushToken(sessions.length > 0).then(token => {
               const script = pushScript(token, Platform.OS);
               if (script) web.current?.injectJavaScript(script);
-              return scheduleReminders(sessions, new Date(), !!script);
+              return scheduleReminders(sessions, new Date(), !!script, readMorning(data));
             }).catch(() => {});
           }
           const widget = readWidget(data);
           if (widget) { try { writeWidget(widget); } catch { /* an older build without the widget */ } }
           return;
         }
+        const asked = notificationsAsked(event.nativeEvent.url, data);
+        if (asked) { void notifications(asked === 'activer'); return; }
         const phone = phoneRequest(event.nativeEvent.url, data);
         if (phone) { void phoneCalendar(phone); return; }
       } catch { /* Other messages are validated by the account bridge below. */ }
@@ -792,6 +804,16 @@ function Companion() {
       if (connect) setError('Le calendrier de l’iPhone n’a pas pu être lu. Réessaie dans un instant.');
     } finally { phoneReading.current = false; }
   }
+  /** Réglages › Notifications: says to the page whether the phone lets them through, after turning them on when asked. */
+  const notifications = useEffectEvent(async (on = false) => {
+    try {
+      if (on) await turnOn();
+      const state = await access();
+      web.current?.injectJavaScript(accessScript(state));
+      const script = state === 'granted' ? pushScript(await pushToken(false), Platform.OS) : null;
+      if (script) web.current?.injectJavaScript(script);
+    } catch { /* the page keeps what it showed */ }
+  });
   const phoneSettingsReturn = useEffectEvent(() => {
     if (!phoneSettingsOpened.current) return;
     phoneSettingsOpened.current = false;
@@ -838,6 +860,8 @@ function Companion() {
       if (checkPaused.current) dropInlineCheck();
       onForeground();
       phoneSettingsReturn();
+      // back from the phone's settings: the page says what they are now
+      if (trusted(documentUrl.current) && new URL(documentUrl.current).pathname === '/settings') void notifications();
     };
     const subscription = AppState.addEventListener('change', state => {
       if (state === 'active') active();

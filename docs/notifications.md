@@ -1,0 +1,45 @@
+# Notifications et mails
+
+Demande du propriétaire, 24 déc. 2026 : « Fait un tour complet des notifs […] ainsi que les notifs mails et il faut
+pouvoir gérer les notifs ». Les choix sont dans Réglages › Notifications (`services/notifications.py`,
+`users.notification_prefs` ne garde que ce qui diffère des valeurs de départ).
+
+## Ce que PaceForge envoie
+
+| Notification | Quand | Téléphone | Mail | Réglage |
+|---|---|---|---|---|
+| Séance du jour | à l’heure choisie (7 h 30 au départ), les jours avec une séance | oui | non | heure, ou « Jamais » |
+| C’était comment ? | après une séance du plan reçue, si le ressenti manque | oui | non | Ressenti |
+| Invitation à un événement | à l’invitation | oui | oui | Événements |
+| Réponse à mon événement | une fois par réponse, aux organisateurs | oui | non | Événements |
+| Événement changé (date, heure, lieu), annulé, rétabli | 5, 2 et 0 minutes après, à ceux qui n’ont pas dit non | oui | oui | Événements |
+| C’est demain | la veille entre 18 h et 21 h, à ceux qui viennent | oui | non | Événements |
+| Quelqu’un suit mon plan | tout de suite | oui | oui | Plan partagé |
+| Mon plan a été modifié par quelqu’un | 10 min après, au plus une fois par 12 h et par personne | oui | non | Plan partagé |
+| Connexion à refaire | quand le service refuse pour de bon, au plus une fois par 3 jours | oui | oui | Connexions |
+
+« Aussi par mail » coupe toute la colonne Mail d’un coup. Chaque mail porte aussi « Ne plus recevoir ces mails »
+(lien signé, sans se connecter) et l’en-tête « Se désabonner » des messageries (RFC 8058).
+
+Mails du compte, qui ne se coupent pas : confirmer son adresse, mot de passe oublié, mot de passe changé, tentatives
+de connexion.
+
+## Règles
+
+- Rien entre 22 h et 8 h à l’heure de l’athlète, sauf un événement qui commence dans la journée. L’heure de « Séance du
+  jour » est choisie par l’athlète et n’y est pas soumise.
+- Aucune donnée de santé dans une notification ni dans un mail.
+- Une ligne de `notifications` est écrite dans la transaction de ce qu’elle raconte, puis envoyée chaque minute par le
+  worker. Elle part une fois, ou pas du tout au bout de 24 h.
+- Un mail ne part que vers une adresse confirmée.
+- Le toucher : les apps installées n’ouvrent depuis une notification que `/coaching`. Toute autre page passe par
+  `/coaching?ouvrir=…`, avec une liste fermée d’adresses (`push_ressenti.opened`).
+- Sans jeton d’envoi, l’app programme elle-même la séance du jour et le ressenti (`mobile/src/reminders.ts`).
+
+## iPhone et Android
+
+L’envoi passe par le service d’Expo (Apple d’un côté, Firebase de l’autre). Les reçus sont relus quinze minutes après :
+un téléphone disparu est oublié, une clé refusée est journalisée.
+
+Android demande un projet Firebase : `google-services.json` dans l’app (`android.googleServicesFile`) et la clé du
+compte de service FCM V1 chez EAS. Tant qu’ils manquent, un téléphone Android n’a que les rappels programmés par l’app.

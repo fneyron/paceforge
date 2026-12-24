@@ -109,7 +109,9 @@
       [
         "expo-notifications",
         {
-          "mode": "production"
+          "mode": "production",
+          "icon": "./assets/notification-icon.png",
+          "color": "#0B5F6E"
         }
       ],
       "@bacons/apple-targets",

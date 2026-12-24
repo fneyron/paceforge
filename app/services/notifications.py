@@ -1,0 +1,357 @@
+"""Everything PaceForge tells an athlete outside its pages, and what they want of it (owner, 2026-12-24: « Fait un tour
+complet des notifs de l'application androïd ou Apple pur que ce soit complet ainsi que les notifs mails et il faut
+pouvoir gérer les notifs non ? »). docs/notifications.md lists them all.
+
+- The choices (Réglages › Notifications): users.notification_prefs, only what differs from the defaults. One per kind
+  (KINDS), the hour of « Séance du jour », and « Aussi par mail ». The mails an account cannot do without (address to
+  confirm, password, sign-in attempts) are not a choice: services/email.
+- « Séance du jour » and « C'était comment ? » keep their own senders (push_matin, push_ressenti), which read the
+  choices here. Everything else is a row of `notifications`, added (`add`) in the transaction of what it is about, so
+  nothing is told of a change that was not kept, and sent by the worker every minute (`send_due`).
+- A row is sent once, or let go: its kind turned off since, or older than STALE. The same thing said again before it
+  went (`key`) replaces its words. Nothing leaves between QUIET_FROM and QUIET_TO on the athlete's clock, unless it is
+  about something that starts within a day (`urgent`).
+- Nothing about health in any of them.
+"""
+from __future__ import annotations
+
+import asyncio
+import logging
+from dataclasses import dataclass
+from datetime import UTC, date, datetime, time, timedelta
+from typing import TYPE_CHECKING
+
+from itsdangerous import BadSignature, URLSafeSerializer
+from sqlalchemy import delete, select
+
+from app.config import settings
+from app.models.event import Event, EventMember
+from app.models.notification import Notification
+from app.models.push import PushToken
+from app.models.user import User
+from app.services import events as ev
+from app.services.timezones import athlete_zone
+
+if TYPE_CHECKING:
+    from sqlalchemy.ext.asyncio import AsyncSession
+
+logger = logging.getLogger(__name__)
+
+MORNING, FEEL, EVENTS, PLAN, LINKS, MAIL = "matin", "ressenti", "evenements", "plan", "connexions", "mail"
+SWITCHES = (FEEL, EVENTS, PLAN, LINKS, MAIL)  # on until turned off
+KINDS = (EVENTS, PLAN, LINKS)  # those told by a row of `notifications`
+MORNING_DEFAULT = "07:30"
+MORNING_HOURS = ("05:30", "06:00", "06:30", "07:00", "07:30", "08:00", "08:30", "09:00")
+OFF = "off"
+
+QUIET_FROM, QUIET_TO = time(22, 0), time(8, 0)  # choix pratique
+STALE = timedelta(hours=24)  # choix pratique: a worker down for a day tells no old news
+KEPT = timedelta(days=120)  # a sent row is kept that long (never told twice), then erased
+EVE_FROM, EVE_TO = time(18, 0), time(21, 0)  # choix pratique: « demain », the evening before an event
+PLAN_EVERY = timedelta(hours=12)  # someone working on an athlete's plan is told once, not at each session
+LINK_EVERY = timedelta(days=3)
+BATCH = 100
+EVENTS_PATH = "/coaching/evenements"
+
+
+# ── the choices ─────────────────────────────────────────────────────────────
+
+def _prefs(user: User) -> dict:
+    return user.notification_prefs if isinstance(user.notification_prefs, dict) else {}
+
+
+def wants(user: User, kind: str) -> bool:
+    return _prefs(user).get(kind) is not False
+
+
+def morning_at(user: User) -> time | None:
+    """When « Séance du jour » leaves, on the athlete's clock; None: never."""
+    value = _prefs(user).get(MORNING, MORNING_DEFAULT)
+    if value == OFF:
+        return None
+    return time.fromisoformat(value if value in MORNING_HOURS else MORNING_DEFAULT)
+
+
+def choose(user: User, kind: str, value: str) -> bool:
+    """One choice of Réglages; False when it is not one."""
+    prefs = dict(_prefs(user))
+    if kind == MORNING and (value == OFF or value in MORNING_HOURS):
+        prefs[MORNING] = value
+        if value == MORNING_DEFAULT:
+            del prefs[MORNING]
+    elif kind in SWITCHES and value in ("on", "off"):
+        prefs[kind] = False
+        if value == "on":
+            del prefs[kind]
+    else:
+        return False
+    user.notification_prefs = prefs or None
+    return True
+
+
+async def settings_block(db: AsyncSession, user: User) -> dict:
+    """Réglages › Notifications."""
+    at = morning_at(user)
+    return {"morning": at.strftime("%H:%M") if at else OFF,
+            "hours": [(h, f"{int(h[:2])}{ev.NNBSP}h{ev.NNBSP}{h[3:]}") for h in MORNING_HOURS],
+            "on": {kind: wants(user, kind) for kind in SWITCHES},
+            "phone": await db.scalar(select(PushToken.id).where(PushToken.user_id == user.id).limit(1)) is not None}
+
+
+# ── « ne plus recevoir ces mails », without signing in ──────────────────────
+
+def _signer() -> URLSafeSerializer:
+    return URLSafeSerializer(settings.SECRET_KEY, salt="mail-off")
+
+
+def mail_off_url(user_id: int) -> str:
+    return f"{settings.BASE_URL.rstrip('/')}/notifications/mail?token={_signer().dumps(user_id)}"
+
+
+def mail_off_user(token: str) -> int | None:
+    try:
+        value = _signer().loads(token)
+    except BadSignature:
+        return None
+    return value if isinstance(value, int) else None
+
+
+# ── what is to be told ──────────────────────────────────────────────────────
+
+def _awake(user: User, moment: datetime) -> datetime:
+    """`moment`, or the end of the athlete's night when it falls in it."""
+    zone = athlete_zone(user)
+    local = moment.astimezone(zone)
+    if QUIET_TO <= local.time() < QUIET_FROM:
+        return moment
+    day = local.date() + timedelta(days=1 if local.time() >= QUIET_FROM else 0)
+    return datetime.combine(day, QUIET_TO, zone).astimezone(UTC)
+
+
+async def add(db: AsyncSession, user: User, kind: str, key: str, title: str, body: str, path: str, *,
+              mail: bool = False, delay: timedelta = timedelta(0), every: timedelta | None = None,
+              urgent: bool = False, now: datetime | None = None) -> bool:
+    """To be told to `user`; the caller commits. The same `key` not sent yet: its words replaced. Sent already: nothing,
+    unless longer ago than `every`. Whether a new row was made."""
+    assert kind in KINDS, kind
+    if not wants(user, kind):
+        return False
+    now = now or datetime.now(UTC)
+    last = await db.scalar(select(Notification).where(Notification.user_id == user.id, Notification.key == key)
+                           .order_by(Notification.id.desc()).limit(1))
+    title, body = title[:120], body[:400]
+    if last is not None and last.sent_at is None:
+        last.title, last.body, last.path = title, body, path
+        return False
+    if last is not None and last.sent_at is not None and (every is None or now - _utc(last.sent_at) < every):
+        return False
+    due = now + delay
+    db.add(Notification(user_id=user.id, kind=kind, key=key, title=title, body=body, path=path, mail=mail,
+                        not_before=due if urgent else _awake(user, due), created_at=now))
+    await db.flush()
+    return True
+
+
+def _utc(moment: datetime) -> datetime:
+    return moment.replace(tzinfo=UTC) if moment.tzinfo is None else moment
+
+
+# ── Événements ──────────────────────────────────────────────────────────────
+
+def _event_path(event: Event) -> str:
+    return f"{EVENTS_PATH}/{event.id}"
+
+
+def _soon(event: Event, now: datetime) -> bool:
+    return event.starts_on <= now.date() + timedelta(days=1)
+
+
+def _over(event: Event, now: datetime) -> bool:
+    return event.last_day < now.date() - timedelta(days=1)  # whatever the zone
+
+
+def _said(event: Event) -> str:
+    return ev.when_label(event) + (f", {event.place}" if event.place else "")
+
+
+async def event_invited(db: AsyncSession, event: Event, inviter: User, invited: User, now: datetime) -> None:
+    if event.cancelled_at is None and not _over(event, now):
+        await add(db, invited, EVENTS, f"invitation:{event.id}", event.title,
+                  f"{ev.person(inviter)} t’invite : {_said(event)}. Tu viens ?", _event_path(event), mail=True,
+                  urgent=_soon(event, now), now=now)
+
+
+async def event_answered(db: AsyncSession, event: Event, who: User, answer: str | None, now: datetime) -> None:
+    """To the organisers; each answer of a person once."""
+    if answer not in ev.ANSWERS or _over(event, now):
+        return
+    said = {"oui": "vient", "peutetre": "viendra peut-être", "non": "ne vient pas"}[answer]
+    for member, user in await ev.members(db, event.id):
+        if member.role == ev.ORGANISER and user.id != who.id:
+            await add(db, user, EVENTS, f"reponse:{event.id}:{who.id}:{answer}", event.title,
+                      f"{ev.person(who)} {said}.", _event_path(event), now=now)
+
+
+async def _tell_members(db: AsyncSession, event: Event, actor: User, key: str, title: str, body: str, path: str,
+                        now: datetime, delay: timedelta) -> None:
+    for member, user in await ev.members(db, event.id):
+        if user.id != actor.id and member.answer != "non":
+            await add(db, user, EVENTS, key, title, body, path, mail=True, delay=delay, every=timedelta(0),
+                      urgent=_soon(event, now), now=now)
+
+
+WHERE_WHEN = ("starts_on", "start_min", "ends_on", "place")  # what the people coming must know has changed
+
+
+def where_when(event: Event) -> tuple:
+    return tuple(getattr(event, name) for name in WHERE_WHEN)
+
+
+async def event_changed(db: AsyncSession, event: Event, actor: User, before: tuple, now: datetime) -> None:
+    if where_when(event) != before and event.cancelled_at is None and not _over(event, now):
+        await _tell_members(db, event, actor, f"modif:{event.id}", f"{event.title} : ça change",
+                            f"Nouveau rendez-vous : {_said(event)}.", _event_path(event), now, timedelta(minutes=5))
+
+
+async def event_cancelled(db: AsyncSession, event: Event, actor: User, now: datetime, erased: bool = False) -> None:
+    """Cancelled, or deleted (`erased`: called before its rows go; the tap opens the list)."""
+    if not _over(event, now):
+        await _tell_members(db, event, actor, f"annule:{event.id}", f"{event.title} : annulé",
+                            f"{ev.when_label(event)} : l’événement est annulé.",
+                            EVENTS_PATH if erased else _event_path(event), now, timedelta(minutes=2))
+
+
+async def event_restored(db: AsyncSession, event: Event, actor: User, now: datetime) -> None:
+    """A cancellation undone: those not told yet never are, the others are told it is on again."""
+    waiting = set((await db.scalars(select(Notification.user_id).where(
+        Notification.key == f"annule:{event.id}", Notification.sent_at.is_(None)))).all())
+    await db.execute(delete(Notification).where(Notification.key == f"annule:{event.id}",
+                                                Notification.sent_at.is_(None)))
+    if _over(event, now):
+        return
+    for member, user in await ev.members(db, event.id):
+        if user.id != actor.id and member.answer != "non" and user.id not in waiting:
+            await add(db, user, EVENTS, f"retabli:{event.id}", f"{event.title} : rétabli",
+                      f"Finalement, ça a lieu : {_said(event)}.", _event_path(event), mail=True, every=timedelta(0),
+                      urgent=_soon(event, now), now=now)
+
+
+async def event_eves(db: AsyncSession, now: datetime | None = None) -> int:
+    """The evening before: everyone who said « Je viens », once (tasks/push, every ten minutes)."""
+    now = now or datetime.now(UTC)
+    rows = (await db.execute(
+        select(Event, User).join(EventMember, EventMember.event_id == Event.id)
+        .join(User, User.id == EventMember.user_id)
+        .where(Event.cancelled_at.is_(None), EventMember.answer == "oui",
+               Event.starts_on >= now.date(), Event.starts_on <= now.date() + timedelta(days=2)))).all()
+    count = 0
+    for event, user in rows:
+        local = now.astimezone(athlete_zone(user))
+        if event.starts_on != local.date() + timedelta(days=1) or not EVE_FROM <= local.time() < EVE_TO:
+            continue
+        at = f" à {ev.clock_time(event.start_min)}" if event.start_min is not None else ""
+        count += await add(db, user, EVENTS, f"veille:{event.id}:{event.starts_on.isoformat()}", event.title,
+                           f"C’est demain{at}{', ' + event.place if event.place else ''}.", _event_path(event), now=now)
+    await db.commit()
+    return count
+
+
+# ── the plan shared ─────────────────────────────────────────────────────────
+
+async def plan_followed(db: AsyncSession, athlete: User, follower: User, can_edit: bool, now: datetime) -> None:
+    await add(db, athlete, PLAN, f"suivi:{follower.id}", "Ton plan est partagé",
+              f"{ev.person(follower)} suit ton plan{' et peut le modifier' if can_edit else ''}.",
+              "/settings?outil=partage#partage", mail=True, every=timedelta(0), now=now)
+
+
+async def plan_changed(db: AsyncSession, athlete: User, follower: User, now: datetime, day: date | None = None) -> None:
+    """A session changed, added or commented, or the plan written again, by someone who follows it: told once the
+    changes are over (ten minutes), twice a day at most."""
+    await add(db, athlete, PLAN, f"plan:{follower.id}", "Ton plan a changé",
+              f"{ev.person(follower)} a mis à jour ton plan.",
+              f"/coaching?d={day.isoformat()}" if day else "/coaching", delay=timedelta(minutes=10), every=PLAN_EVERY,
+              now=now)
+
+
+# ── a link to reconnect ─────────────────────────────────────────────────────
+
+LINK_ANCHORS = {"strava": "strava", "coros": "coros"}  # the official links: « official-<provider> »
+
+
+async def link_lost(db: AsyncSession, user_id: int, provider: str, name: str, official: bool = False) -> None:
+    """The service refused PaceForge for good: nothing comes in until the athlete signs in again. Never raises: the
+    sync that met the refusal has its own way out."""
+    try:
+        user = await db.get(User, user_id)
+        if user is None:
+            return
+        anchor = f"official-{provider}" if official else LINK_ANCHORS[provider]
+        await add(db, user, LINKS, f"connexion:{provider}", f"{name} est à reconnecter",
+                  "Tes données n’arrivent plus. Reconnecte-toi dans Réglages, ça prend une minute.",
+                  f"/settings#{anchor}", mail=True, delay=timedelta(minutes=2), every=LINK_EVERY)
+    except Exception:
+        logger.exception("Notifications: the lost %s link of user %d is not told", provider, user_id)
+
+
+async def link_back(db: AsyncSession, user_id: int, provider: str) -> None:
+    """Reconnected before it was told: nothing to say any more."""
+    await db.execute(delete(Notification).where(Notification.user_id == user_id, Notification.sent_at.is_(None),
+                                                Notification.key == f"connexion:{provider}"))
+
+
+# ── sending ─────────────────────────────────────────────────────────────────
+
+async def send_due(db: AsyncSession, now: datetime | None = None) -> int:
+    """The rows whose time has come, marked first (never twice, whatever fails after); how many were told."""
+    now = now or datetime.now(UTC)
+    rows = (await db.scalars(select(Notification).where(Notification.sent_at.is_(None), Notification.not_before <= now)
+                             .order_by(Notification.id).limit(BATCH).with_for_update(skip_locked=True))).all()
+    if not rows:
+        return 0
+    todo = []
+    for row in rows:
+        row.sent_at = now
+        if now - _utc(row.not_before) <= STALE:
+            todo.append((row.user_id, Said(row.kind, row.title, row.body, row.path, row.mail)))
+    await db.commit()
+    told = 0
+    for user_id, said in todo:
+        try:
+            user = await db.get(User, user_id)
+            told += user is not None and await _tell(db, user, said)
+        except Exception:
+            await db.rollback()
+            logger.exception("Notifications: one of user %d failed", user_id)
+    return told
+
+
+@dataclass(frozen=True)
+class Said:
+    kind: str
+    title: str
+    body: str
+    path: str
+    mail: bool
+
+
+async def _tell(db: AsyncSession, user: User, said: Said) -> bool:
+    from app.services import email, push_ressenti
+
+    if not wants(user, said.kind):
+        return False
+    to = user.email if said.mail and user.email_verified and wants(user, MAIL) else None
+    user_id = user.id
+    tokens = (await db.scalars(select(PushToken.token).where(PushToken.user_id == user_id))).all()
+    mailed = False
+    if to:  # before the push: one failing never keeps the other from leaving
+        mailed = await asyncio.to_thread(email.send_notification_email, to, said.title, said.body,
+                                         settings.BASE_URL.rstrip("/") + said.path, mail_off_url(user_id))
+    if tokens:
+        await push_ressenti.deliver(db, list(tokens), said.title, said.body, said.path)
+    return bool(tokens) or mailed
+
+
+async def forget_old(db: AsyncSession, now: datetime | None = None) -> None:
+    now = now or datetime.now(UTC)
+    await db.execute(delete(Notification).where(Notification.sent_at < now - KEPT))
+    await db.commit()

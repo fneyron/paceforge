@@ -422,4 +422,5 @@ def push_queued(monkeypatch):
 
     queued: list[int] = []
     monkeypatch.setattr(push_ressenti, "enqueue", lambda user_id: queued.append(user_id))
+    monkeypatch.setattr(push_ressenti, "enqueue_receipts", lambda tickets: None)
     return queued

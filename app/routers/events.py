@@ -21,6 +21,7 @@ from app.models.event import Event, EventMember
 from app.models.route import Route
 from app.models.user import User
 from app.services import events as ev
+from app.services import notifications
 from app.services.timezones import athlete_zone
 
 logger = logging.getLogger(__name__)
@@ -151,7 +152,9 @@ async def save(event_id: int, request: Request, user: User = Depends(events_user
         values = ev.parse(form, _today(user), routes, editing=event)
     except ev.Invalid as e:
         return await _form_page(request, db, user, event=event, form=form, error=str(e))
+    before = notifications.where_when(event)
     ev.update(event, values, _now())
+    await notifications.event_changed(db, event, user, before, _now())
     await db.commit()
     return RedirectResponse(f"{BASE}/{event.id}", status_code=303)
 
@@ -189,10 +192,13 @@ async def detail(event_id: int, request: Request, user: User = Depends(events_us
 async def reply(event_id: int, request: Request, user: User = Depends(events_user), db: AsyncSession = Depends(get_db)):
     event, member = await _member_event(db, event_id, user)
     form = await _form(request)
+    before = member.answer
     try:
         await ev.answer(db, event, member, str(form.get("answer", "")), _now())
     except ev.Invalid as e:
         return await _page(request, db, user, event, member, error=str(e))
+    if member.answer != before:
+        await notifications.event_answered(db, event, user, member.answer, _now())
     await db.commit()
     return RedirectResponse(f"{BASE}/{event.id}#reponse", status_code=303)
 
@@ -211,6 +217,7 @@ async def invite(event_id: int, request: Request, user: User = Depends(events_us
         invited = await ev.invite(db, event, user, int(raw) if raw.isdigit() else 0, _now())
     except ev.Invalid as e:
         return await _page(request, db, user, event, member, error=str(e))
+    await notifications.event_invited(db, event, user, invited, _now())
     await db.commit()
     logger.info("Events: user %d invited user %d to event %d", user.id, invited.id, event.id)
     return RedirectResponse(f"{BASE}/{event.id}#inviter", status_code=303)
@@ -272,6 +279,8 @@ async def cancel(event_id: int, request: Request, user: User = Depends(events_us
     event, _ = await _organiser_event(db, event_id, user)
     await _form(request)
     event.cancelled_at = None if event.cancelled_at else _now()
+    await (notifications.event_cancelled if event.cancelled_at else notifications.event_restored)(
+        db, event, user, _now())
     await db.commit()
     return RedirectResponse(f"{BASE}/{event.id}", status_code=303)
 
@@ -280,6 +289,8 @@ async def cancel(event_id: int, request: Request, user: User = Depends(events_us
 async def erase(event_id: int, request: Request, user: User = Depends(events_user), db: AsyncSession = Depends(get_db)):
     event, _ = await _organiser_event(db, event_id, user)
     await _form(request)
+    if event.cancelled_at is None:
+        await notifications.event_cancelled(db, event, user, _now(), erased=True)
     await ev.erase(db, event)
     await db.commit()
     logger.info("Events: user %d deleted event %d", user.id, event_id)
@@ -347,6 +358,7 @@ async def accept(token: str, request: Request, answer: str = Form(default=""), c
         member = await ev.join(db, event, user, _now())
         if answer in ev.ANSWERS and event.cancelled_at is None:
             await ev.answer(db, event, member, answer, _now())
+            await notifications.event_answered(db, event, user, answer, _now())
     except ev.Invalid as e:
         await db.rollback()
         return templates.TemplateResponse(request, "event_invitation.html", status_code=400, context=_ctx(

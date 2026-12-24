@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}Mails de PaceForge{% endblock %}
+{% block head %}<meta name="robots" content="noindex">{% endblock %}
+{#- the foot of a notification's mail (routers/notifications): signed in or not, the same page -#}
+{% macro said() %}
+        {% if state == "demande" %}
+        <h1 class="pf-h1 pf-auth-h1 mb-2">Ne plus recevoir ces mails&nbsp;?</h1>
+        <p class="text-sm text-gray-500 leading-relaxed">Invitations, changements d’événement, plan partagé, connexion à refaire. Les notifications de l’app ne changent pas.</p>
+        <form method="post" action="/notifications/mail?token={{ token|urlencode }}" class="mt-6"><button type="submit" class="pf-btn pf-btn-primary">Ne plus recevoir ces mails</button></form>
+        {% elif state == "fait" %}
+        <h1 class="pf-h1 pf-auth-h1 mb-2">C’est noté</h1>
+        <p class="text-sm text-gray-500 leading-relaxed" role="status">Tu ne recevras plus ces mails. Seuls ceux de ton compte (mot de passe, sécurité) continuent.</p>
+        <a href="/settings#notifications" class="pf-btn pf-btn-secondary mt-6">Régler mes notifications</a>
+        {% else %}
+        <h1 class="pf-h1 pf-auth-h1 mb-2">Lien inconnu</h1>
+        <p class="text-sm text-gray-500 leading-relaxed">Règle tes notifications dans Réglages.</p>
+        <a href="/settings#notifications" class="pf-btn pf-btn-secondary mt-6">Ouvrir Réglages</a>
+        {% endif %}
+{% endmacro %}
+{% block content_public %}
+<div class="pf-auth-page">
+<main id="main-content" tabindex="-1" class="pf-auth">
+    <div class="w-full max-w-sm text-center">
+        <a href="/" class="pf-logo pf-auth-logo" aria-label="PaceForge, accueil">{% include "partials/_logo_mark.html" %}<span>PaceForge</span></a>
+        {{ said() }}
+    </div>
+</main>
+{% include "partials/public_footer.html" %}
+</div>
+{% endblock %}

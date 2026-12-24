@@ -244,6 +244,9 @@ async def store_connection(db: AsyncSession, user_id: int, provider: str, provid
     conn.sync_claimed_at = None
     conn.last_sync_at = None
     await db.flush()
+    from app.services import notifications
+
+    await notifications.link_back(db, user_id, provider)
     logger.info("%s official link made for user %d", NAMES[provider], user_id)
     return conn
 
@@ -330,8 +333,12 @@ def tokens_readable(conn: OfficialConnection) -> bool:
 
 
 async def mark_reauth(db: AsyncSession, conn: OfficialConnection, message: str) -> ConnectorAuthError:
+    from app.services import notifications
+
     conn.status = REAUTH
     conn.last_error = message
+    await notifications.link_lost(db, conn.user_id, conn.provider, NAMES.get(conn.provider, conn.provider),
+                                  official=True)
     await db.commit()
     logger.warning("%s official link of user %d needs reconnecting", NAMES.get(conn.provider), conn.user_id)
     return ConnectorAuthError(message)

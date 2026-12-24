@@ -6,11 +6,11 @@ Until then the phone scheduled the 7:30 notification itself for a week (mobile/s
 the plan held it when the app was last opened: a session lightened that morning (« Adapter mes séances à ma forme »),
 moved by the calendar or regenerated was announced as it no longer was. Now, every ten minutes (beat:
 paceforge.push_morning), each athlete with a plan and a phone that takes it by push (push_tokens.morning, sent by the
-app since this change; an older build keeps its own) gets, from 7:30 on their clock, the plan read again as its page
+app since this change; an older build keeps its own) gets, from the hour they chose (7:30 by default), the plan read again as its page
 would (coaching.sync) and today's session as it then stands. With the form option on, the night is waited for (it
-reaches Santé when the watch syncs) until WAIT_UNTIL, so the session is the one the morning settled. Once a day at
+reaches Santé when the watch syncs) for WAIT, so the session is the one the morning settled. Once a day at
 most (coaching_plans.morning_push_on); nothing on a rest day, nor once the session is done or marked « Pas faite »;
-nothing past LATEST (a round that was down does not announce the morning's session at lunch).
+nothing past LATE (a round that was down does not announce the morning's session at lunch).
 
 Nothing about health in it, as in the calendar feed: the session as the plan now holds it, said with its content
 (coaching_today.announce; a lightened one reads « Footing de 40 min. Facile : … »; why stays on the athlete's page).
@@ -18,10 +18,10 @@ Nothing about health in it, as in the calendar feed: the session as the plan now
 from __future__ import annotations
 
 import logging
-from datetime import UTC, date, datetime, time
+from datetime import UTC, date, datetime, timedelta
 from typing import TYPE_CHECKING
 
-from sqlalchemy import delete, select
+from sqlalchemy import select
 
 from app.models.coaching import CoachingPlan, CoachingSession
 from app.models.push import PushToken
@@ -32,14 +32,10 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 
-AT = time(7, 30)  # as the phone's own reminder did (mobile/src/reminders.ts › MORNING)
-WAIT_UNTIL = time(9, 0)  # choix pratique: with the form option on, the night is waited for until then, no longer
-LATEST = time(11, 0)  # choix pratique: past it, the morning's announcement is not sent
+# the hour is the athlete's (Réglages › Notifications: services/notifications.morning_at, 7:30 unless they chose), then:
+WAIT = timedelta(minutes=90)  # choix pratique: with the form option on, the night is waited for that long, no longer
+LATE = timedelta(minutes=210)  # choix pratique: past it, the morning's announcement is not sent
 TITLE = "Séance du jour"
-
-
-def _local(now: datetime, zone) -> time:
-    return now.astimezone(zone).time()
 
 
 async def morning(db: AsyncSession, plan: CoachingPlan, user: User, now: datetime | None = None) -> int:
@@ -48,20 +44,22 @@ async def morning(db: AsyncSession, plan: CoachingPlan, user: User, now: datetim
     from app import features
     from app.services import coaching as co
     from app.services import coaching_today as ct
+    from app.services import notifications, push_ressenti
 
     now = now or datetime.now(UTC)
-    if not features.coaching_for(user):
+    at = notifications.morning_at(user)
+    if at is None or not features.coaching_for(user):
         return 0
     c = await co.clock(db, user, now)
-    local = _local(c.now, c.zone)
-    if plan.morning_push_on == c.today or not AT <= local < LATEST:
+    since = c.now - datetime.combine(c.today, at, c.zone)
+    if plan.morning_push_on == c.today or not timedelta(0) <= since < LATE:
         return 0
     tokens = (await db.scalars(select(PushToken).where(PushToken.user_id == user.id,
                                                       PushToken.morning.is_(True)))).all()
     if not tokens:
         return 0
     await co.sync(db, plan, user, c.now)  # the morning's reading: matched runs, the form, the calendar
-    if co.form_on(plan, user) and local < WAIT_UNTIL and not _night_seen(plan, c.today):
+    if co.form_on(plan, user) and since < WAIT and not _night_seen(plan, c.today):
         await db.commit()  # the night has not reached Santé yet: asked again at the next round
         return 0
     plan.morning_push_on = c.today  # decided for today, sent or not: never twice
@@ -69,17 +67,8 @@ async def morning(db: AsyncSession, plan: CoachingPlan, user: User, now: datetim
     await db.commit()
     if row is None:
         return 0
-    body = ct.announce(row)
-    from app.services import push_ressenti
-    url = push_ressenti.link(f"/coaching?d={c.today.isoformat()}")
-    messages = [{"to": t.token, "title": TITLE, "body": body, "data": {"url": url}, "sound": "default"}
-                for t in tokens]
-
-    dead = await push_ressenti.send(messages)
-    if dead:
-        await db.execute(delete(PushToken).where(PushToken.token.in_(dead)))
-        await db.commit()
-    return len(messages) - len(dead)
+    return await push_ressenti.deliver(db, [t.token for t in tokens], TITLE, ct.announce(row),
+                                       f"/coaching?d={c.today.isoformat()}", ttl=int((LATE - since).total_seconds()))
 
 
 def _night_seen(plan: CoachingPlan, today: date) -> bool:

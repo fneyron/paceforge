@@ -320,9 +320,11 @@ def create_app() -> FastAPI:
     from app.services import push_ressenti  # noqa: F401  (« C'était comment ? » by push after a run)
 
     app.include_router(coaching.router)
+    from app.routers import notifications
     from app.routers import events  # Coaching › Événements (docs/evenements.md)
 
     app.include_router(events.router)
+    app.include_router(notifications.router)  # « Ne plus recevoir ces mails », from a mail
 
     # Browsers ask for /favicon.ico at the root, whatever the page links to
     @app.get("/favicon.ico", include_in_schema=False)

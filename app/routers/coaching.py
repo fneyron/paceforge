@@ -39,6 +39,7 @@ from app.services import coaching_start as cst
 from app.services import coaching_view as cv
 from app.services import coros_watch
 from app.services import health_consent
+from app.services import notifications
 from app.services import race_prep as rp
 from app.services import watch_targets
 from app.services.viz import d_full, d_short, fr_int, fr_num, hm
@@ -341,6 +342,8 @@ async def _after(request: Request, db: AsyncSession, scope: Scope, *, d: date | 
         await db.commit()
         return RedirectResponse(f"/activity/{activity}{'?refus=1' if error else ''}#seance", status_code=303)
     state = await _state(db, scope)
+    if scope.coach and not error:
+        await notifications.plan_changed(db, scope.athlete, scope.viewer, state.clock.now, d)
     await db.commit()
     if not _htmx(request):
         query = _query(d, w, m, vue)
@@ -753,7 +756,12 @@ async def coaching_reminders(user: User = Depends(get_current_user), db: AsyncSe
             logger.exception("The widget's rings failed for user %d", user.id)
     widget = {"day": today.isoformat(), "dials": dials,
               "today": line.text if line else "", "done": bool(line and line.done)}
-    return JSONResponse({"v": 1, "sessions": items, "widget": widget}, headers={"Cache-Control": "no-store"})
+    # Réglages › Notifications, for a phone that schedules them itself (no push): a kind turned off reads as already
+    # done or already felt, which every installed app understands; the hour, the apps that know it
+    at = notifications.morning_at(user)
+    items = [{**s, "done": s["done"] or at is None,
+              "felt": s["felt"] or not notifications.wants(user, notifications.FEEL)} for s in items]
+    return JSONResponse({"v": 1, "sessions": items, "at": at.strftime("%H:%M") if at else None, "widget": widget}, headers={"Cache-Control": "no-store"})
 
 
 # former options that are not settings: how the plan is written (on « Modifier mon plan »), following someone else's
@@ -764,12 +772,17 @@ MOVED_TOOLS = {"methode": "/coaching?refaire=1#methode", "suivre": "/coaching/at
 async def coaching_page(request: Request, d: str | None = None, w: str | None = None, v: str | None = None,
                         jour: str | None = None, m: str | None = None, vue: str | None = None,
                         refaire: str | None = None, course: str | None = None, outil: str | None = None,
-                        connexion: str | None = None, resultat: str | None = None,
+                        connexion: str | None = None, resultat: str | None = None, ouvrir: str | None = None,
                         scope: Scope = Depends(own_scope), db: AsyncSession = Depends(get_db)):
     """The athlete's calendar. `jour=YYYY-MM-DD` opens that day (its week and its month; `#ressenti` lands on its
     ressenti: the address a notification after a run opens — `d` is the same, kept for the addresses of before);
     `w` a week, `m=YYYY-MM` a month, `vue=semaine|mois` the view (else the screen's own, or the one the athlete
-    chose on this device)."""
+    `w` a week, `m=YYYY-MM` a month, `vue=semaine|mois` the view (else the screen's own, or the one the athlete
+    chose on this device). `ouvrir`: the page a tapped notification is about (services/push_ressenti.link)."""
+    if ouvrir is not None:
+        from app.services import push_ressenti
+
+        return RedirectResponse(push_ressenti.opened(ouvrir) or "/coaching", status_code=303)
     plan = await co.get_plan(db, scope.athlete.id)
     if plan is None and refaire != "1":  # no plan of their own: straight to the first plan they follow
         first = await _first_followed(db, scope.viewer.id)
@@ -850,6 +863,8 @@ async def _save_plan(request: Request, db: AsyncSession, scope: Scope) -> Respon
                                        "peak": _int(form.get("peak")), "weekday": _int(form.get("weekday")),
                                        "sport": co.clean_sport(form.get("sport"))}, scope=follower)
     await co.sync(db, plan, user)
+    if follower:
+        await notifications.plan_changed(db, user, scope.viewer, c.now)
     await db.commit()
     if follower:
         logger.info("Coaching: plan of user %d saved by follower %d", user.id, scope.viewer.id)
@@ -1280,6 +1295,8 @@ async def coaching_join(request: Request, code: str = Form(default=""), user: Us
     athlete = await co.accept_invite(db, user, code, c.now)
     if athlete is None:
         return await _athletes(request, db, user, error=CODE_ERROR, status_code=200)  # 200: as the onboarding
+    made = await co.link_of(db, athlete.id, user.id)
+    await notifications.plan_followed(db, athlete, user, made is not None and made.can_edit, c.now)
     await db.commit()
     logger.info("Coaching: user %d now follows user %d", user.id, athlete.id)
     return RedirectResponse(f"/coaching/athletes/{athlete.id}", status_code=303)

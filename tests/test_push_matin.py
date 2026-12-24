@@ -45,7 +45,9 @@ async def test_the_morning_sends_todays_session_once(client, people, db_session,
     assert await pm.morning(db_session, plan, athlete, _at(first.day, 7, 34)) == 1
     today = next(r for r in await _rows(db_session, athlete) if r.day == first.day and r.status == "planned")
     assert sent == [{"to": TOKEN, "title": "Séance du jour", "body": ct.announce(today),
-                     "data": {"url": pr.link(f"/coaching?d={first.day.isoformat()}")}, "sound": "default"}]
+                     "data": {"url": pr.link(f"/coaching?d={first.day.isoformat()}")}, "sound": "default", "priority": "high",
+                     "ttl": sent[0]["ttl"]}]
+    assert 3 * 3600 < sent[0]["ttl"] < 4 * 3600, "a phone turned on at noon does not get the morning's session"
     assert await pm.morning(db_session, plan, athlete, _at(first.day, 7, 44)) == 0, "never twice the same morning"
     assert plan.morning_push_on == first.day
     assert len(sent) == 1
@@ -143,3 +145,20 @@ def test_the_announcement_says_what_to_do():
     assert _said(cp.QUALITY, minutes, built) == "Séance construite de 48 min : 5 × 3 min vite, récup 2 min."
     assert _said(cp.FOOTING, 40, cp.steady(40, 2)) == "Footing de 40 min. Facile : tu peux tenir une conversation."
     assert _said(cp.RACE, 300, {**cp.steady(300, 3, "course"), "text": "Trail du lac"}) == "Course : Trail du lac"
+
+
+async def test_the_hour_is_the_athletes(client, people, db_session, clock, monkeypatch):
+    """Réglages › Notifications (owner, 2026-12-24: « il faut pouvoir gérer les notifs »)."""
+    from app.services import notifications
+
+    athlete = people.athlete
+    plan = await _plan(client, db_session, athlete)
+    first = next(r for r in await _rows(db_session, athlete) if r.status == "planned" and r.day > clock.day)
+    clock.day = first.day
+    await pr.register(db_session, athlete.id, TOKEN, "ios", morning=True)
+    _sent(monkeypatch)
+    notifications.choose(athlete, "matin", "off")
+    assert await pm.morning(db_session, plan, athlete, _at(first.day, 7, 34)) == 0
+    notifications.choose(athlete, "matin", "06:00")
+    assert await pm.morning(db_session, plan, athlete, _at(first.day, 5, 54)) == 0
+    assert await pm.morning(db_session, plan, athlete, _at(first.day, 6, 4)) == 1

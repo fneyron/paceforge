@@ -59,7 +59,8 @@ ACCOUNT_FIELDS = ("id", "email", "email_verified", "firstname", "lastname", "pro
                   "updated_at", "timezone", "weight_kg", "weight_set_at", "sex", "birth_date", "birth_year",
                   "max_heart_rate", "ftp_watts",
                   "health_source", "preferred_sports", "weekly_volume_target_km", "auto_post_comments", "race_name",
-                  "race_date", "race_distance_km", "initial_sync_done", "health_consent_at", "health_consent_version")
+                  "race_date", "race_distance_km", "initial_sync_done", "health_consent_at", "health_consent_version",
+                  "notification_prefs")
 LINK_FIELDS = ("connected_at", "last_sync_at", "last_error", "needs_reauth")
 # an official link (app.connectors): its metadata, never its tokens
 OFFICIAL_FIELDS = ("provider", "provider_user_id", "scopes", "status", "created_at", "updated_at", "last_push_at",
