@@ -58,20 +58,21 @@ async def test_no_default_readout_repeats_a_number_of_another_page(client: Async
     assert not readouts(activites)  # the list draws no chart
     # no sentence under a Santé chart (owner; re-audit 2026-10-31): what the load counts and the pace the runs are
     # brought to are said in their card's (i)
+    # (since 2026-12-24, in the page's one guide)
     charge, forme = (page.split(f'id="{k}"')[1].split("</section>")[0] for k in ("charge-detail", "forme"))
     assert "pf-viz-cap" not in charge and "pf-viz-cap" not in forme
-    assert "Toutes les activités reçues." not in page and "de toutes les activités reçues." in charge
-    assert re.search(r'id="help-forme">Chaque point est un footing sur du plat, sa FC ramenée à \d+:\d\d/km ', forme)
+    assert "Toutes les activités reçues." not in page and "de toutes les activités reçues." in page.split('id="help-charge"')[1].split("</p>")[0]
+    assert re.search(r'id="help-forme">Chaque point est un footing sur du plat, sa FC ramenée à \d+:\d\d/km ', page)
     # the ring prints today's score, the Sommeil row last night's total: the Récupération card rests on its title, no
     # number (the audit, 2026-10-09: its mean decided nothing and looked like the dial's), the sleep's on its means…
     assert sante["sommeil-14"] == ("7h20", "en moyenne", "")
-    # …the nightly HR card prints last night's value (its row a word, no other block prints it)…
+    # …the nightly HR card prints its 7 nights' mean (its row a word, no other block prints it)…
     assert sante["fc"][0] == "45\u00a0bpm" and "Garmin" not in sante["fc"][2]
-    assert sante["fc"][1] == "cette nuit"  # at rest: last night, the value its gauge places (owner, 2026-12-18)
+    assert sante["fc"][1] == "7 jours"  # at rest: the mean its band judges (owner, 2026-12-24: one value a card)
     assert " · d'habitude " not in sante["fc"][2]  # source and reference share the central explanation
     assert "data-viz-detail-for" not in page  # « Comprendre mes indicateurs » left the page (owner, 2026-12-18)
     fc = dict(FIG.findall(page))["fc"]
-    assert "Dernière mesure, cette nuit" in re.search(r'aria-valuetext="([^"]*)"', fc).group(1)
+    assert "Tendance sur 7 jours" in re.search(r'aria-valuetext="([^"]*)"', fc).group(1)
     assert before["nuits-course"][0] == "J‑14 → J‑1" and "Nuit " not in before["nuits-course"][1]  # not the race
     assert "recup" not in after  # v4.3: no recovery part on the race page after the race
     # this week's hours: the list's week heading prints them; the taper does not by default

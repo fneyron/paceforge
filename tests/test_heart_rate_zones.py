@@ -50,8 +50,11 @@ def test_sustained_passages_corroborate_peaks_without_turning_summary_spikes_int
     assert [r["id"] for r in zones["evidence"]] == [1, 3]
     assert running_zones(183, runs, D)["reference"] == 183
     assert not running_zones(183, runs, D)["estimated"]
-    html = render('{% include "partials/heart_rate_zones.html" %}', p={"hr_zones": zones})
-    assert "Estimation" in html and "Repère observé · 179 bpm" in html
+    # the card, then its part of Santé's one guide (owner, 2026-12-24)
+    card = render('{% include "partials/heart_rate_zones.html" %}', p={"hr_zones": zones})
+    assert "<details" not in card and "pf-help" not in card
+    html = card + render('{% include "partials/heart_rate_zones_guide.html" %}', p={"hr_zones": zones})
+    assert "Repère observé · 179 bpm" in html
     assert "2 sorties concordantes" in html and "les zones peuvent être trop basses" in html
     assert 'href="/activity/1"' in html and 'href="/activity/3"' in html
     assert "FC maximale renseignée" not in html

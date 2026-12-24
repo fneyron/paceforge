@@ -29,24 +29,21 @@ const required = ['#sommeil-detail [data-range-panel]:not([hidden]) figure',
       // (the fixture's race, 20 days back, is outside the 14 days the curves draw now: no race line to check)
       // the audit (2026-10): the ring's word agrees, the legends show what is drawn in its colours, one (i) place
       assert.match(await page.locator('.pf-ring-recup .pf-ring-sub').innerText(), /^habituelle$/, `${label}: the recovery ring's word`);
-      assert.deepEqual(await page.locator('#sommeil-detail .pf-viz-legend').innerText().then(t => t.split(/\s+/).filter(Boolean)), ['léger', 'profond', 'paradoxal'], `${label}: the sleep legend names only what is drawn`);
-      assert.equal(await page.evaluate(() => {
-        const dot = document.querySelector('#vfc .pf-viz-dot:not(.is-sel)'), swatch = document.querySelector('#vfc .pf-lg.is-dot');
-        return getComputedStyle(dot).fill === getComputedStyle(swatch).backgroundColor;
-      }), true, `${label}: the night legend's dot wears the dots' colour`);
+      assert.equal(await page.locator('#sommeil-detail .pf-viz-legend').count(), 0, `${label}: the ring names the phases once`);
       // Coaching's palette (owner, 4 Dec 2026): the rings, the night line and the page read the shared tokens
       assert.deepEqual(await page.evaluate(() => {
         const root = getComputedStyle(document.documentElement), rgb = name => `rgb(${root.getPropertyValue(name).trim().split(/\s+/).join(', ')})`;
         const stroke = sel => getComputedStyle(document.querySelector(sel)).stroke;
         return [stroke('.pf-ring-sommeil .pf-ring-arc') === rgb('--pf-tone-long'), stroke('.pf-ring-recup .pf-ring-arc') === rgb('--pf-state-ok'),
           stroke('.pf-ring-entrainement .pf-ring-arc') === rgb('--pf-tone-race'), stroke('#vfc .pf-viz-line') === rgb('--pf-tone-race'),
-          getComputedStyle(document.querySelector('#vfc .pf-lg.is-mean')).borderTopColor === rgb('--pf-tone-race'),
           getComputedStyle(document.body).backgroundColor === rgb('--pf-bg')];
-      }), [true, true, true, true, true, true], `${label}: the rings, the night line and the page wear Coaching's tokens`);
-      for (const head of await page.locator('.pf-health-panel-heading:has(.pf-help), .pf-measurement-head:has(.pf-help), .pf-card-top:has(.pf-help)').all()) {
-        const right = await head.evaluate(el => { const h = el.querySelector('.pf-help').getBoundingClientRect(), b = el.getBoundingClientRect(), pad = parseFloat(getComputedStyle(el).paddingRight) || 0; return b.right - pad - h.right; });
-        assert.ok(right < 2, `${label}: an (i) off the header's right edge (${right}px)`);
-      }
+      }), [true, true, true, true, true], `${label}: the rings, the night line and the page wear Coaching's tokens`);
+      // one (i) for the page (owner, 2026-12-24): its guide opens and closes
+      assert.equal(await page.locator('.pf-help').count(), 0, `${label}: no (i) on a card`);
+      await page.locator('.pf-guide-open').click();
+      assert.ok(await page.locator('#sante-guide').isVisible(), `${label}: the guide opens`);
+      await page.locator('[data-guide-close]').click();
+      assert.ok(!await page.locator('#sante-guide').isVisible(), `${label}: the guide closes`);
       // the manual feel is gone (2026-10-31): the fixture's stored answers show nowhere
       assert.equal(await page.locator('#ressenti, #ressenti-courbe, .pf-feel-chip, .pf-feel-dot').count(), 0, `${label}: no feel left on the page`);
       assert.doesNotMatch(await page.locator('#main-content').innerText(), /Ressenti/, `${label}: no feel left on the page`);

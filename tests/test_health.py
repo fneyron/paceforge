@@ -139,7 +139,7 @@ async def test_current_form_and_sante_verdict(as_user: AsyncClient, db_session: 
     fc = re.search(r'<article id="fc"[^>]*>(.*?)</article>', r.text, re.S).group(1)
     # An alert must remain above the optional reference explanation.
     fc = fc.split('<details', 1)[0]
-    assert "Élevée sur 2 nuits" in fc and 'pf-card-status is-danger' in fc
+    assert "Élevée sur 2 nuits" in fc and 'pf-flag is-danger' in fc
 
 
 

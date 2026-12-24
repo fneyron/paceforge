@@ -341,18 +341,68 @@
                             z: 4, smooth: r.gap ? 0 : 0.3, smoothMonotone: "x", itemStyle: { color: ink },
                             lineStyle: r.gap ? { color: ink, width: 1.5, type: [2, 5], opacity: 0.5 } : { color: ink, width: 2 } });
         });
+        (d.bridges || []).forEach(function (r) {   // a stretch without enough nights for a mean: joined, dashed
+          opt.series.push({ type: "line", data: r, symbol: "none", silent: true, z: 3,
+                            lineStyle: { color: ink, width: 1.5, type: [2, 5], opacity: 0.5 } });
+        });
+        // words in the margin on the right of the last day, level with y: never over the marks
+        function beside(y, words, dy, small) {
+          return { type: "scatter", data: [[n - 1, y]], symbolSize: 0, silent: true, z: 8, label: { show: true,
+            formatter: String(words), position: "right", offset: [6, dy], color: t.ok, fontSize: small ? 10 : 11, fontWeight: small ? 400 : 600 } };
+        }
+        // the mean in the state's green within the usual band, orange where it leaves it on the side that matters:
+        // read at a glance, without a sentence (owner, 2026-12-24)
+        var judged = d.lo.some(function (v) { return v != null; });
+        function out(k) {
+          var v = d.mean[k];
+          return v != null && (d.bad === "below" ? d.lo[k] != null && v < d.lo[k] : d.bad === "above" && d.hi[k] != null && v > d.hi[k]);
+        }
+        function tint(m) {
+          var ks = []; m.forEach(function (v, k) { if (v != null) ks.push(k); });
+          if (!judged) return ink;
+          var a = ks[0], z = ks[ks.length - 1], stops = [], was = out(a);
+          if (z === a) return was ? t.warn : t.ok;
+          stops.push({ offset: 0, color: was ? t.warn : t.ok });
+          for (var k = a + 1; k <= z; k++) if (out(k) !== was) {
+            var x = (k - 0.5 - a) / (z - a);
+            stops.push({ offset: x, color: was ? t.warn : t.ok }); was = !was;
+            stops.push({ offset: x, color: was ? t.warn : t.ok });
+          }
+          stops.push({ offset: 1, color: was ? t.warn : t.ok });
+          return stops.some(function (q) { return q.color !== stops[0].color; })
+            ? { type: "linear", x: 0, y: 0, x2: 1, y2: 0, colorStops: stops } : stops[0].color;
+        }
         if (!d.joined) split(d.mean, d.mgroups).forEach(function (m) {
+          var colour = tint(m);
           // a mean with no neighbour (its first day after a long gap) draws no segment: mark it with a dash
           m = m.map(function (v, k) {
             return v != null && m[k - 1] == null && m[k + 1] == null
-              ? { value: v, symbol: "rect", symbolSize: [10, 2], itemStyle: { color: ink } } : v; });
+              ? { value: v, symbol: "rect", symbolSize: [10, 2], itemStyle: { color: judged ? (out(k) ? t.warn : t.ok) : ink } } : v; });
           opt.series.push({ type: "line", data: m, symbol: "none", smooth: 0.3, silent: true, z: 4,
-                            lineStyle: { color: ink, width: 2 }, connectNulls: false });
+                            lineStyle: { color: colour, width: judged ? 3 : 2 }, connectNulls: false });
         });
+        if (judged) {
+          // the axis is the usual band itself: its two ends numbered, its name in it, no other line
+          opt.yAxis.axisLabel.show = false; opt.yAxis.splitLine.show = false;
+          var b = n - 1; while (b > 0 && d.lo[b] == null) b--;
+          var near = (d.hi[b] - d.lo[b]) / (d.lohi[1] - d.lohi[0]) * 124 < 13;   // too thin a band for two numbers
+          opt.grid.right = 50;
+          opt.series.push(near ? beside((d.lo[b] + d.hi[b]) / 2, Math.round(d.lo[b]) + "–" + Math.round(d.hi[b]), 0)
+                               : beside(d.lo[b], Math.round(d.lo[b]), 0));
+          if (!near) opt.series.push(beside(d.hi[b], Math.round(d.hi[b]), 0));
+          opt.series.push(beside(near ? (d.lo[b] + d.hi[b]) / 2 : d.hi[b], "habituel", -13, true));
+          var e = n - 1;   // where it stands today: the number beside the title (none while the week is too thin for a mean)
+          if (d.mean[e] != null) opt.series.push({ type: "scatter", data: [[e, d.mean[e]]], symbolSize: 11, silent: true, z: 7,
+            itemStyle: { color: out(e) ? t.warn : t.ok, borderColor: t.surface, borderWidth: 2 } });
+        }
         opt.series.push({ type: "scatter", data: d.v.map(function (v, k) { return v == null ? null : [k, v]; }),
                           symbolSize: d.dot || 4, z: 5, silent: true, itemStyle: { color: dot } });
-        if (d.ref) opt.series[0].markLine = { silent: true, symbol: "none", data: [{ yAxis: d.ref[0] }],
-          lineStyle: { color: t.muted, type: "dashed" }, label: { show: false } };
+        if (d.ref) {   // the usual value: named and numbered on its line, no other number
+          opt.yAxis.axisLabel.show = false; opt.yAxis.splitLine.show = false; opt.grid.right = 50;
+          opt.series[0].markLine = { silent: true, symbol: "none", data: [{ yAxis: d.ref[0] }],
+            lineStyle: { color: t.ok, type: "dashed" }, label: { show: false } };
+          opt.series.push(beside(d.ref[0], d.ref[0].toLocaleString("fr-FR", { maximumFractionDigits: 1 }), 0), beside(d.ref[0], "habituel", -13, true));
+        }
         opt.pick = { at: function (k) { return k; }, back: function (k) { return k; } };
       } else if (d.kind === "bars") {
         opt.yAxis.min = 0; opt.yAxis.max = d.clip != null ? d.clip : d.top; opt.yAxis.scale = false;
@@ -532,19 +582,19 @@
     load: function (d, t) {
       var n = d.pct.length, warn = t.warn, low = t.c("--pf-gray-500"), iv = d.top > 250 ? 100 : 50;
       return Object.assign(base(t), {
-        grid: { left: 10, right: 40, top: 10, bottom: 22 },
+        grid: { left: 10, right: 50, top: 10, bottom: 22 },
         xAxis: { type: "category", data: d.labels, boundaryGap: false, axisTick: { show: false },
                  axisLine: { lineStyle: { color: t.line } },
                  axisLabel: { ...axisText(t), interval: 0, formatter: function (v, j) { return d.months[j] || ""; } } },
         yAxis: { type: "value", position: "right", min: 0, interval: iv, max: Math.ceil(d.top / iv) * iv,
-                 axisLabel: { ...axisText(t), formatter: function (v) { return v === 100 ? "100 %" : v === 0 ? "" : String(v); } },
+                 axisLabel: { ...axisText(t), formatter: function (v) { return v === 100 ? "habituel" : v === 0 ? "" : v + " %"; } },
                  splitLine: { show: false } },
         tooltip: Object.assign(base(t).tooltip, { trigger: "axis", formatter: function (ps) { return d.titles[ps[0].dataIndex]; },
                                                    axisPointer: { type: "line", lineStyle: { color: t.muted, type: "dashed", width: 1 } } }),
         visualMap: { show: false, type: "piecewise", dimension: 1, seriesIndex: 0,
                      pieces: [{ lt: d.lo, color: low }, { gte: d.lo, lte: d.hi, color: t.ink }, { gt: d.hi, color: warn }] },
         series: [{ type: "line", data: d.pct, symbol: "circle", symbolSize: 7, z: 5, lineStyle: { width: 2.5 },
-                   markArea: { silent: true, itemStyle: { color: t.c("--pf-accent", 0.12) },
+                   markArea: { silent: true, itemStyle: { color: t.c("--pf-state-ok", 0.16) },
                                data: [[{ yAxis: d.lo }, { yAxis: d.hi }]] },
                    markLine: { silent: true, symbol: "none", label: { show: false },
                                lineStyle: { color: t.muted, type: "dashed", width: 1 }, data: [{ yAxis: 100 }] },

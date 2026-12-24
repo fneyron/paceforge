@@ -1,10 +1,11 @@
-{% import "partials/_viz.html" as viz %}
+{#- how the zones are computed is in the page's one guide (partials/heart_rate_zones_guide.html): no « Comment sont
+    calculées mes zones ? » nor (i) here (owner, 2026-12-24) -#}
 {% set z = p.hr_zones %}
 {% if z %}
 <section id="zones-fc" class="pf-health-panel pf-hr-zones" aria-labelledby="h-zones-fc">
     <header class="pf-health-panel-heading">
         <h2 id="h-zones-fc" class="pf-health-panel-title">Zones de FC</h2>
-        <span class="pf-hr-zones-status">Course à pied · {{ 'Estimation' if z.estimated else 'Repères' if z.ready else 'Données insuffisantes' }}</span>
+        {% if not z.ready %}<span class="pf-hr-zones-status">Données insuffisantes</span>{% endif %}
     </header>
     <div class="pf-panel-body">
     {%- if p.garmin and p.garmin.sessions %}{% import "partials/data_source.html" as data_src %}{{ data_src.line(p.garmin.derived, "pf-source-panel") }}{% endif %}
@@ -27,35 +28,9 @@
     {% else %}
     <p class="pf-viz-cap">FC maximale renseignée · {{ z.reference }} bpm.{% if not follower %} <a class="pf-link" href="/settings#max-heart-rate">Modifier</a>{% endif %}</p>
     {% endif %}
-    <details class="pf-chart-details pf-hr-zone-method">
-        <summary>Comment sont calculées mes zones ?</summary>
-        <p>Les cinq plages correspondent à 50–60, 60–70, 70–80, 80–90 et 90–100 % de {{ 'cette FC maximale estimée' if z.source == 'age' else 'ce repère observé' if z.estimated else 'la FC maximale que tu as renseignée' }}.
-            Les bornes affichées sont arrondies sans chevauchement.</p>
-        {% if z.source == 'age' %}
-        <p>Tes sorties ne montrent pas encore deux pics concordants : la FC maximale vient de ta date de naissance,
-            208 − 0,7 × âge (<a class="pf-link" href="https://pubmed.ncbi.nlm.nih.gov/11153730/">Tanaka, Monahan et Seals 2001 ↗</a>,
-            18 712 personnes, sans écart entre femmes et hommes). Pour une personne donnée, la vraie valeur peut s’en écarter
-            d’une dizaine de battements : dès que tes sorties la corroborent ou que tu la renseignes, elle remplace l’estimation.</p>
-        {% if not follower %}<p><a class="pf-link" href="/settings#max-heart-rate">Utiliser une FC maximale confirmée</a></p>{% endif %}
-        {% elif z.estimated %}
-        <p>Le calcul compare les pics de tes courses et trails des 12 derniers mois, sur au moins deux jours distincts,
-            dont un dans les 90 derniers jours. Chaque pic doit être proche de la FC moyenne de plusieurs passages soutenus.
-            La médiane des pics concordants est retenue. Un pic isolé ou sans passages détaillés ne suffit pas.</p>
-        <p>Ces filtres ne garantissent pas la précision du capteur. Sans efforts proches du maximum, les zones peuvent être trop basses.
-            Ce calcul ne mesure pas ta FC maximale physiologique.</p>
-        <ul>
-            {% for activity in z.evidence %}
-            <li>{% if follower %}{{ activity.day|d_full }} · {{ activity.peak }} bpm{% else %}<a class="pf-link" href="/activity/{{ activity.id }}">{{ activity.day|d_full }} · {{ activity.peak }} bpm</a>{% endif %}</li>
-            {% endfor %}
-        </ul>
-        {% if not follower %}<p><a class="pf-link" href="/settings#max-heart-rate">Utiliser une FC maximale confirmée</a></p>{% endif %}
-        {% endif %}
-        <p>Ces repères ne mesurent ni ton seuil lactique ni tes seuils ventilatoires.</p>
-        <p><a class="pf-link" href="https://www.polar.com/us-en/guide/heart-rate-zones">Le modèle à cinq zones · Polar ↗</a></p>
-    </details>
     {% else %}
     {#- one line and its link (owner, 2026-12-18: « moins de texte »); the reason is the (i)'s -#}
-    <p class="pf-sante-note pf-hr-zones-wait">{% if not follower %}<a class="pf-link" href="/settings#max-heart-rate">Renseigner une FC maximale confirmée</a>{% endif %}{{ viz.help('zones-fc', z.message, 'des zones de FC') }}</p>
+    <p class="pf-sante-note pf-hr-zones-wait">{% if not follower %}<a class="pf-link" href="/settings#max-heart-rate">Renseigner une FC maximale confirmée</a>{% endif %}</p>
     {% endif %}
     </div>
 </section>

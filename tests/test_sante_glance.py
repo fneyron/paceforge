@@ -1,0 +1,36 @@
+"""Santé read at a glance (owner, 2026-12-24: « Il y a des I partout beaucoup de texte rends ça plus visuel stp »)."""
+from datetime import date, timedelta
+
+from app.services import viz
+
+DAYS = [date(2026, 12, 24) - timedelta(days=9 - i) for i in range(10)]
+
+
+def _card(values, sources, mean, mean_sources=None):
+    return viz.night_card("vfc", DAYS, values, band=[(67, 81)] * 10, prov=[False] * 10, mean=mean, unit="ms",
+                          unit_long="ms", name="VFC", sources=sources, mean_sources=mean_sources, compact=True)
+
+
+def test_a_night_without_a_measure_never_cuts_the_usual_band():
+    """His capture: a night without a measure read as a change of watch, the band came out in pieces."""
+    values = [70, None, 72, None, None, 75, 71, None, 70, None]
+    c = _card(values, ["COROS" if v else None for v in values], [70] * 10, ["COROS"] * 10)
+    assert len(c["band"]) == 1 and c["edge_lo"].count("M") == 1
+    assert set(c["ec"]["groups"]) == {"COROS"}
+
+
+def test_a_real_change_of_watch_still_cuts_it():
+    values = [70, 71, None, 72, 75, 71, None, 70, 70, 70]
+    sources = ["COROS", "COROS", None, "COROS", "Garmin", "Garmin", None, "Garmin", "Garmin", "Garmin"]
+    c = _card(values, sources, [70] * 10, sources)
+    assert len(c["band"]) == 2
+    assert c["ec"]["groups"] == ["COROS"] * 4 + ["Garmin"] * 6
+
+
+def test_a_stretch_without_a_mean_is_joined_dashed_on_one_watch_only():
+    mean = [70, 71, None, None, 73, None, 74, 74, 74, 74]
+    one = _card([70] * 10, ["COROS"] * 10, mean, ["COROS"] * 10)
+    assert one["ec"]["bridges"] == [[[1, 71], [4, 73]], [[4, 73], [6, 74]]]
+    assert one["mean_gap"].count("M") == 2
+    two = _card([70] * 10, ["COROS"] * 10, mean, ["COROS"] * 4 + ["Garmin"] * 6)
+    assert two["ec"]["bridges"] == [[[4, 73], [6, 74]]]

@@ -776,8 +776,21 @@ def _night_card(nights, metric: str, today: date, day: dict) -> dict | None:
         metric, c, day["trends"].get(metric), same_series=sources[last] == source,
         latest_below=bool(bands[-1] and value is not None and value < bands[-1][0]))
     c = viz.card_average(c, values, unit=unit)
-    # at rest the chart reads last night, the number its gauge places (owner, 2026-12-18: each value once; the 7-night
-    # mean is the gauge's tick and its line, the 30-night mean no reading of its own)
+    # the word beside the card's name, only when it says something the band does not show at once: out of the usual on
+    # the side that matters, or no usual yet (owner, 2026-12-24: « beaucoup de texte rends ça plus visuel »)
+    st = c["status"]
+    c["flag"] = ({"tone": st["tone"], "arrow": "↑" if alert or st["key"] == "above" else "↓", "text": c["status_short"]}
+                 if st["tone"] in ("warn", "danger") else
+                 {"tone": None, "arrow": None, "text": c["status_short"]} if st["key"] == "none" else None)
+    # the side the drawing turns orange on: the one the state reads (never for a descriptive SDNN)
+    c["ec"]["bad"] = None if "SDNN" in (source or "") else "below" if metric == "hrv" else "above"
+    # at rest the card reads the mean its band judges (7 nights; the alert's 2), a week too thin for one its last
+    # measured night with its date; a touch reads one night (one value at a time, never two lines of numbers)
+    if c["trend"]["value"]:
+        value, when = c["trend"]["value"].replace(viz.NNBSP, viz.NBSP), "2 nuits" if alert else "7 jours"
+        return viz.rest(c, [value, when, "", c["read"][3] if len(c["read"]) > 3 else ""],
+                        f"{c['summary']}. {c['trend']['label']} : {value}"
+                        + (f", d'habitude {c['usual']}" if c["usual"] else "") + f". {c['status']['text']}")
     m = c["measurement"]
     when = "cette nuit" if m["is_current"] else m["date_label"]
     value = m["value"].replace(viz.NNBSP, viz.NBSP)

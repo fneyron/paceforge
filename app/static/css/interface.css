@@ -1214,17 +1214,17 @@ a.pf-ring:active { background: rgb(var(--pf-soft)); }
       A chevron never points up, no ⌄ glyph, no triangle. A link that opens a page carries no chevron in its text. */
 .pf-health, .pf-coach:not(:has(.pf-cal-page)), .pf-settings, .pf-activity-page { max-width: 720px; margin-inline: auto; }
 .pf-coach:not(:has(.pf-cal-page)) :is(.pf-coach-onb, .pf-coach-join) { max-width: none; }
-:is(.pf-health-panel, .pf-chart-details, .pf-fold, .pf-trend-row, .pf-panel-d) > summary::after {
+:is(.pf-health-panel, .pf-chart-details, .pf-guide-note, .pf-fold, .pf-trend-row, .pf-panel-d) > summary::after {
     content: ""; content: "" / ""; flex: none; display: inline-block; width: 18px; height: 18px; margin-left: auto;
     border: 0; transform: none; background: currentColor; color: rgb(var(--pf-gray-400));
     -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 6l6 6-6 6'/%3E%3C/svg%3E") center / 18px 18px no-repeat;
     mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 6l6 6-6 6'/%3E%3C/svg%3E") center / 18px 18px no-repeat;
 }
-:is(.pf-health-panel, .pf-chart-details, .pf-fold, .pf-trend-row, .pf-panel-d)[open] > summary::after { content: ""; content: "" / ""; transform: rotate(90deg); }
+:is(.pf-health-panel, .pf-chart-details, .pf-guide-note, .pf-fold, .pf-trend-row, .pf-panel-d)[open] > summary::after { content: ""; content: "" / ""; transform: rotate(90deg); }
 .pf-fold > summary::after, .pf-chart-details > summary::after { margin-left: 4px; }
 .pf-chev { color: rgb(var(--pf-gray-400)); }
-@media (prefers-reduced-motion: no-preference) { :is(.pf-health-panel, .pf-chart-details, .pf-fold, .pf-trend-row, .pf-panel-d) > summary::after { transition: transform .15s; } }
-@media (forced-colors: active) { :is(.pf-health-panel, .pf-chart-details, .pf-fold, .pf-trend-row, .pf-panel-d) > summary::after { background: CanvasText; } }
+@media (prefers-reduced-motion: no-preference) { :is(.pf-health-panel, .pf-chart-details, .pf-guide-note, .pf-fold, .pf-trend-row, .pf-panel-d) > summary::after { transition: transform .15s; } }
+@media (forced-colors: active) { :is(.pf-health-panel, .pf-chart-details, .pf-guide-note, .pf-fold, .pf-trend-row, .pf-panel-d) > summary::after { background: CanvasText; } }
 /* 3. One card: the surface, a hairline, 22 px corners (Santé, Coaching). Its title is a sentence, never in capitals;
       a figure's label too (Activité › Distance, as Santé's tiles). */
 .pf-box { background: rgb(var(--pf-surface)); border: 1px solid rgb(var(--pf-line)); border-radius: 22px; min-width: 0; }
@@ -3534,3 +3534,57 @@ body:has(.pf-chatfab:not([hidden])) :is(.pf-page, .pf-cal-session.is-open > .pf-
 .pf-plainrace-edit > form { display: grid; gap: 14px; padding: 4px 16px 16px; }
 .pf-plainrace-edit > summary { padding-left: 16px; padding-right: 16px; }
 /* ── end of the races without a GPX ─────────────────────────────────────────────────────────────────────── */
+
+/* ── Santé at a glance (owner, 2026-12-24: « Il y a des I partout beaucoup de texte rends ça plus visuel stp ») ──
+   One (i) for the page, one line over each chart (name, value), the usual range named and numbered in the drawing. */
+.pf-sante4 .pf-viz-read2.has-heading { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; margin: 0 0 4px; min-height: 30px; }
+.pf-viz-read2.has-heading > .pf-card-h { margin-right: auto; }
+.pf-sante4 .pf-viz-read2.has-heading > .pf-viz-l1 { gap: 0 6px; }
+.pf-sante4 .pf-viz-read2.has-heading > .pf-viz-l2 { min-height: 0; margin: 0; }
+.pf-sante4 .pf-viz-read2.has-heading > .pf-viz-l2:not(:has(a)):has(> span:empty) { display: none; }
+.pf-sante4 .pf-viz-quiet.is-inspecting .pf-viz-l1 > .pf-viz-w { display: none; }   /* a chosen day: its value and its date */
+.pf-sante4 .pf-viz-quiet .pf-viz-plot { margin-top: 0; }
+.pf-flag { margin: 0; padding: 2px 9px; border-radius: 999px; font-size: .75rem; font-weight: 600; line-height: 1.25rem; white-space: nowrap; background: rgb(var(--pf-soft)); color: rgb(var(--pf-gray-700)); }
+.pf-flag.is-ok { background: rgb(var(--pf-state-ok) / .14); color: rgb(var(--pf-accent-strong)); }
+.dark .pf-flag.is-ok { color: rgb(var(--pf-state-ok)); }
+.pf-flag.is-warn { background: rgb(var(--pf-state-warn) / .14); color: rgb(var(--pf-state-warn-text)); }
+.pf-flag.is-danger { background: rgb(var(--pf-state-alert) / .12); color: rgb(var(--pf-state-alert)); }
+.pf-volume { margin: 6px 0 14px; }
+.pf-orbit-key { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 16px; margin: 2px 0 0; font-size: .75rem; color: rgb(var(--pf-gray-700)); }
+.pf-orbit-key > span { display: inline-flex; align-items: center; gap: 5px; }
+.pf-orbit-key > .is-sleep svg { color: rgb(var(--pf-tone-long)); }
+.pf-orbit-key > .is-hrv svg { color: rgb(var(--pf-state-ok)); }
+.pf-orbit-key > .is-load svg { color: rgb(var(--pf-tone-race)); }
+.pf-insight { gap: 4px; }
+.pf-insight-icons { display: flex; align-items: center; gap: 4px; color: rgb(var(--pf-gray-600)); }
+.pf-insight-icons i { font-style: normal; }
+.pf-insight .pf-insight-word { font-size: .8125rem; color: rgb(var(--pf-gray-700)); }
+.pf-insight-cells { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 4px; }
+.pf-insight-cells i { width: 8px; height: 8px; border-radius: 50%; background: rgb(var(--pf-state-warn)); }
+.pf-insight-cells i.is-on { background: rgb(var(--pf-state-ok)); }
+.pf-insight-scale { position: relative; display: block; height: 6px; margin: 7px 0 5px; border-radius: 3px; background: rgb(var(--pf-line)); }
+.pf-insight-scale > i { display: block; height: 100%; border-radius: 3px; background: rgb(var(--pf-gray-600)); }
+.pf-insight.is-sleep .pf-insight-scale > i { background: rgb(var(--pf-tone-long)); }
+.pf-insight.is-hrv .pf-insight-scale > i { background: rgb(var(--pf-state-ok)); }
+.pf-insight.is-load .pf-insight-scale > i { background: rgb(var(--pf-tone-race)); }
+.pf-insight.is-warn .pf-insight-scale > i { background: rgb(var(--pf-state-warn)); }
+.pf-insight .pf-insight-scale > b { position: absolute; top: -4px; width: 2px; height: 14px; margin-left: -1px; border-radius: 1px; background: rgb(var(--pf-ink)); }
+.pf-lg.is-gap { width: 14px; height: 0; border-radius: 0; border-top: 2px dotted rgb(var(--pf-gray-500)); }
+.pf-lg.is-offband { width: 14px; height: 0; border-radius: 0; border-top: 3px solid rgb(var(--pf-state-warn)); }
+.pf-guide-open { position: relative; flex: none; align-self: center; display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 50%; background: rgb(var(--pf-soft)); color: rgb(var(--pf-gray-700)); font-size: .8125rem; font-weight: 600; }
+.pf-guide-open::before { content: ""; position: absolute; inset: -8px; }
+.pf-guide-open:focus-visible, .pf-guide-close:focus-visible { outline: 2px solid rgb(var(--pf-accent)); outline-offset: 2px; }
+.pf-sante4 .pf-sante-head:has(.pf-guide-open) .pf-sante-lines { margin-left: auto; }
+.pf-guide { width: min(560px, calc(100vw - 24px)); max-width: none; max-height: min(80dvh, 720px); margin: auto; padding: 0 20px 20px; border: 1px solid rgb(var(--pf-line)); border-radius: 22px; background: rgb(var(--pf-surface)); color: rgb(var(--pf-ink)); overflow-y: auto; overscroll-behavior: contain; }
+.pf-guide::backdrop { background: rgb(0 0 0 / .4); }
+.pf-guide-head { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0 8px; background: rgb(var(--pf-surface)); }
+.pf-guide-close { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; margin-right: -12px; border-radius: 50%; font-size: 1.5rem; line-height: 1; }
+.pf-guide-key { display: flex; flex-wrap: wrap; gap: 8px 16px; margin: 0 0 10px; padding: 12px 14px; border-radius: 14px; background: rgb(var(--pf-soft)); list-style: none; font-size: .8125rem; }
+.pf-guide-key li { display: inline-flex; align-items: center; gap: 7px; }
+.pf-guide-note { border-top: 1px solid rgb(var(--pf-line)); }
+.pf-guide-note > summary { display: flex; align-items: center; justify-content: space-between; min-height: 44px; cursor: pointer; list-style: none; font-size: .9375rem; font-weight: 600; }
+.pf-guide-note > summary::-webkit-details-marker { display: none; }
+.pf-guide-note :is(p, ul) { margin: 0 0 12px; font-size: .875rem; line-height: 1.5; color: rgb(var(--pf-gray-700)); }
+@media (max-width: 480px) { .pf-guide { width: 100%; margin: auto 0 0; border-radius: 22px 22px 0 0; padding-bottom: calc(20px + env(safe-area-inset-bottom, 0px)); } }
+@media (forced-colors: active) { .pf-insight-scale > i, .pf-insight-cells i.is-on, .pf-insight .pf-insight-scale > b { background: CanvasText; } .pf-insight-cells i { outline: 1px solid CanvasText; background: Canvas; } }
+/* ── end of Santé at a glance ─────────────────────────────────────────────────────────────────────── */

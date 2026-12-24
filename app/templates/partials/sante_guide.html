@@ -1,0 +1,17 @@
+{#- Santé's one guide (owner, 2026-12-24: « Il y a des I partout »): what the drawings mean, once, then each card's
+    explanation folded under its name. `notes`: (key, title, text); a note without a title goes on under the one of its key.
+    Opened by the (i) beside the page's title (partials/sante_guide_button.html, pf-viz.js) -#}
+<dialog id="sante-guide" class="pf-guide" aria-labelledby="h-sante-guide">
+    <div class="pf-guide-head"><h2 id="h-sante-guide" class="pf-h2">Lire mes graphiques</h2><button type="button" class="pf-guide-close" data-guide-close aria-label="Fermer"><span aria-hidden="true">×</span></button></div>
+    <ul class="pf-guide-key">
+        <li><i class="pf-lg is-dot" aria-hidden="true"></i>une mesure</li>
+        <li><i class="pf-lg is-mean" aria-hidden="true"></i>ta moyenne</li>
+        <li><i class="pf-lg is-gap" aria-hidden="true"></i>trop peu de mesures</li>
+        <li><i class="pf-lg is-band" aria-hidden="true"></i>ton habituel</li>
+        <li><i class="pf-lg is-offband" aria-hidden="true"></i>hors de ton habituel</li>
+    </ul>
+    {% for key, title, text in notes if title %}
+    <details class="pf-guide-note"><summary>{{ title }}</summary><p id="help-{{ key }}">{{ text }}</p>{% for k, t, more in notes if k == key and not t %}<p>{{ more }}</p>{% endfor %}</details>
+    {% endfor %}
+    {% if p.hr_zones %}<details class="pf-guide-note"><summary>Zones de FC</summary>{% include "partials/heart_rate_zones_guide.html" %}</details>{% endif %}
+</dialog>
