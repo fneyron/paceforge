@@ -68,9 +68,14 @@
         <h2 class="pf-set-gh" id="set-profil">Profil</h2>
         <form method="post" action="/settings" class="pf-set-form" id="pf-profile-form">
             <div class="pf-set-card">
+                {#- measured lately (phone, scale, watch): said, never asked (owner, 24 Dec. 2026) -#}
+                {% if weight.measured %}
+                <div class="pf-srow" id="weight">{{ ic('scale') }}<span class="pf-srow-label">Poids<small>Pesée du {{ weight.day }}</small></span><span class="pf-srow-val tabular-nums">{{ weight.measured }}</span></div>
+                {% else %}
                 <div class="pf-srow pf-srow-fieldrow">{{ ic('scale') }}<label for="weight_kg" class="pf-srow-label">Poids</label>
-                    <span class="pf-srow-field"><input type="number" id="weight_kg" name="weight_kg" inputmode="decimal" value="{{ user.weight_kg or '' }}" step="0.1" min="30" max="200" class="pf-input pf-set-num tabular-nums"><span class="pf-srow-unit">kg</span></span>
+                    <span class="pf-srow-field"><input type="number" id="weight_kg" name="weight_kg" inputmode="decimal" value="{{ weight.typed or '' }}"{% if weight.last %} placeholder="{{ weight.last }}"{% endif %} step="0.1" min="30" max="200" class="pf-input pf-set-num tabular-nums"><span class="pf-srow-unit">kg</span></span>
                 </div>
+                {% endif %}
                 {% if weight_bad %}<p role="alert" class="pf-srow-err">Poids non enregistré : entre 30 et 200 kg.</p>{% endif %}
                 {#- sex and birth date (owner, 2026-12-21 and 22): the women's load constants (Banister 1991) and, without a typed or an
                     observed maximum, the one predicted from the age (Tanaka 2001); both optional -#}
