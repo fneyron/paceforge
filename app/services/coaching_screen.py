@@ -1010,6 +1010,8 @@ def _detail_session(r, ctx: Ctx, base: str) -> dict:
                             "built": cp.is_custom(r.structure),
                             "quick": quick_options(r) if r.status == co.PLANNED else [],
                             "form": edit_form(r, ctx.critical, cp.is_bike(r.structure))})
+        if not coach and r.status == co.PLANNED and r.day >= today and cp.is_club(r.structure):
+            actions.append({"kind": "club", "label": "Retirer"})
         if info["undo"]:
             actions.append({"kind": "status", "value": "reset", "label": info["undo"]})
         if coach or r.status == co.DONE:

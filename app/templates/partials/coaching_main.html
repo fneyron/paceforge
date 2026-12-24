@@ -358,7 +358,8 @@
             {{ opener("s" ~ s.id, s.title, s.status_line, line, s.status == "done" and s.ressenti is none and not scope.coach) }}
             <div class="pf-cal-sbody" id="coach-sbody-s{{ s.id }}">
             {{ back() }}
-            <h3 class="pf-cal-stitle" id="coach-s-{{ s.id }}">{{ s.title }}{% if s.status_line %} <span class="pf-cal-status">{{ s.status_line }}</span>{% endif %}</h3>
+            {#- the bubble opens « Discuter de mon plan » on this session (services/plan_chat); the athlete's own -#}
+            <div class="pf-ask-row"><h3 class="pf-cal-stitle" id="coach-s-{{ s.id }}">{{ s.title }}{% if s.status_line %} <span class="pf-cal-status">{{ s.status_line }}</span>{% endif %}</h3>{% if p.ai and not scope.coach and not p.moving %}<a class="pf-ask" id="coach-ask-{{ s.id }}" href="/coaching/discussion?seance={{ s.id }}" aria-label="Discuter de cette séance" title="Discuter de cette séance">{{ icon("chat", "w-5 h-5", "2") }}</a>{% endif %}</div>
             {% if s.weekly %}<p class="pf-cal-came">{{ icon("repeat", "w-4 h-4") }}{{ s.weekly }}</p>{% endif %}
             {% if s.came %}<p class="pf-cal-came">{{ s.came }}</p>{% endif %}
 
@@ -452,9 +453,6 @@
             {% if s.note %}<p class="pf-coach-said is-note"><b>{{ "Sa note" if scope.coach else "Ta note" }}</b> {{ s.note }}</p>{% endif %}
             {% if s.coach_comment %}<p class="pf-coach-said"><b>{{ "Ton commentaire" if scope.coach else s.comment_by }}</b> {{ s.coach_comment }}</p>{% endif %}
 
-            {#- « Discuter de mon plan », opened on this session (services/plan_chat); the athlete's own -#}
-            {% if p.ai and not scope.coach and s.status == "planned" and not p.moving %}<a class="pf-cal-link" id="coach-ask-{{ s.id }}" href="/coaching/discussion?seance={{ s.id }}">Une question sur cette séance{{ icon("chev-r", "pf-chev") }}</a>{% endif %}
-
             {#- the actions that apply, as words: the main one first -#}
             {% if s.actions %}
             <div class="pf-cal-actions">
@@ -526,6 +524,8 @@
                         </div>
                     </div>
                 </details>
+                {% elif a.kind == "club" %}
+                <form method="post" action="{{ base }}/sessions/{{ s.id }}/club" hx-post="{{ base }}/sessions/{{ s.id }}/club" {{ swap|safe }}>{{ keep() }}<button type="submit" id="coach-club-{{ s.id }}" class="pf-btn pf-btn-secondary pf-btn-sm">{{ a.label }}</button></form>
                 {% elif a.kind == "note" %}
                 <details class="pf-cal-fold" id="coach-notefold-{{ s.id }}">
                     <summary class="pf-btn pf-btn-secondary pf-btn-sm">{{ a.label }}</summary>

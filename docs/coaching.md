@@ -1604,8 +1604,8 @@ lues à travers le validateur de production. Sans option, il construit les dossi
 ## Discuter de mon plan
 
 Propriétaire, 24 décembre 2026 : « ajoute la discussion avec le coach ia aussi du coup ? ». Une page de Coaching
-(`/coaching/discussion`), ouverte par la bulle à côté de « + » (`#coach-chat-link`) ou depuis « Une question sur cette séance » dans le
-détail d’une séance prévue. L’athlète écrit, le modèle de l’ajustement (`PLAN_AI_MODEL`) répond. Le mot « coach » n’y
+(`/coaching/discussion`), ouverte par la bulle à côté de « + » (`#coach-chat-link`) ou par la bulle
+de chaque séance (« Une séance, d’un toucher », plus bas). L’athlète écrit, le modèle de l’ajustement (`PLAN_AI_MODEL`) répond. Le mot « coach » n’y
 paraît pas, comme dans tout Coaching. La page n’existe que là où l’ajustement par une IA est offert
 (`features.plan_ai_for`), pour l’athlète seulement ; la personne qui suit son plan n’en sait rien.
 
@@ -1623,9 +1623,26 @@ change rien, n’est jamais montré. Rien n’est écrit avant « Appliquer » ;
 moment, et refusé en bloc s’il a changé. Un changement appliqué est un ajustement comme un autre : il s’annule de la même
 façon. Seule la dernière réponse peut être appliquée, une pause le jour même seulement.
 
+**Une séance, d’un toucher** (propriétaire, le même jour : « il faut avoir un petit icone pour discuter directement faire
+le debrief d’une séance ou dire ce qui est prévu »). Une bulle à côté du nom de chaque séance (`.pf-ask`) : dans son détail
+et, une fois faite, sur la page de l’activité (« Débrief », sortie hors plan comprise). La discussion s’ouvre alors sur
+elle, avec les messages les plus utiles en un toucher (`plan_chat.about`) : « Fais le débrief », « C’était trop dur » pour
+une séance faite ; « C’est ma séance club », « J’ai moins de temps », « À quoi elle sert ? » pour une séance à venir.
+Ouverte par la bulle du haut, une conversation commencée propose ceux de la séance du jour.
+
+**Mes séances club** (le même message : « aujourd’hui j’ai ma séance club ou voici le planning des prochaines séances club,
+adapte le planning en fonction »). L’athlète le dit ou colle son planning ; l’IA n’en lit que les dates, la durée, le
+contenu et si c’est intense. **Les règles, jamais l’IA, réécrivent le plan autour** (`services/club.py`), comme autour
+d’un événement (`coaching_around.arrange`) : la séance club est celle du jour ; intense, elle prend la place de la
+séance de qualité de la semaine, et jamais deux jours durs de suite (Stanley 2013). Les semaines sont dessinées avant et
+après, un jour par colonne ; rien ne change sans « Appliquer ». Une séance club intense compte pour un quart de sa durée
+en temps dur, comme une séance de chaque semaine au contenu libre (`fixed_hard`). Choix pratiques : 8 semaines et
+16 séances à venir au plus, 1 h 15 quand la durée n’est pas dite, 3 semaines dessinées. « Retirer », sur la séance, rend le
+jour au plan. Une séance de club toutes les semaines reste « Chaque mercredi ». Gardées dans `coaching_plans.fixed` › `club`.
+
 **Ce qui part.** Le dossier de l’ajustement au plus étroit (`plan_ai.dossier(narrow=True)`) : aucune donnée de Santé et rien
 de Garmin, même quand `PLAN_AI_HEALTH_DATA` et `PLAN_AI_GARMIN_DATA` sont allumés ; plus les séances de renforcement à venir
-(placées sans les matins de récupération basse), la pause, les règles de ce plan, et les 12 messages d’avant au plus.
+(placées sans les matins de récupération basse), les séances club à venir, la pause, les règles de ce plan, et les 12 messages d’avant au plus.
 
 **Accord à part** (`users.plan_chat_consent_at`) : ce que l’athlète écrit part aussi, et l’on écrit volontiers sur sa santé.
 L’accord de l’ajustement ne vaut pas pour la discussion, ni l’inverse. Le retirer efface la conversation. Les messages

@@ -21,9 +21,15 @@
     </div>
     {% if on %}
     {% include "partials/plan_chat.html" %}
+    {% if about and items or about and about.draft %}
+    <p class="pf-chat-about-t" id="chat-about">{{ about.title }}</p>
+    <form class="pf-chat-starters pf-chat-about" method="post" action="/coaching/discussion" hx-post="/coaching/discussion" hx-target="#chat" hx-swap="outerHTML" aria-labelledby="chat-about">
+        {% for i, word, text in about.asks %}<button type="submit" name="text" value="{{ text }}">{{ icon(i, "w-5 h-5", "2") }}{{ word }}</button>{% endfor %}
+    </form>
+    {% endif %}
     <form class="pf-chat-form" id="chat-form" method="post" action="/coaching/discussion" hx-post="/coaching/discussion" hx-target="#chat" hx-swap="outerHTML">
         <label for="chat-text" class="sr-only">Ton message</label>
-        <textarea id="chat-text" name="text" rows="1" maxlength="{{ chat.MESSAGE_MAX }}" required placeholder="Écris ton message" enterkeyhint="send">{{ draft }}</textarea>
+        <textarea id="chat-text" name="text" rows="1" maxlength="{{ chat.MESSAGE_MAX }}" required placeholder="Écris, ou colle ton planning club" enterkeyhint="send">{{ about.draft if about else draft }}</textarea>
         <button type="submit" aria-label="Envoyer">{{ icon("send", "w-5 h-5", "2.2") }}</button>
         <p>L’IA peut se tromper et ne remplace pas un médecin.</p>
     </form>

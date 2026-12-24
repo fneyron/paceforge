@@ -32,3 +32,12 @@
 {% macro weeks(bars) -%}
 <ol class="pf-weeks">{% for b in bars %}<li class="is-{{ b.cls }}{{ ' is-now' if b.current }}"><span class="sr-only">{{ b.aria }}</span><span class="pf-weeks-bar" aria-hidden="true"><i style="height: {{ b.h }}%"></i>{% if b.done is not none %}<b style="height: {{ b.done }}%"></b>{% endif %}</span><span class="pf-weeks-h" aria-hidden="true">{{ b.hours }}</span></li>{% endfor %}</ol>
 {%- endmacro %}
+
+{#- a week a club's session changes, before and after: a day a column, a bar as long as its session lasts, in its
+    colour; the club's carries the group's pictogram -#}
+{% macro clubweek(g) -%}
+<div class="pf-cw"><h3>{{ g.title }}</h3>
+{% for side, word in ((g.before, "Avant"), (g.after, "Après")) %}<p class="sr-only">{{ word }}&nbsp;: {{ side|select|map(attribute="said")|join(" ; ") }}.</p>
+<div class="pf-cw-row{{ ' is-was' if loop.first }}" aria-hidden="true"><b>{{ word }}</b>{% for x in side %}<span>{% if x %}<i class="is-{{ x.cls }}{{ ' is-club' if x.club }}" style="height: {{ x.h }}%">{% if x.club %}{{ icon("group", "w-4 h-4", "2.2") }}{% endif %}</i>{% endif %}</span>{% endfor %}</div>
+{% endfor %}<div class="pf-cw-days" aria-hidden="true"><b></b>{% for d in "LMMJVSD" %}<span>{{ d }}</span>{% endfor %}</div></div>
+{%- endmacro %}

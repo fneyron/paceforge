@@ -3294,6 +3294,35 @@ select:is(.pf-input, .pf-coach-select):focus-visible { border-radius: 14px; }
 .pf-chat-form button:disabled { opacity: 0.45; cursor: default; }
 :is(.pf-chat-form textarea, .pf-chat-form button, .pf-chat-starters button):focus-visible { outline: 3px solid rgb(var(--pf-accent)); outline-offset: 2px; }
 .pf-chat-foot { margin: 8px 0 0; font-size: 0.8125rem; }
+.pf-chat-about { flex: none; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; position: relative; justify-content: flex-start; align-items: center; margin: 0; padding: 6px 0 4px; }
+.pf-chat-about > button { flex: none; white-space: nowrap; }
+.pf-chat-about-t { flex: none; margin: 0; padding-top: 8px; border-top: 1px solid rgb(var(--pf-line)); font-size: 0.8125rem; font-weight: 600; color: rgb(var(--pf-gray-600)); }
+.is-typing > .pf-chat-about-t { display: none; }
+/* the bubble on a session: « Discuter de mon plan » opened on it */
+.pf-ask-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.pf-ask-row > :is(h2, h3) { min-width: 0; margin: 0; }
+.pf-ask { flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-width: 44px; min-height: 44px; border-radius: 22px; background: rgb(var(--pf-soft)); font-size: 0.9375rem; font-weight: 600; color: rgb(var(--pf-ink)); text-decoration: none; }
+.pf-ask.is-named { padding: 0 16px 0 13px; }
+.pf-ask:hover { background: rgb(var(--pf-line)); }
+.pf-ask:focus-visible { outline: 3px solid rgb(var(--pf-accent)); outline-offset: 2px; }
+/* the club's sessions said in the discussion, and the weeks they change */
+.pf-chat-offer .pf-clubs { display: grid; gap: 6px; margin: 8px 0 0; padding: 0; list-style: none; }
+.pf-chat-offer .pf-clubs > li { --c: var(--pf-coach-hard); display: flex; flex-wrap: wrap; gap: 0 10px; margin: 0; padding: 0 0 0 10px; border: 0; border-left: 4px solid rgb(var(--c)); font-size: 0.9375rem; color: rgb(var(--pf-gray-600)); }
+.pf-chat-offer .pf-clubs > .is-easy { --c: var(--pf-coach-easy); }
+.pf-clubs b { font-weight: 650; color: rgb(var(--pf-ink)); }
+.pf-cw { margin-top: 14px; }
+.pf-cw > h3 { margin: 0 0 6px; font-size: 0.8125rem; font-weight: 600; color: rgb(var(--pf-gray-600)); }
+.pf-cw :is(.pf-cw-row, .pf-cw-days) { display: grid; grid-template-columns: 3.2rem repeat(7, minmax(0, 1fr)); gap: 4px; }
+.pf-cw-row { align-items: end; height: 52px; margin-top: 6px; }
+.pf-cw-row > b { align-self: center; font-size: 0.8125rem; font-weight: 600; color: rgb(var(--pf-ink)); }
+.pf-cw-row > span { display: flex; align-items: flex-end; height: 100%; border-bottom: 2px solid rgb(var(--pf-line)); }
+.pf-cw-row i { --c: var(--pf-coach-easy); display: grid; place-items: end center; width: 100%; border-radius: 4px 4px 0 0; background: rgb(var(--c)); color: rgb(var(--pf-surface)); }
+.pf-cw-row i.is-long { --c: var(--pf-coach-long); }
+.pf-cw-row i.is-hard { --c: var(--pf-coach-hard); }
+.pf-cw-row i.is-race { --c: var(--pf-coach-race); }
+.pf-cw-row i > svg { width: 100%; max-width: 18px; padding-bottom: 2px; }
+.pf-cw-row.is-was i { opacity: .4; }
+.pf-cw-days { margin-top: 3px; font-size: 0.75rem; text-align: center; color: rgb(var(--pf-gray-600)); }
 
 /* ── Voir avant de lire: what Coaching draws rather than writes (partials/_coach_visuals.html) ── */
 .pf-days { display: flex; align-items: flex-end; gap: 3px; height: 22px; min-width: 0; }

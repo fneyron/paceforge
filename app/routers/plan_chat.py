@@ -46,11 +46,12 @@ async def _thread(request: Request, db: AsyncSession, user: User, error: str | N
 
 
 @router.get("", response_class=HTMLResponse)
-async def page(request: Request, seance: int | None = None, user: User = Depends(chat_user),
+async def page(request: Request, seance: int | None = None, sortie: int | None = None, user: User = Depends(chat_user),
                db: AsyncSession = Depends(get_db)):
     if await co.get_plan(db, user.id) is None:
         return RedirectResponse("/coaching", status_code=303)
-    context = await _context(db, user, draft=await plan_chat.about(db, user, seance))
+    about = await plan_chat.about(db, user, seance, sortie)
+    context = {**await _context(db, user), "about": about}
     return templates.TemplateResponse(request, "plan_chat.html", context=context, headers=NO_STORE)
 
 

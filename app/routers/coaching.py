@@ -28,6 +28,7 @@ from app.dependencies import get_current_user, get_db
 from app.models.coaching import CoachingPlan, CoachingSession
 from app.models.muscles import MuscleTest
 from app.models.user import User
+from app.services import club
 from app.services import coaching as co
 from app.services import coaching_accounts as accounts
 from app.services import coaching_agenda as ag
@@ -378,6 +379,10 @@ async def activity_session(db: AsyncSession, user: User, activity_id: int, start
     state = await _state(db, scope)
     card = cs_.activity_card(state, activity_id, names=await _names(db, scope), **await _targets(db, scope, state))
     await db.commit()
+    if card is not None:
+        from app.services import plan_chat
+
+        card["chat"] = plan_chat.offered(user)
     return card
 
 
@@ -1711,6 +1716,18 @@ def _session_routes(prefix: str, scope_of) -> APIRouter:
         except co.Invalid as e:
             error = str(e)
         return await _after(request, db, scope, d=row.day, v=v, error=error)
+
+    @r.post(prefix + "/sessions/{session_id}/club", response_class=HTMLResponse)
+    async def session_club_off(session_id: int, request: Request, v: str = Form(default=""),
+                               scope: Scope = Depends(scope_of), db: AsyncSession = Depends(get_db)):
+        """« Retirer » on a club's session said in the discussion (services/club): the plan takes its day back."""
+        _plan, row = await _row(db, scope, session_id)
+        if scope.coach or not cp.is_club(row.structure) or row.status != co.PLANNED:
+            raise HTTPException(status_code=404)
+        day = row.day
+        club.drop(_plan, day)
+        await db.flush()
+        return await _after(request, db, scope, d=day, v=v)
 
     @r.post(prefix + "/sessions/{session_id}/delete", response_class=HTMLResponse)
     async def session_delete(session_id: int, request: Request, v: str = Form(default=""),

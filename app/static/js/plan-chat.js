@@ -44,6 +44,7 @@
     box.querySelectorAll('.pf-chat-starters, .pf-coach-error').forEach(function (e) { e.remove(); });
     mine.firstChild.textContent = text;
     dots.firstChild.innerHTML = '<i class="pf-chat-dots" aria-hidden="true"><b></b><b></b><b></b></i>';
+    page.querySelectorAll('.pf-chat-about, .pf-chat-about-t').forEach(function (e) { e.remove(); });
     log.appendChild(mine);
     log.appendChild(dots);
     end();
@@ -57,7 +58,8 @@
     var by = e.detail.requestConfig.parameters;
     sent = String((by.get ? by.get('text') : by.text) || '').trim();
     if (!sent) return;
-    if (from === form) field.value = '';
+    // sent from a session's own buttons: the start of a message on it is no longer to finish
+    if (from === form || (from.matches('.pf-chat-about') && field.value === field.defaultValue)) field.value = '';
     show(sent);
     ready();
   });
