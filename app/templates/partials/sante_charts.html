@@ -2,12 +2,14 @@
     barres »; 2026-12-19: « une vraie bibliothèque »): each a box Apache ECharts draws in (static/js/sante-charts.js)
     from its data, its words for a screen reader on the box (role="img" + aria-label) -#}
 
+{% from "partials/_icons.html" import icon %}
 {% macro ec(kind, data, aria, h, cls="") %}<div class="pf-ec pf-ec-{{ kind }} {{ cls }}" data-ec="{{ kind }}" data-ec-data='{{ data|tojson }}'{% if aria %} role="img" aria-label="{{ aria }}"{% else %} aria-hidden="true"{% endif %} style="height: {{ h }}px"></div>{% endmacro %}
 
 {% macro weeks(c) %}
-<figure class="pf-weeks">
+{#- (.pf-weeks is Coaching's row of weeks: under that name this chart took its grey box and its legend its side) -#}
+<figure class="pf-volume">
 {{ ec("weeks", c.ec, c.aria, 190) }}
-<p class="pf-viz-legend" aria-hidden="true">{% if c.split %}<span><i class="pf-lg is-easy"></i>facile{% if c.easy is not none %} · {{ c.easy }} %{% endif %}</span><span><i class="pf-lg is-hard"></i>intense (≥ 80 % FC max)</span>{% else %}<span><i class="pf-lg is-easy"></i>temps en mouvement</span>{% endif %}{% if c.mean %}<span><i class="pf-lg is-ref"></i>ta moyenne</span>{% endif %}</p>
+{% if c.split %}<p class="pf-viz-legend" aria-hidden="true"><span><i class="pf-lg is-easy"></i>facile{% if c.easy is not none %} {{ c.easy }} %{% endif %}</span><span><i class="pf-lg is-hard"></i>intense{% if c.easy is not none %} {{ 100 - c.easy }} %{% endif %}</span></p>{% endif %}
 </figure>
 {% endmacro %}
 
@@ -15,17 +17,38 @@
 {{ ec("donut", {"parts": d.arcs, "top": center_top, "bottom": center_bottom}, "", 132, "pf-donut") }}
 {% endmacro %}
 
+{#- the week's load in a word and an arrow, beside the card's name; the range it reads is named in the drawing -#}
+{% macro load_word(c) %}{% set w = {"low": ("↓", "allégée"), "high": ("↑", "en forte hausse")}.get(c.tone, ("→", "régulière")) %}<p class="pf-flag is-{{ {"high": "warn", "ok": "ok"}.get(c.tone, "none") }}" title="{{ c.word }}"><span aria-hidden="true">{{ w[0] }}</span> {{ w[1] }}</p>{% endmacro %}
+
 {% macro load(c) %}
 <figure class="pf-load-ratio">
-<p class="pf-load-head is-{{ c.tone }}">{{ c.word }}</p>
 {{ ec("load", c.ec, c.aria, 190) }}
-<p class="pf-viz-legend" aria-hidden="true"><span><i class="pf-lg is-mean"></i>charge de 7 jours, en % de ta semaine habituelle</span><span><i class="pf-lg is-load-band"></i>fourchette 80–130 %</span></p>
 </figure>
 {% endmacro %}
 
 {% macro orbit(o) %}
 <figure class="pf-orbit">
 {{ ec("combo", o.ec, o.aria, 290) }}
-<p class="pf-viz-legend" aria-hidden="true"><span><i class="pf-lg is-orbit-sleep"></i>sommeil</span><span><i class="pf-lg is-orbit-hrv"></i>VFC habituelle</span><span><i class="pf-lg is-orbit-low"></i>VFC hors zone</span><span><i class="pf-lg is-orbit-load"></i>entraînement</span></p>
+<p class="pf-orbit-key" aria-hidden="true"><span class="is-sleep">{{ icon("moon", "w-4 h-4") }}sommeil</span><span class="is-hrv">{{ icon("heart", "w-4 h-4") }}VFC</span><span class="is-load">{{ icon("run", "w-4 h-4") }}entraînement</span></p>
 </figure>
 {% endmacro %}
+
+{#- one finding of « 30 jours »: a pictogram, its number, a few words and a small drawing of what the number is read
+    against (owner, 2026-12-24: « plus visuel »); its whole sentence for a screen reader, its method in the guide -#}
+{% macro insight(i) %}
+{% set look = {"load": (["run", "heart"], "VFC après 1h15 d’effort"), "sleep": (["moon", "heart"], "VFC après 7h30 de nuit"),
+               "usual": (["heart"], "nuits habituelles"), "stability": (["heart"], "VFC, variation"),
+               "regularity": (["moon"], "régularité"), "monotony": (["run"], "monotonie")}.get(i.key, (["heart"], i.text)) %}
+<li class="pf-insight is-{{ i.tone }}" data-insight="{{ i.key }}"><span class="sr-only">{{ i.big }} {{ i.text }}, {{ i.sub }}</span>
+    <span class="pf-insight-icons" aria-hidden="true">{% for name in look[0] %}{{ icon(name, "w-5 h-5") }}{% if not loop.last %}<i>›</i>{% endif %}{% endfor %}</span>
+    <b aria-hidden="true">{{ i.big }}</b>
+    <span class="pf-insight-word" aria-hidden="true">{{ look[1] }}</span>
+    {% if i.key == "usual" %}<span class="pf-insight-cells" aria-hidden="true">{% for k in range(i.n[1]) %}<i{% if k < i.n[0] %} class="is-on"{% endif %}></i>{% endfor %}</span>
+    {% elif i.key == "regularity" %}{{ _scale(i.value, 100) }}
+    {% elif i.key == "stability" and i.usual %}{{ _scale(i.value, [i.value, i.usual]|max * 1.4, i.usual) }}
+    {% elif i.key == "monotony" %}{{ _scale(i.value, 3, 2) }}{% endif %}
+</li>
+{% endmacro %}
+
+{#- a value on its scale, with the mark it is read against -#}
+{% macro _scale(v, top, mark=None) %}<span class="pf-insight-scale" aria-hidden="true"><i style="width: {{ [[100 * v / top, 0]|max, 100]|min|round(1) }}%"></i>{% if mark %}<b style="left: {{ (100 * mark / top)|round(1) }}%"></b>{% endif %}</span>{% endmacro %}

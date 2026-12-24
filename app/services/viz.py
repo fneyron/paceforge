@@ -771,6 +771,30 @@ def joined_mean(values: list, mean: list, gap: int) -> list[dict]:
     return [{"pts": r, "gap": False} for r in solid] + [{"pts": r, "gap": True} for r in bridges]
 
 
+def carried(groups: list, seen: list) -> list:
+    """`groups` (each day's watch) with the days without a measure given the watch before them (the first ones, the
+    watch after): a night without a measure is no change of watch, and must not cut the usual band into pieces
+    (owner's capture, 2026-12-24)."""
+    out, cur = [], next((g for g, v in zip(groups, seen, strict=True) if v is not None), None)
+    for g, v in zip(groups, seen, strict=True):
+        cur = g if v is not None else cur
+        out.append(cur)
+    return out
+
+
+def mean_bridges(mean: list, groups: list | None) -> list[list[list]]:
+    """[[[day, mean], [day, mean]]]: the ends of each stretch without a mean, on one watch: joined by a dashed line,
+    never passed off as measured (as joined_mean's gaps)."""
+    out, prev = [], None
+    for i, m in enumerate(mean):
+        if m is None:
+            continue
+        if prev is not None and i - prev > 1 and (groups is None or groups[i] == groups[prev]):
+            out.append([[prev, _r(mean[prev])], [i, _r(m)]])
+        prev = i
+    return out
+
+
 def _band_runs(band: list, prov: list, groups=None) -> tuple[list, list]:
     """The band split into its full and its provisional days ([(lo, hi) | None] each), every run of one kind
     carried one day into the next run of the other kind, so the two drawings meet with no gap."""
@@ -878,14 +902,15 @@ def night_card(key: str, days: list[date], values: list, *, band: list, prov: li
             word = (word if label_nights else "") if values[i] is not None else "Pas de mesure"
             r[i] = [r[i][0], word, stamp, r[i][2]]
     measured = sum(1 for v in values if v is not None)
-    full, temp = _band_runs(band, prov, sources)
+    watches = carried(sources, values) if sources else None
+    full, temp = _band_runs(band, prov, watches)
     hs = X1 / max(n, 1) / 2  # a band known on one night only spans that night's slot
     ys = {k: ([y(b[0]) if b else None for b in runs], [y(b[1]) if b else None for b in runs])
           for k, runs in (("full", full), ("prov", temp))}
     ec = {"kind": "night", "ticks": ticks_at(day_ticks(days, xs), xs), "lohi": [lo, hi], "digits": digits,
           "v": [_r(v) for v in values], "mean": [_r(v) for v in mean],
           "lo": [_r(b[0]) if b else None for b in band], "hi": [_r(b[1]) if b else None for b in band],
-          "prov": [bool(p) for p in prov], "groups": list(sources) if sources else None,
+          "prov": [bool(p) for p in prov], "groups": watches,
           "mgroups": list(mean_sources) if mean_sources is not None else (list(sources) if sources else None),
           "ref": [reference[0], reference[1]] if reference else None, "last": last}
     few = n <= 31 or measured <= 31  # few points: each one large enough to see
@@ -895,22 +920,25 @@ def night_card(key: str, days: list[date], values: list, *, band: list, prov: li
         joined = joined_mean(values, mean, join_gap)
         ec["step"] = step
         ec["joined"] = [{"pts": [[i, _r(v)] for i, v in run["pts"]], "gap": run["gap"]} for run in joined]
+    bridges = [] if joined is not None else mean_bridges(mean, ec["mgroups"])
+    ec["bridges"] = bridges
     half = min(hs * 0.5, 3)
     return {"key": key, "n": n, "W": W, "H": H, "X1": X1, "top": top, "bottom": bottom, "ec": ec,
             "compact": compact,
             "slot": round(X1 / max(n, 1), 2),
-            "band": band_polys(xs, *ys["full"], half=hs, groups=sources),
-            "band_prov": band_polys(xs, *ys["prov"], half=hs, groups=sources),
-            "edge_lo": paths(xs, ys["full"][0], half=hs, groups=sources),
-            "edge_hi": paths(xs, ys["full"][1], half=hs, groups=sources),
-            "edge_prov_lo": paths(xs, ys["prov"][0], half=hs, groups=sources),
-            "edge_prov_hi": paths(xs, ys["prov"][1], half=hs, groups=sources),
+            "band": band_polys(xs, *ys["full"], half=hs, groups=watches),
+            "band_prov": band_polys(xs, *ys["prov"], half=hs, groups=watches),
+            "edge_lo": paths(xs, ys["full"][0], half=hs, groups=watches),
+            "edge_hi": paths(xs, ys["full"][1], half=hs, groups=watches),
+            "edge_prov_lo": paths(xs, ys["prov"][0], half=hs, groups=watches),
+            "edge_prov_hi": paths(xs, ys["prov"][1], half=hs, groups=watches),
             "mean": (paths(xs, [y(v) for v in mean], half=half,
                            groups=mean_sources if mean_sources is not None else sources) if joined is None else
                      " ".join(paths([xs[i] for i, _ in run["pts"]], [y(v) for _, v in run["pts"]], half=half)
                               for run in joined if not run["gap"])),
             "mean_gap": " ".join(paths([xs[i] for i, _ in run["pts"]], [y(v) for _, v in run["pts"]])
-                                 for run in joined or [] if run["gap"]),
+                                 for run in joined or [] if run["gap"]) or
+                        " ".join(paths([xs[a[0]], xs[b[0]]], [y(a[1]), y(b[1])]) for a, b in bridges),
             "ref": {"y": y(reference[0]), "label": reference[1]} if reference else None,
             "dots": [{"i": i, "x": xs[i], "y": yv[i]} for i, v in enumerate(values) if v is not None],
             # the selected night's place, drawn by the server too (no ring in a corner before pf-viz.js moves it)

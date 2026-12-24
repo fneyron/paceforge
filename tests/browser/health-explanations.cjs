@@ -56,7 +56,7 @@ const brands = /COROS|Garmin|Apple Santé|Apple Watch|Health Connect/;
         assert.match(await page.locator('#vfc .pf-viz-read').innerText(), /\bms\b/);
         // the card rests on its mean (« 64 ms en moyenne »): the method is said in the shared explanation, the latest
         // night's provenance with it — a current SDNN named apart from the RMSSD trend
-        assert.match(await page.locator('#h-vfc').textContent(), /rMSSD/, key + ': the trend’s method is said');
+        assert.match(await page.locator('#help-vfc').textContent(), /RMSSD/, key + ': the trend’s method is said');
         assert.match(await page.locator('#fc .pf-viz-read').innerText(), /\bbpm\b/);
         assert.doesNotMatch(await page.locator('#fc .pf-viz-read').innerText(), /SDNN|RMSSD/);
         // the cards print no status line since their harmonisation (2026-10-18, only the acute night HR alert keeps
@@ -126,7 +126,7 @@ const brands = /COROS|Garmin|Apple Santé|Apple Watch|Health Connect/;
           assert.ok(readout.includes(selected.date), key + ': summary selection keeps its date');
           assert.equal(await fig.locator('.pf-viz-range').getAttribute('aria-valuetext'), selected.spoken);
         }
-        // the caveats live in the card's (i) (owner, 2026-12-18: « Comprendre mes indicateurs » removed)
+        // the caveats live in the page's one guide (owner, 2026-12-18: « Comprendre mes indicateurs » removed)
         assert.match(await page.locator('#help-vfc').textContent(), /n’indique pas la cause/);
         const layout = await page.evaluate(() => {
           const failures = [];

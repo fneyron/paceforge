@@ -169,6 +169,7 @@ async def test_the_owner_s_sante_page_names_only_the_recent_recorded_course(as_u
     # Forme, the HR-zone method and Forces et faiblesses describe runs in general; none is a named past-outing reminder.
     # The activity-name assertions above still cover the whole page, including those sections.
     rest = re.sub(r'<section id="(?:forme|zones-fc|forces-faiblesses)".*?</section>', "", main, flags=re.S)
+    rest = re.sub(r'<dialog id="sante-guide".*?</dialog>', "", rest, flags=re.S)  # methods, no outing named
     rest = H.unescape(re.sub(r'<div class="pf-fitness-progress".*?</div>', "", rest, flags=re.S))
     for word in ("sortie", "ultra", "course", "il y a", "Plafonné", "Grosse"):
         assert word not in rest, word
@@ -266,7 +267,7 @@ async def test_a_coros_only_user(as_user: AsyncClient, db_session: AsyncSession,
         assert '<details' not in card
         primary = card.split('<div class="pf-viz-plot">', 1)[0]
         assert re.search(rf'<b data-r>\d+ {unit}</b>', primary)
-        assert "en moyenne" in primary and "COROS" not in primary
+        assert "7 jours" in primary and "COROS" not in primary
         assert "RMSSD" not in primary
         # The reference and source stay with VoiceOver (each point's words).
         assert "COROS" in json.loads(page[key]["data"])["a"][-1]

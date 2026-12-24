@@ -6,6 +6,10 @@
 {#- `follower`: « Santé de <Prénom> », read by a person the athlete shows it to (routers/coaching): the same page,
     read-only — no way to connect a source, no link to an activity or to Réglages -#}
 {% set follower = follower if follower is defined else false %}
+{#- one (i) for the whole page (owner, 2026-12-24: « Il y a des I partout beaucoup de texte rends ça plus visuel »): each
+    card adds its explanation to `notes`, read together in the guide at the foot (partials/sante_guide.html), opened by
+    the button beside the page's title -#}
+{% set notes = [] %}
 {#- the Garmin contract (services/garmin_data): right under the page's heading, above the rings (title level), then
     under the heading of each panel it feeds (its nights, its sessions, its weigh-ins); « Calculé à partir de données
     d’appareils Garmin » under a derived value (an index, the load, the FC en footing) -#}
@@ -19,7 +23,8 @@
     the curves, an older bilan's date in the heading (« Dernier bilan ») -#}
 {#- one sentence under the rings (owner, 2026-12-18): the state's word, then what it read (sante.verdict) -#}
 {% if p.verdict and p.verdict.tone != "ok" %}<p class="pf-verdict is-{{ p.verdict.tone }}"><b>{{ p.verdict.word }}.</b>{% if p.verdict.text %} {{ p.verdict.text }}{% endif %}</p>{% endif %}
-{% if not p.state %}<p class="pf-state-line">{{ p.line }}</p>{% endif %}
+{#- no night this morning: the two empty rings already say it, the sentence is for a screen reader -#}
+{% if not p.state %}<p class="pf-state-line{{ ' sr-only' if 'manque des données de nuit' in (p.line or '') }}">{{ p.line }}</p>{% endif %}
 {#- today's planned session, one tap to Coaching at that day (owner, 2026-12-20); the athlete's own page only -#}
 {% set t = today_session if today_session is defined and not follower else none %}
 {% if t %}<a class="pf-today-line{{ ' is-done' if t.done }}" href="{{ t.href }}" data-today-line><span>{{ t.text }}</span>{% if t.done %}<span class="pf-today-check" aria-label="faite">✓</span>{% endif %}<span aria-hidden="true">›</span></a>{% endif %}
@@ -32,10 +37,10 @@
     VFC and training in one circle, then what the athlete's own nights say when put side by side -#}
 {% if p.orbit %}
 <section id="orbite" class="pf-health-panel pf-orbit-panel" aria-labelledby="h-orbite">
-    <header class="pf-health-panel-heading"><h2 id="h-orbite" class="pf-health-panel-title">30 jours</h2><span class="pf-head-end">{{ viz.help('orbite', 'Un rayon par jour, aujourd’hui en haut, les jours tournent dans le sens des aiguilles d’une montre. Au centre, le sommeil de la nuit (le cercle pointillé : 8 h) ; au milieu, la VFC de la nuit : dans tes valeurs habituelles, en dessous ou au-dessus ; autour, le temps d’entraînement du jour. Les chiffres dessous comparent tes propres nuits entre elles, sur 90 jours : une tendance, pas une cause. Une grosse journée d’entraînement abaisse en moyenne la VFC de la nuit suivante (Plews 2013) ; sommeil et VFC évoluent souvent ensemble (Sammito 2024).', 'des 30 jours') }}</span></header>
+    <header class="pf-health-panel-heading"><h2 id="h-orbite" class="pf-health-panel-title">30 jours</h2>{% set _ = notes.append(('orbite', '30 jours', 'Un rayon par jour, aujourd’hui en haut, les jours tournent dans le sens des aiguilles d’une montre. Au centre, le sommeil de la nuit (le cercle pointillé : 8 h) ; au milieu, la VFC de la nuit : dans tes valeurs habituelles, en dessous ou au-dessus ; autour, le temps d’entraînement du jour. Les chiffres dessous comparent tes propres nuits entre elles, sur 90 jours : une tendance, pas une cause. Une grosse journée d’entraînement abaisse en moyenne la VFC de la nuit suivante (Plews 2013) ; sommeil et VFC évoluent souvent ensemble (Sammito 2024).')) %}</header>
     <div class="pf-panel-body">
         {{ ch.orbit(p.orbit) }}
-        {% if p.insights %}<ul class="pf-insights">{% for i in p.insights %}<li class="pf-insight is-{{ i.tone }}"><b>{{ i.big }}</b><span>{{ i.text }}</span><small>{{ i.sub }}</small></li>{% endfor %}</ul>{% endif %}
+        {% if p.insights %}<ul class="pf-insights">{% for i in p.insights %}{{ ch.insight(i) }}{% endfor %}</ul>{% endif %}
     </div>
 </section>
 {% endif %}
@@ -46,7 +51,7 @@
     <header class="pf-health-panel-heading">
         <h2 id="h-sommeil" class="pf-health-panel-title">Sommeil</h2>
         <span class="pf-head-end">{% if s and s.hero %}<span class="pf-panel-value">{{ s.hero.total }}</span>{% endif %}
-        {{ viz.help('sommeil', 'Les horaires et phases sont estimés par ta montre : la forme de ta nuit, pas sa qualité. La durée compte tes 24 h, siestes comprises.', 'du sommeil') }}</span>
+        {% set _ = notes.append(('sommeil', 'Sommeil', 'Les horaires et phases sont estimés par ta montre : la forme de ta nuit, pas sa qualité. La durée compte tes 24 h, siestes comprises.')) %}</span>
     </header>
     <div class="pf-panel-body">
     {{ garmin_for(g, "nights") }}
@@ -58,7 +63,6 @@
             {% else %}<p class="pf-tonight-times"><b>{{ h.bed }} → {{ h.wake }}</b></p>{% endif %}
         </div>
         {% if h.label != 'Cette nuit' %}<p class="pf-viz-cap">{{ h.label }}</p>{% endif %}
-        {% if s.habits and not p.insights|default([])|selectattr('key', 'defined')|selectattr('key', 'equalto', 'regularity')|list %}<p class="pf-viz-cap">{{ s.habits.regular }}</p>{% endif %}
         {% if h.nap %}<p class="pf-viz-cap">{{ h.nap }}</p>{% endif %}
         {% if h.timeline %}{{ viz.viz_timeline(h.timeline, h.aria) }}{% endif %}
         {% if h.out_naps %}<p class="pf-viz-cap">{{ h.out_naps|join(' · ') }}</p>{% endif %}
@@ -69,8 +73,10 @@
         <div id="sommeil-detail" class="pf-flat pf-curve" data-viz-scope>
                 {% for key, label in s.ranges if key == s.r %}{% set b = s.bars[key] %}
                 <div data-range-panel="{{ key }}"{% if key != s.r %} hidden{% endif %}>
-                    {{ viz.viz_day_bars(b, "Sommeil sur 24 heures, " ~ label, "nuit", "Nuit précédente", "Nuit suivante", quiet=True, group="jours" if key == "14" else None) }}
-                    {% if b.legend %}{{ viz.viz_legend(b.legend) }}{% endif %}
+                    {{ viz.viz_day_bars(b, "Sommeil sur 24 heures, " ~ label, "nuit", "Nuit précédente", "Nuit suivante", quiet=True, group="jours" if key == "14" else None, heading=b.n ~ " nuits") }}
+                    {#- the ring above already names the phases' colours -#}
+                    {% set named = s.hero and s.hero.phases %}{% set left = b.legend|rejectattr(0, "in", ["is-light", "is-deep", "is-rem"])|list if named else b.legend %}
+                    {% if left %}{{ viz.viz_legend(left) }}{% endif %}
                 </div>
                 {% endfor %}
         </div>
@@ -84,7 +90,7 @@
     and « 30 jours » already show those numbers -#}
 {% if rows or p.respiration %}
 <section id="recuperation" class="pf-health-panel" aria-labelledby="h-recuperation">
-    <header class="pf-health-panel-heading"><h2 id="h-recuperation" class="pf-health-panel-title">Récupération</h2><span class="pf-head-end">{{ viz.help('recuperation', 'VFC, FC de nuit et respiration comparées à tes valeurs habituelles : 60 nuits, sans la dernière semaine. Chaque courbe montre les 30 dernières nuits, sa zone tes valeurs habituelles. L’indice sur 100 de l’anneau suit le signal le plus défavorable ; 40 et 70 délimitent les zones de lecture. Il ne garantit pas l’absence de fatigue.', 'de la récupération') }}</span></header>
+    <header class="pf-health-panel-heading"><h2 id="h-recuperation" class="pf-health-panel-title">Récupération</h2>{% set _ = notes.append(('recuperation', 'Récupération', 'VFC, FC de nuit et respiration comparées à tes valeurs habituelles : 60 nuits, sans la dernière semaine. Chaque courbe montre les 30 dernières nuits, sa zone tes valeurs habituelles. L’indice sur 100 de l’anneau suit le signal le plus défavorable ; 40 et 70 délimitent les zones de lecture. Il ne garantit pas l’absence de fatigue.')) %}</header>
     <div class="pf-panel-body">
     {#- the Garmin contract: the 7-day means and their reading are derived values -#}
     {{ garmin_for(g, "nights", true) }}
@@ -92,26 +98,25 @@
         its 30 nights in the usual band; the chart's resting readout is last night -#}
     {% for key, c in rows %}
     <article id="{{ key }}" class="pf-card pf-curve pf-signal is-{{ c.status.tone or 'none' }}" aria-labelledby="h-{{ key }}">
-        <div class="pf-measurement-head pf-signal-head"><h3 id="h-{{ key }}" class="pf-card-h">{{ c.title }}{% if key == 'vfc' %} <small>rMSSD</small>{% endif %}</h3>{{ viz.help(key, c.interpretation.detail ~ ' Les points sont les mesures nocturnes, la ligne leur moyenne glissante et la zone les valeurs habituelles.', 'de la VFC' if key == 'vfc' else 'de la FC de nuit') }}</div>
-        <p class="pf-signal-usual">{% if c.trend.value %}7 j : {{ c.trend.value }} · {% endif %}{% if c.status.key == 'in' or not c.status.text %}{{ ('habituel ' ~ c.usual) if c.usual else c.reference.label }}{% else %}{{ c.status.text }}{% endif %}</p>
-        {% if c.status.tone == 'danger' %}<p class="pf-card-status is-danger"><i class="pf-dot" aria-hidden="true"></i>{{ c.status_short }}</p>{% endif %}
-        {% if c.measurement and c.measurement.missing_label %}<p class="pf-measurement-meta">{{ c.measurement.missing_label }}</p>{% endif %}
-        {{ viz.viz_night_card(c, c.title, legend=c.legend, central_details=True, quiet=True, group="jours") }}
+        {% set _ = notes.append((key, c.title, c.interpretation.detail ~ (' Elle est mesurée en RMSSD.' if c.ec.bad == 'below' else '') ~ ' Les points sont les mesures nocturnes, la ligne leur moyenne glissante et la zone les valeurs habituelles.')) %}
+        {#- the figure's first line is the card's: its name, then the mean its band judges. No sentence: the band is
+            named and numbered in the drawing, the line turns orange where it leaves it on the side that matters -#}
+        {{ viz.viz_night_card(c, c.title, central_details=True, quiet=True, group="jours", heading=c.title, heading_id="h-" ~ key, flag=c.flag) }}
     </article>
     {% endfor %}
     {% if p.respiration %}{% set c = p.respiration %}
     <article id="respiration" class="pf-card pf-curve pf-signal" aria-labelledby="h-respiration">
-        <div class="pf-measurement-head pf-signal-head"><h3 id="h-respiration" class="pf-card-h">{{ c.title }}</h3>{{ viz.help('respiration', 'Nombre de respirations par minute pendant le sommeil. Compare les variations à tes valeurs habituelles, en tenant compte de ton ressenti.', 'de la respiration') }}</div>
-        {% if c.chart %}{{ viz.viz_night_card(c.chart, c.title, legend=[("is-ref", c.chart.ref.label)] if c.chart.ref else [], central_details=True, quiet=True, group="jours") }}
-        {% else %}<p class="pf-measurement-meta">{{ c.value }}{% if c.latest %} · {{ c.latest }}{% endif %}</p>{% endif %}
+        {% set _ = notes.append(('respiration', 'Respiration', 'Nombre de respirations par minute pendant le sommeil. Compare les variations à tes valeurs habituelles, en tenant compte de ton ressenti.')) %}
+        {% if c.chart %}{{ viz.viz_night_card(c.chart, c.title, central_details=True, quiet=True, group="jours", heading="Respiration", heading_id="h-respiration") }}
+        {% else %}<h3 id="h-respiration" class="pf-card-h">Respiration</h3><p class="pf-measurement-meta">{{ c.value }}{% if c.latest %} · {{ c.latest }}{% endif %}</p>{% endif %}
     </article>
     {% endif %}
     {#- Récupération après l'effort (owner, 2026-12-21): how long a load shows in the athlete's own nights
         (services/fatigue_decay, docs/recuperation-apres-effort.md); the athlete's own page only -#}
     {% if decay is defined and decay and decay.ready and not follower %}
         <section id="apres-effort" class="pf-card pf-runner" aria-labelledby="h-apres-effort">
-            <div class="pf-measurement-head"><h3 id="h-apres-effort" class="pf-card-h">Après l’effort</h3><span class="pf-head-end">{{ viz.help('apres-effort', 'Le temps que ta charge d’entraînement met à s’effacer de ta VFC de nuit, calculé sur tes 12 derniers mois et sur toi seul. Il ne s’affiche que s’il prédit des nuits que le calcul n’a pas vues (Marchal 2025 ; Imbach 2022). La zone montre l’incertitude. La VFC ne dit rien des muscles ni des tendons : ce n’est pas un feu vert.', 'de la récupération après l’effort') }}</span></div>
-            <p class="pf-runner-head is-late"><b>{{ decay.days }} jour{{ 's' if decay.days > 1 }}</b><span>pour effacer 80 % d’une charge{% if decay.low != decay.high %} · entre {{ decay.low }} et {{ decay.high }}{% endif %}</span></p>
+            <div class="pf-measurement-head"><h3 id="h-apres-effort" class="pf-card-h">Après l’effort</h3>{% set _ = notes.append(('apres-effort', 'Après l’effort', 'Le temps que ta charge d’entraînement met à s’effacer de ta VFC de nuit, calculé sur tes 12 derniers mois et sur toi seul. Il ne s’affiche que s’il prédit des nuits que le calcul n’a pas vues (Marchal 2025 ; Imbach 2022). La zone montre l’incertitude. La VFC ne dit rien des muscles ni des tendons : ce n’est pas un feu vert.')) %}</div>
+            <p class="pf-runner-head is-late"><b>{{ decay.days }} jour{{ 's' if decay.days > 1 }}</b><span>pour effacer 80 % d’une charge</span></p>
             {{ ch.ec("decay", decay.chart, "Part d’une charge encore visible dans ta VFC, jour après jour", 140) }}
         </section>
     {% endif %}
@@ -127,12 +132,12 @@
     </header>
     <div class="pf-panel-body">
     {{ garmin_for(g, "sessions", true) }}
-        {% if p.volume %}<div class="pf-measurement-head"><h3 class="pf-card-h">Volume</h3>{{ viz.help('volume', 'Temps en mouvement par semaine, du lundi au dimanche ; la dernière barre est la semaine en cours. La part intense compte les minutes à 80 % de ta FC maximale ou plus (zones 4 et 5), tour par tour quand ils sont lus. Les sportifs d’endurance passent l’essentiel de leur temps en intensité facile (Seiler 2010).', 'du volume') }}</div>
+        {% if p.volume %}<div class="pf-measurement-head"><h3 class="pf-card-h">Volume</h3>{% set _ = notes.append(('volume', 'Volume', 'Temps en mouvement par semaine, du lundi au dimanche ; la dernière barre est la semaine en cours. La part intense compte les minutes à 80 % de ta FC maximale ou plus (zones 4 et 5), tour par tour quand ils sont lus. Les sportifs d’endurance passent l’essentiel de leur temps en intensité facile (Seiler 2010).')) %}</div>
         {{ ch.weeks(p.volume) }}{% endif %}
         {% if p.load %}{% set c = p.load %}
         <section id="charge-detail" class="pf-load-detail">
             {#- no sentence under the chart (owner): what it counts and a usual line still building are said in its (i) -#}
-            <div class="pf-measurement-head"><h3 class="pf-card-h">Charge cumulée</h3>{{ viz.help('charge', ('La charge combine la durée et l’intensité de toutes les activités reçues. La courbe reprend, une fois par semaine, le pourcentage de l’anneau Entraînement : ta charge des 7 derniers jours face à ta semaine habituelle des 11 semaines d’avant (100 %, ligne pointillée). La bande de 80 à 130 % est la fourchette où les études regroupées voient le moins de blessures (Gabbett 2016 ; Qin et al. 2025) ; c’est un repère débattu (Impellizzeri 2020), pas une limite ni un risque calculé pour toi. Sous 80 %, tu allèges (récupération, affûtage) ; au-dessus de 130 %, ta charge monte plus vite que ton habitude.' if c.ec else 'La charge combine la durée et l’intensité de toutes les activités reçues. La ligne récente réagit plus vite que la ligne habituelle.') ~ ('' if c.ready else ' Le repère habituel est en cours de constitution.') ~ (' ' ~ t.word[:1]|upper ~ t.word[1:] ~ '.' if t.word else '') ~ ('' if c.ec else ' Les unités sont propres à cet indicateur et ne mesurent pas un risque de blessure.'), 'de la charge cumulée') }}</div>
+            <div class="pf-measurement-head"><h3 class="pf-card-h">Charge cumulée</h3>{% if c.ec %}{{ ch.load_word(c) }}{% endif %}{% set _ = notes.append(('charge', 'Charge cumulée', ('La charge combine la durée et l’intensité de toutes les activités reçues. La courbe reprend, une fois par semaine, le pourcentage de l’anneau Entraînement : ta charge des 7 derniers jours face à ta semaine habituelle des 11 semaines d’avant (100 %, ligne pointillée). La bande de 80 à 130 % est la fourchette où les études regroupées voient le moins de blessures (Gabbett 2016 ; Qin et al. 2025) ; c’est un repère débattu (Impellizzeri 2020), pas une limite ni un risque calculé pour toi. Sous 80 %, tu allèges (récupération, affûtage) ; au-dessus de 130 %, ta charge monte plus vite que ton habitude.' if c.ec else 'La charge combine la durée et l’intensité de toutes les activités reçues. La ligne récente réagit plus vite que la ligne habituelle.') ~ ('' if c.ready else ' Le repère habituel est en cours de constitution.') ~ (' ' ~ t.word[:1]|upper ~ t.word[1:] ~ '.' if t.word else '') ~ ('' if c.ec else ' Les unités sont propres à cet indicateur et ne mesurent pas un risque de blessure.'))) %}</div>
             {% if c.ec %}{{ ch.load(c) }}{% else %}
             {% call viz.figure(c, "Charge cumulée", "charge-accumulee", unit_word="jour", card=True, quiet=True) %}
                 {% for tick in c.ticks %}<line x1="0" x2="{{ c.X1 }}" y1="{{ tick.y }}" y2="{{ tick.y }}" class="pf-viz-grid"/><text x="{{ c.W }}" y="{{ tick.y + 4 }}" text-anchor="end">{{ tick.label }}</text>{% endfor %}
@@ -148,16 +153,17 @@
     {% set e = p.fitness %}{% set bl = blocks if blocks is defined and not follower else none %}{% if e or bl %}
             <section id="forme" class="pf-card pf-curve" aria-labelledby="h-forme">
                 {{ garmin_for(g, "sessions", true) }}
-                <div class="pf-measurement-head"><h3 id="h-forme" class="pf-card-h">FC en footing</h3><span class="pf-head-end">{{ viz.help('forme', (e.help if e else 'Ta FC moyenne en footing, ramenée à une même allure sur le plat.') ~ (' Par bloc : la même FC, pour chaque bloc de 4 semaines de ton plan ; il faut ' ~ bl.need ~ ' footings comparables pour en mesurer un.' if bl else ''), 'de la FC en footing') }}</span></div>
-                {% if e %}{{ viz.viz_dots(e, "FC en footing", "forme-footing", quiet=True) }}
-                {{ viz.viz_legend([("is-dot", "sortie facile")] + ([("is-hot", "journée chaude")] if e.dots|selectattr("hot")|list else []) + ([("is-trend", "ta FC habituelle (4 semaines)")] if e.trend_line else [])) }}{% endif %}
-                {% if e and e.line %}<p class="pf-blocks-text">{{ e.line }}</p>{% endif %}
+                {% set _ = notes.append(('forme', 'FC en footing', (e.help if e else 'Ta FC moyenne en footing, ramenée à une même allure sur le plat.') ~ (' Par bloc : la même FC, pour chaque bloc de 4 semaines de ton plan ; il faut ' ~ bl.need ~ ' footings comparables pour en mesurer un.' if bl else ''))) %}
+                {% if e and e.line %}{% set _ = notes.append(('forme', none, e.line)) %}{% endif %}
+                {% if e %}{{ viz.viz_dots(e, "FC en footing", "forme-footing", quiet=True, heading="FC en footing", heading_id="h-forme") }}
+                {% if e.dots|selectattr("hot")|list %}{{ viz.viz_legend([("is-hot", "journée chaude")]) }}{% endif %}
+                {% else %}<h3 id="h-forme" class="pf-card-h">FC en footing</h3>{% endif %}
                 {% if bl %}<div id="progression-blocs" class="pf-blocks">
-                <p class="pf-measurement-meta">Par bloc de ton plan, à {{ bl.pace }}/km. Plus elle baisse, plus tu progresses.</p>
+                <p class="sr-only">Par bloc de ton plan, à {{ bl.pace }}/km. Plus elle baisse, plus tu progresses.</p>
                 <ol class="pf-blocks-row">{% for t in bl.tiles %}
-                    <li><small>{{ 'En cours' if t.running else t.name }}</small>{% if t.bpm %}<b>{{ t.bpm }}<i> bpm</i></b>{% if t.change %}<em class="is-{{ t.tone }}">{{ "stable" if t.change == "=" else t.change }}</em>{% endif %}{% else %}<span class="pf-blocks-need" aria-hidden="true">{% for n in range(bl.need) %}<i{% if n < t.runs %} class="is-on"{% endif %}></i>{% endfor %}</span><em>{{ t.runs }} footing{{ 's' if t.runs > 1 }} sur {{ bl.need }}</em>{% endif %}</li>{% endfor %}
+                    <li><small>{{ 'En cours' if t.running else t.name }}</small>{% if t.bpm %}<b>{{ t.bpm }}<span class="sr-only"> bpm</span></b>{% if t.change %}<em class="is-{{ t.tone }}">{{ "stable" if t.change == "=" else t.change }}</em>{% endif %}{% else %}<span class="pf-blocks-need" aria-hidden="true">{% for n in range(bl.need) %}<i{% if n < t.runs %} class="is-on"{% endif %}></i>{% endfor %}</span><em>{{ t.runs }} footing{{ 's' if t.runs > 1 }} sur {{ bl.need }}</em>{% endif %}</li>{% endfor %}
                 </ol>
-                {% if bl.text %}<p class="pf-blocks-text">{{ bl.text }}</p>{% endif %}
+                {% if bl.text %}{% set _ = notes.append(('forme', none, bl.text)) %}{% endif %}
                 {% if bl.coros and not from_coros %}{{ coros_src.line() }}{% endif %}
                 </div>{% endif %}
             </section>
@@ -166,7 +172,7 @@
         gives (services/runner_form); the athlete's own page only -#}
     {% set rf = runner if runner is defined and not follower else none %}{% if rf %}
             <section id="forme-coureur" class="pf-card pf-runner" aria-labelledby="h-forme-coureur">
-                <div class="pf-measurement-head"><h3 id="h-forme-coureur" class="pf-card-h">Forme de coureur</h3><span class="pf-head-end">{{ viz.help('forme-coureur', 'Ta vitesse critique : l’allure la plus rapide que ton corps tient sans s’épuiser à vue d’œil. Elle est tirée de tes meilleurs efforts de 400 m à 5 km des 16 semaines précédentes, sur au moins 24 sorties (Smyth & Muniz-Pumares 2020) ; un point par semaine. Temps possibles : le 5 km sur ta propre droite distance-temps (Jones & Vanhatalo 2017), le 10 km et le semi par la loi de Riegel (1981), le marathon par la part de la vitesse critique tenue sur marathon selon le temps (Smyth & Muniz-Pumares 2020, erreur moyenne 8 %). Sur un parcours plat, frais, à allure régulière : un repère, pas une promesse.', 'de la forme de coureur') }}</span></div>
+                <div class="pf-measurement-head"><h3 id="h-forme-coureur" class="pf-card-h">Forme de coureur</h3>{% set _ = notes.append(('forme-coureur', 'Forme de coureur', 'Ta vitesse critique : l’allure la plus rapide que ton corps tient sans s’épuiser à vue d’œil. Elle est tirée de tes meilleurs efforts de 400 m à 5 km des 16 semaines précédentes, sur au moins 24 sorties (Smyth & Muniz-Pumares 2020) ; un point par semaine. Temps possibles : le 5 km sur ta propre droite distance-temps (Jones & Vanhatalo 2017), le 10 km et le semi par la loi de Riegel (1981), le marathon par la part de la vitesse critique tenue sur marathon selon le temps (Smyth & Muniz-Pumares 2020, erreur moyenne 8 %). Sur un parcours plat, frais, à allure régulière : un repère, pas une promesse.')) %}</div>
                 <p class="pf-runner-head"><b>{{ rf.pace }}</b><span>/km</span><small class="is-{{ rf.tone }}">{{ rf.change_text }}</small></p>
                 {{ ch.ec("pace", rf.chart, "Vitesse critique, une valeur par semaine sur 16 semaines", 150) }}
                 <ul class="pf-runner-times">{% for x in rf.times %}<li><small>{{ x.label }}</small><b>{{ x.time }}</b></li>{% endfor %}</ul>
@@ -176,8 +182,8 @@
         speed (services/late_speed, docs/fin-de-sortie-longue.md); with Forme de coureur, the athlete's own page only -#}
     {% set ls = late if rf and late is defined and late and late.ready else none %}{% if ls %}
             <section id="fin-sortie-longue" class="pf-card pf-runner" aria-labelledby="h-fin-sortie-longue">
-                <div class="pf-measurement-head"><h3 id="h-fin-sortie-longue" class="pf-card-h">Fin de sortie longue</h3><span class="pf-head-end">{{ viz.help('fin-sortie-longue', 'La vitesse que tu tiens encore en fin de sortie longue, en % de ta vitesse critique : tes 2 km les plus rapides courus après 1 h 30, à une FC de zone Soutenue ou plus, corrigés de la pente (Minetti 2002). Après 90 min au seuil, cette vitesse baisse de 4 à 6 % ; ceux qui la perdent le moins courent le marathon plus vite (Hunter & Muniz-Pumares 2025 ; Zanini 2025). La dérive de la FC, elle, ne prédisait pas le chrono.', 'de la fin de sortie longue') }}</span></div>
-                <p class="pf-runner-head is-late"><b>{{ ls.share }} %</b><span>de ta vitesse critique · {{ ls.pace }}/km le {{ ls.day }}</span><small class="is-{{ ls.tone }}">{{ ls.change_text }}</small></p>
+                <div class="pf-measurement-head"><h3 id="h-fin-sortie-longue" class="pf-card-h">Fin de sortie longue</h3>{% set _ = notes.append(('fin-sortie-longue', 'Fin de sortie longue', 'La vitesse que tu tiens encore en fin de sortie longue, en % de ta vitesse critique : tes 2 km les plus rapides courus après 1 h 30, à une FC de zone Soutenue ou plus, corrigés de la pente (Minetti 2002). Après 90 min au seuil, cette vitesse baisse de 4 à 6 % ; ceux qui la perdent le moins courent le marathon plus vite (Hunter & Muniz-Pumares 2025 ; Zanini 2025). La dérive de la FC, elle, ne prédisait pas le chrono.')) %}</div>
+                <p class="pf-runner-head is-late"><b>{{ ls.share }} %</b><span>de ta vitesse critique</span><small class="is-{{ ls.tone }}">{{ ls.change_text }}</small></p>
                 {{ ch.ec("late", ls.chart, "Vitesse tenue en fin de sortie longue, en % de la vitesse critique, une valeur par sortie", 140) }}
             </section>
     {% endif %}
@@ -185,10 +191,10 @@
         (services/d_prime, docs/reserve-d-prime.md); with Forme de coureur, the athlete's own page only -#}
     {% set rv = reserve if rf and reserve is defined and reserve and reserve.ready else none %}{% if rv %}
             <section id="reserve-d-prime" class="pf-card pf-runner" aria-labelledby="h-reserve-d-prime">
-                <div class="pf-measurement-head"><h3 id="h-reserve-d-prime" class="pf-card-h">Réserve au-dessus de ta vitesse critique</h3><span class="pf-head-end">{{ viz.help('reserve-d-prime', 'Au-dessus de ta vitesse critique, tu dépenses une réserve limitée, D′ (pour toi environ ' ~ rv.d0 ~ ' m) ; en dessous, elle revient. La courbe la suit seconde après seconde sur ta dernière sortie dure sur terrain plat (modèle de Skiba 2015, validé en course à pied par Vassallo 2020). À 0 %, le modèle dit que l’effort ne pouvait plus être tenu.', 'de la réserve D′') }}</span></div>
-                <p class="pf-runner-head is-late"><b>{{ rv.lowest }} %</b><span>au plus bas · sortie du {{ rv.day }}, {{ rv.km }} km{% if rv.dips %} · {{ rv.dips }} effort{{ 's' if rv.dips > 1 }}{% endif %}</span></p>
+                <div class="pf-measurement-head"><h3 id="h-reserve-d-prime" class="pf-card-h">Réserve au-dessus de ta vitesse critique</h3>{% set _ = notes.append(('reserve-d-prime', 'Réserve au-dessus de ta vitesse critique', 'Au-dessus de ta vitesse critique, tu dépenses une réserve limitée, D′ (pour toi environ ' ~ rv.d0 ~ ' m) ; en dessous, elle revient. La courbe la suit seconde après seconde sur ta dernière sortie dure sur terrain plat (modèle de Skiba 2015, validé en course à pied par Vassallo 2020). À 0 %, le modèle dit que l’effort ne pouvait plus être tenu.')) %}</div>
+                <p class="pf-runner-head is-late"><b>{{ rv.lowest }} %</b><span>au plus bas · {{ rv.day }}</span></p>
                 {{ ch.ec("reserve", rv.chart, "Réserve D′ restante en %, minute par minute de la sortie", 140) }}
-                <p class="pf-measurement-meta">{{ rv.verdict }}</p>
+                {% set _ = notes.append(('reserve-d-prime', none, 'Sortie du ' ~ rv.day ~ ', ' ~ rv.km ~ ' km' ~ (' · ' ~ rv.dips ~ ' effort' ~ ('s' if rv.dips > 1 else '') if rv.dips else '') ~ '. ' ~ rv.verdict)) %}
             </section>
     {% endif %}
     </div>
@@ -202,10 +208,9 @@
     <div class="pf-panel-body pf-curves">
     {{ garmin_for(g, "nights") }}
     {% for c in p.trends %}
-            {% set about = {'weight': 'du poids', 'body_fat': 'de la masse grasse'}.get(c.key, ': ' ~ c.title) %}
             <article id="tendance-{{ c.key }}" class="pf-card" aria-labelledby="trend-{{ c.key }}-title">
-                <div class="pf-measurement-head"><h3 class="pf-card-h" id="trend-{{ c.key }}-title">{{ c.title }}</h3><span class="pf-head-end">{{ viz.help('tendance-' ~ c.key, 'Les points montrent les mesures enregistrées, la ligne leur moyenne glissante, en pointillé quand plus de 14 jours passent sans mesure. La moyenne affichée porte sur les mesures visibles, sans remplacer les jours manquants par des zéros. Sélectionne un point pour voir sa valeur datée.', about) }}</span></div>
-                {% if c.chart %}{{ viz.viz_night_card(c.chart, c.title, daytime=True, legend=c.chart.legend, central_details=True, quiet=True) }}{% else %}<p class="pf-measurement-meta"><b>{{ c.value }}</b> · {{ c.latest or 'Valeur du profil' }}</p>{% endif %}
+                {% set _ = notes.append(('tendance-' ~ c.key, c.title, 'Les points montrent les mesures enregistrées, la ligne leur moyenne glissante, en pointillé quand plus de 14 jours passent sans mesure. La moyenne affichée porte sur les mesures visibles, sans remplacer les jours manquants par des zéros. Sélectionne un point pour voir sa valeur datée.')) %}
+                {% if c.chart %}{{ viz.viz_night_card(c.chart, c.title, daytime=True, central_details=True, quiet=True, heading=c.title, heading_id="trend-" ~ c.key ~ "-title") }}{% else %}<h3 class="pf-card-h" id="trend-{{ c.key }}-title">{{ c.title }}</h3><p class="pf-measurement-meta"><b>{{ c.value }}</b> · {{ c.latest or 'Valeur du profil' }}</p>{% endif %}
             </article>
     {% endfor %}
     </div>
@@ -243,4 +248,6 @@
 {% set brands = p.providers if p.providers is defined and p.providers else (["COROS"] if from_coros else []) %}
 {% if from_coros and "COROS" not in brands %}{% set brands = ["COROS"] + brands %}{% endif %}
 {% if brands %}<p class="pf-source text-xs text-gray-500 pf-source-foot" data-source="{{ 'coros' if from_coros else 'all' }}">Données fournies par {% if brands|length == 1 %}{{ brands[0] }}{% else %}{{ brands[:-1]|join(', ') }} et {{ brands[-1] }}{% endif %}</p>{% endif %}
-{#- no « Comprendre mes indicateurs » (owner, 2026-12-18) nor « Méthode et références » (2026-12-19): each chart's (i) -#}
+{#- no « Comprendre mes indicateurs » (owner, 2026-12-18) nor « Méthode et références » (2026-12-19) on the page: the guide
+    behind its one (i) -#}
+{% include "partials/sante_guide.html" %}

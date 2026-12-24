@@ -551,6 +551,24 @@
     if (sheetMQ.addEventListener) sheetMQ.addEventListener("change", mqChange); else if (sheetMQ.addListener) sheetMQ.addListener(mqChange);
   }
 
+  // Santé's one guide: the (i) beside the page's title opens it (a native dialog: Escape closes it, the focus goes
+  // back to the (i)); its × and a press outside it close it too
+  document.addEventListener("click", function (e) {
+    var open = e.target.closest("[data-guide-open]");
+    if (open) {
+      var box = document.getElementById(open.getAttribute("data-guide-open"));
+      if (box && box.showModal && !box.open) box.showModal();
+      return;
+    }
+    var guide = e.target.closest("dialog.pf-guide");
+    if (!guide) return;
+    if (e.target.closest("[data-guide-close]")) { guide.close(); return; }
+    if (e.target === guide) {
+      var r = guide.getBoundingClientRect();
+      if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) guide.close();
+    }
+  });
+
   // Escape dismisses a shown tip (WCAG 1.4.13) and leaves the focus on its button: the next focus shows it again
   // (a phone's open sheet closes, the focus on its (i))
   document.addEventListener("keydown", function (e) {

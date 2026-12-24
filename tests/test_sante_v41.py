@@ -66,7 +66,7 @@ async def test_sante_shows_no_sync_information(as_user: AsyncClient, db_session:
     html = await _page(as_user, monkeypatch, D8)
     head = html.split('class="pf-sante-head">')[1].split("</div>", 1)[0]
     assert "COROS" not in head and "synchro" not in head.lower() and "pf-sync" not in html
-    assert H.unescape(re.sub(r"<[^>]+>", " ", head)).split() == ["Santé", "·", "Aujourd'hui", "jeu.", "8", "oct."]
+    assert H.unescape(re.sub(r"<[^>]+>", " ", head)).split() == ["Santé", "·", "Aujourd'hui", "jeu.", "8", "oct.", "i"]
     assert "Mesures reçues et synchronisation" not in html and "il y a 25 min" not in html
     assert "pas encore reçue" not in html
     assert started == []  # synced 25 min ago: no background sync, no poller
@@ -209,8 +209,9 @@ async def test_every_mark_on_sante_has_words(as_user: AsyncClient, db_session: A
     # explanations and provenance have one entry point.
     card = main.split('<section id="recuperation"')[1].split('<section id="entrainement"')[0]
     assert 'data-viz-key="recuperation"' not in main
-    assert re.findall(r'<h3 id="h-(\w+)" class="pf-card-h">', card) == ["vfc", "fc"]
-    assert all("habituel " in u for u in re.findall(r'<p class="pf-signal-usual">([^<]+)', card))
+    assert re.findall(r'<h3 class="pf-card-h" id="h-(\w+)">', card) == ["vfc", "fc"]
+    # no sentence over a chart (owner, 2026-12-24): the band is named and numbered in the drawing
+    assert "pf-signal-usual" not in card and "pf-help" not in card and "d'habitude " in H.unescape(card)
     assert 'id="qualite-bilan"' not in main
     assert 'id="comprendre-indicateurs"' not in main  # left the page (owner, 2026-12-18)
     assert 'Effort accumulé' not in card
@@ -220,14 +221,11 @@ async def test_every_mark_on_sante_has_words(as_user: AsyncClient, db_session: A
         primary = card.split('<script')[0]
         # The date and raw measurement stay visible. Source/method remain in the shared detail and VoiceOver.
         assert re.search(r'<b data-r>\d+\u00a0(ms|bpm)</b>', primary), key
-        readout = primary.split('class="pf-viz-read pf-viz-read2"')[1].split('<div class="pf-viz-plot">')[0]
-        assert "cette nuit" in readout and "Garmin" not in readout and "Moy. 7 j" not in readout
+        readout = primary.split('class="pf-viz-read pf-viz-read2 has-heading"')[1].split('<div class="pf-viz-plot">')[0]
+        assert "7 jours" in readout and "Garmin" not in readout and "Moy. 7 j" not in readout
         assert "Garmin" in H.unescape(card.split("pf-viz-data")[1])  # the source stays in each point's words
-        legend = primary.split('<p class="pf-viz-legend" aria-hidden="true">')[1].split("</p>")[0]
-        assert ('<i class="pf-lg is-dot"></i>nuit' in legend and "moyenne glissante" in legend
-                and '<i class="pf-lg is-band"></i>repère habituel' in legend), key
-        assert "is-out" not in legend and "is-band-prov" not in legend  # every night counts, a full band
-    sleep = main.split('data-viz-key="sommeil-14"')[1].split("</div>\n        </div>")[0]
+        assert "pf-viz-legend" not in primary  # one legend, in the guide
+    sleep = main.split('data-viz-key="sommeil-14"')[1].split("</section>")[0]
     legend = sleep.split('<p class="pf-viz-legend" aria-hidden="true">')[1].split("</p>")[0]
     svg = sleep.split('<svg class="pf-viz-svg"')[1].split("</svg>")[0]
     assert "pas de mesure" not in legend and "is-gap" not in sleep and "pf-viz-gap" not in svg  # 2 nights missing
@@ -385,7 +383,7 @@ def test_the_a11y_fixes_in_css_and_js():
                  ".pf-ph.is-deep { background: CanvasText; }"):
         assert rule in fc, rule
     # the disclosure chevron is drawn (one mask for every fold), its alternative text empty (owner, 21 Dec 2026)
-    assert ':is(.pf-health-panel, .pf-chart-details, .pf-fold, .pf-trend-row, .pf-panel-d) > summary::after {' in css
+    assert ':is(.pf-health-panel, .pf-chart-details, .pf-guide-note, .pf-fold, .pf-trend-row, .pf-panel-d) > summary::after {' in css
     assert 'content: "" / "";' in css and 'content: " ⌄"' not in css
     for path in ("app/services/sante.py", "app/services/sante_score.py", "app/services/sante_sleep.py",
                  "app/services/training_view.py", "app/services/race_prep.py"):
@@ -422,7 +420,6 @@ async def test_the_night_cards_draw_no_mark_without_a_night(as_user: AsyncClient
         seen = {days[i] for i in dots}
         assert {date(2026, 9, 29), date(2026, 9, 30), date(2026, 10, 1), date(2026, 10, 7), D8} <= seen, key
         assert not any(date(2026, 10, 2) <= d <= D5 for d in seen), key
-        legend = card.split('<p class="pf-viz-legend" aria-hidden="true">')[1].split("</p>")[0]
         line = re.search(r'<path d="([^"]*)" class="pf-viz-line"', svg)
         drawn[key] = []
         if line:
@@ -432,9 +429,6 @@ async def test_the_night_cards_draw_no_mark_without_a_night(as_user: AsyncClient
                 assert len(idx) > 1 and idx == list(range(idx[0], idx[-1] + 1)), key  # adjacent nights only
                 assert all("moyenne 7 jours" in data["r"][i][3] for i in idx), key
                 drawn[key].append([days[i] for i in idx])
-            assert "moyenne glissante" in legend, key
-        else:
-            assert "moyenne glissante" not in legend, key
         assert any(date(2026, 10, 2) <= d <= D5 for seg in drawn[key] for d in seg), key
         assert "<rect" not in svg, key  # no grey column behind the selected night
         assert 'class="pf-viz-ring"/>' in svg and 'class="pf-viz-at"/>' in svg, key

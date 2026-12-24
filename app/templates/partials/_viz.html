@@ -17,7 +17,7 @@
     Glyphs (race page, Activités): ⚑ race, ◆ long outing, ◇ tagged night. -#}
 
 {% macro figure(c, title, key, group=None, unit_word="nuit", prev="Nuit précédente", next="Nuit suivante", cls="",
-                card=False, legend=None, explanations=(), quiet=False, legend_details=False, detail_label=None, central_details=False) %}
+                card=False, legend=None, explanations=(), quiet=False, legend_details=False, detail_label=None, central_details=False, heading=None, heading_id=None, flag=None) %}
 {#- a step at either end is aria-disabled, never disabled: it keeps its focus (a disabled button drops it to <body>);
     the link row is reserved whenever a slot has a link (visibility, never display: the plot never moves) -#}
 {% set top = (c.n or 0) - 1 + (1 if c.rest else 0) %}{% set ln = c.link_now %}
@@ -25,8 +25,10 @@
 <figure class="pf-viz {{ cls }}{% if quiet %} pf-viz-quiet{% endif %}" data-viz data-viz-key="{{ key }}"{% if group %} data-viz-group="{{ group }}"{% endif %}{% if card %} data-tone="{{ c.tone_now }}"{% endif %}>
     <figcaption class="sr-only">{{ c.summary or title }}</figcaption>
     {% if card %}
-    {% if c.average %}<p class="pf-card-average" data-average hidden>{{ c.average }} en moyenne</p>{% endif %}
-    <div class="pf-viz-read pf-viz-read2">
+    {#- one line: the card's name on the left, its value on the right; a touch swaps in that day's value and date -#}
+    <div class="pf-viz-read pf-viz-read2{% if heading %} has-heading{% endif %}">
+        {% if heading %}<h3 class="pf-card-h"{% if heading_id %} id="{{ heading_id }}"{% endif %}>{{ heading }}</h3>{% endif %}
+        {% if flag %}<p class="pf-flag is-{{ flag.tone or 'none' }}">{% if flag.arrow %}<span aria-hidden="true">{{ flag.arrow }}</span> {% endif %}{{ flag.text }}</p>{% endif %}
         <p class="pf-viz-l1" aria-hidden="true"><b data-r>{{ c.read[0] }}</b><span data-r class="pf-viz-w">{{ c.read[1] }}</span></p>
         <p class="pf-viz-l2"{% if quiet %} data-selection-date{% endif %}><span data-r aria-hidden="true">{{ c.selection_date_now if quiet else c.read[2] }}</span>{{ link }}</p>
     </div>
@@ -117,8 +119,8 @@
 {% endmacro %}
 
 {# K8 dots: one per run (hot runs hollow), the rolling band #}
-{% macro viz_dots(c, title, key, group=None, quiet=False) %}
-{% call figure(c, title, key, group, "sortie", "Sortie précédente", "Sortie suivante", card=quiet, quiet=quiet) %}
+{% macro viz_dots(c, title, key, group=None, quiet=False, heading=None, heading_id=None) %}
+{% call figure(c, title, key, group, "sortie", "Sortie précédente", "Sortie suivante", card=quiet, quiet=quiet, heading=heading, heading_id=heading_id) %}
 {% for t in c.ticks %}<line x1="0" x2="{{ c.X1 }}" y1="{{ t.y }}" y2="{{ t.y }}" class="pf-viz-grid"/><text x="{{ c.W }}" y="{{ t.y + 4 }}" text-anchor="end">{{ t.label }}</text>{% endfor %}
 {% for poly in c.band %}<polygon points="{{ poly }}" class="pf-viz-band"/>{% endfor %}
 {% for d in c.dots %}<circle cx="{{ d.x }}" cy="{{ d.y }}" r="{{ 2.5 if c.trend_line else 3.5 }}" class="pf-viz-dot{% if d.hot %} is-hot{% endif %}{% if c.trend_line %} is-faint{% endif %}" data-i="{{ d.i }}"/>{% endfor %}
@@ -166,8 +168,8 @@
 {# a race on the stacked curves: a dashed hairline on its day (its name printed once, over the curves) #}
 {% macro flags(c, top, bottom) %}{% for f in c.flags or [] %}<line x1="{{ f.x }}" x2="{{ f.x }}" y1="{{ top }}" y2="{{ bottom }}" class="pf-viz-ev pf-viz-race"/>{% endfor %}{% endmacro %}
 
-{% macro viz_day_bars(c, title, unit_word="journée", prev="Jour précédent", next="Jour suivant", quiet=False, group=None) %}
-{% call figure(c, title, c.key, group, unit_word, prev, next, cls="pf-viz-card" ~ (" pf-viz-faint" if c.trend else ""), card=True, quiet=quiet) %}
+{% macro viz_day_bars(c, title, unit_word="journée", prev="Jour précédent", next="Jour suivant", quiet=False, group=None, heading=None) %}
+{% call figure(c, title, c.key, group, unit_word, prev, next, cls="pf-viz-card" ~ (" pf-viz-faint" if c.trend else ""), card=True, quiet=quiet, heading=heading) %}
 {% if c.hatched %}<defs>{% for t in c.hatched %}<pattern id="pf-est-{{ c.key }}-{{ t }}" width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="4" class="pf-est-hatch is-{{ t }}"/></pattern>{% endfor %}</defs>{% endif %}
 <g class="pf-viz-cross"><rect x="{{ (-c.slot / 2)|round(2) }}" y="0" width="{{ c.slot }}" height="{{ c.base + 2 }}" rx="4"/></g>
 {% for l in c.lines %}<line x1="0" x2="{{ c.X1 }}" y1="{{ l.y }}" y2="{{ l.y }}" class="pf-viz-hair"/><text x="{{ c.W }}" y="{{ l.y + 4 }}" text-anchor="end">{{ l.label }}</text>{% endfor %}
@@ -196,8 +198,8 @@
    is a ring around its dot (the dot in ink), no column that would read as a bar; a selected night without a measure
    (‹ › or the keyboard) shows a thin dashed hairline at its place instead (pf-viz.js sets .is-none on the group when
    the day has no value) #}
-{% macro viz_night_card(c, title, daytime=false, legend=None, explanations=(), quiet=False, legend_details=False, detail_label=None, central_details=False, group=None) %}
-{% call figure(c, title, c.key, group, "journée" if daytime else "nuit", "Jour précédent" if daytime else "Nuit précédente", "Jour suivant" if daytime else "Nuit suivante", cls="pf-viz-card", card=True, legend=legend, explanations=explanations, quiet=quiet, legend_details=legend_details, detail_label=detail_label, central_details=central_details) %}
+{% macro viz_night_card(c, title, daytime=false, legend=None, explanations=(), quiet=False, legend_details=False, detail_label=None, central_details=False, group=None, heading=None, heading_id=None, flag=None) %}
+{% call figure(c, title, c.key, group, "journée" if daytime else "nuit", "Jour précédent" if daytime else "Nuit précédente", "Jour suivant" if daytime else "Nuit suivante", cls="pf-viz-card", card=True, legend=legend, explanations=explanations, quiet=quiet, legend_details=legend_details, detail_label=detail_label, central_details=central_details, heading=heading, heading_id=heading_id, flag=flag) %}
 <g class="pf-viz-cross"{% if c.at %} transform="translate({{ c.at.x }} 0)"{% endif %}><line x1="0" x2="0" y1="{{ c.top }}" y2="{{ c.bottom }}" class="pf-viz-at"/><circle cx="0" cy="{{ c.at.y if c.at else 0 }}" r="5.5" class="pf-viz-ring"/></g>
 {% for t in c.ticks %}<line x1="0" x2="{{ c.X1 }}" y1="{{ t.y }}" y2="{{ t.y }}" class="pf-viz-grid"/><text x="{{ c.W }}" y="{{ t.y + 4 }}" text-anchor="end">{{ t.label }}</text>{% endfor %}
 {% for poly in c.band_prov %}<polygon points="{{ poly }}" class="pf-viz-band is-prov"/>{% endfor %}

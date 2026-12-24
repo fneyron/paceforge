@@ -47,13 +47,11 @@ def test_the_recovery_ring_word_agrees_with_its_name():
 
 def test_help_bubbles_sit_right_with_human_names_and_clear_the_tab_bar():
     _, html = _page()
-    labels = re.findall(r'class="pf-help-button" aria-label="([^"]+)"', html)
-    assert "À propos du sommeil" in labels and "À propos de la récupération" in labels
-    assert "À propos de la VFC" in labels and "À propos de la FC de nuit" in labels
-    assert "À propos de la charge cumulée" in labels and not any("-" in label for label in labels)
-    # one place: last in its header (after the value or the status), on the right
-    head = html.split('<section id="sommeil"')[1].split("</header>")[0]
-    assert head.index("pf-panel-value") < head.index("pf-help")
+    # Santé has no (i) on a card since 2026-12-24 (« Il y a des I partout »): one guide, a fold per card
+    assert "pf-help-button" not in html and html.count('<dialog id="sante-guide"') == 1
+    names = re.findall(r'<details class="pf-guide-note"><summary>([^<]+)</summary>', html)
+    assert {"Sommeil", "Récupération", "VFC", "FC de nuit", "Charge cumulée", "Zones de FC"} <= set(names)
+    assert len(names) == len(set(names))
     assert ":is(.pf-health-panel-heading, .pf-measurement-head, .pf-card-top) > :is(.pf-help, .pf-head-end) { margin-left: auto;" in CSS
     phone = CSS.split("@media (max-width: 480px) {\n    .pf-help-tip")[1].split("}\n}")[0]
     assert "z-index: 50" in phone and "bottom: calc(63px + 1.0625rem + env(safe-area-inset-bottom" in phone
@@ -85,7 +83,7 @@ def test_the_charge_card_has_one_name():
     _, html = _page()
     # with a usual load, the card is one line in % of it (owner, 2026-12-21), its name said once
     assert "Charge accumulée" not in html and html.count("<h3 class=\"pf-card-h\">Charge cumulée</h3>") == 1
-    assert "de ta semaine habituelle" in html and 'data-ec="load"' in html
+    assert html.split("Charge cumulée</h3>")[1].lstrip().startswith('<p class="pf-flag') and 'data-ec="load"' in html
     assert "Charge accumulée" not in (ROOT / "app/templates/sante_help.html").read_text(encoding="utf-8")
     # the range's word takes its article: « une nuit », « un jour »
     assert not re.search(r"choisis une jour\b", html) and "choisis une nuit" in html

@@ -359,9 +359,10 @@ async def test_owner_cards(db_session: AsyncSession, test_user: User):
     assert (vfc["title"], vfc["n"]) == ("VFC", 14)
     assert (fc["title"], fc["n"]) == ("FC de nuit", 14)
     for card in (vfc, fc):
-        # at rest the card reads its last night, the value its gauge places (owner, 2026-12-18: each value once)
+        # at rest the card reads its 7 nights' mean, the one its band judges; a week too thin for it, its last night
         m = card["measurement"]
-        assert card["read"][1:3] == ["cette nuit" if m["is_current"] else m["date_label"], ""]
+        when = "7 jours" if card["trend"]["value"] else "cette nuit" if m["is_current"] else m["date_label"]
+        assert card["read"][1:3] == [when, ""]
         assert json.loads(card["data"])["selectionDates"][-1] == "7 → 8 oct."
     assert json.loads(vfc["data"])["r"][-1][0] == "100\u00a0ms"
     assert json.loads(fc["data"])["r"][-1][0] == "35\u00a0bpm"
@@ -414,7 +415,7 @@ async def test_owner_page_html(as_user: AsyncClient, db_session: AsyncSession, t
     # no « Comprendre mes indicateurs » (2026-12-18) nor « Méthode et références » link (2026-12-19)
     assert 'id="comprendre-indicateurs"' not in main and 'href="/sante/aide"' not in main
     # VFC and FC de nuit once each, in Récupération (owner, 2026-12-18: « supprime les doublons »)
-    assert main.count('class="pf-measurement-head pf-signal-head"') == 2 and main.count('id="vfc"') == 1
+    assert main.count('<article id="vfc"') == main.count('<article id="fc"') == 1 and main.count('id="vfc"') == 1
     assert "pf-trend-row" not in main and "pf-night-row" not in main
     assert main.count('data-viz-group="jours"') == 3  # Sommeil sur 24 h, VFC and FC de nuit, folded under their lines
     assert 'id="charge-detail"' in main
