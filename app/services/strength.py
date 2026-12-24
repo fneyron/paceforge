@@ -165,6 +165,10 @@ def days_of(plan, rows: list, inp: cp.Inputs, today: date, gym: dict[date, int] 
         kinds.setdefault(r.day, set()).add(r.kind)
     skip = _dates(plan, "skip") | away
     race = inp.goal.race_day
+    for r in live:  # a race on the way: none on its light days (coaching_around.ease_days)
+        around = (getattr(r, "structure", None) or {}).get("autour")
+        if around:
+            skip |= {r.day + timedelta(days=k) for k in range(-around[0], around[1] + 1)}
     last = max(kinds, default=today)
     taken, n_done = set(done), len(done)
 

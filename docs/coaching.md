@@ -167,6 +167,10 @@ Le plan se règle sur le **temps de course attendu**, lu à **une seule source**
 - **Le plan suit la course** : un objectif, une date ou une distance changés sur la page de la course déplacent les
   séances à venir que personne n’a modifiées, à la lecture suivante du plan (la page, celle du coach, la tâche
   quotidienne). Les séances modifiées, faites ou passées restent.
+- **La courbe du temps prévu** (24 décembre 2026) : la dernière estimation de chaque semaine est gardée
+  (`goal_state.history`, 60 semaines au plus) et dessinée sous le nom de la course dès deux semaines : la ligne descend
+  quand le temps baisse, le temps visé est en pointillé quand il est à moins de 10 %. Une autre course, ou un tracé d’une
+  autre longueur, repart de zéro ; rien n’est recalculé pour le passé. L’athlète seul la voit (`coaching_view.goal_curve`).
 - Les règles lisent ce temps **au quart d’heure** (choix pratique, `RACE_TIME_STEP`) : une estimation qui bouge
   d’une minute d’un jour à l’autre ne réécrit pas les semaines. La séance « Course » garde le temps exact.
 
@@ -540,6 +544,23 @@ L’événement est une séance du plan comme une autre (`structure.key` « even
 le ressenti se note. Elle ne se modifie ni ne se déplace dans Coaching : sa ligne mène à la page de l’événement.
 Ni la forme, ni l’agenda, ni l’IA ne la touchent. L’aperçu de « Refaire le plan » ne montre pas les événements.
 Un plan sans événement ne change pas.
+
+### Les courses de préparation
+
+24 décembre 2026. Une course datée dans « Mes courses », avant celle du plan, est une course de préparation : le plan la
+lit tout seul, sans rien demander (`coaching_events._on_the_way`), et la semaine s’écrit autour d’elle comme autour d’un
+événement accepté. Les mêmes jours légers valent pour une course acceptée dans « Événements ».
+
+| Règle | Valeur | Source |
+|---|---|---|
+| Celles qui comptent | À pied ou à vélo, datées, avant la course du plan (toutes, sans course au plan), à partir de sa première semaine. Une par jour, la dernière créée. Pas une course déjà liée à un événement accepté, ni le jour d’une course acceptée. | choix pratique |
+| Sa durée | Le temps visé sur sa page, sinon la même estimation qu’un événement. Une fois courue, le temps enregistré ce jour-là. Des sorties enregistrées mais aucune ce jour-là : elle n’a pas été courue, pas de récupération. | choix pratique |
+| Jours légers avant et après | Jusqu’à 2 h 30 : 2 et 2. Jusqu’à 5 h : 3 et 5. Au-delà : 6 et 9. À vélo : toujours 2 et 2. | (H) chiffres `EASE_DAYS`, **aucune étude ne fixe ces nombres**. Le sens vient de : Wang 2025 (36 coureurs amateurs, semi sur tapis : effets effacés en 2 jours) ; Petersen 2007 (8 coureurs d’élite, marathon : puissance de saut encore à −12 % au 5e jour) ; Bontemps 2020 (course en descente : force réduite 4 à 5 jours) ; Millet 2011 (UTMB : environ 9 jours) |
+| Ces jours-là | Une séance dure du plan devient un footing, une séance facile garde 70 % de sa durée avant et 60 % après, jamais moins de 30 min. Pas de renforcement. La course du plan et la séance de chaque semaine restent. | (H) `EASE_BEFORE`, `EASE_AFTER` |
+| La suite | La semaine d’une course ou de sa récupération ne plafonne pas la suivante (`coaching_around.race_weeks`) : courir moins y était prévu. | choix pratique |
+
+Ce qui se voit : un drapeau sur la barre de sa semaine, son nom et son drapeau dans le calendrier, les jours légers
+dessinés autour du drapeau sur son jour, et « Allégée avant … » ou « Récupération après … » sur les séances voisines.
 
 ### Le constructeur de séance
 
@@ -2442,6 +2463,10 @@ descriptive, pas une autorisation de s’entraîner : la règle ne fait qu’enl
 - Ehrström S., Tartaruga M. P., Easthope C. S. et al. (2018). Short trail running race: beyond the classic model for
   endurance running performance. *Medicine & Science in Sports & Exercise*, 50(3), 580–588.
   [10.1249/MSS.0000000000001467](https://doi.org/10.1249/MSS.0000000000001467). 9 traileurs très entraînés.
+- Petersen K. et coll. (2007). Eur J Appl Physiol 101:385–396, 10.1007/s00421-007-0504-x (résumé lu le 24 décembre
+  2026). 8 coureurs d’élite après un marathon : la puissance de saut est encore à −12 % au cinquième jour.
+- Wang et coll. (2025). Sports Medicine - Open, 10.1186/s40798-025-00824-x (lu le 24 décembre 2026). 36 coureurs
+  amateurs, un semi-marathon sur tapis : les effets mesurés ont disparu en deux jours.
 - Bontemps B., Vercruyssen F., Gruet M., Louis J. (2020). Downhill running: what are the effects and how can we
   adapt? A narrative review. *Sports Medicine*, 50(12), 2083–2110.
   [10.1007/s40279-020-01355-z](https://doi.org/10.1007/s40279-020-01355-z). Revue narrative.

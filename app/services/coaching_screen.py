@@ -467,6 +467,9 @@ def strip(state: co.State, shown: set[date], selected: date | None = None) -> di
     tallest = next(m for m in mondays if max(planned.get(m, 0), ran.get(m, 0)) == peak)
     race_day = state.goal.race_day
     race_week = cp.monday_of(race_day) if race_day else None
+    # the races on the way (an accepted one, or « Mes courses »): a flag over their week's bar
+    met = {cp.monday_of(r.day): cp.race_name(r.structure) or "Course" for r in state.rows
+           if r.kind != cp.RACE and cv.is_race(r.kind, r.structure) and r.status != co.CANCELLED}
     bars: list[dict] = []
     spans: list[dict] = []
     for m in mondays:
@@ -479,7 +482,9 @@ def strip(state: co.State, shown: set[date], selected: date | None = None) -> di
         said = [cv.week_label(m), f"{hm_long(minutes)} prévues" if minutes else "rien de prévu"] + ([word] if word else [])
         if did is not None and m != race_week:
             said.insert(1, f"{hm_long(did)} faites" if did else "rien de fait")
-        bars.append({"monday": m.isoformat(), "cls": cls, "h": 100 if m == race_week else
+        if m in met and m != race_week:
+            said.append(f"course {met[m]}" if met[m] != "Course" else "une course")
+        bars.append({"monday": m.isoformat(), "cls": cls, "flag": m in met and m != race_week, "h": 100 if m == race_week else
                      (round(12 + 88 * minutes / peak) if minutes else 4), "current": m == m0, "shown": m in shown,
                      "selected": m == selected,
                      # the time run (a week behind or this one): its own height on the same scale, 0 when nothing
@@ -489,6 +494,7 @@ def strip(state: co.State, shown: set[date], selected: date | None = None) -> di
                      "label": label, "aria": ("Cette semaine, " if m == m0 else "") + ", ".join(said),
                      # the bubble over a bar on hover (owner, 19 Dec 2026: where a tap leads, before the tap)
                      "tip": " · ".join([cv.week_label(m), *([word] if word else []),
+                                        *([met[m]] if m in met and m != race_week else []),
                                         (f"{hm(did)} / {hm(minutes)}" if did is not None and m != race_week
                                          else hm(minutes)) if minutes else "rien de prévu"])})
         if not word and minutes:
@@ -587,8 +593,9 @@ def _session_item(r, ctx: Ctx, *, full: bool, shown: list[date]) -> dict:
     key = (r.structure or {}).get("key")
     word = WORD_BY_KEY.get(str(key)) or (name if len(name) <= 12 else cv.short_title(r.kind, r.structure))
     status = r.status
-    item = {"type": "session", "id": r.id, "cls": cv.KIND_CLASS.get(r.kind, "easy"), "status": status,
-            "word": word, "name": name, "race": r.kind == cp.RACE, "graph": None, "dur": "", "planned": None,
+    race = cv.is_race(r.kind, r.structure)
+    item = {"type": "session", "id": r.id, "cls": "race" if race else cv.KIND_CLASS.get(r.kind, "easy"),
+            "status": status, "word": word, "name": name, "race": race, "graph": None, "dur": "", "planned": None,
             "note": None}
     if status == co.DONE:
         did = run.minutes if run is not None else (r.done_minutes or r.minutes)
@@ -1011,7 +1018,9 @@ def _detail_session(r, ctx: Ctx, base: str) -> dict:
                                                       ("Modifier ma note" if own else "Ajouter une note"))})
     aim = info["target"] or {}
     weekly = f"Chaque {JOURS_L[co.weekly_day(r)]}" if cp.is_weekly(r.structure) else None
-    return {"id": r.id, "title": title, "weekly": weekly, "cls": cv.KIND_CLASS.get(r.kind, "easy"), "status": r.status,
+    return {"id": r.id, "title": title, "weekly": weekly,
+            "cls": "race" if cv.is_race(r.kind, r.structure) else cv.KIND_CLASS.get(r.kind, "easy"), "status": r.status,
+            "around": info["around"] if r.status == co.PLANNED else None,
             "hr_missing": aim.get("missing"), "hr_href": aim.get("href"),
             "kind": r.kind, "minutes": r.minutes, "planned": planned, "picture": picture,
             "status_line": status_line, "done": done, "was": was, "href": activity_href(run, ctx),

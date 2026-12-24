@@ -19,7 +19,7 @@
 {% import "partials/_viz.html" as vz %}
 {% from "partials/_icons.html" import icon %}
 {% from "partials/_muscle_figures.html" import figure %}
-{% from "partials/_coach_visuals.html" import graph, days, shape as session_shape %}
+{% from "partials/_coach_visuals.html" import graph, days, racedays, shape as session_shape %}
 {% import "partials/coros_source.html" as coros_src %}{% set coros_said = namespace(done=false) %}
 {#- the Garmin contract (services/garmin_data, routers/coaching._garmin): a Garmin run says it right under « Fait »
     (once per day shown: the same line is not said again in the same day), a week or a month drawing one says it
@@ -220,9 +220,13 @@
         <h2 class="pf-coach-goal" id="coach-road-h"><b class="pf-coach-lead">{{ head.lead }}</b>{% if head.race %} · <span class="pf-coach-race">{{ head.race }}</span>{% endif %}{% if head.time %} · {% if head.time.href %}<a class="pf-coach-goal-time" href="{{ head.time.href }}"><span class="sr-only">{{ head.time.word }} </span>{{ head.time.label }}</a>{% else %}<span class="pf-coach-goal-time"><span class="sr-only">{{ head.time.word }} </span>{{ head.time.label }}</span>{% endif %}{% endif %}</h2>
         {% if not scope.readonly %}<a class="pf-coach-planedit" id="coach-plan-edit" href="{{ scope.base ~ "/reglages" if scope.coach else "/coaching?refaire=1" }}" aria-label="Modifier {{ "le plan de " ~ (scope.athlete.firstname or "la personne") if scope.coach else "mon plan" }}">{{ icon("sliders", "w-4 h-4", "2") }}<span>Modifier</span></a>{% endif %}
         </div>
+        {#- the race's expected time week after week (docs/coaching.md › « La courbe du temps prévu ») -#}
+        {% if head.curve %}{% set cu = head.curve %}
+        <a class="pf-coach-curve is-{{ cu.tone }}" id="coach-curve" href="{{ cu.href }}" aria-label="{{ cu.aria }}"><svg width="{{ cu.w }}" height="{{ cu.h }}" viewBox="0 0 {{ cu.w }} {{ cu.h }}" aria-hidden="true" focusable="false">{% if cu.aim is not none %}<line x1="0" x2="{{ cu.w }}" y1="{{ cu.aim }}" y2="{{ cu.aim }}"/>{% endif %}<polyline points="{{ cu.points }}"/><circle cx="{{ cu.end[0] }}" cy="{{ cu.end[1] }}" r="3"/></svg><span>Prévu <b>{{ cu.now }}</b></span><small>{{ cu.said }}</small></a>
+        {% endif %}
         {% if p.strip %}{% set s = p.strip %}
         <nav class="pf-cal-strip" id="coach-road" hx-sync="#coach-main:replace" aria-label="{{ s.aria }}">
-            {% for b in s.bars %}<a class="pf-cal-bar is-{{ b.cls }}{{ ' is-current' if b.current }}{{ ' is-selected' if b.selected }}{{ ' is-ran' if b.done is not none }}{{ ' is-short' if b.short }}" style="--h: {{ b.h }}{% if b.done is not none %}; --d: {{ b.done }}{% endif %}" href="{{ base }}?w={{ b.monday }}{{ vq }}" hx-get="{{ base }}/calendar?w={{ b.monday }}{{ vq }}" {{ swap|safe }} id="coach-bar-{{ b.monday }}" aria-label="{{ b.aria }}"{% if b.current %} aria-current="date"{% elif b.selected %} aria-current="true"{% endif %}><i></i>{% if b.done is not none %}<b></b>{% endif %}<span class="pf-cal-tip{{ ' is-start' if loop.index0 * 3 < loop.length else (' is-end' if loop.revindex0 * 3 < loop.length else '') }}" aria-hidden="true">{{ b.tip }}</span></a>{% endfor %}
+            {% for b in s.bars %}<a class="pf-cal-bar is-{{ b.cls }}{{ ' is-current' if b.current }}{{ ' is-selected' if b.selected }}{{ ' is-ran' if b.done is not none }}{{ ' is-short' if b.short }}" style="--h: {{ b.h }}{% if b.done is not none %}; --d: {{ b.done }}{% endif %}" href="{{ base }}?w={{ b.monday }}{{ vq }}" hx-get="{{ base }}/calendar?w={{ b.monday }}{{ vq }}" {{ swap|safe }} id="coach-bar-{{ b.monday }}" aria-label="{{ b.aria }}"{% if b.current %} aria-current="date"{% elif b.selected %} aria-current="true"{% endif %}><i></i>{% if b.done is not none %}<b></b>{% endif %}{% if b.flag %}<em aria-hidden="true"></em>{% endif %}<span class="pf-cal-tip{{ ' is-start' if loop.index0 * 3 < loop.length else (' is-end' if loop.revindex0 * 3 < loop.length else '') }}" aria-hidden="true">{{ b.tip }}</span></a>{% endfor %}
         </nav>
         {#- the week open in the calendar is outlined (owner, 17 Dec 2026: a tap on a bar showed nothing); the current
             week is named once under its bar, kept inside the strip's width whatever its
@@ -370,6 +374,7 @@
                 <p class="pf-cal-one">{% if l.what != s.title %}<span>{{ l.what }}</span>{% endif %}{% if l.dur or s.planned.total %}<span>{{ l.dur or s.planned.total }}</span>{% endif %}{% if s.planned.distance %}<span>{{ s.planned.distance }}</span>{% endif %}</p>
                 {% if l.targets %}<p class="pf-cal-one-t">{{ l.targets|join(" · ") }}</p>{% endif %}
                 {{ gauge_rows(gauges, pic.notes if pic else []) }}
+                {% if s.around %}{{ racedays(s.around) }}{% endif %}
                 {% else %}
                 {% if s.planned.total or s.planned.distance %}<p class="pf-cal-total">{% if s.planned.total %}<span><span class="sr-only">Total </span>{{ s.planned.total }}</span>{% endif %}{% if s.planned.distance %}<span><span class="sr-only">Distance prévue </span>{{ s.planned.distance }}</span>{% endif %}</p>{% endif %}
                 {{ shape(pic) }}

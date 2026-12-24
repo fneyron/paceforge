@@ -364,6 +364,10 @@ class Occasion:
     minutes: int | None = None  # its expected time; None: not known
     end: date | None = None  # a stay of several days
     sport: str | None = None  # RUN or BIKE when the event says it; None: the plan's
+    # a dated race of the athlete's own (« Mes courses »), before the plan's race: its Route; `event` is then its
+    # negative, so that no real event ever shares it
+    route: int | None = None
+    name: str = ""
 
     @property
     def last(self) -> date:
@@ -941,6 +945,17 @@ def once(structure: dict | None) -> dict:
 def is_event(structure: dict | None) -> bool:
     """An event the athlete comes to, counted as the day's session (coaching_around)."""
     return (structure or {}).get("key") == EVENT_KEY
+
+
+def race_name(structure: dict | None) -> str:
+    """The name of the athlete's own race on the way (« Mes courses »), "" for any other session."""
+    s = structure or {}
+    return str(s.get("name") or "") if is_event(s) and s.get("route") else ""
+
+
+def eased(structure: dict | None) -> dict | None:
+    """What a race on the way lightened (coaching_around.lighten): {"side": "avant" | "apres", "name"}, else None."""
+    return (structure or {}).get("leger") or None
 
 
 def is_held(structure: dict | None) -> bool:
@@ -1690,6 +1705,8 @@ def build(inp: Inputs, today: date) -> list[Week]:
 
             sessions = coaching_around.arrange(m, sessions, inp, limit)
         target = info["target"]
+        if any(eased(s.structure) for s in sessions):  # the light days around a race: the week asks for no more
+            target = min(target, sum(s.minutes for s in sessions if s.kind != RACE))
         if inp.pauses:  # a paused day holds nothing, and what it held goes nowhere else
             kept = [s for s in sessions if s.kind == RACE or is_event(s.structure) or not paused(inp, s.day)]
             if len(kept) < len(sessions):

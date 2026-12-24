@@ -46,6 +46,7 @@ AROUND = ("Ajoute ta séance de club dans Coaching, coche « Chaque mercredi » 
           "Deux par semaine au plus.",
           "Une séance intense que tu fais déjà le même jour la plupart des semaines : il la garde tout seul.",
           "Un événement où tu as répondu « Je viens » compte comme ta séance du jour.",
+          "Une course datée avant ton objectif : le plan s’allège avant et récupère après.",
           "Agenda relié : chaque séance prend un créneau libre, et un jour plein décale la sienne.")
 RIDE = "Une sortie à vélo ajoutée se coche toute seule, sans compter dans tes semaines de course."
 

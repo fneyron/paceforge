@@ -1,3 +1,4 @@
+{% from "partials/_icons.html" import icon %}
 {#- What Coaching draws rather than writes (owner, 24 Dec 2026: « il faut que ca reste très visuel pour le cerveau
     humain »; docs/coaching.md › « Voir avant de lire »). Every drawing is decorative (aria-hidden): the words of the
     same thing stand beside it, for the eye or for a screen reader. -#}
@@ -10,6 +11,11 @@
 {#- a pause: one cell a day, those behind filled; `easy`: the steps of a gentle return; `of`: out of so many days -#}
 {% macro days(n, gone=0, easy=false, of=0) -%}
 <span class="pf-days{{ ' is-grid' if of }}" aria-hidden="true">{% for i in range([n, of]|max) %}<i class="{{ 'is-gone' if i < gone else 'is-in' if i < n }}"></i>{% endfor %}{% if easy %}<b class="pf-days-up"><i></i><i></i><i></i></b>{% endif %}</span>
+{%- endmacro %}
+
+{#- a race on the way: the light days before it, its flag, the light days after it -#}
+{% macro racedays(n) -%}
+<div class="pf-racedays"><span class="pf-racedays-row" aria-hidden="true">{% for i in range(n[0]) %}<i></i>{% endfor %}<b>{{ icon("flag", "w-4 h-4", "2.2") }}</b>{% for i in range(n[1]) %}<i class="is-after"></i>{% endfor %}</span><span class="pf-racedays-said"><span>{{ n[0] }} jours légers avant</span><span>{{ n[1] }} jours de récup après</span></span></div>
 {%- endmacro %}
 
 {#- a session's shape on the scale of the longest shown, the one it replaces outlined behind it -#}

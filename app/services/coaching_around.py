@@ -17,6 +17,11 @@ from app.services import coaching_plan as cp
 
 LONG_LIKE = 0.8  # (H) an outing of 80 % of the week's long run or more is the long run (no study: co.FIT's margin)
 LONG_ALONE = 90  # (H) …in a week without a long run: 1 h 30 or more (no study)
+# the light days around a race on the way, by its time: (up to, days before, days after). (H) for every figure: the
+# direction is the studies' (docs/coaching.md › « Les courses de préparation »), no study fixes a number of days
+EASE_DAYS = ((150, 2, 2), (300, 3, 5), (None, 6, 9))
+EASE_BEFORE, EASE_AFTER = 0.7, cp.RECOVERY_FACTOR  # (H) the share of an easy session kept on those days
+EASE_REACH = EASE_DAYS[-1][2]  # the furthest day a race still lightens
 DEFAULT_MINUTES = 60  # choix pratique: an outing without a distance, on a day without a session
 ONE = timedelta(days=1)
 
@@ -31,9 +36,34 @@ def structure(occasion: cp.Occasion, kind: str, minutes: int, spike: bool) -> di
     race is hard from start to finish; an outing is easy."""
     race = occasion.kind == cp.OCCASION_RACE
     text = AS_LONG if kind == cp.LONG else AS_QUALITY if race else AS_DAY
-    return {"key": cp.EVENT_KEY, "event": occasion.event, "race": race, "hard": minutes if race else 0,
-            "text": f"{text} {SPIKE_NOTE}" if spike else text,
-            "steps": [{"t": "club", "min": minutes, "level": 3 if race else 2}]}
+    out = {"key": cp.EVENT_KEY, "event": occasion.event, "race": race, "hard": minutes if race else 0,
+           "text": f"{text} {SPIKE_NOTE}" if spike else text,
+           "steps": [{"t": "club", "min": minutes, "level": 3 if race else 2}]}
+    if race:
+        before, after = ease_days(occasion, minutes)
+        out["autour"] = [before, after]  # the light days around it, drawn on the day itself
+    if occasion.route is not None:
+        out |= {"route": occasion.route, "name": occasion.name}
+    return out
+
+
+def ease_days(occasion: cp.Occasion, minutes: int | None) -> tuple[int, int]:
+    """(light days before, light days after) a race, by its time. A cycling race always gets the shortest: what lasts
+    after a long one is the muscle damage of running, downhill above all."""
+    if occasion.sport == cp.BIKE or minutes is None:
+        return EASE_DAYS[0][1:]
+    return next((before, after) for most, before, after in EASE_DAYS if most is None or minutes <= most)
+
+
+def race_weeks(occasions) -> set[date]:
+    """The Mondays of the weeks a race on the way lightens: what is run there says nothing of what the athlete can
+    run (services/coaching.read_adaptations)."""
+    out = set()
+    for o in occasions:
+        if o.kind == cp.OCCASION_RACE and o.day >= o.known:
+            before, after = ease_days(o, o.minutes)
+            out |= {cp.monday_of(o.day + timedelta(days=k)) for k in range(-before, after + 1)}
+    return out
 
 
 class _Week:
@@ -187,6 +217,27 @@ class _Week:
             level = 1 if s.kind == cp.RECUP else 2
             self.by[s.day] = cp.Planned(s.day, s.kind, minutes, cp.keep_sport(s.structure, cp.steady(minutes, level)))
 
+    def lighten(self, o: cp.Occasion) -> None:
+        """The days around a race: a hard session of the plan becomes a footing, an easy one is shortened. The plan's
+        race and a session of every week stay: they are the athlete's."""
+        there = self.by.get(o.day)
+        before, after = ease_days(o, o.minutes or (there.minutes if there is not None else None))
+        for k in range(-before, after + 1):
+            day = o.day + timedelta(days=k)
+            s = self.by.get(day)
+            if (k == 0 or s is None or day < o.known or day in self.blocked or s.kind == cp.RACE
+                    or cp.is_weekly(s.structure) or cp.eased(s.structure)):
+                continue
+            if s.kind in cp.HARD:
+                self.ease(s)
+                s = self.by[day]
+            share, level = (EASE_BEFORE if k < 0 else EASE_AFTER), 1 if s.kind == cp.RECUP else 2
+            minutes = max(cp.MIN_SESSION, cp.round5(share * s.minutes))
+            minutes = min(minutes, s.minutes)
+            said = {**cp.keep_sport(s.structure, cp.steady(minutes, level)),
+                    "leger": {"side": "avant" if k < 0 else "apres", "name": o.name}}
+            self.by[day] = cp.Planned(day, s.kind, minutes, said)
+
     def relabel(self, base: dict[date, cp.Planned], first: date) -> None:
         """Around what changed, the easy session after a hard day is a « Récup », any other a footing."""
         changed = {d for d in set(base) | set(self.by) if base.get(d) != self.by.get(d)} | self.blocked
@@ -203,7 +254,10 @@ def arrange(monday: date, sessions: list[cp.Planned], inp: cp.Inputs, limit: int
     """The week's sessions around the events (`inp.occasions`); the very same list when none touches the week."""
     sunday = monday + timedelta(days=6)
     near = [o for o in inp.occasions if o.day <= sunday + ONE and o.last >= monday - ONE]
-    if not near:
+    reach = timedelta(days=EASE_REACH)
+    races = [o for o in inp.occasions if o.kind == cp.OCCASION_RACE and o.known <= o.day
+             and monday - reach <= o.day <= sunday + reach and o.day != inp.goal.race_day]
+    if not near and not races:
         return sessions
     week = _Week(monday, sessions, inp, limit)
     base = dict(week.by)
@@ -217,5 +271,12 @@ def arrange(monday: date, sessions: list[cp.Planned], inp: cp.Inputs, limit: int
             week.stay(o)
         else:
             week.outing(o)
-    week.relabel(base, min(o.known for o in near))
+    if near:
+        week.relabel(base, min(o.known for o in near))
+    for o in sorted(races, key=lambda o: (o.day, o.event)):
+        week.lighten(o)
+    if races and len(week.by) > len(base):  # a hard session just made easy may now give the rest day back
+        spare = [s for s in week.easies(min(o.known for o in races)) if cp.eased(s.structure)]
+        if spare:
+            del week.by[min(spare, key=lambda s: (s.minutes, s.day)).day]
     return sorted(week.by.values(), key=lambda s: s.day)

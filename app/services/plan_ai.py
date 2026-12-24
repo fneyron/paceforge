@@ -337,6 +337,8 @@ def _why(row: CoachingSession, today: date, garmin: Garmin | None = None) -> str
         return "seance_chaque_semaine"
     if cp.is_event(row.structure):
         return "evenement"
+    if cp.eased(row.structure):  # the light days around a race on the way
+        return "allegee_pour_une_course"
     if row.status != co.PLANNED:
         return told(row, g)
     if row.day < today:
