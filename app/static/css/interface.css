@@ -908,7 +908,12 @@ a.pf-ring:active { background: rgb(var(--pf-soft)); }
 .pf-srow-note b { color: rgb(var(--pf-ink)); }
 .pf-srow-more { display: inline-block; padding: 12px 0; line-height: 1.25rem; }   /* a 44 px target */
 .pf-srow-note:has(> .pf-srow-more) { padding-bottom: 2px; }
-.pf-set-save[hidden] { display: none; }
+.pf-set-save[hidden], .pf-srow-actions[hidden] { display: none; }
+/* « Mes disponibilités »: the seven days take the whole row, under its icon too */
+.pf-dispos { justify-items: stretch; padding-left: 0; }
+.pf-dispos-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.pf-dispos-row label { font-size: 0.9375rem; font-weight: 600; color: rgb(var(--pf-ink)); }
+.pf-dispos-row .pf-coach-select { width: auto; min-width: 8.5rem; font-weight: 600; }
 .pf-srow[hidden] { display: none; }
 .pf-set-save { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin-top: 12px; }
 .pf-set-save .pf-btn { min-height: 44px; }
@@ -2186,6 +2191,10 @@ html.pf-coach-locked, html.pf-coach-locked body { overflow: hidden; }
 .pf-coach-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 10px; padding-top: 10px; border-top: 1px solid rgb(var(--pf-line)); }
 .pf-coach-row label { font-size: 0.9375rem; font-weight: 600; color: rgb(var(--pf-ink)); }
 .pf-coach-row .pf-coach-select { width: auto; min-width: 8.5rem; font-weight: 600; }
+.pf-coach-daywords { margin-top: 6px; text-align: center; font-size: 0.8125rem; color: rgb(var(--pf-gray-600)); }
+.pf-coach-daywords .is-on { font-weight: 600; color: rgb(var(--pf-ink)); }
+.pf-coach-dispos p { min-width: 0; font-size: 0.9375rem; }
+.pf-coach-dispos small { display: block; font-size: 0.8125rem; color: rgb(var(--pf-gray-600)); }
 .pf-coach-row-note { margin-top: 2px; }
 .pf-coach-volume { margin: 10px 0 0; padding: 10px 0 0; border: 0; border-top: 1px solid rgb(var(--pf-line)); min-width: 0; }
 .pf-coach-volume legend { float: left; width: 100%; margin-bottom: 8px; padding: 0; font-size: 0.9375rem; font-weight: 600; color: rgb(var(--pf-ink)); }

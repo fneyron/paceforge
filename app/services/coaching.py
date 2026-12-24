@@ -868,6 +868,20 @@ async def save_plan(db: AsyncSession, user: User, c: Clock, *, route_id: int | N
     return plan
 
 
+async def set_availability(db: AsyncSession, plan: CoachingPlan, c: Clock, days, long_day, weekday: Any = KEEP) -> None:
+    """Réglages › « Mes disponibilités »: the days to run, the long run's and the time a weekday leaves. They do not
+    depend on the race (owner, 24 Dec 2026: « ce n'est pas lié à l'objectif les dispo »): the plan keeps its goal,
+    its volume and its progress, and only its sessions to come are written on the new days. Invalid: nothing written."""
+    days, long_day, _ = clean_answers(days, long_day, plan.base_minutes)
+    check_fixed(fixed_of(plan), days, long_day)
+    limit = plan.weekday_minutes if weekday is KEEP else clean_weekday(weekday, plan_sport(plan))
+    if (days, long_day, limit) == (tuple(plan.weekdays), plan.long_day, plan.weekday_minutes):
+        return
+    await forget_ai(db, plan, c.today, c.now)
+    plan.days, plan.long_day, plan.weekday_minutes = ",".join(map(str, days)), long_day, limit
+    await db.flush()
+
+
 async def forget_ai(db: AsyncSession, plan: CoachingPlan, today: date, now: datetime) -> None:
     """« Refaire le plan » writes every session to come from the new answers: those the AI adjustment had changed for
     the former plan too. Kept, they left the first two weeks as they were (its horizon), whatever volume was chosen.

@@ -892,6 +892,13 @@ def profile_lines(inp: cp.Inputs, weeks: list | None = None) -> list[str]:
     return lines
 
 
+def weekday_options(inp: cp.Inputs) -> list[tuple[str, str]]:
+    """« En semaine, par jour »: its choices, « Auto » first with what it comes to."""
+    auto = cp.weekday_of(dataclasses.replace(inp, weekday=None))
+    return [("", f"Auto{NBSP}· {hm(auto)}" if auto else "Auto"),
+            *((str(m), f"{hm(m)} au plus") for m in cp.weekday_choices(inp.sport))]
+
+
 def peak_view(inp: cp.Inputs, weeks: list) -> dict:
     """« Semaines de pic » on the start screen: the choices (the plan's own peak first, « Auto »; then by
     PEAK_STEP, never under the starting volume) and the line that says where the weeks climb to and when — or that
@@ -900,7 +907,6 @@ def peak_view(inp: cp.Inputs, weeks: list) -> dict:
     if cp.rule_set(inp) == cp.HOLD or not weeks:
         return {"peaks": [], "peak": None, "peak_line": None, "weekdays": [], "weekday": None}
     auto = cp.ceiling_of(dataclasses.replace(inp, peak=None), inp.base)
-    auto_limit = cp.weekday_of(dataclasses.replace(inp, weekday=None))
     auto_free = cp.ceiling_of(dataclasses.replace(inp, peak=None, weekday=None), inp.base)
     lo, hi = cp.peak_range(inp.sport)
     # no choice above what the days hold (the long run grows with the peak: read at the highest one)
@@ -936,8 +942,7 @@ def peak_view(inp: cp.Inputs, weeks: list) -> dict:
     else:
         line = f"Tes semaines resteront autour de {hm(inp.base)}."
     return {"peaks": peaks, "peak": str(inp.peak) if inp.peak else "", "peak_line": line,
-            "weekdays": [("", f"Auto{NBSP}· {hm(auto_limit)}" if auto_limit else "Auto"),
-                         *((str(m), f"{hm(m)} au plus") for m in cp.weekday_choices(inp.sport))],
+            "weekdays": weekday_options(inp),
             "weekday": str(inp.weekday) if inp.weekday else ""}
 
 

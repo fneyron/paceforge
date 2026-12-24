@@ -578,6 +578,7 @@ async def _onboarding(request: Request, db: AsyncSession, user: User, *, plan: C
     return templates.TemplateResponse(request, "coaching_onboarding.html", status_code=status_code, context={
         "user": follower.viewer if follower else user, "base": follower.base if follower else "/coaching",
         "athlete_name": (user.firstname or "Athlète") if follower else None, "redo": plan is not None,
+        "kept": _availability_words(plan) if plan is not None and not follower else None,
         "how": await _method(db, user, plan) if plan is not None and not follower else None,
         "error": error, "chosen": chosen, "computed": computed, "pv": pv,
         "sports": [(k, cp.SPORT_WORD[k]) for k in cp.SPORTS],
@@ -588,6 +589,12 @@ async def _onboarding(request: Request, db: AsyncSession, user: User, *, plan: C
         "volumes": [(m, hm(m)) for m in volumes],
         "choices": [(m, f"{m // 60}\u00a0h" + (" et +" if m == cp.START_CHOICES[-1] else ""))
                     for m in cp.START_CHOICES]})
+
+
+def _availability_words(plan: CoachingPlan) -> str:
+    """« Mes disponibilités » on « Modifier mon plan », in a line: what the week drawn there is written on."""
+    limit = f" · {hm(plan.weekday_minutes)} au plus en semaine" if plan.weekday_minutes else ""
+    return ", ".join(WEEKDAYS[d].rstrip(".") for d in plan.weekdays) + limit
 
 
 def _fixed_tool(plan: CoachingPlan, day: int, weekly: dict) -> dict:
@@ -620,7 +627,7 @@ async def _tools(db: AsyncSession, scope: Scope, plan: CoachingPlan, code: str |
                for u, link in await co.followers_of(db, scope.athlete.id)]
     return {"feed": feed_urls(plan), "coaches": coaches, "health_consent": consent, "code": code,
             "form": offer, "agenda": await _agenda(db, plan, c),
-            "ai": ai, "plan": coaching_method.summary(state) if state else None,
+            "ai": ai, "availability": coaching_method.availability(state) if state else None,
             # « Mes séances sur ma montre » (services/watch_targets): its state and the way to its switch in Réglages,
             # only while it exists for this athlete (a Garmin link, the feature on); never a follower's
             "watch": None if scope.coach else await watch_targets.block(db, scope.athlete)}
@@ -808,18 +815,29 @@ async def coaching_preview(request: Request, scope: Scope = Depends(own_scope), 
     return await _preview_part(request, db, scope)
 
 
+def _kept(answers, plan: CoachingPlan | None, scope: Scope) -> tuple | None:
+    """« Modifier mon plan » does not ask the availability (Réglages › « Mes disponibilités » does, its one place): the
+    plan's own days, long-run day and weekday limit; None when the screen asks them (a new plan, a follower's)."""
+    if plan is None or scope.coach or answers.get("kept") != "1":
+        return None
+    return list(plan.weekdays), plan.long_day, plan.weekday_minutes
+
+
 async def _preview_part(request: Request, db: AsyncSession, scope: Scope) -> Response:
     if not _htmx(request):  # an address someone opened by itself: the screen
         return RedirectResponse(scope.base, status_code=303)
     q = request.query_params
     user = scope.athlete
-    pv = await _preview(db, user, await co.clock(db, user), goal=q.get("goal"), days=q.getlist("days"),
-                        long_day=q.get("long_day"), base=q.get("base"), fields=_race_fields(q),
-                        plan=await co.get_plan(db, user.id), intent=_intent(q.get("intent")),
-                        peak=q.get("peak"), sport=co.clean_sport(q.get("sport")), weekday=q.get("weekday"))
+    plan = await co.get_plan(db, user.id)
+    kept = _kept(q, plan, scope)
+    days, long_day, weekday = kept or (q.getlist("days"), q.get("long_day"), q.get("weekday"))
+    pv = await _preview(db, user, await co.clock(db, user), goal=q.get("goal"), days=days, long_day=long_day,
+                        base=q.get("base"), fields=_race_fields(q), plan=plan, intent=_intent(q.get("intent")),
+                        peak=q.get("peak"), sport=co.clean_sport(q.get("sport")), weekday=weekday)
     if scope.coach:  # « Modifier le plan de <Prénom> »: the week drawn again, said about the athlete
         pv = cv.first_week_about(pv, user.firstname or "Athlète")
-    return templates.TemplateResponse(request, "partials/coaching_preview.html", context={"pv": pv, "part": "swap"})
+    return templates.TemplateResponse(request, "partials/coaching_preview.html", context={"pv": pv, "part": "swap",
+                                                                                       "kept": kept is not None})
 
 
 @router.post("/coaching/plan")
@@ -838,6 +856,10 @@ async def _save_plan(request: Request, db: AsyncSession, scope: Scope) -> Respon
     c = await co.clock(db, user)
     fields = _race_fields(form)
     intent = _intent(form.get("intent"))
+    kept = _kept(form, await co.get_plan(db, user.id), scope)
+    long_day, weekday = form.get("long_day"), form.get("weekday")
+    if kept:
+        days, long_day, weekday = kept
     # « Course à pied » / « Vélo » (docs/coaching.md › « Le vélo »); a screen opened before it sends none: as it was
     sport = co.clean_sport(form.get("sport")) if "sport" in form else co.KEEP
     try:
@@ -848,19 +870,19 @@ async def _save_plan(request: Request, db: AsyncSession, scope: Scope) -> Respon
         route_id = int(goal) if aims and goal.isdigit() else None
         co.clean_intent(intent, race is not None or route_id is not None)
         plan = await co.save_plan(db, user, c, route_id=route_id, days=days, intent=intent,
-                                  long_day=form.get("long_day"), base=form.get("base"), race=race,
+                                  long_day=long_day, base=form.get("base"), race=race,
                                   # no longer asked here (« Mon agenda » asks it); a screen opened before still sends it
                                   moments=form.getlist("moments") if "moments_asked" in form else None,
                                   # « Semaines de pic »: a screen opened before it does not send it (left as it was)
                                   peak=form.get("peak") if "peak" in form else co.KEEP, sport=sport,
-                                  weekday=form.get("weekday") if "weekday" in form else co.KEEP)
+                                  weekday=weekday if "weekday" in form else co.KEEP)
     except co.Invalid as e:  # nothing was written: the answers are checked first. Answered 200: the app's shell
         # replaces any document answered 4xx by « Écran indisponible », hiding the message the form shows
         return await _onboarding(request, db, user, plan=await co.get_plan(db, user.id), error=str(e), status_code=200,
                                  form={"goal": goal, "days": list(co.clean_days(days)), "race": fields,
                                        "intent": intent or (cp.PROGRESSER if goal in ("", "none") else cp.COURSE),
-                                       "long_day": _int(form.get("long_day")), "base": _int(form.get("base")),
-                                       "peak": _int(form.get("peak")), "weekday": _int(form.get("weekday")),
+                                       "long_day": _int(long_day), "base": _int(form.get("base")),
+                                       "peak": _int(form.get("peak")), "weekday": _int(weekday),
                                        "sport": co.clean_sport(form.get("sport"))}, scope=follower)
     await co.sync(db, plan, user)
     if follower:
@@ -871,6 +893,26 @@ async def _save_plan(request: Request, db: AsyncSession, scope: Scope) -> Respon
     else:
         logger.info("Coaching: plan saved for user %d", user.id)
     return RedirectResponse(scope.base, status_code=303)
+
+
+@router.post("/coaching/dispos")
+async def coaching_availability(request: Request, scope: Scope = Depends(own_scope), db: AsyncSession = Depends(get_db)):
+    """Réglages › « Mes disponibilités »: the days, the long run's day, the time a weekday leaves; the sessions to come
+    follow at once, the goal and the volume stay."""
+    plan = await co.get_plan(db, scope.athlete.id)
+    if plan is None:
+        raise HTTPException(status_code=404)
+    form = await request.form()
+    try:
+        await co.set_availability(db, plan, await co.clock(db, scope.athlete), form.getlist("days"),
+                                  form.get("long_day"), form.get("weekday") if "weekday" in form else co.KEEP)
+    except co.Invalid as e:  # nothing written
+        return await render_settings(request, scope.athlete, db, dispos_error=str(e))
+    await co.sync(db, plan, scope.athlete)
+    await db.commit()
+    request.session["dispos_ok"] = "Enregistré. Tes séances à venir suivent."
+    logger.info("Coaching: availability saved for user %d", scope.athlete.id)
+    return RedirectResponse(tool_url("dispos"), status_code=303)
 
 
 @router.post("/coaching/stop")

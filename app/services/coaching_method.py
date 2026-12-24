@@ -10,7 +10,7 @@ from app.services import coaching_screen as cs
 from app.services import coaching_view as cv
 from app.services import plan_ai
 from app.services import race_prep as rp
-from app.services.viz import JOURS, JOURS_L, d_long, hm
+from app.services.viz import JOURS, JOURS_L
 
 INTENT_LINES = {
     cp.HOLD: "Garder la forme : le même volume chaque semaine, 75 minutes au moins, sans semaine allégée.",
@@ -66,18 +66,13 @@ def _facts(state: co.State) -> list[tuple[str, str]]:
             ("+10 % max", "par sortie, comparé à la plus longue des 30 derniers jours")]
 
 
-def summary(state: co.State) -> dict:
-    """Réglages › « Mon plan » (owner, 23 Dec 2026: « Je comprends pas ce que ça veut dire »): what the plan is made of,
-    as chosen: the race and its day, else the intent; the days to run and the long run's; how the volume evolves."""
-    goal, plan, limit = state.goal, state.plan, cp.weekday_of(state.inputs)
-    if goal.race_day is not None:
-        word, when = goal.name or "Ma course", rp.fr(d_long(goal.race_day))
-    else:
-        word, when = next((w for key, w, _ in cv.INTENT_CARDS if key == plan.intent), "Progresser"), None
-    return {"goal": word, "when": when, "days": ", ".join(JOURS[d].rstrip(".") for d in plan.weekdays),
-            "long": JOURS_L[plan.long_day],
-            "weekday": hm(limit) if limit else None,
-            "volume": cs.volume_line(state)}
+def availability(state: co.State) -> dict:
+    """Réglages › « Mes disponibilités » (owner, 24 Dec 2026): the days to run, the long run's and the time a weekday
+    leaves, as the plan has them, each with its choices. « Garder la forme » holds its volume: no weekday limit."""
+    plan, held = state.plan, cp.rule_set(state.inputs) == cp.HOLD
+    return {"days": [(d, JOURS[d], JOURS_L[d], d in plan.weekdays) for d in range(7)], "long": plan.long_day,
+            "weekdays": [] if held else cv.weekday_options(state.inputs),
+            "weekday": str(plan.weekday_minutes or "")}
 
 
 def method(state: co.State, *, ai: bool, shared: bool) -> dict:
@@ -96,5 +91,5 @@ def method(state: co.State, *, ai: bool, shared: bool) -> dict:
     if state.goal.race_day is not None:
         topics.append(("Comment prépare-t-il ta course ?", [*RACE] + ([RACE_TRAIL] if state.goal.trail and not bike else [])))
     topics.append(("Et mon club, mes rendez-vous ?", [*AROUND] + ([] if bike else [RIDE])))
-    return {"phases": _phases(state), "facts": [(_fr(a), b) for a, b in _facts(state)],
+    return {"phases": _phases(state), "volume": cs.volume_line(state), "facts": [(_fr(a), b) for a, b in _facts(state)],
             "topics": [(_fr(title), [_fr(line) for line in lines]) for title, lines in topics]}

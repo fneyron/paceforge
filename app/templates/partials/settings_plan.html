@@ -12,42 +12,30 @@
     <h2 class="pf-set-gh" id="set-entrainement">Entraînement</h2>
     {% if plan_ai_ok is defined and plan_ai_ok %}<p class="pf-note pf-set-flash" role="status">{{ plan_ai_ok }}</p>{% endif %}
     <div class="pf-set-card">
-        {#- what the plan is made of, first and in view (owner, 23 Dec 2026, on « Objectif et jours de course »: « Je
-            comprends pas ce que ça veut dire »); changing it is a page of its own, the plan written again -#}
-        {% if tools and tools.plan %}{% set mine = tools.plan %}
-        <details class="pf-srow-d" id="plan-jours" open>
-            <summary class="pf-srow">{{ ic('days') }}<span class="pf-srow-label">Mon plan</span>{{ chev() }}</summary>
-            <div class="pf-srow-body">
-                <p class="pf-srow-kv"><span>Objectif</span><b>{{ mine.goal }}{% if mine.when %}<small>{{ mine.when }}</small>{% endif %}</b></p>
-                <p class="pf-srow-kv"><span>Je cours le</span><b>{{ mine.days }}<small>Sortie longue le {{ mine.long }}</small></b></p>
-                {% if mine.weekday %}<p class="pf-srow-kv"><span>En semaine, par jour</span><b>{{ mine.weekday }} au plus</b></p>{% endif %}
-                {% if mine.volume %}<p class="pf-srow-msg">{{ mine.volume }}</p>{% endif %}
-                <div class="pf-srow-actions"><a class="pf-btn pf-btn-secondary pf-btn-sm" id="coach-redo" href="/coaching?refaire=1">Modifier mon plan</a></div>
-                <p class="pf-srow-msg">Les séances à venir sont réécrites, celles déjà faites restent. Tu peux aussi l’arrêter sur cette page.</p>
-            </div>
+        {#- when the athlete can run, set right here (owner, 24 Dec 2026, on « Mon plan »: « Pas mieux d'avoir direct les
+            options de jours dispo ici ? Car ce n'est pas lié à l'objectif »). The goal and the volume are Coaching's:
+            « Modifier » on the plan's line. « Enregistrer » comes with the first change -#}
+        {% if tools and tools.availability %}{% set mine = tools.availability %}
+        <details class="pf-srow-d" id="dispos" open>
+            <summary class="pf-srow">{{ ic('days') }}<span class="pf-srow-label">Mes disponibilités</span>{{ chev() }}</summary>
+            <form method="post" action="/coaching/dispos" class="pf-srow-body pf-dispos" id="dispos-form">
+                {% if dispos_error is defined and dispos_error %}<p class="pf-coach-error" role="alert">{{ dispos_error }}</p>{% endif %}
+                {% if dispos_ok is defined and dispos_ok %}<p class="pf-srow-msg" role="status">{{ dispos_ok }}</p>{% endif %}
+                <div class="pf-coach-chips" role="group" aria-label="Les jours où je peux courir">
+                    {% for d, word, long, on in mine.days %}<label class="pf-coach-chip"><input type="checkbox" name="days" value="{{ d }}" aria-label="{{ long }}"{% if on %} checked{% endif %}><span aria-hidden="true">{{ word }}</span></label>{% endfor %}
+                </div>
+                <p class="pf-dispos-row"><label for="dispos-long">Sortie longue</label>
+                    <select id="dispos-long" name="long_day" class="pf-coach-select">{% for d, word, long, on in mine.days %}<option value="{{ d }}"{% if d == mine.long %} selected{% elif not on %} disabled{% endif %}>{{ long }}</option>{% endfor %}</select></p>
+                {% if mine.weekdays %}
+                <p class="pf-dispos-row"><label for="dispos-weekday">En semaine, par jour</label>
+                    <select id="dispos-weekday" name="weekday" class="pf-coach-select">{% for m, word in mine.weekdays %}<option value="{{ m }}"{% if m == mine.weekday %} selected{% endif %}>{{ word }}</option>{% endfor %}</select></p>
+                {% endif %}
+                <div class="pf-srow-actions" data-dispos-save>
+                    <button type="submit" id="dispos-save" class="pf-btn pf-btn-primary pf-btn-sm">Enregistrer</button>
+                    <p class="pf-srow-msg" role="status" data-dispos-said>Tes séances à venir seront réécrites.</p>
+                </div>
+            </form>
         </details>
-        {% endif %}
-        {#- « Adapter à ma forme »: an explicit, separate choice (health data), off by default; offered only with the
-            health consent and an index in Santé. Today's session may change at once. -#}
-        {% if tools and tools.form %}
-        <form method="post" action="/coaching/form" class="pf-srow-form" id="coach-form">
-            <button type="submit" name="value" value="{{ 'off' if tools.form.on else 'on' }}" id="coach-form-switch" class="pf-srow pf-srow-btn" role="switch" aria-checked="{{ 'true' if tools.form.on else 'false' }}">{{ ic('heart') }}<span class="pf-srow-label">Adapter à ma forme<small>Allège la séance quand ta récupération est basse.</small></span><span class="pf-switch" aria-hidden="true"></span></button>
-        </form>
-        {% endif %}
-        {#- today's session in the athlete's COROS calendar (services/coros_watch): off until they turn it on -#}
-        {% if tools and coros_watch %}
-        <form method="post" action="/settings/coros/workouts" class="pf-srow-form" id="coros-seances">
-            <button type="submit" name="value" value="{{ 'off' if coros_watch.on else 'on' }}" class="pf-srow pf-srow-btn" role="switch" aria-checked="{{ 'true' if coros_watch.on else 'false' }}">{{ ic('watch') }}<span class="pf-srow-label">Envoyer mes séances sur ma montre<small>La séance du jour, chaque matin.</small></span><span class="pf-switch" aria-hidden="true"></span></button>
-        </form>
-        {% endif %}
-        {#- the plan adjusted by an AI (services/plan_ai): the athlete's explicit consent, off by default. Off, the
-            consent's words stay at the switch (what is sent, to whom, outside the EU), with the detail's link. -#}
-        {% if plan_ai %}
-        <form method="post" action="/settings/plan-ai" class="pf-srow-form" id="plan-ia">
-            <input type="hidden" name="value" value="{{ 'off' if plan_ai.on else 'on' }}">
-            <button type="submit" class="pf-srow pf-srow-btn" role="switch" aria-checked="{{ 'true' if plan_ai.on else 'false' }}"{% if not plan_ai.on %} aria-describedby="plan-ia-text"{% endif %}>{{ ic('sparkles') }}<span class="pf-srow-label">{{ plan_ai.title }}{% if plan_ai.on %}<small>Il relit ton plan après chaque sortie.</small>{% endif %}</span><span class="pf-switch" aria-hidden="true"></span></button>
-        </form>
-        {% if not plan_ai.on %}<p class="pf-srow-note"><span id="plan-ia-text">{{ plan_ai.text }}</span> <a class="pf-link pf-srow-more" href="/privacy#ia">Ce qui est envoyé, en détail</a></p>{% endif %}
         {% endif %}
         {% if tools %}
         {#- « Éviter mes rendez-vous »: direct connections only (owner, 24 Nov 2026: « on ne va pas rentrer d'URL à la
@@ -90,6 +78,30 @@
                 </form>
             </div>
         </details>
+        {% endif %}
+        {#- « Adapter à ma forme »: an explicit, separate choice (health data), off by default; offered only with the
+            health consent and an index in Santé. Today's session may change at once. -#}
+        {% if tools and tools.form %}
+        <form method="post" action="/coaching/form" class="pf-srow-form" id="coach-form">
+            <button type="submit" name="value" value="{{ 'off' if tools.form.on else 'on' }}" id="coach-form-switch" class="pf-srow pf-srow-btn" role="switch" aria-checked="{{ 'true' if tools.form.on else 'false' }}">{{ ic('heart') }}<span class="pf-srow-label">Adapter à ma forme<small>Allège la séance quand ta récupération est basse.</small></span><span class="pf-switch" aria-hidden="true"></span></button>
+        </form>
+        {% endif %}
+        {#- today's session in the athlete's COROS calendar (services/coros_watch): off until they turn it on -#}
+        {% if tools and coros_watch %}
+        <form method="post" action="/settings/coros/workouts" class="pf-srow-form" id="coros-seances">
+            <button type="submit" name="value" value="{{ 'off' if coros_watch.on else 'on' }}" class="pf-srow pf-srow-btn" role="switch" aria-checked="{{ 'true' if coros_watch.on else 'false' }}">{{ ic('watch') }}<span class="pf-srow-label">Envoyer mes séances sur ma montre<small>La séance du jour, chaque matin.</small></span><span class="pf-switch" aria-hidden="true"></span></button>
+        </form>
+        {% endif %}
+        {#- the plan adjusted by an AI (services/plan_ai): the athlete's explicit consent, off by default. Off, the
+            consent's words stay at the switch (what is sent, to whom, outside the EU), with the detail's link. -#}
+        {% if plan_ai %}
+        <form method="post" action="/settings/plan-ai" class="pf-srow-form" id="plan-ia">
+            <input type="hidden" name="value" value="{{ 'off' if plan_ai.on else 'on' }}">
+            <button type="submit" class="pf-srow pf-srow-btn" role="switch" aria-checked="{{ 'true' if plan_ai.on else 'false' }}"{% if not plan_ai.on %} aria-describedby="plan-ia-text"{% endif %}>{{ ic('sparkles') }}<span class="pf-srow-label">{{ plan_ai.title }}{% if plan_ai.on %}<small>Il relit ton plan après chaque sortie.</small>{% endif %}</span><span class="pf-switch" aria-hidden="true"></span></button>
+        </form>
+        {% if not plan_ai.on %}<p class="pf-srow-note"><span id="plan-ia-text">{{ plan_ai.text }}</span> <a class="pf-link pf-srow-more" href="/privacy#ia">Ce qui est envoyé, en détail</a></p>{% endif %}
+        {% endif %}
+        {% if tools %}
         {#- the plan's sessions in another calendar app: one tap each, no address to type (owner, 24 Nov 2026). Apple's
             Calendar takes the webcal:// link (hidden in an app older than its native Coaching tab); Google Agenda and
             Outlook their own « add by URL » page, opened outside the app. « Copier l’adresse » for any other app. -#}

@@ -188,9 +188,9 @@
 
     {#- ── the plan at a glance ── -#}
     <section class="pf-cal-plan" aria-labelledby="coach-road-h">
-        {#- the plan itself, and its one way in for changing it (goal, days, time, volume), where the need comes up
+        {#- the plan itself, and its one way in for changing it (goal, volume), where the need comes up
             (owner, 23 Dec 2026, on Réglages › « Mon plan »: « tu es sur que c’est le meilleur endroit ? »; Runna's
-            « Manage Plan » is in its Plan tab too). The same page as Réglages › « Mon plan » opens. -#}
+            « Manage Plan » is in its Plan tab too). When they can run: Réglages › « Mes disponibilités ». -#}
         <div class="pf-coach-goalrow">
         <h2 class="pf-coach-goal" id="coach-road-h"><b class="pf-coach-lead">{{ head.lead }}</b>{% if head.race %} · <span class="pf-coach-race">{{ head.race }}</span>{% endif %}{% if head.time %} · {% if head.time.href %}<a class="pf-coach-goal-time" href="{{ head.time.href }}"><span class="sr-only">{{ head.time.word }} </span>{{ head.time.label }}</a>{% else %}<span class="pf-coach-goal-time"><span class="sr-only">{{ head.time.word }} </span>{{ head.time.label }}</span>{% endif %}{% endif %}</h2>
         {% if not scope.readonly %}<a class="pf-coach-planedit" id="coach-plan-edit" href="{{ scope.base ~ "/reglages" if scope.coach else "/coaching?refaire=1" }}" aria-label="Modifier {{ "le plan de " ~ (scope.athlete.firstname or "la personne") if scope.coach else "mon plan" }}">{{ icon("sliders", "w-4 h-4", "2") }}<span>Modifier</span></a>{% endif %}
