@@ -143,7 +143,7 @@ async def test_an_address_pasted_before_is_kept_encrypted_shown_masked_read_by_t
     page = (await client.get("/coaching?refaire=1&outil=agenda")).text
     assert "<b>calendar.google.com/….ics</b>" in page and "Lecture en cours…" in page and "<b>p12-caldav.icloud.com/" in page
     assert "private-0a1b2c3d4e5f" not in page and "stella%40x.fr" not in page, "never shown whole again"
-    assert f'id="coach-cal-remove-{row.id}"' in page and 'id="coach-cal-refresh"' in page
+    assert f'id="coach-cal-remove-{row.id}"' in page and "Actualiser" not in page, "read on its own"
     monkeypatch.setattr(sf, "fetch", fetch)
     # still read by the worker, as before
     net.body = _ics(clock.day).encode()
@@ -159,13 +159,13 @@ async def test_an_address_pasted_before_is_kept_encrypted_shown_masked_read_by_t
     assert not (await db_session.execute(select(CoachingBusy).where(CoachingBusy.calendar_id == row.id))).all()
 
 
-async def test_refresh_is_queued_once_a_minute_and_the_round_reads_only_plans_with_an_address(
+async def test_the_round_reads_only_plans_with_an_address(
         client, people, db_session, clock, queued, net):
     from app import features
     from app.services.auth import QUOTAS
 
     assert features.coaching_beat_schedule()["coaching-agenda"]["task"] == "paceforge.coaching_agenda_round"
-    assert QUOTAS["coaching_agenda"] == (60, {"user": 1}) and QUOTAS["coaching_agenda_fetch"][1] == {"user": 30}
+    assert "coaching_agenda" not in QUOTAS and QUOTAS["coaching_agenda_fetch"][1] == {"user": 30}
     athlete = people.athlete
     _as(client, athlete)
     await _monday_plan(client, db_session, athlete, clock)
@@ -173,12 +173,6 @@ async def test_refresh_is_queued_once_a_minute_and_the_round_reads_only_plans_wi
     db_session.add(CoachingCalendar(user_id=people.coach.id, url="https://example.org/noplan.ics"))  # no plan
     await _address(db_session, athlete)
     _as(client, athlete)
-    r = await client.post("/coaching/agenda/refresh")
-    assert r.status_code == 303 and r.headers["location"].startswith("/coaching?refaire=1&outil=agenda-lu")
-    assert "Lecture demandée" in (await client.get("/coaching?refaire=1&outil=agenda-lu")).text
-    r = await client.post("/coaching/agenda/refresh")
-    assert r.status_code == 200 and "Une actualisation par minute" in r.text
-    assert queued == [athlete.id], "the second press within the minute queues nothing"
     net.body = _ics(clock.day).encode()
     assert await task.run_agenda(db_session, _dawn(clock)) == 1, "only the athlete with a plan and an address"
     assert [str(r.url) for r in net.requests] == [
@@ -324,8 +318,7 @@ async def test_sessions_land_in_free_slots_and_a_full_day_sends_its_session_else
     assert "Séance déplacée de mardi." in friday and "journée pleine" not in friday
     assert "calendar.google.com" not in week and "Mon agenda" not in week
     assert (await client.post(f"/coaching/athletes/{athlete.id}/sessions/{thu.id}/slot")).status_code == 404
-    for path in ("/coaching/agenda/refresh", "/coaching/agenda/moments"):
-        assert (await client.post(path)).status_code == 404, "the coach has no plan: no agenda"
+    assert (await client.post("/coaching/agenda/moments")).status_code == 404, "the coach has no plan: no agenda"
     assert (await client.post("/coaching/agenda/iphone", json={"intervals": []})).status_code == 404
 
 
@@ -418,6 +411,12 @@ async def test_the_moments_the_athlete_chose_hold_the_times(client, people, db_s
     assert r.status_code == 303
     plan = await co.get_plan(db_session, athlete.id)
     assert plan.moments == "midi,soir" and ag.moments_of(plan) == ("midi", "soir")
+    # a choice made stays in reach; without one nor a calendar the question has no use, and is not asked
+    assert 'name="moments"' in (await client.get("/coaching?refaire=1")).text
+    plan.moments = None
+    await db_session.flush()
+    assert 'name="moments"' not in (await client.get("/coaching?refaire=1")).text
+    plan.moments = "midi,soir"
     await _address(db_session, athlete)
     await _read(db_session, athlete, clock, net, "BEGIN:VCALENDAR\r\nEND:VCALENDAR\r\n")
     placed = [r for r in await _rows(db_session, athlete) if r.slot_min is not None]

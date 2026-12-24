@@ -85,7 +85,7 @@ async def test_the_policy_says_what_is_true_now(client: AsyncClient):
     for paragraph in health_consent.TEXT:
         assert _text(paragraph) in text
     for expected in ("Profil sportif (Réglages)", "Poids, sexe, date de naissance et FC maximale que tu saisis", "Monde (États-Unis)",
-                     f"expire {TOKEN_LIFETIME.days} jours après son dernier envoi", "darkMode", "pf.map3d",
+                     f"expire {TOKEN_LIFETIME.days} jours après son dernier envoi", "pf.map3d",
                      "pf-view", "depuis un navigateur (pas dans l’app du téléphone)", "accès en lecture seule",
                      "Refuser et effacer", "Mise à jour le 22 décembre 2026"):
         assert expected in text, expected
@@ -106,7 +106,7 @@ async def test_the_browser_storage_named_by_the_policy_is_all_there_is():
     keys = set()
     for path in [*root.glob("static/js/*.js"), *root.glob("templates/**/*.html")]:
         keys |= set(re.findall(r"localStorage\.(?:get|set|remove)Item\('([^']+)'", path.read_text()))
-    assert keys == {"darkMode", "pf.map3d"}, keys
+    assert keys == {"pf.map3d"}, keys
 
 
 async def test_the_phone_privacy_page_has_its_own_title_and_a_public_first_link(client: AsyncClient):

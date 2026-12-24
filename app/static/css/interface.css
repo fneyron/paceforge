@@ -2198,6 +2198,10 @@ html.pf-coach-locked, html.pf-coach-locked body { overflow: hidden; }
 .pf-coach-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 10px; padding-top: 10px; border-top: 1px solid rgb(var(--pf-line)); }
 .pf-coach-row label { font-size: 0.9375rem; font-weight: 600; color: rgb(var(--pf-ink)); }
 .pf-coach-row .pf-coach-select { width: auto; min-width: 8.5rem; font-weight: 600; }
+/* « Tu cours aujourd'hui » read from the activities: a value, not a field */
+.pf-coach-read { display: flex; flex-direction: column; align-items: flex-end; text-align: right; color: rgb(var(--pf-ink)); }
+.pf-coach-read small { font-size: 0.8125rem; color: rgb(var(--pf-gray-600)); }
+.pf-coach-read[hidden] { display: none; }
 .pf-coach-daywords { margin-top: 6px; text-align: center; font-size: 0.8125rem; color: rgb(var(--pf-gray-600)); }
 .pf-coach-daywords .is-on { font-weight: 600; color: rgb(var(--pf-ink)); }
 .pf-coach-row-note { margin-top: 2px; }

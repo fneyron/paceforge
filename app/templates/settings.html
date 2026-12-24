@@ -105,8 +105,6 @@
                 {% if ftp_est and ftp_est.method != 'saisie' %}<p class="pf-srow-note">Estimation actuelle : <b>{{ ftp_est.estimated_ftp|int }} W</b> · {{ ftp_est.method }}, fiabilité {{ ftp_est.confidence|lower }}{% if ftp_est.rides_used %}, {{ ftp_est.rides_used }} sortie{{ 's' if ftp_est.rides_used > 1 }} avec capteur{% endif %}{% if ftp_est.activity_name %} · d'après « {{ ftp_est.activity_name }} »{% endif %}{% if ftp_est.is_stale %} · <span class="text-warn">il y a {{ ftp_est.age_months }} mois, probablement dépassée</span>{% endif %}</p>
                 {% elif not ftp_est %}<p class="pf-srow-note">Aucune sortie avec capteur de puissance : saisis ta FTP pour planifier à la puissance.</p>{% endif %}
                 {% endif %}
-                {#- the one place for it, browser and app (owner, 23 Dec 2026: « supprime les doublons ») -#}
-                <button type="button" data-theme-toggle class="pf-srow pf-srow-btn" role="switch" aria-checked="false" onclick="toggleDarkMode()">{{ ic('moon') }}<span class="pf-srow-label">Mode sombre</span><span class="pf-switch" aria-hidden="true"></span></button>
             </div>
             {% set profile_said = (saved is defined and saved) or weight_bad or sex_bad or birth_date_bad or max_hr_bad or ftp_bad %}
             <div class="pf-set-save"{% if profile_said %} data-keep{% endif %}>
