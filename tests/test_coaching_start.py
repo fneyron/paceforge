@@ -471,7 +471,7 @@ ULTRA = cp.Goal(MONDAY + timedelta(days=161), 769, True)  # a trail of 12 h 49 i
 def test_the_peak_chosen_replaces_the_ceiling_and_the_climb_to_it_stays_ten_percent():
     days = (1, 2, 3, 4, 5, 6)
     auto = cp.Inputs(days, 5, 430, MONDAY, ULTRA, intent=cp.COURSE)
-    high = cp.Inputs(days, 5, 430, MONDAY, ULTRA, intent=cp.COURSE, peak=900)
+    high = cp.Inputs(days, 5, 430, MONDAY, ULTRA, intent=cp.COURSE, peak=900, weekday=120)
     a, h = cp.week_targets(auto, ULTRA.race_day), cp.week_targets(high, ULTRA.race_day)
     assert max(w["target"] for w in a.values()) == cp.ceiling(ULTRA, 430) == 685, "Auto: 150 min + 70 % of the race"
     assert max(w["target"] for w in h.values()) > 685, "the peak chosen lifts the ceiling"
@@ -497,7 +497,7 @@ def test_the_start_screen_says_where_the_weeks_climb_to_or_that_the_peak_is_out_
     # no race: 12 weeks written, a peak beyond them is said as still to come, never as reached
     free = cv.first_week((1, 2, 3, 4, 5, 6), 5, 120, cp.Goal(), today, intent=cp.PROGRESSER, peak=1200)
     assert free["peak_line"] == (
-        "Tes semaines monteront de 2h00 vers 12h45, +10\u00a0% par semaine : c’est ce que tiennent 6 jours par semaine "
+        "Tes semaines monteront de 2h00 vers 11h25, +10\u00a0% par semaine : c’est ce que tiennent 6 jours par semaine "
         "et 1h10 au plus du lundi au vendredi, pas 20h00. Plus de temps en semaine les ferait monter.")
     hold = cv.first_week((1, 3, 6), 6, 120, cp.Goal(), today, intent=cp.ENTRETIEN)
     assert hold["peaks"] == [] and hold["peak_line"] is None, "« Garder la forme » holds its volume"

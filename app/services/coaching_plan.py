@@ -103,10 +103,10 @@ LONG_SHARE = 0.35  # (H) the long run: about 35 % of the week (no study fixes th
 LONG_RACE_SHARE = 0.55  # (H) never longer than 55 % of the expected race time… (no study)
 LONG_CAP_RANGE = (120, 210)  # (H) …that cap itself between 2 h and 3 h 30 (no study)
 FREE_LONG_CAP = 150  # (H) without a race: 2 h 30 (no study)
-PEAK_LONG_CAP = 300  # (H) a peak chosen by the athlete: the long run may reach LONG_SHARE of it, 5 h at most, still under LONG_RACE_SHARE of the race: it comes back every week of the peak (no study)
+PEAK_LONG_CAP = 255  # a peak chosen by the athlete: the long run may reach LONG_SHARE of it, still under LONG_RACE_SHARE of the race, 4 h 15 at most: 4 h 18 was the longest trail run in the 29 weeks an elite ultra-trail runner trained for the world championships (Jaén-Carrillo 2024, one athlete)
 LONG_NAMED = (45, 75)  # the shortest runs world-class runners call long: 45 min on the track, 75 min for marathoners (Haugen 2022); under the first the day's run is a footing, between the two it is one unless it is longer than the week's other easy runs (`is_long`)
 RECUP_CAP = 70  # a recovery jog never longer: the easy runs of world-class runners last 40 to 70 min (Haugen 2022)
-SECOND_DAY = 0.7  # (H) an easy run lasts 70 % of the long run at most, and in a week the other days cannot hold, the weekend day after the long run becomes one. The principle: training grouped on two days in a row did as well as spread over five (Meyer 2006, 38 untrained adults); no study fixes the share
+SECOND_DAY = 0.7  # (H) an easy run lasts 70 % of the long run at most, and in a week the other days cannot hold, the weekend day after the long run becomes one. Our arithmetic, no study tests the share: world-class runners' easy runs of 50 to 75 min beside long runs of 1 h 15 to 1 h 45 (Tønnessen 2024); training grouped on two days in a row did as well as spread over five (Meyer 2006, 38 untrained adults)
 SHORT_RACE_LONG = (1.5, 60)  # (H) a plan made with the profiles: the long run stops at 1.5 × the expected race time (the race distance and a little more at an easy pace: Fokkema 2020, half-marathon), never under 1 h; a race of 1 h 20 or more keeps LONG_CAP_RANGE
 TWO_DAYS_QUALITY = 55  # (H) at two days a week the week tops out at the long run's cap plus a 55-min session: what its two sessions can hold (no study), so that a light week and the taper are lighter than the weeks around them
 NO_LONG_BEFORE_RACE = 3  # (H) no long run from J-3 on: the taper cuts the volume (Bosquet 2007), the day is ours
@@ -192,8 +192,9 @@ BIKE_FREE_CEILING = (1.5, 240, 600)  # (H) without a race: 1.5 × the base, betw
 BIKE_LONG_RACE_SHARE = 0.8  # (H) the long ride: never longer than 80 % of the expected ride time… (no study)
 BIKE_LONG_CAP_RANGE = (120, 360)  # (H) …that cap itself between 2 h and 6 h (no study)
 BIKE_FREE_LONG_CAP = 180  # (H) without a race: 3 h (no study)
-BIKE_RECUP_CAP = 120  # (H) a recovery ride never longer than 2 h (no study)
-BIKE_WEEKDAY_AUTO = 120  # (H) « En semaine, par jour » left on « Auto », on a bike (no study); running's is RECUP_CAP
+BIKE_RECUP_CAP = 120  # a recovery ride never longer than 2 h: world-class road cyclists spin 1 to 2 h after a race or a hard session (Tønnessen 2024)
+BIKE_WEEKDAY_AUTO = 120  # « En semaine, par jour » left on « Auto », on a bike: 2 h, the shortest easy rides of world-class road cyclists (Tønnessen 2024); running's is RECUP_CAP
+BIKE_PEAK_LONG_CAP = 360  # PEAK_LONG_CAP on a bike: 6 h, most of world-class road cyclists' sessions last 3 to 6 h (Tønnessen 2024)
 BIKE_SECOND_DAY = 1.0  # (H) …and the other easy rides of a week that size as long as the long ride: no impact to spread (no study)
 BIKE_KMH = 25  # (H) a cycling race without a time aimed at: 25 km/h on the flat… (no study: a rough guess)
 BIKE_CLIMB_H = 1000  # (H) …and one hour more per 1 000 m of climb (no study)
@@ -663,7 +664,7 @@ def long_cap_of(inp: Inputs) -> int:
         return FORME_LONG_CAP
     cap, goal = long_cap(inp.goal, inp.sport), inp.goal
     if inp.peak and within_days(inp):  # a bigger peak asked for: the long run keeps its share of it
-        share = min(LONG_SHARE * max(inp.peak, inp.base), PEAK_LONG_CAP)
+        share = min(LONG_SHARE * max(inp.peak, inp.base), BIKE_PEAK_LONG_CAP if inp.sport == BIKE else PEAK_LONG_CAP)
         if goal.race_day is not None and goal.race_minutes:
             share = min(share, (BIKE_LONG_RACE_SHARE if inp.sport == BIKE else LONG_RACE_SHARE) * rule_minutes(goal))
         cap = max(cap, floor5(share))
