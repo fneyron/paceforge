@@ -699,7 +699,7 @@ def test_the_plan_reads_the_week_behind_against_its_sessions():
     from app.services import coaching as co
 
     w1 = M0 + timedelta(weeks=1)
-    plan = SimpleNamespace(adaptations=None, start_monday=M0)
+    plan = SimpleNamespace(adaptations=None, start_monday=M0, fixed=None)
     rows = [SimpleNamespace(day=M0 + timedelta(days=d), kind=cp.FOOTING, status=st, ressenti=None, minutes=m, structure=None)
             for d, st, m in ((1, "done", 60), (3, "done", 60), (5, "done", 120), (6, "cancelled", 60))]
     targets = {M0: {"planned": 240, "capped": False}, w1: {"planned": 270, "capped": False}}

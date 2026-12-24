@@ -1458,6 +1458,61 @@ def _session_routes(prefix: str, scope_of) -> APIRouter:
             logger.info("Coaching: day %s %s for user %d", "off" if value != "off" else "on", day, scope.athlete.id)
         return await _after(request, db, scope, d=target, error=error)
 
+    @r.post(prefix + "/pause", response_class=HTMLResponse)
+    async def pause(request: Request, day: str = Form(default=""), days: str = Form(default=""),
+                    until: str = Form(default=""), scope: Scope = Depends(scope_of),
+                    db: AsyncSession = Depends(get_db)):
+        """« Faire une pause » from `day`, for `days` days or `until` the day the athlete runs again
+        (coaching.set_pause); sent while one runs, its end changes. The athlete's own."""
+        if scope.coach:
+            raise HTTPException(status_code=404)
+        plan = await co.get_plan(db, scope.athlete.id)
+        if plan is None:
+            raise HTTPException(status_code=404)
+        c = await co.clock(db, scope.athlete)
+        now_set = co.pause_at(plan, c.today)
+        first = _day(day) or (max(now_set[0], c.today) if now_set else c.today)
+        back, n = _day(until), _int(days)
+        error = None
+        try:
+            if back is not None:
+                last = back - timedelta(days=1)
+            elif n:
+                last = first + timedelta(days=min(n, cp.PAUSE_MAX) - 1)
+            else:
+                raise co.Invalid("Choisis le jour où tu reprends.")
+            co.set_pause(plan, await co.sessions_of(db, plan), first, last, c.today, c.now,
+                         [run for sport in (await co.activities_of(db, scope.athlete.id, c)).values() for run in sport])
+        except co.Invalid as e:
+            error = str(e)
+        return await _after(request, db, scope, d=None, error=error)
+
+    @r.post(prefix + "/pause/stop", response_class=HTMLResponse)
+    async def pause_stop(request: Request, scope: Scope = Depends(scope_of), db: AsyncSession = Depends(get_db)):
+        """« Je reprends », or a pause to come cancelled (coaching.end_pause). The athlete's own."""
+        if scope.coach:
+            raise HTTPException(status_code=404)
+        plan = await co.get_plan(db, scope.athlete.id)
+        if plan is None:
+            raise HTTPException(status_code=404)
+        c = await co.clock(db, scope.athlete)
+        co.end_pause(plan, await co.sessions_of(db, plan), c.today, c.now)
+        return await _after(request, db, scope, d=None)
+
+    @r.post(prefix + "/sessions/{session_id}/quick", response_class=HTMLResponse)
+    async def session_quick(session_id: int, request: Request, value: str = Form(...),
+                            scope: Scope = Depends(scope_of), db: AsyncSession = Depends(get_db)):
+        """« Plus court », « Plus facile », « Séance d’origine » (coaching.quick)."""
+        _writable(scope)
+        _plan, row = await _row(db, scope, session_id)
+        c = await co.clock(db, scope.athlete)
+        error = None
+        try:
+            co.quick(row, c.now, value, origin=scope.origin)
+        except co.Invalid as e:
+            error = str(e)
+        return await _after(request, db, scope, d=row.day, error=error)
+
     @r.post(prefix + "/sessions/{session_id}/status", response_class=HTMLResponse)
     async def session_status(session_id: int, request: Request, value: str = Form(...), minutes: str = Form(default=""),
                              v: str = Form(default=""), scope: Scope = Depends(scope_of),

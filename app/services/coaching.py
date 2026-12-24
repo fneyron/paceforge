@@ -546,7 +546,7 @@ def inputs(plan: CoachingPlan, goal: cp.Goal, recent: tuple[tuple[date, int], ..
                      dict(plan.adaptations or {}), recent, intent=plan.intent if plan.intent in cp.INTENTS else None,
                      level=plan.level if plan.intent in cp.INTENTS else None, fixed=fixed_of(plan),
                      peak=plan.peak_minutes, weekday=plan.weekday_minutes, sport=plan_sport(plan), doses=doses_of(plan),
-                     occasions=occasions)
+                     occasions=occasions, pauses=pauses_of(plan))
 
 
 def own_rows(plan: CoachingPlan, rows: list) -> list:
@@ -641,6 +641,9 @@ def fixed_state(fixed: tuple[cp.Fixed, ...], plan: CoachingPlan | None = None) -
     off = (plan.fixed or {}).get("off") if plan is not None else None
     if off:
         out["off"] = off  # the days the athlete is not available (`set_off`): they outlive a weekly session's change
+    kept = (plan.fixed or {}).get("pauses") if plan is not None else None
+    if kept:
+        out["pauses"] = kept  # … and so do the pauses (`set_pause`)
     return out or None
 
 
@@ -685,6 +688,120 @@ def set_off(plan: CoachingPlan, day: date, off: bool, today: date) -> None:
         raise Invalid("Trop de jours indisponibles : retire-en avant d’en ajouter.")
     rest = {k: v for k, v in (plan.fixed or {}).items() if k != "off"}
     plan.fixed = {**rest, "off": sorted(d.isoformat() for d in kept)} if kept else (rest or None)
+
+
+# « Faire une pause » (docs/coaching.md › « Faire une pause »): the days the athlete stops — ill, injured, on holiday:
+# never which one — kept as the unavailable days are (coaching_plans.fixed, under « pauses »). Unlike an unavailable
+# day, a paused day's session is not sent to another day: it is dropped, and the plan comes back gently
+# (coaching_plan.pause_week).
+PAUSED = "pause"  # the mark, in its structure, of a session a pause cancelled: it comes back if the pause goes
+
+
+def pauses_of(plan: CoachingPlan) -> tuple[tuple[date, date], ...]:
+    """The pauses, (first day, last day), from week 0 on, in order; two that touch are one."""
+    spans = []
+    for one in (plan.fixed or {}).get("pauses") or []:
+        try:
+            first, last = date.fromisoformat(str(one["from"])), date.fromisoformat(str(one["to"]))
+        except (KeyError, TypeError, ValueError):
+            continue
+        first = max(first, plan.start_monday)
+        if first <= last:
+            spans.append((first, last))
+    out: list[tuple[date, date]] = []
+    for first, last in sorted(spans):
+        if out and first <= out[-1][1] + timedelta(days=1):
+            out[-1] = (out[-1][0], max(out[-1][1], last))
+        else:
+            out.append((first, last))
+    return tuple(out)
+
+
+def pause_days(plan: CoachingPlan) -> frozenset[date]:
+    return frozenset(first + timedelta(days=i) for first, last in pauses_of(plan)
+                     for i in range((last - first).days + 1))
+
+
+def pause_at(plan: CoachingPlan, today: date) -> tuple[date, date] | None:
+    """The pause running today, else the next one."""
+    return next((span for span in pauses_of(plan) if span[1] >= today), None)
+
+
+def set_pause(plan: CoachingPlan, rows: list[CoachingSession], first: date, last: date, today: date,
+              now: datetime, runs: list | tuple = ()) -> date:
+    """A pause from `first` to `last`, both from today on. Set today, it reaches back over the sessions already missed
+    since the last session or run done (`runs`; PAUSE_BACK days at most): the athlete who says they are ill has often
+    stopped before.
+    A pause already running or to come is replaced. Returns its first day."""
+    if first < today:
+        raise Invalid("Choisis un jour à partir d’aujourd’hui.")
+    if last < first:
+        raise Invalid("La reprise est après le début de la pause.")
+    if (last - first).days + 1 > cp.PAUSE_MAX:
+        raise Invalid(f"Une pause dure {cp.PAUSE_MAX} jours au plus : tu pourras la prolonger.")
+    running = pause_at(plan, today)
+    if first == today:
+        if running is not None and running[0] < today:
+            first = running[0]
+        else:
+            ran = max([r.day for r in rows if r.status == DONE] + [r.day for r in runs], default=date.min)
+            missed = [r.day for r in rows if r.status == MISSED
+                      and max(ran, today - timedelta(days=cp.PAUSE_BACK + 1)) < r.day < today]
+            first = min(missed, default=today)
+    asked = (_asked(plan, running) if running is not None else None) or today
+    _keep_pauses(plan, [*(span for span in pauses_of(plan) if span[1] < today), (first, last)], asked)
+    _hold(plan, rows, now)
+    return first
+
+
+def end_pause(plan: CoachingPlan, rows: list[CoachingSession], today: date, now: datetime) -> None:
+    """« Je reprends »: the pause running ends yesterday; one still to come, or set this very day, goes as if it had
+    never been."""
+    span = pause_at(plan, today)
+    if span is None:
+        return
+    others = [x for x in pauses_of(plan) if x != span]
+    undone = span[0] >= today or _asked(plan, span) == today
+    _keep_pauses(plan, others if undone else [*others, (span[0], today - timedelta(days=1))])
+    _hold(plan, rows, now)
+
+
+def _asked(plan: CoachingPlan, span: tuple[date, date]) -> date | None:
+    """The day this pause was set."""
+    for one in (plan.fixed or {}).get("pauses") or []:
+        if one.get("to") == span[1].isoformat() and one.get("set"):
+            return date.fromisoformat(one["set"])
+    return None
+
+
+def _keep_pauses(plan: CoachingPlan, spans: list[tuple[date, date]], asked: date | None = None) -> None:
+    """`asked`: the day the last of them was set."""
+    rest = {k: v for k, v in (plan.fixed or {}).items() if k != "pauses"}
+    kept = [{"from": a.isoformat(), "to": b.isoformat()} for a, b in sorted(spans)]
+    if kept and asked is not None:
+        kept[-1]["set"] = asked.isoformat()
+    plan.fixed = {**rest, "pauses": kept} if kept else (rest or None)
+
+
+def _hold(plan: CoachingPlan, rows: list[CoachingSession], now: datetime) -> None:
+    """The sessions there already, brought in step with the pauses: those of a paused day are dropped, neither to do
+    nor missed; those a pause had dropped come back when their day is free again. A session added later, during the
+    pause, is the athlete's and stays."""
+    days = pause_days(plan)
+    for row in rows:
+        mark = bool((row.structure or {}).get(PAUSED))
+        if (row.status == PLANNED and row.origin == "auto" and not row.pinned and row.day in days
+                and row.auto_day is not None and row.auto_day not in days):
+            row.day = row.auto_day  # the plan had sent it there from a day it can still take
+            row.slot_min, row.slot_flag, row.slot_chosen = None, None, False
+            touch(row, now)
+        if (row.day in days and row.status in (PLANNED, MISSED) and row.kind != cp.RACE
+                and not cp.is_event(row.structure)):
+            row.status, row.manual, row.structure = CANCELLED, False, {**(row.structure or {}), PAUSED: True}
+            touch(row, now)
+        elif mark and row.day not in days and row.status == CANCELLED:
+            row.status, row.structure = PLANNED, {k: v for k, v in (row.structure or {}).items() if k != PAUSED}
+            touch(row, now)
 
 
 def decline(plan: CoachingPlan, day: int) -> None:
@@ -1051,6 +1168,8 @@ def read_adaptations(plan: CoachingPlan, rows: list, done: dict[date, float], to
     something changed."""
     facts = [cp.Fact(r.day, r.kind, r.status, r.ressenti) for r in rows if r.status != CANCELLED]
     planned = planned_by_week(rows) if targets is not None else None
+    if planned:  # a week a pause cut short says nothing of what the athlete can run: no cap comes from it
+        planned = {m: v for m, v in planned.items() if m not in {cp.monday_of(d) for d in pause_days(plan)}}
     kept = dict(plan.adaptations or {})
     m0 = cp.monday_of(today)
     for week, closed in ((m0, True), (m0 + timedelta(weeks=1), False)):
@@ -1223,7 +1342,8 @@ async def sync(db: AsyncSession, plan: CoachingPlan, user: User, now: datetime |
 
     def changed(row: CoachingSession) -> None:
         touch(row, c.now)
-    off = frozenset(d for d in off_days(plan) if d > c.today)  # « Je ne suis pas disponible ce jour »
+    # « Je ne suis pas disponible ce jour », and the days of a pause: no other day's session is sent there
+    off = frozenset(d for d in off_days(plan) | pause_days(plan) if d > c.today)
     if agenda is not None:
         if off:  # a day the athlete said they are not available: as an « away » day of their calendar
             agenda = cs.Agenda(agenda.busy, agenda.away | off, agenda.until)
@@ -1696,6 +1816,32 @@ def edit(row: CoachingSession, now: datetime, *, kind: str, minutes, origin: str
         row.kind, row.minutes, row.structure, row.origin = kind, minutes, structure, origin
         touch(row, now)
     row.pinned = True  # saved without a change: kept as it is, and nobody changed it
+
+
+def restorable(row: CoachingSession) -> bool:
+    """A session of the plan's that a person changed, still on its own day: the plan can write it again."""
+    return (row.origin != "auto" and row.pinned and row.status == PLANNED and row.auto_day == row.day
+            and not row.form and not cp.is_event(row.structure))
+
+
+def quick(row: CoachingSession, now: datetime, value: str, *, origin: str) -> None:
+    """« Plus court », « Plus facile » (coaching_plan.alternates): the session changed in one tap, pinned as any
+    change is; « Séance d’origine »: given back to the plan, whose next reading writes it again."""
+    if row.status != PLANNED:
+        raise Invalid("Cette séance ne se modifie plus.")
+    if value == cp.ORIGINE:
+        if not restorable(row):
+            raise Invalid("Cette séance est déjà celle du plan.")
+        row.origin, row.pinned = "auto", False
+        row.structure = {k: v for k, v in (row.structure or {}).items() if k not in ("ai", "why")}
+        touch(row, now)
+        return
+    new = cp.alternates(row.kind, row.minutes, row.structure).get(value)
+    if new is None:
+        raise Invalid("Cette séance ne peut pas être allégée davantage.")
+    row.kind, row.minutes, row.structure = new
+    row.origin, row.pinned = origin, True
+    touch(row, now)
 
 
 BUILT_KINDS = (cp.QUALITY, cp.HILLS, cp.LONG, cp.FOOTING)  # what a built session may be (a « Récup » has no block)

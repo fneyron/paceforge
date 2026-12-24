@@ -404,7 +404,7 @@ def week_count(state: co.State, day: date) -> int | None:
     week = next((w for w in state.weeks if w.monday == cp.monday_of(day)), None)
     if week is None:
         return None
-    info = {"target": week.target, "light": week.light, "easy": week.reason in ("ressenti", "manquees", cp.FORM)}
+    info = {"target": week.target, "light": week.light, "easy": week.reason in cp.EASED}
     return cp.week_quality(week.monday, state.inputs, info, week.phase, week.index)
 
 

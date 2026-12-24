@@ -3168,6 +3168,47 @@ select:is(.pf-input, .pf-coach-select):focus-visible { border-radius: 14px; }
 }
 /* ── end of the drop-down lists ── */
 
+/* « Prévu » in the narrow column beside the month: as on a phone, the targets under the block (they were cut) */
+.pf-cal-block:has(> .pf-cal-plan-t) { container-type: inline-size; }
+@container (max-width: 400px) {
+    .pf-cal-plan-t, .pf-cal-plan-t tbody { display: block; }
+    .pf-cal-plan-t tr { display: grid; grid-template-columns: auto 1fr; gap: 0 8px; padding: 6px 0; border-top: 1px solid rgb(var(--pf-line)); }
+    .pf-cal-plan-t tr:first-child { border-top: 0; }
+    .pf-cal-plan-t :is(th, td) { width: auto; padding: 0; border: 0; white-space: normal; }
+    .pf-cal-plan-t td:last-child { grid-column: 1 / -1; overflow-wrap: anywhere; }
+}
+
+/* ── Coaching › a pause, and a session's one-tap changes (docs/coaching.md) ── */
+.pf-pause { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 0 12px; margin: 0; padding: 10px 14px; border: 1px solid rgb(var(--pf-line)); border-radius: 18px; background: rgb(var(--pf-surface)); }
+.pf-pause > svg { color: rgb(var(--pf-accent-strong)); }
+.pf-pause > p { margin: 0; min-width: 0; line-height: 1.35; }
+.pf-pause b { display: block; font-size: 0.9375rem; font-weight: 650; color: rgb(var(--pf-ink)); }
+.pf-pause small { display: block; font-size: 0.8125rem; color: rgb(var(--pf-gray-600)); }
+.pf-pause form { margin: 0; }
+.pf-pause-more { grid-column: 2 / -1; }
+.pf-pause-more > summary { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; font-size: 0.875rem; font-weight: 600; color: rgb(var(--pf-accent-strong)); cursor: pointer; list-style: none; }
+.pf-pause-more > summary::-webkit-details-marker, .pf-pause-pick > summary::-webkit-details-marker { display: none; }
+.pf-pause-more > summary > .pf-chev { width: 16px; height: 16px; }
+.dark :is(.pf-pause > svg, .pf-pause-more > summary) { color: rgb(var(--pf-accent)); }
+.pf-pause-date { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 6px 8px; max-width: 360px; padding: 0 0 6px; }
+.pf-pause-date > label { grid-column: 1 / -1; font-size: 0.8125rem; font-weight: 600; color: rgb(var(--pf-gray-600)); }
+.pf-pause-date > input { width: 100%; min-width: 0; }
+.pf-pause-date > .pf-btn { width: auto; min-height: 44px; }
+.pf-pause-pick > summary { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 8px 12px; border-radius: 12px; font-weight: 600; color: rgb(var(--pf-ink)); cursor: pointer; list-style: none; }
+.pf-pause-pick > summary:is(:hover, :focus-visible) { background: rgb(var(--pf-soft)); outline: none; }
+.pf-pause-pick > summary > svg:first-child { flex: none; color: rgb(var(--pf-accent-strong)); }
+.pf-pause-pick > summary > .pf-chev { width: 18px; height: 18px; margin-left: auto; color: rgb(var(--pf-gray-500)); }
+.pf-pause-pick[open] > summary > .pf-chev, .pf-pause-more[open] > summary > .pf-chev { transform: rotate(90deg); }
+.pf-pause-pick > form { padding: 4px 12px 8px; }
+.pf-pause-len { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.pf-coach-menu .pf-pause-len > button { justify-content: center; min-height: 44px; padding: 4px; border: 1px solid rgb(var(--pf-line)); background: rgb(var(--pf-surface)); font-size: 0.875rem; text-align: center; }
+.pf-coach-menu .pf-pause-date > .pf-btn { justify-content: center; border-radius: 999px; padding: 0 18px; background: rgb(var(--pf-accent-strong)); color: rgb(var(--pf-surface)); }
+.pf-quick { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; margin: 0; }
+.pf-quick > button { display: grid; gap: 1px; align-content: center; min-height: 56px; padding: 8px 14px; border: 1px solid rgb(var(--pf-line)); border-radius: 14px; background: rgb(var(--pf-surface)); font: inherit; text-align: left; color: rgb(var(--pf-ink)); cursor: pointer; }
+.pf-quick > button:focus-visible { outline: 3px solid rgb(var(--pf-accent)); outline-offset: 1px; }
+.pf-quick b { font-size: 0.9375rem; font-weight: 650; }
+.pf-quick small { font-size: 0.8125rem; color: rgb(var(--pf-gray-600)); }
+
 /* ── Coaching › the plan adjusted by an AI: partials/coaching_adjustments.html (services/plan_ai) ─────────────
    One self-contained block: a card listing each adjustment — when (one line), before → after, why, the undo.
    The tones are the shared ones (theme.css): the « after » value in the accent, the undo a quiet outlined button. */
