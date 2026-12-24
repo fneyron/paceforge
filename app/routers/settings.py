@@ -137,10 +137,10 @@ async def _plan_tools(db: AsyncSession, user: User) -> dict | None:
 
 
 # ?outil=… (the plan's forms come back with it, and the app's agenda sign-in): the row of Réglages that opens
-TOOL_ROWS = {"agenda": "agenda", "agenda-lu": "agenda", "forme": "form", "fixe": None, "calendrier": "feed",
+TOOL_ROWS = {"dispos": None, "agenda": "agenda", "agenda-lu": "agenda", "forme": "form", "fixe": None, "calendrier": "feed",
              "partage": "share", "montre": None, "options": None}
 # where each row is, for a form's redirect: /settings?outil=<key>#<anchor>
-TOOL_ANCHORS = {"agenda": "agenda", "agenda-lu": "agenda", "forme": "entrainement", "fixe": "entrainement",
+TOOL_ANCHORS = {"dispos": "dispos", "agenda": "agenda", "agenda-lu": "agenda", "forme": "entrainement", "fixe": "entrainement",
                 "calendrier": "calendrier", "partage": "partage", "montre": "entrainement", "options": "entrainement"}
 
 
@@ -234,6 +234,7 @@ async def settings_page(
         strava_ok=request.session.pop("strava_ok", None),
         strava_error=request.session.pop("strava_error", None),
         health_ok=request.session.pop("health_ok", None),
+        dispos_ok=request.session.pop("dispos_ok", None),
         plan_ai_ok=request.session.pop("plan_ai_ok", None),
         # Accès API: the key made just before, shown on this page only (api_tokens.take_flash), and its messages
         api_new=api_tokens.take_flash(request.session),

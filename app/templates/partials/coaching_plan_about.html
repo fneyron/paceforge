@@ -14,6 +14,7 @@
                     {% for p in how.phases %}<li class="is-{{ p.cls }}"{% if p.now %} aria-current="step"{% endif %}><i aria-hidden="true"></i><b>{{ p.word }}{% if p.now %} <small>en ce moment</small>{% endif %}</b><span>{{ p.span }}</span></li>{% endfor %}
                 </ol>
                 {% endif %}
+                {% if how.volume %}<p class="pf-srow-msg">{{ how.volume }}</p>{% endif %}
                 <ul class="pf-how-facts">
                     {% for figure, words in how.facts %}<li><b>{{ figure }}</b><span>{{ words }}</span></li>{% endfor %}
                 </ul>

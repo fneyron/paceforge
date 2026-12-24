@@ -2,7 +2,8 @@
     the generator's own sessions; nothing is written). Four parts, each with its id: the drawing (seven columns, a
     bar per session, as tall as it is long, coloured by its kind), the legend with the long run's day, « Semaines de pic », and
     the first session to come. `part`: "chart", "more", "peak" or "first" where the screen places them; "swap" for the htmx answer —
-    the drawing is the request's target, the others follow out of band. -#}
+    `kept`: the days, the long run's and the weekday time are the plan's own, not asked here
+    (Réglages › « Mes disponibilités »). The drawing is the request's target, the others follow out of band. -#}
 {% set oob = ' hx-swap-oob="true"' if part == "swap" else "" %}
 {% if part in ("chart", "swap") %}
 <div id="coach-preview" class="pf-coach-pv{% if pv.error or pv.empty %} is-empty{% endif %}" role="img" aria-label="{{ pv.aria }}">
@@ -16,7 +17,7 @@
     {% set lines = ([pv.peak_line] if pv.peak_line else []) + (pv.lines or []) %}
     {% if lines %}<ul class="pf-coach-pv-lines">{% for line in lines %}<li>{{ line }}</li>{% endfor %}</ul>{% endif %}
     {% if pv.legend %}<p class="pf-viz-legend pf-coach-legend" aria-hidden="true">{% for cls, word in pv.legend %}<span><i class="pf-coach-pill is-{{ cls }}"></i>{{ word }}</span>{% endfor %}</p>{% endif %}
-    {% if pv.long_days %}
+    {% if pv.long_days and not kept %}
     <div class="pf-coach-row">
         <label for="coach-long">Sortie longue</label>
         <select id="coach-long" name="long_day" class="pf-coach-select">{% for d, word in pv.long_days %}<option value="{{ d }}"{% if d == pv.long_day %} selected{% endif %}>{{ word }}</option>{% endfor %}</select>
@@ -33,11 +34,13 @@
         <label for="coach-peak">Semaines de pic</label>
         <select id="coach-peak" name="peak" class="pf-coach-select">{% for m, word in pv.peaks %}<option value="{{ m }}"{% if m == pv.peak %} selected{% endif %}>{{ word }}</option>{% endfor %}</select>
     </div>
+    {% if not kept %}
     {#- the time a weekday leaves (Monday to Friday); the long run and the weekly sessions keep theirs -#}
     <div class="pf-coach-row">
         <label for="coach-weekday">En semaine, par jour</label>
         <select id="coach-weekday" name="weekday" class="pf-coach-select">{% for m, word in pv.weekdays %}<option value="{{ m }}"{% if m == pv.weekday %} selected{% endif %}>{{ word }}</option>{% endfor %}</select>
     </div>
+    {% endif %}
     {% endif %}
 </div>
 {% endif %}

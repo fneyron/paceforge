@@ -58,6 +58,12 @@
                 {% if pv.label %}<span class="pf-coach-first-when">{{ pv.label }}</span>{% endif %}
             </div>
             {% with part = "chart" %}{% include "partials/coaching_preview.html" %}{% endwith %}
+            {#- « Modifier mon plan »: the availability does not depend on the race, it is set in one place, Réglages ›
+                « Mes disponibilités » (owner, 24 Dec 2026); said here, with the way there -#}
+            {% if kept %}
+            <input type="hidden" name="kept" value="1">
+            <div class="pf-coach-chips pf-coach-daywords" aria-hidden="true">{% for i, (word, long) in weekdays %}<span{% if i in chosen.days %} class="is-on"{% endif %}>{{ word }}</span>{% endfor %}</div>
+            {% else %}
             {#- the days, under their bars: the same seven columns -#}
             <fieldset class="pf-coach-days">
                 <legend class="sr-only">{{ "Ses" if athlete_name else "Tes" }} jours disponibles</legend>
@@ -65,11 +71,16 @@
                     {% for i, (word, long) in weekdays %}<label class="pf-coach-chip"><input type="checkbox" name="days" value="{{ i }}" id="coach-day-{{ i }}" aria-label="{{ long }}"{% if i in chosen.days %} checked{% endif %}><span aria-hidden="true">{{ word }}</span></label>{% endfor %}
                 </div>
             </fieldset>
+            {% endif %}
             {#- what the days lack (2 to 6), said only then -#}
             <p class="pf-label pf-coach-days-hint" id="coach-days-hint" role="status"></p>
             {#- the week drawn again is said to a screen reader (the drawing itself is replaced: this line stays) -#}
             <p class="sr-only" id="coach-preview-said" role="status"></p>
             {% with part = "more" %}{% include "partials/coaching_preview.html" %}{% endwith %}
+            {% if kept %}<div class="pf-coach-row pf-coach-dispos">
+                <p><b>Mes disponibilités</b><small>{{ kept }}</small></p>
+                <a class="pf-coach-planedit" id="coach-dispos" href="/settings?outil=dispos#dispos" aria-label="Changer mes disponibilités">Changer</a>
+            </div>{% endif %}
             {% if computed or redo %}
             <div class="pf-coach-row">
                 {%- set run_now = (athlete_name ~ " court" if athlete_name else "Tu cours") ~ " aujourd’hui" -%}
@@ -120,7 +131,8 @@
         return ["race_name", "race_date", "race_km"].every(function (n) { var f = form.elements[n]; return f && f.value.trim(); });
     }
     function sync() {
-        var n = [].filter.call(days, function (d) { return d.checked; }).length;
+        // « Modifier mon plan » asks no day (Réglages does): nothing to count
+        var n = days.length ? [].filter.call(days, function (d) { return d.checked; }).length : 2;
         if (block && fresh) block.hidden = !fresh.checked;
         var i = intent();
         if (races) races.hidden = !!i && i.value !== "course";

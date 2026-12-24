@@ -213,6 +213,22 @@
         phone.querySelector('[data-notif-ask]').addEventListener('click', function () { ask('activer'); });
         ask('etat');
     }
+    /* « Mes disponibilités »: « Enregistrer » once something changes; the long run among the days chosen, 2 to 6 of them */
+    var dispos = document.getElementById('dispos-form');
+    if (dispos) {
+        var bar = dispos.querySelector('[data-dispos-save]'), said = bar.querySelector('[data-dispos-said]'), usual = said.textContent;
+        bar.hidden = !dispos.querySelector('[role="alert"]');
+        dispos.addEventListener('change', function () {
+            var on = [].filter.call(dispos.querySelectorAll('input[name="days"]'), function (i) { return i.checked; }).map(function (i) { return i.value; });
+            var long = dispos.elements.long_day;
+            [].forEach.call(long.options, function (o) { o.disabled = on.indexOf(o.value) < 0; });
+            if (on.length && on.indexOf(long.value) < 0) long.value = on[on.length - 1];
+            var fits = on.length > 1 && on.length < 7;
+            bar.hidden = false;
+            bar.querySelector('button').disabled = !fits;
+            said.textContent = fits ? usual : on.length > 6 ? 'Garde un jour de repos : 6 jours au plus.' : 'Choisis au moins 2 jours.';
+        });
+    }
     /* Profil: « Enregistrer » once a field changes (rendered visible: without JavaScript it stays) */
     var form = document.getElementById('pf-profile-form'), save = form && form.querySelector('.pf-set-save');
     if (save && !save.hasAttribute('data-keep')) {

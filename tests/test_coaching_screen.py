@@ -131,13 +131,12 @@ async def test_the_page_is_the_plan_at_a_glance_and_a_calendar(client, people, d
     assert '<li class="is-base"><i aria-hidden="true"></i>Progression</li>' in plan
     assert "pf-cal-sentence" not in page and "par semaine" not in plan and "nov." not in plan.split("pf-cal-legend")[1]
     # … they are on « Modifier mon plan » › « Comment mon plan est écrit », with the plan's own numbers
-    settings = (await client.get("/settings")).text
     edit = (await client.get("/coaching?refaire=1")).text
     how = edit[edit.index('id="methode"'):]
     how = how[:how.index("</details>")]
     assert re.search(r'<li class="is-base" aria-current="step"><i aria-hidden="true"></i><b>Progression '
                      r'<small>en ce moment</small></b><span>\d+[^<]*[a-zéû]+\.?</span></li>', how), "the phase of today"
-    assert re.search(r"<p class=\"pf-srow-msg\">De \dh\d\d à \dh\d\d par semaine", settings), "« Mon plan »"
+    assert re.search(r"<p class=\"pf-srow-msg\">De \dh\d\d à \dh\d\d par semaine", how), "the volume, in words"
     # « Semaine | Mois » and ‹ › on one row, the week's title under it, short; the week's line in words
     top = page[page.index('class="pf-cal-bar-top"'):page.index('data-view="semaine"')]
     assert 'id="coach-vue-semaine"' in top and 'id="coach-next-w"' in top and 'id="coach-next-m"' in top
