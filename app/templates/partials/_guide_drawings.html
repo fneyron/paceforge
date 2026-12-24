@@ -24,7 +24,7 @@
 {% macro _dots(points) %}{% for x, y in points %}<circle cx="{{ x }}" cy="{{ y }}" r="2.6" class="g-dot"/>{% endfor %}{% endmacro %}
 
 {% macro drawing(key) -%}
-<svg class="pf-guide-draw" viewBox="0 0 112 60" aria-hidden="true" focusable="false">
+<svg class="pf-guide-draw" width="112" height="60" viewBox="0 0 112 60" aria-hidden="true" focusable="false">
 {%- if key == "orbite" -%}
     {% for x, h in ((8, 24), (28, 30), (48, 20), (68, 28), (88, 32)) %}<rect x="{{ x }}" y="{{ 42 - h }}" width="14" height="{{ h }}" rx="2" class="g-sleep is-pale"/>{% endfor %}
     <path d="M15 24L35 16L55 28L75 20L95 12" class="g-line"/>{% for x, y in ((15, 24), (35, 16), (55, 28), (75, 20), (95, 12)) %}<circle cx="{{ x }}" cy="{{ y }}" r="3" class="g-ok"/>{% endfor %}
@@ -66,7 +66,7 @@
 
 {#- the marks every chart shares, named where they are -#}
 {% macro legend() -%}
-<svg class="pf-guide-sketch" viewBox="0 0 320 128" role="img" aria-label="Un point est une mesure, la ligne ta moyenne, la bande ton habituel. La ligne est orange hors de ton habituel, en pointillé s’il manque des mesures.">
+<svg class="pf-guide-sketch" width="320" height="128" viewBox="0 0 320 128" role="img" aria-label="Un point est une mesure, la ligne ta moyenne, la bande ton habituel. La ligne est orange hors de ton habituel, en pointillé s’il manque des mesures.">
     <rect x="4" y="44" width="312" height="40" class="g-band"/>
     {{ _dots([(16, 52), (24, 74), (54, 74), (72, 54), (92, 76), (112, 51), (196, 72), (214, 80), (232, 96), (250, 90), (268, 108), (286, 96)]) }}
     <path d="M10 62C40 66 70 60 112 66" class="g-line is-ok"/><path d="M112 66L190 72" class="g-dash"/><path d="M190 72C205 73 212 78 220 84" class="g-line is-ok"/><path d="M220 84C240 100 262 101 300 101" class="g-line is-warn"/>
