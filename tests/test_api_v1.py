@@ -120,8 +120,9 @@ async def test_the_fresh_key_crosses_the_session_encrypted(client, athlete):
     page = await client.get("/settings")
     await client.post("/settings/api-tokens", data={"name": "Clé", "csrf_token": _csrf(page.text)})
     payload = _session(client)
-    assert "api_new" in payload and "pf_" not in payload
+    assert "api_new" in payload
     token = re.search(r"(pf_[A-Za-z0-9_-]{43})", (await client.get("/settings")).text)[1]
+    assert token not in payload  # the key itself: the ciphertext may hold « pf_ » by chance
     assert token not in _session(client) and "api_new" not in _session(client)
 
 
