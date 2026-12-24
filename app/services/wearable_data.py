@@ -13,8 +13,8 @@ made on the provider's side looks like that), go within the hour.
 
 Attribution: WHOOP's « Brand & Design Guidelines » (the PDF linked from developer.whoop.com/docs/developing/
 design-guidelines, page « Attribution »): « Ensure that any data from WHOOP communicates it as such » (« Data by »,
-« Imported from », « Powered by »): Santé says « Données fournies par WHOOP » under its heading while WHOOP's nights
-are among what it reads. Text only: no logo (§5 « WHOOP Brand »: no brand element without written approval). Oura's
+« Imported from », « Powered by »), no place prescribed: Santé's one line at its foot names WHOOP with every other brand
+(`sante.providers`; the owner, 24 Dec 2026, wanted no second line under the heading). Text only: no logo (§5 « WHOOP Brand »: no brand element without written approval). Oura's
 API brand guidelines ask for no attribution line: its nights say their source as every other's (the source name).
 """
 from __future__ import annotations
@@ -32,7 +32,6 @@ logger = logging.getLogger(__name__)
 
 SOURCES = {"oura": "Oura", "whoop": "WHOOP"}  # the provider → the health rows' source (connectors.oura, whoop)
 STALE_LINK_DAYS = 30  # a link « à reconnecter » with nothing received for this long is let go, its data with it
-LINE = "Données fournies par WHOOP"
 
 
 async def linked(db: AsyncSession, user_id: int, provider: str) -> bool:
@@ -113,21 +112,3 @@ async def profile_weight(db: AsyncSession, user_id: int, source: str, kg: float 
     now = datetime.now(timezone.utc)
     return await store_daily(db, user_id, [Daily("weight", now.date(), round(kg, 2),
                                                  {"profile": True, "read_at": now.isoformat(), "via": via})], source)
-
-
-# ── attribution (WHOOP) ─────────────────────────────────────────────────────
-
-def whoop_line() -> dict:
-    """What partials/data_source.html prints."""
-    return {"source": "whoop", "line": LINE, "model": None, "name": "WHOOP"}
-
-
-def whoop_clause(user_id: int, since_days: int = 120):
-    """The EXISTS of « WHOOP's nights are among what this page reads » (Santé asks it with the others, one statement)."""
-    since = datetime.now(timezone.utc) - timedelta(days=since_days)
-    return exists().where(HealthMetric.user_id == user_id, HealthMetric.source == SOURCES["whoop"],
-                          HealthMetric.date >= since.date())
-
-
-def whoop_dict(nights) -> dict:
-    return {"nights": bool(nights), "any": bool(nights), "line": whoop_line()}

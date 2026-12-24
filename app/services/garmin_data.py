@@ -142,15 +142,13 @@ async def uses_garmin(db: AsyncSession, user_id: int, *, since_days: int = 120) 
     return uses_dict(*(await db.execute(select(*uses_clauses(user_id, since_days)))).one())
 
 
-async def uses_sources(db: AsyncSession, user_id: int, *, since_days: int = 120) -> tuple[dict, dict, dict]:
-    """(COROS's `uses_coros`, Garmin's `uses_garmin`, WHOOP's nights: wearable_data) in one statement (Santé's
-    budget)."""
-    from app.services import coros_data, wearable_data
+async def uses_sources(db: AsyncSession, user_id: int, *, since_days: int = 120) -> tuple[dict, dict]:
+    """(COROS's `uses_coros`, Garmin's `uses_garmin`) in one statement (Santé's budget)."""
+    from app.services import coros_data
 
     row = (await db.execute(select(*coros_data.uses_clauses(user_id, since_days),
-                                   *uses_clauses(user_id, since_days),
-                                   wearable_data.whoop_clause(user_id, since_days)))).one()
-    return coros_data.uses_dict(*row[:2]), uses_dict(*row[2:5]), wearable_data.whoop_dict(row[5])
+                                   *uses_clauses(user_id, since_days)))).one()
+    return coros_data.uses_dict(*row[:2]), uses_dict(*row[2:5])
 
 
 def uses_clauses(user_id: int, since_days: int = 120) -> tuple:

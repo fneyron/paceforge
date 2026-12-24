@@ -480,8 +480,8 @@ charte : https://developer.whoop.com/docs/developing/design-guidelines et son PD
 | §4 « Prohibitions on WHOOP Data » | Pas de LLM/IA créé, testé, entraîné ou amélioré avec les données | Lecture stricte : aucune donnée WHOOP vers l’IA du plan, quels que soient les interrupteurs |
 | §4 | Ne pas exposer les données à d’autres utilisateurs sans opt-in explicite | Même interrupteur de partage que ci-dessus |
 | §4 | Pas de copies permanentes ni de bases | Effacement avec le lien et au retrait du consentement ; **à arbitrer** : nous gardons les nuits tant que le lien existe (voir « Décision ouverte ») |
-| §4 | Ne pas travestir la source | Source « WHOOP » sur chaque ligne ; « Données fournies par WHOOP » sur Santé |
-| Charte, « Attribution » | « Ensure that any data from WHOOP communicates it as such » (« Data by », « Imported from », « Powered by ») ; ne pas renommer leurs métriques propriétaires | Ligne « Données fournies par WHOOP » sous le titre de Santé tant que ses nuits y sont lues ; aucun score WHOOP lu ni affiché |
+| §4 | Ne pas travestir la source | Source « WHOOP » sur chaque ligne ; WHOOP nommé dans la ligne « Données fournies par … » au bas de Santé |
+| Charte, « Attribution » | « Ensure that any data from WHOOP communicates it as such » (« Data by », « Imported from », « Powered by ») ; ne pas renommer leurs métriques propriétaires | WHOOP nommé, avec les autres marques, dans la petite ligne au bas de Santé (la charte n’impose pas d’endroit) ; aucun score WHOOP lu ni affiché |
 | §5 « WHOOP Brand », « Publicity » | Pas de marque sans accord écrit ; pas de partenariat suggéré ; pas d’annonce | Texte seul, aucun logo |
 | §3 « API Prohibitions » | Pas de dispositif médical, pas de conseil médical | Santé reste un suivi sportif, sans diagnostic |
 | §2 « Application Security » | Chiffrement en transit et au repos ; incident sous 48 h à security-notifications@whoop.com | Jetons chiffrés (Fernet), HTTPS ; incident : au propriétaire |

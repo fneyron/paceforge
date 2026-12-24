@@ -842,15 +842,15 @@ def test_the_default_order_and_one_source_per_day():
     assert chosen[D, "sleep"].source == "Oura" and chosen[D, "hrv"].source == "Oura"  # the night's own source
 
 
-async def test_santé_says_whoops_nights_are_whoops(db_session, test_user):
-    from app.services import garmin_data
-
-    _, _, used = await garmin_data.uses_sources(db_session, test_user.id)
-    assert not used["nights"]
-    db_session.add(HealthMetric(user_id=test_user.id, date=D, metric="sleep", value=400, source="WHOOP"))
-    await db_session.flush()
-    _, _, used = await garmin_data.uses_sources(db_session, test_user.id)
-    assert used["nights"] and used["line"]["line"] == "Données fournies par WHOOP"
+async def test_santé_names_whoop_once_at_its_foot(as_user, db_session, test_user):
+    """The credit WHOOP's guidelines ask for, in the page's one small line: never a line of its own on top."""
+    today = datetime.now(timezone.utc).date()
+    for source, day in (("COROS", today - timedelta(days=1)), ("WHOOP", today)):
+        db_session.add(HealthMetric(user_id=test_user.id, date=day, metric="sleep", value=400, source=source))
+    await db_session.commit()
+    page = (await as_user.get("/sante")).text
+    assert page.count("Données fournies par") == 1 and "Données fournies par COROS et WHOOP</p>" in page
+    assert page.index("Données fournies par") > page.index("pf-dials")
 
 
 async def test_their_nights_never_reach_the_ai(db_session, test_user, monkeypatch):

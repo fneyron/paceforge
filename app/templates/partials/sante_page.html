@@ -12,8 +12,6 @@
 {% set g = p.garmin if p.garmin is defined and p.garmin else none %}
 {% macro garmin_for(g, kind, derived=false) %}{% if g and g[kind] %}{{ data_src.line(g.derived if derived else g.line, "pf-source-panel") }}{% endif %}{% endmacro %}
 {% if g and g.any %}{{ data_src.line(g.line, "pf-source-head") }}{% endif %}
-{#- WHOOP's guidelines (« Attribution »: services/wearable_data): one line under the heading while its nights feed the page -#}
-{% if p.whoop is defined and p.whoop and p.whoop.nights %}{{ data_src.line(p.whoop.line, "pf-source-head") }}{% endif %}
 <div class="pf-dials">
     {% for d in p.dials %}{{ viz.viz_ring(d, show_note=d.key != "recup" or d.reason) }}{% endfor %}
 </div>
@@ -239,7 +237,8 @@
 {% endif %}
 </div>
 {#- one small line at the foot naming every brand the measures came from (owner, 2026-12-18: « garde en petit alors et
-    met tout le monde pour que ce soit clair »): COROS's art. 14.5 among them; the fitness-only line its art. 7.5 -#}
+    met tout le monde pour que ce soit clair »): COROS's art. 14.5 and WHOOP's « Attribution »
+    (services/wearable_data) among them; the fitness-only line its art. 7.5 -#}
 {% if from_coros %}{{ coros_src.fitness_only("pf-fitness-foot") }}{% endif %}
 {% set brands = p.providers if p.providers is defined and p.providers else (["COROS"] if from_coros else []) %}
 {% if from_coros and "COROS" not in brands %}{% set brands = ["COROS"] + brands %}{% endif %}
