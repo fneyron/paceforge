@@ -996,7 +996,7 @@ function Companion() {
     </View> : webVisible && (concealBridge || concealLoading) ? <View style={styles.returning} accessibilityLabel="Chargement de PaceForge"><ActivityIndicator color="#0b5f6e" /></View> : null}
     <View style={[styles.web, (!webVisible || concealBridge || concealLoading || !!loadError) && styles.hidden]} pointerEvents={webVisible && !concealBridge && !concealLoading && !loadError ? 'auto' : 'none'} accessibilityElementsHidden={!webVisible || concealBridge || concealLoading || !!loadError} importantForAccessibility={webVisible && !concealBridge && !concealLoading && !loadError ? 'auto' : 'no-hide-descendants'}>
       {showWeb && !onSettings && !pageBack && <Button text="Retour aux réglages" disabled={busy && !pending.current} onPress={() => { if (pending.current) { web.current?.stopLoading(); restoreSync(); finish(); setShowWeb(false); setTab('devices'); setDetail(null); setStatus(''); } else openTab('devices'); }} secondary />}
-      {webStarted && <WebView ref={web} source={{ uri: url }} style={styles.web} sharedCookiesEnabled thirdPartyCookiesEnabled={false}
+      {webStarted && <WebView ref={web} source={{ uri: url }} style={[styles.web, night && styles.darkWeb]} refreshControlLightMode={night} sharedCookiesEnabled thirdPartyCookiesEnabled={false}
         pullToRefreshEnabled={Platform.OS === 'ios' && webVisible && !concealBridge && (refreshable(documentUrl.current) || reloadable(documentUrl.current)) && !busy && !pageRefreshing}
         bounces decelerationRate={Platform.OS === 'ios' ? 'normal' : undefined} automaticallyAdjustContentInsets={false} contentInsetAdjustmentBehavior="never"
         injectedJavaScriptBeforeContentLoaded={shellScript + textScaleScript} injectedJavaScript={shellScript + textScaleScript}
@@ -1144,6 +1144,8 @@ const styles = StyleSheet.create({
   tabs: { flexDirection: 'row', paddingHorizontal: 8, gap: 4, backgroundColor: '#fff', borderTopWidth: StyleSheet.hairlineWidth, borderColor: '#e4ebed' },
   tab: { flex: 1, alignItems: 'center', gap: 3, paddingTop: 7, paddingBottom: 7, borderTopWidth: 2, borderTopColor: 'transparent' }, tabIcon: { width: 24, height: 24 }, active: { borderTopColor: '#0b5f6e' },
   tabText: { fontSize: 12, textAlign: 'center', color: '#63636a', fontWeight: '500' }, activeText: { color: '#0b5f6e', fontWeight: '700' },
+  // what shows above a page pulled down: the WebView's own background, white unless told (owner's capture, 2026-12-24)
+  darkWeb: { backgroundColor: '#0e0e10' },
   darkSurface: { backgroundColor: '#0e0e10', borderColor: '#2c2c31' }, darkInk: { color: '#f4f4f6' },
   darkMuted: { color: '#a6a6ad' }, darkAccent: { color: '#5cc3d1' }, darkActive: { borderTopColor: '#5cc3d1' },
 });

@@ -1,5 +1,6 @@
 """Santé read at a glance (owner, 2026-12-24: « Il y a des I partout beaucoup de texte rends ça plus visuel stp »)."""
 import pathlib
+import re
 from datetime import date, timedelta
 
 from app.services import viz
@@ -45,3 +46,18 @@ def test_a_tip_never_makes_the_page_slide_sideways():
     css = (ROOT / "app/static/css/interface.css").read_text()
     assert "max-width: min(280px, 100%); white-space: normal" in js
     assert "#main-content:has(.pf-sante4) { overflow-x: clip; }" in css
+
+
+def test_the_thirty_days_say_training_once_in_the_key():
+    """Owner's capture (2026-12-24, 23:34): the word printed over the strip ran into a tall bar."""
+    js = (ROOT / "app/static/js/sante-charts.js").read_text()
+    assert 'text: "entraînement"' not in js
+    assert "entraînement</span>" in (ROOT / "app/templates/partials/sante_charts.html").read_text()
+
+
+def test_the_app_keeps_its_dark_ground_above_a_page_pulled_down():
+    """Owner's capture (2026-12-24, 23:34): react-native-webview's background is white unless told."""
+    app = (ROOT / "mobile/App.tsx").read_text()
+    dark = re.search(r"\.dark \{.*?--pf-bg: (\d+) (\d+) (\d+);", (ROOT / "app/static/css/theme.css").read_text(), re.S)
+    assert "style={[styles.web, night && styles.darkWeb]} refreshControlLightMode={night}" in app
+    assert "darkWeb: { backgroundColor: '#%02x%02x%02x' }" % tuple(map(int, dark.groups())) in app
