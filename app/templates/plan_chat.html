@@ -6,7 +6,7 @@
 {% block content %}
 <div class="pf-chat-page" data-screen-label="{{ chat.TITLE }}">
     <a class="pf-back" href="/coaching">{{ icon("chev-l", "w-4 h-4") }}Coaching</a>
-    <h1 class="pf-h1">{{ chat.TITLE }}</h1>
+    <h1 class="pf-h1 pf-h1-sub">{{ chat.TITLE }}</h1>
     {% if on %}{% include "partials/plan_chat.html" %}
     {% else %}
     <p class="pf-chat-intro">{{ chat.CONSENT }}</p>
