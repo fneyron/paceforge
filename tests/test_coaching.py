@@ -685,9 +685,11 @@ async def test_the_coach_sees_the_plan_and_edits_it_never_more(client, people, b
     added = next(r for r in await _rows(db_session, athlete) if r.origin == "coach")
     assert (added.day, added.kind, added.minutes, added.pinned, added.auto_day) == (target, "seance", 55, True, None)
     generated = next(r for r in await _rows(db_session, athlete) if r.origin == "auto" and r.day > same_today)
-    r = await client.post(f"{base}/sessions/{generated.id}/edit", data={"kind": "footing", "minutes": "40"}, headers=HTMX)
+    minutes = 40 if (generated.kind, generated.minutes) != ("footing", 40) else 50  # never what the plan wrote that day
+    r = await client.post(f"{base}/sessions/{generated.id}/edit", data={"kind": "footing", "minutes": str(minutes)},
+                          headers=HTMX)
     await db_session.refresh(generated)
-    assert (generated.minutes, generated.pinned, generated.origin) == (40, True, "coach")
+    assert (generated.minutes, generated.pinned, generated.origin) == (minutes, True, "coach")
     r = await client.post(f"{base}/sessions/{generated.id}/delete", headers=HTMX)
     await db_session.refresh(generated)
     assert generated.status == "cancelled", "kept, so that the regeneration does not make it again"
