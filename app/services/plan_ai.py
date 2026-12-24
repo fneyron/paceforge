@@ -77,7 +77,7 @@ TRIGGERS = {ACTIVITY: "après ta sortie", MISSED: "après une séance manquée",
             RECOVERY: "après ta récupération du matin", AVAILABILITY: "après un changement de tes jours"}
 
 # the words of Réglages and of the adjustments (docs/coaching.md › « L’ajustement par une IA »)
-SWITCH_TITLE = "Ajustement par une IA"  # Réglages › Plan: the switch's label (owner, Dec 2026)
+SWITCH_TITLE = "Ajustement par une IA"  # « Modifier mon plan »: the switch's label (owner, Dec 2026)
 def health_data(user: User | None) -> bool:
     """Health data may go in the dossier: PLAN_AI_HEALTH_DATA (off until the provider's DPA covers special
     categories) and the athlete's consent to health data."""
@@ -133,7 +133,7 @@ async def active(db: AsyncSession, user: User | None) -> bool:
 
 
 async def offer(db: AsyncSession, user: User) -> dict | None:
-    """What Réglages shows of the switch: None (not offered: the feature off, not in the pilot, no Coaching), else
+    """What « Modifier mon plan » shows of the switch: None (not offered: the feature off, not in the pilot, no Coaching), else
     {title, text, on, since, off_text}."""
     if not features.plan_ai_for(user):
         return None

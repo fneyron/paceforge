@@ -19,7 +19,7 @@
             <input id="coach-code" name="code" class="pf-input" placeholder="Son code : ABCD-EFGH" maxlength="12" autocomplete="off" autocapitalize="characters" spellcheck="false" required{% if error %} aria-invalid="true" aria-describedby="coach-code-error"{% endif %}>
             <button type="submit" class="pf-btn pf-btn-primary">Suivre</button>
         </div>
-        <p class="pf-srow-msg">Le code se trouve chez la personne à suivre, dans Réglages, « Partager mon plan ».</p>
+        <p class="pf-srow-msg">Le code se trouve chez la personne à suivre, dans Coaching › « Modifier », « Partager mon plan ».</p>
         {% if error %}<p id="coach-code-error" class="pf-coach-error" role="alert">{{ error }}</p>{% endif %}
     </form>
     </div>

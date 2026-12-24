@@ -346,14 +346,14 @@ async def test_the_switch_in_reglages(client, db_session, fake, monkeypatch):
     client._transport.app.dependency_overrides[get_current_user] = lambda: user
     async with httpx.AsyncClient(transport=client._transport, base_url="https://test") as web:
         r = await web.post("/settings/coros/workouts", data={"value": "on"})
-        assert r.status_code == 303 and r.headers["location"] == "/settings?outil=montre#entrainement"
+        assert r.status_code == 303 and r.headers["location"] == "/coaching?refaire=1&outil=montre#coros-seances"
         assert queued == [user.id] and (await cw.offer(db_session, user)) == {"on": True}
         await web.post("/settings/coros/workouts", data={"value": "on"})
         assert queued == [user.id]
         r = await web.post("/settings/coros/workouts", data={"value": "on", "jour": "2026-12-10"})
         assert r.headers["location"] == "/coaching?d=2026-12-10"
         r = await web.post("/settings/coros/workouts", data={"value": "off", "jour": "//evil.example"})
-        assert r.headers["location"] == "/settings?outil=montre#entrainement"
+        assert r.headers["location"] == "/coaching?refaire=1&outil=montre#coros-seances"
         assert (await cw.offer(db_session, user)) == {"on": False}
 
 

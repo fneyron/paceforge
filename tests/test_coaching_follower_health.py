@@ -113,13 +113,13 @@ async def test_the_athlete_turns_it_on_and_off_per_person_with_its_date(client, 
     await _scene(client, db_session, people, clock)
     db_session.add(CoachingLink(athlete_id=athlete.id, coach_id=other.id))
     await db_session.flush()
-    page = (await _as(client, athlete).get("/settings?outil=partage")).text
+    page = (await _as(client, athlete).get("/coaching?refaire=1&outil=partage")).text
     panel = page.split('id="partage"')[1].split("</details>")[0]
     assert LEAD in panel and "jamais tes données de santé" not in panel
     assert SWITCH_LABEL in panel and SWITCH_SAID in panel and "Montrer aussi mon cardio et ma récupération à Autre" in panel
     assert 'aria-checked="false"' in _switch(panel, coach.id) and 'value="on"' in _switch(panel, coach.id)
     r = await client.post(f"/coaching/coaches/{coach.id}/sante", data={"value": "on"})
-    assert r.status_code == 303 and r.headers["location"] == "/settings?outil=partage#partage"
+    assert r.status_code == 303 and r.headers["location"] == "/coaching?refaire=1&outil=partage#partage"
     page = (await client.get(r.headers["location"])).text
     assert 'aria-checked="true"' in _switch(page, coach.id)
     assert 'aria-checked="false"' in _switch(page, other.id), "per person"
@@ -132,7 +132,7 @@ async def test_the_athlete_turns_it_on_and_off_per_person_with_its_date(client, 
     assert cv.NEVER_WHY not in how and cv.SHARED_WHY in how
     # off in one tap, without JavaScript too
     r = await client.post(f"/coaching/coaches/{coach.id}/sante", data={"value": "off"})
-    assert r.status_code == 303 and r.headers["location"] == "/settings?outil=partage#partage"
+    assert r.status_code == 303 and r.headers["location"] == "/coaching?refaire=1&outil=partage#partage"
     await db_session.refresh(link)
     assert link.health_shared_at is None
     how = (await client.get("/coaching?refaire=1")).text.split('id="methode"')[1]
@@ -162,7 +162,7 @@ async def test_without_the_athletes_health_consent_there_is_no_switch(client, pe
     await _scene(client, db_session, people, clock)
     athlete.health_consent_at = athlete.health_consent_version = None
     await db_session.flush()
-    page = (await _as(client, athlete).get("/settings?outil=partage")).text
+    page = (await _as(client, athlete).get("/coaching?refaire=1&outil=partage")).text
     panel = page.split('id="partage"')[1].split("</details>")[0]
     assert f'id="coach-health-{coach.id}"' not in panel and "donne d’abord ton accord" in panel and LEAD in panel
     r = await client.post(f"/coaching/coaches/{coach.id}/sante", data={"value": "on"})

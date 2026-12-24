@@ -56,7 +56,7 @@
                     if (!r.ok) throw new Error(String(r.status));
                     if (!reload) return;
                     // back on « Mon agenda », read again (the same address with another fragment would not reload)
-                    var agenda = "/settings?outil=agenda";
+                    var agenda = "/coaching?refaire=1&outil=agenda";
                     if (location.pathname + location.search === agenda) { location.hash = "agenda"; location.reload(); }
                     else location.replace(agenda + "#agenda");
                 })

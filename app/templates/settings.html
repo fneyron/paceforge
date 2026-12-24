@@ -4,7 +4,7 @@
 
 {#- Réglages: a settings list, as phones do it (owner, Dec 2026: « la page settings est pourrie », then « mieux, tu
     peux encore simplifier »). The account card, then groups of rows — Connexions first (what people come for),
-    Profil, Entraînement, Partage, Notifications, Données —, the session's card, the legal links in one quiet line. A row: an icon, the label, the value
+    Profil, Notifications, Données —, the session's card, the legal links in one quiet line. A row: an icon, the label, the value
     or control on the right, a chevron when it opens something. A row's detail opens in place (<details>, no script
     needed); a row that came back with a message is open from the server, and the script at the end opens the one
     holding the page's #anchor. The same page in the app's web view: pf-native-only / pf-browser-only decide. -#}
@@ -116,9 +116,6 @@
         </form>
     </section>
 
-    <!-- Entraînement and Partage: the plan's settings, once Coaching's « Options du plan » (owner, 21 Dec. 2026) -->
-    {% include "partials/settings_plan.html" %}
-
     <!-- Notifications: what PaceForge may tell, by push and by mail -->
     {% include "partials/settings_notifications.html" %}
 
@@ -127,6 +124,7 @@
     {% set api_open = api_ok is defined and api_ok or api_error is defined and api_error or api_new is defined and api_new %}
     <section class="pf-set-group" id="donnees" aria-labelledby="set-donnees">
         <h2 class="pf-set-gh" id="set-donnees">Données</h2>
+        {% if plan_ai_ok is defined and plan_ai_ok %}<p class="pf-note pf-set-flash" role="status">{{ plan_ai_ok }}</p>{% endif %}
         <div class="pf-set-card">
             {#- a row that unfolds, like every row with a chevron (owner, 21 Dec. 2026: « Uniforme avec le reste ? »).
                 A browser saves the ZIP; the phone app's web view has no downloads: it says where -#}
@@ -153,6 +151,7 @@
                     {% endif %}
                 </div>
             </details>
+            {% include "partials/plan_ai_switch.html" %}
             {% if request.app.state.api_visible() %}
             <details class="pf-srow-d scroll-mt-20" id="api"{% if api_open %} open{% endif %}>
                 <summary class="pf-srow">{{ ic('key') }}<span class="pf-srow-label">Accès API</span><span class="pf-srow-val">{% if api_tokens %}{{ api_tokens|length }} clé{{ 's' if api_tokens|length > 1 }}{% else %}Aucune clé{% endif %}</span>{{ chev() }}</summary>
@@ -183,32 +182,9 @@
 
     <nav class="pf-set-legal" aria-label="Informations légales"><a href="/privacy">Confidentialité</a><span aria-hidden="true">·</span><a href="/cgu">CGU</a><span aria-hidden="true">·</span><a href="/mentions-legales">Mentions légales</a></nav>
 </div>
+{% include "partials/_open_row.html" %}
 <script>
-/* a page opened on an anchor (#coros, #official-garmin, #effacer-sante…): the row holding it opens */
 (function () {
-    function openTarget() {
-        var id = location.hash.slice(1), el;
-        try { el = id && document.getElementById(decodeURIComponent(id)); } catch (e) { el = null; }
-        for (var d = el && el.closest('details'); d; d = d.parentElement && d.parentElement.closest('details')) d.open = true;
-    }
-    openTarget();
-    window.addEventListener('hashchange', openTarget);
-    /* « Copier l’adresse »: the plan's calendar feed for another calendar app, never shown on the page */
-    document.addEventListener("click", function (event) {
-        var copy = event.target.closest && event.target.closest("[data-copy-value]");
-        if (!copy) return;
-        var value = copy.getAttribute("data-copy-value");
-        var done = function () { if (window.pfToast) pfToast("Adresse copiée"); };
-        var fallback = function () {
-            var area = document.createElement("textarea");
-            area.value = value; area.setAttribute("readonly", ""); area.style.position = "fixed"; area.style.opacity = "0";
-            document.body.appendChild(area); area.select();
-            try { if (document.execCommand("copy")) done(); } catch (_) {}
-            document.body.removeChild(area);
-        };
-        if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(value).then(done, fallback);
-        else fallback();
-    });
     /* Notifications in the app: it answers whether the phone lets them through (paceforgeNotifications: mobile/App.tsx);
        an app older than 24 Dec 2026 does not answer, and the row stays hidden */
     var phone = document.getElementById('notif-phone');
@@ -217,22 +193,6 @@
         window.paceforgeNotifications = function (state) { phone.hidden = state === 'granted'; };
         phone.querySelector('[data-notif-ask]').addEventListener('click', function () { ask('activer'); });
         ask('etat');
-    }
-    /* « Mes disponibilités »: « Enregistrer » once something changes; the long run among the days chosen, 2 to 6 of them */
-    var dispos = document.getElementById('dispos-form');
-    if (dispos) {
-        var bar = dispos.querySelector('[data-dispos-save]'), said = bar.querySelector('[data-dispos-said]'), usual = said.textContent;
-        bar.hidden = !dispos.querySelector('[role="alert"]');
-        dispos.addEventListener('change', function () {
-            var on = [].filter.call(dispos.querySelectorAll('input[name="days"]'), function (i) { return i.checked; }).map(function (i) { return i.value; });
-            var long = dispos.elements.long_day;
-            [].forEach.call(long.options, function (o) { o.disabled = on.indexOf(o.value) < 0; });
-            if (on.length && on.indexOf(long.value) < 0) long.value = on[on.length - 1];
-            var fits = on.length > 1 && on.length < 7;
-            bar.hidden = false;
-            bar.querySelector('button').disabled = !fits;
-            said.textContent = fits ? usual : on.length > 6 ? 'Garde un jour de repos : 6 jours au plus.' : 'Choisis au moins 2 jours.';
-        });
     }
     /* Profil: « Enregistrer » once a field changes (rendered visible: without JavaScript it stays) */
     var form = document.getElementById('pf-profile-form'), save = form && form.querySelector('.pf-set-save');
@@ -244,5 +204,4 @@
     }
 })();
 </script>
-{% if tools %}<script defer src="/static/js/coaching-agenda.js?v={{ request.app.state.asset_v('js/coaching-agenda.js') }}"></script>{% endif %}
 {% endblock content %}

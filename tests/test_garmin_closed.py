@@ -144,7 +144,7 @@ async def test_privacy_says_who_receives_garmin_data_when_the_ai_may_read_it(cli
     assert "apprentissage automatique" not in text and "Seul OVH" not in text
     assert "jamais vendues et ne servent jamais à entraîner un modèle d’IA" in text
     assert "OVH, qui héberge PaceForge, les reçoit" in text and "envoyées à Anthropic pour cet ajustement" in text
-    assert "Tu le désactives d’un geste dans Réglages" in text
+    assert "Tu le désactives d’un geste dans Coaching" in text
     monkeypatch.setattr(settings, "PLAN_AI_GARMIN_DATA", False)
     assert "aucun apprentissage automatique ne les lit. Seul OVH" in paragraph((await client.get("/privacy")).text)
 

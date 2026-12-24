@@ -134,11 +134,11 @@ async def test_a_course_imported_later_is_offered_by_refaire_le_plan(client, peo
     athlete = people.athlete
     _as(client, athlete)
     await client.post("/coaching/plan", data=_story())
-    redo = (await client.get("/coaching?refaire=1")).text
+    redo = (await client.get("/coaching?refaire=1&objectif=1")).text
     assert re.search(r'value="race" checked>.*?10 km du lac d', redo, re.S), "its own race, chosen again"
     route = await _race(db_session, athlete, ANNECY, course=False, name="10 km du lac d’Annecy (parcours)",
                         sport="road")
-    redo = (await client.get("/coaching?refaire=1")).text
+    redo = (await client.get("/coaching?refaire=1&objectif=1")).text
     assert f'value="{route.id}"' in redo and 'value="race"' in redo
     r = await client.post("/coaching/plan", data={"goal": str(route.id), "days": ["1", "6"], "long_day": "6",
                                                   "base": "120"})

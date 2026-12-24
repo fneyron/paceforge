@@ -150,7 +150,7 @@ Les changements (`changes`, `pause_days`) :
   la pause disparaissent, rien n'est rattrapé et la reprise est progressive. Une fièvre ou un malaise général : pas de
   course tant que ce n'est pas passé ; propose 3 jours si la durée est inconnue.
 - Ce que tu ne peux pas changer toi-même, dis où le faire : « Modifier » sur la ligne de l'objectif dans Coaching
-  (course, volume), Réglages › Mes disponibilités (jours, sortie longue), la séance de renforcement elle-même (la
+  (course, volume, « Mes disponibilités » pour les jours et la sortie longue), la séance de renforcement elle-même (la
   retirer du plan), « + » puis « Une séance » (en ajouter une), le détail d'une séance puis « Modifier » (une séance
   changeable=false, sauf la course)."""
 
