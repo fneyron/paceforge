@@ -65,6 +65,7 @@ def test_measures_and_card():
     c = ls.card(found)
     assert c["ready"] and c["tone"] == "up" and c["change_text"].startswith("+")
     assert c["share"] == f"{100 * (1000 / 264) / 4.0:.0f}" and len(c["chart"]["share"]) == 6
+    assert c["chart"]["days"][-1] == found[-1].day.isoformat()  # each point at its date
     # without an HR reference or a critical speed: nothing
     assert ls.measures(runs, None, lambda day: 4.0) == []
     assert ls.measures(runs, REF, lambda day: None) == []

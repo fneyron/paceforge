@@ -9,6 +9,7 @@ from app.models.health import HealthMetric
 from app.models.mobile import MobileDaily
 from app.services import sante
 from app.services import sante_trends as tr
+from app.services import viz
 from tests.test_sante_score import D, _nights, _rich
 from tests.test_viz import _env
 
@@ -121,3 +122,32 @@ async def test_a_typed_weight_stays_a_value_without_a_chart(db_session, test_use
 def test_night_hr_has_one_curve_without_a_duplicate_trend():
     p = sante._compute(_nights(_rich()), [], D, D, None, {}, True, 190, {})
     assert p["fc"] and "hr_trend" not in p
+
+
+def test_weigh_ins_with_a_long_gap_read_as_one_line_on_a_round_axis():
+    """The owner's capture (2026-12-24): weigh-ins in October, none for seven weeks, then four in December. The mean was
+    two loose staircases, the highest weigh-in lay above the last number, two grid lines touched each other."""
+    kg = {75: 73.3, 73: 74.6, 72: 71.5, 69: 72.4, 68: 71.3, 65: 71.5, 58: 72.1, 56: 72.1, 5: 75.3, 4: 74.4, 3: 73.8, 2: 74.0}
+    days = tr.days_to(TODAY)
+    values = [kg.get((TODAY - d).days) for d in days]
+    means, counts = tr.trailing(values, 14, 2)
+    c = tr.chart("weight", "gap", "Poids", days, values, means, counts, unit="kg", digits=1, min_span=3)
+    ec = c["ec"]
+    assert [t["label"] for t in c["ticks"]] == ["70", "72", "74", "76"]  # every line numbered, evenly apart
+    assert (ec["lohi"], ec["step"]) == ([70, 76], 2)
+    assert [run["gap"] for run in ec["joined"]] == [False, False, True]
+    before, after, bridge = (run["pts"] for run in ec["joined"])
+    assert bridge == [before[-1], after[0]]  # the time without a weigh-in is joined, dashed
+    assert all(values[i] is not None for run in ec["joined"] for i, _ in run["pts"])  # no staircase between them
+    assert c["mean"].count("M") == 2 and c["mean_gap"].count("M") == 1
+    assert _env().from_string("{% import 'partials/_viz.html' as v %}{{ v.viz_night_card(c, 'Poids') }}").render(
+        c=c).count("is-gap") == 1
+
+
+@pytest.mark.parametrize(("values", "span", "expected"), [
+    ([14.8, 16.9], 4, (14, 18, 2)), ([70.0], 3, (68, 71, 1)), ([64.2, 65.1], 3, (63, 66, 1)), ([60.0, 90.0], 3, (60, 90, 10)),
+])
+def test_the_weigh_ins_axis_ends_on_round_values_around_the_points(values, span, expected):
+    lo, hi, step = expected
+    got = viz.round_span(values, span)
+    assert got == expected and lo <= min(values) and hi >= max(values) and (hi - lo) % step == 0

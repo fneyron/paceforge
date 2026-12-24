@@ -142,6 +142,7 @@ def card(found: list[Measure]) -> dict:
         "change_text": change_text,
         "tone": tone,
         "chart": {"labels": [f"{m.day.day}/{m.day.month}" for m in found],
+                  "days": [m.day.isoformat() for m in found],  # placed at their date, not side by side
                   "share": [round(m.share, 1) for m in found],
                   "titles": [f"{m.day.day}/{m.day.month} · {_pct(m.share)} % de ta vitesse critique · "
                              f"{cpace_label(m.speed)} /km · {round(m.hr)} bpm" for m in found]},

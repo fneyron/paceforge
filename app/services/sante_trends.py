@@ -51,7 +51,8 @@ def chart(metric: str, key: str, name: str, days: list[date], values: list, mean
     """Draw the shortest 14/30/90-day window containing the measurements and two days of left margin.
 
     Keep today on the right so old measurements never appear current. Means and four-week changes are computed
-    before cropping; every aligned series is sliced together. The vertical minimum span remains unchanged.
+    before cropping; every aligned series is sliced together. The vertical minimum span remains unchanged. The
+    weigh-ins' mean is one line through them, dashed over more than its window without one (viz.joined_mean).
     """
     if not any(v is not None for v in values):
         return None
@@ -68,7 +69,8 @@ def chart(metric: str, key: str, name: str, days: list[date], values: list, mean
         key, days, values, band=[None] * n, prov=[False] * n, mean=means, unit=unit, unit_long=unit, name=name,
         digits=digits, min_span=min_span, sources=sources, mean_sources=mean_sources, mean_counts=counts,
         notes=notes, daytime=daytime, zero_base=metric == "steps", compact=True, show_source=False,
-        mean_label=LEGEND[metric][1], count_word=COUNT_WORD[metric])
+        mean_label=LEGEND[metric][1], count_word=COUNT_WORD[metric],
+        join_gap=MEAN_DAYS[metric][0] if metric in ("weight", "body_fat") else None)
     c["legend"] = [("is-dot", LEGEND[metric][0])] + ([("is-mean", "moyenne glissante")] if c["mean"] else [])
     c["period_label"] = f"{n} jours · {viz.d_short(days[0])} – {viz.d_short(days[-1])}"
     return viz.card_average(c, [v for i, v in enumerate(values)
