@@ -19,7 +19,7 @@ import { DeviceDetail, DevicesScreen } from './src/DevicesScreen';
 import { Button, DeviceTheme } from './src/device-ui';
 import { purgeOfflinePlans } from './src/offline-storage';
 import { AccountRequest, accountScript, readAccount } from './src/page-account';
-import { busyIntervals, phoneCalendarShellScript, PhoneRequest, phoneRequest, phoneSendScript } from './src/phone-calendar';
+import { busyIntervals, calendarPage, phoneCalendarShellScript, PhoneRequest, phoneRequest, phoneSendScript } from './src/phone-calendar';
 import { calendarAccess, openPhoneSettings, readPhoneEvents } from './src/phone-calendar-native';
 import { accessScript, notificationsAsked, openedUrl, pushScript, readMorning, readSessions } from './src/reminders';
 import { access, launchUrl, onTap, pushToken, scheduleReminders, turnOn } from './src/reminders-native';
@@ -817,7 +817,7 @@ function Companion() {
   const phoneSettingsReturn = useEffectEvent(() => {
     if (!phoneSettingsOpened.current) return;
     phoneSettingsOpened.current = false;
-    if (trusted(documentUrl.current) && new URL(documentUrl.current).pathname === '/coaching') web.current?.reload();
+    if (calendarPage(documentUrl.current)) web.current?.reload();
   });
   async function disconnect() {
     if (!pair || !start()) return;

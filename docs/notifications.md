@@ -6,20 +6,21 @@ pouvoir gérer les notifs ». Les choix sont dans Réglages › Notifications (`
 
 ## Ce que PaceForge envoie
 
-| Notification | Quand | Téléphone | Mail | Réglage |
+| Notification | Quand | Téléphone | Mail (sans téléphone) | Réglage |
 |---|---|---|---|---|
 | Séance du jour | à l’heure choisie (7 h 30 au départ), les jours avec une séance | oui | non | heure, ou « Jamais » |
-| C’était comment ? | après une séance du plan reçue, si le ressenti manque | oui | non | Ressenti |
-| Invitation à un événement | à l’invitation | oui | oui | Événements |
-| Réponse à mon événement | une fois par réponse, aux organisateurs | oui | non | Événements |
-| Événement changé (date, heure, lieu), annulé, rétabli | 5, 2 et 0 minutes après, à ceux qui n’ont pas dit non | oui | oui | Événements |
-| C’est demain | la veille entre 18 h et 21 h, à ceux qui viennent | oui | non | Événements |
-| Quelqu’un suit mon plan | tout de suite | oui | oui | Plan partagé |
-| Mon plan a été modifié par quelqu’un | 10 min après, au plus une fois par 12 h et par personne | oui | non | Plan partagé |
-| Connexion à refaire | quand le service refuse pour de bon, au plus une fois par 3 jours | oui | oui | Connexions |
+| C’était comment ? | après une séance du plan reçue, si le ressenti manque | oui | non | Ressenti après la séance |
+| Invitation à un événement | à l’invitation | oui | oui | Événements et partage |
+| Réponse à mon événement | une fois par réponse, aux organisateurs | oui | non | Événements et partage |
+| Événement changé (date, heure, lieu), annulé, rétabli | 5, 2 et 0 minutes après, à ceux qui n’ont pas dit non | oui | oui | Événements et partage |
+| C’est demain | la veille entre 18 h et 21 h, à ceux qui viennent | oui | non | Événements et partage |
+| Quelqu’un suit mon plan | tout de suite | oui | oui | Événements et partage |
+| Mon plan a été modifié par quelqu’un | 10 min après, au plus une fois par 12 h et par personne | oui | non | Événements et partage |
+| Connexion à refaire | quand le service refuse pour de bon, au plus une fois par 3 jours | oui | oui | toujours |
 
-« Aussi par mail » coupe toute la colonne Mail d’un coup. Chaque mail porte aussi « Ne plus recevoir ces mails »
-(lien signé, sans se connecter) et l’en-tête « Se désabonner » des messageries (RFC 8058).
+Une chose est dite une seule fois : le mail ne part qu’à qui n’a aucun téléphone à prévenir (ou si l’envoi échoue).
+Chaque mail porte « Ne plus recevoir ces mails » (lien signé, sans se connecter) et l’en-tête « Se désabonner » des
+messageries (RFC 8058) ; Réglages montre alors « Par mail » pour les remettre.
 
 Mails du compte, qui ne se coupent pas : confirmer son adresse, mot de passe oublié, mot de passe changé, tentatives
 de connexion.

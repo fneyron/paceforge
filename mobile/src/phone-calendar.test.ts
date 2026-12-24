@@ -52,8 +52,9 @@ test('an all-day event: a single day is ignored, two days or more go from one lo
   assert.deepEqual(out, [{ start: day(27) / 1000, end: day(29) / 1000 }]);
 });
 
-test('the page asks only from the athlete\'s own Coaching page, one of three actions', () => {
-  const page = 'https://paceforge.fr/coaching?outil=agenda';
+test('the page asks only from Réglages or Coaching, one of three actions', () => {
+  const page = 'https://paceforge.fr/settings?outil=agenda#agenda';
+  assert.deepEqual(phoneRequest('https://paceforge.fr/coaching', { type: 'phone-calendar', action: 'connect' }), { action: 'connect', state: 'none' });
   assert.deepEqual(phoneRequest(page, { type: 'phone-calendar', action: 'connect', state: 'none' }), { action: 'connect', state: 'none' });
   assert.deepEqual(phoneRequest(page, { type: 'phone-calendar', action: 'settings' }), { action: 'settings', state: 'none' });
   assert.deepEqual(phoneRequest(page, { type: 'phone-calendar', action: 'refresh', state: 'stale' }), { action: 'refresh', state: 'stale' });
@@ -62,11 +63,11 @@ test('the page asks only from the athlete\'s own Coaching page, one of three act
   assert.equal(phoneRequest(page, { type: 'phone-calendar', action: 'read-titles' }), null);
   assert.equal(phoneRequest(page, { type: 'other', action: 'connect' }), null);
   assert.equal(phoneRequest(page, null), null);
-  for (const url of ['https://paceforge.fr/coaching/athletes/3', 'https://paceforge.fr/sante', 'https://evil.test/coaching',
+  for (const url of ['https://paceforge.fr/coaching/athletes/3', 'https://paceforge.fr/sante', 'https://evil.test/settings',
     'https://paceforge.fr.evil.test/coaching']) assert.equal(phoneRequest(url, { type: 'phone-calendar', action: 'connect' }), null, url);
 });
 
-test('the reading goes to the page, which posts it in its own session, only on the Coaching page of this site', () => {
+test('the reading goes to the page, which posts it in its own session, only on Réglages or Coaching of this site', () => {
   const sent: unknown[] = [];
   const run = (origin: string, pathname: string, script: string) =>
     vm.runInNewContext(script, { location: { origin, pathname }, window: { paceforgePhoneCalendar: { send: (...a: unknown[]) => sent.push(a) } }, JSON });
@@ -76,7 +77,7 @@ test('the reading goes to the page, which posts it in its own session, only on t
   assert.deepEqual(plain(), [[{ intervals: [{ start: 1, end: 2 }] }, true]]);
   run('https://paceforge.fr', '/sante', script);
   run('https://evil.test', '/coaching', script);
-  run('https://paceforge.fr', '/coaching', phoneSendScript({ refused: true }, false));
+  run('https://paceforge.fr', '/settings', phoneSendScript({ refused: true }, false));
   assert.deepEqual(plain().at(-1), [{ refused: true }, false]);
   assert.equal(sent.length, 2);
 });
