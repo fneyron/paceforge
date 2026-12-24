@@ -692,27 +692,46 @@
     note = document.createElement("button");
     note.type = "button"; note.className = "pf-ec-retry";
     note.textContent = "Graphique non chargé · Réessayer";
-    note.addEventListener("click", function () { note.textContent = "Chargement…"; scan(document); });
+    note.addEventListener("click", function () { note.textContent = "Chargement…"; scan(); });
     el.appendChild(note);
   }
 
-  function scan(root) {
-    var boxes = (root || document).querySelectorAll("[data-ec]");
+  var run = 0, SLICE_MS = 16;
+  function one(el, ec) {
+    var ok = true, kind = el.getAttribute("data-ec");
+    if (!document.contains(el)) return;
+    try { draw(el, ec); } catch (e) { ok = false; if (window.console) console.error("pf-chart", kind, e); }
+    failed(el, !ok || (build[kind] && !el.querySelector("svg, canvas")));
+  }
+  function inOrder(boxes) {   // the cards on the screen first
+    var seen = [], later = [];
+    [].forEach.call(boxes, function (el) {
+      var r = el.getBoundingClientRect();
+      (r.bottom > 0 && r.top < window.innerHeight && r.width ? seen : later).push(el);
+    });
+    return seen.concat(later);
+  }
+
+  function scan() {
+    var boxes = document.querySelectorAll("[data-ec]");
     charts = charts.filter(function (c) { if (c.isDisposed() || !document.contains(c.getDom())) { if (!c.isDisposed()) c.dispose(); return false; } return true; });
     if (!boxes.length) return;
+    var mine = ++run;
     load().then(function (ec) {
-      var done = prepare(boxes);
-      for (var i = 0; i < boxes.length; i++) {
-        var ok = true;
-        try { draw(boxes[i], ec); } catch (e) { ok = false; if (window.console) console.error("pf-chart", boxes[i].getAttribute("data-ec"), e); }
-        failed(boxes[i], !ok || (build[boxes[i].getAttribute("data-ec")] && !boxes[i].querySelector("svg, canvas")));
-      }
-      done();
+      if (mine !== run) return;   // a later scan reads the whole page again
+      var done = prepare(boxes), rest = inOrder(boxes);
+      // the page answers between two cards: drawn in one go, Santé ignored the finger until the last of them
+      (function next() {
+        var until = performance.now() + SLICE_MS;
+        if (mine !== run) return;   // the later scan has read the colours again: it clears them
+        while (rest.length && (document.hidden || performance.now() < until)) one(rest.shift(), ec);
+        if (rest.length) setTimeout(next, 0); else done();
+      })();
     }).catch(function () { for (var i = 0; i < boxes.length; i++) failed(boxes[i], true); });
   }
 
   window.PFCharts = { scan: scan };
-  function all() { scan(document); }
+  function all() { scan(); }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", all); else all();
   document.addEventListener("pf:tabchange", all);
   document.addEventListener("pf:tabupdated", all);

@@ -1,5 +1,5 @@
 {#- « Discuter de mon plan »: the messages and what the last answer proposes, the part that scrolls. While an answer is on
-    its way the block asks for it every 2 s. data-draft: a message refused goes back in the field (static/js/plan-chat.js). -#}
+    its way the block asks for it every second. data-draft: a message refused goes back in the field (static/js/plan-chat.js). -#}
 {% from "partials/_icons.html" import icon %}
 {% from "partials/_coach_visuals.html" import days, versus, weeks %}
 {% set swap = 'hx-target="#chat" hx-swap="outerHTML"' %}
@@ -10,7 +10,7 @@
         {% if m.date %}<li class="pf-chat-date">{{ m.date }}</li>{% endif %}
         <li class="pf-chat-msg{{ ' is-mine' if m.mine }}{{ ' is-failed' if m.failed }}{{ ' is-waiting' if m.waiting }}">
             <span class="sr-only">{{ "Toi" if m.mine else "Réponse de l’IA" }}&nbsp;:</span>
-            {% if m.waiting %}<p class="pf-chat-text" role="status" hx-get="/coaching/discussion/fil" hx-trigger="every 2s" {{ swap|safe }}><span class="sr-only">Je regarde ton plan…</span><i class="pf-chat-dots" aria-hidden="true"><b></b><b></b><b></b></i></p>
+            {% if m.waiting %}<p class="pf-chat-text" role="status" hx-get="/coaching/discussion/fil" hx-trigger="every 1s" {{ swap|safe }}><span class="sr-only">Je regarde ton plan…</span><i class="pf-chat-dots" aria-hidden="true"><b></b><b></b><b></b></i></p>
             <noscript><p class="pf-chat-foot"><a href="/coaching/discussion#fin">Voir la réponse</a></p></noscript>
             {% else %}<p class="pf-chat-text">{{ m.text }}</p>{% endif %}
             {% if m.weeks %}{{ weeks(m.weeks) }}{% endif %}

@@ -217,3 +217,13 @@ def test_no_chart_animates_its_entrance():
     base = js[js.index("function base(t)"):js.index("function axisText(t)")]
     assert "animation: false" in base
     assert "animation: true" not in js and "animationDuration" not in js
+
+
+def test_the_charts_are_drawn_one_by_one_those_on_the_screen_first():
+    """Drawn in one go, the page ignored the finger until the last chart (owner, 2026-12-24: « est-ce que c'est
+    fluide »)."""
+    from pathlib import Path
+    js = (Path(__file__).resolve().parents[1] / "app/static/js/sante-charts.js").read_text()
+    scan = js[js.index("function scan()"):js.index("window.PFCharts")]
+    assert "inOrder(boxes)" in scan and "setTimeout(next, 0)" in scan
+    assert "mine !== run" in scan, "a later scan takes over from the one still drawing"
