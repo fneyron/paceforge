@@ -13,7 +13,7 @@ import logging
 from dataclasses import dataclass, replace
 from datetime import date, datetime, timedelta, timezone
 from typing import Any
-from urllib.parse import quote, urlsplit
+from urllib.parse import quote, urlencode, urlsplit
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
@@ -47,8 +47,6 @@ from app.services import race_prep as rp
 from app.services import strength
 from app.services import watch_targets
 from app.services.viz import d_full, d_short, fr_int, fr_num, hm
-from app.routers.settings import TOOL_ANCHORS, tool_url
-from app.routers.settings import render as render_settings
 
 logger = logging.getLogger(__name__)
 templates = Jinja2Templates(directory="app/templates")
@@ -601,8 +599,7 @@ async def _onboarding(request: Request, db: AsyncSession, user: User, *, plan: C
     return templates.TemplateResponse(request, "coaching_onboarding.html", status_code=status_code, context={
         "user": follower.viewer if follower else user, "base": follower.base if follower else "/coaching",
         "athlete_name": (user.firstname or "Athlète") if follower else None, "redo": plan is not None,
-        "kept": _availability_words(plan) if plan is not None and not follower else None,
-        "how": await _method(db, user, plan) if plan is not None and not follower else None,
+        "kept": plan is not None and not follower,
         "error": error, "chosen": chosen, "computed": computed, "pv": pv,
         "sports": [(k, cp.SPORT_WORD[k]) for k in cp.SPORTS],
         "computed_by": {k: v for k, v in computed_by.items() if v},
@@ -612,12 +609,6 @@ async def _onboarding(request: Request, db: AsyncSession, user: User, *, plan: C
         "volumes": [(m, hm(m)) for m in volumes],
         "choices": [(m, f"{m // 60}\u00a0h" + (" et +" if m == cp.START_CHOICES[-1] else ""))
                     for m in cp.START_CHOICES]})
-
-
-def _availability_words(plan: CoachingPlan) -> str:
-    """« Mes disponibilités » on « Modifier mon plan », in a line: what the week drawn there is written on."""
-    limit = f" · {hm(plan.weekday_minutes)} au plus en semaine" if plan.weekday_minutes else ""
-    return ", ".join(WEEKDAYS[d].rstrip(".") for d in plan.weekdays) + limit
 
 
 def _fixed_tool(plan: CoachingPlan, day: int, weekly: dict) -> dict:
@@ -656,15 +647,37 @@ async def _tools(db: AsyncSession, scope: Scope, plan: CoachingPlan, code: str |
             "watch": None if scope.coach else await watch_targets.block(db, scope.athlete)}
 
 
-async def _method(db: AsyncSession, user: User, plan: CoachingPlan) -> dict:
-    """« Comment mon plan est écrit », under « Modifier mon plan »: this plan first (its phases, its volume), then its
-    rules by question."""
+# ?outil=…: the row of « Modifier mon plan » a form comes back to (or the app's agenda sign-in, or a notification),
+# open; where each row is
+TOOL_ROWS = {"agenda": "agenda", "agenda-lu": "agenda", "calendrier": "feed", "partage": "share"}
+TOOL_ANCHORS = {"dispos": "dispos", "agenda": "agenda", "agenda-lu": "agenda", "forme": "coach-form", "fixe": "entrainement",
+                "calendrier": "calendrier", "partage": "partage", "montre": "coros-seances", "ia": "plan-ia",
+                "options": "entrainement"}
+
+
+def tool_url(outil: str, **query: str) -> str:
+    """« Modifier mon plan » on one of its rows: where its forms come back. The path stays /coaching: an installed
+    iPhone app hands its calendar to that page only (mobile/src/phone-calendar.ts)."""
+    return f"/coaching?{urlencode({'refaire': 1, 'outil': outil, **query})}#{TOOL_ANCHORS[outil]}"
+
+
+async def _plan_page(request: Request, db: AsyncSession, user: User, **flags) -> Response:
+    """« Modifier mon plan »: every setting of the athlete's own plan, one row each, and how it is written. `flags`: the
+    row to open, a message on one of them. A form refused is answered 200: the app's shell replaces a 4xx document."""
     from app.services import plan_ai
 
+    plan = await co.get_plan(db, user.id)
+    if plan is None:
+        raise HTTPException(status_code=404)
     state = await co.sync(db, plan, user, watch=False)  # reading the page sends nothing to a watch
     await db.commit()
+    ai, head = await plan_ai.offer(db, user), cv.header(state)
     shared = any(co.health_shared(link, user) for _, link in await co.followers_of(db, user.id))
-    return coaching_method.method(state, ai=await plan_ai.offer(db, user) is not None, shared=shared)
+    return templates.TemplateResponse(request, "coaching_plan.html", context={
+        "user": user, "goal": " · ".join(w for w in (head["lead"], head["race"]) if w), "plan_ai": ai,
+        "tools": await _tools(db, Scope(user, user, False), state.plan, runs=state.runs, state=state),
+        "coros_watch": await coros_watch.offer(db, user),
+        "how": coaching_method.method(state, ai=ai is not None, shared=shared), **flags})
 
 
 def _read_word(row, c: co.Clock) -> str:
@@ -714,7 +727,7 @@ def _queue_agenda(user_id: int) -> None:
 
 async def _page(request: Request, db: AsyncSession, scope: Scope, d: str | None, w: str | None, v: str | None,
                 m: str | None = None, vue: str | None = None):
-    """The calendar; the plan's settings are in Réglages (routers.settings, partials/settings_plan.html)."""
+    """The calendar; the plan's settings are on « Modifier mon plan » (_plan_page)."""
     state = await _state(db, scope)
     await db.commit()
     p = await _view(db, scope, state, d=_day(d), w=_day(w), m=_month(m), vue=_vue(vue))
@@ -796,14 +809,14 @@ async def coaching_reminders(user: User = Depends(get_current_user), db: AsyncSe
     return JSONResponse({"v": 1, "sessions": items, "at": at.strftime("%H:%M") if at else None, "widget": widget}, headers={"Cache-Control": "no-store"})
 
 
-# former options that are not settings: how the plan is written (on « Modifier mon plan »), following someone else's
+# former options: how the plan is written (on « Modifier mon plan »), following someone else's
 MOVED_TOOLS = {"methode": "/coaching?refaire=1#methode", "suivre": "/coaching/athletes"}
 
 
 @router.get("/coaching", response_class=HTMLResponse)
 async def coaching_page(request: Request, d: str | None = None, w: str | None = None, v: str | None = None,
                         jour: str | None = None, m: str | None = None, vue: str | None = None,
-                        refaire: str | None = None, course: str | None = None, outil: str | None = None,
+                        refaire: str | None = None, objectif: str | None = None, course: str | None = None, outil: str | None = None,
                         connexion: str | None = None, resultat: str | None = None, ouvrir: str | None = None,
                         scope: Scope = Depends(own_scope), db: AsyncSession = Depends(get_db)):
     """The athlete's calendar. `jour=YYYY-MM-DD` opens that day (its week and its month; `#ressenti` lands on its
@@ -820,10 +833,16 @@ async def coaching_page(request: Request, d: str | None = None, w: str | None = 
         first = await _first_followed(db, scope.viewer.id)
         if first is not None:
             return RedirectResponse(f"/coaching/athletes/{first}", status_code=303)
-    if plan is None or refaire == "1":
+    if plan is None or (refaire == "1" and (objectif == "1" or course is not None)):
         return await _onboarding(request, db, scope.viewer, plan=plan, course=_int(course))
-    # an address of the former « Options du plan » (an installed app's agenda sign-in comes back on it): the plan's
-    # settings are in Réglages now (owner, 21 Dec. 2026: « un seul menu settings »)
+    if refaire == "1":  # « Modifier mon plan »; back from a Google Agenda or Outlook sign-in, its outcome in one line
+        said = accounts.result_line(connexion, resultat) if outil == "agenda" else None
+        return await _plan_page(
+            request, db, scope.viewer, open_row=TOOL_ROWS.get(outil or ""),
+            agenda_error=said[0] if said and not said[1] else None,
+            agenda_note=AGENDA_ASKED if outil == "agenda-lu" else said[0] if said and said[1] else None,
+            dispos_ok=request.session.pop("dispos_ok", None), plan_ai_ok=request.session.pop("plan_ai_ok", None))
+    # an address of the former « Options du plan »
     if outil in MOVED_TOOLS:
         return RedirectResponse(MOVED_TOOLS[outil], status_code=303)
     if outil in TOOL_ANCHORS:
@@ -841,7 +860,7 @@ async def coaching_preview(request: Request, scope: Scope = Depends(own_scope), 
 
 
 def _kept(answers, plan: CoachingPlan | None, scope: Scope) -> tuple | None:
-    """« Modifier mon plan » does not ask the availability (Réglages › « Mes disponibilités » does, its one place): the
+    """« Objectif et volume » does not ask the availability (« Mes disponibilités » does, its one place): the
     plan's own days, long-run day and weekday limit; None when the screen asks them (a new plan, a follower's)."""
     if plan is None or scope.coach or answers.get("kept") != "1":
         return None
@@ -922,7 +941,7 @@ async def _save_plan(request: Request, db: AsyncSession, scope: Scope) -> Respon
 
 @router.post("/coaching/dispos")
 async def coaching_availability(request: Request, scope: Scope = Depends(own_scope), db: AsyncSession = Depends(get_db)):
-    """Réglages › « Mes disponibilités »: the days, the long run's day, the time a weekday leaves; the sessions to come
+    """« Mes disponibilités »: the days, the long run's day, the time a weekday leaves; the sessions to come
     follow at once, the goal and the volume stay."""
     plan = await co.get_plan(db, scope.athlete.id)
     if plan is None:
@@ -932,7 +951,7 @@ async def coaching_availability(request: Request, scope: Scope = Depends(own_sco
         await co.set_availability(db, plan, await co.clock(db, scope.athlete), form.getlist("days"),
                                   form.get("long_day"), form.get("weekday") if "weekday" in form else co.KEEP)
     except co.Invalid as e:  # nothing written
-        return await render_settings(request, scope.athlete, db, dispos_error=str(e))
+        return await _plan_page(request, db, scope.athlete, dispos_error=str(e))
     await co.sync(db, plan, scope.athlete)
     await db.commit()
     request.session["dispos_ok"] = "Enregistré. Tes séances à venir suivent."
@@ -1073,7 +1092,7 @@ async def coaching_agenda_refresh(request: Request, scope: Scope = Depends(own_s
 
     await _agenda_plan(db, scope)
     if await over_quota("coaching_agenda", user=scope.athlete.id):
-        return await render_settings(request, scope.athlete, db, open_row="agenda", agenda_error=AGENDA_WAIT)
+        return await _plan_page(request, db, scope.athlete, open_row="agenda", agenda_error=AGENDA_WAIT)
     _queue_agenda(scope.athlete.id)
     return RedirectResponse(tool_url("agenda-lu"), status_code=303)
 
@@ -1258,8 +1277,8 @@ async def coaching_share(request: Request, scope: Scope = Depends(own_scope), db
     edit = form.get("droits") != "voir"
     code = await co.new_invite(db, scope.athlete.id, state.clock.now, can_edit=edit)
     await db.commit()
-    # shown once, on « Partager mon plan » in Réglages: this answer only, never kept anywhere
-    return await render_settings(request, scope.athlete, db, open_row="share",
+    # shown once, on « Partager mon plan »: this answer only, never kept anywhere
+    return await _plan_page(request, db, scope.athlete, open_row="share",
                                  share_code={"code": code, "edit": edit})
 
 
@@ -1295,7 +1314,7 @@ async def coaching_share_health(coach_id: int, request: Request, value: str = Fo
         logger.info("Coaching: user %d %s their health data to follower %d", scope.athlete.id,
                     "shows" if value == "on" else "no longer shows", coach_id)
     if error is not None:  # said on its row (answered 200: the app's shell replaces a 4xx document)
-        return await render_settings(request, scope.athlete, db, open_row="share", share_error=error)
+        return await _plan_page(request, db, scope.athlete, open_row="share", share_error=error)
     return RedirectResponse(SHARE, status_code=303)
 
 

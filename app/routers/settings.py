@@ -91,19 +91,18 @@ async def _settings_context(request: Request, user: User, db: AsyncSession, **fl
     flags.setdefault("mcp_url", mcp_grants.mcp_url())
     flags.setdefault("notif", await notifications.settings_block(db, user))
     flags.setdefault("csrf_token", csrf(request))
-    # the plan adjusted by an AI (services/plan_ai): the switch, only while the feature is on and offered to the account
+    # the plan adjusted by an AI: its switch is on « Modifier mon plan » (Coaching); here only for a consent still given
+    # without a plan, which must be as easy to take back
+    from app.services import coaching as co
     from app.services import plan_ai
 
-    flags.setdefault("plan_ai", await plan_ai.offer(db, user))
+    flags.setdefault("plan_ai", await plan_ai.offer(db, user) if plan_ai.consented(user) and
+                     await co.get_plan(db, user.id) is None else None)
     # the plan's sessions on the Garmin watch (services/watch_targets): None while it is off or without a link
     from app.services import watch_targets
 
     flags.setdefault("watch", await watch_targets.block(db, user))
     flags.setdefault("watch_wahoo", await watch_targets.block(db, user, "wahoo"))
-    # today's session on the COROS watch (services/coros_watch): its switch, with a usable COROS link and a plan
-    from app.services import coros_watch
-
-    flags.setdefault("coros_watch", await coros_watch.offer(db, user))
     # Réglages › Connexions › Apple Santé: the phones linked (the same rows /mobile/devices lists)
     if "phones_linked" not in flags:
         flags["phones_linked"], flags["phones_last_sync"] = await _phones_linked(db, user.id)
@@ -113,51 +112,16 @@ async def _settings_context(request: Request, user: User, db: AsyncSession, **fl
     # Profil › « Poids »: the weigh-in while a recent one exists, else the field
     if "weight" not in flags:
         flags["weight"] = await _weight_row(db, user)
-    # Entraînement and Partage: the plan's settings (once Coaching's « Options du plan »), while Coaching exists
+
+    # Notifications: the kinds that speak of the plan, while Coaching exists
     from app import features
 
     flags.setdefault("coaching_on", features.coaching_for(user))
-    if "tools" not in flags:
-        flags["tools"] = await _plan_tools(db, user) if flags["coaching_on"] else None
 
     from app.services.heart_rate_reference import birth_date_bounds
 
     flags["birth_date_min"], flags["birth_date_max"] = birth_date_bounds(datetime.now(timezone.utc).date())
     return {"request": request, "user": user, "activity_count": total, **flags}
-
-
-async def _plan_tools(db: AsyncSession, user: User) -> dict | None:
-    """Réglages › Entraînement and Partage (routers.coaching._tools): None without a plan of the athlete's own."""
-    from app.routers import coaching as rc
-    from app.services import coaching as co
-
-    plan = await co.get_plan(db, user.id)
-    if plan is None:
-        return None
-    state = await co.sync(db, plan, user, watch=False)  # reading Réglages sends nothing to a watch
-    await db.commit()
-    return await rc._tools(db, rc.Scope(user, user, False), state.plan, runs=state.runs, state=state)
-
-
-# ?outil=… (the plan's forms come back with it, and the app's agenda sign-in): the row of Réglages that opens
-TOOL_ROWS = {"dispos": None, "agenda": "agenda", "agenda-lu": "agenda", "forme": "form", "fixe": None, "calendrier": "feed",
-             "partage": "share", "montre": None, "options": None}
-# where each row is, for a form's redirect: /settings?outil=<key>#<anchor>
-TOOL_ANCHORS = {"dispos": "dispos", "agenda": "agenda", "agenda-lu": "agenda", "forme": "entrainement", "fixe": "entrainement",
-                "calendrier": "calendrier", "partage": "partage", "montre": "entrainement", "options": "entrainement"}
-
-
-def tool_url(outil: str, **query: str) -> str:
-    """Réglages on one of the plan's rows, open: where its forms come back."""
-    from urllib.parse import urlencode
-
-    return f"/settings?{urlencode({'outil': outil, **query})}#{TOOL_ANCHORS[outil]}"
-
-
-async def render(request: Request, user: User, db: AsyncSession, status_code: int = 200, **flags):
-    """Réglages drawn again with a message on one of its rows (a form refused: answered 200 or its own status)."""
-    ctx = await _settings_context(request, user, db, **flags)
-    return templates.TemplateResponse(request, "settings.html", context=ctx, status_code=status_code)
 
 
 async def _weight_row(db: AsyncSession, user: User) -> dict:
@@ -237,24 +201,22 @@ async def settings_page(
     user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    """`outil`: the plan's row a form came back to (open); back from a Google Agenda or Outlook sign-in, its outcome
-    in one line (two codes, never a message)."""
-    from app.routers.coaching import AGENDA_ASKED
-    from app.services import coaching_accounts as accounts
+    """`outil`: an address of before 24 Dec 2026 (a link sent, an installed app back from its agenda sign-in, with the
+    outcome's two codes): the plan's settings are in Coaching, on « Modifier mon plan »."""
+    from app import features
+    from app.routers.coaching import TOOL_ANCHORS, tool_url
 
-    said = accounts.result_line(connexion, resultat) if outil == "agenda" else None
+    if outil in TOOL_ANCHORS and features.coaching_for(user):
+        query = {"connexion": connexion, "resultat": resultat} if outil == "agenda" and connexion and resultat else {}
+        return RedirectResponse(tool_url(outil, **query), status_code=303)
     # one-time flashes from the COROS actions (Post/Redirect/Get)
     ctx = await _settings_context(
         request, user, db,
-        open_row=TOOL_ROWS.get(outil or ""),
-        agenda_error=said[0] if said and not said[1] else None,
-        agenda_note=AGENDA_ASKED if outil == "agenda-lu" else said[0] if said and said[1] else None,
         coros_ok=request.session.pop("coros_ok", None),
         coros_error=request.session.pop("coros_error", None),
         strava_ok=request.session.pop("strava_ok", None),
         strava_error=request.session.pop("strava_error", None),
         health_ok=request.session.pop("health_ok", None),
-        dispos_ok=request.session.pop("dispos_ok", None),
         plan_ai_ok=request.session.pop("plan_ai_ok", None),
         # Accès API: the key made just before, shown on this page only (api_tokens.take_flash), and its messages
         api_new=api_tokens.take_flash(request.session),
@@ -591,7 +553,10 @@ async def plan_ai_switch(
         request.session["plan_ai_ok"] = str(e)
     await db.commit()
     logger.info("User %d turned the plan's AI adjustment %s", user.id, "on" if user.plan_ai_consent_at else "off")
-    return RedirectResponse(url="/settings#plan-ia", status_code=303)
+    from app.routers.coaching import tool_url
+
+    planned = features.coaching_for(user) and await co.get_plan(db, user.id) is not None
+    return RedirectResponse(url=tool_url("ia") if planned else "/settings#donnees", status_code=303)
 
 
 @router.get("/settings/export")

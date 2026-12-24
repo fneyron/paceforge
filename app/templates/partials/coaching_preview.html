@@ -3,7 +3,7 @@
     bar per session, as tall as it is long, coloured by its kind), the legend with the long run's day, « Semaines de pic », and
     the first session to come. `part`: "chart", "more", "peak" or "first" where the screen places them; "swap" for the htmx answer —
     `kept`: the days, the long run's and the weekday time are the plan's own, not asked here
-    (Réglages › « Mes disponibilités »). The drawing is the request's target, the others follow out of band. -#}
+    (« Mes disponibilités »). The drawing is the request's target, the others follow out of band. -#}
 {% set oob = ' hx-swap-oob="true"' if part == "swap" else "" %}
 {% if part in ("chart", "swap") %}
 <div id="coach-preview" class="pf-coach-pv{% if pv.error or pv.empty %} is-empty{% endif %}" role="img" aria-label="{{ pv.aria }}">

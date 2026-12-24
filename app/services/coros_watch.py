@@ -5,7 +5,7 @@ in the athlete's COROS calendar, through the link they already have (COROS's MCP
 Why today's only, when Garmin gets two weeks (services/watch_targets): COROS lets PaceForge create a scheduled workout
 and rewrite it on its day, never move nor delete it. A plan that moves would leave wrong sessions behind on the watch.
 
-Who: an athlete with Coaching, a usable COROS link and the switch on in Réglages (coros_connections.workouts_on_at, off
+Who: an athlete with Coaching, a usable COROS link and the switch on in Coaching › « Modifier mon plan » (coros_connections.workouts_on_at, off
 by default: COROS's consent page never spoke of writing). Off, nothing is sent; what was sent stays at COROS.
 
 When (`run`, every ten minutes, beat: paceforge.coros_workouts): from FIRST_HOUR to LAST_HOUR on the athlete's clock.

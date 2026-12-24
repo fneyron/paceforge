@@ -166,7 +166,7 @@ async def test_garder_la_forme_is_kept_on_the_plan_and_said_in_the_header(client
         weeks[cp.monday_of(row.day)] = weeks.get(cp.monday_of(row.day), 0) + row.minutes
     full = [m for m in weeks if m > cp.monday_of(clock.day)]
     assert full and {weeks[m] for m in full} == {150}, "the same volume every week"
-    redo = (await client.get("/coaching?refaire=1")).text
+    redo = (await client.get("/coaching?refaire=1&objectif=1")).text
     assert re.findall(r'name="intent" value="(\w+)"[^>]*? checked', redo) == [cp.ENTRETIEN]
 
 
@@ -196,7 +196,7 @@ async def test_a_plan_made_before_the_profiles_keeps_its_rules(client, people, b
     assert max(len(_quality(w)) for w in weeks) == 2, "two quality sessions, as before"
     await client.get("/coaching")
     assert [(r.day, r.kind, r.minutes, r.structure) for r in await _rows(db_session, athlete)] == before
-    redo = (await client.get("/coaching?refaire=1")).text
+    redo = (await client.get("/coaching?refaire=1&objectif=1")).text
     assert re.findall(r'name="intent" value="(\w+)"[^>]*? checked', redo) == [cp.PROGRESSER]
     assert co.inputs(plan, cp.Goal()).intent is None
 
@@ -310,7 +310,7 @@ async def test_the_level_is_read_when_the_plan_is_made_shown_to_the_athlete_neve
                         for w in range(1, 13) for d in (1, 3, 6)])
     await db_session.flush()
     _as(client, athlete)
-    redo = (await client.get("/coaching?refaire=1")).text
+    redo = (await client.get("/coaching?refaire=1&objectif=1")).text
     assert "Tu cours régulièrement" not in redo and "Tes séances faites restent." in redo
     assert (await client.post("/coaching/plan", data={**data, "base": "135"})).status_code == 303
     await db_session.refresh(plan)

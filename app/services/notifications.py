@@ -265,7 +265,7 @@ async def event_eves(db: AsyncSession, now: datetime | None = None) -> int:
 async def plan_followed(db: AsyncSession, athlete: User, follower: User, can_edit: bool, now: datetime) -> None:
     await add(db, athlete, PLAN, f"suivi:{follower.id}", "Ton plan est partagé",
               f"{ev.person(follower)} suit ton plan{' et peut le modifier' if can_edit else ''}.",
-              "/settings?outil=partage#partage", mail=True, every=timedelta(0), now=now)
+              "/coaching?refaire=1&outil=partage#partage", mail=True, every=timedelta(0), now=now)
 
 
 async def plan_changed(db: AsyncSession, athlete: User, follower: User, now: datetime, day: date | None = None) -> None:

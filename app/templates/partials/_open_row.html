@@ -1,0 +1,12 @@
+<script>
+/* a page opened on an anchor (#coros, #effacer-sante, #methode…): the row holding it opens */
+(function () {
+    function openTarget() {
+        var id = location.hash.slice(1), el;
+        try { el = id && document.getElementById(decodeURIComponent(id)); } catch (e) { el = null; }
+        for (var d = el && el.closest('details'); d; d = d.parentElement && d.parentElement.closest('details')) d.open = true;
+    }
+    openTarget();
+    window.addEventListener('hashchange', openTarget);
+})();
+</script>

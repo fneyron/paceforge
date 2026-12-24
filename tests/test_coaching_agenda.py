@@ -115,7 +115,7 @@ async def test_no_address_can_be_added_any_more(client, people, db_session, cloc
     athlete = people.athlete
     _as(client, athlete)
     await _monday_plan(client, db_session, athlete, clock)
-    page = (await client.get("/settings?outil=agenda")).text
+    page = (await client.get("/coaching?refaire=1&outil=agenda")).text
     fold = page.split('id="agenda"')[1].split("</details>")[0]
     for gone in ('name="url"', "coach-cal-url", "coach-cal-add", "Où trouver l’adresse", "Adresse secrète",
                  'action="/coaching/agenda"'):
@@ -140,7 +140,7 @@ async def test_an_address_pasted_before_is_kept_encrypted_shown_masked_read_by_t
     monkeypatch.setattr(sf, "fetch", never)
     raw = (await db_session.execute(text("SELECT url FROM coaching_calendars ORDER BY id"))).scalars().first()
     assert "google" not in raw and "private-0a1b2c3d4e5f" not in raw and raw != GOOGLE, "encrypted at rest"
-    page = (await client.get("/settings?outil=agenda")).text
+    page = (await client.get("/coaching?refaire=1&outil=agenda")).text
     assert "<b>calendar.google.com/….ics</b>" in page and "Lecture en cours…" in page and "<b>p12-caldav.icloud.com/" in page
     assert "private-0a1b2c3d4e5f" not in page and "stella%40x.fr" not in page, "never shown whole again"
     assert f'id="coach-cal-remove-{row.id}"' in page and 'id="coach-cal-refresh"' in page
@@ -148,7 +148,7 @@ async def test_an_address_pasted_before_is_kept_encrypted_shown_masked_read_by_t
     # still read by the worker, as before
     net.body = _ics(clock.day).encode()
     assert await task.read_agenda(db_session, athlete.id, _dawn(clock)) == 2
-    assert "Lu aujourd’hui à 5" in (await client.get("/settings?outil=agenda")).text
+    assert "Lu aujourd’hui à 5" in (await client.get("/coaching?refaire=1&outil=agenda")).text
     # removable, with its busy time, at once; another account's is not
     other = CoachingCalendar(user_id=people.coach.id, url="https://example.org/theirs.ics")
     db_session.add(other)
@@ -174,8 +174,8 @@ async def test_refresh_is_queued_once_a_minute_and_the_round_reads_only_plans_wi
     await _address(db_session, athlete)
     _as(client, athlete)
     r = await client.post("/coaching/agenda/refresh")
-    assert r.status_code == 303 and r.headers["location"].startswith("/settings?outil=agenda-lu")
-    assert "Lecture demandée" in (await client.get("/settings?outil=agenda-lu")).text
+    assert r.status_code == 303 and r.headers["location"].startswith("/coaching?refaire=1&outil=agenda-lu")
+    assert "Lecture demandée" in (await client.get("/coaching?refaire=1&outil=agenda-lu")).text
     r = await client.post("/coaching/agenda/refresh")
     assert r.status_code == 200 and "Une actualisation par minute" in r.text
     assert queued == [athlete.id], "the second press within the minute queues nothing"
@@ -205,12 +205,12 @@ async def test_only_busy_intervals_are_kept_never_a_title_a_place_or_an_attendee
     dump = await _everything(db_session)
     for secret in SECRETS:
         assert secret not in dump, f"« {secret} » was stored"
-    for html in ((await client.get("/settings?outil=agenda")).text, (await client.get("/coaching?v=mois")).text):
+    for html in ((await client.get("/coaching?refaire=1&outil=agenda")).text, (await client.get("/coaching?v=mois")).text):
         for secret in SECRETS:
             assert secret not in html
     (cal,) = await ag.calendars_of(db_session, athlete.id)
     assert cal.status == "ok" and cal.fetched_at is not None
-    assert "Lu aujourd’hui à 5" in (await client.get("/settings?outil=agenda")).text
+    assert "Lu aujourd’hui à 5" in (await client.get("/coaching?refaire=1&outil=agenda")).text
     # read again: the intervals are replaced, not piled up
     assert await _read(db_session, athlete, clock, net, _ics(clock.day)) == 1
     assert (await db_session.execute(select(func.count()).select_from(CoachingBusy))).scalar() == 4
@@ -235,7 +235,7 @@ async def test_a_failed_reading_says_why_in_its_own_words_and_keeps_the_last_goo
     assert cal.status == code
     kept = (await db_session.execute(select(func.count()).select_from(CoachingBusy))).scalar()
     assert kept == (0 if code == "own" else 4), "the last good reading stands (our own feed is never busy time)"
-    page = (await client.get("/settings?outil=agenda")).text
+    page = (await client.get("/coaching?refaire=1&outil=agenda")).text
     assert said in page and "SECRET-INTERNAL" not in page and "SECRET-INTERNAL" not in await _everything(db_session)
 
 
@@ -251,7 +251,7 @@ async def test_each_outbound_read_is_counted_per_account(client, people, db_sess
         assert await _read(db_session, athlete, clock, net, _ics(clock.day)) == 1
     assert await _read(db_session, athlete, clock, net, _ics(clock.day)) == 0 and len(net.requests) == 2
     assert (await ag.calendars_of(db_session, athlete.id))[0].status == "rate"
-    assert "Trop de lectures" in (await client.get("/settings?outil=agenda")).text
+    assert "Trop de lectures" in (await client.get("/coaching?refaire=1&outil=agenda")).text
 
 
 # ── the times ───────────────────────────────────────────────────────────────
@@ -422,7 +422,7 @@ async def test_the_moments_the_athlete_chose_hold_the_times(client, people, db_s
     await _read(db_session, athlete, clock, net, "BEGIN:VCALENDAR\r\nEND:VCALENDAR\r\n")
     placed = [r for r in await _rows(db_session, athlete) if r.slot_min is not None]
     assert placed and all(r.slot_min >= cs.WINDOWS["midi"][0] for r in placed), "never in the morning"
-    fold = (await client.get("/settings?outil=agenda")).text.split('id="agenda"')[1]
+    fold = (await client.get("/coaching?refaire=1&outil=agenda")).text.split('id="agenda"')[1]
     assert 'value="matin" onchange' in fold and 'value="midi" checked' in fold and 'value="soir" checked' in fold
     r = await client.post("/coaching/agenda/moments", data={"moments": ["matin"]})
     assert r.status_code == 303

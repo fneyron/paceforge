@@ -97,17 +97,17 @@ async def test_the_options_and_the_method_name_it_only_while_it_exists(client, d
     from app.config import settings
 
     await _plan(client, db_session, athlete)
-    # Réglages › Entraînement: its switch among the plan's rows (once Coaching's options), and its line in the method
-    page = (await _as(client, athlete).get("/settings")).text
+    # « Modifier mon plan »: its switch among the plan's rows, and its line in the method
+    page = (await _as(client, athlete).get("/coaching?refaire=1")).text
     group = page.split('id="entrainement"')[1].split('id="partage-plans"')[0]
     switch = re.search(r'<form method="post" action="/settings/plan-ai" class="pf-srow-form" id="plan-ia">.*?</form>',
                        group, re.S).group(0)
     assert "Ajustement par une IA" in switch and 'aria-checked="false"' in switch, "off by default"
     assert rp.fr(plan_ai.METHOD_LINE) in (await client.get("/coaching?refaire=1")).text
     athlete.plan_ai_consent_at = NOW
-    assert 'role="switch" aria-checked="true"' in (await client.get("/settings")).text.split('id="plan-ia"')[1]
+    assert 'role="switch" aria-checked="true"' in (await client.get("/coaching?refaire=1")).text.split('id="plan-ia"')[1]
     monkeypatch.setattr(settings, "PLAN_AI_ENABLED", False)
-    page = (await client.get("/settings")).text
+    page = (await client.get("/coaching?refaire=1")).text
     assert 'id="plan-ia"' not in page
     assert plan_ai.METHOD_LINE[:20] not in (await client.get("/coaching?refaire=1")).text
 
@@ -118,7 +118,7 @@ async def test_with_the_feature_off_no_trace_at_all(client, db_session, athlete,
 
     _plan_, row, _adj = await _adjusted(client, db_session, athlete, same_today)
     monkeypatch.setattr(settings, "PLAN_AI_ENABLED", False)
-    for url in (f"/coaching?jour={row.day}", f"/coaching?jour={row.day}&vue=mois", "/settings"):
+    for url in (f"/coaching?jour={row.day}", f"/coaching?jour={row.day}&vue=mois", "/settings", "/coaching?refaire=1"):
         page = (await _as(client, athlete).get(url)).text
         main = page.split('id="main-content"')[1]
         words = re.sub(r"<(script|style)\b.*?</\1>", " ", main, flags=re.S)

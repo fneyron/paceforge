@@ -193,7 +193,7 @@ class Settings(BaseSettings):
     # Coaching › the plan adjusted by an AI (docs/coaching.md › « L’ajustement par une IA »; owner, 4 Dec 2026). Dark
     # until switched on: active only when enabled AND the model id and the API key are set; until then no route, no
     # switch in Réglages, no task queued, no line in the privacy policy, nothing sent to the provider. Each athlete
-    # still turns it on in Réglages (off by default). The model id is the owner's choice, never written in the code.
+    # still turns it on in « Modifier mon plan » (off by default). The model id is the owner's choice, never written in the code.
     PLAN_AI_ENABLED: bool = False
     PLAN_AI_MODEL: str = ""
     # the call's effort: low, medium, high, xhigh or max (anything else reads as high)
