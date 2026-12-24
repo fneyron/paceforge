@@ -231,7 +231,7 @@ async def test_the_card_and_the_way_back_are_for_an_app_older_than_its_coaching_
     page = (await client.get("/coaching")).text
     assert back in page
     plan_page = page
-    page = (await client.get("/settings")).text  # the plan's settings: Réglages › Entraînement
+    page = (await client.get("/coaching?refaire=1")).text  # the plan's settings: « Modifier mon plan »
     assert re.search(r'<a class="pf-btn pf-btn-primary pf-btn-sm pf-webcal" id="coach-feed-apple" '
                      r'href="webcal://[^"/]+/coaching/cal/[\w-]{43}\.ics">Calendrier Apple</a>',
                      page), "the subscription button, for a browser and an app that hands it to the system"
@@ -288,7 +288,7 @@ async def test_the_onboarding_computes_the_starting_volume_from_four_complete_we
     assert '<option value="150" selected>2h30</option>' in page and "Calculé sur" not in page  # « Comment ça marche »
     # made again: the volume is computed again, never the old plan's
     await _plan(client, db_session, athlete, base="300")
-    page = (await client.get("/coaching?refaire=1")).text
+    page = (await client.get("/coaching?refaire=1&objectif=1")).text
     assert '<option value="150" selected>2h30</option>' in page and "Refaire mon plan" in page
 
 
@@ -729,10 +729,10 @@ async def test_revoking_leaving_or_leaving_the_list_ends_the_access_at_once(clie
     await link()
     assert await sees() == [200, 200, 200]
     # the athlete revokes
-    page = (await _as(client, athlete).get("/settings")).text
+    page = (await _as(client, athlete).get("/coaching?refaire=1")).text
     assert f'action="/coaching/coaches/{coach.id}/revoke"' in page and "Florent" in page
     r = await client.post(f"/coaching/coaches/{coach.id}/revoke")
-    assert r.status_code == 303 and r.headers["location"] == "/settings?outil=partage#partage"
+    assert r.status_code == 303 and r.headers["location"] == "/coaching?refaire=1&outil=partage#partage"
     assert "Florent" not in (await client.get(r.headers["location"])).text
     assert await sees() == [404, 404, 404]
     # the coach leaves
@@ -823,7 +823,7 @@ async def test_the_feed_is_stable_follows_edits_and_dies_with_its_token(client, 
     plan = await _plan(client, db_session, athlete)
     old = await _past_session(db_session, plan, same_today - timedelta(days=45))
     recent = await _past_session(db_session, plan, same_today - timedelta(days=5))
-    page = (await _as(client, athlete).get("/settings")).text
+    page = (await _as(client, athlete).get("/coaching?refaire=1")).text
     token = plan.feed_token
     assert len(token) >= 43 and plan.feed_token_hash == co.token_hash(token) and token not in plan.feed_token_hash
     assert f"webcal://paceforge.example/coaching/cal/{token}.ics" in page, "shown again to its owner"
@@ -873,7 +873,7 @@ async def test_the_feed_is_stable_follows_edits_and_dies_with_its_token(client, 
     _as(client, athlete)
     r = await client.post("/coaching/feed/regenerate")
     await db_session.refresh(plan)
-    assert r.status_code == 303 and r.headers["location"] == "/settings?outil=calendrier#calendrier"
+    assert r.status_code == 303 and r.headers["location"] == "/coaching?refaire=1&outil=calendrier#calendrier"
     shown = (await client.get(r.headers["location"])).text
     assert plan.feed_token != token and plan.feed_token in shown and token not in shown
     client._transport.app.dependency_overrides.pop(get_current_user)

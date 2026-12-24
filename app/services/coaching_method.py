@@ -71,7 +71,7 @@ def _facts(state: co.State) -> list[tuple[str, str]]:
 
 
 def availability(state: co.State) -> dict:
-    """Réglages › « Mes disponibilités » (owner, 24 Dec 2026): the days to run, the long run's and the time a weekday
+    """« Modifier mon plan » › « Mes disponibilités » (owner, 24 Dec 2026): the days to run, the long run's and the time a weekday
     leaves, as the plan has them, each with its choices. « Garder la forme » holds its volume: no weekday limit."""
     plan, held = state.plan, cp.rule_set(state.inputs) == cp.HOLD
     return {"days": [(d, JOURS[d], JOURS_L[d], d in plan.weekdays) for d in range(7)], "long": plan.long_day,

@@ -1003,7 +1003,7 @@ async def save_plan(db: AsyncSession, user: User, c: Clock, *, route_id: int | N
 
 
 async def set_availability(db: AsyncSession, plan: CoachingPlan, c: Clock, days, long_day, weekday: Any = KEEP) -> None:
-    """Réglages › « Mes disponibilités »: the days to run, the long run's and the time a weekday leaves. They do not
+    """« Modifier mon plan » › « Mes disponibilités »: the days to run, the long run's and the time a weekday leaves. They do not
     depend on the race (owner, 24 Dec 2026: « ce n'est pas lié à l'objectif les dispo »): the plan keeps its goal,
     its volume and its progress, and only its sessions to come are written on the new days. Invalid: nothing written."""
     days, long_day, _ = clean_answers(days, long_day, plan.base_minutes)

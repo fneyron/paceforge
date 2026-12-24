@@ -1,0 +1,11 @@
+{#- the plan adjusted by an AI (services/plan_ai): the athlete's explicit consent, off by default. Off, the consent's
+    words stay at the switch (what is sent, to whom, outside the EU), with the detail's link. On « Modifier mon plan »;
+    in Réglages › Données only for a consent still given without a plan, so that it can be taken back. -#}
+{% from "partials/_settings_ui.html" import ic %}
+{% if plan_ai %}
+<form method="post" action="/settings/plan-ai" class="pf-srow-form" id="plan-ia">
+    <input type="hidden" name="value" value="{{ 'off' if plan_ai.on else 'on' }}">
+    <button type="submit" class="pf-srow pf-srow-btn" role="switch" aria-checked="{{ 'true' if plan_ai.on else 'false' }}"{% if not plan_ai.on %} aria-describedby="plan-ia-text"{% endif %}>{{ ic('sparkles') }}<span class="pf-srow-label">{{ plan_ai.title }}{% if plan_ai.on %}<small>Il relit ton plan après chaque sortie.</small>{% endif %}</span><span class="pf-switch" aria-hidden="true"></span></button>
+</form>
+{% if not plan_ai.on %}<p class="pf-srow-note"><span id="plan-ia-text">{{ plan_ai.text }}</span> <a class="pf-link pf-srow-more" href="/privacy#ia">Ce qui est envoyé, en détail</a></p>{% endif %}
+{% endif %}

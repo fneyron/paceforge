@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% from "partials/_icons.html" import icon %}
+{#- « Modifier mon plan » (/coaching?refaire=1, opened by « Modifier » on the plan's line): the goal, the availability and
+    every setting of the plan, one row each; how it is written; stopping it. The goal's own screen: coaching_onboarding. -#}
+{% block title %}Modifier mon plan — PaceForge{% endblock title %}
+
+{% block content %}
+<div class="pf-coach pf-settings">
+    <a href="/coaching" class="pf-back">{{ icon("chev-l", "w-4 h-4") }}Coaching</a>
+    <div class="pf-head">
+        <h1 class="pf-h1 pf-h1-sub">Modifier mon plan</h1>
+    </div>
+    {% include "partials/coaching_plan_rows.html" %}
+    {% include "partials/coaching_plan_about.html" %}
+</div>
+{% include "partials/_open_row.html" %}
+<script>
+(function () {
+    /* « Copier l’adresse »: the plan's calendar feed for another calendar app, never shown on the page */
+    document.addEventListener("click", function (event) {
+        var copy = event.target.closest && event.target.closest("[data-copy-value]");
+        if (!copy) return;
+        var value = copy.getAttribute("data-copy-value");
+        var done = function () { if (window.pfToast) pfToast("Adresse copiée"); };
+        var fallback = function () {
+            var area = document.createElement("textarea");
+            area.value = value; area.setAttribute("readonly", ""); area.style.position = "fixed"; area.style.opacity = "0";
+            document.body.appendChild(area); area.select();
+            try { if (document.execCommand("copy")) done(); } catch (_) {}
+            document.body.removeChild(area);
+        };
+        if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(value).then(done, fallback);
+        else fallback();
+    });
+    /* « Mes disponibilités »: « Enregistrer » once something changes; the long run among the days chosen, 2 to 6 of them */
+    var dispos = document.getElementById('dispos-form');
+    if (dispos) {
+        var bar = dispos.querySelector('[data-dispos-save]'), said = bar.querySelector('[data-dispos-said]'), usual = said.textContent;
+        bar.hidden = !dispos.querySelector('[role="alert"]');
+        dispos.addEventListener('change', function () {
+            var on = [].filter.call(dispos.querySelectorAll('input[name="days"]'), function (i) { return i.checked; }).map(function (i) { return i.value; });
+            var long = dispos.elements.long_day;
+            [].forEach.call(long.options, function (o) { o.disabled = on.indexOf(o.value) < 0; });
+            if (on.length && on.indexOf(long.value) < 0) long.value = on[on.length - 1];
+            var fits = on.length > 1 && on.length < 7;
+            bar.hidden = false;
+            bar.querySelector('button').disabled = !fits;
+            said.textContent = fits ? usual : on.length > 6 ? 'Garde un jour de repos : 6 jours au plus.' : 'Choisis au moins 2 jours.';
+        });
+    }
+})();
+</script>
+<script defer src="/static/js/coaching-agenda.js?v={{ request.app.state.asset_v('js/coaching-agenda.js') }}"></script>
+{% endblock content %}

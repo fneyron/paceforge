@@ -194,8 +194,8 @@ async def test_the_onboarding_ticks_the_days_the_athlete_runs_and_their_next_rac
     assert _checked((await client.get(f"/coaching?course={later.id}")).text, "goal") == [str(later.id)]
     # « Refaire le plan » keeps the plan's own answers, never the habit's
     await _plan(client, db_session, athlete, days=("1", "4"), long_day="4", base="120", goal=str(later.id))
-    page = (await client.get("/coaching?refaire=1")).text
-    assert 'name="days"' not in page and "mar, ven</small>" in page, "the days: Réglages › « Mes disponibilités »"
+    page = (await client.get("/coaching?refaire=1&objectif=1")).text
+    assert 'name="days"' not in page, "the days: « Mes disponibilités »"
     assert _checked(page, "goal") == [str(later.id)] and "Refaire mon plan" in page
 
 
@@ -343,11 +343,10 @@ async def test_a_day_without_a_session_names_the_next_one(client, people, db_ses
     assert re.search(r'<a id="coach-today-w"[^>]*hx-get="/coaching/calendar\?jour=2026-11-18"[^>]*>Aujourd’hui</a>', away)
 
 
-async def test_the_plans_settings_are_in_reglages_and_open_where_a_link_lands(client, people, db_session, clock):
-    """One settings menu (owner, 21 Dec. 2026: « entre réglages et les options coaching tout est séparé ce n'est
-    pas clair, pas mieux un seul menu settings bien fait ? »): the plan's settings are rows of Réglages › Entraînement
-    and Partage; Coaching keeps the plan, and « Mes tests » in « + ». Every former ?outil=…#… address of the options
-    lands on its row there, open."""
+async def test_the_plans_settings_are_in_coaching_and_open_where_a_link_lands(client, people, db_session, clock):
+    """Everything that drives the plan is one page of Coaching, « Modifier » on the plan's line (owner, 24 Dec. 2026:
+    « toute la partie entrainement en fait irait dans coaching ? »); Réglages has none of it. Every former
+    ?outil=…#… address, Coaching's and Réglages', lands on its row there, open."""
     athlete = people.athlete
     await _plan(client, db_session, athlete)
     page = (await client.get("/coaching")).text
@@ -358,40 +357,45 @@ async def test_the_plans_settings_are_in_reglages_and_open_where_a_link_lands(cl
                  "Arrêter le coaching", "Partager mon plan", "Comment ça marche"):
         assert gone not in page, gone
     settings = (await client.get("/settings")).text
-    group = settings[settings.index('id="entrainement"'):settings.index('id="notifications"')]
-    rows = re.findall(r'<details class="pf-srow-d[^"]*" id="([\w-]+)"', group)
-    assert rows == ["dispos", "agenda", "calendrier", "partage"], rows
-    labels = re.findall(r'<span class="pf-srow-label">([^<]+)', group)
-    assert labels == ["Mes disponibilités", "Éviter mes rendez-vous", "Voir mes séances dans mon agenda",
-                      "Partager mon plan"], labels
-    # the days and the time are set right here; the plan and its goal are Coaching's (owner, 24 Dec 2026: « Pas mieux
-    # d'avoir direct les options de jours dispo ici ? », « même le plan est-ce qu'il a du sens ici ? »)
-    assert '<details class="pf-srow-d" id="dispos" open>' in group and 'action="/coaching/dispos"' in group
-    assert "refaire=1" not in settings and "Objectif" not in group and "Mon plan" not in group
-    assert settings.index('id="entrainement"') > settings.index('id="connections"')
-    # what is about the plan, not a setting, is under « Modifier mon plan » and nowhere else (owner, 23 Dec 2026)
     edit = (await client.get("/coaching?refaire=1")).text
+    group = edit[edit.index('id="entrainement"'):]
+    rows = re.findall(r'<details class="pf-srow-d[^"]*" id="([\w-]+)"', group)
+    assert rows == ["dispos", "agenda", "calendrier", "partage", "methode", "arreter"], rows
+    labels = re.findall(r'<span class="pf-srow-label">([^<]+)', group)
+    assert labels == ["Objectif et volume", "Mes disponibilités", "Éviter mes rendez-vous",
+                      "Voir mes séances dans mon agenda", "Partager mon plan", "Comment mon plan est écrit",
+                      "Arrêter le coaching"], labels
+    # the days and the time are set right here, apart from the goal (owner, 24 Dec 2026)
+    assert '<details class="pf-srow-d" id="dispos" open>' in group and 'action="/coaching/dispos"' in group
+    assert 'id="coach-goal-edit" href="/coaching?refaire=1&amp;objectif=1"' in group
+    goal = (await client.get("/coaching?refaire=1&objectif=1")).text
+    assert 'id="coach-onb"' in goal and 'id="coach-onb"' not in edit and 'id="dispos"' not in goal
+    assert '<a href="/coaching?refaire=1" class="pf-back">' in goal, "back to the plan's page"
     assert "de la semaine au moins en aisance" in edit
-    for gone in ('id="arreter"', 'action="/coaching/stop"', 'id="methode"', "Suivre un plan"):
+    for gone in ('id="arreter"', 'action="/coaching/stop"', 'id="methode"', "Suivre un plan", "refaire=1", "Entraînement",
+                 'id="dispos"', 'id="agenda"', 'id="calendrier"', 'id="partage"', 'id="plan-ia"', 'action="/coaching'):
         assert gone not in settings, gone
     for once in ('id="arreter"', 'action="/coaching/stop"', 'id="methode"'):
         assert edit.count(once) == 1, once
-    assert edit.index("</form>", edit.index('id="coach-onb"')) < edit.index('id="methode"') < edit.index('id="arreter"')
     assert 'id="coach-plan-edit" href="/coaching?refaire=1"' in (await client.get("/coaching")).text
     # a form, or a former address of the options, comes back on its row, open
     for outil, row in (("agenda", "agenda"), ("agenda-lu", "agenda"), ("calendrier", "calendrier"),
                        ("partage", "partage")):
-        page = (await client.get(f"/settings?outil={outil}")).text
+        page = (await client.get(f"/coaching?refaire=1&outil={outil}")).text
         assert re.search(rf'<details class="pf-srow-d[^"]*" id="{row}" open>', page), outil
         assert page.replace('id="dispos" open>', "").count(" open>") == 1, outil
         r = await client.get(f"/coaching?outil={outil}")
-        assert r.status_code == 303 and r.headers["location"].startswith(f"/settings?outil={outil}"), outil
+        assert r.status_code == 303 and r.headers["location"].startswith(f"/coaching?refaire=1&outil={outil}"), outil
         assert r.headers["location"].endswith(f"#{row}"), outil
+        r = await client.get(f"/settings?outil={outil}")
+        assert r.status_code == 303 and r.headers["location"] == f"/coaching?refaire=1&outil={outil}#{row}", outil
+    r = await client.get("/settings?outil=agenda&connexion=google&resultat=ok")  # an installed app, after its sign-in
+    assert r.headers["location"] == "/coaching?refaire=1&outil=agenda&connexion=google&resultat=ok#agenda"
     for outil, there in (("methode", "/coaching?refaire=1#methode"), ("suivre", "/coaching/athletes")):
         assert (await client.get(f"/coaching?outil={outil}")).headers["location"] == there, outil
     for outil in ("forme", "options", "nimporte"):
-        assert (await client.get(f"/settings?outil={outil}")).text.count(" open>") == 1, outil  # « Mes disponibilités » alone
-    assert (await client.get("/coaching?outil=options")).headers["location"] == "/settings?outil=options#entrainement"
+        assert (await client.get(f"/coaching?refaire=1&outil={outil}")).text.count(" open>") == 1, outil  # « Mes disponibilités » alone
+    assert (await client.get("/coaching?outil=options")).headers["location"] == "/coaching?refaire=1&outil=options#entrainement"
     assert (await client.get("/coaching?outil=nimporte")).status_code == 200, "an unknown tool: the calendar"
     # a coach's page has none of it, and their Réglages no row of a plan they do not have
     db_session.add(co.CoachingLink(athlete_id=athlete.id, coach_id=people.coach.id))
@@ -428,7 +432,7 @@ async def test_the_pages_never_say_coach(client, people, db_session, clock):
     today.coach_comment, today.origin, today.pinned = "Bien joué", "coach", True
     db_session.add(co.CoachingLink(athlete_id=athlete.id, coach_id=follower.id))
     await db_session.flush()
-    page = (await client.get("/coaching")).text + (await client.get("/settings")).text
+    page = (await client.get("/coaching")).text + (await client.get("/coaching?refaire=1")).text
     assert "Partager mon plan" in page and "Suivre un plan" in page
     assert "La personne à qui tu donnes le code voit ton plan. Tu choisis si elle peut aussi le modifier" in page
     assert "<b>Florent</b> suit ton plan" in page
@@ -513,7 +517,7 @@ async def test_the_peak_is_offered_kept_with_the_plan_and_made_again(client, peo
     assert r.status_code == 303
     plan = (await db_session.execute(select(CoachingPlan))).scalar_one()
     assert plan.peak_minutes == 300 and co.inputs(plan, cp.Goal()).peak == 300
-    page = (await client.get("/coaching?refaire=1")).text
+    page = (await client.get("/coaching?refaire=1&objectif=1")).text
     assert '<option value="300" selected>5h00</option>' in page and "Tu cours aujourd’hui" in page
     # the preview follows the peak as it changes
     pv = (await client.get("/coaching/apercu", params={"intent": "progresser", "goal": "none", "days": ["1", "3", "6"],
@@ -555,9 +559,8 @@ async def test_the_weekday_limit_is_kept_with_the_plan(client, people, db_sessio
     await client.post("/coaching/plan", data={**data, "weekday": "60"})
     plan = (await db_session.execute(select(CoachingPlan))).scalar_one()
     assert plan.weekday_minutes == 60 and co.inputs(plan, cp.Goal()).weekday == 60
-    page = (await client.get("/coaching?refaire=1")).text
-    assert 'name="weekday"' not in page and "mar, jeu, dim · 1h00 au plus en semaine</small>" in page
-    settings = (await client.get("/settings")).text  # its one place: « Mes disponibilités »
+    assert 'name="weekday"' not in (await client.get("/coaching?refaire=1&objectif=1")).text
+    settings = (await client.get("/coaching?refaire=1")).text  # its one place: « Mes disponibilités »
     assert re.search(r'name="weekday".*?<option value="60" selected>1h00 au plus', settings, re.S)
     await client.post("/coaching/plan", data=data)  # a screen opened before it: left as it was
     await db_session.refresh(plan)
@@ -569,7 +572,7 @@ async def test_the_weekday_limit_is_kept_with_the_plan(client, people, db_sessio
 
 # ── « Mes disponibilités » (owner, 24 Dec 2026) ─────────────────────────────
 
-async def test_the_availability_is_set_in_reglages_without_touching_the_goal(client, people, db_session, clock):
+async def test_the_availability_is_set_in_place_without_touching_the_goal(client, people, db_session, clock):
     athlete = people.athlete
     clock.day = MONDAY + timedelta(days=3)
     data = {"intent": "progresser", "goal": "none", "days": ["1", "3", "6"], "long_day": "6", "base": "240", "peak": "300"}
@@ -578,7 +581,7 @@ async def test_the_availability_is_set_in_reglages_without_touching_the_goal(cli
     clock.day = MONDAY + timedelta(days=17)  # two weeks on: the plan keeps its progress
     kept = (plan.start_monday, plan.intent, plan.base_minutes, plan.peak_minutes)
     r = await client.post("/coaching/dispos", data={"days": ["0", "2", "5"], "long_day": "5", "weekday": "60"})
-    assert r.status_code == 303 and r.headers["location"] == "/settings?outil=dispos#dispos"
+    assert r.status_code == 303 and r.headers["location"] == "/coaching?refaire=1&outil=dispos#dispos"
     await db_session.refresh(plan)
     assert (plan.weekdays, plan.long_day, plan.weekday_minutes) == ((0, 2, 5), 5, 60)
     assert (plan.start_monday, plan.intent, plan.base_minutes, plan.peak_minutes) == kept
@@ -589,7 +592,7 @@ async def test_the_availability_is_set_in_reglages_without_touching_the_goal(cli
     assert r.status_code == 200 and "Choisis entre 2 et 6 jours." in r.text
     await db_session.refresh(plan)
     assert plan.weekdays == (0, 2, 5)
-    # « Modifier mon plan » keeps them, whatever the form sends, and draws its week on them
+    # « Objectif et volume » keeps them, whatever the form sends, and draws its week on them
     await client.post("/coaching/plan", data={"intent": "progresser", "goal": "none", "base": "200", "peak": "", "kept": "1"})
     await db_session.refresh(plan)
     assert (plan.weekdays, plan.long_day, plan.weekday_minutes, plan.base_minutes) == ((0, 2, 5), 5, 60, 200)
@@ -599,5 +602,5 @@ async def test_the_availability_is_set_in_reglages_without_touching_the_goal(cli
 
 
 async def test_no_plan_no_availability(client, people, db_session, clock):
-    assert 'id="dispos"' not in (await _as(client, people.athlete).get("/settings")).text
+    assert 'id="dispos"' not in (await _as(client, people.athlete).get("/coaching?refaire=1")).text
     assert (await client.post("/coaching/dispos", data={"days": ["1", "3"]})).status_code == 404

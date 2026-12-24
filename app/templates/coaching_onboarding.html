@@ -15,11 +15,11 @@
 
 {% block content %}
 <div class="pf-coach pf-coach-onb">
-    {% if redo %}<a href="{{ base }}" class="pf-back">{{ icon("chev-l", "w-4 h-4") }}Coaching</a>
+    {% if redo %}<a href="{{ base if athlete_name else "/coaching?refaire=1" }}" class="pf-back">{{ icon("chev-l", "w-4 h-4") }}{{ "Coaching" if athlete_name else "Modifier mon plan" }}</a>
     {% else %}<a href="/activities" class="pf-back pf-old-shell-only">{{ icon("chev-l", "w-4 h-4") }}Activités</a>{% endif %}
     <div class="pf-head pf-coach-head">
         <div>
-            {% if redo or athlete_name %}<h1 class="pf-h1 pf-h1-sub">{{ "Modifier le plan de " ~ athlete_name if athlete_name else "Modifier mon plan" }}</h1>{% else %}<h1 class="pf-h1">Coaching</h1>{% endif %}
+            {% if redo or athlete_name %}<h1 class="pf-h1 pf-h1-sub">{{ "Modifier le plan de " ~ athlete_name if athlete_name else "Objectif et volume" }}</h1>{% else %}<h1 class="pf-h1">Coaching</h1>{% endif %}
             {% if athlete_name %}<p class="pf-lead" id="coach-onb-whose">Ses séances faites restent.</p>
             {% elif redo %}<p class="pf-lead">Tes séances faites restent.</p>{% endif %}
         </div>
@@ -58,8 +58,8 @@
                 {% if pv.label %}<span class="pf-coach-first-when">{{ pv.label }}</span>{% endif %}
             </div>
             {% with part = "chart" %}{% include "partials/coaching_preview.html" %}{% endwith %}
-            {#- « Modifier mon plan »: the availability does not depend on the race, it is set in one place, Réglages ›
-                « Mes disponibilités » (owner, 24 Dec 2026); said here, with the way there -#}
+            {#- the availability does not depend on the race: it is set in one place, « Modifier mon plan » › « Mes
+                disponibilités » (owner, 24 Dec 2026); only drawn here -#}
             {% if kept %}
             <input type="hidden" name="kept" value="1">
             <div class="pf-coach-chips pf-coach-daywords" aria-hidden="true">{% for i, (word, long) in weekdays %}<span{% if i in chosen.days %} class="is-on"{% endif %}>{{ word }}</span>{% endfor %}</div>
@@ -77,10 +77,6 @@
             {#- the week drawn again is said to a screen reader (the drawing itself is replaced: this line stays) -#}
             <p class="sr-only" id="coach-preview-said" role="status"></p>
             {% with part = "more" %}{% include "partials/coaching_preview.html" %}{% endwith %}
-            {% if kept %}<div class="pf-coach-row pf-coach-dispos">
-                <p><b>Mes disponibilités</b><small>{{ kept }}</small></p>
-                <a class="pf-coach-planedit" id="coach-dispos" href="/settings?outil=dispos#dispos" aria-label="Changer mes disponibilités">Changer</a>
-            </div>{% endif %}
             {% if computed or redo %}
             <div class="pf-coach-row">
                 {%- set run_now = (athlete_name ~ " court" if athlete_name else "Tu cours") ~ " aujourd’hui" -%}
@@ -105,7 +101,6 @@
         {% with part = "first" %}{% include "partials/coaching_preview.html" %}{% endwith %}
     </form>
     {% if not redo %}<a class="pf-sum-link pf-coach-other" href="/coaching/athletes">Suivre le plan de quelqu’un</a>{% endif %}
-    {% if how %}{% include "partials/coaching_plan_about.html" %}{% endif %}
 </div>
 {% endblock content %}
 
@@ -131,7 +126,7 @@
         return ["race_name", "race_date", "race_km"].every(function (n) { var f = form.elements[n]; return f && f.value.trim(); });
     }
     function sync() {
-        // « Modifier mon plan » asks no day (Réglages does): nothing to count
+        // « Objectif et volume » asks no day (« Mes disponibilités » does): nothing to count
         var n = days.length ? [].filter.call(days, function (d) { return d.checked; }).length : 2;
         if (block && fresh) block.hidden = !fresh.checked;
         var i = intent();

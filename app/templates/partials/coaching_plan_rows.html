@@ -1,21 +1,20 @@
-{#- Réglages › Entraînement and Partage: the plan's settings, in the one settings page (owner, 21 Dec. 2026: « entre
-    réglages et les options coaching tout est séparé ce n'est pas clair, pas mieux un seul menu settings bien
-    fait ? »). They were Coaching's « Options du plan » sheet; Coaching keeps only the plan itself, and « Mes tests ».
-    Same rows as the rest of Réglages: a switch, or a row that unfolds in place (<details>); a page of its own is a
-    button inside. Every form posts and comes back here on its row (?outil=…#row: routers.settings.TOOL_ROWS).
-    Expects `tools` (routers.coaching._tools) when the athlete has a plan, `plan_ai` (the IA switch), `share_code` (the code just made, once) and `open_row` (the row to open). -#}
+{#- « Modifier mon plan »: everything that drives the plan, in Coaching and nowhere else (owner, 24 Dec 2026: « toute la
+    partie entrainement en fait irait dans coaching ? »). Réglages keeps what is general: connections, profile,
+    notifications, data, account. Same rows as Réglages: a switch, or a row that unfolds in place (<details>); a page
+    of its own is a button inside. Every form comes back here on its row (routers.coaching.tool_url).
+    Expects `tools` (routers.coaching._tools), `goal`, `plan_ai` (the IA switch), `coros_watch`, `share_code` (the code
+    just made, once) and `open_row` (the row to open). -#}
 {% from "partials/_settings_ui.html" import ic, chev %}
 {% set open_row = open_row if open_row is defined else None %}
 {% macro opened(row) %}{% if open_row == row %} open{% endif %}{% endmacro %}
-{% if tools or plan_ai %}
-<section class="pf-set-group" id="entrainement" aria-labelledby="set-entrainement">
-    <h2 class="pf-set-gh" id="set-entrainement">Entraînement</h2>
+<section class="pf-set-group" id="entrainement" aria-label="Mon entraînement">
     {% if plan_ai_ok is defined and plan_ai_ok %}<p class="pf-note pf-set-flash" role="status">{{ plan_ai_ok }}</p>{% endif %}
     <div class="pf-set-card">
-        {#- when the athlete can run, set right here (owner, 24 Dec 2026, on « Mon plan »: « Pas mieux d'avoir direct les
-            options de jours dispo ici ? Car ce n'est pas lié à l'objectif »). The goal and the volume are Coaching's:
-            « Modifier » on the plan's line. « Enregistrer » comes with the first change -#}
-        {% if tools and tools.availability %}{% set mine = tools.availability %}
+        {#- the goal and the volume: a screen of their own, the week drawn again at each answer -#}
+        <div class="pf-srow" id="objectif">{{ ic('flag') }}<span class="pf-srow-label">Objectif et volume<small>{{ goal }}</small></span><a class="pf-btn pf-btn-secondary pf-btn-sm" id="coach-goal-edit" href="/coaching?refaire=1&amp;objectif=1" aria-label="Changer l’objectif et le volume">Changer</a></div>
+        {#- when the athlete can run, set right here, apart from the goal (owner, 24 Dec 2026: « Car ce n'est pas lié à
+            l'objectif »). « Enregistrer » comes with the first change -#}
+        {% set mine = tools.availability %}
         <details class="pf-srow-d" id="dispos" open>
             <summary class="pf-srow">{{ ic('days') }}<span class="pf-srow-label">Mes disponibilités</span>{{ chev() }}</summary>
             <form method="post" action="/coaching/dispos" class="pf-srow-body pf-dispos" id="dispos-form">
@@ -36,8 +35,6 @@
                 </div>
             </form>
         </details>
-        {% endif %}
-        {% if tools %}
         {#- « Éviter mes rendez-vous »: direct connections only (owner, 24 Nov 2026: « on ne va pas rentrer d'URL à la
             main »). Google Agenda and Outlook by OAuth (in the app, the system's sign-in sheet: coaching-agenda.js;
             an older app hides them); the iPhone's calendar read on the phone (.pf-native-calendar). The addresses
@@ -78,30 +75,27 @@
                 </form>
             </div>
         </details>
-        {% endif %}
         {#- « Adapter à ma forme »: an explicit, separate choice (health data), off by default; offered only with the
             health consent and an index in Santé. Today's session may change at once. -#}
-        {% if tools and tools.form %}
+        {% if tools.form %}
         <form method="post" action="/coaching/form" class="pf-srow-form" id="coach-form">
             <button type="submit" name="value" value="{{ 'off' if tools.form.on else 'on' }}" id="coach-form-switch" class="pf-srow pf-srow-btn" role="switch" aria-checked="{{ 'true' if tools.form.on else 'false' }}">{{ ic('heart') }}<span class="pf-srow-label">Adapter à ma forme<small>Allège la séance quand ta récupération est basse.</small></span><span class="pf-switch" aria-hidden="true"></span></button>
         </form>
         {% endif %}
+        {% include "partials/plan_ai_switch.html" %}
+    </div>
+</section>
+
+{#- where the sessions go and who sees them. Following someone else's plan is an action: Coaching › « + » -#}
+<section class="pf-set-group" id="partage-plans" aria-labelledby="set-partage">
+    <h2 class="pf-set-gh" id="set-partage">Envoyer et partager</h2>
+    <div class="pf-set-card">
         {#- today's session in the athlete's COROS calendar (services/coros_watch): off until they turn it on -#}
-        {% if tools and coros_watch %}
+        {% if coros_watch %}
         <form method="post" action="/settings/coros/workouts" class="pf-srow-form" id="coros-seances">
             <button type="submit" name="value" value="{{ 'off' if coros_watch.on else 'on' }}" class="pf-srow pf-srow-btn" role="switch" aria-checked="{{ 'true' if coros_watch.on else 'false' }}">{{ ic('watch') }}<span class="pf-srow-label">Envoyer mes séances sur ma montre<small>La séance du jour, chaque matin.</small></span><span class="pf-switch" aria-hidden="true"></span></button>
         </form>
         {% endif %}
-        {#- the plan adjusted by an AI (services/plan_ai): the athlete's explicit consent, off by default. Off, the
-            consent's words stay at the switch (what is sent, to whom, outside the EU), with the detail's link. -#}
-        {% if plan_ai %}
-        <form method="post" action="/settings/plan-ai" class="pf-srow-form" id="plan-ia">
-            <input type="hidden" name="value" value="{{ 'off' if plan_ai.on else 'on' }}">
-            <button type="submit" class="pf-srow pf-srow-btn" role="switch" aria-checked="{{ 'true' if plan_ai.on else 'false' }}"{% if not plan_ai.on %} aria-describedby="plan-ia-text"{% endif %}>{{ ic('sparkles') }}<span class="pf-srow-label">{{ plan_ai.title }}{% if plan_ai.on %}<small>Il relit ton plan après chaque sortie.</small>{% endif %}</span><span class="pf-switch" aria-hidden="true"></span></button>
-        </form>
-        {% if not plan_ai.on %}<p class="pf-srow-note"><span id="plan-ia-text">{{ plan_ai.text }}</span> <a class="pf-link pf-srow-more" href="/privacy#ia">Ce qui est envoyé, en détail</a></p>{% endif %}
-        {% endif %}
-        {% if tools %}
         {#- the plan's sessions in another calendar app: one tap each, no address to type (owner, 24 Nov 2026). Apple's
             Calendar takes the webcal:// link (hidden in an app older than its native Coaching tab); Google Agenda and
             Outlook their own « add by URL » page, opened outside the app. « Copier l’adresse » for any other app. -#}
@@ -122,18 +116,6 @@
                 </form>
             </div>
         </details>
-        {% endif %}
-    </div>
-</section>
-{% endif %}
-
-{#- Partage: who sees the athlete's plan (a code per person, their rights, their health data). Following someone else's
-    is an action, not a setting: Coaching › « + » › « Suivre un plan » (owner, 23 Dec 2026: « regarde pour tous les
-    éléments de settings »). How the plan is written and stopping it: on « Modifier mon plan » -#}
-{% if tools %}
-<section class="pf-set-group" id="partage-plans" aria-labelledby="set-partage">
-    <h2 class="pf-set-gh" id="set-partage">Partage</h2>
-    <div class="pf-set-card">
         <details class="pf-srow-d" id="partage"{{ opened('share') }}>
             <summary class="pf-srow">{{ ic('share') }}<span class="pf-srow-label">Partager mon plan</span><span class="pf-srow-val">{% if tools.coaches %}{{ tools.coaches|length }} personne{{ 's' if tools.coaches|length > 1 }}{% else %}Personne{% endif %}</span>{{ chev() }}</summary>
             <div class="pf-srow-body">
@@ -160,7 +142,7 @@
                         </button>
                     </form>
                     {% elif loop.first %}
-                    <p class="pf-srow-msg pf-coach-healthnote">Pour montrer ton cardio et ta récupération, donne d’abord ton accord sur tes <a class="pf-link" href="#sante-donnees">données de santé</a>.</p>
+                    <p class="pf-srow-msg pf-coach-healthnote">Pour montrer ton cardio et ta récupération, donne d’abord ton accord sur tes <a class="pf-link" href="/settings#sante-donnees">données de santé</a>.</p>
                     {% endif %}
                 </div>
                 {% endfor %}
@@ -176,4 +158,3 @@
         </details>
     </div>
 </section>
-{% endif %}

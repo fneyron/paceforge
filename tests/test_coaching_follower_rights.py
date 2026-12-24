@@ -22,7 +22,7 @@ async def _code(client, athlete, droits: str | None) -> str:
     r = await _as(client, athlete).post("/coaching/share", data=data)
     assert r.status_code == 200  # Réglages, « Partager mon plan » open with the code, shown this once
     html = r.text
-    assert "pf-coach-code" not in (await client.get("/settings")).text
+    assert "pf-coach-code" not in (await client.get("/coaching?refaire=1")).text
     return re.search(r'class="pf-coach-code"[^>]*>([A-Z0-9]{4}-[A-Z0-9]{4})<', html).group(1), html
 
 
@@ -78,7 +78,7 @@ async def test_the_athlete_switches_a_person_between_looking_and_changing(client
     base = f"/coaching/athletes/{athlete.id}"
     assert f'href="{base}/reglages"' in (await client.get(base)).text
     r = await _as(client, athlete).post(f"/coaching/coaches/{coach.id}/droits", data={"value": "off"})
-    assert r.status_code == 303 and r.headers["location"] == "/settings?outil=partage#partage"
+    assert r.status_code == 303 and r.headers["location"] == "/coaching?refaire=1&outil=partage#partage"
     page = (await client.get(r.headers["location"])).text
     assert "Florent</b> suit ton plan" in page
     assert re.search(rf'id="coach-edit-{coach.id}"[^>]*aria-checked="false"', page)
@@ -147,5 +147,5 @@ async def test_the_plans_screen_speaks_about_the_athlete_to_the_coach(client, pe
     refused = _read(r.text)
     assert "Choisis sa course" in refused and not SECOND_PERSON.search(refused), refused
     # the athlete's own screen still says « tu »
-    own = _read((await _as(client, athlete).get("/coaching?refaire=1")).text)
+    own = _read((await _as(client, athlete).get("/coaching?refaire=1&objectif=1")).text)
     assert "Ce que tu veux" in own and "Ta première semaine" in own and "Tu cours aujourd’hui" in own

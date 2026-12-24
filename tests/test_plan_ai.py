@@ -143,7 +143,7 @@ async def test_off_by_default_nothing_exists(client, db_session, athlete, monkey
     await db_session.flush()
     await co.sync(db_session, plan, athlete)
     assert sent == [] and plan.ai_state is None
-    page = (await _as(client, athlete).get("/settings")).text
+    page = (await _as(client, athlete).get("/coaching?refaire=1")).text
     assert plan_ai.SWITCH_TITLE not in page and "Anthropic" not in page and "/settings/plan-ai" not in page
     assert (await client.post("/settings/plan-ai", data={"value": "on"})).status_code == 404
     assert (await client.post("/coaching/ajustements/1/annuler")).status_code == 404
@@ -182,7 +182,7 @@ async def test_the_pilot_limits_who_is_offered_the_switch(ai_on, athlete, monkey
 async def test_the_switch_is_off_by_default_says_what_is_sent_and_withdraws_in_one_tap(client, db_session, athlete,
                                                                                        ai_on):
     plan = await _plan(client, db_session, athlete)
-    page = (await _as(client, athlete).get("/settings")).text
+    page = (await _as(client, athlete).get("/coaching?refaire=1")).text
     assert plan_ai.SWITCH_TITLE in page and athlete.plan_ai_consent_at is None
     # the explicit consent in two sentences (owner, 6 Dec 2026): what (the plan, the ressenti, the runs with their
     # pace and heart rate), to whom (Anthropic, outside the EU), what for, how to stop; the rest behind the link
@@ -199,9 +199,9 @@ async def test_the_switch_is_off_by_default_says_what_is_sent_and_withdraws_in_o
     assert '<span id="plan-ia-text">' + plan_ai.SWITCH_TEXT_BASE + "</span>" in page.replace("&#39;", "'")
     assert "coach" not in plan_ai.SWITCH_TEXT.lower()
     r = await client.post("/settings/plan-ai", data={"value": "on"})
-    assert r.status_code == 303 and r.headers["location"] == "/settings#plan-ia"
+    assert r.status_code == 303 and r.headers["location"] == "/coaching?refaire=1&outil=ia#plan-ia"
     assert athlete.plan_ai_consent_at is not None
-    page = (await client.get("/settings")).text
+    page = (await client.get("/coaching?refaire=1")).text
     # on: the switch on (tapping it turns it off), alone — the detail stays in the privacy policy (/privacy#ia)
     assert '<input type="hidden" name="value" value="off">' in page and 'role="switch" aria-checked="true"' in page
     block = page.split('id="plan-ia"')[1].split("</section>")[0]
@@ -218,6 +218,19 @@ async def test_the_switch_is_off_by_default_says_what_is_sent_and_withdraws_in_o
     call = (await db_session.execute(select(PlanAiCall).where(PlanAiCall.user_id == athlete.id))).scalar_one()
     await db_session.refresh(call)
     assert call.proposal is None and call.input_tokens == 10, "the cost stays, the answer goes"
+
+
+async def test_a_consent_left_without_a_plan_is_withdrawn_in_reglages(client, db_session, athlete, ai_on):
+    """The switch is on the plan's page; without a plan there is none, and taking a consent back stays as easy."""
+    assert 'id="plan-ia"' not in (await _as(client, athlete).get("/settings")).text, "nothing given: nothing to offer here"
+    athlete.plan_ai_consent_at = NOW
+    page = (await client.get("/settings")).text
+    assert 'role="switch" aria-checked="true"' in page[page.index('id="plan-ia"'):page.index("</form>", page.index('id="plan-ia"'))]
+    r = await client.post("/settings/plan-ai", data={"value": "off"})
+    assert r.headers["location"] == "/settings#donnees" and athlete.plan_ai_consent_at is None
+    athlete.plan_ai_consent_at = NOW
+    await _plan(client, db_session, athlete)
+    assert 'id="plan-ia"' not in (await client.get("/settings")).text, "with a plan: one place, its page"
 
 
 async def test_a_consent_withdrawn_while_a_call_waits_stops_it(client, db_session, athlete, ai_on):
@@ -245,13 +258,13 @@ async def test_an_athlete_linked_to_garmin_turns_it_on_and_gets_adjustments_and_
     await db_session.flush()
     offer = await plan_ai.offer(db_session, athlete)
     assert offer is not None and not offer["on"] and "blocked" not in offer
-    page = (await _as(client, athlete).get("/settings")).text
+    page = (await _as(client, athlete).get("/coaching?refaire=1")).text
     block = page[page.index('id="plan-ia"'):page.index("</div>", page.index('id="plan-ia"'))]
     assert 'role="switch" aria-checked="false"' in block and "Garmin" not in block
     r = await client.post("/settings/plan-ai", data={"value": "on"})
     assert r.status_code == 303 and athlete.plan_ai_consent_at is not None
     assert await plan_ai.active(db_session, athlete)
-    page = (await client.get("/settings")).text
+    page = (await client.get("/coaching?refaire=1")).text
     block = page[page.index('id="plan-ia"'):page.index("</form>", page.index('id="plan-ia"'))]
     assert 'role="switch" aria-checked="true"' in block, "the switch says the real state"
     # an adjustment runs (the fake provider) and is undone
@@ -765,7 +778,7 @@ def test_the_partial_s_styles_are_one_block_on_the_shared_tokens():
 async def test_the_privacy_policy_names_the_ai_only_while_it_exists_and_keeps_garmin_s_promise(client, ai_on):
     html = (await client.get("/privacy")).text
     section = html[html.index('id="ia"'):html.index("</section>", html.index('id="ia"'))]
-    for words in ("Anthropic", "États-Unis", "consentement", "Réglages", "entraîner", "Garmin", "jamais",
+    for words in ("Anthropic", "États-Unis", "consentement", "Coaching", "entraîner", "Garmin", "jamais",
                   "allure", "fréquence cardiaque", "ressenti", "récupération", "annuler"):
         assert words in section, words
     official = html[html.index("<strong>Garmin</strong> (Garmin Ltd."):]
@@ -1065,7 +1078,7 @@ async def test_what_the_athlete_reads_follows_the_garmin_setting(client, db_sess
     await _plan(client, db_session, athlete)
 
     async def read():
-        page = (await _as(client, athlete).get("/settings")).text
+        page = (await _as(client, athlete).get("/coaching?refaire=1")).text
         block = page[page.index('id="plan-ia"'):page.index("</div>", page.index('id="plan-ia"'))]
         html = (await client.get("/privacy")).text
         section = html[html.index('id="ia"'):html.index("</section>", html.index('id="ia"'))]
@@ -1085,12 +1098,12 @@ async def test_what_the_athlete_reads_follows_the_garmin_setting(client, db_sess
     for words in ("Ce que c’est", "ajustements de tes séances des 14 prochains jours", "Garmin compris",
                   "tes séances venues de Garmin", "uniquement pour ajuster tes séances à venir", "Sans ton accord",
                   "Anthropic", "hors de l’Union européenne", "entraîner, tester ou évaluer un modèle",
-                  "consentement explicite", "Réglages", "Tu le retires d’un geste"):
+                  "consentement explicite", "Coaching", "Tu le retires d’un geste"):
         assert words in section, words
     assert "aucun apprentissage automatique" not in garmin and "Seul OVH" not in garmin
     for words in ("jamais vendues", "ne servent jamais à entraîner un modèle d’IA", "OVH, qui héberge PaceForge",
                   "seulement si tu as activé l’ajustement de ton plan par une IA", "envoyées à Anthropic",
-                  "désactives d’un geste dans Réglages"):
+                  "désactives d’un geste dans Coaching"):
         assert words in garmin, words
     assert "(tes séances venues de Garmin comprises)" in html and "jamais une donnée venue de Garmin" not in html
     # the feature off: Garmin's paragraph says what is true then (no AI at all), whatever the setting

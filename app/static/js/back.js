@@ -23,7 +23,8 @@
   function redo(u) { return u.searchParams.get('refaire') === '1'; }
   function screen(href) {  // which page it is, whatever its day, its filter
     var u = new URL(href, location.href);
-    return u.pathname + (redo(u) ? '?refaire=1' : '');
+    // « Modifier mon plan », then « Objectif et volume » opened from it
+    return u.pathname + (redo(u) ? '?refaire=1' + (u.searchParams.has('objectif') || u.searchParams.has('course') ? '&objectif=1' : '') : '');
   }
   function isTab(key) { return Object.prototype.hasOwnProperty.call(TABS, key); }
 

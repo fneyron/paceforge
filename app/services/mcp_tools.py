@@ -149,7 +149,7 @@ async def _watch(db: AsyncSession, user: User) -> str:
         return ("Each session is sent to the athlete's COROS calendar on its own day (from 5:00, within about ten "
                 "minutes for today's), never earlier.")
     return ("Nothing is sent to the COROS watch: the athlete can turn on « Envoyer mes séances sur ma montre » in PaceForge "
-            "› Réglages › Entraînement.")
+            "› Coaching › Modifier.")
 
 
 async def get_training_plan(db: AsyncSession, c: Caller, args: dict) -> dict:
