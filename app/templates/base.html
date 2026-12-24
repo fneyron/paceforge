@@ -90,11 +90,12 @@
         {% set _on = request.url.path.startswith('/simulator') %}<a href="/simulator"{% if _on %} aria-current="page"{% endif %}><svg width="20" height="20" class="pf-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 22V4"/><path d="M4 4h12l-2 4 2 4H4"/></svg><span>Courses</span></a>
         {% if not _coaching %}<a href="/activities"{% if _in_activities %} aria-current="page"{% endif %}><svg width="20" height="20" class="pf-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg><span>Activités</span></a>{% endif %}
     </nav>
-    {#- « Discuter de mon plan » (owner, 24 Dec 2026: « l'icone pour discuter devrait être flottant et dispo partout »):
-        the one way in, at the same place on every page; static/js/chat-button.js puts it aside while the page is read
-        downwards and opens it on the session shown. A page that shows someone else's plan, a form to finish and the chat
-        itself empty the block -#}
-    {% block chat_button %}{% if request is defined and request and request.app.state.chat_for(user) %}<a class="pf-chatfab" id="chat-button" href="{% block chat_href %}/coaching/discussion{% endblock %}" aria-label="Discuter de mon plan" title="Discuter de mon plan"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11.5a7.5 7.5 0 0 1-11 6.6L4.5 19.5l1.4-4.2A7.5 7.5 0 1 1 20 11.5Z"/></svg></a>
+    {#- « Discuter de mon plan » (owner, 24 Dec 2026: « l'icone pour discuter devrait être flottant », then « sur le plan le
+        coaching ou les courses non ? »): the one way in, at the same place on every page of Coaching and Courses;
+        static/js/chat-button.js puts it aside while the page is read downwards, opens it on the session shown, and hides
+        it when a tab of Santé replaces the page in place. A page that shows someone else's plan, a form to finish and the
+        chat itself empty the block -#}
+    {% block chat_button %}{% if request is defined and request and request.app.state.chat_for(user) %}{% set _chat = request.app.state.chat_page(request.url.path) %}<a class="pf-chatfab" id="chat-button"{% if not _chat %} hidden{% endif %} href="{% block chat_href %}{{ request.app.state.chat_page(request.url.path) or "/coaching/discussion" }}{% endblock %}" aria-label="Discuter" title="Discuter"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11.5a7.5 7.5 0 0 1-11 6.6L4.5 19.5l1.4-4.2A7.5 7.5 0 1 1 20 11.5Z"/></svg></a>
     <script defer src="/static/js/chat-button.js?v={{ request.app.state.asset_v('js/chat-button.js') }}"></script>{% endif %}{% endblock %}
     {% else %}
     {% block content_public %}{% endblock %}

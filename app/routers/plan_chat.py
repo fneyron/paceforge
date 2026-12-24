@@ -2,7 +2,7 @@
 not configured for the account; without a plan, back to Coaching."""
 import logging
 
-from fastapi import APIRouter, Depends, Form, HTTPException, Request
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import HTMLResponse, RedirectResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.responses import Response
@@ -12,7 +12,7 @@ from app.dependencies import get_db
 from app.models.user import User
 from app.routers.coaching import coaching_user
 from app.services import coaching as co
-from app.services import plan_chat
+from app.services import chat_files, plan_chat
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/coaching/discussion", tags=["coaching"])
@@ -46,11 +46,12 @@ async def _thread(request: Request, db: AsyncSession, user: User, error: str | N
 
 
 @router.get("", response_class=HTMLResponse)
-async def page(request: Request, seance: int | None = None, sortie: int | None = None, user: User = Depends(chat_user),
+async def page(request: Request, seance: int | None = None, sortie: int | None = None,
+               course: int | None = None, user: User = Depends(chat_user),
                db: AsyncSession = Depends(get_db)):
     if await co.get_plan(db, user.id) is None:
         return RedirectResponse("/coaching", status_code=303)
-    about = await plan_chat.about(db, user, seance, sortie)
+    about = await plan_chat.about(db, user, seance, sortie, course)
     context = {**await _context(db, user), "about": about}
     return templates.TemplateResponse(request, "plan_chat.html", context=context, headers=NO_STORE)
 
@@ -65,12 +66,13 @@ async def thread(request: Request, user: User = Depends(chat_user), db: AsyncSes
 
 
 @router.post("", response_class=HTMLResponse)
-async def send(request: Request, text: str = Form(default=""), user: User = Depends(chat_user),
+async def send(request: Request, text: str = Form(default=""), fichier: UploadFile | None = File(default=None), user: User = Depends(chat_user),
                db: AsyncSession = Depends(get_db)):
     if not plan_chat.active(user) or await co.get_plan(db, user.id) is None:
         raise HTTPException(status_code=404)
     try:
-        reply = await plan_chat.post(db, user, text)
+        file = await fichier.read(chat_files.MAX_BYTES + 1) if fichier is not None and fichier.filename else None
+        reply = await plan_chat.post(db, user, text, file=file)
     except co.Invalid as e:
         await db.commit()  # (nothing of it was written: only the plan's own reading)
         return await _thread(request, db, user, error=str(e), draft=text)

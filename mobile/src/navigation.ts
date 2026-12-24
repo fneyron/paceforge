@@ -137,6 +137,9 @@ export const appShellScript = `
     document.documentElement.classList.add('pf-native-settings');
     // It has no header of its own (owner, 2026-12-22): the tabs' pages show Réglages at the end of their title line.
     document.documentElement.classList.add('pf-native-compact');
+    // iOS knows why this app would use the camera (NSCameraUsageDescription, app.json): the chat's file button may offer
+    // « Prendre une photo » (an older shell is closed by iOS when it is touched; the page offers the files only there).
+    window.paceforgeNativeCamera = 1;
     if (!window.paceforgeAppearanceObserver) {
       const reportAppearance = () => window.ReactNativeWebView?.postMessage(JSON.stringify({ type: 'appearance', dark: document.documentElement.classList.contains('dark') }));
       window.paceforgeAppearanceObserver = new MutationObserver(reportAppearance);
