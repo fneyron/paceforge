@@ -365,14 +365,13 @@ def preview_chat() -> None:
             said = {"answer": "Ta semaine reste dans tes habitudes : garde le rythme prévu.", "changes": [],
                     "pause_days": None}
             if "malade" in asked:
-                said.update(answer="Repose-toi d’abord : on ne court pas avec de la fièvre. Je te propose une pause de "
-                            "3 jours. Rien ne sera à rattraper et la reprise sera progressive.\n\nSi la fièvre dure plus "
-                            "de 3 jours, vois un médecin.", pause_days=3)
+                said.update(answer="Repose-toi d’abord : on ne court pas avec de la fièvre. Si elle dure plus de 3 jours, "
+                            "vois un médecin.", pause_days=3)
             elif "chargée" in asked:
                 free = next(s for s in d["next_14_days"] if s["changeable"] and s["minutes"] > 30
                             and s["kind"] in ("footing", "recup"))
-                said.update(answer="Un peu : elle dépasse ta moyenne des 4 dernières semaines. Je te propose de "
-                            "raccourcir ton prochain footing et de garder ta sortie longue.",
+                said.update(draw="semaines", answer="Un peu : elle dépasse ta moyenne. Raccourcis un footing et garde "
+                            "ta sortie longue.",
                             changes=[{"ref": free["ref"], "action": "duration", "minutes": 30,
                                       "reason": "Semaine au-dessus de ta moyenne : 30 min suffisent."}])
             await asyncio.sleep(3)

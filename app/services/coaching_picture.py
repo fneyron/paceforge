@@ -16,6 +16,7 @@ from app.services import viz
 NNBSP = "\u202f"
 PACES = ("Facile", "Soutenu", "Vite")
 CAPPED = "pas plus vite que"
+CLIMB = "à l’effort, vise "
 CHAR_W = 2.7  # choix pratique: a mark's width in % of the drawing per character, on a phone
 
 
@@ -99,6 +100,9 @@ def of(row, planned: dict, *, critical=None, reference: float | None = None) -> 
             elif text.endswith(f"{NNBSP}W"):
                 value = text.replace("\u2060", "")[:-2]
                 gauges.append({"label": "Puissance", "value": value[:1].upper() + value[1:], "unit": f"{NNBSP}W"})
+            elif text.startswith(CLIMB):
+                gauges.append({"label": "Dénivelé", "value": text.removeprefix(CLIMB).removesuffix(f"{NNBSP}m"),
+                               "unit": f"{NNBSP}m", "icon": "mountain", "word": "À l’effort"})
             else:
                 notes.append(text[:1].upper() + text[1:])
     return {"blocks": blocks, "gauges": gauges, "notes": notes,

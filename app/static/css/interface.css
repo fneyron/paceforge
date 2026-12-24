@@ -3228,7 +3228,7 @@ select:is(.pf-input, .pf-coach-select):focus-visible { border-radius: 14px; }
 .pf-renfo-acts > .pf-btn { min-height: 44px; }
 
 /* ── Coaching › « Discuter de mon plan » (partials/plan_chat.html) ── */
-.pf-chat-page { max-width: 720px; margin: 0 auto; }
+.pf-chat-page { --pf-coach-easy: var(--pf-tone-easy); --pf-coach-long: var(--pf-tone-long); --pf-coach-hard: var(--pf-tone-hard); --pf-coach-race: var(--pf-tone-race); max-width: 720px; margin: 0 auto; }
 .pf-chat-page > .pf-h1 { margin: 4px 0 12px; }
 .pf-chat-intro { margin: 0 0 14px; font-size: 1rem; line-height: 1.5; color: rgb(var(--pf-ink)); }
 .pf-chat-sent { margin: 0 0 18px; font-size: 0.875rem; line-height: 1.5; color: rgb(var(--pf-gray-600)); }
@@ -3259,6 +3259,66 @@ select:is(.pf-input, .pf-coach-select):focus-visible { border-radius: 14px; }
 .pf-chat-foot > div { display: flex; flex-wrap: wrap; gap: 0 18px; }
 .pf-chat-foot p { margin: 0; }
 .pf-chat-foot button { min-height: 44px; padding: 0; border: 0; background: transparent; font: inherit; font-weight: 600; color: rgb(var(--pf-gray-600)); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+
+/* ── Voir avant de lire: what Coaching draws rather than writes (partials/_coach_visuals.html) ── */
+.pf-days { display: flex; align-items: flex-end; gap: 3px; height: 22px; min-width: 0; }
+.pf-days > i { flex: 1 1 0; min-width: 2px; max-width: 26px; height: 14px; border-radius: 4px; background: rgb(var(--pf-line)); }
+.pf-days > i.is-in { background: repeating-linear-gradient(135deg, rgb(var(--pf-gray-500)) 0 2.5px, rgb(var(--pf-line)) 2.5px 5px); }
+.pf-days > i.is-gone { background: rgb(var(--pf-gray-500)); }
+.pf-days > .pf-days-up { flex: none; display: inline-flex; align-items: flex-end; gap: 3px; height: 22px; margin-left: 5px; }
+.pf-days-up > i { width: 9px; border-radius: 3px; background: rgb(var(--pf-coach-easy)); }
+.pf-days-up > i:nth-child(1) { height: 9px; } .pf-days-up > i:nth-child(2) { height: 15px; } .pf-days-up > i:nth-child(3) { height: 22px; }
+.pf-days.is-grid { display: grid; grid-template-columns: repeat(7, 8px); justify-content: center; gap: 3px; height: auto; }
+.pf-days.is-grid > i { width: 8px; height: 8px; border-radius: 2.5px; }
+.pf-days.is-grid > i.is-in { background: rgb(var(--pf-accent-strong)); }
+.pf-pause > .pf-days { grid-column: 1 / -1; margin-top: 10px; }
+.pf-pause > .pf-days > i { max-width: none; }
+.pf-coach-menu .pf-pause-len > button { display: grid; justify-items: center; gap: 7px; min-height: 64px; padding: 10px 4px 8px; }
+.pf-vs-box { position: relative; display: block; width: 100%; height: 26px; }
+.pf-vs-now { --c: var(--pf-coach-easy); position: relative; display: block; height: 100%; }
+.pf-vs-now.is-long { --c: var(--pf-coach-long); }
+.pf-vs-now.is-hard { --c: var(--pf-coach-hard); }
+.pf-vs-now.is-race { --c: var(--pf-coach-race); }
+.pf-vs-now > .pf-cal-graph { height: 100%; }
+.pf-vs-now > .pf-cal-graph rect { fill: color-mix(in srgb, rgb(var(--c)) 65%, transparent); }
+.pf-vs-now > .pf-cal-graph rect.is-l1 { fill: color-mix(in srgb, rgb(var(--c)) 35%, transparent); }
+.pf-vs-now > .pf-cal-graph rect:is(.is-l3, .is-l4) { fill: rgb(var(--c)); }
+.pf-vs-ghost { position: absolute; inset: 0 auto 0 0; }
+.pf-vs-ghost > .pf-cal-graph { height: 100%; }
+.pf-vs-ghost > .pf-cal-graph rect { fill: rgb(var(--pf-line)); stroke: rgb(var(--pf-gray-400)); stroke-dasharray: 3 2; }
+.pf-quick .pf-vs-box { max-width: 320px; margin-bottom: 5px; color: rgb(var(--pf-gray-600)); }
+.pf-vs { display: grid; gap: 8px; margin: 10px 0 0; padding: 0; list-style: none; }
+.pf-chat-offer .pf-vs > li { display: grid; grid-template-columns: minmax(0, 1fr) 8.5rem; align-items: center; gap: 12px; margin: 0; padding: 0; border: 0; }
+.pf-vs-word { font-size: 0.875rem; line-height: 1.25; color: rgb(var(--pf-gray-600)); }
+.pf-vs-word b { font-family: var(--pf-font-display); font-size: 1.0625rem; font-weight: 650; color: rgb(var(--pf-ink)); }
+.pf-vs > .is-was .pf-vs-now { opacity: .4; }
+.pf-vs > .is-was .pf-vs-word, .pf-vs > .is-was .pf-vs-word b { color: rgb(var(--pf-gray-600)); text-decoration: line-through; }
+.pf-weeks { display: flex; gap: 6px; margin: 8px 0 0; padding: 14px 12px 10px; border-radius: 14px; background: rgb(var(--pf-soft)); list-style: none; }
+.pf-weeks > li { --p: var(--pf-gray-400); flex: 1; min-width: 0; text-align: center; }
+.pf-weeks > .is-base { --p: var(--pf-coach-easy); }
+.pf-weeks > .is-specifique { --p: var(--pf-coach-hard); }
+.pf-weeks > .is-affutage { --p: var(--pf-coach-long); }
+.pf-weeks > .is-race { --p: var(--pf-coach-race); }
+.pf-weeks-bar { position: relative; display: block; height: 72px; }
+.pf-weeks-bar > :is(i, b) { position: absolute; inset: auto 0 0; border-radius: 4px 4px 2px 2px; background: rgb(var(--p)); }
+.pf-weeks-bar > i { background: color-mix(in srgb, rgb(var(--p)) 30%, rgb(var(--pf-surface))); }
+.pf-weeks-h { display: block; margin-top: 6px; padding: 2px 0; border-radius: 8px; font-size: 0.75rem; font-variant-numeric: tabular-nums; color: rgb(var(--pf-gray-600)); white-space: nowrap; }
+.pf-weeks > .is-now .pf-weeks-h { background: rgb(var(--pf-ink)); color: rgb(var(--pf-surface)); font-weight: 650; }
+.pf-aim-scale > .pf-gel { flex: none; fill: rgb(var(--pf-gray-300)); }
+.pf-aim-scale > .pf-gel.is-on { fill: rgb(var(--c)); }
+.pf-aim-scale > .pf-gel + .pf-gel { margin-left: 2px; }
+.pf-aim-scale > svg:not(.pf-gel) { width: 28px; height: 28px; color: rgb(var(--c)); }
+.pf-renfo-thumb { flex: none; display: grid; place-items: center; width: 76px; height: 60px; border-radius: 12px; background: rgb(var(--pf-soft)); overflow: hidden; }
+.pf-renfo-thumb > .pf-muscle-figs { display: block; margin: 0; padding: 0; border: 0; background: none; }
+.pf-renfo-thumb > .pf-muscle-figs > div:first-child, .pf-renfo-thumb .pf-muscle-figs span { display: none; }
+.pf-renfo-thumb svg { display: block; width: 76px; height: 54px; }
+.pf-renfo-ex[open] .pf-renfo-thumb { display: none; }
+.pf-renfo-ex > summary { padding: 8px 0; }
+.pf-renfo-name { flex: 1; min-width: 0; }
+.pf-renfo-name > em { display: inline-block; margin-top: 3px; padding: 2px 9px; border-radius: 999px; background: rgb(var(--pf-coach-hard) / .16); font-size: 0.8125rem; font-style: normal; font-weight: 600; color: rgb(var(--pf-ink)); }
+.pf-chat-starters button { display: inline-flex; align-items: center; gap: 10px; text-align: left; }
+.pf-chat-starters button > svg { flex: none; color: rgb(var(--pf-accent-strong)); }
+.dark .pf-chat-starters button > svg { color: rgb(var(--pf-accent)); }
 
 /* ── Coaching › the plan adjusted by an AI: partials/coaching_adjustments.html (services/plan_ai) ─────────────
    One self-contained block: a card listing each adjustment — when (one line), before → after, why, the undo.

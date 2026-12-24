@@ -485,6 +485,7 @@ def strip(state: co.State, shown: set[date], selected: date | None = None) -> di
                      # the time run (a week behind or this one): its own height on the same scale, 0 when nothing
                      "done": None if did is None or m == race_week else (round(12 + 88 * did / peak) if did else 0),
                      "short": did is not None and m < m0 and minutes > 0 and did < cp.SHORT_SHARE * minutes,
+                     "hours": hm(did if did is not None and m < m0 else minutes) if minutes or did else "0",
                      "label": label, "aria": ("Cette semaine, " if m == m0 else "") + ", ".join(said),
                      # the bubble over a bar on hover (owner, 19 Dec 2026: where a tap leads, before the tap)
                      "tip": " · ".join([cv.week_label(m), *([word] if word else []),
@@ -865,6 +866,34 @@ def carry(row) -> str | None:
     return rp.fr(f"À emporter : jusqu’à {grams} g de glucides par heure.")
 
 
+def fuel(row) -> dict | None:
+    """`carry` drawn, a tile beside the pace and the heart rate (coaching_picture's gauges): one sachet per 30 g."""
+    grams = [g or 0 for start, g in rp.FUEL if row.minutes * 60 >= start][-1:] if carry(row) else []
+    if not grams:
+        return None
+    return {"label": "Glucides max", "value": str(grams[0]), "unit": f"{NNBSP}g", "gels": grams[0] // 30, "word": "par heure"}
+
+
+def drawn(sessions: list[tuple[str, int, dict | None]]) -> list[dict]:
+    """Sessions side by side on one scale, the longest across the whole width: [{graph, cls, w, dur, name}] of
+    (kind, minutes, structure)."""
+    longest = max((m for _, m, _ in sessions), default=0) or 1
+    return [{"graph": planned_graph(s) or block_graph(), "cls": cv.KIND_CLASS.get(k, "easy"), "dur": hm(m),
+             "w": max(round(100 * m / longest), 8), "name": cp.title(k, s)} for k, m, s in sessions]
+
+
+def around(bars: list[dict]) -> list[dict]:
+    """The strip's weeks around this one (four behind, two ahead), each with its hours: run when it is behind, planned
+    otherwise. « Discuter de mon plan » draws them under an answer on the load."""
+    now = next((i for i, b in enumerate(bars) if b["current"]), None)
+    if now is None:
+        return []
+    kept = bars[max(now - 4, 0):now + 3]
+    top = max([max(b["h"], b["done"] or 0) for b in kept if b["cls"] != "race"] or [100])
+    return [{**b, "h": min(round(100 * b["h"] / top), 100),
+             "done": None if b["done"] is None else min(round(100 * b["done"] / top), 100)} for b in kept]
+
+
 def quick_options(row) -> list[dict]:
     """The one-tap changes of a session still to do, each with what it gives: « Plus court · 40 min »."""
     out = []
@@ -873,7 +902,9 @@ def quick_options(row) -> list[dict]:
                     None)
         gives = [hm(minutes)] + ([reps] if reps else []) if value == cp.COURT else [
             cp.title(kind, structure), hm(minutes)]
+        now, was = drawn([(kind, minutes, structure), (row.kind, row.minutes, row.structure)])
         out.append({"value": value, "label": "Plus court" if value == cp.COURT else "Plus facile",
+                    "shape": now, "was": was,
                     "gives": rp.fr(" · ".join(gives))})
     if co.restorable(row):
         out.append({"value": cp.ORIGINE, "label": "Séance d’origine", "gives": "Celle du plan"})
@@ -989,7 +1020,7 @@ def _detail_session(r, ctx: Ctx, base: str) -> dict:
             "note": r.note, "coach_comment": r.coach_comment, "comment_by": info["comment_by"],
             "ressenti": r.ressenti, "rate": not coach and r.status == co.DONE, "actions": actions,
             "done_manual": info["done_manual"], "done_min": r.done_minutes, "text": info["text"],
-            "can_tick": info["can_tick"], "carry": carry(r), "ai": ctx.ai and adjusted(r),
+            "can_tick": info["can_tick"], "carry": carry(r), "fuel": fuel(r), "ai": ctx.ai and adjusted(r),
             "watch": r.id in ctx.watch}
 
 
@@ -1053,17 +1084,18 @@ def pause_choices(day: date, ctx: Ctx) -> dict | None:
 
 
 def pause_line(ctx: Ctx) -> dict | None:
-    """The pause running, or the next one: « En pause. Reprise lundi 4 janvier, en douceur. »"""
+    """The pause running, or the next one: « En pause. Reprise lundi 4 janvier », its days one by one
+    (n, gone) and whether the return is gentle (easy)."""
     span_ = co.pause_at(ctx.state.plan, ctx.today)
     if span_ is None:
         return None
     first, last = span_
     back = last + timedelta(days=1)
     running = first <= ctx.today
-    gentle = ", en douceur" if cp.eases_back(first, last) else ""
-    return {"running": running, "own": not ctx.coach,
+    return {"running": running, "own": not ctx.coach, "easy": cp.eases_back(first, last),
+            "n": (last - first).days + 1, "gone": max((ctx.today - first).days, 0),
             "title": "En pause" if running else f"Pause dès {day_long(first)}",
-            "text": f"Reprise {day_long(back)}{gentle}", "back": back.isoformat(),
+            "text": f"Reprise {day_long(back)}", "back": back.isoformat(),
             "min": (max(first, ctx.today) + timedelta(days=1)).isoformat(),
             "max": (first + timedelta(days=cp.PAUSE_MAX)).isoformat()}
 

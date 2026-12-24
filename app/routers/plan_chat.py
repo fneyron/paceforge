@@ -29,8 +29,12 @@ async def chat_user(user: User = Depends(coaching_user)) -> User:
 async def _context(db: AsyncSession, user: User, error: str | None = None, draft: str = "") -> dict:
     c = await co.clock(db, user)
     on = plan_chat.active(user)
-    items = plan_chat.view(await plan_chat.messages(db, user.id, c.now), c.now, c.zone) if on else []
-    return {"user": user, "on": on, "items": items, "waiting": bool(items and items[-1]["waiting"]), "error": error,
+    rows = await plan_chat.messages(db, user.id, c.now) if on else []
+    items = plan_chat.view(rows, c.now, c.zone)
+    waiting = bool(items and items[-1]["waiting"])
+    if not waiting:
+        await plan_chat.draw(db, user, rows, items, c.now)
+    return {"user": user, "on": on, "items": items, "waiting": waiting, "error": error,
             "draft": draft, "chat": plan_chat}
 
 
