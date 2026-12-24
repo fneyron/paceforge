@@ -29,7 +29,6 @@ LEGEND_BIKE = (("easy", "Endurance"), ("long", "Sortie longue"), ("hard", "Séan
 BAR_SCALE_MIN = 60  # the start screen's week: the tallest bar is the longest session shown, 1 h at least
 BAR_MIN = 22  # % of a column's room: a short session still shows
 EXTRA_WORD = "Sortie"  # a run outside the plan, as a day's block reads
-HARD_PAIR = "{a} et {b} : deux jours durs de suite."
 UNDO = {co.DONE: "Annuler « fait »", co.MISSED: "Annuler « pas faite »"}
 # which time the plan runs on, said once in the header: the race page's objective, the simulator's estimate, or —
 # no prediction — a rough guess
@@ -745,13 +744,6 @@ def tile_label(minutes: float) -> str:
     if m < 60:
         return f"{m}′"
     return f"{m // 60}h{m % 60:02d}" if m % 60 else f"{m // 60}h"
-
-
-def hard_neighbours(rows: list, today: date) -> list[tuple[date, date]]:
-    """The pairs of days in a row, from today on, that each hold a hard session still to do (coaching_plan.HARD).
-    The generator never makes one; a person moving a session may: the calendar says so, and lets them."""
-    days = sorted({r.day for r in rows if r.status == co.PLANNED and r.kind in cp.HARD and r.day >= today})
-    return [(x, y) for x, y in zip(days, days[1:], strict=False) if (y - x).days == 1]
 
 
 def hard_days(live: list, moving) -> frozenset[date]:

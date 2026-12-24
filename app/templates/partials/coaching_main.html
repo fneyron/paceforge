@@ -57,12 +57,11 @@
 <a href="{{ base }}?jour={{ c.iso }}{{ q }}#jour" id="coach-{{ view }}-{{ c.iso }}" data-day="{{ c.iso }}" hx-get="{{ base }}/calendar?jour={{ c.iso }}{{ q }}" {{ swap|safe }} class="{{ cls }}"{% if c.selected %} aria-current="date"{% endif %} tabindex="{{ '0' if c.selected else '-1' }}" aria-label="{{ c.aria }}{% for e in (p.events or {}).get(c.iso, []) %} ; {{ e.kind_label|lower }} « {{ e.title }} »{% endfor %}">{{ inner }}</a>
 {% endif %}
 {% endmacro %}
-{#- a week's line: « Base · 3h59 faites · 8h15 prévues », its progress, at most one sentence about an automatic change -#}
+{#- a week's line: « Base · 3h59 faites · 8h15 prévues », its progress -#}
 {% macro weekline(h, id) %}
 <div class="pf-cal-weekline{{ ' is-current' if h.current }}" id="{{ id }}">
     <p class="pf-cal-weeksum">{% if h.phase %}<b class="is-{{ h.phase_cls }}">{{ h.phase }}</b>{{ " · " if h.line }}{% endif %}{% if h.line %}<span aria-hidden="true">{{ h.line }}</span><span class="sr-only">{{ h.aria }}</span>{% endif %}</p>
     {% if not h.future and h.line %}<span class="pf-cal-prog" aria-hidden="true"><i style="width: {{ (h.fill * 100)|round(1) }}%"></i></span>{% endif %}
-    {% if h.hard %}<p class="pf-cal-auto is-warn">{{ h.hard }}</p>{% endif %}
 </div>
 {% endmacro %}
 {#- the ressenti: five buttons, each with its level and its word, all visible -#}

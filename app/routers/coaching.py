@@ -1514,7 +1514,7 @@ def _session_routes(prefix: str, scope_of) -> APIRouter:
     async def session_move(session_id: int, request: Request, to: str = Form(...), v: str = Form(default=""),
                            scope: Scope = Depends(scope_of), db: AsyncSession = Depends(get_db)):
         """« Déplacer »: to any day from today on (services/coaching.move); an earlier day of this week when it
-        holds a run no session took. Never refused for two hard days side by side: the calendar warns."""
+        holds a run no session took. Never refused for two hard days side by side."""
         _writable(scope)
         plan, row = await _row(db, scope, session_id)
         c = await co.clock(db, scope.athlete)

@@ -2397,9 +2397,6 @@ html[data-coach-vue="mois"] .pf-cal-page:not([data-vue]) :is(.pf-cal-week-view, 
 .pf-cal-weeksum b.is-affutage { --p: var(--pf-coach-long); }
 .pf-cal-prog { display: block; height: 5px; margin-top: 5px; border-radius: 3px; background: rgb(var(--pf-line)); overflow: hidden; }
 .pf-cal-prog i { display: block; height: 100%; border-radius: 3px; background: rgb(var(--pf-accent)); }
-.pf-cal-auto { margin: 6px 0 0; padding: 6px 10px; border-radius: 10px; background: rgb(var(--pf-accent-soft)); color: rgb(var(--pf-accent-strong)); font-size: 0.8125rem; font-weight: 600; line-height: 1.35; }
-.dark .pf-cal-auto { color: rgb(var(--pf-accent)); }
-.pf-cal-auto.is-warn, .dark .pf-cal-auto.is-warn { background: rgb(var(--pf-warn-soft)); color: rgb(var(--pf-state-warn-text)); }
 
 /* a day: a link (a button while « Déplacer » waits) */
 .pf-cal-day { position: relative; display: flex; -webkit-user-drag: none; -webkit-touch-callout: none; min-width: 0; padding: 6px; border: 0; border-radius: 12px; background: rgb(var(--pf-surface)); color: rgb(var(--pf-ink)); font: inherit; text-align: left; text-decoration: none; cursor: pointer; }
@@ -2676,7 +2673,6 @@ html[data-pf-pointer] .pf-cal-weeklink:focus-visible { outline: none; }
     .pf-cal-row .pf-cal-gutter { grid-column: auto; padding-right: 4px; }
     .pf-cal-row .pf-cal-weekline { margin: 2px 0 0; }
     .pf-cal-row .pf-cal-weeksum { font-size: 0.8125rem; line-height: 1.3; }
-    .pf-cal-row .pf-cal-auto { padding: 4px 6px; font-size: 0.75rem; font-weight: 600; }
     .pf-cal-month .pf-cal-day { min-height: 104px; padding: 5px; }
     .pf-cal-month .pf-cal-date { justify-content: flex-start; }
     .pf-cal-week { grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }

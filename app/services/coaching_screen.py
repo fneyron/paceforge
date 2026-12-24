@@ -696,7 +696,7 @@ def cell(day: date, ctx: Ctx, selected: date, *, full: bool, shown: list[date], 
 
 
 def week_head(monday: date, ctx: Ctx, done: dict) -> dict:
-    """A week's line: « Base · 3h59 faites · 8h15 prévues » with its progress; two hard days in a row a move made."""
+    """A week's line: « Base · 3h59 faites · 8h15 prévues » with its progress."""
     state = ctx.state
     summary = cv.week_summary(state, monday, done)
     note = cv.week_note(state, monday, not ctx.sees)
@@ -706,13 +706,11 @@ def week_head(monday: date, ctx: Ctx, done: dict) -> dict:
         f"{hm(did)} faites" if did else "")
     aria = summary["aria"]
     # no sentence about an automatic change on the week (owner, 9 Dec 2026: « Semaine allégée, c'est aussi le genre
-    # de texte dont on se fout »): what changed and why is on the session's own day; the week keeps its numbers and
-    # the one warning a person can act on (two hard days in a row a move made)
-    pairs = [rp.fr(cv.HARD_PAIR.format(a=JOURS_L[x.weekday()].capitalize(), b=JOURS_L[y.weekday()]))
-             for x, y in cv.hard_neighbours(ctx.live, ctx.today) if cp.monday_of(x) == monday]
+    # de texte dont on se fout »): what changed and why is on the session's own day; the week keeps its numbers.
+    # Nor that two hard days follow each other (owner, 24 Dec 2026: « Retire le message »)
     return {"monday": monday.isoformat(), "phase": note["phase"], "line": line, "aria": aria,
             "phase_cls": PHASE_CLASS.get(_phase(monday, state), "none"),
-            "fill": summary["fill"], "future": future, "hard": " ".join(p for p in pairs if p) or None,
+            "fill": summary["fill"], "future": future,
             "current": monday == cp.monday_of(ctx.today)}
 
 
