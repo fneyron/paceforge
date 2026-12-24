@@ -32,7 +32,7 @@ def test_the_form_reads_what_is_typed():
                                      "total_distance_km": 42.5, "total_elevation_gain": 1800.0}
     assert pr.clean({**FORM, "sport": "road"}, TODAY)["total_elevation_gain"] == 0  # its field is hidden
     tri = pr.clean({**FORM, "sport": "tri", "tri_format": "L", "km": ""}, TODAY)
-    assert tri["total_distance_km"] == 113 and pr.tri_format(113) == "L"
+    assert tri["total_distance_km"] == 103 and tri["params_json"] == {"legs": [3, 80, 20]}
 
 
 @pytest.mark.parametrize("change", [{"name": " "}, {"race_date": ""}, {"race_date": "2026-12-23"}, {"race_date": "2036-01-01"},
@@ -88,7 +88,7 @@ async def test_the_page_changes_the_race_and_its_objective(as_user, db_session):
         "sport": "tri", "name": "Le L", "race_date": day(70), "tri_format": "L", "h": "5", "min": "30"})
     assert r.status_code == 204
     route = await db_session.get(Route, rid)
-    assert (route.name, route.total_distance_km, route.target_time_s) == ("Le L", 113, 19800)
+    assert (route.name, route.total_distance_km, route.target_time_s) == ("Le L", 103, 19800)
     assert "5h30" in (await as_user.get(url)).text and "5h30" in (await as_user.get("/simulator")).text
 
 

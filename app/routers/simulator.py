@@ -30,6 +30,7 @@ from app.routers.simulator_shared import (
     templates,
 )
 from app.services import plain_race
+from app.services import tri_estimate
 from app.services.auth import RETRY_AFTER, client_ip, over_quota
 from app.services.gpx import GpxError, import_course
 from app.services.plan_clock import PlanClock
@@ -123,6 +124,14 @@ async def simulator_page(
                 logger.exception("automatic race link failed for route %s", rt.id)
     profile = await _read_legacy_estimates(saved_routes, db, user, profile)
     estimates, profile = await _listed_estimates(saved_routes, db, user, profile=profile)
+    for rt in saved_routes:  # a triathlon to come (services/tri_estimate): the same time as on its page
+        if rt.sport_type == plain_race.TRI and (getattr(rt, "days_to", None) or 0) >= 0:
+            await db.refresh(rt, attribute_names=["params_json"])
+            try:
+                if got := await tri_estimate.for_athlete(db, user, plain_race.tri_legs(rt)[1:], today):
+                    estimates[rt.id] = tri_estimate.rounded(got["total_s"])
+            except Exception:
+                logger.exception("triathlon estimate failed for route %s", rt.id)
     run = await _races_vs_plan([rt for rt in saved_routes if rt.result_json], db, user, profile=profile)
     # the Garmin contract (services/garmin_data): a real time read from a session its official connector brought
     # names its device on the race's line

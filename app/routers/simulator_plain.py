@@ -22,6 +22,7 @@ from app.routers.simulator_shared import (
 )
 from app.services import plain_race as pr
 from app.services import sante_training as st
+from app.services import tri_estimate
 from app.services.gpx import GpxError, import_course
 from app.services.race_plan import TARGET_VERSION
 
@@ -32,6 +33,7 @@ router = APIRouter(tags=["simulator"])
 def form_context(today, route: Route | None = None) -> dict:
     """What partials/race_form.html draws."""
     return {"v": pr.form_values(route), "sports": pr.SPORTS, "road_km": pr.ROAD_KM, "tri_formats": pr.TRI_FORMATS,
+            "tri_other": pr.OTHER,
             "day_min": None if route else today.isoformat(),
             "day_max": (today + timedelta(days=pr.AHEAD_DAYS)).isoformat()}
 
@@ -65,8 +67,15 @@ async def update_race(route_id: int, request: Request, user: User = Depends(get_
     except pr.Invalid as exc:
         return _gpx_error(str(exc))
     params = {**(route.params_json or {}), "target_v": TARGET_VERSION}  # an objective of the athlete's own
-    same_course = (values["sport_type"], values["total_distance_km"]) == (
-        route.sport_type, round(route.total_distance_km or 0, 2 if route.sport_type == pr.TRI else 1))
+    legs = values.pop("params_json", {}).get("legs")
+    if route.sport_type == pr.TRI:
+        same_course = legs == list(pr.tri_legs(route)[1:])
+    else:
+        same_course = (values["sport_type"], values["total_distance_km"]) == (
+            route.sport_type, round(route.total_distance_km or 0, 1))
+    params.pop("legs", None)
+    if legs:
+        params["legs"] = legs
     if same_course:
         del values["total_distance_km"]  # a GPX gave it to the metre, the form shows it to 100 m
     else:
@@ -101,6 +110,23 @@ async def create_ride(content: bytes, filename: str | None, name: str, race_date
     return _imported(route, notice)
 
 
+async def tri_view(db: AsyncSession, user: User, legs: pr.Legs, today) -> dict | None:
+    """The triathlon's possible time as its page draws it, or None without a form to read."""
+    from app.routers.simulator import _hm
+
+    try:
+        got = await tri_estimate.for_athlete(db, user, legs[1:], today)
+    except Exception:  # the page stands without it
+        logger.exception("triathlon estimate failed for user %s", user.id)
+        return None
+    if got is None:
+        return None
+    return {"total": _hm(tri_estimate.rounded(got["total_s"])), "low": _hm(tri_estimate.rounded(got["low_s"])),
+            "high": _hm(tri_estimate.rounded(got["high_s"])), "change": round(got["change_s"] / 60),
+            "legs": {x["key"]: {"time": _hm(tri_estimate.rounded(x["s"])) if x["s"] >= 3600 else f"{round(x['s'] / 60)} min",
+                                "own": x["own"], "share": round(100 * x["s"] / got["total_s"])} for x in got["legs"]}}
+
+
 async def plain_page(request: Request, route: Route, db: AsyncSession, user: User,
                      compare: int | None = None) -> HTMLResponse:
     """The page of a race without a course: what is known of it, its preparation, and the way to add the GPX.
@@ -127,9 +153,11 @@ async def plain_page(request: Request, route: Route, db: AsyncSession, user: Use
     real = _real_elapsed_s(result)
     objective = _objective_s(route)
     entry = await coaching.race_entry(db, user, route)
+    legs = pr.tri_legs(route) if route.sport_type == pr.TRI else None
+    estimate = await tri_view(db, user, legs, today) if legs and not real and (day is None or day >= today) else None
     return templates.TemplateResponse(request, "simulator_route_plain.html", headers={"Cache-Control": "no-store"}, context={
         "user": user, "route": route, "card": _route_card(route, real, objective, today=today),
         "real": _hm(_min(real) * 60) if real else None, "result": result,
-        "legs": pr.TRI_FORMATS[pr.tri_format(route.total_distance_km)] if route.sport_type == pr.TRI else None,
+        "legs": legs, "estimate": estimate, "over": day is not None and day < today,
         "coaching": entry, "prep": without_taper(await prep_context(db, user, route), entry),
         "form": form_context(today, route)})

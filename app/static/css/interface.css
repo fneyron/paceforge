@@ -3475,6 +3475,11 @@ body:has(.pf-chatfab:not([hidden])) :is(.pf-page, .pf-cal-session.is-open > .pf-
 .pf-rf fieldset { margin: 0; padding: 0; border: 0; }
 .pf-rf-sports, .pf-rf-name, .pf-rf-road, .pf-rf-formats, .pf-rf-goal { grid-column: 1 / -1; }
 .pf-rf-sports, .pf-rf-formats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.pf-rf-formats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.pf-rf-legs { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 4px; }
+.pf-rf-legs > label { display: grid; justify-items: center; gap: 6px; color: rgb(var(--pf-gray-700)); }
+.pf-rf-legs .pf-input { padding: 0 8px; text-align: center; }
+.pf-rf:not(:has(input[value="autre"]:checked)) .pf-rf-legs { display: none; }
 .pf-rf-formats legend { margin-bottom: 6px; }
 .pf-rf-legend { grid-column: 1 / -1; font-size: 0.8125rem; color: rgb(var(--pf-gray-600)); }
 .pf-rf-sport { position: relative; display: block; }
@@ -3524,6 +3529,8 @@ body:has(.pf-chatfab:not([hidden])) :is(.pf-page, .pf-cal-session.is-open > .pf-
 .pf-legs .is-run { --c: var(--pf-tone-race); }
 .pf-legs b { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .pf-legs small { color: rgb(var(--pf-gray-700)); }
+.pf-legs .is-guess { background: repeating-linear-gradient(-45deg, color-mix(in srgb, rgb(var(--c)) 20%, rgb(var(--pf-surface))) 0 7px, color-mix(in srgb, rgb(var(--c)) 9%, rgb(var(--pf-surface))) 7px 14px); }
+.pf-tri-range { display: block; margin-top: 6px; font-size: 0.875rem; color: rgb(var(--pf-gray-600)); font-variant-numeric: tabular-nums; }
 .pf-plainrace-gpx { display: grid; grid-template-columns: 72px minmax(0, 1fr) auto; align-items: center; gap: 8px 14px; padding: 14px 16px; }
 .pf-plainrace-gpx b, .pf-plainrace-gpx small { display: block; }
 .pf-plainrace-gpx b { font-size: 0.9375rem; line-height: 1.3; }
