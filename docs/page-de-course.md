@@ -54,3 +54,21 @@ Le vélo (`partials/bike_plan.html`) a son objectif dans son formulaire (vide = 
 heures fixées ni arrêts par point : ce n’est pas le même mécanisme, il n’a pas cette action.
 
 Décision : docs/decisions.md, 4 décembre 2026. Tests : `tests/test_plan_reset.py`, `tests/browser/plan-script.cjs`.
+
+## Une course sans GPX
+
+Propriétaire, 24 décembre 2026 : « pour les courses ca peut être trail running route ou vélo ou triathlon », « or la on
+doit mettre un gpx direct ». « Nouvelle course » ouvre un panneau sur « Mes courses » : le sport (quatre dessins), le nom,
+la date, la distance, et le D+ s’il est connu. Un triathlon se choisit par son format (S, M, L, XL). « Importer un GPX »
+est à côté, et prend le sport, le nom et la date déjà remplis.
+
+- Une telle course est une `Route` sans `course_json` (`services/plain_race.py`, `routers/simulator_plain.py`,
+  `simulator_route_plain.html`). Aucune estimation n’est affichée sans parcours.
+- **Trail, Route** : « Ajouter le GPX » sur sa page en fait la page complète, avec estimation et temps de passage.
+- **Vélo, Triathlon** : sports « velo » et « tri », distincts de « bike » et « triathlon » qui restent les plans cachés par
+  `CYCLING_ENABLED`. Un GPX vélo donne la distance, le D+ et le profil dessiné ; la trace n’est pas gardée.
+- **Coaching** la lit comme les autres : à pied ou à vélo, on peut faire un plan pour elle ; avant la course du plan, elle
+  l’allège. Un triathlon allège le plan, mais aucun plan de triathlon (nager, rouler, courir) n’existe.
+- Le jour passé, l’activité est retrouvée seule (à pied, à vélo) et son temps se compare à l’objectif.
+
+Tests : `tests/test_plain_race.py`.

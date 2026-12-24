@@ -10,6 +10,9 @@
 {% set undated = routes | selectattr('days_to', 'none') | list %}
 {% set nxt = upcoming[0] if upcoming else none %}
 {% macro meta(r) %}{% if r.card.date %}{{ r.card.date }}{% else %}{{ ('%.0f'|format(r.total_distance_km)) }} km{% endif %}{% if r.sport_type == 'bike' %} · vélo{% endif %}{% endmacro %}
+{% macro sport(r, cls="w-5 h-5") %}{{ ic.icon({'road': 'road', 'velo': 'bike', 'bike': 'bike', 'tri': 'swim'}.get(r.sport_type, 'mountain'), cls) }}<span class="sr-only">{{ {'road': 'Route', 'velo': 'Vélo', 'bike': 'Vélo', 'tri': 'Triathlon'}.get(r.sport_type, 'Trail') }}. </span>{% endmacro %}
+{#- a race without its GPX has no estimate: its distance says more than « Estimation indisponible » -#}
+{% macro km(r) %}{{ ('%.1f'|format(r.total_distance_km)).replace('.0', '').replace('.', ',') }} km{% endmacro %}
 {% macro row_menu(r) %}
 <details class="relative pf-rowmenu">
     <summary class="pf-ibtn list-none cursor-pointer" aria-label="Actions pour {{ r.name }}" title="Renommer ou supprimer">{{ ic.icon('more') }}</summary>
@@ -22,6 +25,7 @@
 {% macro route_row(r, done=False) %}
 <div class="pf-route-row" id="route-card-{{ r.id }}">
     <a href="/simulator/routes/{{ r.id }}" class="pf-item flex-1 min-w-0">
+        <span class="pf-item-sport">{{ sport(r) }}</span>
         <span class="pf-item-main">
             <span class="pf-item-title block truncate" id="route-name-{{ r.id }}">{{ r.name }}</span>
             <span class="pf-item-sub block">{{ meta(r) }}</span>
@@ -33,8 +37,9 @@
                 {% elif r.card.objective %}<b>{{ r.card.objective }}</b><span class="pf-item-sub block">objectif</span>
                 {% else %}<span class="pf-item-sub block">sans objectif</span>{% endif %}
             {% else %}
-                {% if r.card.estimate %}<b>{{ r.card.estimate }}</b><span class="pf-item-sub block">estimation{% if r.card.objective %} · objectif {{ r.card.objective }}{% endif %}</span>
+                {% if r.card.estimate %}<b>{{ r.card.estimate }}</b><span class="pf-item-sub block">estimation{% if r.card.objective %}<span class="pf-item-goal"><span> · </span>objectif {{ r.card.objective }}</span>{% endif %}</span>
                 {% elif r.card.objective %}<b>{{ r.card.objective }}</b><span class="pf-item-sub block">objectif</span>
+                {% elif not r.has_course %}<b>{{ km(r) }}</b>
                 {% else %}<span class="pf-item-sub block">Estimation indisponible</span>{% endif %}
             {% endif %}
         </span>
@@ -46,35 +51,33 @@
 <div class="pf-simulator" id="courses-page">
     <div class="pf-head">
         <h1 class="pf-h1">Mes courses</h1>
-        <label for="gpx-file" class="pf-btn pf-btn-primary pf-btn-sm pf-only-d cursor-pointer">{{ ic.icon('plus', 'w-[18px] h-[18px]', '2.4') }}Nouvelle course</label>
+        <button type="button" class="pf-btn pf-btn-primary pf-btn-sm pf-only-d" data-new-race aria-expanded="{{ 'false' if routes else 'true' }}" aria-controls="new-race">{{ ic.icon('plus', 'w-[18px] h-[18px]', '2.4') }}Nouvelle course</button>
         {% include "partials/_app_settings.html" %}
     </div>
 
-    {# one action: import the GPX (the whole page also takes a dropped file) #}
-    <form id="gpx-form" hx-post="/partials/simulator/gpx-upload" hx-target="#gpx-error" hx-swap="innerHTML" hx-encoding="multipart/form-data" hx-indicator="#gpx-loading" hx-sync="this:drop">
-        <label for="gpx-file" class="pf-btn pf-btn-primary pf-btn-block pf-only-m cursor-pointer mb-2">{{ ic.icon('upload') }}Importer un GPX<span class="sr-only"> · nouvelle course</span></label>
-        {#- its visible labels (« Nouvelle course » on a desktop, « Importer un GPX » below 1024 px) show its focus ring
-            (interface.css); one of them is always display:none, so its name holds both, the words seen in it. Never
-            `required`: it submits itself once a file is chosen, and an empty required field reads « invalide » before
-            anything was done (a wrong format still is, submitGpx's setCustomValidity) -#}
-        <input type="file" id="gpx-file" name="gpx_file" accept=".gpx" class="pf-file-input" aria-label="Importer un GPX, nouvelle course" aria-describedby="file-name" onchange="submitGpx(this)">
-        {% if cycling_enabled() %}
-        <div class="pf-sport-selector pf-seg pf-seg-sm mt-3" role="radiogroup" aria-label="Sport">
-            <button type="button" id="sport-run" role="radio" aria-checked="true" aria-pressed="true" tabindex="0" onclick="setSport('run')">Course à pied</button>
-            <button type="button" id="sport-bike" role="radio" aria-checked="false" aria-pressed="false" tabindex="-1" onclick="setSport('bike')">Vélo</button>
+    <button type="button" class="pf-btn pf-btn-primary pf-btn-block pf-only-m mb-2" data-new-race aria-expanded="{{ 'false' if routes else 'true' }}" aria-controls="new-race">{{ ic.icon('plus') }}Nouvelle course</button>
+    {# one panel, opened in place: a race of any sport from a few fields, or from its GPX (the whole page also takes a
+       dropped file). Open at once for an athlete without a race. #}
+    <section id="new-race" class="pf-newrace" aria-label="Nouvelle course"{% if routes %} hidden{% endif %}>
+        <form id="course-form" hx-post="/partials/simulator/course" hx-target="#course-error" hx-swap="innerHTML" hx-sync="this:drop" hx-disabled-elt="#course-save">
+            {% with v = form.v %}{% include "partials/race_form.html" %}{% endwith %}
+        </form>
+        <div class="pf-newrace-actions">
+            <button type="submit" form="course-form" id="course-save" class="pf-btn pf-btn-primary">Créer la course</button>
+            {#- what the form already holds (sport, name, day) goes with the file. `novalidate`: the fields the file fills
+                are empty then. The file input is never `required`: it submits itself once a file is chosen -#}
+            <form id="gpx-form" class="pf-newrace-gpx" novalidate hx-post="/partials/simulator/gpx-upload" hx-include="#course-form" hx-target="#gpx-error" hx-swap="innerHTML" hx-encoding="multipart/form-data" hx-indicator="#gpx-loading" hx-sync="this:drop">
+                <label for="gpx-file" class="pf-btn pf-btn-secondary cursor-pointer">{{ ic.icon('upload') }}Importer un GPX</label>
+                <input type="file" id="gpx-file" name="gpx_file" accept=".gpx" class="pf-file-input" aria-label="Importer un GPX, nouvelle course" aria-describedby="file-name" onchange="submitGpx(this)">
+            </form>
         </div>
-        {% endif %}
         <p id="file-name" role="status" aria-live="polite" class="text-sm text-gray-600 mt-2 hidden"></p>
         <span id="gpx-loading" class="htmx-indicator text-sm text-gray-600 mt-2"><svg width="16" height="16" class="animate-spin h-4 w-4 inline mr-1" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" fill="none"/><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/></svg>Lecture du GPX…</span>
-        <div id="gpx-error" role="alert" class="mt-2"></div>
-    </form>
+        <div id="course-error" role="alert"></div>
+        <div id="gpx-error" role="alert"></div>
+    </section>
 
-    {% if not routes %}
-    <div class="pf-panel mt-6">
-        <h2 class="pf-h2">Ta première course</h2>
-        <p class="pf-lead">Télécharge le GPX sur le site de la course, puis importe-le ici.</p>
-    </div>
-    {% else %}
+    {% if routes %}
     <div class="pf-courses-cols">
         <div>
             {% if nxt %}
@@ -84,7 +87,7 @@
                 <span class="pf-pill pf-next-date tabular-nums">{% if nxt.card.date %}{{ nxt.card.date }}{% endif %}{% if nxt.card.when %} · {{ nxt.card.when }}{% endif %}</span>
                 <span class="sr-only" id="route-name-{{ nxt.id }}">{{ nxt.name }}</span>
                 <span class="pf-next-name">{{ nxt.name }}</span>
-                <span class="pf-next-meta tabular-nums">{{ ('%.1f'|format(nxt.total_distance_km)).replace('.', ',') }} km · {{ '{:,}'.format(nxt.total_elevation_gain|int).replace(',', ' ') }} m D+</span>
+                <span class="pf-next-meta tabular-nums">{{ sport(nxt, 'w-4 h-4') }}{% if nxt.has_course %}{{ ('%.1f'|format(nxt.total_distance_km)).replace('.', ',') }} km{% else %}{{ km(nxt) }}{% endif %}{% if nxt.has_course or nxt.total_elevation_gain %} · {{ '{:,}'.format(nxt.total_elevation_gain|int).replace(',', ' ') }} m D+{% endif %}</span>
                 <span class="pf-next-big">
                     {% if nxt.card.estimate %}
                     <span><span class="pf-label block">Estimation</span><span class="pf-big pf-next-v">{{ nxt.card.estimate }}</span></span>
@@ -92,7 +95,7 @@
                     <span><span class="pf-label block">Objectif</span><span class="pf-big pf-next-v">{{ nxt.card.objective }}</span></span>
                     {% endif %}
                 </span>
-                {% if not nxt.card.estimate %}<span class="pf-item-sub block mt-2">Estimation indisponible</span>{% endif %}
+                {% if nxt.has_course and not nxt.card.estimate %}<span class="pf-item-sub block mt-2">Estimation indisponible</span>{% endif %}
                 {% if nxt.card.estimate and nxt.card.objective %}<span class="pf-item-sub block mt-2">Objectif {{ nxt.card.objective }}</span>{% endif %}
                 {% if not nxt.card.objective %}<span class="pf-link text-sm mt-2 block">Fixe ton objectif →</span>{% endif %}
                 {% if nxt.card.profile %}<svg class="pf-next-pf" viewBox="0 0 400 70" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="nxg" x1="0" x2="0" y1="0" y2="1"><stop offset="0" class="pfp-g0"/><stop offset="1" class="pfp-g1"/></linearGradient></defs><path d="{{ nxt.card.profile.area }}" fill="url(#nxg)"/><path d="{{ nxt.card.profile.line }}" class="pfp-line" vector-effect="non-scaling-stroke"/></svg>{% endif %}
@@ -123,22 +126,13 @@
 
 {% block scripts %}
 <script>
-{% if cycling_enabled() %}
-var SPORT_URL = { run: '/partials/simulator/gpx-upload', bike: '/partials/simulator/bike-gpx-upload' };
-function setSport(s) {
-    var f = document.getElementById('gpx-form'); f.setAttribute('hx-post', SPORT_URL[s]); if (window.htmx) htmx.process(f);
-    ['run', 'bike'].forEach(function (k) { var b = document.getElementById('sport-' + k), on = k === s; b.setAttribute('aria-checked', on ? 'true' : 'false'); b.setAttribute('aria-pressed', on ? 'true' : 'false'); b.tabIndex = on ? 0 : -1; });
-    try { localStorage.setItem('pf.sport', s); } catch (e) {}
-}
-try { if (localStorage.getItem('pf.sport') === 'bike') setSport('bike'); } catch (e) {}
-document.querySelector('.pf-sport-selector').addEventListener('keydown', function(event) {
-    if (!['ArrowRight', 'ArrowLeft', 'ArrowUp', 'ArrowDown', 'Home', 'End'].includes(event.key)) return;
-    event.preventDefault();
-    var sport = event.key === 'Home' ? 'run' : event.key === 'End' ? 'bike' : document.activeElement.id === 'sport-run' ? 'bike' : 'run';
-    setSport(sport);
-    document.getElementById('sport-' + sport).focus();
+document.querySelectorAll('[data-new-race]').forEach(function (button) {
+    button.addEventListener('click', function () { openNewRace(document.getElementById('new-race').hidden); });
 });
-{% endif %}
+function openNewRace(open) {
+    document.getElementById('new-race').hidden = !open;
+    document.querySelectorAll('[data-new-race]').forEach(function (b) { b.setAttribute('aria-expanded', open ? 'true' : 'false'); });
+}
 function submitGpx(input) {
     var file = input.files[0], message = document.getElementById('file-name');
     var invalid = !!file && !/\.gpx$/i.test(file.name);
@@ -158,6 +152,7 @@ function submitGpx(input) {
     document.addEventListener('drop', function (e) {
         if (!hasFile(e)) return; e.preventDefault(); depth = 0; ov.classList.add('hidden');
         var file = e.dataTransfer.files[0]; if (!file) return;
+        openNewRace(true);  // its messages show there
         var input = document.getElementById('gpx-file'), dt = new DataTransfer();
         dt.items.add(file); input.files = dt.files; submitGpx(input);
     });

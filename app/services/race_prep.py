@@ -147,10 +147,15 @@ def sport(route) -> str:
 def expected_s(route) -> int | None:
     """The athlete's objective, else a rough estimate used only to pick the
     carbohydrates (never shown): trail (km + D+/100) at 7 km-effort an hour,
-    road at 11 km/h; other sports without an objective: unknown."""
+    road at 11 km/h, a triathlon by its format (plain_race.tri_expected_s); other sports without an
+    objective: unknown."""
     if getattr(route, "target_time_s", None):
         return int(route.target_time_s)
     km = route.total_distance_km or 0
+    if sport(route) == "tri" and km > 0:
+        from app.services.plain_race import tri_expected_s
+
+        return tri_expected_s(km)
     if sport(route) != "foot" or km <= 0:
         return None
     trail = (route.total_elevation_gain or 0) >= 10 * km

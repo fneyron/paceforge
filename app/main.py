@@ -284,7 +284,7 @@ def create_app() -> FastAPI:
     register_exception_handlers(app)
 
     # Routers
-    from app.routers import activity, api_v1, auth, coros, dashboard, garmin, mobile, sante, lactate, muscles, profil, simulator, simulator_bike, simulator_export, simulator_result, tests_hub, webhook
+    from app.routers import activity, api_v1, auth, coros, dashboard, garmin, mobile, sante, lactate, muscles, profil, simulator, simulator_bike, simulator_export, simulator_plain, simulator_result, tests_hub, webhook
     from app.routers import settings as settings_router
     from app.routers import official_connectors
 
@@ -293,6 +293,7 @@ def create_app() -> FastAPI:
     app.include_router(activity.router)   # activity detail (light: no AI analysis)
     app.include_router(simulator.router)
     app.include_router(simulator_bike.router)  # the bike and triathlon plans
+    app.include_router(simulator_plain.router)  # the races without a GPX
     app.include_router(simulator_result.router)  # the débrief
     app.include_router(simulator_export.router)  # GPX, print, watch export
     app.include_router(settings_router.router)

@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{#- A race without its GPX (services/plain_race): when, how far, the time aimed at, the way to prepare it, and the GPX to
+    add for the full plan. -#}
+{% import "partials/_icons.html" as ic %}
+
+{% block title %}{{ route.name }} — PaceForge{% endblock title %}
+
+{% block content %}
+{% set tri = route.sport_type == 'tri' %}{% set ride = route.sport_type == 'velo' %}
+{% macro num(x) %}{{ ('%.1f'|format(x)).replace('.0', '').replace('.', ',') }}{% endmacro %}
+<div class="pf-plainrace">
+    <a href="/simulator" class="pf-back">{{ ic.icon("chev-l", "w-4 h-4") }}Mes courses</a>
+    <div class="pf-head"><h1 class="pf-h1 pf-h1-sub">{{ route.name }}</h1></div>
+
+    <section class="pf-next pf-plainrace-hero" aria-label="La course">
+        <span class="pf-pill pf-next-date tabular-nums">{% if card.date %}{{ card.date }}{% if card.when %} · {{ card.when }}{% endif %}{% else %}Sans date{% endif %}</span>
+        <div class="pf-next-big">
+            {% if real %}<span><span class="pf-label block">Temps réel</span><span class="pf-big pf-next-v">{{ real }}</span></span>{% endif %}
+            {% if card.objective %}<span><span class="pf-label block">Objectif</span><span class="pf-big pf-next-v">{{ card.objective }}</span></span>{% endif %}
+            {% if not real and not card.objective %}<span><span class="pf-label block">Distance</span><span class="pf-big pf-next-v">{{ num(route.total_distance_km) }}<small> km</small></span></span>
+            {% if route.total_elevation_gain %}<span><span class="pf-label block">D+</span><span class="pf-big pf-next-v">{{ '{:,}'.format(route.total_elevation_gain|round|int).replace(',', ' ') }}<small> m</small></span></span>{% endif %}
+            {% else %}<span><span class="pf-label block">Distance</span><b class="pf-plainrace-v">{{ num(route.total_distance_km) }} km</b>{% if route.total_elevation_gain %}<span class="block text-sm">{{ '{:,}'.format(route.total_elevation_gain|round|int).replace(',', ' ') }} m D+</span>{% endif %}</span>{% endif %}
+        </div>
+        {% if card.diff %}<p class="pf-item-sub mt-2 {% if card.good %}text-ok{% elif card.good is not none %}text-danger{% endif %}">{{ card.diff }} par rapport à ton objectif</p>{% endif %}
+        {% if legs %}
+        <ol class="pf-legs" aria-label="Les trois épreuves">
+            {% for icon, name, km in [('swim', 'Natation', legs.swim), ('bike', 'Vélo', legs.bike), ('run', 'Course', legs.run)] %}<li class="is-{{ icon }}">{{ ic.icon(icon, 'w-6 h-6') }}<b>{{ (km|string).replace('.', ',') }} km</b><small>{{ name }}</small></li>{% endfor %}
+        </ol>
+        {% endif %}
+        {% if card.profile %}<svg class="pf-next-pf" viewBox="0 0 400 70" preserveAspectRatio="none" role="img" aria-label="Profil du parcours"><defs><linearGradient id="nxg" x1="0" x2="0" y1="0" y2="1"><stop offset="0" class="pfp-g0"/><stop offset="1" class="pfp-g1"/></linearGradient></defs><path d="{{ card.profile.area }}" fill="url(#nxg)"/><path d="{{ card.profile.line }}" class="pfp-line" vector-effect="non-scaling-stroke"/></svg>{% endif %}
+        {% if result.activity_id %}<p class="pf-item-sub mt-2"><a class="pf-link" href="/activity/{{ result.activity_id }}">{{ result.activity_name or "Ton activité" }}</a> · <button type="button" class="pf-link" hx-post="/api/simulator/routes/{{ route.id }}/result/clear" hx-swap="none">Ce n’est pas la bonne activité</button></p>{% endif %}
+    </section>
+
+    {% if coaching %}<a class="pf-btn pf-btn-primary pf-btn-block" href="{{ coaching.href }}">{{ coaching.label }}</a>{% endif %}
+
+    {% if not tri and not result.activity_id and not (ride and card.profile) %}
+    <form class="pf-box pf-plainrace-gpx" id="gpx-form" novalidate hx-post="/api/simulator/routes/{{ route.id }}/reimport" hx-target="#gpx-error" hx-swap="innerHTML" hx-encoding="multipart/form-data" hx-sync="this:drop">
+        <svg width="72" height="24" viewBox="0 0 120 40" class="pf-plainrace-ghost" aria-hidden="true"><path d="M2 34 22 20l12 7 20-20 16 15 12-6 14 12 22-8" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round" stroke-dasharray="1 5" stroke-linecap="round"/></svg>
+        <span><b>{{ "Profil du parcours" if ride else "Estimation et temps de passage" }}</b><small>avec le GPX de la course</small></span>
+        <label for="gpx-file" class="pf-btn pf-btn-secondary pf-btn-sm cursor-pointer">{{ ic.icon('upload', 'w-4 h-4') }}Ajouter le GPX</label>
+        <input type="file" id="gpx-file" name="gpx_file" accept=".gpx" class="pf-file-input" aria-label="Ajouter le GPX" onchange="if (this.files[0]) htmx.trigger(this.form, 'submit')">
+        <div id="gpx-error" role="alert"></div>
+    </form>
+    {% endif %}
+
+    <details class="pf-box pf-fold pf-plainrace-edit"{% if not route.race_date %} open{% endif %}><summary>{{ "Modifier" if card.objective else "Fixer un objectif, modifier" }}</summary>
+        <form hx-post="/api/simulator/routes/{{ route.id }}/course" hx-target="#course-error" hx-swap="innerHTML">
+            {% with v = form.v, edit = True %}{% include "partials/race_form.html" %}{% endwith %}
+            <div id="course-error" role="alert"></div>
+            <button type="submit" class="pf-btn pf-btn-primary">Enregistrer</button>
+        </form>
+    </details>
+
+    {% include "partials/race_prep.html" %}
+</div>
+{% endblock content %}

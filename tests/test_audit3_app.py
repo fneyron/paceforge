@@ -244,13 +244,12 @@ def test_desktop_chart_text_keeps_its_size():
 # ── accessibility ───────────────────────────────────────────────────────────
 
 async def test_the_gpx_field_is_named_by_its_visible_label(as_user):
-    """Its two visible labels show its focus; one is always display:none (« Nouvelle course » below 1024 px: axe's
-    label-title-only, re-audit 2026-10-31), so its own name holds the words of both. Never required: an empty
+    """Its label shows its focus, its own name holds the label's words. Never required: an empty
     required field read « invalide » before anything was done."""
     page = (await as_user.get("/simulator")).text
     field = page.split('id="gpx-file"')[1].split(">")[0]
     assert 'aria-label="Importer un GPX, nouvelle course"' in field and "required" not in field
-    assert 'class="pf-btn pf-btn-primary pf-btn-sm pf-only-d cursor-pointer">' in page and "Nouvelle course</label>" in page
+    assert "Importer un GPX</label>" in page
     assert '.pf-simulator:has(#gpx-file:focus-visible) label[for="gpx-file"] { outline: 2px solid' in CSS
 
 

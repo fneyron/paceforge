@@ -10,10 +10,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.dependencies import get_current_user, get_db
 from app.exceptions import RouteNotFoundError
-from app.features import hidden_sports, sport_hidden
+from app.features import cycling_enabled, hidden_sports, sport_hidden
 from app.models.route import Route, RouteCheckpoint
 from app.models.user import User
-from app.routers.simulator_bike import _bike_plan_context, _tri_plan_context
+from app.routers.simulator_bike import _bike_plan_context, _tri_plan_context, bike_gpx_upload
+from app.routers.simulator_plain import create_ride, form_context, plain_page, read_ride
 from app.routers.simulator_shared import (
     _clock_to_s,
     _commit,
@@ -28,6 +29,7 @@ from app.routers.simulator_shared import (
     _visible,
     templates,
 )
+from app.services import plain_race
 from app.services.auth import RETRY_AFTER, client_ip, over_quota
 from app.services.gpx import GpxError, import_course
 from app.services.plan_clock import PlanClock
@@ -104,7 +106,8 @@ async def simulator_page(
     from app.services.race_simulator import build_athlete_gradient_profile
 
     profile = None
-    todo = [rt for rt in saved_routes if rt.days_to is not None and rt.days_to <= 0 and not rt.result_json and rt.has_course][:10]
+    todo = [rt for rt in saved_routes if rt.days_to is not None and rt.days_to <= 0 and not rt.result_json
+            and (getattr(rt, "has_course", False) or rt.sport_type in (plain_race.TRAIL, plain_race.ROAD, plain_race.BIKE))][:10]
     if todo:
         now, offset = _dt.now(_tz.utc), await athlete_offset(db, user.id, todo[0])
         for rt in todo:
@@ -113,7 +116,7 @@ async def simulator_page(
                 if act is None:
                     continue
                 await db.refresh(rt, attribute_names=["course_json"])  # the match measures the tilt on the course
-                if profile is None and act.splits_metric:
+                if profile is None and act.splits_metric and getattr(rt, "has_course", False):
                     profile = await build_athlete_gradient_profile(db, user.id)
                 await link_result(db, rt, act, user.id, profile=profile)
             except Exception:
@@ -137,7 +140,7 @@ async def simulator_page(
     return templates.TemplateResponse(
         request,
         "simulator.html",
-        context={"user": user, "saved_routes": saved_routes},
+        context={"user": user, "saved_routes": saved_routes, "form": form_context(today)},
     )
 
 
@@ -329,6 +332,7 @@ def _route_card(rt: Route, real_s: int | None = None, plan_s: int | None = None,
     pts = getattr(rt, "profile_points", None)
     if pts is None:
         pts = (rt.course_json or {}).get("elevation_points") or []
+    pts = pts or (rt.params_json or {}).get("profile") or []  # a cycling race's (services/plain_race)
     if len(pts) > 2:
         step = max(1, len(pts) // 80)
         sample = pts[::step] + ([pts[-1]] if (len(pts) - 1) % step else [])
@@ -348,16 +352,25 @@ async def gpx_upload(
     gpx_file: UploadFile,
     user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
+    sport: str = Form(default="trail"),
+    name: str = Form(default=""),
+    race_date: str = Form(default=""),
 ):
     """Parse an uploaded GPX, persist it as a new Route, then redirect (via
-    HX-Redirect) to its own detail page — so refresh/share/back work natively."""
+    HX-Redirect) to its own detail page — so refresh/share/back work natively. ``sport``, ``name``, ``race_date``:
+    what « Nouvelle course » already holds."""
     from app.services.race_simulator import build_athlete_gradient_profile, predict_course
 
+    if sport == plain_race.BIKE and cycling_enabled():  # the bike planner's own import
+        return await bike_gpx_upload(request, gpx_file, user, db)
     if await over_quota("gpx", user=user.id):
         return _too_many_imports()
+    name = " ".join(name.split())[:plain_race.NAME_MAX]
     try:
         await _room_for_a_route(db, user)
         content = await _read_gpx_upload(gpx_file)
+        if sport == plain_race.BIKE:
+            return await create_ride(content, gpx_file.filename, name, race_date, user, db)
         # the parse, the profile and the snapping are CPU-bound: off the event loop
         course, snapped_wpts, parsed = await asyncio.to_thread(
             import_course, content, None, _file_title(gpx_file.filename, "Course"))
@@ -369,12 +382,13 @@ async def gpx_upload(
         course_data = json.loads(course.model_dump_json())
         route = Route(
             user_id=user.id,
-            name=course.name,
+            name=name or course.name,
             total_distance_km=course.total_distance_km,
             total_elevation_gain=course.total_elevation_gain,
             total_elevation_loss=course.total_elevation_loss,
             course_json=course_data,
-            sport_type="trail",
+            race_date=_iso_date(race_date),
+            sport_type=plain_race.ROAD if sport == plain_race.ROAD else plain_race.TRAIL,
         )
         db.add(route)
         await db.flush()
@@ -675,7 +689,7 @@ async def save_route(
         weather_data = read_json(weather_json) if weather_json else None
         if weather_data is not None and not isinstance(weather_data, dict):
             raise ValueError("Météo invalide")
-        if len(name) > 200 or sport_type not in {"trail", "running", "bike", "triathlon"}:
+        if len(name) > 200 or sport_type not in {"trail", "road", "running", "bike", "triathlon"}:
             raise ValueError("Nom ou sport invalide")
         if target_time_s is not None and not 0 < target_time_s <= 7 * 86400:
             raise ValueError("Objectif invalide")
@@ -803,7 +817,21 @@ async def reimport_route_gpx(
 
     try:
         content = await _read_gpx_upload(gpx_file)
-        course, _, parsed = await asyncio.to_thread(import_course, content, route.name)
+        if route.sport_type == plain_race.TRI:
+            return _gpx_error("Un triathlon n’a pas de trace unique.", "p-3")
+        if route.sport_type == plain_race.BIKE:
+            _, columns, points, notice = await read_ride(content, gpx_file.filename, route.name)
+            for key, value in columns.items():
+                setattr(route, key, value)
+            route.params_json = {**(route.params_json or {}), "profile": points}
+            await db.flush()
+            await _commit(db)
+            return _imported(route, notice, "p-3", reload=True)
+        course, waypoints, parsed = await asyncio.to_thread(import_course, content, route.name)
+        if not route.course_json:  # a race made without its GPX: the file's points come with its first trace
+            for wpt in waypoints:
+                db.add(RouteCheckpoint(route_id=route.id, name=wpt.get("name", ""),
+                                       distance_km=wpt.get("distance_km", 0), elevation=wpt.get("elevation")))
         course_data = json.loads(course.model_dump_json())
 
         # Update only the geometry/elevation; leave everything else as-is.
@@ -1018,6 +1046,8 @@ async def route_detail_page(
             headers={"Cache-Control": "no-store"},
         )
 
+    if plain_race.is_plain(route):
+        return await plain_page(request, route, db, user, compare)
     if not route.course_json:
         raise RouteNotFoundError(route_id)
 

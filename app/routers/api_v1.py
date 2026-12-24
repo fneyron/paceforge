@@ -365,9 +365,14 @@ def _race_date(route: Route) -> date | None:
         return None
 
 
+# a race without a course is stored under a name of its own (services/plain_race)
+PLAIN_SPORTS = {"velo": "bike", "tri": "triathlon"}
+
+
 def _plan_summary(route: Route, objective_s: int | None, checkpoints: int) -> dict:
     hour, minute = _start(route)
-    return {"id": route.id, "name": route.name, "sport": route.sport_type or "trail", "race_date": _race_date(route),
+    return {"id": route.id, "name": route.name, "sport": PLAIN_SPORTS.get(route.sport_type, route.sport_type or "trail"),
+            "race_date": _race_date(route),
             "start_time": f"{hour:02d}:{minute:02d}", "distance_m": round(float(route.total_distance_km or 0) * 1000, 1),
             "elevation_gain_m": round(float(route.total_elevation_gain or 0)),
             "elevation_loss_m": round(float(route.total_elevation_loss or 0)),

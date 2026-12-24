@@ -1,0 +1,26 @@
+{#- A race's own fields (services/plain_race): « Nouvelle course » on « Mes courses », and « Modifier » on the page of a
+    race without its GPX. Expects `v` (plain_race.form_values) and `form` (simulator_plain.form_context). The sport's own
+    fields show by CSS (:has), without a script. `edit`: also the time aimed at. -#}
+{% import "partials/_icons.html" as ri %}
+{% set icons = {'trail': ['mountain'], 'road': ['road'], 'velo': ['bike'], 'tri': ['swim', 'bike', 'run']} %}
+<div class="pf-rf">
+    <fieldset class="pf-rf-sports"><legend class="sr-only">Sport</legend>
+        {% for key, label in form.sports.items() %}<label class="pf-rf-sport"><input type="radio" name="sport" value="{{ key }}"{% if v.sport == key %} checked{% endif %}><span><i aria-hidden="true">{% for name in icons[key] %}{{ ri.icon(name, 'w-4 h-4' if icons[key]|length > 1 else 'w-6 h-6') }}{% endfor %}</i>{{ label }}</span></label>{% endfor %}
+    </fieldset>
+    <label class="pf-rf-field pf-rf-name">Nom<input class="pf-input" name="name" required maxlength="80" autocomplete="off" value="{{ v.name }}"></label>
+    <label class="pf-rf-field pf-rf-day">Date<input class="pf-input" type="date" name="race_date" required{% if form.day_min %} min="{{ form.day_min }}"{% endif %} max="{{ form.day_max }}" value="{{ v.race_date }}"></label>
+    <label class="pf-rf-field pf-rf-km">Distance<span class="pf-rf-unit"><input class="pf-input" name="km" inputmode="decimal" maxlength="6" autocomplete="off" value="{{ v.km }}"><span aria-hidden="true">km</span></span></label>
+    <label class="pf-rf-field pf-rf-climb">D+<span class="pf-rf-unit"><input class="pf-input" name="climb" inputmode="numeric" maxlength="6" autocomplete="off" aria-label="Dénivelé positif, facultatif" value="{{ v.climb }}"><span aria-hidden="true">m</span></span></label>
+    <div class="pf-rf-road" role="group" aria-label="Distances courantes">
+        {% for label, km in form.road_km %}<button type="button" class="pf-rf-quick" onclick="this.closest('.pf-rf').querySelector('[name=km]').value = '{{ km }}'">{{ label }}</button>{% endfor %}
+    </div>
+    <fieldset class="pf-rf-formats"><legend>Format</legend>
+        {% for key, f in form.tri_formats.items() %}<label class="pf-rf-sport"><input type="radio" name="tri_format" value="{{ key }}"{% if v.tri_format == key %} checked{% endif %}><span><b>{{ f.label }}</b><small>{{ (f.swim|string).replace('.', ',') }} · {{ f.bike }} · {{ f.run|int }}</small></span></label>{% endfor %}
+        <small class="pf-rf-legend">km de natation · vélo · course à pied</small>
+    </fieldset>
+    {% if edit %}
+    <fieldset class="pf-rf-goal"><legend>Objectif</legend>
+        <span class="pf-rf-unit"><input name="h" class="pf-input" inputmode="numeric" maxlength="3" autocomplete="off" aria-label="Heures" value="{{ v.h }}"><span aria-hidden="true">h</span><input name="min" class="pf-input" inputmode="numeric" maxlength="2" autocomplete="off" aria-label="Minutes" value="{{ v.min }}"><span aria-hidden="true">min</span></span>
+    </fieldset>
+    {% endif %}
+</div>

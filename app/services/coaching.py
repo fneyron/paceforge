@@ -319,12 +319,12 @@ async def plan_route(db: AsyncSession, plan: CoachingPlan):
 
 
 async def race_entry(db: AsyncSession, user: User, route) -> dict | None:
-    """The race page's one line about Coaching, for a foot race still to come: {href, label} — the plan that
+    """The race page's one line about Coaching, for a race on foot or by bike still to come: {href, label} — the plan that
     prepares it (« Plan de coaching · semaine 5 sur 12 »), else the way to make one with this race chosen. None
     without Coaching, for another sport, a race behind or undated, or on any failure (the race page never blanks)."""
     try:
         rd = rp.race_day(route)
-        if not features.coaching_for(user) or rd is None or rp.sport(route) != "foot":
+        if not features.coaching_for(user) or rd is None or rp.sport(route) not in ("foot", "bike"):
             return None
         today = (await clock(db, user)).today
         if rd < today:

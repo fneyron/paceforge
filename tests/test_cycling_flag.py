@@ -51,7 +51,7 @@ async def test_courses_page_has_no_sport_toggle_and_no_bike_routes(as_user: Asyn
     page = await as_user.get("/simulator")
     assert page.status_code == 200
     html = page.text
-    assert "sport-bike" not in html and "bike-gpx-upload" not in html and "setSport" not in html and "Vélo" not in html
+    assert "bike-gpx-upload" not in html  # « Vélo » there is a race without the planner (tests/test_plain_race.py)
     assert 'hx-post="/partials/simulator/gpx-upload"' in html  # the upload goes straight to the run flow
     assert "Trail visible" in html and f"/simulator/routes/{trail.id}" in html
     assert "Gran fondo caché" not in html and f'/simulator/routes/{bike.id}"' not in html
@@ -122,7 +122,7 @@ async def test_settings_have_no_ftp_and_keep_the_saved_one(as_user: AsyncClient,
 async def test_flag_on_brings_everything_back(as_user: AsyncClient, db_session, test_user, cycling_on):
     bike = await _route(db_session, test_user, "bike", "Gran fondo visible")
     page = await as_user.get("/simulator")
-    assert "sport-bike" in page.text and "bike-gpx-upload" in page.text and "Gran fondo visible" in page.text
+    assert "Gran fondo visible" in page.text
     assert (await as_user.get(f"/simulator/routes/{bike.id}")).status_code == 200
     settings_page = await as_user.get("/settings")
     assert "FTP" in settings_page.text

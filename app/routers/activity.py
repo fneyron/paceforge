@@ -77,7 +77,7 @@ async def activity_detail(
         dist_km = activity.distance / 1000
         routes_q = await db.execute(
             select(Route.id, Route.name, Route.total_distance_km)
-            .where(Route.user_id == user.id, Route.sport_type.notin_(("bike", "triathlon")))
+            .where(Route.user_id == user.id, Route.sport_type.notin_(("bike", "triathlon", "velo", "tri")))
         )
         candidates = [
             r for r in routes_q.all()
