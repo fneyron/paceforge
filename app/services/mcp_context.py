@@ -136,7 +136,7 @@ async def outings(db: AsyncSession, c: tools.Caller, first: date, last: date, zo
             continue
         start = other.start_date if other.start_date.tzinfo else other.start_date.replace(tzinfo=timezone.utc)
         copy = SimpleNamespace(sport_type=other.sport_type or "", start_date=start, distance=other.distance,
-                              moving_time=other.moving_time, elapsed_time=other.elapsed_time)
+                               moving_time=other.moving_time, elapsed_time=other.elapsed_time)
         if not any(a.start_date is not None and same_recording(a, copy) for a in seen):  # another recording of one it reads
             day = start.astimezone(zone).date()
             hidden[day] = hidden.get(day, 0.0) + other.moving_time / 60
