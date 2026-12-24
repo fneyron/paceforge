@@ -733,3 +733,47 @@ async def test_each_connector_s_paragraph_says_what_claude_receives(client, monk
     monkeypatch.setattr(settings, "MCP_ENABLED", False)
     off = await paragraphs()
     assert "Claude les reçoit" not in "".join(off.values()) and "ni partagées" in off["WHOOP"]
+
+
+async def test_the_training_load_reads_the_watch_s_copies(client, athlete, db_session, same_today):  # noqa: F811
+    """Owner, 24 Dec 2026 (« Met en place »): the load comes from PaceForge, Strava's own values never in it."""
+    _id, tokens = await _link(client, athlete)
+    token = tokens["access_token"]
+    assert (await _tool(client, token, "get_training_load"))[1]  # nothing recorded yet
+    await db_session.refresh(athlete)
+    noon = datetime.combine(same_today, datetime.min.time(), timezone.utc) + timedelta(hours=10)
+
+    def run(i, days, minutes, copied=True, sport="Run"):
+        start = noon - timedelta(days=days)
+        return Activity(
+            user_id=athlete.id, strava_activity_id=900 + i, coros_activity_id=900 + i if copied else None,
+            sport_type=sport, name="Nom Strava", start_date=start, distance=9000, moving_time=99999 if copied else
+            minutes * 60, elapsed_time=99999 if copied else minutes * 60, average_heartrate=199,
+            raw_data={"resource_state": 3, "utc_offset": 0}, watch_json=watch_copy("coros", {
+                "sport_type": sport, "distance": minutes * 200.0, "moving_time": minutes * 60,
+                "average_heartrate": 140.0, "start_date": start}) if copied else None)
+
+    db_session.add_all([run(k, 1 + 7 * k, 30 if k == 0 else 60) for k in range(12)])  # this week: half a usual one
+    await db_session.commit()
+    got, refused = await _tool(client, token, "get_training_load")
+    assert not refused, got
+    last = got["last_7_days"]
+    assert (last["minutes"], last["outings"], last["complete"]) == (30, 1, True)
+    week = got["against_usual_week"]
+    assert (week["percent"], week["word"], week["usual_weeks_percent"], week["usual_weeks_complete"]) == (
+        50, "less than any usual week", [100, 100], True)
+    assert got["daily_average"]["recent_7_days"] < got["daily_average"]["usual_42_days"]
+    assert len(got["daily_load"]) == 4 and got["missing"] == []
+    assert (await _tool(client, token, "get_running_form"))[1]  # what cannot leave out Strava's rows stays closed
+
+    await db_session.refresh(athlete)
+    db_session.add(run(20, 2, 5, copied=False, sport="Yoga"))  # little is missing: said, still compared
+    await db_session.commit()
+    got, _ = await _tool(client, token, "get_training_load")
+    assert got["against_usual_week"]["percent"] == 50 and not got["last_7_days"]["complete"] and got["missing"]
+
+    db_session.add(run(21, 3, 90, copied=False))  # most of the week is missing: no comparison
+    await db_session.commit()
+    got, _ = await _tool(client, token, "get_training_load")
+    assert "against_usual_week" not in got and "daily_average" not in got and "not compared" in got["missing"][0]
+    assert "Nom Strava" not in json.dumps(got)

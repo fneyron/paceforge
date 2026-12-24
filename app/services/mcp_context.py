@@ -19,6 +19,7 @@ from app.models.activity import Activity
 from app.models.mobile import MobileDaily
 from app.services import coaching as co
 from app.services import coaching_plan as cp
+from app.services import health_consent
 from app.services import mcp_tools as tools
 from app.services.activity_dedupe import duplicate_representatives, is_false_start, sport_group
 from app.services.activity_sources import _DUP_WINDOW_S, same_outing
@@ -27,6 +28,9 @@ logger = logging.getLogger(__name__)
 
 FITNESS_DAYS = 28  # choix pratique: an estimate read before that is not today's
 PAST_DAYS, AHEAD_DAYS, WEEKS_BEHIND = 28, 21, 6  # the chronic load's 4 weeks, as plan_ai's dossier
+LOAD_DAYS = 180  # what the history reads of COROS (its copies), over four times the slowest average's 42 days
+LOAD_COVER = 0.8  # choix pratique: the share of the training time that must be shared to compare two weeks
+LOAD_WORDS = {"more": "more than any usual week", "less": "less than any usual week", "same": "as usual"}
 LAPS_MAX = 40  # choix pratique
 LAPS_IN_CONTEXT = 16  # plan_ai.LAPS_MAX: a quality session's first laps
 HR_RANGE = (30, 230)  # choix pratique: beyond, a sensor's error
@@ -94,9 +98,10 @@ def laps_of(raw: Any, sport: str | None, most: int = LAPS_MAX) -> dict:
 
 
 async def outings(db: AsyncSession, c: tools.Caller, first: date, last: date, zone,
-                  types: list[str] | None = None) -> tuple[list[dict], set[date]]:
+                  types: list[str] | None = None) -> tuple[list[dict], dict[date, float]]:
     """The outings an assistant may read from `first` to `last`, the latest first, as Activités shows them (one per
-    outing: activity_dedupe), each with its raw laps under « _laps »; and the days that hold one it may not read."""
+    outing: activity_dedupe), each with its raw laps under « _laps »; and the days that hold one it may not read, with
+    its minutes."""
     def instant(day: date) -> datetime:
         return datetime.combine(day, time(), zone).astimezone(timezone.utc)
 
@@ -119,7 +124,7 @@ async def outings(db: AsyncSession, c: tools.Caller, first: date, last: date, zo
         average_heartrate=o.get("average_heartrate_bpm"), splits_metric=o["_splits"] or o["_laps"])
         for i, o in found.items()]
     skip = set(duplicate_representatives(seen)) | {a.id for a in seen if is_false_start(a)}
-    hidden = set()
+    hidden: dict[date, float] = {}
     ids = set(found)
     for other in (await db.execute(select(Activity.id, Activity.start_date, Activity.sport_type, Activity.distance,
                                           Activity.moving_time).where(*window))).all():
@@ -129,7 +134,8 @@ async def outings(db: AsyncSession, c: tools.Caller, first: date, last: date, zo
         if not any(a.start_date is not None and abs((a.start_date - start).total_seconds()) <= _DUP_WINDOW_S
                    and same_outing(a.sport_type, a.distance, a.moving_time, other.sport_type, other.distance,
                                    other.moving_time) for a in seen):  # another recording of one it reads
-            hidden.add(start.astimezone(zone).date())
+            day = start.astimezone(zone).date()
+            hidden[day] = hidden.get(day, 0.0) + other.moving_time / 60
     return [o for i, o in found.items() if i not in skip], hidden
 
 
@@ -190,23 +196,34 @@ HIDDEN_RUNS = "their recent runs include some from Strava, Garmin or Wahoo, whos
 FEW_RUNS = "there are not enough recent runs with a detailed recording."
 
 
+def _sessions(rows: list[dict]) -> list[Any]:
+    """The outings as Santé's load and maximum heart rate read them (sante_training.Session's fields)."""
+    from app.services.nights import hr_segments
+
+    out = []
+    for o in rows:
+        if not o.get("start") or not o.get("moving_time_s"):
+            continue
+        start = datetime.fromisoformat(o["start"])
+        elapsed = max(o.get("elapsed_time_s") or 0, o["moving_time_s"])
+        out.append(SimpleNamespace(
+            id=o["id"], sport=o.get("sport") or "", day=start.date(),
+            end_day=(start + timedelta(seconds=elapsed)).date(), minutes=o["moving_time_s"] / 60,
+            hr=o.get("average_heartrate_bpm"), hr_peak=o.get("max_heartrate_bpm"),
+            segs=hr_segments(o["_laps"], o["_splits"])))
+    return out
+
+
 async def _heart_rate(db: AsyncSession, c: tools.Caller, today: date, zone, watch: dict) -> dict:
     """The maximum the athlete typed, else the one seen on the outings an assistant may read; never the one predicted
     from the age, which would tell the age (as plan_ai). The app's own zones, by intensity."""
     from app.services import heart_rate_reference, plan_ai_rules
     from app.services.heart_rate_zones import running_zones
-    from app.services.nights import hr_segments
 
     runs = []
     if not heart_rate_reference.valid_max_hr(c.user.max_heart_rate or 0):
         rows, _hidden = await outings(db, c, today - timedelta(days=365), today, zone, ["Run", "TrailRun"])
-        for o in rows:
-            day = _day(o)
-            if day is not None:
-                runs.append(SimpleNamespace(
-                    id=o["id"], sport=o["sport"], day=day, end_day=day, minutes=(o.get("moving_time_s") or 0) / 60,
-                    hr=o.get("average_heartrate_bpm"), hr_peak=o.get("max_heartrate_bpm"),
-                    segs=hr_segments(o["_laps"], o["_splits"])))
+        runs = _sessions(rows)
     found = heart_rate_reference.resolve(runs, today, c.user.max_heart_rate)
     zones = running_zones(found["reference"]) if found["reference"] else None
     levels = plan_ai_rules.hr_levels(zones["rows"] if zones and zones["ready"] else None, found["reference"])
@@ -268,7 +285,7 @@ async def _paces(db: AsyncSession, c: tools.Caller, today: date, watch: dict) ->
 
 # ── the context ─────────────────────────────────────────────────────────────
 
-def _weeks(rows: list[dict], hidden: set[date], today: date) -> list[dict]:
+def _weeks(rows: list[dict], hidden: dict[date, float], today: date) -> list[dict]:
     monday0 = cp.monday_of(today)
     out = []
     for back in range(WEEKS_BEHIND, -1, -1):
@@ -288,6 +305,77 @@ def _weeks(rows: list[dict], hidden: set[date], today: date) -> list[dict]:
             week["in_progress"] = True
         out.append(week)
     return out
+
+
+async def training_load(db: AsyncSession, c: tools.Caller, today: date, zone) -> dict:
+    """Santé's training load (services/sante_load: the same weights, windows and words) on the outings an assistant may
+    read, the watch's copy of those Strava has included. The week is compared with the usual one only when these make
+    LOAD_COVER of the training time of both, and what is incomplete is said."""
+    from app.services import heart_rate_reference, nights, sante_load, sante_training
+
+    rows, hidden = await outings(db, c, today - timedelta(days=LOAD_DAYS), today, zone)
+    sessions = [s for s in _sessions(rows) if s.end_day <= today]
+    if not sessions:
+        raise tools.ToolError("No recent activity to compute a training load from. " + tools.KEPT_OUT)
+    peak = heart_rate_reference.resolve(sessions, today, c.user.max_heart_rate)["reference"]
+    rest = 50.0  # sante_training's own when no night says it
+    if c.grant.health and health_consent.given(c.user):
+        with tools._only_shared(db, c):
+            slept = await nights.read_rows(db, c.user.id, today - timedelta(days=nights.BAND_DAYS), today,
+                                           ("sleep", "hr_night"))
+        rest = nights.rest_hr(nights.build_nights(slept, today), today)
+    load = sante_training.loads(sessions, today, rest, peak, c.user.sex)
+    week0 = today - timedelta(days=6)
+    usual0 = week0 - timedelta(weeks=sante_load.USUAL_WEEKS)
+    week = sante_load.daily(sessions, load, week0, today)
+    last = {"load": round(sum(week.values())), "outings": sum(1 for s in sessions if s.end_day >= week0),
+            "minutes": round(sum(s.minutes for s in sessions if s.end_day >= week0)),
+            "complete": not any(d >= week0 for d in hidden)}
+    out: dict[str, Any] = {"day": today.isoformat(), "last_7_days": last}
+
+    def covered(first: date, until: date) -> bool:
+        mine = sum(s.minutes for s in sessions if first <= s.end_day <= until)
+        return mine >= LOAD_COVER * (mine + sum(m for d, m in hidden.items() if first <= d <= until))
+
+    missing = []
+    trend = sante_load.history(sessions, today, load)[-1]
+    if not (covered(week0, today) and covered(usual0, week0 - timedelta(days=1))):
+        missing.append("The week is not compared with the usual one: too much of the training is not shared. "
+                       + tools.KEPT_OUT)
+    else:
+        if trend["usual"] is not None:
+            out["daily_average"] = {"recent_7_days": round(trend["recent"], 1),
+                                    "usual_42_days": round(trend["usual"], 1)}
+        ratio = sante_load.week_ratio(sessions, load, today)
+        if ratio is None:
+            missing.append(f"No usual week yet: it takes {sante_load.USUAL_LABEL_WEEKS} weeks with an activity among "
+                           f"the {sante_load.USUAL_WEEKS} before.")
+        else:
+            out["against_usual_week"] = {
+                "percent": round(100 * ratio["ratio"]), "word": LOAD_WORDS[ratio["side"]],
+                "usual_weeks_percent": [round(100 * ratio["lo"] / ratio["usual"]),
+                                        round(100 * ratio["hi"] / ratio["usual"])],
+                "usual_weeks_complete": not any(usual0 <= d < week0 for d in hidden)}
+        if hidden and max(hidden) >= usual0:
+            missing.append("Some outings are not shared and not counted: what is « complete: false » is a little "
+                           "higher in reality.")
+    first = today - timedelta(days=PAST_DAYS - 1)
+    daily = sante_load.daily(sessions, load, first, today)
+    out["daily_load"] = {d.isoformat(): round(v) for d, v in sorted(daily.items())}
+    out["missing"] = missing
+    out["note"] = ("Load: minutes weighted by heart rate (Banister 1991), in arbitrary units; it reads only against "
+                   "the athlete's own, never against another app's number. A day not listed has none. It describes the "
+                   "training done, it predicts neither an injury nor a performance."
+                   + ("" if peak else " No maximum heart rate is known: every minute weighs the same."))
+    return out
+
+
+async def _load(db: AsyncSession, c: tools.Caller) -> dict:
+    try:
+        whole = await tools.get_training_load(db, c, {})
+    except tools.ToolError as e:
+        return {"missing": str(e)}
+    return {k: v for k, v in whole.items() if k != "daily_load"}
 
 
 async def _recovery(db: AsyncSession, c: tools.Caller) -> dict:
@@ -346,6 +434,7 @@ async def read(db: AsyncSession, c: tools.Caller) -> dict:
         "sessions": [tools._session(r, plan, shared) for r in sessions],
         "activities_last_28_days": recent,
         "weekly_load": _weeks(rows, hidden, today),
+        "training_load": await _load(db, c),
         "recovery": await _recovery(db, c),
         "missing": missing,
         "watch": await tools._watch(db, c.user),

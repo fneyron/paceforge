@@ -23,6 +23,7 @@ et autorise. Claude lit alors son plan et y écrit des séances. Une séance éc
 | `get_training_plan` | course visée, jours disponibles, séances (7 jours passés, 21 à venir par défaut) |
 | `list_activities`, `get_activity` | les activités COROS et Polar, une ligne par sortie, leurs tours et leurs kilomètres |
 | `get_health`, `get_recovery` | une mesure par jour (avec sa source) et forme du jour, si l’athlète a coché la case à part |
+| `get_training_load` | charge des 7 derniers jours contre la semaine habituelle, moyennes de 7 et 42 jours, charge de chaque jour sur 28 jours |
 | `get_running_form` | vitesse critique, temps possibles |
 | `list_races`, `get_race` | courses, points de passage, prévisions |
 | `add_session`, `update_session`, `move_session` | par les fonctions de Coaching (`services/coaching`), mêmes règles et mêmes refus ; intensité et allure comme dans « Modifier » |
@@ -52,6 +53,12 @@ pouvoir générer des séances efficacement ». `app/services/mcp_context.py` :
   (`mcp_context._from_threshold`). Sans COROS, Claude choisit une intensité. Dans tous les cas PaceForge applique lui-même ses
   cibles, dans l’app et sur la montre.
 - **La FC maximale** : celle saisie, sinon celle vue sur les sorties dures que COROS a enregistrées (tours).
+- **FC de repos, récupération et charge** (propriétaire, 24 déc. 2026 : « Met en place », pour qu’une tâche Claude n’ait plus à
+  les lire dans COROS) : la FC de repos est `hr_night`, mesurée pendant le sommeil (`get_health`, `get_recovery`) ; la
+  récupération est l’indice de nuit (`get_recovery`) ; la charge est celle de Santé (`sante_load`, Banister 1991), refaite sur les
+  sorties ouvertes, copies de la montre comprises (`mcp_context.training_load`). Elle ne reprend pas le chiffre de COROS : ce
+  sont d’autres unités. La comparaison à la semaine habituelle ne part que si au moins 80 % du temps d’entraînement, des
+  7 jours et des 11 semaines d’avant, est ouvert (`LOAD_COVER`, choix pratique) ; `complete: false` dit qu’une sortie manque.
 - **La copie COROS d’une sortie que Strava a aussi** porte aussi ses tours, son D+ et sa FC maximale
   (`coros_sessions.apply_details`, 90 jours, 10 séances par synchronisation). La clé d’historique `v2` (`coros._history_key`)
   fait relire une fois les 180 jours de chaque lien : les copies n’étaient écrites que pour les sorties récentes.
@@ -76,7 +83,7 @@ Propriétaire, 23 déc. 2026 : « Non il faut tout car tout est fusionne dans pa
   gardé à part (`activities.watch_json`, écrit à chaque synchronisation : `activity_sources.watch_copy`) et part seul. Sans
   copie, rien ne part, et une séance faite avec elle est « non_communique ».
 - **Ce que PaceForge calcule** : la forme du jour est calculée sans les lignes de Strava, Garmin, Wahoo ni Oura
-  (`mcp_tools._only_shared`). La charge de la semaine, la vitesse critique et les prévisions de course ne partent que si aucune
+  (`mcp_tools._only_shared`). La vitesse critique et les prévisions de course ne partent que si aucune
   activité de ces sources n’est dans leur fenêtre (`_hidden_since`).
 - **Les liens d’avant** (`McpGrant.wide` faux) gardent ce que leur page disait : santé COROS seulement.
 
