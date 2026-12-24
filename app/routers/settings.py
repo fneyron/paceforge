@@ -169,7 +169,7 @@ async def _weight_row(db: AsyncSession, user: User) -> dict:
     from app.services.timezones import local_date
 
     reading = await athlete_weight(db, user)
-    if reading is None or not reading.measured:
+    if reading is None or reading.at is None or not reading.measured:  # a weigh-in is always dated
         return {"measured": None, "typed": user.weight_kg, "last": None}
     if reading.stale:
         return {"measured": None, "typed": None, "last": viz.fr_num(reading.kg, 1)}
