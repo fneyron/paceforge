@@ -979,7 +979,9 @@ async def test_the_new_activity_task_reads_the_plan_and_the_ai_s_trigger_follows
     db_session.add(_run(athlete, same_today - timedelta(days=2), 50, 3, garmin=4242))
     await db_session.flush()
     assert await plan_ai.sync_after_activity(db_session, athlete.id) == []
-    db_session.add(_run(athlete, same_today - timedelta(days=2), 30, 4))
+    later = _run(athlete, same_today - timedelta(days=2), 30, 4)
+    later.start_date += timedelta(hours=3)  # two runs at the same minute would be one outing recorded twice
+    db_session.add(later)
     await db_session.flush()
     assert await plan_ai.sync_after_activity(db_session, athlete.id) == ["activite"]
 
