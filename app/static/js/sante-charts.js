@@ -56,7 +56,9 @@
 
   function base(t) {
     return {
-      animationDuration: 500, animationDurationUpdate: 300,
+      // drawn at once, never animated: ECharts opens a line behind a clip that widens, and WebKit (the iPhone) does not
+      // repaint what the clip uncovers. « 30 jours » stayed in pieces on the first load (owner's capture, 2026-12-24)
+      animation: false,
       textStyle: { fontFamily: t.font, color: t.muted, fontSize: 11 },
       tooltip: {
         confine: true, backgroundColor: t.surface, borderColor: t.line, borderWidth: 1, padding: [8, 10],
