@@ -110,6 +110,9 @@ async def _settings_context(request: Request, user: User, db: AsyncSession, **fl
     # Profil › « FC maximale » left empty: the one every page uses, said instead of a bare « auto »
     if "hr_auto" not in flags:
         flags["hr_auto"] = None if user.max_heart_rate else await _hr_auto(db, user)
+    # Profil › « Poids »: the weigh-in while a recent one exists, else the field
+    if "weight" not in flags:
+        flags["weight"] = await _weight_row(db, user)
     # Entraînement and Partage: the plan's settings (once Coaching's « Options du plan »), while Coaching exists
     from app import features
 
@@ -155,6 +158,23 @@ async def render(request: Request, user: User, db: AsyncSession, status_code: in
     """Réglages drawn again with a message on one of its rows (a form refused: answered 200 or its own status)."""
     ctx = await _settings_context(request, user, db, **flags)
     return templates.TemplateResponse(request, "settings.html", context=ctx, status_code=status_code)
+
+
+async def _weight_row(db: AsyncSession, user: User) -> dict:
+    """Profil › « Poids » (owner, 24 Dec. 2026): `measured`, a weigh-in of the last 30 days, read-only with its
+    date; without one the field, holding the typed value, or empty with the old weigh-in still in use as its placeholder."""
+    from app.services import viz
+    from app.services.athlete_weight import athlete_weight
+    from app.services.sante_training import athlete_clock
+    from app.services.timezones import local_date
+
+    reading = await athlete_weight(db, user)
+    if reading is None or reading.at is None or not reading.measured:  # a weigh-in is always dated
+        return {"measured": None, "typed": user.weight_kg, "last": None}
+    if reading.stale:
+        return {"measured": None, "typed": None, "last": viz.fr_num(reading.kg, 1)}
+    day = local_date(reading.at, await athlete_clock(db, user.id, user))
+    return {"measured": viz.num(reading.kg, 1, "kg"), "day": viz.d_full(day)}
 
 
 async def _hr_auto(db: AsyncSession, user: User) -> int | None:
@@ -358,7 +378,10 @@ async def save_settings(
     # the date missing, not a value the athlete cleared
     if birth_date is not None and (born is not None or user.birth_date is not None):
         user.birth_date, user.birth_year = born, None
-    if weight != user.weight_kg:  # typed now: dated, so the most recent of it and the weigh-ins wins (athlete_weight)
+    # the form has no weight while a recent weigh-in exists, and an empty field over an old one (its placeholder) clears
+    # nothing: the typed value stays
+    cleared = weight is None and "weight_kg" in form and (await _weight_row(db, user)).get("typed") is not None
+    if cleared or (weight is not None and weight != user.weight_kg):  # typed now: dated (athlete_weight)
         user.weight_kg = weight
         user.weight_set_at = datetime.now(timezone.utc) if weight is not None else None
     ftp_bad = False

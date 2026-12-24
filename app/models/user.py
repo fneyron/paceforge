@@ -79,7 +79,7 @@ class User(Base):
     birth_year: Mapped[int | None] = mapped_column(Integer, nullable=True)
     # Confirmed by the athlete, for displayed running HR zones; never inferred from activity peaks.
     max_heart_rate: Mapped[int | None] = mapped_column(Integer, nullable=True)
-    # when the athlete typed weight_kg (the latest of this and a dated weigh-in wins: services/athlete_weight)
+    # when the athlete typed weight_kg (a recent weigh-in wins, else the latest dated: services/athlete_weight)
     weight_set_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     # no longer read since 24 Dec 2026: every device\'s nights are merged (services/night_fusion)
     health_source: Mapped[str | None] = mapped_column(String(20), nullable=True)

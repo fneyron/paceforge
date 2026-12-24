@@ -1,9 +1,10 @@
 """The athlete's weight: one rule for every screen and every calculation.
 
-The most recent DATED value wins: a weigh-in from the phone (Apple Santé, Health
-Connect: MobileDaily.measured_at) or from a watch import (HealthMetric « weight »
-with details.measured_at), or the value typed in Réglages (users.weight_kg, dated by
-users.weight_set_at). A typed value with no date (typed before the date was kept)
+A weigh-in of the last STALE_DAYS always wins, even over a value typed after it (owner, 24 Dec. 2026:
+Réglages asks for no weight while one is measured). Without a recent one, the most recent DATED value
+wins: a weigh-in from the phone (Apple Santé, Health Connect: MobileDaily.measured_at) or from a watch
+import (HealthMetric « weight » with details.measured_at), or the value typed in Réglages (users.weight_kg,
+dated by users.weight_set_at). A typed value with no date (typed before the date was kept)
 counts only when no weigh-in exists. Values are never averaged. A reading older than
 STALE_DAYS is still returned, flagged `stale`, so a screen can say how old it is; an
 undated typed value is never flagged (its age is unknown, not old: every value typed
@@ -23,6 +24,7 @@ from app.models.mobile import MobileDaily
 
 STALE_DAYS = 30
 RANGE = (25.0, 300.0)
+TYPED = "Saisie manuelle"
 
 
 @dataclass(frozen=True)
@@ -31,6 +33,11 @@ class WeightReading:
     at: datetime | None  # when it was measured or typed (UTC); None for an undated typed value
     source: str  # « Apple Santé », « Health Connect », a watch name, or « Saisie manuelle »
     stale: bool
+
+    @property
+    def measured(self) -> bool:
+        """A weigh-in, not a value typed in Réglages."""
+        return self.source != TYPED
 
 
 def _utc(moment: datetime | None) -> datetime | None:
@@ -79,10 +86,11 @@ async def athlete_weight(db: AsyncSession, user, now: datetime | None = None) ->
     typed = float(user.weight_kg) if _plausible(getattr(user, "weight_kg", None)) else None
     typed_at = _utc(getattr(user, "weight_set_at", None))
     chosen: tuple[float, datetime | None, str] | None = None
-    if weigh_in and (typed is None or typed_at is None or weigh_in[1] >= typed_at):
+    recent = weigh_in is not None and now - weigh_in[1] <= timedelta(days=STALE_DAYS)
+    if weigh_in and (recent or typed is None or typed_at is None or weigh_in[1] >= typed_at):
         chosen = weigh_in
     elif typed is not None:
-        chosen = (typed, typed_at, "Saisie manuelle")
+        chosen = (typed, typed_at, TYPED)
     if chosen is None:
         return None
     kg, at, source = chosen
