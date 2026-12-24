@@ -71,6 +71,7 @@ LAPS_MAX = 16  # choix pratique: a quality session's first 16 laps
 STALE = timedelta(hours=2)  # a queue waiting longer than this lost its task (a worker gone): it is sent again
 
 # what started a call (PlanAdjustment.trigger, PlanAiCall.trigger), in the words the athlete may read
+CHAT = "discussion"  # asked for by the athlete in « Discuter de mon plan » (services/plan_chat)
 ACTIVITY, MISSED, RESSENTI, RECOVERY, AVAILABILITY = "activite", "manquee", "ressenti", "recuperation", "disponibilite"
 TRIGGERS = {ACTIVITY: "après ta sortie", MISSED: "après une séance manquée", RESSENTI: "après ton ressenti",
             RECOVERY: "après ta récupération du matin", AVAILABILITY: "après un changement de tes jours"}
@@ -544,16 +545,19 @@ async def _recovery(db: AsyncSession, user: User, state: co.State) -> list[dict]
     return out
 
 
-async def dossier(db: AsyncSession, state: co.State, user: User) -> tuple[rules.Frame, list[rules.Slot], dict]:
-    """The frame the validator reads, the sessions it reads, and the dossier sent — built from the same values."""
+async def dossier(db: AsyncSession, state: co.State, user: User, *,
+                  narrow: bool = False) -> tuple[rules.Frame, list[rules.Slot], dict]:
+    """The frame the validator reads, the sessions it reads, and the dossier sent — built from the same values.
+    `narrow` (« Discuter de mon plan », services/plan_chat): no health row and nothing of Garmin, whatever the
+    switches of the adjustment say."""
     from app.services import coaching_pace as pace
     from app.services.heart_rate_zones import running_zones
 
     c, plan, inp, goal = state.clock, state.plan, state.inputs, state.goal
     today = c.today
     horizon = today + timedelta(days=rules.HORIZON_DAYS - 1)
-    health = health_data(user)
-    g = await garmin_of(db, user.id, state, health=health, allowed=garmin_allowed(user))
+    health = health_data(user) and not narrow
+    g = await garmin_of(db, user.id, state, health=health, allowed=garmin_allowed(user) and not narrow)
     runs = [s for s in state.runs if s.id not in g.ids]
     # the athlete's references, from what is not Garmin's: the maximum heart rate they typed in Réglages, else the one
     # observed on their runs, not when a Garmin run is in its window; the paces, never with Garmin in their window.
@@ -723,8 +727,9 @@ def dossier_hash(d: dict) -> str:
 # ── one call, its changes applied ───────────────────────────────────────────
 
 def calls_today(now: datetime):
+    """The adjustments' calls of the day (UTC); the discussion has its own caps (services/plan_chat)."""
     start = datetime.combine(now.astimezone(timezone.utc).date(), time(), timezone.utc)
-    return (PlanAiCall.created_at >= start, PlanAiCall.status != "capped")
+    return (PlanAiCall.created_at >= start, PlanAiCall.status != "capped", PlanAiCall.trigger != CHAT)
 
 
 async def capped(db: AsyncSession, user_id: int, now: datetime) -> bool:

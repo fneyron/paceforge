@@ -109,6 +109,8 @@ class User(Base):
     # « Ajustement par une IA » (Réglages): when the athlete turned it on — their explicit consent
     # to send the plan, the sessions done and the recovery state to the provider (services/plan_ai); None: off
     plan_ai_consent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # « Discuter de mon plan » (services/plan_chat): when they turned it on, a consent of its own; None: off
+    plan_chat_consent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
     # Réglages › Notifications: what differs from the defaults only (services/notifications.choose); None: all of them
     notification_prefs: Mapped[dict | None] = mapped_column(JSONType, nullable=True)

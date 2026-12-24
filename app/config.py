@@ -202,6 +202,11 @@ class Settings(BaseSettings):
     # calls per athlete per day (UTC) and for the whole site per day: beyond, the rule-based plan stands until tomorrow
     PLAN_AI_DAILY_PER_ATHLETE: int = 2
     PLAN_AI_DAILY_TOTAL: int = 200
+    # « Discuter de mon plan » (services/plan_chat): its own caps, messages per athlete and for the whole site per day
+    # (UTC), and its own effort — someone is waiting for the answer
+    PLAN_CHAT_DAILY_PER_ATHLETE: int = 20
+    PLAN_CHAT_DAILY_TOTAL: int = 150
+    PLAN_CHAT_EFFORT: str = "medium"
     # minutes a trigger waits for the others that follow it (a run synced, then its ressenti): one call for them all
     PLAN_AI_DEBOUNCE_MIN: int = 20
     # while set (PaceForge account ids, comma-separated), only those accounts are offered the switch: a pilot.

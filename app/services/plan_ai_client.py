@@ -149,45 +149,56 @@ async def propose(dossier: dict, client=None) -> Result:
     model = settings.PLAN_AI_MODEL.strip()
     if not model:
         return Result(ERROR, detail="no_model")
+    result, text = await send(request(dossier, model), client)
+    if result.status != OK:
+        return result
+    # output_config.format guarantees the text block is JSON of the schema; read back into Proposal all the same
+    try:
+        result.proposal = Proposal.model_validate_json(text)
+    except pydantic.ValidationError:
+        result.status, result.detail = INVALID, "validation"
+    return result
+
+
+async def send(req: dict, client=None) -> tuple[Result, str]:
+    """The request made: its outcome (status, tokens billed) and the answer's text, empty unless the status is OK."""
+    model = req["model"]
     client = client or make_client()
     try:
-        response = await client.messages.create(**request(dossier, model))
+        response = await client.messages.create(**req)
     except anthropic.BadRequestError as e:
         logger.error("Plan AI: the request was refused as invalid (%s)", getattr(e, "type", None))
-        return Result(ERROR, model=model, detail="bad_request")
+        return Result(ERROR, model=model, detail="bad_request"), ""
     except anthropic.AuthenticationError:
         logger.error("Plan AI: the API key was refused")
-        return Result(ERROR, model=model, detail="authentication")
+        return Result(ERROR, model=model, detail="authentication"), ""
     except anthropic.PermissionDeniedError:
         logger.error("Plan AI: the API key lacks the permission")
-        return Result(ERROR, model=model, detail="permission")
+        return Result(ERROR, model=model, detail="permission"), ""
     except anthropic.NotFoundError:
         logger.error("Plan AI: the model id was not found")
-        return Result(ERROR, model=model, detail="not_found")
+        return Result(ERROR, model=model, detail="not_found"), ""
     except anthropic.RateLimitError:
         logger.warning("Plan AI: still rate limited after the SDK's retries")
-        return Result(ERROR, model=model, detail="rate_limit")
+        return Result(ERROR, model=model, detail="rate_limit"), ""
     except anthropic.APIStatusError as e:
         logger.warning("Plan AI: the API answered %s", e.status_code)
-        return Result(ERROR, model=model, detail=f"status_{e.status_code}")
+        return Result(ERROR, model=model, detail=f"status_{e.status_code}"), ""
     except anthropic.APIConnectionError:
         logger.warning("Plan AI: the API could not be reached")
-        return Result(ERROR, model=model, detail="connection")
+        return Result(ERROR, model=model, detail="connection"), ""
     except pydantic.ValidationError:
         logger.warning("Plan AI: the answer did not read as a proposal")
-        return Result(INVALID, model=model, detail="validation")
+        return Result(INVALID, model=model, detail="validation"), ""
     usage = _usage(response)
     stop = getattr(response, "stop_reason", None)
     if stop == "refusal":
         details = getattr(response, "stop_details", None)
         logger.warning("Plan AI: the model declined (%s)", getattr(details, "category", None))
-        return Result(REFUSAL, model=model, usage=usage, detail="refusal")
+        return Result(REFUSAL, model=model, usage=usage, detail="refusal"), ""
     if stop == "max_tokens":
-        return Result(TRUNCATED, model=model, usage=usage, detail="max_tokens")
-    # output_config.format guarantees the text block is JSON of the schema; read back into Proposal all the same
+        return Result(TRUNCATED, model=model, usage=usage, detail="max_tokens"), ""
     text = next((b.text for b in getattr(response, "content", None) or () if getattr(b, "type", None) == "text"), None)
-    try:
-        proposal = Proposal.model_validate_json(text or "")
-    except pydantic.ValidationError:
-        return Result(INVALID, model=model, usage=usage, detail=f"stop_{stop}")
-    return Result(OK, proposal=proposal, model=model, usage=usage)
+    if not text or stop not in ("end_turn", "stop_sequence"):  # (a schema the output never matched, a pause)
+        return Result(INVALID, model=model, usage=usage, detail=f"stop_{stop}"), ""
+    return Result(OK, model=model, usage=usage), text

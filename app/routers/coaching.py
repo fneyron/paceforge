@@ -722,6 +722,8 @@ async def _page(request: Request, db: AsyncSession, scope: Scope, d: str | None,
         "own_plan": not scope.coach or await co.get_plan(db, scope.viewer.id) is not None,
         "athlete_name": scope.athlete.firstname or "Athlète", "error": None,
         "coros": await _coros(db, scope, state),
+        # « + » › « Discuter de mon plan » (services/plan_chat), the athlete's own, while the AI is configured
+        "chat": not scope.coach and features.plan_ai_for(scope.viewer),
         "events": None if scope.coach else await _events(db, scope.viewer, state.clock.today)})
 
 

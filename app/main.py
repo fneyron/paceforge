@@ -319,6 +319,9 @@ def create_app() -> FastAPI:
     from app.services import plan_ai  # noqa: F401  (the plan's AI subscribes to new activities: a no-op while off)
     from app.services import push_ressenti  # noqa: F401  (« C'était comment ? » by push after a run)
 
+    from app.routers import plan_chat  # Coaching › « Discuter de mon plan »
+
+    app.include_router(plan_chat.router)
     app.include_router(coaching.router)
     from app.routers import notifications
     from app.routers import events  # Coaching › Événements (docs/evenements.md)

@@ -1,0 +1,51 @@
+{#- « Discuter de mon plan »: the conversation, what the last answer proposes, the field. While an answer is on its way
+    the block asks for it every 2 s, and the field waits with it. -#}
+{% from "partials/_icons.html" import icon %}
+{% set swap = 'hx-target="#chat" hx-swap="outerHTML"' %}
+<div id="chat" class="pf-chat">
+    {% if items %}
+    <ol class="pf-chat-log" aria-label="Conversation" aria-live="polite">
+        {% for m in items %}
+        <li class="pf-chat-msg{{ ' is-mine' if m.mine }}{{ ' is-failed' if m.failed }}{{ ' is-waiting' if m.waiting }}">
+            <span class="sr-only">{{ "Toi" if m.mine else "Réponse de l’IA" }}&nbsp;:</span>
+            {% if m.waiting %}<p class="pf-chat-text" role="status" hx-get="/coaching/discussion/fil" hx-trigger="every 2s" {{ swap|safe }}>Je regarde ton plan…</p>
+            <noscript><p class="pf-chat-foot"><a href="/coaching/discussion#fin">Voir la réponse</a></p></noscript>
+            {% else %}<p class="pf-chat-text">{{ m.text }}</p>{% endif %}
+            {% if (m.changes or m.pause) and (m.can_apply or m.applied) %}
+            <div class="pf-chat-offer">
+                {% if m.pause %}<h2>Pause de {{ m.pause }} jour{{ "s" if m.pause > 1 }}, dès {{ "aujourd’hui" if not m.applied else "ce jour-là" }}</h2>
+                {% else %}
+                <ul>{% for x in m.changes %}<li><h2>{{ x.title }}</h2>
+                    <dl class="pf-adjust-changes">{% for c in x.changes %}<div class="pf-adjust-change"><dt>{{ c.label }}</dt><dd><span class="pf-adjust-before"><span class="sr-only">avant&nbsp;: </span>{{ c.before }}</span><span class="pf-adjust-arrow" aria-hidden="true"> → </span><span class="sr-only">, après&nbsp;: </span><span class="pf-adjust-after">{{ c.after }}</span></dd></div>{% endfor %}</dl></li>{% endfor %}</ul>
+                {% endif %}
+                {% if m.applied %}<p class="pf-chat-done" role="status">Appliqué <a href="/coaching{{ '?jour=' ~ m.day ~ '#jour' if m.day }}">Voir dans mon plan</a></p>
+                {% else %}<form method="post" action="/coaching/discussion/{{ m.id }}/appliquer" hx-post="/coaching/discussion/{{ m.id }}/appliquer" {{ swap|safe }} hx-disabled-elt="find button"><button type="submit" id="chat-apply" class="pf-btn pf-btn-primary pf-btn-sm">Appliquer</button></form>{% endif %}
+            </div>
+            {% endif %}
+        </li>
+        {% endfor %}
+    </ol>
+    {% else %}
+    <p class="pf-chat-intro">{{ chat.CONSENT }}</p>
+    {% if not draft %}
+    <form class="pf-chat-starters" method="post" action="/coaching/discussion" hx-post="/coaching/discussion" {{ swap|safe }} hx-disabled-elt="find button">
+        {% for s in chat.STARTERS %}<button type="submit" name="text" value="{{ s }}">{{ s }}</button>{% endfor %}
+    </form>
+    {% endif %}
+    {% endif %}
+    {% if error %}<p class="pf-coach-error" role="alert">{{ error }}</p>{% endif %}
+    {% if not waiting %}
+    <form class="pf-chat-form" method="post" action="/coaching/discussion" hx-post="/coaching/discussion" {{ swap|safe }} hx-disabled-elt="find button">
+        <label for="chat-text" class="sr-only">Ton message</label>
+        <textarea id="chat-text" name="text" rows="1" maxlength="{{ chat.MESSAGE_MAX }}" required placeholder="Écris ta question" enterkeyhint="send">{{ draft }}</textarea>
+        <button type="submit" aria-label="Envoyer">{{ icon("send", "w-5 h-5", "2.2") }}</button>
+    </form>
+    {% endif %}
+    <div class="pf-chat-foot" id="fin">
+        <p>L’IA peut se tromper et ne remplace pas un médecin. <a href="/privacy#ia">Ce qui est envoyé</a></p>
+        <div>
+            {% if items and not waiting %}<form method="post" action="/coaching/discussion/effacer"><button type="submit" id="chat-erase">Effacer la conversation</button></form>{% endif %}
+            <form method="post" action="/coaching/discussion/accord"><button type="submit" name="value" value="off" id="chat-off">Désactiver{{ " et tout effacer" if items }}</button></form>
+        </div>
+    </div>
+</div>

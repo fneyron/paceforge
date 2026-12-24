@@ -1563,6 +1563,39 @@ tout comme prévu, facile ressenti dur, aucune référence chiffrée), chacun av
 lues à travers le validateur de production. Sans option, il construit les dossiers et donne leur taille, gratuitement ;
 `--call` appelle le fournisseur (facturé) : seulement à la main, avec l’accord du propriétaire, jamais en CI.
 
+
+## Discuter de mon plan
+
+Propriétaire, 24 décembre 2026 : « ajoute la discussion avec le coach ia aussi du coup ? ». Une page de Coaching
+(`/coaching/discussion`), ouverte depuis « + » › « Discuter de mon plan » ou depuis « Une question sur cette séance » dans le
+détail d’une séance prévue. L’athlète écrit, le modèle de l’ajustement (`PLAN_AI_MODEL`) répond. Le mot « coach » n’y
+paraît pas, comme dans tout Coaching. La page n’existe que là où l’ajustement par une IA est offert
+(`features.plan_ai_for`), pour l’athlète seulement ; la personne qui suit son plan n’en sait rien.
+
+**L’IA propose, les règles bornent, l’athlète décide.** Une réponse peut porter des changements aux 14 prochains jours, ou
+une pause. Le validateur de l’ajustement (`plan_ai_rules`) les vérifie à l’arrivée : ce qui sort des bornes, ou ne
+change rien, n’est jamais montré. Rien n’est écrit avant « Appliquer » ; tout est alors vérifié de nouveau sur le plan du
+moment, et refusé en bloc s’il a changé. Un changement appliqué est un ajustement comme un autre : il s’annule de la même
+façon. Seule la dernière réponse peut être appliquée, une pause le jour même seulement.
+
+**Ce qui part.** Le dossier de l’ajustement au plus étroit (`plan_ai.dossier(narrow=True)`) : aucune donnée de Santé et rien
+de Garmin, même quand `PLAN_AI_HEALTH_DATA` et `PLAN_AI_GARMIN_DATA` sont allumés ; plus les séances de renforcement à venir
+(placées sans les matins de récupération basse), la pause, les règles de ce plan, et les 12 messages d’avant au plus.
+
+**Accord à part** (`users.plan_chat_consent_at`) : ce que l’athlète écrit part aussi, et l’on écrit volontiers sur sa santé.
+L’accord de l’ajustement ne vaut pas pour la discussion, ni l’inverse. Le retirer efface la conversation. Les messages
+(`plan_messages`) sont gardés 30 jours (choix pratique), effacés à la demande, à l’arrêt du coaching et avec le compte ; ils
+sont dans « Télécharger mes données ».
+
+**Ce que l’IA ne fait pas** (`plan_chat.SYSTEM`) : ni diagnostic, ni médicament, ni étude citée de mémoire. Douleur dans la
+poitrine ou malaise : arrêter et appeler le 15 ou le 112, en premier. Idées suicidaires : 3114 et 112. Douleur qui dure,
+fièvre : pas de course et avis d’un professionnel.
+
+**Coût et limites** : 20 messages par jour et par athlète, 150 pour tout le site (`PLAN_CHAT_DAILY_*`, comptés à part de
+l’ajustement, choix pratiques), un message à la fois, 1 000 caractères au plus, effort `PLAN_CHAT_EFFORT` (« medium »). Les
+jetons de chaque réponse sont dans `plan_ai_calls` (`trigger = 'discussion'`), jamais son texte. L’appel se fait dans une
+tâche (`paceforge.plan_chat_answer`) ; une réponse absente après 4 minutes est dite perdue.
+
 ## Les écrans
 
 Demandes du propriétaire, 22 novembre 2026 : « le centre de l’application doit être un calendrier » ; le 26 novembre :

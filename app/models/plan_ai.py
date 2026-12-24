@@ -6,11 +6,13 @@
 - plan_adjustments: one row per change applied to a session, with the session as it was (`before`) and as the change
   left it (`after`), the reason the athlete reads, the trigger, the day; `undone_at` once the athlete took it back
   (« Annuler cet ajustement »).
-Both go with the account (ON DELETE CASCADE), and with the plan.
+- plan_messages: « Discuter de mon plan » (services/plan_chat), one row per message; an answer carries the changes it
+  proposes until the athlete applies them. Kept KEPT_DAYS days, erased when the athlete says so.
+All go with the account (ON DELETE CASCADE), and with the plan.
 """
 from datetime import date, datetime
 
-from sqlalchemy import Date, DateTime, ForeignKey, Index, Integer, String, func
+from sqlalchemy import Date, DateTime, ForeignKey, Index, Integer, String, Text, func
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.database import Base
@@ -64,3 +66,20 @@ class PlanAdjustment(Base):
     after: Mapped[dict] = mapped_column(JSONType, nullable=False)
     reason: Mapped[str] = mapped_column(String(160), nullable=False)
     undone_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class PlanMessage(Base):
+    __tablename__ = "plan_messages"
+    __table_args__ = (Index("ix_plan_messages_user_created", "user_id", "created_at"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    role: Mapped[str] = mapped_column(String(12), nullable=False)  # user | assistant
+    status: Mapped[str] = mapped_column(String(12), nullable=False)  # ok | pending | error (an answer not come)
+    text: Mapped[str] = mapped_column(Text, nullable=False, default="", server_default="")
+    # {"pause": days} or {"changes": [{"session", "before", "after", "change"}]}; None: nothing proposed
+    proposal: Mapped[dict | None] = mapped_column(JSONType, nullable=True)
+    applied_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    call_id: Mapped[int | None] = mapped_column(Integer, ForeignKey("plan_ai_calls.id", ondelete="SET NULL"),
+                                                nullable=True)
