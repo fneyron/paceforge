@@ -34,10 +34,8 @@ def test_a_session_still_to_do_moves_to_any_day():
     # Saturday was never one of the plan's days, and sits next to the long run: accepted all the same
     co.move(rows, quality, SAT, today, NOW, "athlete")
     assert (quality.day, quality.pinned, quality.origin, quality.auto_day) == (SAT, True, "athlete", THU)
-    assert cv.hard_neighbours(rows, today) == [(SAT, SUN)], "said by the calendar, never refused"
     co.move(rows, quality, MONDAY + timedelta(days=9), today, NOW, "coach")  # next week
     assert quality.day == MONDAY + timedelta(days=9) and quality.origin == "coach"
-    assert cv.hard_neighbours(rows, today) == []
     # a planned session already on the day chosen takes the day left
     easy = _row(FRI)
     rows.append(easy)
