@@ -28,7 +28,7 @@ from collections import defaultdict
 from datetime import date, datetime, timedelta
 
 from app.models.health import HealthMetric
-from app.services.health_sources import WATCH_PRIORITY, family, select_metrics
+from app.services.health_sources import WATCH_PRIORITY, family, phone_family, select_metrics
 from app.services.night_measurements import measurement_note, series_source
 
 LIMITS = {"sleep": (1, 16 * 60), "nap": (1, 600), "hrv": (5, 300), "hr_night": (25, 130), "resp_night": (4, 40)}
@@ -77,7 +77,7 @@ def _windows(row) -> tuple[datetime, datetime] | None:
 def _is_copy(row, brands: set[str]) -> bool:
     """A phone row written by the app of a device whose own row is there that night."""
     writer = str((row.details or {}).get("writer") or "").lower()
-    return (row.source or "").startswith("Apple Santé:") and any(b.lower() in writer for b in brands)
+    return phone_family(row.source) is not None and any(b.lower() in writer for b in brands)
 
 
 def clean(rows) -> list:
@@ -88,7 +88,7 @@ def clean(rows) -> list:
             by_night[r.date].append(r)
     out = []
     for night in by_night.values():
-        brands = {metric: {r.source for r in night if r.metric == metric and not r.source.startswith("Apple Santé:")}
+        brands = {metric: {r.source for r in night if r.metric == metric and phone_family(r.source) is None}
                   for metric in LIMITS}
         night = [r for r in night if not _is_copy(r, brands.get(r.metric, set()))]
         seen = {r.source: w for r in night if r.metric == "sleep" and (w := _windows(r))}

@@ -11,6 +11,8 @@ export type ReadBudget = { total?: number; perRead?: number };
  * stored Health Connect change tokens (one per category, keyed by metric);
  * `quota` when Health Connect refused. */
 export type ChangePlan = { daysBack: number; metrics?: Metric[]; tokens: Record<string, string>; quota?: boolean };
+// The key of the nights' change token among ChangePlan.tokens (Health Connect).
+export const NIGHTS_TOKEN = 'nights';
 export type SleepResult = { nights: import('./night-samples').AppleNight[]; notices: string[]; complete: boolean };
 export const labels: Record<Metric, string> = { weight: 'Poids', body_fat: 'Masse grasse', steps: 'Pas', hr_day: 'FC sur 24 h', resp_day: 'Respiration sur 24 h' };
 export function localDay(d: Date): string {

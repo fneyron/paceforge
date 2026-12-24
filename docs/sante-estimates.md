@@ -47,6 +47,8 @@ Code : `app/services/nights.py` (C2–C4), `sante_sleep.py` (C5), `sante_trainin
      d'amplitude.
   3. *Fusionner* : moyenne pondérée (VFC : inverse du carré de l'erreur de Dial 2025), minutes et phases de sommeil
      moyennées, chaque sieste une fois.
+  Les nuits d'Android (Health Connect) entrent de la même façon : leur VFC est un RMSSD, réduit comme les autres, donc
+  mis à l'échelle et fusionné ; la copie d'une montre déjà reliée est reconnue au nom de son application et écartée.
   Ce qu'on ignore encore du décalage élargit T (2 au plus) et retient les alertes. Simulation, athlète stable, appareil
   nouveau porté seul : « VFC basse » 6 % des matins sans biais, 13 % à −5 %, 21 % à −10 % ; les deux portés ensemble,
   7 à 12 %. Un seul appareil : rien ne change. Le SDNN d'Apple n'est jamais mis à l'échelle d'un RMSSD.
