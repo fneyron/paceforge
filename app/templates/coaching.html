@@ -23,13 +23,14 @@
             the calendar has no button of its own (same day: « Tu as remis les boutons en bas je ne comprends pas ») -#}
         {#- « + »; on a phone, the same block is the panel of the day tapped: a plan only looked at keeps that, without « + » -#}
         <div class="{{ 'pf-coach-headbtns' if not scope.readonly else 'pf-coach-dayonly' }}">
+            {#- the chat, one touch away (owner, 24 Dec 2026: « il faut que ce soit un chat non ? ») -#}
+            {% if chat and not scope.coach %}<a class="pf-coach-optbtn" id="coach-chat-link" href="/coaching/discussion" aria-label="Discuter de mon plan" title="Discuter de mon plan">{{ icon("chat", "w-5 h-5", "2") }}</a>{% endif %}
             <details class="pf-coach-addmenu" id="coach-addmenu">
                 <summary class="pf-coach-optbtn pf-coach-plus" aria-label="Ajouter">{{ icon("plus", "w-5 h-5", "2.2") }}{% if events and events.pending %}<i class="pf-coach-dot" aria-hidden="true"></i>{% endif %}</summary>
                 <div class="pf-coach-menu" tabindex="-1">
                     {% include "partials/coaching_day_menu.html" %}
                     {% if not scope.coach %}<div class="pf-coach-menu-all is-plusonly">
                     <a id="coach-events-list" href="/coaching/evenements">{{ icon("calendar", "w-5 h-5", "1.9") }}<span>Mes événements{% if events and events.pending %}<small class="is-pending">{{ events.pending }} {{ "invitation" if events.pending == 1 else "invitations" }} à répondre</small>{% endif %}</span></a>
-                    {% if chat %}<a id="coach-chat-link" href="/coaching/discussion">{{ icon("chat", "w-5 h-5", "1.9") }}<span>Discuter de mon plan</span></a>{% endif %}
                     <a id="coach-tests-link" href="/coaching/tests">{{ icon("chart", "w-5 h-5", "1.9") }}<span>Mes tests</span></a>
                     <a id="coach-follow-add" href="/coaching/athletes">{{ icon("eye", "w-5 h-5", "1.9") }}<span>Suivre un plan</span></a>
                     </div>{% endif %}

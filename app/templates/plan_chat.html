@@ -1,13 +1,32 @@
 {% extends "base.html" %}
 {#- Coaching › « Discuter de mon plan » (routers/plan_chat, docs/coaching.md): the consent first, in two sentences and
-    one button; then the conversation (partials/plan_chat.html, swapped in place). -#}
+    one button; then a chat (owner, 24 Dec 2026: « il faut que ce soit un chat non ? »): the messages scroll
+    (partials/plan_chat.html, swapped in place), the field stays under them and is never swapped, so that the phone's
+    keyboard stays open from one message to the next. -#}
 {% from "partials/_icons.html" import icon %}
 {% block title %}{{ chat.TITLE }} — PaceForge{% endblock %}
 {% block content %}
-<div class="pf-chat-page" data-screen-label="{{ chat.TITLE }}">
-    <a class="pf-back" href="/coaching">{{ icon("chev-l", "w-4 h-4") }}Coaching</a>
-    <h1 class="pf-h1 pf-h1-sub">{{ chat.TITLE }}</h1>
-    {% if on %}{% include "partials/plan_chat.html" %}
+<div class="pf-chat-page{{ ' is-on' if on }}" data-screen-label="{{ chat.TITLE }}">
+    <div class="pf-chat-head">
+        <a class="pf-back" href="/coaching">{{ icon("chev-l", "w-4 h-4") }}Coaching</a>
+        <h1 class="pf-h1 pf-h1-sub">{{ chat.TITLE }}</h1>
+        {% if on %}<details class="pf-chat-more">
+            <summary aria-label="Options de la conversation">{{ icon("more", "w-6 h-6") }}</summary>
+            <div>
+                <a href="/privacy#ia">Ce qui est envoyé</a>
+                <form method="post" action="/coaching/discussion/effacer"><button type="submit" id="chat-erase">Effacer la conversation</button></form>
+                <form method="post" action="/coaching/discussion/accord"><button type="submit" name="value" value="off" id="chat-off">Désactiver et tout effacer</button></form>
+            </div>
+        </details>{% endif %}
+    </div>
+    {% if on %}
+    {% include "partials/plan_chat.html" %}
+    <form class="pf-chat-form" id="chat-form" method="post" action="/coaching/discussion" hx-post="/coaching/discussion" hx-target="#chat" hx-swap="outerHTML">
+        <label for="chat-text" class="sr-only">Ton message</label>
+        <textarea id="chat-text" name="text" rows="1" maxlength="{{ chat.MESSAGE_MAX }}" required placeholder="Écris ton message" enterkeyhint="send">{{ draft }}</textarea>
+        <button type="submit" aria-label="Envoyer">{{ icon("send", "w-5 h-5", "2.2") }}</button>
+        <p>L’IA peut se tromper et ne remplace pas un médecin.</p>
+    </form>
     {% else %}
     <p class="pf-chat-intro">{{ chat.CONSENT }}</p>
     <p class="pf-chat-sent" id="chat-sent">{{ chat.CONSENT_SENT }} <a href="/privacy#ia">En détail</a></p>
@@ -16,18 +35,5 @@
 </div>
 {% endblock %}
 {% block scripts %}
-{% if on %}<script>
-(function () {
-    // the newest message in view after each exchange; Enter sends on a computer, a new line on a phone
-    function end() { var f = document.getElementById("fin"); if (f && document.querySelector(".pf-chat-msg")) f.scrollIntoView({ block: "end" }); }
-    end();
-    document.body.addEventListener("htmx:afterSwap", function (e) { if (e.target && e.target.id === "chat") end(); });
-    document.addEventListener("keydown", function (e) {
-        if (e.key !== "Enter" || e.shiftKey || e.isComposing || !e.target.matches || !e.target.matches(".pf-chat-form textarea")) return;
-        if (!window.matchMedia("(hover: hover) and (pointer: fine)").matches) return;
-        e.preventDefault();
-        if (e.target.value.trim() && !e.target.form.querySelector("button").disabled) e.target.form.requestSubmit();
-    });
-})();
-</script>{% endif %}
+{% if on %}<script defer src="/static/js/plan-chat.js?v={{ request.app.state.asset_v('js/plan-chat.js') }}"></script>{% endif %}
 {% endblock %}

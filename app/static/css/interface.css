@@ -1199,6 +1199,12 @@ a.pf-ring:active { background: rgb(var(--pf-soft)); }
 .pf-refresh-status.is-loading::before { content: ''; flex: none; width: 14px; height: 14px; border: 2px solid rgb(var(--pf-line)); border-top-color: rgb(var(--pf-accent)); border-radius: 50%; animation: pf-refresh-spin .8s linear infinite; }
 @keyframes pf-refresh-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .pf-refresh-status.is-loading::before { animation: none; } }
+/* the plan's chat: the answer on its way, a status that lasts as the one above, not a chart's motion */
+@media (prefers-reduced-motion: no-preference) {
+    .pf-chat-dots > b { animation: pulse-dot 1.2s ease-in-out infinite; }
+    .pf-chat-dots > b:nth-child(2) { animation-delay: .2s; }
+    .pf-chat-dots > b:nth-child(3) { animation-delay: .4s; }
+}
 
 /* ── One look everywhere (owner, 21 Dec 2026: « Uniformise tout… c'est trop hétérogène ») ─────────────────────
    1. A page that reads down (one column) is centred on a computer, 720 px wide, as Santé (owner, 19 Dec 2026: « une
@@ -1862,9 +1868,11 @@ a.pf-health-status { min-height: 44px; display: inline-flex; align-items: center
     .pf-coach-head.has-plans .pf-h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
     .pf-coach-head.has-plans .pf-coach-headbtns { position: absolute; top: 0; right: 0; z-index: 2; }
     .pf-coach-head.has-plans + .pf-coach-plans { min-height: 44px; align-items: center; margin-right: 52px; }
+    .pf-coach-head.has-plans:has(#coach-chat-link) + .pf-coach-plans { margin-right: 104px; }
 }
 .pf-coach-optbtn:hover { background: rgb(var(--pf-line)); }
-/* the head's one button, « + »: a small menu (a session, an event, the day off, the events' list, the tests) */
+#coach-chat-link { justify-content: center; width: 44px; padding: 0; }
+/* beside the chat, « + »: a small menu (a session, an event, the day off, the events' list, the tests) */
 .pf-coach-headbtns { display: flex; align-items: center; gap: 8px; flex: none; }
 .pf-coach-addmenu { position: relative; }
 .pf-coach-addmenu > summary { list-style: none; cursor: pointer; position: relative; width: 44px; height: 44px; padding: 0; justify-content: center; border-radius: 999px; background: rgb(var(--pf-ink)); color: rgb(var(--pf-bg)); }
@@ -3127,6 +3135,7 @@ html[data-pf-pointer] .pf-cal-weeklink:focus-visible { outline: none; }
     .pf-native-compact .pf-coach-head.has-plans .pf-app-settings { position: absolute; top: 0; right: 0; z-index: 2; }
     .pf-native-compact .pf-coach-head.has-plans .pf-coach-headbtns { right: 38px; }
     .pf-native-compact .pf-coach-head.has-plans + .pf-coach-plans { margin-right: 90px; }
+    .pf-native-compact .pf-coach-head.has-plans:has(#coach-chat-link) + .pf-coach-plans { margin-right: 142px; }
     .pf-native-compact .pf-coach-head.has-plans:not(:has(.pf-coach-headbtns)) + .pf-coach-plans { margin-right: 46px; }   /* a followed plan: Réglages alone */
 }
 
@@ -3229,10 +3238,34 @@ select:is(.pf-input, .pf-coach-select):focus-visible { border-radius: 14px; }
 
 /* ── Coaching › « Discuter de mon plan » (partials/plan_chat.html) ── */
 .pf-chat-page { --pf-coach-easy: var(--pf-tone-easy); --pf-coach-long: var(--pf-tone-long); --pf-coach-hard: var(--pf-tone-hard); --pf-coach-race: var(--pf-tone-race); max-width: 720px; margin: 0 auto; }
-.pf-chat-page > .pf-h1 { margin: 4px 0 12px; }
+.pf-chat-page:not(.is-on) .pf-h1 { margin: 4px 0 12px; }
+/* a chat: its head, the messages that scroll, the field always under them; the whole screen on a phone, under the site's
+   bar on a computer */
+.pf-chat-page.is-on { position: fixed; z-index: 60; top: var(--pf-chat-top, 0px); left: 0; right: 0; height: var(--pf-chat-h, 100dvh); display: flex; flex-direction: column; padding: env(safe-area-inset-top, 0px) 16px 0; background: rgb(var(--pf-bg)); }
+.is-on > .pf-chat-head { flex: none; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; min-height: 52px; margin: 0 -16px; padding: 0 8px 0 16px; border-bottom: 1px solid rgb(var(--pf-line)); }
+.is-on > .pf-chat-head .pf-back { margin: 0 0 0 -4px; min-height: 44px; }
+.pf-chat-page.is-on .pf-chat-head > .pf-h1 { margin: 0; font-size: 1.0625rem; line-height: 1.2; letter-spacing: -.01em; }
+.pf-chat-more { position: relative; justify-self: end; }
+.pf-chat-more > summary { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; color: rgb(var(--pf-ink)); cursor: pointer; list-style: none; }
+.pf-chat-more > summary::-webkit-details-marker { display: none; }
+.pf-chat-more > summary:hover, .pf-chat-more[open] > summary { background: rgb(var(--pf-soft)); }
+.pf-chat-more > div { position: absolute; top: 48px; right: 0; z-index: 2; display: grid; width: max-content; padding: 6px; border: 1px solid rgb(var(--pf-line)); border-radius: 16px; background: rgb(var(--pf-surface)); box-shadow: 0 10px 30px rgb(0 0 0 / .14); }
+.pf-chat-more form { margin: 0; }
+.pf-chat-more :is(a, button) { display: flex; align-items: center; width: 100%; min-height: 44px; padding: 0 12px; border: 0; border-radius: 10px; background: none; font: inherit; font-size: 0.9375rem; font-weight: 600; text-align: left; color: rgb(var(--pf-ink)); cursor: pointer; }
+.pf-chat-more :is(a, button):hover { background: rgb(var(--pf-soft)); }
+.is-on > .pf-chat { flex: 1; min-height: 0; display: flex; flex-direction: column; margin: 0 -16px; padding: 14px 16px; overflow-y: auto; overscroll-behavior: contain; }
+.is-on > .pf-chat > .pf-chat-log { margin-top: auto; }
+.pf-chat-date { justify-self: center; padding: 6px 0 2px; font-size: 0.8125rem; font-weight: 600; color: rgb(var(--pf-gray-600)); }
+.pf-chat-dots { display: inline-flex; align-items: center; gap: 5px; height: 1.5rem; }
+.pf-chat-dots > b { width: 8px; height: 8px; border-radius: 50%; background: rgb(var(--pf-gray-500)); }
+@media (min-width: 900px) {
+    .pf-chat-page.is-on { z-index: 30; top: 65px; height: calc(100dvh - 65px); }
+    .pf-chat-page.is-on .pf-chat-head > .pf-h1 { font-size: 1.25rem; }
+    .is-on > .pf-chat-head { min-height: 64px; }
+}
 .pf-chat-intro { margin: 0 0 14px; font-size: 1rem; line-height: 1.5; color: rgb(var(--pf-ink)); }
 .pf-chat-sent { margin: 0 0 18px; font-size: 0.875rem; line-height: 1.5; color: rgb(var(--pf-gray-600)); }
-.pf-chat-sent a, .pf-chat-foot a { color: rgb(var(--pf-accent-strong)); font-weight: 600; }
+.pf-chat-sent a { color: rgb(var(--pf-accent-strong)); font-weight: 600; }
 .pf-chat-log { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
 .pf-chat-msg { max-width: 88%; justify-self: start; }
 .pf-chat-msg.is-mine { justify-self: end; }
@@ -3247,18 +3280,18 @@ select:is(.pf-input, .pf-coach-select):focus-visible { border-radius: 14px; }
 .pf-chat-offer .pf-btn { margin-top: 12px; min-height: 44px; }
 .pf-chat-done { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: 10px 0 0; font-size: 0.9375rem; font-weight: 600; color: rgb(var(--pf-state-ok)); }
 .pf-chat-done a { display: inline-flex; align-items: center; min-height: 44px; color: rgb(var(--pf-accent-strong)); }
-.pf-chat-starters { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 14px; }
+.pf-chat-starters { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin: 14px 0 0; }
 .pf-chat-starters button { min-height: 44px; padding: 8px 16px; border: 1px solid rgb(var(--pf-line)); border-radius: 999px; background: rgb(var(--pf-surface)); font: inherit; font-size: 0.9375rem; font-weight: 600; text-align: left; color: rgb(var(--pf-ink)); cursor: pointer; }
 .pf-chat-starters button:hover { background: rgb(var(--pf-soft)); }
-.pf-chat-form { display: flex; align-items: flex-end; gap: 8px; margin: 16px 0 0; }
-.pf-chat-form textarea { flex: 1; min-width: 0; min-height: 48px; max-height: 220px; padding: 11px 16px; border: 1px solid rgb(var(--pf-line)); border-radius: 24px; background: rgb(var(--pf-surface)); color: rgb(var(--pf-ink)); font: inherit; font-size: 1rem; line-height: 1.5; resize: none; field-sizing: content; }
+.pf-chat-form { flex: none; display: flex; flex-wrap: wrap; align-items: flex-end; gap: 6px 8px; margin: 0; padding: 8px 0 max(10px, env(safe-area-inset-bottom, 0px)); }
+.is-typing > .pf-chat-form { padding-bottom: 8px; }
+.pf-chat-form > p { flex: 1 0 100%; margin: 0; font-size: 0.75rem; line-height: 1.4; text-align: center; color: rgb(var(--pf-gray-600)); }
+.is-typing > .pf-chat-form > p { display: none; }
+.pf-chat-form textarea { flex: 1; min-width: 0; min-height: 48px; max-height: 140px; padding: 11px 16px; border: 1px solid rgb(var(--pf-line)); border-radius: 24px; background: rgb(var(--pf-surface)); color: rgb(var(--pf-ink)); font: inherit; font-size: 1rem; line-height: 1.5; resize: none; field-sizing: content; }
 .pf-chat-form button { flex: none; display: grid; place-items: center; width: 48px; height: 48px; border: 0; border-radius: 50%; background: rgb(var(--pf-accent-strong)); color: rgb(var(--pf-surface)); cursor: pointer; }
 .pf-chat-form button:disabled { opacity: 0.45; cursor: default; }
 :is(.pf-chat-form textarea, .pf-chat-form button, .pf-chat-starters button):focus-visible { outline: 3px solid rgb(var(--pf-accent)); outline-offset: 2px; }
-.pf-chat-foot { margin: 22px 0 0; font-size: 0.8125rem; line-height: 1.5; color: rgb(var(--pf-gray-600)); }
-.pf-chat-foot > div { display: flex; flex-wrap: wrap; gap: 0 18px; }
-.pf-chat-foot p { margin: 0; }
-.pf-chat-foot button { min-height: 44px; padding: 0; border: 0; background: transparent; font: inherit; font-weight: 600; color: rgb(var(--pf-gray-600)); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.pf-chat-foot { margin: 8px 0 0; font-size: 0.8125rem; }
 
 /* ── Voir avant de lire: what Coaching draws rather than writes (partials/_coach_visuals.html) ── */
 .pf-days { display: flex; align-items: flex-end; gap: 3px; height: 22px; min-width: 0; }
