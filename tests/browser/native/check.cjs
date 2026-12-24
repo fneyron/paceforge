@@ -567,11 +567,15 @@ const bundle=fs.readFileSync(process.env.NATIVE_PREVIEW_BUNDLE||'/tmp/paceforge-
   assert.equal(body.intervals.length,1,'free, declined and the feed\'s own sessions are not busy');
   assert.deepEqual(Object.keys(body.intervals[0]),['start','end']);
   for(const secret of ['Entretien','Salle','Léa','Paul','Domicile','Footing','PaceForge · Coaching'])assert.ok(!sent[0].includes(secret),secret);
-  assert.ok(sent[0].includes("location.pathname !== '/coaching'"),'only on the Coaching page');
+  assert.ok(sent[0].includes('["/settings","/coaching"].includes(location.pathname)'),'only on Réglages or Coaching');
   // a page that is not Coaching, or a refresh with nothing to read, gets nothing
   await coaching.evaluate(()=>{window.scripts.length=0;webMessage({type:'phone-calendar',action:'refresh',state:'fresh'});});
   await coaching.waitForTimeout(50);
   assert.equal(await coaching.evaluate(()=>scripts.filter(s=>s.includes('paceforgePhoneCalendar')).length),0);
+  // the button lives in Réglages › « Éviter mes rendez-vous »
+  await coaching.evaluate(()=>{loadDocument('https://paceforge.fr/settings?outil=agenda#agenda');window.scripts.length=0;webMessage({type:'phone-calendar',action:'connect',state:'none'});});
+  await coaching.waitForFunction(()=>scripts.some(s=>s.includes('"intervals"')&&s.includes('paceforgePhoneCalendar')));
+  await coaching.evaluate(()=>loadDocument('https://paceforge.fr/coaching'));
   // refused: said once, with the way to the settings; never asked again by a refresh
   await coaching.evaluate(()=>{window.calendarAccess='denied';window.scripts.length=0;webMessage({type:'phone-calendar',action:'refresh',state:'stale'});});
   await coaching.waitForFunction(()=>scripts.some(s=>s.includes('"refused":true')));

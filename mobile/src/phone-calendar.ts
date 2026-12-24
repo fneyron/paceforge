@@ -86,12 +86,16 @@ export function busyIntervals(events: PhoneEvent[], now: Date, days = HORIZON_DA
   return [...merge(timed), ...merge(away)].sort((x, y) => x.start - y.start || x.end - y.end).slice(0, MAX_INTERVALS);
 }
 
-/** What the page asks of the app (coaching-agenda.js): only from the athlete's own Coaching page, one of three actions.
+/** The pages with « Éviter mes rendez-vous »: Réglages, and Coaching, which had it before (a former address). */
+const PAGES = ['/settings', '/coaching'];
+export const calendarPage = (url: string) => trusted(url) && PAGES.includes(new URL(url).pathname);
+
+/** What the page asks of the app (coaching-agenda.js): only from one of these pages, one of three actions.
  * `connect`: the system prompt, then a reading; `refresh`: a reading without asking, as the page loads (its state
  * says why); `settings`: the phone's settings, after a refusal. */
 export type PhoneRequest = { action: 'connect' | 'refresh' | 'settings'; state: State };
 export function phoneRequest(pageUrl: string, data: unknown): PhoneRequest | null {
-  if (!trusted(pageUrl) || new URL(pageUrl).pathname !== '/coaching') return null;
+  if (!calendarPage(pageUrl)) return null;
   const d = data as { type?: unknown; action?: unknown; state?: unknown } | null;
   if (!d || d.type !== 'phone-calendar') return null;
   if (d.action !== 'connect' && d.action !== 'refresh' && d.action !== 'settings') return null;
@@ -101,11 +105,11 @@ export function phoneRequest(pageUrl: string, data: unknown): PhoneRequest | nul
 }
 
 /** The script that hands a reading (or the phone's refusal) to the page, which posts it to the server in its own
- * session (window.paceforgePhoneCalendar.send, coaching-agenda.js): only on the athlete's Coaching page of this site.
+ * session (window.paceforgePhoneCalendar.send, coaching-agenda.js): only on one of these pages of this site.
  * `reload`: the page comes back on « Mon agenda » to show the source's new state. */
 export function phoneSendScript(body: { intervals: Interval[] } | { refused: true }, reload: boolean): string {
   return `(function () {
-    if (location.origin !== ${JSON.stringify(ORIGIN)} || location.pathname !== '/coaching') return;
+    if (location.origin !== ${JSON.stringify(ORIGIN)} || !${JSON.stringify(PAGES)}.includes(location.pathname)) return;
     if (window.paceforgePhoneCalendar && typeof window.paceforgePhoneCalendar.send === 'function')
       window.paceforgePhoneCalendar.send(${JSON.stringify(body)}, ${reload ? 'true' : 'false'});
   })(); true;`;
