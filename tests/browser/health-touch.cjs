@@ -12,6 +12,8 @@ const base = process.env.PF_HEALTH_TOUCH_URL || 'http://127.0.0.1:8011';
       const page = await browser.newPage({ viewport: { width, height: 852 }, isMobile: true, hasTouch: true });
       const errors = [];
       page.on('pageerror', e => errors.push(e.message));
+      let loads = 0;
+      page.on('domcontentloaded', () => { loads++; });
       await page.goto(base + '/sante', { waitUntil: 'networkidle' });
       await page.evaluate(scale => {
         document.documentElement.style.fontSize = 16 * scale + 'px';
@@ -55,7 +57,7 @@ const base = process.env.PF_HEALTH_TOUCH_URL || 'http://127.0.0.1:8011';
           await tap(x(f), b.y + b.height / 2);
           await fits(`chart ${i} touched at ${f}`);
         }
-        await tap(width / 2, 2);   // elsewhere
+        await tap(4, 400);   // elsewhere: the page's margin, no link there
         assert.equal(await readouts(), rest, `${key}: chart ${i}, still chosen after a touch elsewhere`);
         await page.waitForTimeout(250);
         assert.equal(await tips(), 0, `${key}: chart ${i}, its tip stays open after a touch elsewhere`);
@@ -79,6 +81,7 @@ const base = process.env.PF_HEALTH_TOUCH_URL || 'http://127.0.0.1:8011';
         await page.waitForTimeout(100);
         assert.notEqual(await value(), quiet, `${key}: a sideways drag reads nothing`);
       }
+      assert.equal(loads, 1, `${key}: a touch left the page`);
       assert.deepEqual(errors, []);
       await page.close();
     }));
