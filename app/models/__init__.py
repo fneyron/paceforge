@@ -16,6 +16,7 @@ from app.models.lactate import LactateTest
 from app.models.mcp import McpGrant
 from app.models.mobile import MobileDaily, MobileDevice
 from app.models.muscles import MuscleTest
+from app.models.notification import Notification
 from app.models.nutrition import NutritionProduct
 from app.models.oauth_attempt import OAuthAttempt
 from app.models.official_connection import OfficialConnection, WatchWorkout
@@ -25,4 +26,4 @@ from app.models.route import Route, RouteCheckpoint
 from app.models.user import User
 
 __all__ = ["ApiToken", "LactateTest", "MuscleTest", "McpGrant", "MobileDaily", "MobileDevice", "OAuthAttempt", "User", "Activity", "Route", "RouteCheckpoint", "NutritionProduct", "HealthSample", "HealthMetric", "CorosConnection", "OAuthClient", "GarminConnection", "OfficialConnection", "CoachingPlan", "CoachingSession",
-           "CoachingLink", "CoachingInvite", "CoachingCalendar", "CoachingBusy", "PlanAiCall", "PlanAdjustment", "WatchWorkout", "Event", "EventMember", "PushToken"]
+           "CoachingLink", "CoachingInvite", "CoachingCalendar", "CoachingBusy", "PlanAiCall", "PlanAdjustment", "WatchWorkout", "Event", "EventMember", "PushToken", "Notification"]

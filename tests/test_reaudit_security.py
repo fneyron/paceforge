@@ -1,6 +1,7 @@
 """Security, operations and performance corrections of the 2026-10-31 re-audit."""
 import json
 import re
+from html import unescape
 from unittest.mock import AsyncMock
 
 import httpx
@@ -224,12 +225,13 @@ async def test_the_owner_is_told_once_when_the_cap_is_first_reached(client, db_s
     from app.services.email import send_login_alert_email
 
     sent = []
-    monkeypatch.setattr("app.services.email.send_email", lambda to, subject, html: sent.append((to, subject, html)))
+    monkeypatch.setattr("app.services.email.send_email", lambda to, subject, html, **more: sent.append((to, subject, html)))
     send_login_alert_email(user.email)
     (to, subject, html), = sent
     assert to == user.email and subject == "Tentatives de connexion à ton compte PaceForge"
+    html = unescape(html)
     assert "Plusieurs tentatives de connexion à ton compte ont échoué." in html
-    assert "Si ce n'est pas toi, change ton mot de passe." in html and "/auth/forgot-password" in html
+    assert "Si ce n’est pas toi, change ton mot de passe." in html and "/auth/forgot-password" in html
 
 
 # ── an unreadable plan is refused in French, never a server error ────────────

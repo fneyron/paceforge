@@ -850,6 +850,7 @@ a.pf-ring:active { background: rgb(var(--pf-soft)); }
 .pf-settings .pf-head { padding-bottom: 8px; }
 .pf-set-group { margin-top: 22px; }
 .pf-set-group:not(:has(> .pf-set-gh)):not(:first-of-type) { margin-top: calc(28px + 0.8125rem * 1.3); }   /* a card without a title: the same gap as between titled cards */
+.pf-set-foot { margin: 8px 4px 0; font-size: 0.8125rem; line-height: 1.45; color: rgb(var(--pf-gray-600)); }
 .pf-set-gh { margin: 0 0 6px 4px; font-size: 0.8125rem; font-weight: 600; line-height: 1.3; letter-spacing: .01em; color: rgb(var(--pf-gray-600)); }
 .pf-set-card { background: rgb(var(--pf-soft)); border-radius: 18px; padding: 0 14px; }
 .pf-native .pf-set-card.pf-native-only { flex-direction: column; }
@@ -908,6 +909,7 @@ a.pf-ring:active { background: rgb(var(--pf-soft)); }
 .pf-srow-more { display: inline-block; padding: 12px 0; line-height: 1.25rem; }   /* a 44 px target */
 .pf-srow-note:has(> .pf-srow-more) { padding-bottom: 2px; }
 .pf-set-save[hidden] { display: none; }
+.pf-srow[hidden] { display: none; }
 .pf-set-save { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin-top: 12px; }
 .pf-set-save .pf-btn { min-height: 44px; }
 .pf-set-save .pf-note { padding: 10px 14px; }

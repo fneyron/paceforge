@@ -383,6 +383,9 @@ async def complete_connection(db: AsyncSession, user_id: int, pending: dict, cod
     conn.last_error = None
     conn.needs_reauth = False
     await db.flush()
+    from app.services import notifications
+
+    await notifications.link_back(db, user_id, "coros")
     logger.info("COROS connected for user %d", user_id)
     return conn
 
@@ -414,8 +417,11 @@ def _fresh(conn: CorosConnection) -> bool:
 
 
 async def _mark_reauth(db: AsyncSession, conn: CorosConnection, message: str) -> CorosAuthError:
+    from app.services import notifications
+
     conn.needs_reauth = True
     conn.last_error = message
+    await notifications.link_lost(db, conn.user_id, "coros", "COROS")
     await db.commit()
     logger.warning("COROS link of user %d needs reconnecting: %s", conn.user_id, message)
     return CorosAuthError(message)

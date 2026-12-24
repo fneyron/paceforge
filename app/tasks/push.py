@@ -1,5 +1,6 @@
 """« C'était comment ? » by push after a run (services/push_ressenti): one athlete's task, queued by the commit that
-stored a new activity (services/new_activity), two minutes later; never by beat."""
+stored a new activity (services/new_activity), two minutes later; never by beat. The other notifications' rounds
+(services/push_matin, services/notifications) are here too."""
 import asyncio
 import logging
 
@@ -44,3 +45,44 @@ async def _morning() -> int:
         return 0
     async with get_task_session() as db:
         return await push_matin.run(db)
+
+
+@celery_app.task(name="paceforge.notifications_send", ignore_result=True)
+def notifications_send() -> int:
+    """Every minute: what is to be told (services/notifications.send_due), by push and by e-mail."""
+    return asyncio.run(_notifications_send())
+
+
+async def _notifications_send() -> int:
+    from app.database import get_task_session
+    from app.services import notifications
+
+    async with get_task_session() as db:
+        return await notifications.send_due(db)
+
+
+@celery_app.task(name="paceforge.notifications_eve", ignore_result=True)
+def notifications_eve() -> int:
+    """Every ten minutes: the events of the next day (services/notifications.event_eves), and the old rows erased."""
+    return asyncio.run(_notifications_eve())
+
+
+async def _notifications_eve() -> int:
+    from app.database import get_task_session
+    from app.services import notifications
+
+    async with get_task_session() as db:
+        await notifications.forget_old(db)
+        return await notifications.event_eves(db)
+
+
+@celery_app.task(name="paceforge.push_receipts", ignore_result=True)
+def push_receipts(tickets: dict[str, str]) -> int:
+    return asyncio.run(_push_receipts(tickets))
+
+
+async def _push_receipts(tickets: dict[str, str]) -> int:
+    from app.database import get_task_session
+
+    async with get_task_session() as db:
+        return await _push.read_receipts(db, tickets)

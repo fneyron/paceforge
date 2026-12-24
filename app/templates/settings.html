@@ -4,7 +4,7 @@
 
 {#- Réglages: a settings list, as phones do it (owner, Dec 2026: « la page settings est pourrie », then « mieux, tu
     peux encore simplifier »). The account card, then groups of rows — Connexions first (what people come for),
-    Profil, Entraînement, Partage, Données —, the session's card, the legal links in one quiet line. A row: an icon, the label, the value
+    Profil, Entraînement, Partage, Notifications, Données —, the session's card, the legal links in one quiet line. A row: an icon, the label, the value
     or control on the right, a chevron when it opens something. A row's detail opens in place (<details>, no script
     needed); a row that came back with a message is open from the server, and the script at the end opens the one
     holding the page's #anchor. The same page in the app's web view: pf-native-only / pf-browser-only decide. -#}
@@ -114,6 +114,9 @@
     <!-- Entraînement and Partage: the plan's settings, once Coaching's « Options du plan » (owner, 21 Dec. 2026) -->
     {% include "partials/settings_plan.html" %}
 
+    <!-- Notifications: what PaceForge may tell, by push and by mail -->
+    {% include "partials/settings_notifications.html" %}
+
     <!-- Données -->
     {% set health_open = health_ok is defined and health_ok %}
     {% set api_open = api_ok is defined and api_ok or api_error is defined and api_error or api_new is defined and api_new %}
@@ -201,6 +204,15 @@
         if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(value).then(done, fallback);
         else fallback();
     });
+    /* Notifications in the app: it answers whether the phone lets them through (paceforgeNotifications: mobile/App.tsx);
+       an app older than 24 Dec 2026 does not answer, and the row stays hidden */
+    var phone = document.getElementById('notif-phone');
+    if (phone && window.ReactNativeWebView) {
+        var ask = function (action) { window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'notifications', action: action })); };
+        window.paceforgeNotifications = function (state) { phone.hidden = state === 'granted'; };
+        phone.querySelector('[data-notif-ask]').addEventListener('click', function () { ask('activer'); });
+        ask('etat');
+    }
     /* Profil: « Enregistrer » once a field changes (rendered visible: without JavaScript it stays) */
     var form = document.getElementById('pf-profile-form'), save = form && form.querySelector('.pf-set-save');
     if (save && !save.hasAttribute('data-keep')) {

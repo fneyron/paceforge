@@ -205,6 +205,9 @@ class StravaService:
                     user.strava_credentials_valid = False
                 else:
                     _forget_link(user)
+                from app.services import notifications
+
+                await notifications.link_lost(self.db, user.id, "strava", "Strava")
                 await self.db.flush()
                 raise StravaTokenError()
 

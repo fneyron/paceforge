@@ -38,6 +38,13 @@ export function readSessions(raw: unknown): Session[] | null {
   return out;
 }
 
+/** Réglages › Notifications: the hour of « Séance du jour » the athlete chose, as the server says it; else 7:30. */
+export function readMorning(raw: unknown): { hour: number; minute: number } {
+  const at = (raw as { at?: unknown } | null)?.at;
+  const m = typeof at === 'string' ? /^([01]\d|2[0-3]):([0-5]\d)$/.exec(at) : null;
+  return m ? { hour: Number(m[1]), minute: Number(m[2]) } : MORNING;
+}
+
 function at(day: string, time: { hour: number; minute: number }): Date {
   const [y, m, d] = day.split('-').map(Number);
   return new Date(y, m - 1, d, time.hour, time.minute, 0, 0); // the phone's local time
@@ -46,11 +53,11 @@ function at(day: string, time: { hour: number; minute: number }): Date {
 /** The notifications to schedule from now on: each planned day's morning (not once done), and its evening question
  * (not once the ressenti is given). Never with `push`: the server sends both, the morning as the plan reads it that
  * day and the question right after the run. Past moments are left out. */
-export function plan(sessions: Session[], now: Date, push = false): Reminder[] {
+export function plan(sessions: Session[], now: Date, push = false, hour = MORNING): Reminder[] {
   const out: Reminder[] = [];
   if (push) return out;
   for (const s of sessions) {
-    const morning = at(s.day, MORNING), evening = at(s.day, EVENING);
+    const morning = at(s.day, hour), evening = at(s.day, EVENING);
     if (!s.done && morning > now) {
       out.push({ id: `${PREFIX}${s.day}-matin`, at: morning, title: 'Séance du jour', body: s.name, url: ORIGIN + s.href });
     }
@@ -80,4 +87,20 @@ const PUSH_TOKEN = /^Expo(nent)?PushToken\[[A-Za-z0-9_-]{10,120}\]$/;
 export function pushScript(token: unknown, platform: string): string | null {
   if (typeof token !== 'string' || !PUSH_TOKEN.test(token)) return null;
   return `window.paceforgePush && window.paceforgePush(${JSON.stringify(token)}, ${JSON.stringify(platform === 'android' ? 'android' : 'ios')}, "matin"); true;`;
+}
+
+/** Réglages › Notifications in the app: the page asks whether the phone lets them through (« etat ») or has them turned
+ * on (« activer »); from this site's Réglages only. */
+export function notificationsAsked(pageUrl: string, data: unknown): 'etat' | 'activer' | null {
+  const d = data as { type?: unknown; action?: unknown } | null;
+  if (d?.type !== 'notifications' || (d.action !== 'etat' && d.action !== 'activer')) return null;
+  try {
+    const u = new URL(pageUrl);
+    return u.origin === ORIGIN && u.pathname === '/settings' ? d.action : null;
+  } catch { return null; }
+}
+
+export type Access = 'granted' | 'denied' | 'undetermined';
+export function accessScript(state: Access): string {
+  return `window.paceforgeNotifications && window.paceforgeNotifications(${JSON.stringify(state)}); true;`;
 }

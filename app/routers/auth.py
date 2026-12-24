@@ -19,7 +19,7 @@ from app.crypto import encrypt_secret
 from app.dependencies import get_current_user, get_db, get_optional_user, sign_in
 from app.models.mobile import MobileDevice
 from app.models.user import User
-from app.services import api_tokens, mcp_grants, sessions
+from app.services import api_tokens, mcp_grants, notifications, sessions
 from app.services.app_return import app_return, is_app_return, with_result
 from app.services.auth import (
     ACCOUNT,
@@ -44,7 +44,12 @@ from app.services.auth import (
     verify_password_async,
 )
 from app.features import coaching_enabled
-from app.services.email import send_login_alert_email, send_password_reset_email, send_verification_email
+from app.services.email import (
+    send_login_alert_email,
+    send_password_changed_email,
+    send_password_reset_email,
+    send_verification_email,
+)
 from app.services.heart_rate_reference import AGE_MIN, age_on, read_birth_date, valid_birth_date
 from app.services.oauth_attempts import begin_strava, consume_strava
 from app.services.strava import StravaService
@@ -452,6 +457,7 @@ async def reset_password_page(request: Request, token: str):
 @router.post("/auth/reset-password", dependencies=[Depends(_same_site)])
 async def reset_password(
     request: Request,
+    tasks: BackgroundTasks,
     db: AsyncSession = Depends(get_db),
     token: str = Form(...),
     password: str = Form(...),
@@ -487,6 +493,9 @@ async def reset_password(
     await db.commit()  # before the redirect: the request that follows it already checks the new session version
     # an account the per-account login cap holds can sign in again: whoever reset it holds its mailbox
     await forget_account_attempts("login", (user.email or "").strip().lower())
+
+    if user.email:
+        tasks.add_task(send_password_changed_email, user.email)
 
     request.session.clear()
     if not user.email_verified:
@@ -651,6 +660,7 @@ async def strava_callback(
         request.session.pop("pending_client_secret", None)
 
     await db.flush()
+    await notifications.link_back(db, user.id, "strava")
     logger.info("Strava linked for user %d (athlete %d)", user.id, strava_athlete_id)
 
     # Create webhook subscription

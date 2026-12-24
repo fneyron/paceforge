@@ -59,6 +59,8 @@ export const listEvents=async(calendars:any[])=>w.phoneEvents.filter((e:any)=>ca
 // expo-notifications (the Coaching reminders, src/reminders-native.ts): what was scheduled, in w.reminders
 export const SchedulableTriggerInputTypes={DATE:'date'};
 export const setNotificationHandler=()=>{};
+export const AndroidImportance={HIGH:6};
+export const setNotificationChannelAsync=async()=>null;
 export const getPermissionsAsync=async()=>({granted:true,canAskAgain:true,status:'granted'});
 export const requestPermissionsAsync=getPermissionsAsync;
 export const getAllScheduledNotificationsAsync=async()=>(w.reminders||[]).map((r:any)=>({identifier:r.identifier}));

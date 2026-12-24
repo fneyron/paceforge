@@ -358,7 +358,7 @@ async def test_the_plans_settings_are_in_reglages_and_open_where_a_link_lands(cl
                  "Arrêter le coaching", "Partager mon plan", "Comment ça marche"):
         assert gone not in page, gone
     settings = (await client.get("/settings")).text
-    group = settings[settings.index('id="entrainement"'):settings.index('id="donnees"')]
+    group = settings[settings.index('id="entrainement"'):settings.index('id="notifications"')]
     rows = re.findall(r'<details class="pf-srow-d[^"]*" id="([\w-]+)"', group)
     assert rows == ["plan-jours", "agenda", "calendrier", "partage"], rows
     labels = re.findall(r'<span class="pf-srow-label">([^<]+)', group)

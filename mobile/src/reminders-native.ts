@@ -1,5 +1,6 @@
 import * as Notifications from 'expo-notifications';
-import { plan, PREFIX, Session } from './reminders';
+import { Linking, Platform } from 'react-native';
+import { Access, MORNING, plan, PREFIX, Session } from './reminders';
 
 // The reminders scheduled on the phone with expo-notifications (SDK 57), and the phone's Expo push token for
 // « C'était comment ? » sent by the server after a run (pushToken; the token goes to PaceForge only, through the page). The system prompt is shown once, the first time a plan has sessions to remind of; a refusal is kept
@@ -9,7 +10,28 @@ Notifications.setNotificationHandler({
   handleNotification: async () => ({ shouldShowBanner: true, shouldShowList: true, shouldPlaySound: false, shouldSetBadge: false }),
 });
 
+// Android shows nothing without a channel, and gives no push token before one exists; « default » is the one Expo's
+// messages name when they name none.
+const CHANNEL = 'default';
+async function channel(): Promise<void> {
+  if (Platform.OS !== 'android') return;
+  await Notifications.setNotificationChannelAsync(CHANNEL, { name: 'Notifications', importance: Notifications.AndroidImportance.HIGH });
+}
+
+/** Whether the phone lets the notifications through. */
+export async function access(): Promise<Access> {
+  const current = await Notifications.getPermissionsAsync();
+  return current.granted ? 'granted' : current.canAskAgain ? 'undetermined' : 'denied';
+}
+
+/** « Activer » in Réglages: the system's prompt, or the phone's settings once it was refused there. */
+export async function turnOn(): Promise<void> {
+  if (await access() === 'denied') await Linking.openSettings();
+  else await allowed();
+}
+
 async function allowed(): Promise<boolean> {
+  await channel();
   const current = await Notifications.getPermissionsAsync();
   if (current.granted) return true;
   if (!current.canAskAgain) return false;
@@ -17,8 +39,8 @@ async function allowed(): Promise<boolean> {
   return answer.granted;
 }
 
-export async function scheduleReminders(sessions: Session[], now = new Date(), push = false): Promise<number> {
-  const wanted = plan(sessions, now, push);
+export async function scheduleReminders(sessions: Session[], now = new Date(), push = false, hour = MORNING): Promise<number> {
+  const wanted = plan(sessions, now, push, hour);
   const pending = await Notifications.getAllScheduledNotificationsAsync();
   await Promise.all(pending.filter(n => n.identifier.startsWith(PREFIX))
     .map(n => Notifications.cancelScheduledNotificationAsync(n.identifier)));
@@ -27,7 +49,7 @@ export async function scheduleReminders(sessions: Session[], now = new Date(), p
     await Notifications.scheduleNotificationAsync({
       identifier: r.id,
       content: { title: r.title, body: r.body, data: { url: r.url } },
-      trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: r.at },
+      trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: r.at, ...(Platform.OS === 'android' ? { channelId: CHANNEL } : {}) },
     });
   }
   return wanted.length;
@@ -48,12 +70,13 @@ export function onTap(open: (data: unknown) => void): () => void {
 
 let token: string | null = null;
 
-/** The phone's Expo push token, asked once a plan has sessions (the same system prompt as the reminders); null when
- * notifications are refused or the build cannot take push. */
-export async function pushToken(): Promise<string | null> {
+/** The phone's Expo push token; null when notifications are refused or the build cannot take push. `ask`: the system's
+ * prompt may show (once a plan has sessions, as for the reminders); else only a phone that already said yes has one. */
+export async function pushToken(ask: boolean): Promise<string | null> {
+  if (await access() !== 'granted' && !(ask && await allowed())) return null;
   if (token) return token;
   try {
-    if (!(await allowed())) return null;
+    await channel();
     token = (await Notifications.getExpoPushTokenAsync()).data;
     return token;
   } catch { return null; }

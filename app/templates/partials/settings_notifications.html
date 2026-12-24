@@ -1,0 +1,34 @@
+{#- Réglages › Notifications (owner, 24 Dec 2026: « il faut pouvoir gérer les notifs non ? »): one switch per kind, the
+    hour of « Séance du jour », « Aussi par mail » (services/notifications). Same rows as the rest; each posts and comes
+    back here. In the app, notifications.js says when the phone itself refuses them. Expects `notif` (settings_block). -#}
+{% from "partials/_settings_ui.html" import ic %}
+{% macro switch(key, icon, label, small) %}
+        <form method="post" action="/settings/notifications" class="pf-srow-form">
+            <input type="hidden" name="kind" value="{{ key }}">
+            <button type="submit" name="value" value="{{ 'off' if notif.on[key] else 'on' }}" id="notif-{{ key }}" class="pf-srow pf-srow-btn" role="switch" aria-checked="{{ 'true' if notif.on[key] else 'false' }}">{{ ic(icon) }}<span class="pf-srow-label">{{ label }}<small>{{ small }}</small></span><span class="pf-switch" aria-hidden="true"></span></button>
+        </form>
+{% endmacro %}
+<section class="pf-set-group scroll-mt-20" id="notifications" aria-labelledby="set-notifications">
+    <h2 class="pf-set-gh" id="set-notifications">Notifications</h2>
+    <div class="pf-set-card">
+        <div class="pf-srow" id="notif-phone" hidden>{{ ic('phone') }}<span class="pf-srow-label">Coupées sur ce téléphone</span><button type="button" class="pf-btn pf-btn-primary pf-btn-sm" data-notif-ask>Activer</button></div>
+        {% if coaching_on %}
+        <form method="post" action="/settings/notifications" class="pf-srow-form">
+            <input type="hidden" name="kind" value="matin">
+            <div class="pf-srow pf-srow-fieldrow">{{ ic('calendar') }}<label for="notif-matin" class="pf-srow-label">Séance du jour</label>
+                <span class="pf-srow-field"><select id="notif-matin" name="value" class="pf-input pf-set-select tabular-nums" onchange="this.form.submit()">
+                    {% for value, label in notif.hours %}<option value="{{ value }}"{% if notif.morning == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
+                    <option value="off"{% if notif.morning == 'off' %} selected{% endif %}>Jamais</option>
+                </select></span>
+                <noscript><button type="submit" class="pf-btn pf-btn-secondary pf-btn-sm">Enregistrer</button></noscript>
+            </div>
+        </form>
+        {{ switch('ressenti', 'activity', 'Ressenti', 'Après une séance, pour dire comment c’était.') }}
+        {{ switch('evenements', 'days', 'Événements', 'Invitations, réponses, changements, et un rappel la veille.') }}
+        {{ switch('plan', 'share', 'Plan partagé', 'Quand quelqu’un suit ou modifie mon plan.') }}
+        {% endif %}
+        {{ switch('connexions', 'link', 'Connexions', 'Quand un service est à reconnecter.') }}
+        {% if user.email %}{{ switch('mail', 'mail', 'Aussi par mail', 'Ce qui est important, sur ' ~ user.email ~ '.') }}{% endif %}
+    </div>
+    {% if not notif.phone %}<p class="pf-set-foot pf-browser-only">Les notifications arrivent dans l’app PaceForge, sur iPhone et Android.</p>{% endif %}
+</section>
