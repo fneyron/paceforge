@@ -361,6 +361,14 @@ class Daily:
 STALE_MAX = 3  # (H) stale rows of one metric a sync may delete: more is an answer read wrong, not COROS's change
 
 
+async def _one_writer(db: AsyncSession, user_id: int, source: str) -> None:
+    """One transaction at a time writes this athlete's values of this source: the next one waits for its commit,
+    then reads its rows. WHOOP announces a night twice in the same second (sleep.updated, recovery.updated): both
+    pushes saw no row yet and the second insert broke uq_health_metrics_day_source (production, 24 Dec 2026)."""
+    if db.get_bind().dialect.name == "postgresql":  # SQLite (the tests) has one writer anyway
+        await db.execute(select(func.pg_advisory_xact_lock(func.hashtext(f"health:{source}"), user_id)))
+
+
 async def store_daily(db: AsyncSession, user_id: int, rows: list[Daily], source: str,
                       covered: dict[str, set[date]] | None = None) -> dict:
     """Idempotent upsert of values that are already one per day and source.
@@ -379,6 +387,7 @@ async def store_daily(db: AsyncSession, user_id: int, rows: list[Daily], source:
     stored all the same: they are not written here)."""
     if not await _consented(db, user_id, "daily values", len(rows), source):
         return {"inserted": 0, "updated": 0, "deleted": 0, "stale_kept": 0, "by_metric": {}, "no_consent": True}
+    await _one_writer(db, user_id, source)
     keyed = {(r.metric, r.day): r for r in rows}
     inserted = updated = deleted = kept = 0
     for metric, days in sorted((covered or {}).items()):

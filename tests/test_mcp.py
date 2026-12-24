@@ -395,7 +395,8 @@ async def test_a_session_done_by_a_strava_run_is_not_told(client, athlete, db_se
     await db_session.commit()
     _id, tokens = await _link(client, athlete)
     read, _ = await _tool(client, tokens["access_token"], "get_training_plan")
-    done = [s for s in read["sessions"] if s["date"] == same_today.isoformat()]
+    # (some weekdays, the plan has a session of its own that day, still to do)
+    done = [s for s in read["sessions"] if s["date"] == same_today.isoformat() and s["status"] != "planned"]
     assert done and all(s["status"] == "non_communique" and "done_minutes" not in s for s in done)
     run.watch_json = watch_copy("coros", {"sport_type": "Run", "distance": 8900.0, "moving_time": 2700,
                                           "start_date": NOW})
