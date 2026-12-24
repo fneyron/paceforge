@@ -18,7 +18,7 @@ from app.routers.simulator import (
     _plan_finish_s,
     _real_elapsed_s,
 )
-from app.routers.simulator_shared import _get_owned_route, templates
+from app.routers.simulator_shared import _commit, _get_owned_route, templates
 
 logger = logging.getLogger(__name__)
 router = APIRouter(tags=["simulator"])
@@ -185,5 +185,8 @@ async def clear_route_result(
     route.result_activity_id = None
     route.result_json = None
     await db.flush()
+    if not route.course_json:  # a race without a course: its page looks again, without that activity
+        await _commit(db)
+        return HTMLResponse(status_code=204, headers={"HX-Redirect": f"/simulator/routes/{route.id}"})
     ctx = await _result_compare_context(request, route, db, user)
     return templates.TemplateResponse(request, "partials/result_compare.html", context=ctx)

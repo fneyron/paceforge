@@ -3402,3 +3402,77 @@ select:is(.pf-input, .pf-coach-select):focus-visible { border-radius: 14px; }
     .pf-adjust-undo { color: ButtonText; }
 }
 /* ── end of the plan's AI adjustments ─────────────────────────────────────────────────────────────────────── */
+
+/* ── a race without its GPX: its form (partials/race_form.html) and its page (simulator_route_plain.html) ── */
+.pf-newrace { margin: 14px 0 6px; padding: 16px; border: 1px solid rgb(var(--pf-line)); border-radius: 22px; background: rgb(var(--pf-surface)); }
+.pf-newrace[hidden] { display: none; }
+.pf-newrace-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
+.pf-newrace-actions > .pf-btn, .pf-newrace-gpx { flex: 1 1 150px; }
+.pf-newrace-gpx > .pf-btn { width: 100%; }
+.pf-newrace-actions .pf-btn { padding-left: 12px; padding-right: 12px; white-space: nowrap; }
+.pf-newrace:has(input[name="sport"][value="tri"]:checked) .pf-newrace-gpx { display: none; }
+.pf-newrace [role="alert"]:not(:empty) { margin-top: 12px; }
+.pf-rf { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 12px; }
+.pf-rf > * { min-width: 0; }
+.pf-rf fieldset { margin: 0; padding: 0; border: 0; }
+.pf-rf-sports, .pf-rf-name, .pf-rf-road, .pf-rf-formats, .pf-rf-goal { grid-column: 1 / -1; }
+.pf-rf-sports, .pf-rf-formats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.pf-rf-formats legend { margin-bottom: 6px; }
+.pf-rf-legend { grid-column: 1 / -1; font-size: 0.8125rem; color: rgb(var(--pf-gray-600)); }
+.pf-rf-sport { position: relative; display: block; }
+.pf-rf-sport input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.pf-rf-sport > span { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; height: 100%; min-height: 64px; padding: 8px 2px; border: 1.5px solid rgb(var(--pf-line)); border-radius: 16px; font-size: 0.8125rem; font-weight: 600; text-align: center; color: rgb(var(--pf-ink)); cursor: pointer; }
+.pf-rf-sport i { display: flex; align-items: center; height: 24px; }
+.pf-rf-sport small { font-size: 0.6875rem; font-weight: 500; color: rgb(var(--pf-gray-600)); font-variant-numeric: tabular-nums; }
+.pf-rf-sport b { font-size: 1.0625rem; }
+.pf-rf-sport input:checked + span { border-color: rgb(var(--pf-accent)); background: rgb(var(--pf-accent-soft)); }
+.pf-rf-sport input:focus-visible + span { outline: 2px solid rgb(var(--pf-accent)); outline-offset: 2px; }
+.pf-rf-field { display: grid; gap: 6px; align-content: start; }
+.pf-rf-field, .pf-rf legend { font-size: 0.875rem; font-weight: 600; color: rgb(var(--pf-gray-700)); }
+.pf-rf .pf-input { width: 100%; min-width: 0; box-sizing: border-box; }
+.pf-rf input[type="date"] { -webkit-appearance: none; appearance: none; display: block; text-align: left; }
+.pf-rf input[type="date"]::-webkit-date-and-time-value { text-align: left; }
+.pf-rf-unit { display: flex; align-items: center; gap: 6px; color: rgb(var(--pf-gray-600)); }
+.pf-rf-goal legend { margin-bottom: 6px; }
+.pf-rf-goal .pf-input { width: 4.25rem; padding: 0 8px; text-align: center; }
+.pf-rf-road { display: flex; flex-wrap: wrap; gap: 8px; }
+.pf-rf-quick { min-height: 44px; padding: 0 14px; border-radius: 22px; background: rgb(var(--pf-soft)); color: rgb(var(--pf-ink)); font-size: 0.875rem; font-weight: 600; }
+.pf-rf-climb { grid-column: 1 / -1; }
+.pf-rf:not(:has(input[value="road"]:checked)) .pf-rf-road, .pf-rf:has(input[value="road"]:checked) .pf-rf-climb,
+.pf-rf:not(:has(input[value="tri"]:checked)) .pf-rf-formats,
+.pf-rf:has(input[value="tri"]:checked) :is(.pf-rf-km, .pf-rf-climb) { display: none; }
+@media (min-width: 640px) {
+    .pf-rf { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .pf-rf-name { grid-column: span 2; }
+    .pf-rf-day { grid-column: span 2; }
+    .pf-rf-km, .pf-rf-climb { grid-column: span 2; }
+    .pf-newrace { max-width: 720px; }
+    .pf-newrace-actions > .pf-btn, .pf-newrace-gpx { flex: 0 0 auto; }
+    .pf-newrace-actions .pf-btn { padding-left: 22px; padding-right: 22px; }
+}
+.pf-item-sport { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: rgb(var(--pf-soft)); color: rgb(var(--pf-gray-700)); }
+@media (max-width: 639px) { .pf-item-goal { display: block; } .pf-item-goal > span { display: none; } }   /* the name keeps its room beside the sport */
+.pf-next-meta svg { display: inline-block; vertical-align: -3px; margin-right: 6px; }
+.pf-plainrace { max-width: 720px; margin: 0 auto; }
+.pf-plainrace > * + * { margin-top: 14px; }
+.pf-next-v small { font-size: 1.25rem; font-weight: 600; }
+.pf-plainrace-v { display: block; margin-top: 6px; font-size: 1.25rem; font-weight: 650; }
+.pf-plainrace-hero .pf-next-big { flex-wrap: wrap; }
+.pf-legs { display: grid; grid-template-columns: 1fr 1.6fr 1.3fr; gap: 4px; margin: 18px 0 0; padding: 0; list-style: none; }
+.pf-legs li { --c: var(--pf-tone-easy); display: grid; justify-items: center; gap: 2px; padding: 12px 6px; background: color-mix(in srgb, rgb(var(--c)) 20%, rgb(var(--pf-surface))); }
+.pf-legs li:first-child { border-radius: 16px 4px 4px 16px; }
+.pf-legs li:last-child { border-radius: 4px 16px 16px 4px; }
+.pf-legs .is-bike { --c: var(--pf-tone-long); }
+.pf-legs .is-run { --c: var(--pf-tone-race); }
+.pf-legs b { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.pf-legs small { color: rgb(var(--pf-gray-700)); }
+.pf-plainrace-gpx { display: grid; grid-template-columns: 72px minmax(0, 1fr) auto; align-items: center; gap: 8px 14px; padding: 14px 16px; }
+.pf-plainrace-gpx b, .pf-plainrace-gpx small { display: block; }
+.pf-plainrace-gpx b { font-size: 0.9375rem; line-height: 1.3; }
+.pf-plainrace-gpx small { font-size: 0.8125rem; color: rgb(var(--pf-gray-600)); }
+.pf-plainrace-gpx [role="alert"] { grid-column: 1 / -1; }
+.pf-plainrace-ghost { width: 72px; color: rgb(var(--pf-accent)); }
+@media (max-width: 479px) { .pf-plainrace-gpx { grid-template-columns: 56px minmax(0, 1fr); } .pf-plainrace-ghost { width: 56px; } .pf-plainrace-gpx > .pf-btn { grid-column: 1 / -1; } }
+.pf-plainrace-edit > form { display: grid; gap: 14px; padding: 4px 16px 16px; }
+.pf-plainrace-edit > summary { padding-left: 16px; padding-right: 16px; }
+/* ── end of the races without a GPX ─────────────────────────────────────────────────────────────────────── */

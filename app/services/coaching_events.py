@@ -89,13 +89,15 @@ def _on_the_way(routes: list, created: dict[int, datetime | None], acts: dict[st
     since = max(since, start or since)
     for route in sorted(routes, key=lambda r: r.id):
         day, kind = rp.race_day(route), rp.sport(route)
-        if (day is None or day < since or kind not in ("foot", "bike") or route.id == goal.route_id
+        if (day is None or day < since or kind not in ("foot", "bike", "tri") or route.id == goal.route_id
                 or route.id in taken or day in held or (goal.race_day is not None and day >= goal.race_day)):
             continue
         if day < c.today - timedelta(days=1) and ran and day not in ran:
             continue
         mine = cp.BIKE if kind == "bike" else cp.RUN
         aimed = getattr(route, "target_time_s", None)
+        if kind == "tri" and not aimed:  # by its format: the total distance says nothing at one speed
+            aimed = rp.expected_s(route)
         minutes = int(cp.clamp(round(aimed / 60), *MINUTES_RANGE)) if aimed else expected_minutes(
             route.total_distance_km, route.total_elevation_gain, mine, usual_speed(acts.get(mine, []), mine, c.today))
         if day < c.today and day in ran:  # behind: what it really took

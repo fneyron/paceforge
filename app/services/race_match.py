@@ -38,6 +38,7 @@ logger = logging.getLogger(__name__)
 
 RUN_TYPES = ["Run", "TrailRun", "VirtualRun"]
 BIKE_TYPES = ["Ride", "VirtualRide", "GravelRide", "EBikeRide", "MountainBikeRide"]
+BIKE_SPORTS = ("bike", "velo")  # Route.sport_type: a planned bike course, a race without one (plain_race)
 RACE_FLAG = {"run": 1, "bike": 10}  # Strava's workout_type for a race, per family
 PARIS = ZoneInfo("Europe/Paris")
 BEFORE = timedelta(hours=3)
@@ -47,11 +48,13 @@ DISTANCE_TOL = 0.15  # |activity − course| / course
 
 
 def sport_types(route: Route) -> list[str]:
-    return BIKE_TYPES if route.sport_type == "bike" else RUN_TYPES
+    if route.sport_type == "tri":  # three activities or one: no single one is the race
+        return []
+    return BIKE_TYPES if route.sport_type in BIKE_SPORTS else RUN_TYPES
 
 
 def race_flag(route: Route) -> int:
-    return RACE_FLAG["bike" if route.sport_type == "bike" else "run"]
+    return RACE_FLAG["bike" if route.sport_type in BIKE_SPORTS else "run"]
 
 
 def race_day(route: Route) -> date | None:
