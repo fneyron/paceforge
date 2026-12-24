@@ -116,7 +116,7 @@
               "<br>Entraînement : " + (d.load_hm[k] || "repos");
           }
         }),
-        graphic: [{ type: "text", left: 30, top: 214, style: { text: "entraînement", fill: t.muted, font: "10px " + t.font } }],
+        // no name over the strip: a tall bar ran into it, and the key below the chart says it already (2026-12-24)
         series: [
           { type: "bar", xAxisIndex: 0, yAxisIndex: 0, data: d.sleep, barWidth: "64%", z: 1,
             itemStyle: { color: t.c("--pf-tone-long", 0.28), borderRadius: [3, 3, 0, 0] },
