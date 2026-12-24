@@ -42,5 +42,7 @@ de connexion.
 L’envoi passe par le service d’Expo (Apple d’un côté, Firebase de l’autre). Les reçus sont relus quinze minutes après :
 un téléphone disparu est oublié, une clé refusée est journalisée.
 
-Android demande un projet Firebase : `google-services.json` dans l’app (`android.googleServicesFile`) et la clé du
-compte de service FCM V1 chez EAS. Tant qu’ils manquent, un téléphone Android n’a que les rappels programmés par l’app.
+Android passe par le projet Firebase `paceforge-d7cf6` (24 déc. 2026). Son `google-services.json` n’est pas dans ce
+dépôt public : c’est la variable `GOOGLE_SERVICES_JSON` d’EAS (production), lue par `mobile/app.config.js` pendant
+`android-play.yml`, qui échoue si elle manque. La clé FCM V1 du compte de service est dans les identifiants Android
+d’EAS. Une version de l’app construite avant n’a que les rappels programmés sur le téléphone.
