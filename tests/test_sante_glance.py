@@ -3,6 +3,8 @@ import pathlib
 import re
 from datetime import date, timedelta
 
+from jinja2 import Environment, FileSystemLoader
+
 from app.services import viz
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
@@ -61,3 +63,17 @@ def test_the_app_keeps_its_dark_ground_above_a_page_pulled_down():
     dark = re.search(r"\.dark \{.*?--pf-bg: (\d+) (\d+) (\d+);", (ROOT / "app/static/css/theme.css").read_text(), re.S)
     assert "style={[styles.web, night && styles.darkWeb]} refreshControlLightMode={night}" in app
     assert "darkWeb: { backgroundColor: '#%02x%02x%02x' }" % tuple(map(int, dark.groups())) in app
+
+
+def test_the_guide_draws_every_chart_and_keeps_its_words_few():
+    """« Le I graphique c’est mieux qu’un pavé non ? » (owner, 2026-12-24): a drawing per chart, a few words, no wall."""
+    page = (ROOT / "app/templates/partials/sante_page.html").read_text()
+    draw = (ROOT / "app/templates/partials/_guide_drawings.html").read_text()
+    words = dict(re.findall(r'^    "([\w-]+)": "([^"]+)",$', draw, re.M))
+    keys = set(re.findall(r"notes\.append\(\('([\w-]+)', '", page)) | {"vfc", "fc", "tendance-weight", "tendance-body_fat", "zones"}
+    assert keys == set(words)
+    assert all(len(w) <= 45 for w in words.values())
+    env = Environment(loader=FileSystemLoader(ROOT / "app/templates"), autoescape=True)
+    for key in words:
+        svg = env.from_string("{% import 'partials/_guide_drawings.html' as g %}{{ g.drawing(k) }}").render(k=key)
+        assert re.search(r"<(path|rect|circle) ", svg), key
