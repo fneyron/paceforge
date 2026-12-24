@@ -22,6 +22,7 @@ from app.middleware.body_limit import BodySizeLimitMiddleware
 from app.middleware.security import CrossSiteRequestMiddleware, SecurityHeadersMiddleware
 from app.error_alerts import install as install_error_alerts
 from app.sentry import init_sentry
+from app.services import plan_chat
 from app.services.auth import QUOTAS, client_ip, over_quota
 
 logging.basicConfig(
@@ -251,6 +252,7 @@ def create_app() -> FastAPI:
     from app import features
 
     app.state.coaching_for = features.coaching_for
+    app.state.chat_for = plan_chat.everywhere  # the chat's floating button, on every page
     app.state.mcp_on = features.mcp_enabled  # Réglages and the privacy policy ask it per request
     app.state.api_visible = features.personal_api_visible  # the footer and Réglages ask it per request
     # the access log's lines without the tokens some links carry (?token=, ?code=…): in each worker, after uvicorn
@@ -320,9 +322,9 @@ def create_app() -> FastAPI:
     from app.services import plan_ai  # noqa: F401  (the plan's AI subscribes to new activities: a no-op while off)
     from app.services import push_ressenti  # noqa: F401  (« C'était comment ? » by push after a run)
 
-    from app.routers import plan_chat  # Coaching › « Discuter de mon plan »
+    from app.routers import plan_chat as plan_chat_pages  # Coaching › « Discuter de mon plan »
 
-    app.include_router(plan_chat.router)
+    app.include_router(plan_chat_pages.router)
     app.include_router(coaching.router)
     from app.routers import notifications
     from app.routers import events  # Coaching › Événements (docs/evenements.md)

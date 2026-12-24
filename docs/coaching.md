@@ -1604,8 +1604,12 @@ lues à travers le validateur de production. Sans option, il construit les dossi
 ## Discuter de mon plan
 
 Propriétaire, 24 décembre 2026 : « ajoute la discussion avec le coach ia aussi du coup ? ». Une page de Coaching
-(`/coaching/discussion`), ouverte par la bulle à côté de « + » (`#coach-chat-link`) ou par la bulle
-de chaque séance (« Une séance, d’un toucher », plus bas). L’athlète écrit, le modèle de l’ajustement (`PLAN_AI_MODEL`) répond. Le mot « coach » n’y
+(`/coaching/discussion`), ouverte par un bouton rond qui flotte au même endroit sur toutes les pages
+(propriétaire, le même jour : « l’icone pour discuter devrait être flottant et dispo partout »). C’est la seule entrée
+(`#chat-button`, base.html) : ni bulle en haut de Coaching, ni bulle par séance. Il s’efface quand on lit vers le bas, revient au
+premier mouvement vers le haut et en fin de page (`static/js/chat-button.js`), et une marge lui est gardée sous la page : il
+ne masque rien durablement. Absent sans plan (`User.has_plan`), sur le plan ou la santé de quelqu’un d’autre et sur les
+formulaires à finir. L’athlète écrit, le modèle de l’ajustement (`PLAN_AI_MODEL`) répond. Le mot « coach » n’y
 paraît pas, comme dans tout Coaching. La page n’existe que là où l’ajustement par une IA est offert
 (`features.plan_ai_for`), pour l’athlète seulement ; la personne qui suit son plan n’en sait rien.
 
@@ -1624,11 +1628,10 @@ moment, et refusé en bloc s’il a changé. Un changement appliqué est un ajus
 façon. Seule la dernière réponse peut être appliquée, une pause le jour même seulement.
 
 **Une séance, d’un toucher** (propriétaire, le même jour : « il faut avoir un petit icone pour discuter directement faire
-le debrief d’une séance ou dire ce qui est prévu »). Une bulle à côté du nom de chaque séance (`.pf-ask`) : dans son détail
-et, une fois faite, sur la page de l’activité (« Débrief », sortie hors plan comprise). La discussion s’ouvre alors sur
-elle, avec les messages les plus utiles en un toucher (`plan_chat.about`) : « Fais le débrief », « C’était trop dur » pour
+le debrief d’une séance ou dire ce qui est prévu »). Le bouton suit ce qui est à l’écran : une séance ouverte, ou la page d’une activité (sortie hors plan
+comprise). La discussion s’ouvre alors sur elle, avec les messages les plus utiles en un toucher (`plan_chat.about`) : « Fais le débrief », « C’était trop dur » pour
 une séance faite ; « C’est ma séance club », « J’ai moins de temps », « À quoi elle sert ? » pour une séance à venir.
-Ouverte par la bulle du haut, une conversation commencée propose ceux de la séance du jour.
+Ouverte d’ailleurs, une conversation commencée propose ceux de la séance du jour.
 
 **Mes séances club** (le même message : « aujourd’hui j’ai ma séance club ou voici le planning des prochaines séances club,
 adapte le planning en fonction »). L’athlète le dit ou colle son planning ; l’IA n’en lit que les dates, la durée, le

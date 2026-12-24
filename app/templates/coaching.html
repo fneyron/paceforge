@@ -8,6 +8,8 @@
     lead there); the one button at the top is « + ». Addresses: ?jour=YYYY-MM-DD (#ressenti: its ressenti), ?w=Monday, ?m=YYYY-MM, ?vue=semaine|mois. -#}
 {% from "partials/_icons.html" import icon %}
 
+{#- someone else's plan: the chat is about one's own -#}
+{% block chat_button %}{% if not scope.coach %}{{ super() }}{% endif %}{% endblock %}
 {% block title %}{{ athlete_name ~ " · " if scope.coach }}Coaching — PaceForge{% endblock title %}
 
 {% block content %}
@@ -23,8 +25,6 @@
             the calendar has no button of its own (same day: « Tu as remis les boutons en bas je ne comprends pas ») -#}
         {#- « + »; on a phone, the same block is the panel of the day tapped: a plan only looked at keeps that, without « + » -#}
         <div class="{{ 'pf-coach-headbtns' if not scope.readonly else 'pf-coach-dayonly' }}">
-            {#- the chat, one touch away (owner, 24 Dec 2026: « il faut que ce soit un chat non ? ») -#}
-            {% if chat and not scope.coach %}<a class="pf-coach-optbtn" id="coach-chat-link" href="/coaching/discussion" aria-label="Discuter de mon plan" title="Discuter de mon plan">{{ icon("chat", "w-5 h-5", "2") }}</a>{% endif %}
             <details class="pf-coach-addmenu" id="coach-addmenu">
                 <summary class="pf-coach-optbtn pf-coach-plus" aria-label="Ajouter">{{ icon("plus", "w-5 h-5", "2.2") }}{% if events and events.pending %}<i class="pf-coach-dot" aria-hidden="true"></i>{% endif %}</summary>
                 <div class="pf-coach-menu" tabindex="-1">

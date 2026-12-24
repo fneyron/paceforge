@@ -10,8 +10,7 @@
 {% macro here() %}<input type="hidden" name="activite" value="{{ activity.id }}">{% endmacro %}
 <section class="pf-box pf-cal-session pf-seance is-{{ seance.cls }}" id="seance" aria-labelledby="seance-h">
     {#- its name, unless the page's own title just said it -#}
-    {% set same = seance.title|lower == activity.name|trim|lower %}
-    <div class="pf-ask-row"><h2 class="pf-cal-stitle" id="seance-h">{{ "Ta séance" if same else seance.title }}</h2>{% if seance.chat %}<a class="pf-ask is-named" id="seance-ask" href="/coaching/discussion?{{ 'seance=' ~ s.id if s else 'sortie=' ~ activity.id }}">{{ icon("chat", "w-5 h-5", "2") }}Débrief</a>{% endif %}</div>
+    <h2 class="{{ 'sr-only' if seance.title|lower == activity.name|trim|lower else 'pf-cal-stitle' }}" id="seance-h">{{ seance.title }}</h2>
     {% if refused %}<p class="pf-coach-error" role="alert">Ça n’a pas été enregistré. Recharge la page, puis réessaie.</p>{% endif %}
     {% if seance.plan or seance.compare %}<p class="pf-seance-plan">{% if seance.plan %}<b>Prévu</b> {{ seance.plan|join(" · ") }}{% endif %}{% if seance.compare %}<span>{{ seance.compare }}</span>{% endif %}</p>{% endif %}
     {% if seance.lines %}

@@ -358,8 +358,7 @@
             {{ opener("s" ~ s.id, s.title, s.status_line, line, s.status == "done" and s.ressenti is none and not scope.coach) }}
             <div class="pf-cal-sbody" id="coach-sbody-s{{ s.id }}">
             {{ back() }}
-            {#- the bubble opens « Discuter de mon plan » on this session (services/plan_chat); the athlete's own -#}
-            <div class="pf-ask-row"><h3 class="pf-cal-stitle" id="coach-s-{{ s.id }}">{{ s.title }}{% if s.status_line %} <span class="pf-cal-status">{{ s.status_line }}</span>{% endif %}</h3>{% if p.ai and not scope.coach and not p.moving %}<a class="pf-ask" id="coach-ask-{{ s.id }}" href="/coaching/discussion?seance={{ s.id }}" aria-label="Discuter de cette séance" title="Discuter de cette séance">{{ icon("chat", "w-5 h-5", "2") }}</a>{% endif %}</div>
+            <h3 class="pf-cal-stitle" id="coach-s-{{ s.id }}">{{ s.title }}{% if s.status_line %} <span class="pf-cal-status">{{ s.status_line }}</span>{% endif %}</h3>
             {% if s.weekly %}<p class="pf-cal-came">{{ icon("repeat", "w-4 h-4") }}{{ s.weekly }}</p>{% endif %}
             {% if s.came %}<p class="pf-cal-came">{{ s.came }}</p>{% endif %}
 

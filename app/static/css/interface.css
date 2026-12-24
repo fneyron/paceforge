@@ -1868,11 +1868,9 @@ a.pf-health-status { min-height: 44px; display: inline-flex; align-items: center
     .pf-coach-head.has-plans .pf-h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
     .pf-coach-head.has-plans .pf-coach-headbtns { position: absolute; top: 0; right: 0; z-index: 2; }
     .pf-coach-head.has-plans + .pf-coach-plans { min-height: 44px; align-items: center; margin-right: 52px; }
-    .pf-coach-head.has-plans:has(#coach-chat-link) + .pf-coach-plans { margin-right: 104px; }
 }
 .pf-coach-optbtn:hover { background: rgb(var(--pf-line)); }
-#coach-chat-link { justify-content: center; width: 44px; padding: 0; }
-/* beside the chat, « + »: a small menu (a session, an event, the day off, the events' list, the tests) */
+/* « + »: a small menu (a session, an event, the day off, the events' list, the tests) */
 .pf-coach-headbtns { display: flex; align-items: center; gap: 8px; flex: none; }
 .pf-coach-addmenu { position: relative; }
 .pf-coach-addmenu > summary { list-style: none; cursor: pointer; position: relative; width: 44px; height: 44px; padding: 0; justify-content: center; border-radius: 999px; background: rgb(var(--pf-ink)); color: rgb(var(--pf-bg)); }
@@ -3137,7 +3135,6 @@ html[data-pf-pointer] .pf-cal-weeklink:focus-visible { outline: none; }
     .pf-native-compact .pf-coach-head.has-plans .pf-app-settings { position: absolute; top: 0; right: 0; z-index: 2; }
     .pf-native-compact .pf-coach-head.has-plans .pf-coach-headbtns { right: 38px; }
     .pf-native-compact .pf-coach-head.has-plans + .pf-coach-plans { margin-right: 90px; }
-    .pf-native-compact .pf-coach-head.has-plans:has(#coach-chat-link) + .pf-coach-plans { margin-right: 142px; }
     .pf-native-compact .pf-coach-head.has-plans:not(:has(.pf-coach-headbtns)) + .pf-coach-plans { margin-right: 46px; }   /* a followed plan: Réglages alone */
 }
 
@@ -3298,13 +3295,22 @@ select:is(.pf-input, .pf-coach-select):focus-visible { border-radius: 14px; }
 .pf-chat-about > button { flex: none; white-space: nowrap; }
 .pf-chat-about-t { flex: none; margin: 0; padding-top: 8px; border-top: 1px solid rgb(var(--pf-line)); font-size: 0.8125rem; font-weight: 600; color: rgb(var(--pf-gray-600)); }
 .is-typing > .pf-chat-about-t { display: none; }
-/* the bubble on a session: « Discuter de mon plan » opened on it */
-.pf-ask-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.pf-ask-row > :is(h2, h3) { min-width: 0; margin: 0; }
-.pf-ask { flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-width: 44px; min-height: 44px; border-radius: 22px; background: rgb(var(--pf-soft)); font-size: 0.9375rem; font-weight: 600; color: rgb(var(--pf-ink)); text-decoration: none; }
-.pf-ask.is-named { padding: 0 16px 0 13px; }
-.pf-ask:hover { background: rgb(var(--pf-line)); }
-.pf-ask:focus-visible { outline: 3px solid rgb(var(--pf-accent)); outline-offset: 2px; }
+/* the chat's button, floating at the same place on every page (base.html): above the phone's tab bar, under the panels
+   and the maps, over a session opened full screen. Set aside while the page is read downwards (chat-button.js) and room
+   kept under the page's end: it never stays on something to read */
+.pf-chatfab { position: fixed; right: 16px; bottom: calc(77px + env(safe-area-inset-bottom, 0px)); z-index: 44; display: grid; place-items: center; width: 52px; height: 52px; border-radius: 50%; background: rgb(var(--pf-accent-strong)); color: rgb(var(--pf-surface)); box-shadow: 0 4px 14px rgb(0 0 0 / .22); }
+.pf-chatfab:hover { background: rgb(var(--pf-accent)); }
+.pf-chatfab:focus-visible { outline: 3px solid rgb(var(--pf-accent)); outline-offset: 3px; }
+.pf-chatfab.is-aside:not(:focus-visible) { transform: translateY(160px); visibility: hidden; }
+.pf-native .pf-chatfab { bottom: calc(16px + env(safe-area-inset-bottom, 0px)); }
+.pf-sheet-open .pf-chatfab { z-index: 71; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); }
+body:has(.pf-chatfab) :is(.pf-page, .pf-cal-session.is-open > .pf-cal-sbody) { padding-bottom: 88px; }
+/* a form to fill in on a phone keeps its fields */
+@media (max-width: 899px) { body:has(.pf-cal-editfold[open]) .pf-chatfab { visibility: hidden; } }
+@media (max-width: 899px) { body:has(:is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"]), textarea):focus) .pf-chatfab { visibility: hidden; } }
+@media (min-width: 900px) { .pf-chatfab { right: 28px; bottom: 28px; } }
+@media (prefers-reduced-motion: no-preference) { .pf-chatfab { transition: transform .18s ease-out, visibility .18s; } }
+@media print { .pf-chatfab { display: none; } }
 /* the club's sessions said in the discussion, and the weeks they change */
 .pf-chat-offer .pf-clubs { display: grid; gap: 6px; margin: 8px 0 0; padding: 0; list-style: none; }
 .pf-chat-offer .pf-clubs > li { --c: var(--pf-coach-hard); display: flex; flex-wrap: wrap; gap: 0 10px; margin: 0; padding: 0 0 0 10px; border: 0; border-left: 4px solid rgb(var(--c)); font-size: 0.9375rem; color: rgb(var(--pf-gray-600)); }

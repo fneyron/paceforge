@@ -70,9 +70,13 @@ async def test_nothing_exists_while_the_ai_is_off(client, db_session, athlete): 
 
 async def test_the_way_in_the_consent_and_its_withdrawal(client, db_session, athlete, ai_on, queued):  # noqa: F811
     assert (await _as(client, athlete).get(URL)).headers["location"] == "/coaching", "no plan: nothing to discuss"
+    await db_session.refresh(athlete)
+    assert 'id="chat-button"' not in (await client.get("/settings")).text
     await _plan(client, db_session, athlete)
-    page = (await client.get("/coaching")).text
-    assert page.count('id="coach-chat-link"') == 1
+    assert not plan_chat.everywhere(User(id=athlete.id, email=athlete.email)), "an account just made: no reading of the database"
+    await db_session.refresh(athlete)
+    for path in ("/coaching", "/sante", "/simulator", "/activities", "/settings"):
+        assert (await client.get(path)).text.count('id="chat-button"') == 1, path
     page = (await client.get(URL)).text
     assert plan_chat.CONSENT_SENT in page and "hors de l’Union européenne" in page and "sur ta santé" in page
     assert 'id="chat-text"' not in page, "nothing to write before the consent"
@@ -270,8 +274,7 @@ async def test_thirty_days_and_gone_with_the_plan(client, db_session, athlete, t
 
 async def test_it_is_a_chat(client, db_session, athlete, talking, queued):  # noqa: F811
     """Owner, 24 Dec 2026: « il faut que ce soit un chat non ? » (the field under the messages, never swapped)."""
-    page = (await client.get("/coaching")).text
-    assert page.index('id="coach-chat-link"') < page.index('id="coach-addmenu"'), "beside « + », not inside its menu"
+    assert 'id="chat-button"' not in (await client.get(URL)).text, "nothing floats over the chat itself"
     await _ask(client, db_session, athlete, queued, ai=FakeAI(_says()))
     for m in await _messages(db_session, athlete):
         m.created_at = m.created_at - timedelta(days=1)
