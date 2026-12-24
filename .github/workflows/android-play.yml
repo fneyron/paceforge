@@ -76,6 +76,20 @@ jobs:
           npx expo prebuild --platform android --no-install
           python3 scripts/check-background-sync.py --android-manifest android/app/src/main/AndroidManifest.xml
           rm -rf android
+      - name: Read the Firebase settings kept by EAS (push notifications)
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        # The file goes through no log: only its path is passed on (mobile/app.config.js).
+        run: |
+          npx --yes eas-cli@24.12.1 env:pull production --path "$RUNNER_TEMP/eas.env" --non-interactive > /dev/null
+          file=$(sed -n 's/^GOOGLE_SERVICES_JSON=//p' "$RUNNER_TEMP/eas.env")
+          if [ -z "$file" ] || ! grep -q 'fr.paceforge.mobile' "$file"; then
+            echo '::error::GOOGLE_SERVICES_JSON is missing from the production variables of EAS, or is not of this app.'
+            exit 1
+          fi
+          mv "$file" "$RUNNER_TEMP/google-services.json"
+          rm -f "$RUNNER_TEMP/eas.env"
+          echo "GOOGLE_SERVICES_JSON=$RUNNER_TEMP/google-services.json" >> "$GITHUB_ENV"
       - name: Build the signed Android App Bundle with EAS
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
@@ -99,6 +113,13 @@ jobs:
           keytool -printcert -jarfile "$RUNNER_TEMP/PaceForge.aab" > "$RUNNER_TEMP/cert.txt"
           if grep -q 'CN=Android Debug' "$RUNNER_TEMP/cert.txt"; then
             echo '::error::The bundle is signed with the debug key.'
+            exit 1
+          fi
+          # the Firebase app in the bundle's resources: without it no phone gets a push token
+          app_id=$(node -p "require(process.env.GOOGLE_SERVICES_JSON).client.find(c => c.client_info.android_client_info.package_name === 'fr.paceforge.mobile').client_info.mobilesdk_app_id")
+          unzip -p "$RUNNER_TEMP/PaceForge.aab" base/resources.pb > "$RUNNER_TEMP/resources.pb"
+          if ! grep -aqF "$app_id" "$RUNNER_TEMP/resources.pb"; then
+            echo '::error::The bundle has no Firebase settings.'
             exit 1
           fi
           version=$(node -p "require('./app.json').expo.version")
