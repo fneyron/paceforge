@@ -25,6 +25,23 @@ def plan_ai_new_activity(user_id: int) -> int:
     return asyncio.run(_new_activity(user_id))
 
 
+@celery_app.task(name="paceforge.plan_chat_answer", ignore_result=True)
+def plan_chat_answer(message_id: int) -> int:
+    """« Discuter de mon plan » (services/plan_chat): one answer, queued by the message sent."""
+    return asyncio.run(_chat(message_id))
+
+
+async def _chat(message_id: int) -> int:
+    from app import features
+    from app.database import get_task_session
+    from app.services import plan_chat
+
+    if not features.plan_ai_enabled():
+        return 0
+    async with get_task_session() as db:
+        return int(await plan_chat.answer(db, message_id))
+
+
 async def _new_activity(user_id: int) -> int:
     from app import features
     from app.database import get_task_session

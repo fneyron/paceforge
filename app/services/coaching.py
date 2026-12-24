@@ -1027,9 +1027,12 @@ async def delete_plan(db: AsyncSession, user_id: int) -> None:
     links and the codes not used yet."""
     await db.execute(delete(CoachingSession).where(CoachingSession.user_id == user_id))
     await db.execute(delete(CoachingPlan).where(CoachingPlan.user_id == user_id))  # its AI adjustments with it
-    from app.models.plan_ai import PlanAiCall  # the AI's answers go too; their cost (tokens) stays
+    # the AI's answers go too, « Discuter de mon plan » with its consent; their cost (tokens) stays
+    from app.models.plan_ai import PlanAiCall, PlanMessage
 
     await db.execute(update(PlanAiCall).where(PlanAiCall.user_id == user_id).values(proposal=None))
+    await db.execute(delete(PlanMessage).where(PlanMessage.user_id == user_id))
+    await db.execute(update(User).where(User.id == user_id).values(plan_chat_consent_at=None))
     await ag.clear(db, user_id)  # « Mon agenda »: the addresses and the busy time read from them
     await db.execute(delete(CoachingLink).where(CoachingLink.athlete_id == user_id))
     await db.execute(delete(CoachingInvite).where(CoachingInvite.athlete_id == user_id))

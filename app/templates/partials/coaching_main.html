@@ -445,6 +445,9 @@
             {% if s.note %}<p class="pf-coach-said is-note"><b>{{ "Sa note" if scope.coach else "Ta note" }}</b> {{ s.note }}</p>{% endif %}
             {% if s.coach_comment %}<p class="pf-coach-said"><b>{{ "Ton commentaire" if scope.coach else s.comment_by }}</b> {{ s.coach_comment }}</p>{% endif %}
 
+            {#- « Discuter de mon plan », opened on this session (services/plan_chat); the athlete's own -#}
+            {% if p.ai and not scope.coach and s.status == "planned" and not p.moving %}<a class="pf-cal-link" id="coach-ask-{{ s.id }}" href="/coaching/discussion?seance={{ s.id }}">Une question sur cette séance{{ icon("chev-r", "pf-chev") }}</a>{% endif %}
+
             {#- the actions that apply, as words: the main one first -#}
             {% if s.actions %}
             <div class="pf-cal-actions">

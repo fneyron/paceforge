@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{#- Coaching › « Discuter de mon plan » (routers/plan_chat, docs/coaching.md): the consent first, in two sentences and
+    one button; then the conversation (partials/plan_chat.html, swapped in place). -#}
+{% from "partials/_icons.html" import icon %}
+{% block title %}{{ chat.TITLE }} — PaceForge{% endblock %}
+{% block content %}
+<div class="pf-chat-page" data-screen-label="{{ chat.TITLE }}">
+    <a class="pf-back" href="/coaching">{{ icon("chev-l", "w-4 h-4") }}Coaching</a>
+    <h1 class="pf-h1">{{ chat.TITLE }}</h1>
+    {% if on %}{% include "partials/plan_chat.html" %}
+    {% else %}
+    <p class="pf-chat-intro">{{ chat.CONSENT }}</p>
+    <p class="pf-chat-sent" id="chat-sent">{{ chat.CONSENT_SENT }} <a href="/privacy#ia">En détail</a></p>
+    <form method="post" action="/coaching/discussion/accord"><button type="submit" name="value" value="on" id="chat-on" class="pf-btn pf-btn-primary" aria-describedby="chat-sent">Activer</button></form>
+    {% endif %}
+</div>
+{% endblock %}
+{% block scripts %}
+{% if on %}<script>
+(function () {
+    // the newest message in view after each exchange; Enter sends on a computer, a new line on a phone
+    function end() { var f = document.getElementById("fin"); if (f && document.querySelector(".pf-chat-msg")) f.scrollIntoView({ block: "end" }); }
+    end();
+    document.body.addEventListener("htmx:afterSwap", function (e) { if (e.target && e.target.id === "chat") end(); });
+    document.addEventListener("keydown", function (e) {
+        if (e.key !== "Enter" || e.shiftKey || e.isComposing || !e.target.matches || !e.target.matches(".pf-chat-form textarea")) return;
+        if (!window.matchMedia("(hover: hover) and (pointer: fine)").matches) return;
+        e.preventDefault();
+        if (e.target.value.trim() && !e.target.form.querySelector("button").disabled) e.target.form.requestSubmit();
+    });
+})();
+</script>{% endif %}
+{% endblock %}

@@ -29,6 +29,7 @@
                     {% include "partials/coaching_day_menu.html" %}
                     {% if not scope.coach %}<div class="pf-coach-menu-all is-plusonly">
                     <a id="coach-events-list" href="/coaching/evenements">{{ icon("calendar", "w-5 h-5", "1.9") }}<span>Mes événements{% if events and events.pending %}<small class="is-pending">{{ events.pending }} {{ "invitation" if events.pending == 1 else "invitations" }} à répondre</small>{% endif %}</span></a>
+                    {% if chat %}<a id="coach-chat-link" href="/coaching/discussion">{{ icon("chat", "w-5 h-5", "1.9") }}<span>Discuter de mon plan</span></a>{% endif %}
                     <a id="coach-tests-link" href="/coaching/tests">{{ icon("chart", "w-5 h-5", "1.9") }}<span>Mes tests</span></a>
                     <a id="coach-follow-add" href="/coaching/athletes">{{ icon("eye", "w-5 h-5", "1.9") }}<span>Suivre un plan</span></a>
                     </div>{% endif %}

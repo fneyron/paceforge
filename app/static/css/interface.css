@@ -3227,6 +3227,39 @@ select:is(.pf-input, .pf-coach-select):focus-visible { border-radius: 14px; }
 .pf-renfo-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 14px 0 6px; }
 .pf-renfo-acts > .pf-btn { min-height: 44px; }
 
+/* ── Coaching › « Discuter de mon plan » (partials/plan_chat.html) ── */
+.pf-chat-page { max-width: 720px; margin: 0 auto; }
+.pf-chat-page > .pf-h1 { margin: 4px 0 12px; }
+.pf-chat-intro { margin: 0 0 14px; font-size: 1rem; line-height: 1.5; color: rgb(var(--pf-ink)); }
+.pf-chat-sent { margin: 0 0 18px; font-size: 0.875rem; line-height: 1.5; color: rgb(var(--pf-gray-600)); }
+.pf-chat-sent a, .pf-chat-foot a { color: rgb(var(--pf-accent-strong)); font-weight: 600; }
+.pf-chat-log { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.pf-chat-msg { max-width: 88%; justify-self: start; }
+.pf-chat-msg.is-mine { justify-self: end; }
+.pf-chat-text { margin: 0; padding: 10px 14px; border-radius: 18px 18px 18px 5px; background: rgb(var(--pf-soft)); color: rgb(var(--pf-ink)); font-size: 1rem; line-height: 1.5; white-space: pre-line; overflow-wrap: anywhere; }
+.is-mine > .pf-chat-text { border-radius: 18px 18px 5px 18px; background: rgb(var(--pf-accent-strong)); color: rgb(var(--pf-surface)); }
+.is-failed > .pf-chat-text { background: transparent; border: 1px solid rgb(var(--pf-line)); color: rgb(var(--pf-gray-600)); }
+.is-waiting > .pf-chat-text { color: rgb(var(--pf-gray-600)); }
+.pf-chat-offer { margin-top: 8px; padding: 12px 14px; border: 1px solid rgb(var(--pf-line)); border-radius: 14px; background: rgb(var(--pf-surface)); }
+.pf-chat-offer > ul { margin: 0; padding: 0; list-style: none; }
+.pf-chat-offer li + li { margin-top: 12px; padding-top: 12px; border-top: 1px solid rgb(var(--pf-line)); }
+.pf-chat-offer h2 { margin: 0; font-size: 0.9375rem; font-weight: 650; color: rgb(var(--pf-ink)); }
+.pf-chat-offer .pf-btn { margin-top: 12px; min-height: 44px; }
+.pf-chat-done { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: 10px 0 0; font-size: 0.9375rem; font-weight: 600; color: rgb(var(--pf-state-ok)); }
+.pf-chat-done a { display: inline-flex; align-items: center; min-height: 44px; color: rgb(var(--pf-accent-strong)); }
+.pf-chat-starters { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 14px; }
+.pf-chat-starters button { min-height: 44px; padding: 8px 16px; border: 1px solid rgb(var(--pf-line)); border-radius: 999px; background: rgb(var(--pf-surface)); font: inherit; font-size: 0.9375rem; font-weight: 600; text-align: left; color: rgb(var(--pf-ink)); cursor: pointer; }
+.pf-chat-starters button:hover { background: rgb(var(--pf-soft)); }
+.pf-chat-form { display: flex; align-items: flex-end; gap: 8px; margin: 16px 0 0; }
+.pf-chat-form textarea { flex: 1; min-width: 0; min-height: 48px; max-height: 220px; padding: 11px 16px; border: 1px solid rgb(var(--pf-line)); border-radius: 24px; background: rgb(var(--pf-surface)); color: rgb(var(--pf-ink)); font: inherit; font-size: 1rem; line-height: 1.5; resize: none; field-sizing: content; }
+.pf-chat-form button { flex: none; display: grid; place-items: center; width: 48px; height: 48px; border: 0; border-radius: 50%; background: rgb(var(--pf-accent-strong)); color: rgb(var(--pf-surface)); cursor: pointer; }
+.pf-chat-form button:disabled { opacity: 0.45; cursor: default; }
+:is(.pf-chat-form textarea, .pf-chat-form button, .pf-chat-starters button):focus-visible { outline: 3px solid rgb(var(--pf-accent)); outline-offset: 2px; }
+.pf-chat-foot { margin: 22px 0 0; font-size: 0.8125rem; line-height: 1.5; color: rgb(var(--pf-gray-600)); }
+.pf-chat-foot > div { display: flex; flex-wrap: wrap; gap: 0 18px; }
+.pf-chat-foot p { margin: 0; }
+.pf-chat-foot button { min-height: 44px; padding: 0; border: 0; background: transparent; font: inherit; font-weight: 600; color: rgb(var(--pf-gray-600)); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+
 /* ── Coaching › the plan adjusted by an AI: partials/coaching_adjustments.html (services/plan_ai) ─────────────
    One self-contained block: a card listing each adjustment — when (one line), before → after, why, the undo.
    The tones are the shared ones (theme.css): the « after » value in the accent, the undo a quiet outlined button. */

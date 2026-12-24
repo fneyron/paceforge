@@ -1,0 +1,256 @@
+"""Coaching › « Discuter de mon plan » (services/plan_chat, docs/coaching.md). The provider is never called: its client
+is a fake. Here: nothing exists while the AI is off; the consent of its own, given and withdrawn; what is sent (never
+health, Garmin, a name); the answer, the failures, the caps; a proposal shown, applied once and only as the plan's
+rules allow; what a follower gets; the erasing."""
+from datetime import date, datetime, timedelta, timezone
+
+import anthropic
+import httpx
+import pytest
+from sqlalchemy import select
+
+from app.config import settings
+from app.models.coaching import CoachingPlan, CoachingSession
+from app.models.plan_ai import PlanAdjustment, PlanAiCall, PlanMessage
+from app.models.user import User
+from app.services import coaching as co
+from app.services import plan_ai, plan_ai_client, plan_chat
+from tests.test_plan_ai import HTMX, NOW, FakeAI, _as, _free, _plan, _ref, _rows, _run, ai_on, athlete  # noqa: F401
+
+URL = "/coaching/discussion"
+
+
+@pytest.fixture
+def queued(monkeypatch):
+    sent: list[int] = []
+    monkeypatch.setattr(plan_chat, "queue", sent.append)
+    return sent
+
+
+@pytest.fixture
+async def talking(client, db_session, athlete, ai_on, queued):  # noqa: F811
+    """An athlete with a plan who turned the discussion on."""
+    plan = await _plan(client, db_session, athlete)
+    assert (await client.post(f"{URL}/accord", data={"value": "on"})).status_code == 303
+    return plan
+
+
+def _says(text="Ta semaine est dans tes habitudes.", changes=(), pause=None) -> plan_chat.Answer:
+    return plan_chat.Answer(answer=text, changes=list(changes), pause_days=pause)
+
+
+def _shorter(ref: str, minutes: int) -> plan_ai_client.Change:
+    return plan_ai_client.Change(ref=ref, action="duration", minutes=minutes, reason="Tu dis être fatigué : plus court.")
+
+
+async def _messages(db, user) -> list[PlanMessage]:
+    return list((await db.execute(select(PlanMessage).where(PlanMessage.user_id == user.id).order_by(PlanMessage.id)
+                                  .execution_options(populate_existing=True))).scalars())
+
+
+async def _ask(client, db, user, queued, text="Ma semaine est-elle trop chargée ?", ai=None) -> PlanMessage:
+    r = await client.post(URL, data={"text": text}, headers=HTMX)
+    assert r.status_code == 200, r.text
+    assert "Je regarde ton plan…" in r.text
+    await plan_chat.answer(db, queued[-1], ai=ai)
+    return (await _messages(db, user))[-1]
+
+
+# ── who has it, and the consent ─────────────────────────────────────────────
+
+async def test_nothing_exists_while_the_ai_is_off(client, db_session, athlete):  # noqa: F811
+    await _plan(client, db_session, athlete)
+    athlete.plan_chat_consent_at = NOW
+    assert (await client.get(URL)).status_code == 404
+    assert (await client.post(URL, data={"text": "Bonjour"})).status_code == 404
+    page = (await client.get("/coaching")).text
+    assert "discussion" not in page and "Discuter de mon plan" not in page
+    assert "Discuter de mon plan" not in (await client.get("/privacy")).text
+
+
+async def test_the_way_in_the_consent_and_its_withdrawal(client, db_session, athlete, ai_on, queued):  # noqa: F811
+    assert (await _as(client, athlete).get(URL)).headers["location"] == "/coaching", "no plan: nothing to discuss"
+    await _plan(client, db_session, athlete)
+    page = (await client.get("/coaching")).text
+    assert page.count('id="coach-chat-link"') == 1
+    page = (await client.get(URL)).text
+    assert plan_chat.CONSENT_SENT in page and "hors de l’Union européenne" in page and "sur ta santé" in page
+    assert 'id="chat-text"' not in page, "nothing to write before the consent"
+    assert (await client.post(URL, data={"text": "Bonjour"})).status_code == 404 and not queued
+    athlete.plan_ai_consent_at = NOW  # the adjustment's consent is not this one
+    assert not plan_chat.active(athlete)
+
+    await client.post(f"{URL}/accord", data={"value": "on"})
+    page = (await client.get(URL)).text
+    assert 'id="chat-text"' in page and all(s in page for s in plan_chat.STARTERS)
+    assert "coach" not in page.split('id="chat"')[1].split("</form>")[0].replace("/coaching", "")
+    await _ask(client, db_session, athlete, queued, ai=FakeAI(_says()))
+    assert (await client.post(f"{URL}/accord", data={"value": "off"})).status_code == 303
+    assert athlete.plan_chat_consent_at is None and await _messages(db_session, athlete) == []
+    assert (await client.get("/privacy")).text.count("Discuter de ton plan.") == 1
+
+
+async def test_a_session_opens_its_own_question_never_another_athletes(client, db_session, athlete, talking):  # noqa: F811
+    row = next(r for r in await _rows(db_session, athlete) if r.status == co.PLANNED)
+    assert "À propos de ma séance du" in (await client.get(f"{URL}?seance={row.id}")).text
+    other = User(email="autre@x.fr", email_verified=True, timezone="UTC")
+    db_session.add(other)
+    await db_session.flush()
+    assert await plan_chat.about(db_session, other, row.id) == ""
+
+
+# ── the exchange ────────────────────────────────────────────────────────────
+
+async def test_a_question_and_its_answer(client, db_session, athlete, talking, queued):  # noqa: F811
+    ai = FakeAI(_says("Non : 3 h cette semaine, comme d’habitude. <b>Garde</b> le rythme."))
+    reply = await _ask(client, db_session, athlete, queued, ai=ai)
+    assert reply.status == "ok" and reply.proposal is None
+    page = (await client.get(f"{URL}/fil", headers=HTMX)).text
+    assert "3\u00a0h cette semaine" in page and "&lt;b&gt;" in page and "<b>Garde" not in page
+    assert "Appliquer" not in page and "chat-text" in page
+    call = (await db_session.execute(select(PlanAiCall))).scalar_one()
+    assert (call.trigger, call.status, call.output_tokens, call.proposal) == ("discussion", "ok", 1400, None)
+
+    # the next question carries the exchange before it, then the dossier of now
+    await _ask(client, db_session, athlete, queued, "Et la suivante ?", ai=ai)
+    sent = ai.calls[-1]["messages"]
+    assert [m["role"] for m in sent] == ["user", "assistant", "user"]
+    assert sent[0]["content"] == "Ma semaine est-elle trop chargée ?" and sent[1]["content"].startswith("Non : 3 h")
+    assert sent[-1]["content"][0]["text"].startswith("<dossier>") and sent[-1]["content"][1]["text"] == "Et la suivante ?"
+    assert ai.calls[-1]["system"][0]["text"] == plan_chat.SYSTEM and "tools" not in ai.calls[-1]
+
+
+async def test_what_is_sent_holds_no_health_garmin_nor_name(client, db_session, athlete, talking, queued,  # noqa: F811
+                                                            monkeypatch):
+    monkeypatch.setattr(settings, "PLAN_AI_HEALTH_DATA", True)
+    monkeypatch.setattr(settings, "PLAN_AI_GARMIN_DATA", True)
+    athlete.plan_ai_consent_at = NOW  # the adjustment may send both; the discussion does not
+    db_session.add(_run(athlete, date.today() - timedelta(days=3), 77, 1, name="Tour du lac secret", garmin=987654))
+    await db_session.flush()
+    ai = FakeAI(_says())
+    await _ask(client, db_session, athlete, queued, ai=ai)
+    dossier = ai.calls[0]["messages"][-1]["content"][0]["text"]
+    for absent in ("recovery_mornings", "low_mornings", "Iris", "Confidentielle", "iris.secret", "secret", "987654",
+                   '"minutes":77'):
+        assert absent not in dossier, absent
+    for present in ("strength_sessions", "plan_rules", "envelope", "next_14_days"):
+        assert f'"{present}"' in dossier
+
+
+@pytest.mark.parametrize("ai", [FakeAI(exc=anthropic.APIConnectionError(request=httpx.Request("POST", "https://api.invalid"))), FakeAI(None), FakeAI(_says(" ")),
+                                FakeAI(_says(), stop="refusal"), FakeAI(_says(), stop="max_tokens")])
+async def test_an_answer_that_fails_says_so_and_can_be_asked_again(client, db_session, athlete, talking,  # noqa: F811
+                                                                   queued, ai):
+    reply = await _ask(client, db_session, athlete, queued, ai=ai)
+    assert reply.status == "error" and reply.text == ""
+    page = (await client.get(URL)).text
+    assert plan_chat.FAILED in page and "chat-text" in page
+    good = FakeAI(_says())
+    assert (await _ask(client, db_session, athlete, queued, ai=good)).status == "ok"
+    assert all(m["content"] for m in good.calls[0]["messages"]), "the answer that failed is not sent back"
+
+
+async def test_one_at_a_time_a_lost_answer_and_the_caps(client, db_session, athlete, talking, queued,  # noqa: F811
+                                                        monkeypatch):
+    await client.post(URL, data={"text": "Un"}, headers=HTMX)
+    assert (await client.get(f"{URL}/fil", headers=HTMX)).status_code == 204, "still on its way"
+    r = await client.post(URL, data={"text": "Deux"}, headers=HTMX)
+    assert plan_chat.WAIT in r.text and len(queued) == 1
+    for m in await _messages(db_session, athlete):  # its task was lost
+        m.created_at = m.created_at - plan_chat.STALE
+    await db_session.flush()
+    assert plan_chat.FAILED in (await client.get(f"{URL}/fil", headers=HTMX)).text
+
+    assert plan_chat.EMPTY in (await client.post(URL, data={"text": "  "}, headers=HTMX)).text
+    assert plan_chat.TOO_LONG in (await client.post(URL, data={"text": "a" * 1001}, headers=HTMX)).text
+    monkeypatch.setattr(settings, "PLAN_CHAT_DAILY_PER_ATHLETE", 1)
+    await client.post(f"{URL}/effacer")
+    assert await _messages(db_session, athlete) == []
+    r = await client.post(URL, data={"text": "Trois"}, headers=HTMX)
+    assert plan_chat.CAPPED in r.text and "Trois" in r.text, "erasing gives no message back; what was typed stays"
+    assert len(queued) == 1
+    assert not await plan_ai.capped(db_session, athlete.id, datetime.now(timezone.utc)), "its caps are its own"
+
+
+async def test_withdrawn_or_erased_meanwhile_nothing_is_written(client, db_session, athlete, talking, queued):  # noqa: F811
+    await client.post(URL, data={"text": "Un"}, headers=HTMX)
+    athlete.plan_chat_consent_at = None
+    await db_session.flush()
+    ai = FakeAI(_says())
+    assert not await plan_chat.answer(db_session, queued[-1], ai=ai) and ai.calls == [], "nothing sent"
+    await plan_chat.erase(db_session, athlete.id)
+    assert not await plan_chat.answer(db_session, queued[-1], ai=ai) and ai.calls == []
+
+
+# ── a proposal ──────────────────────────────────────────────────────────────
+
+async def test_a_proposal_waits_for_the_tap_then_is_an_adjustment_like_any_other(client, db_session, athlete,  # noqa: F811
+                                                                                 talking, queued):
+    row = await _free(db_session, athlete, date.today())
+    was = row.minutes
+    ref = await _ref(db_session, talking, athlete, row)
+    bad = plan_ai_client.Change(ref=ref, action="duration", minutes=900, reason="Trop long pour les règles.")
+    reply = await _ask(client, db_session, athlete, queued, ai=FakeAI(_says(changes=[bad, _shorter(ref, 30)])))
+    assert [x["session"] for x in reply.proposal["changes"]] == [row.id], "what breaks a bound is never offered"
+    page = (await client.get(URL)).text
+    assert page.count('id="chat-apply"') == 1 and "pf-adjust-after" in page
+    assert (await db_session.get(CoachingSession, row.id)).minutes == was, "nothing moves before the tap"
+
+    r = await client.post(f"{URL}/{reply.id}/appliquer", headers=HTMX)
+    assert "Appliqué" in r.text and "Voir dans mon plan" in r.text and 'id="chat-apply"' not in r.text
+    await client.post(f"{URL}/{reply.id}/appliquer", headers=HTMX)  # a second tap
+    adj = (await db_session.execute(select(PlanAdjustment))).scalar_one()
+    assert (adj.trigger, adj.session_id, adj.after["minutes"]) == ("discussion", row.id, 30)
+    assert (await db_session.get(CoachingSession, row.id)).minutes == 30
+    await plan_ai.undo(db_session, athlete, adj.id)
+    assert (await db_session.get(CoachingSession, row.id)).minutes == was
+
+
+async def test_a_change_that_changes_nothing_is_not_offered(client, db_session, athlete, talking, queued):  # noqa: F811
+    row = await _free(db_session, athlete, date.today())
+    ref = await _ref(db_session, talking, athlete, row)
+    reply = await _ask(client, db_session, athlete, queued, ai=FakeAI(_says(changes=[_shorter(ref, row.minutes)])))
+    assert reply.status == "ok" and reply.proposal is None
+
+
+async def test_a_plan_that_moved_refuses_an_old_proposal(client, db_session, athlete, talking, queued):  # noqa: F811
+    row = await _free(db_session, athlete, date.today())
+    ref = await _ref(db_session, talking, athlete, row)
+    reply = await _ask(client, db_session, athlete, queued, ai=FakeAI(_says(changes=[_shorter(ref, 30)])))
+    assert reply.proposal
+    row.minutes, row.pinned = row.minutes + 5, True  # the athlete changed it since
+    await db_session.flush()
+    r = await client.post(f"{URL}/{reply.id}/appliquer", headers=HTMX)
+    assert plan_chat.GONE in r.text
+    assert (await db_session.execute(select(PlanAdjustment))).first() is None
+
+    other = User(email="autre@x.fr", email_verified=True, timezone="UTC", plan_chat_consent_at=NOW)
+    db_session.add(other)
+    await db_session.flush()
+    with pytest.raises(co.Invalid):
+        await plan_chat.apply(db_session, other, reply.id)
+
+
+async def test_ill_a_pause_is_offered(client, db_session, athlete, talking, queued):  # noqa: F811
+    reply = await _ask(client, db_session, athlete, queued, "Je suis malade", ai=FakeAI(_says("Repose-toi.", pause=3)))
+    assert reply.proposal == {"pause": 3}
+    assert "Pause de 3 jours" in (await client.get(URL)).text
+    r = await client.post(f"{URL}/{reply.id}/appliquer", headers=HTMX)
+    assert "Appliqué" in r.text
+    plan = (await db_session.execute(select(CoachingPlan).where(CoachingPlan.user_id == athlete.id))).scalar_one()
+    today = (await co.clock(db_session, athlete)).today
+    assert co.pause_at(plan, today)[1] == today + timedelta(days=2)
+
+
+# ── kept, erased ────────────────────────────────────────────────────────────
+
+async def test_thirty_days_and_gone_with_the_plan(client, db_session, athlete, talking, queued):  # noqa: F811
+    await _ask(client, db_session, athlete, queued, ai=FakeAI(_says()))
+    old = (await _messages(db_session, athlete))[0]
+    old.created_at = NOW - timedelta(days=plan_chat.KEPT_DAYS, hours=1)
+    await db_session.flush()
+    await plan_chat.purge(db_session)
+    assert len(await _messages(db_session, athlete)) == 1
+    await client.post("/coaching/stop")
+    await db_session.refresh(athlete)
+    assert await _messages(db_session, athlete) == [] and athlete.plan_chat_consent_at is None

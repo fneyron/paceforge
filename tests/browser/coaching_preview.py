@@ -343,6 +343,52 @@ async def ai_adjustments(db, plan, athlete, monday, noon) -> None:
                               before=was, after=plan_ai.snapshot(row), reason=reason))
     await db.flush()
     await co.sync(db, plan, athlete, noon)
+    preview_chat()
+
+
+def preview_chat() -> None:
+    """« Discuter de mon plan » (PF_COACHING_AI=1): the task's answer written 3 s after the message by a fake
+    provider, in this process — « malade » offers a pause, « chargée » a shorter easy run, anything else a sentence."""
+    import asyncio
+    import json
+    from types import SimpleNamespace
+
+    from app.services import plan_chat
+
+    class Fake:
+        def __init__(self):
+            self.messages = self
+
+        async def create(self, **req):
+            dossier, asked = (x["text"] for x in req["messages"][-1]["content"])
+            d = json.loads(dossier.removeprefix("<dossier>").removesuffix("</dossier>"))
+            said = {"answer": "Ta semaine reste dans tes habitudes : garde le rythme prévu.", "changes": [],
+                    "pause_days": None}
+            if "malade" in asked:
+                said.update(answer="Repose-toi d’abord : on ne court pas avec de la fièvre. Je te propose une pause de "
+                            "3 jours. Rien ne sera à rattraper et la reprise sera progressive.\n\nSi la fièvre dure plus "
+                            "de 3 jours, vois un médecin.", pause_days=3)
+            elif "chargée" in asked:
+                free = next(s for s in d["next_14_days"] if s["changeable"] and s["minutes"] > 30
+                            and s["kind"] in ("footing", "recup"))
+                said.update(answer="Un peu : elle dépasse ta moyenne des 4 dernières semaines. Je te propose de "
+                            "raccourcir ton prochain footing et de garder ta sortie longue.",
+                            changes=[{"ref": free["ref"], "action": "duration", "minutes": 30,
+                                      "reason": "Semaine au-dessus de ta moyenne : 30 min suffisent."}])
+            await asyncio.sleep(3)
+            return SimpleNamespace(stop_reason="end_turn", stop_details=None, usage=None,
+                                   content=[SimpleNamespace(type="text", text=json.dumps(said))])
+
+    async def answer(message_id):
+        async with preview.factory() as db:
+            await plan_chat.answer(db, message_id, ai=Fake())
+
+    def queue(message_id):
+        kept.add(task := asyncio.get_running_loop().create_task(answer(message_id)))
+        task.add_done_callback(kept.discard)
+
+    kept: set = set()
+    plan_chat.queue = queue
 
 
 def preview_laps(weekday: int, minutes: int, km: float) -> list[dict] | None:

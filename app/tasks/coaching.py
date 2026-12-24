@@ -93,8 +93,21 @@ async def run(db) -> int:
         except Exception:
             await db.rollback()
             logger.exception("Coaching: the daily round failed for user %d", user_id)
+    await forget_messages(db)
     await watch_daily(db)
     return done
+
+
+async def forget_messages(db) -> None:
+    """« Discuter de mon plan »: the messages older than plan_chat.KEPT_DAYS erased."""
+    from app.services import plan_chat
+
+    try:
+        await plan_chat.purge(db)
+        await db.commit()
+    except Exception:
+        await db.rollback()
+        logger.exception("Coaching: the old messages could not be erased")
 
 
 async def watch_daily(db) -> int:
