@@ -112,7 +112,7 @@ async def build_athlete_gradient_profile(
         # Splits and duplicate-ranking fields are enough: GPS streams, raw
         # provider payloads and the eager analysis relationship are not used.
         select(Activity.id, Activity.start_date, Activity.sport_type,
-               Activity.distance, Activity.moving_time, Activity.average_heartrate,
+               Activity.distance, Activity.moving_time, Activity.elapsed_time, Activity.average_heartrate,
                Activity.splits_metric)
         .where(
             Activity.user_id == user_id,

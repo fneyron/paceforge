@@ -60,7 +60,7 @@ _MONTHS_FR = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août"
 # every GPS stream / source payload and eagerly fetches their analyses.
 _SUMMARY_COLUMNS = (
     Activity.id, Activity.strava_activity_id, Activity.sport_type, Activity.name,
-    Activity.start_date, Activity.distance, Activity.moving_time,
+    Activity.start_date, Activity.distance, Activity.moving_time, Activity.elapsed_time,
     Activity.average_speed, Activity.average_heartrate, Activity.total_elevation_gain, Activity.garmin_activity_id,
 )
 

@@ -34,6 +34,11 @@ LIMITS = {"steps": (0, 200000), "hr_day": (25, 230), "resp_night": (4, 40),
           "stress": (0, 100), "weight": (25, 300), "body_fat": (1, 75), "resp_day": (4, 60)}
 
 
+# bpm (H): the phone gives the mean of the readings it holds, however few: a sensor worn for the workout alone read
+# « 147 bpm » for the day (24 Dec 2026). Night included, a day's mean only nears that on an ultra.
+PHONE_HR_DAY_MAX = 110
+
+
 def _in_limits(metric: str, value) -> bool:
     """A value a card can show: finite and within its metric's LIMITS (a glitching sensor's 0 bpm is none)."""
     lo, hi = LIMITS.get(metric, (-math.inf, math.inf))
@@ -118,7 +123,7 @@ def daily_card(metric: str, rows: list[HealthMetric], today: date) -> dict | Non
 
 
 WINDOW_DAYS = 30  # the cards' charts; each metric's latest row before them still says how old it is
-DETAIL_KEYS = ("origins", "measured_at", "method", "scope")  # what a card reads of a row's details (never the
+DETAIL_KEYS = ("origins", "measured_at", "method", "scope", "profile")  # what a card reads of a row's details (never the
 # raw readings a Garmin day row carries: ≈ 22 KiB each, once read on every load)
 
 
@@ -211,6 +216,8 @@ async def _context(db: AsyncSession, user_id: int, today: date, now: datetime | 
         by_day[d, "resp_night"] = HealthMetric(date=d, metric="resp_night", value=v, source=src, details=det)
     chosen = {}
     for r in await _phone_rows(db, user_id, today, days):
+        if r.metric == "hr_day" and r.value > PHONE_HR_DAY_MAX:
+            continue
         chosen[(r.date, r.metric)] = r
     for key, r in chosen.items():
         previous = by_day.get(key)
@@ -232,6 +239,8 @@ async def _context(db: AsyncSession, user_id: int, today: date, now: datetime | 
                                                 "measured_at": _aware(r.measured_at).isoformat() if r.measured_at
                                                 else None})
     rows = list(by_day.values())
+    if any(r.metric == "weight" and _measured_at(r) for r in rows):  # a weight typed in a profile is no weigh-in
+        rows = [r for r in rows if not (r.metric == "weight" and (r.details or {}).get("profile"))]
     cards = [c for metric in SIGNALS if metric != "weight"
              and (c := daily_card(metric, [r for r in rows if r.metric == metric], today))]
     if (weight := await _weight_card(db, user_id, [r for r in rows if r.metric == "weight"], today, now, zone)):

@@ -2,7 +2,7 @@
 
 from bisect import bisect_left, bisect_right
 from collections import defaultdict
-from datetime import timedelta
+from datetime import datetime, timedelta
 
 from app.models.health import HealthMetric
 
@@ -19,6 +19,17 @@ def family(source):
 SERIES_DAYS = 28  # owner, 2026-10-14: scientific basis — between writers of one family, the most worn of 28 days
 
 
+def _measured(row) -> float:
+    """When a weigh-in was measured (seconds, UTC); 0 for a value without that instant, and for every other metric."""
+    if row.metric not in ("weight", "body_fat"):
+        return 0.0
+    try:
+        at = datetime.fromisoformat((row.details or {}).get("measured_at", ""))
+    except (TypeError, ValueError):
+        return 0.0
+    return at.timestamp() if at.tzinfo else 0.0
+
+
 def select_metrics(rows) -> dict[tuple, HealthMetric]:
     """One row per (day, metric), direct watches before phone copies: the daily values (steps, weight), and the
     nights for a reader that names one source (nights.read_rows, merge=False).
@@ -30,6 +41,8 @@ def select_metrics(rows) -> dict[tuple, HealthMetric]:
     days of that metric in the 28 days up to the day (owner, 2026-10-14:
     scientific basis — they were ranked by their hash, so a second device could
     take the night over by its name), then the name.
+    A weight or a body fat is the latest measured one of the day, never before it the weight typed in a brand's
+    profile (WHOOP, Oura: no `measured_at`), whatever the brand (24 Dec 2026: a profile's 74 kg hid a 75 kg weigh-in).
     Callers validate supported measurement methods before selection.
     """
     rows = list(rows)
@@ -48,6 +61,7 @@ def select_metrics(rows) -> dict[tuple, HealthMetric]:
     def rank(row, anchor=None):
         src = row.source or ""
         return (
+            -_measured(row),
             0 if anchor is not None and src == anchor else 1,
             order.index(family(src)) if family(src) in order else len(order),
             -worn(row),

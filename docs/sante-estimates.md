@@ -137,6 +137,11 @@ Détails et raisons du retrait de `cumulative-1` : [recovery-cumulative.md](reco
   minute médiane de sa famille de sports sur 12 mois (5 séances lues au moins), sinon de toutes les
   séances, sinon 1,2 **(H)**.
 - **Charge du jour D.** Σ L des séances dédoublonnées, sur le jour local où chacune s'est terminée.
+  Une sortie enregistrée deux fois (montre et application de home-trainer, deux compteurs) compte une fois
+  (`activity_dedupe.py`) : même sport, départs à moins de 3 minutes et distances à 15 % près, ou bien
+  enregistrements simultanés sur la moitié au moins du plus long et 80 % du plus court **(H)**. Deux appareils ne se
+  mettent pas d'accord sur la distance d'un home-trainer (34 ou 58 km lus pour la même heure) : l'heure tranche.
+  On garde la copie qui a une FC, puis celle de la plateforme de home-trainer.
 - **Charge accumulée.** Moyennes exponentielles A (τ = 7 j) et C (τ = 42 j) : chaque jour,
   x ← x + α·(D − x) avec α = 1 − e^(−1/τ), la décroissance du modèle forme-fatigue (Morton,
   Fitz-Clarke et Banister 1990 ; Busso 2003). La moyenne exponentielle de Williams 2017 utilise

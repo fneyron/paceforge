@@ -416,10 +416,16 @@ def _strava_lap(lap) -> dict | None:
 TOTAL_TOL = 0.02  # choix pratique: a total and its laps differ by the seconds of a pause
 
 
-def without_total(laps: list[dict]) -> list[dict]:
+def without_total(laps: list[dict], whole: float | None = None) -> list[dict]:
     """Laps without the one that covers all the others: COROS lists a run's whole time among its laps (a « lap » pressed
     at the end of a 10 km: live 2026-12-23), which counted every minute twice. Three laps at least: two equal halves
-    are laps."""
+    are laps. `whole`: the session's distance (m) when it is known: every lap as long as it goes (COROS can list two
+    totals, or one counting the pauses: live 2026-09-26, 2026-10-02) while the others together run it too."""
+    if whole:
+        rest = [x for x in laps if (x.get("distance") or 0) < (1 - TOTAL_TOL) * whole]
+        if 2 <= len(rest) < len(laps) and sum(x.get("distance") or 0 for x in rest) >= .9 * whole:
+            return rest
+
     def covers(lap: dict) -> bool:
         for key in ("moving_time", "distance"):
             rest = sum(x.get(key) or 0 for x in laps) - (lap.get(key) or 0)
@@ -434,9 +440,11 @@ def _block_laps(block: dict) -> list[dict]:
     """One record's (or one leg's) laps in Strava's shape: its first lap group other than the whole-activity row
     whose laps carry a time and an average HR (COROS's auto laps), else that whole-activity row (type −1)."""
     groups = [g for g in block.get("lapGroups") or [] if isinstance(g, dict)]
+    whole = max((x.get("distance") or 0 for g in groups if g.get("type") == -1 and isinstance(g.get("laps"), list)
+                 for x in map(_strava_lap, g["laps"]) if x), default=None)
     for g in sorted(groups, key=lambda g: g.get("type") == -1):  # the whole-activity row last
         rows = g.get("laps")
-        laps = without_total([x for x in map(_strava_lap, rows if isinstance(rows, list) else []) if x])
+        laps = without_total([x for x in map(_strava_lap, rows if isinstance(rows, list) else []) if x], whole)
         if laps:
             return laps
     return []
