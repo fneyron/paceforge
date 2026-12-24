@@ -1,8 +1,10 @@
 """Santé read at a glance (owner, 2026-12-24: « Il y a des I partout beaucoup de texte rends ça plus visuel stp »)."""
+import pathlib
 from datetime import date, timedelta
 
 from app.services import viz
 
+ROOT = pathlib.Path(__file__).resolve().parents[1]
 DAYS = [date(2026, 12, 24) - timedelta(days=9 - i) for i in range(10)]
 
 
@@ -34,3 +36,12 @@ def test_a_stretch_without_a_mean_is_joined_dashed_on_one_watch_only():
     assert one["mean_gap"].count("M") == 2
     two = _card([70] * 10, ["COROS"] * 10, mean, ["COROS"] * 4 + ["Garmin"] * 6)
     assert two["ec"]["bridges"] == [[[4, 73], [6, 74]]]
+
+
+def test_a_tip_never_makes_the_page_slide_sideways():
+    """Owner's capture (2026-12-24): a long tip kept on one line made Santé wider than the phone. The gestures
+    themselves: tests/browser/health-touch.cjs."""
+    js = (ROOT / "app/static/js/sante-charts.js").read_text()
+    css = (ROOT / "app/static/css/interface.css").read_text()
+    assert "max-width: min(280px, 100%); white-space: normal" in js
+    assert "#main-content:has(.pf-sante4) { overflow-x: clip; }" in css

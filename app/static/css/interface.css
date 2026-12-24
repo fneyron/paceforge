@@ -2927,7 +2927,8 @@ html[data-pf-pointer] .pf-cal-weeklink:focus-visible { outline: none; }
 .pf-source-foot { margin-top: 4px; }
 
 /* ── Graphiques ECharts de la page Santé (static/js/sante-charts.js) ── */
-.pf-ec { width: 100%; min-width: 0; position: relative; }
+.pf-ec { width: 100%; min-width: 0; position: relative; touch-action: pan-y pinch-zoom; }
+#main-content:has(.pf-sante4) { overflow-x: clip; }   /* whatever a chart prints, Santé never slides sideways */
 .pf-ec.pf-ec-donut { width: 132px; flex: none; }
 .pf-ec svg { display: block; }
 .pf-ec-retry { position: absolute; inset: 0; z-index: 2; margin: auto; width: max-content; max-width: calc(100% - 8px); height: max-content; min-height: 40px; padding: 0 16px; border-radius: 999px; border: 1px solid rgb(var(--pf-line)); background: rgb(var(--pf-soft)); color: rgb(var(--pf-ink)); font-size: .875rem; font-weight: 600; }
