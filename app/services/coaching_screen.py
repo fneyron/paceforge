@@ -36,6 +36,7 @@ from app.services import coaching_runs as runs_
 from app.services import coaching_view as cv
 from app.services import race_prep as rp
 from app.services.sante_training import load_family
+from app.services import strength
 from app.services import viz
 from app.services.viz import JOURS, JOURS_L, MOIS, MOIS_L, NBSP, NNBSP, hm, hm_long
 
@@ -523,7 +524,8 @@ class Ctx:
 
     def __init__(self, state: co.State, *, coach: bool, critical, reference, laps: dict, moving=None,
                  names: dict | None = None, ai: bool = False, health: bool = False, readonly: bool = False,
-                 ftp: float | None = None, watch: set[int] | None = None):
+                 ftp: float | None = None, watch: set[int] | None = None, weak: list[dict] | None = None):
+        self.weak = [] if coach else weak or []  # the exercises of the last muscle test: health data, the athlete's own
         self.watch = watch or set()  # the sessions that propose to be sent to the watch (services/coros_watch.offered)
         self.state, self.coach, self.critical, self.reference, self.laps = state, coach, critical, reference, laps
         self.ftp = ftp  # the athlete's FTP: a ride's watts (docs/coaching.md › « Le vélo »)
@@ -562,6 +564,7 @@ class Ctx:
         self.moving = moving
         self.hard = cv.hard_days(self.live, moving) if moving is not None else frozenset()
         self.free = frozenset(self.extras)
+        self.strength = strength.of_state(state)  # {day: strength.Day}, beside the runs (docs/coaching.md)
         self.waiting = set() if coach else {r.id for r in co.awaiting_debrief(self.live, self.today)}
 
 
@@ -654,6 +657,33 @@ def _said(r, ctx: Ctx) -> str:
     return f"{name} {word}, {hm_long(r.minutes)}"
 
 
+STRENGTH = "Renforcement"
+STRENGTH_SAID = {strength.PLANNED: "prévu", strength.DONE: "fait", strength.OPEN: "pas fait"}
+
+
+def strength_detail(day: date, ctx: Ctx) -> dict | None:
+    """The day's strength session: its exercises while it is to do, « C’est fait » and « Pas ce jour-là » (the
+    athlete's own; one a watch recorded has nothing to untick)."""
+    gym = ctx.strength.get(day)
+    if gym is None:
+        return None
+    done = gym.status == strength.DONE
+    acts = []
+    if not ctx.coach:
+        if done:
+            acts = [] if gym.recorded else [("undo", "Pas faite")]
+        elif day <= ctx.today:
+            acts = [("done", "C’est fait")]
+        if gym.status == strength.PLANNED:
+            acts.append(("skip", "Un autre jour"))
+    return {"id": f"r{day.isoformat()}", "iso": day.isoformat(), "title": STRENGTH, "status": gym.status,
+            "status_line": {strength.DONE: "fait", strength.OPEN: "pas fait"}.get(gym.status, ""),
+            "dur": hm(gym.minutes), "acts": acts, "can_stop": not ctx.coach and not done,
+            "load": strength.LOAD, "care": strength.CARE,
+            "exercises": [] if done else strength.session(gym.light, co.plan_sport(ctx.state.plan) == cp.BIKE,
+                                                          ctx.weak)}
+
+
 def cell(day: date, ctx: Ctx, selected: date, *, full: bool, shown: list[date], month: date | None = None) -> dict:
     """One day: its sessions (planned, done, missed), the runs outside the plan, the sessions sent elsewhere from
     it (« → jeudi »), unavailable (« Indispo »: the athlete's, or — the athlete's page only — an away day of their
@@ -671,6 +701,12 @@ def cell(day: date, ctx: Ctx, selected: date, *, full: bool, shown: list[date], 
                       "drag": day.isoformat() if not ctx.coach and ctx.moving is None else None})
         said.append(f"sortie hors plan, {hm_long(run.minutes)}")
     paused = day in ctx.paused  # a follower sees it too: there is no reason to tell (coaching.set_pause)
+    gym = ctx.strength.get(day)
+    if gym is not None:
+        items.append({"type": "strength", "id": day.isoformat(), "cls": "strength", "status": gym.status,
+                      "word": "Renfo", "name": STRENGTH, "dur": short(gym.minutes), "graph": None, "note": None,
+                      "planned": None, "race": False})
+        said.append(f"renforcement {STRENGTH_SAID[gym.status]}, {hm_long(gym.minutes)}")
     off = not ctx.coach and not paused and (day in ctx.off or day in ctx.agenda_away)  # never why to a follower
     went = []
     for r in ctx.away.get(day, []):
@@ -1060,6 +1096,7 @@ def detail(day: date, ctx: Ctx, base: str) -> dict:
                       + ("" if nxt.kind == cp.RACE else f" {hm(nxt.minutes)}"), "when": day_long(nxt.day)}
     rate = next((s for s in sessions if s["rate"]), None)
     return {"iso": day.isoformat(), "title": day_title(day, today), "sessions": sessions, "extras": extras,
+            "strength": strength_detail(day, ctx), "strength_off": not ctx.coach and strength.is_off(state.plan),
             "went": went, "off": off, "away": away, "coming": coming, "paused": day in ctx.paused,
             "can_off": not ctx.coach and day > today and day <= ctx.last + timedelta(days=6)
             and day not in ctx.paused,
@@ -1112,7 +1149,7 @@ def page(state: co.State, *, d: date | None = None, w: date | None = None, m: da
          hr_reference: float | None = None,
          critical=None, names: dict | None = None, laps: dict | None = None, base: str = "/coaching",
          ai: bool = False, adjustments: list | None = None, readonly: bool = False, ftp: float | None = None,
-         watch: set[int] | None = None) -> dict:
+         watch: set[int] | None = None, weak: list[dict] | None = None) -> dict:
     """Everything the swapped part draws (see the module's docstring). `laps`: {activity id: laps} of the runs of
     the days shown (one query, coaching_screen.run_ids: no stream is read). `health`: a follower the athlete shows
     their heart rate and recovery to (routers/coaching.Scope.health). `readonly`: a follower who may only look
@@ -1123,7 +1160,7 @@ def page(state: co.State, *, d: date | None = None, w: date | None = None, m: da
     moving = next((r for r in live if r.id == move and co.movable(r, today)), None) if move and not (
         coach and readonly) else None
     ctx = Ctx(state, coach=coach, critical=critical, reference=hr_reference, laps=laps or {}, moving=moving,
-              names=names, ai=ai, health=health, readonly=readonly, ftp=ftp, watch=watch)
+              names=names, ai=ai, health=health, readonly=readonly, ftp=ftp, watch=watch, weak=weak)
     done = co.done_by_week(getattr(state, "runs", None) or [], co.own_rows(state.plan, state.rows))
     week_days = [monday + timedelta(days=i) for i in range(7)]
     week_cells: list[dict] = []

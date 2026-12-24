@@ -8,7 +8,7 @@ One leg (or one side) at a time, to see a gap between the two, and a published r
 A gap of more than 10 % between the legs is flagged (the limb symmetry index of 90 % used in return-to-sport
 criteria); McGill's side-to-side gap is 5 %. These tests find gaps and follow progress; alone they predict injury
 poorly, which the page says. No score, no injury risk, nothing estimated: only what was measured. Each weak point gets
-one exercise from the literature; the training plan never changes.
+one exercise from the literature, which the plan's strength sessions take (services/strength).
 """
 import math
 from datetime import date, timedelta

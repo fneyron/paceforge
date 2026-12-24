@@ -41,7 +41,8 @@ chaque test en une phrase avec un état (À renforcer, Écart entre les côtés,
 ne sont plus affichés en chiffres : hors cible, c'est le dos qui est à renforcer. Un écart de moins de 6 montées aux
 mollets est signalé comme pouvant venir de la mesure.
 
-Un exercice par point faible (`EXERCISES`), jamais ajouté au plan de course :
+Un exercice par point faible (`EXERCISES`). Depuis le 24 déc. 2026, il entre dans les séances de renforcement du plan
+(docs/coaching.md › « Le renforcement »), jamais dans les séances de course :
 
 | Point faible | Exercice | Dose | Source |
 |---|---|---|---|

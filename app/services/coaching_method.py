@@ -10,6 +10,7 @@ from app.services import coaching_screen as cs
 from app.services import coaching_view as cv
 from app.services import plan_ai
 from app.services import race_prep as rp
+from app.services import strength
 from app.services.viz import JOURS, JOURS_L
 
 INTENT_LINES = {
@@ -23,6 +24,8 @@ LEVEL_READ = "Ton niveau est lu sur tes 12 dernières semaines, jamais demandé.
 BEGINNER = "Tu débutes : huit semaines en aisance d’abord, puis une séance intense courte par semaine et quatre jours au plus."
 WEEK = ("Une sortie longue et du facile, avec une séance plus soutenue dès deux séances par semaine.",
         "Aucune séance de moins de 30 minutes, et seulement tes jours disponibles.")
+GYM = ("Du renforcement, 20 à 30 minutes : deux fois par semaine, puis une à l’approche de ta course. Jamais la veille "
+       "d’une séance intense.")
 HOLD_WEEK = "Ta sortie longue ne dépasse pas 1 h 30."
 PACES = ("L’allure vient de tes meilleurs efforts du 400 m au 5 km des 16 dernières semaines, le cardio de ta FC max.",
          "Les allures valent sur le plat. « max » sur un footing : pas plus vite que cette allure.",
@@ -84,6 +87,8 @@ def method(state: co.State, *, ai: bool, shared: bool) -> dict:
     week = list(WEEK) + ([HOLD_WEEK] if rules == cp.HOLD and not bike else [])
     if len(cp.days_used(inp)) == 2 and not bike:
         week = [*cv.TWO_DAYS, cv.SIDE_BY_SIDE, WEEK[1]]
+    if not strength.is_off(state.plan):
+        week.append(GYM)
     changes = [*CHANGES, FORM] + ([plan_ai.METHOD_LINE] if ai else []) + [cv.SHARED_WHY if shared else cv.NEVER_WHY]
     topics = [("Comment monte le volume ?", volume), ("Que contient une semaine ?", week),
               ("D’où viennent les cibles ?", [WATTS] if bike else list(PACES)),

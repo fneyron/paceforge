@@ -833,10 +833,12 @@ async def test_the_feed_is_stable_follows_edits_and_dies_with_its_token(client, 
     r = await client.get(f"/coaching/cal/{token}.ics")
     assert r.status_code == 200 and r.headers["content-type"] == "text/calendar; charset=utf-8"
     head, events = _parse(r.text)
+    gym = [e for e in events if e["UID"].startswith("renforcement-")]  # services/strength, beside the runs
+    assert gym and all(e["SUMMARY"].startswith("Renforcement ") for e in gym)
     uids = [e["UID"] for e in events]
     assert f"coaching-{recent.id}@paceforge.example" in uids and f"coaching-{old.id}@paceforge.example" not in uids
     rows = [r for r in await _rows(db_session, athlete) if r.day > same_today]
-    assert len(events) == len(rows) + 1 + len([r for r in await _rows(db_session, athlete) if r.day == same_today])
+    assert len(events) - len(gym) == len(rows) + 1 + len([r for r in await _rows(db_session, athlete) if r.day == same_today])
     assert all("VALUE=DATE" in k for e in events for k in e if k.startswith("DT") and k not in ("DTSTAMP",))
     again = _parse((await client.get(f"/coaching/cal/{token}.ics")).text)[1]
     assert again == events, "the same feed twice: same UIDs, same stamps"

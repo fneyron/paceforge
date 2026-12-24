@@ -644,6 +644,9 @@ def fixed_state(fixed: tuple[cp.Fixed, ...], plan: CoachingPlan | None = None) -
     kept = (plan.fixed or {}).get("pauses") if plan is not None else None
     if kept:
         out["pauses"] = kept  # … and so do the pauses (`set_pause`)
+    strong = (plan.fixed or {}).get("strength") if plan is not None else None
+    if strong:
+        out["strength"] = strong  # … and what they said of the strength sessions (services/strength)
     return out or None
 
 
@@ -1276,6 +1279,7 @@ class State:
     agenda: cs.Agenda | None = None  # the busy time of an athlete who gave a calendar address, once it is read
     usual: str | None = None  # the moment they really train most often (their runs' start times)
     others: list = field(default_factory=list)  # the activities of the other sport (a ride added to a running plan)
+    gym: dict = field(default_factory=dict)  # {day: minutes} of the strength sessions recorded (services/strength)
 
 
 async def sync(db: AsyncSession, plan: CoachingPlan, user: User, now: datetime | None = None, *,
@@ -1362,7 +1366,10 @@ async def sync(db: AsyncSession, plan: CoachingPlan, user: User, now: datetime |
     rows = sorted(rows, key=lambda r: (r.day, r.id or 0))
     match_all(plan, rows, acts, c.today)  # a session made just now for today takes today's run at once
     await db.flush()
-    state = State(plan, c, goal, rows, runs, weeks, inp, tuple(low), agenda, usual, others)
+    from app.services import strength
+
+    state = State(plan, c, goal, rows, runs, weeks, inp, tuple(low), agenda, usual, others,
+                  await strength.recorded(db, user.id, c.today, c.zone))
     if settle:
         from app.services import coaching_runs
 

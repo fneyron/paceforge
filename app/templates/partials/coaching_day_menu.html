@@ -23,6 +23,7 @@
         {% if s.href %}<a class="is-{{ s.cls }}" href="{{ s.href }}">{{ row(s.title, line|join(" · ")) }}</a>{{ source(s.done.run.id) }}
         {% else %}<button type="button" class="is-{{ s.cls }}" data-psession="s{{ s.id }}">{{ row(s.title, line|join(" · ")) }}</button>{% endif %}
         {% endfor %}
+        {% if dt.strength %}<button type="button" class="is-strength" data-psession="{{ dt.strength.id }}">{{ row(dt.strength.title, [dt.strength.status_line, dt.strength.dur]|select|join(" · ")) }}</button>{% endif %}
         {% for r in dt.extras %}
         {% set line = (r.facts or [])[:3]|map(attribute="value")|join(" · ") %}
         {% if r.href %}<a class="is-extra" href="{{ r.href }}">{{ row("Sortie hors plan", line) }}</a>
@@ -33,7 +34,7 @@
         {% if scope.coach %}<p class="is-event"><span><b>{{ e.title }}</b><small>{{ line }}</small></span></p>
         {% else %}<a class="is-event" href="/coaching/evenements/{{ e.id }}">{{ row(e.title, line) }}</a>{% endif %}
         {% endfor %}
-        {% if not (dt.sessions or dt.extras or events) %}<p class="pf-coach-menu-none">{{ "En pause." if dt.paused else "Indispo ce jour." if dt.off else "Rien de prévu ce jour." if dt.can_add or dt.iso >= p.today else "Rien ce jour-là." }}</p>{% endif %}
+        {% if not (dt.sessions or dt.extras or dt.strength or events) %}<p class="pf-coach-menu-none">{{ "En pause." if dt.paused else "Indispo ce jour." if dt.off else "Rien de prévu ce jour." if dt.can_add or dt.iso >= p.today else "Rien ce jour-là." }}</p>{% endif %}
     </div>
     {% if not scope.readonly %}<div class="pf-coach-menu-acts{{ ' is-plusonly' if not dt.can_add }}">
     <a id="coach-add-session"{% if dt.can_add %} data-add-session{% endif %} href="{{ scope.base }}?jour={{ day }}&amp;ajout=1#coach-add">{{ icon("plus", "w-5 h-5", "2") }}<span>Une séance</span></a>
@@ -58,5 +59,9 @@
             <label for="coach-pause-date">Je reprends le</label><input type="date" id="coach-pause-date" name="until" min="{{ pz.min }}" max="{{ pz.max }}" required class="pf-coach-select"><button type="submit" id="coach-pause-go" class="pf-btn pf-btn-primary pf-btn-sm">OK</button>
         </form>
     </details>{% endif %}
+    {% if dt.strength_off %}<form method="post" action="{{ scope.base }}/renfo" hx-post="{{ scope.base }}/renfo" hx-target="#coach-main" hx-swap="outerHTML">
+        <input type="hidden" name="w" value="{{ p.week.monday }}"><input type="hidden" name="m" value="{{ p.month.first }}"><input type="hidden" name="back" value="{{ p.selected }}">{% if p.vue %}<input type="hidden" name="vue" value="{{ p.vue }}">{% endif %}
+        <button type="submit" name="value" value="on" id="coach-renfo-on">{{ icon("dumbbell", "w-5 h-5", "1.9") }}<span>Remettre le renforcement</span></button>
+    </form>{% endif %}
     </div>{% endif %}
 </div>

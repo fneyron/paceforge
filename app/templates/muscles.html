@@ -33,7 +33,7 @@
     {% if exercises %}
     <section class="pf-health-panel pf-lactate-result" aria-labelledby="exercises-title">
         <h2 id="exercises-title" class="pf-h2">Tes exercices</h2>
-        <p class="pf-muscle-sum">Un exercice par point faible.{% if exercises|length > 2 %} Commence par les deux premiers.{% endif %} Évite la veille d’une séance intense, et arrête en cas de douleur. Ton plan de course ne change pas.</p>
+        <p class="pf-muscle-sum">Un exercice par point faible.{% if exercises|length > 2 %} Commence par les deux premiers.{% endif %} Évite la veille d’une séance intense, et arrête en cas de douleur. Avec un plan, ton renforcement en tient compte.</p>
         {% for e in exercises %}
         <article class="pf-muscle-ex">
             <h3 class="pf-card-h">{{ e.name }}<small>{{ e.muscle }}</small></h3>
