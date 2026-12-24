@@ -17,15 +17,20 @@
         <div class="pf-next-big">
             {% if real %}<span><span class="pf-label block">Temps réel</span><span class="pf-big pf-next-v">{{ real }}</span></span>{% endif %}
             {% if card.objective %}<span><span class="pf-label block">Objectif</span><span class="pf-big pf-next-v">{{ card.objective }}</span></span>{% endif %}
-            {% if not real and not card.objective %}<span><span class="pf-label block">Distance</span><span class="pf-big pf-next-v">{{ num(route.total_distance_km) }}<small> km</small></span></span>
+            {% if estimate %}<span><span class="pf-label block">Estimation</span><span class="pf-big pf-next-v">{{ estimate.total }}</span><small class="pf-tri-range">entre {{ estimate.low }} et {{ estimate.high }}</small></span>{% endif %}
+            {% if tri %}{% elif not real and not card.objective %}<span><span class="pf-label block">Distance</span><span class="pf-big pf-next-v">{{ num(route.total_distance_km) }}<small> km</small></span></span>
             {% if route.total_elevation_gain %}<span><span class="pf-label block">D+</span><span class="pf-big pf-next-v">{{ '{:,}'.format(route.total_elevation_gain|round|int).replace(',', ' ') }}<small> m</small></span></span>{% endif %}
             {% else %}<span><span class="pf-label block">Distance</span><b class="pf-plainrace-v">{{ num(route.total_distance_km) }} km</b>{% if route.total_elevation_gain %}<span class="block text-sm">{{ '{:,}'.format(route.total_elevation_gain|round|int).replace(',', ' ') }} m D+</span>{% endif %}</span>{% endif %}
         </div>
         {% if card.diff %}<p class="pf-item-sub mt-2 {% if card.good %}text-ok{% elif card.good is not none %}text-danger{% endif %}">{{ card.diff }} par rapport à ton objectif</p>{% endif %}
         {% if legs %}
-        <ol class="pf-legs" aria-label="Les trois épreuves">
-            {% for icon, name, km in [('swim', 'Natation', legs.swim), ('bike', 'Vélo', legs.bike), ('run', 'Course', legs.run)] %}<li class="is-{{ icon }}">{{ ic.icon(icon, 'w-6 h-6') }}<b>{{ (km|string).replace('.', ',') }} km</b><small>{{ name }}</small></li>{% endfor %}
+        <ol class="pf-legs" aria-label="Les trois épreuves"{% if estimate %} style="grid-template-columns: {% for k in ('swim', 'bike', 'run') %}minmax(84px, {{ estimate.legs[k].share }}fr) {% endfor %}"{% endif %}>
+            {% for icon, name, km in [('swim', 'Natation', legs.swim), ('bike', 'Vélo', legs.bike), ('run', 'Course', legs.run)] %}{% set leg = estimate.legs[icon] if estimate else none %}<li class="is-{{ icon }}{% if leg and not leg.own %} is-guess{% endif %}">{{ ic.icon(icon, 'w-6 h-6') }}{% if leg %}<b>{{ '≈ ' if not leg.own }}{{ leg.time }}</b><small>{{ ('%g'|format(km)).replace('.', ',') }} km</small>{% else %}<b>{{ ('%g'|format(km)).replace('.', ',') }} km</b><small>{{ name }}</small>{% endif %}</li>{% endfor %}
         </ol>
+        {% if estimate %}{% set guess = [] %}{% if not estimate.legs.swim.own %}{% set _ = guess.append('natation') %}{% endif %}{% if not estimate.legs.bike.own %}{% set _ = guess.append('vélo') %}{% endif %}
+        <p class="pf-item-sub mt-2">Avec ta forme d’aujourd’hui, sur un parcours plat, dont {{ estimate.change }} min de transitions.</p>
+        {% if guess %}<p class="pf-item-sub"><b>≈</b> Pas de sortie récente en {{ guess|join(' ni en ') }} : temps moyen de triathlètes de ton niveau à pied.</p>{% endif %}
+        {% elif not real and not over %}<p class="pf-item-sub mt-2">Ton temps estimé s’affichera ici dès que tes sorties de course à pied montrent ta forme.</p>{% endif %}
         {% endif %}
         {% if card.profile %}<svg class="pf-next-pf" viewBox="0 0 400 70" preserveAspectRatio="none" role="img" aria-label="Profil du parcours"><defs><linearGradient id="nxg" x1="0" x2="0" y1="0" y2="1"><stop offset="0" class="pfp-g0"/><stop offset="1" class="pfp-g1"/></linearGradient></defs><path d="{{ card.profile.area }}" fill="url(#nxg)"/><path d="{{ card.profile.line }}" class="pfp-line" vector-effect="non-scaling-stroke"/></svg>{% endif %}
         {% if result.activity_id %}<p class="pf-item-sub mt-2"><a class="pf-link" href="/activity/{{ result.activity_id }}">{{ result.activity_name or "Ton activité" }}</a> · <button type="button" class="pf-link" hx-post="/api/simulator/routes/{{ route.id }}/result/clear" hx-swap="none">Ce n’est pas la bonne activité</button></p>{% endif %}

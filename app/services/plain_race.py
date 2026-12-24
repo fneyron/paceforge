@@ -33,9 +33,13 @@ class Legs(NamedTuple):
         return round(self.swim + self.bike + self.run, 2)
 
 
-# the usual distances (World Triathlon's sprint and standard; the middle and long ones of the long-distance races)
-TRI_FORMATS = {"S": Legs("S", 0.75, 20, 5), "M": Legs("M", 1.5, 40, 10), "L": Legs("L", 1.9, 90, 21.1),
-               "XL": Legs("XL", 3.8, 180, 42.2)}
+# XS, S, M, L, XL, XXL: the French federation's official distances (Réglementation sportive 2026, annexe 2); « Half » and
+# « T100 »: the two other distances raced most (World Triathlon's middle and long distances). « Autre »: typed.
+TRI_FORMATS = {"XS": Legs("XS", 0.4, 10, 2.5), "S": Legs("S", 0.75, 20, 5), "M": Legs("M", 1.5, 40, 10),
+               "Half": Legs("Half", 1.9, 90, 21.1), "T100": Legs("T100", 2, 80, 18), "L": Legs("L", 3, 80, 20),
+               "XL": Legs("XL", 4, 120, 30), "XXL": Legs("XXL", 3.8, 180, 42.2)}
+OTHER = "autre"
+LEG_RANGE = {"swim": (0.05, 20), "bike": (1, 1000), "run": (0.2, 250)}
 # (H) a triathlon's rough time without a time aimed at, never shown: the bike planner's default swim and
 # transitions (services/triathlon), coaching's cycling speed and race_prep's road speed; no study
 SWIM_S_KM, TRANSITIONS_S, BIKE_KMH, RUN_KMH = 1200, 300, 25, 11
@@ -50,9 +54,19 @@ def tri_format(km: float | None) -> str:
     return min(TRI_FORMATS, key=lambda k: abs(TRI_FORMATS[k].km - (km or 0)))
 
 
+def tri_legs(route) -> Legs:
+    """A stored triathlon's three distances: its own (`params_json["legs"]`), or by its total for the first ones made."""
+    kept = (route.params_json or {}).get("legs")
+    if kept:
+        known = next((f for f in TRI_FORMATS.values() if list(f[1:]) == [float(x) for x in kept]), None)
+        return known or Legs("", *kept)
+    return TRI_FORMATS[tri_format(route.total_distance_km)]
+
+
 def tri_expected_s(km: float | None) -> int:
     legs = TRI_FORMATS[tri_format(km)]
-    return int(legs.swim * SWIM_S_KM + TRANSITIONS_S + 3600 * (legs.bike / BIKE_KMH + legs.run / RUN_KMH))
+    share = km / legs.km if km else 1
+    return int(TRANSITIONS_S + share * (legs.swim * SWIM_S_KM + 3600 * (legs.bike / BIKE_KMH + legs.run / RUN_KMH)))
 
 
 def is_plain(route) -> bool:
@@ -66,6 +80,24 @@ def clean_sport(value) -> str:
 
 def _number(value) -> float:
     return float(str(value or "").replace(",", ".").replace(" ", "").strip())
+
+
+def clean_legs(form) -> Legs:
+    chosen = form.get("tri_format")
+    if chosen in TRI_FORMATS:
+        return TRI_FORMATS[chosen]
+    if chosen != OTHER:
+        raise Invalid("Choisis le format de ton triathlon.")
+    legs = []
+    for key, (lo, hi) in LEG_RANGE.items():
+        try:
+            km = round(_number(form.get(f"leg_{key}")), 3)
+        except ValueError as e:
+            raise Invalid("Indique les trois distances de ton triathlon, en km.") from e
+        if not lo <= km <= hi:
+            raise Invalid("Vérifie les trois distances de ton triathlon : elles sont en km.")
+        legs.append(km)
+    return Legs("", *legs)
 
 
 def clean(form, today: date, *, kept_day: str | None = None) -> dict:
@@ -85,9 +117,8 @@ def clean(form, today: date, *, kept_day: str | None = None) -> dict:
             raise Invalid("Ta course est à plus de trois ans : vérifie l’année.")
     climb = 0.0
     if sport == TRI:
-        if form.get("tri_format") not in TRI_FORMATS:
-            raise Invalid("Choisis le format de ton triathlon.")
-        km = TRI_FORMATS[form["tri_format"]].km
+        legs = clean_legs(form)
+        km = legs.km
     else:
         lo, hi = KM_RANGE[sport]
         try:
@@ -103,8 +134,9 @@ def clean(form, today: date, *, kept_day: str | None = None) -> dict:
                 raise Invalid("Indique le dénivelé en mètres.") from e
             if not 0 <= climb <= CLIMB_MAX:
                 raise Invalid("Indique le dénivelé en mètres.")
-    return {"sport_type": sport, "name": name, "race_date": day.isoformat(), "total_distance_km": km,
-            "total_elevation_gain": climb}
+    values = {"sport_type": sport, "name": name, "race_date": day.isoformat(), "total_distance_km": km,
+              "total_elevation_gain": climb}
+    return values | {"params_json": {"legs": list(legs[1:])}} if sport == TRI else values
 
 
 def clean_target(hours, minutes) -> int | None:
@@ -130,11 +162,14 @@ def light_profile(points: list[dict], most: int = 80) -> list[dict]:
 def form_values(route=None) -> dict:
     """The form filled in: empty, or a race's own values."""
     if route is None:
-        return {"sport": TRAIL, "name": "", "race_date": "", "km": "", "climb": "", "tri_format": "M", "h": "", "min": ""}
+        return {"sport": TRAIL, "name": "", "race_date": "", "km": "", "climb": "", "tri_format": "M",
+                "legs": ("", "", ""), "h": "", "min": ""}
     target = route.target_time_s
     km = route.total_distance_km or 0
+    legs = tri_legs(route) if route.sport_type == TRI else None
     return {"sport": route.sport_type, "name": route.name, "race_date": route.race_date or "",
             "km": "" if route.sport_type == TRI else f"{km:.1f}".removesuffix(".0").replace(".", ","),
             "climb": f"{route.total_elevation_gain:.0f}" if route.total_elevation_gain else "",
-            "tri_format": tri_format(km) if route.sport_type == TRI else "M",
+            "tri_format": (legs.label or OTHER) if legs else "M",
+            "legs": tuple(f"{x:g}".replace(".", ",") for x in legs[1:]) if legs and not legs.label else ("", "", ""),
             "h": str(target // 3600) if target else "", "min": f"{target % 3600 // 60:02d}" if target else ""}

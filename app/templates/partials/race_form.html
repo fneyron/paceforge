@@ -15,8 +15,12 @@
         {% for label, km in form.road_km %}<button type="button" class="pf-rf-quick" onclick="this.closest('.pf-rf').querySelector('[name=km]').value = '{{ km }}'">{{ label }}</button>{% endfor %}
     </div>
     <fieldset class="pf-rf-formats"><legend>Format</legend>
-        {% for key, f in form.tri_formats.items() %}<label class="pf-rf-sport"><input type="radio" name="tri_format" value="{{ key }}"{% if v.tri_format == key %} checked{% endif %}><span><b>{{ f.label }}</b><small>{{ (f.swim|string).replace('.', ',') }} · {{ f.bike }} · {{ f.run|int }}</small></span></label>{% endfor %}
+        {% for key, f in form.tri_formats.items() %}<label class="pf-rf-sport"><input type="radio" name="tri_format" value="{{ key }}"{% if v.tri_format == key %} checked{% endif %}><span><b>{{ f.label }}</b><small>{{ ('%g'|format(f.swim)).replace('.', ',') }} · {{ '%g'|format(f.bike) }} · {{ ('%g'|format(f.run if f.run < 10 else f.run|int)).replace('.', ',') }}</small></span></label>{% endfor %}
+        <label class="pf-rf-sport"><input type="radio" name="tri_format" value="{{ form.tri_other }}"{% if v.tri_format == form.tri_other %} checked{% endif %}><span><b>Autre</b><small>tes distances</small></span></label>
         <small class="pf-rf-legend">km de natation · vélo · course à pied</small>
+        <div class="pf-rf-legs">
+            {% for key, icon, name in [('swim', 'swim', 'Natation'), ('bike', 'bike', 'Vélo'), ('run', 'run', 'Course à pied')] %}<label>{{ ri.icon(icon, 'w-5 h-5') }}<span class="pf-rf-unit"><input class="pf-input" name="leg_{{ key }}" inputmode="decimal" maxlength="6" autocomplete="off" aria-label="{{ name }}, en km" value="{{ v.legs[loop.index0] }}"><span aria-hidden="true">km</span></span></label>{% endfor %}
+        </div>
     </fieldset>
     {% if edit %}
     <fieldset class="pf-rf-goal"><legend>Objectif</legend>
