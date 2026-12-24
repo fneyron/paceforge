@@ -213,9 +213,10 @@ async def load_sessions(db: AsyncSession, user_id: int, today: date, days: int =
         moving_time: int
         splits_metric: bool
         average_heartrate: float | None
+        elapsed_time: int
 
     raw = [_Row(r.id, _utc(r.start_date), r.sport_type, r.distance or 0, r.moving_time or 0, split,
-                r.average_heartrate) for r, _, split in rows]
+                r.average_heartrate, r.elapsed_time or 0) for r, _, split in rows]
     from app.services.activity_dedupe import duplicate_representatives
 
     duplicates = duplicate_representatives(raw)

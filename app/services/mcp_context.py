@@ -21,8 +21,7 @@ from app.services import coaching as co
 from app.services import coaching_plan as cp
 from app.services import health_consent
 from app.services import mcp_tools as tools
-from app.services.activity_dedupe import duplicate_representatives, is_false_start, sport_group
-from app.services.activity_sources import _DUP_WINDOW_S, same_outing
+from app.services.activity_dedupe import duplicate_representatives, is_false_start, same_recording, sport_group
 
 logger = logging.getLogger(__name__)
 
@@ -34,6 +33,7 @@ LOAD_WORDS = {"more": "more than any usual week", "less": "less than any usual w
 LAPS_MAX = 40  # choix pratique
 LAPS_IN_CONTEXT = 16  # plan_ai.LAPS_MAX: a quality session's first laps
 HR_RANGE = (30, 230)  # choix pratique: beyond, a sensor's error
+FOOT_SPEED_MAX, SPEED_MAX = 10.0, 30.0  # m/s, choix pratique: a faster peak is a GPS jump (36 km/h, else 108)
 FOOT = {"Run", "TrailRun", "VirtualRun", "Walk", "Hike"}
 PACE_RANGE = (125, 1800)  # s/km, choix pratique: from faster than any record above 800 m to a slow walk uphill
 # choix pratique: a daily value outside is a sensor's or an import's error, left out (by metric, in its stored unit)
@@ -57,6 +57,8 @@ def cleaned(activity: dict) -> dict:
     for key in ("average_heartrate_bpm", "max_heartrate_bpm"):
         if key in out and not HR_RANGE[0] <= out[key] <= HR_RANGE[1]:
             del out[key]
+    if out.get("max_speed_mps", 0) > (FOOT_SPEED_MAX if out.get("sport") in FOOT else SPEED_MAX):
+        del out["max_speed_mps"]
     if out.get("sport") in FOOT:
         pace = _pace(out.get("distance_m"), out.get("moving_time_s"))
         if pace:
@@ -70,8 +72,9 @@ def raw_laps(row) -> list | None:
     """The watch's own laps, without one that covers the whole run (kept by syncs before 24 Dec 2026)."""
     from app.services.coros_parse import without_total
 
-    laps = (row.watch_json or {}).get("laps") if row.of_strava else row.laps
-    return without_total([x for x in laps if isinstance(x, dict)]) if isinstance(laps, list) else None
+    copy = row.watch_json or {}
+    laps, whole = (copy.get("laps"), copy.get("distance")) if row.of_strava else (row.laps, row.distance)
+    return without_total([x for x in laps if isinstance(x, dict)], whole) if isinstance(laps, list) else None
 
 
 def laps_of(raw: Any, sport: str | None, most: int = LAPS_MAX) -> dict:
@@ -120,6 +123,7 @@ async def outings(db: AsyncSession, c: tools.Caller, first: date, last: date, zo
         found[row.id] = one
     seen = [SimpleNamespace(
         id=i, sport_type=o.get("sport") or "", distance=o.get("distance_m"), moving_time=o.get("moving_time_s"),
+        elapsed_time=o.get("elapsed_time_s"),
         start_date=datetime.fromisoformat(o["start"]) if o.get("start") else None,
         average_heartrate=o.get("average_heartrate_bpm"), splits_metric=o["_splits"] or o["_laps"])
         for i, o in found.items()]
@@ -127,13 +131,13 @@ async def outings(db: AsyncSession, c: tools.Caller, first: date, last: date, zo
     hidden: dict[date, float] = {}
     ids = set(found)
     for other in (await db.execute(select(Activity.id, Activity.start_date, Activity.sport_type, Activity.distance,
-                                          Activity.moving_time).where(*window))).all():
+                                          Activity.moving_time, Activity.elapsed_time).where(*window))).all():
         if other.id in ids or not other.moving_time or is_false_start(other):
             continue
         start = other.start_date if other.start_date.tzinfo else other.start_date.replace(tzinfo=timezone.utc)
-        if not any(a.start_date is not None and abs((a.start_date - start).total_seconds()) <= _DUP_WINDOW_S
-                   and same_outing(a.sport_type, a.distance, a.moving_time, other.sport_type, other.distance,
-                                   other.moving_time) for a in seen):  # another recording of one it reads
+        copy = SimpleNamespace(sport_type=other.sport_type or "", start_date=start, distance=other.distance,
+                              moving_time=other.moving_time, elapsed_time=other.elapsed_time)
+        if not any(a.start_date is not None and same_recording(a, copy) for a in seen):  # another recording of one it reads
             day = start.astimezone(zone).date()
             hidden[day] = hidden.get(day, 0.0) + other.moving_time / 60
     return [o for i, o in found.items() if i not in skip], hidden
@@ -154,28 +158,32 @@ async def health_days(db: AsyncSession, c: tools.Caller, first: date, last: date
     phone last; one device's own value, never a merged one: its source is said) among the sources an assistant may read; nothing unusable or impossible."""
     from app.routers import api_v1
     from app.services import nights
+    from app.services.sante_daily import PHONE_HR_DAY_MAX
 
     def plausible(metric: str, value: float | None) -> bool:
         low, high = PLAUSIBLE[metric]
         return value is not None and low <= value <= high
 
     values: dict[tuple[date, str], tuple[float, str, str]] = {}
+    typed: dict[tuple[date, str], tuple[float, str, str]] = {}  # a weight typed in a brand's profile: after any weigh-in
     with tools._only_shared(db, c):
         chosen = await nights.read_rows(db, c.user.id, first, last, tuple(api_v1.HEALTH_METRICS),
                                         lambda r: plausible(r.metric, r.value), merge=False)
     for metric, by_day in chosen.items():
         unit = api_v1.HEALTH_METRICS[metric][0]
-        for day, (value, _details, source) in by_day.items():
-            values[day, metric] = (value, unit, source)
+        for day, (value, details, source) in by_day.items():
+            (typed if (details or {}).get("profile") else values)[day, metric] = (value, unit, source)
     if c.grant.wide:
         for day, metric, value, platform in (await db.execute(select(
                 MobileDaily.date, MobileDaily.metric, MobileDaily.value, MobileDaily.platform).where(
                 MobileDaily.user_id == c.user.id, MobileDaily.metric.in_(api_v1.PHONE_METRICS),
                 MobileDaily.date >= first, MobileDaily.date <= last)
                 .order_by(MobileDaily.date, MobileDaily.metric, MobileDaily.platform))).all():
-            if plausible(metric, value):
+            if plausible(metric, value) and not (metric == "hr_day" and value > PHONE_HR_DAY_MAX):
                 values.setdefault((day, metric), (value, api_v1.PHONE_METRICS[metric][0],
                                                   api_v1.PHONES.get(platform, platform)))
+    for key, value in typed.items():
+        values.setdefault(key, value)
     rank = {m: i for i, m in enumerate(api_v1.ORDER)}
     days: dict[str, list[dict]] = {}
     for (day, metric), (value, unit, source) in sorted(values.items(), key=lambda v: (v[0][0], rank.get(v[0][1], 99))):
