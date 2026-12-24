@@ -555,6 +555,13 @@ côte à côte (répétitions, effort et récup d’un bloc sur une ligne), un s
 disponible, ou ouvre « Mes événements » et « Mes tests ». C’est le seul bouton de la ligne
 (propriétaire, 23 décembre 2026 : « C’est un peu encombré l’entête »).
 
+**Plus court ou plus facile** (24 décembre 2026) : en haut de « Modifier », un toucher change la séance, et le bouton dit
+le résultat (« Plus court · 40 min · 4 × 3 min »). « Plus court » vise 70 % de la durée (H) et garde l’intensité, avec
+moins de répétitions : c’est elle qui conserve la forme quand le volume baisse (Hickson 1985 ; Spiering 2021). « Plus
+facile » fait d’une séance intense un footing, d’un footing une récup. « Séance d’origine » rend la séance au plan. Rien
+de tout ça pour la course, un événement, une séance de chaque semaine ou une séance construite
+(`coaching_plan.alternates`, `coaching.quick`).
+
 Propriétaire, 23 décembre 2026 (« On ne peut pas modifier allure et intensité ? ») : « Simple » les propose aussi.
 
 - **Intensité** : celles du type, la sienne d’abord (`coaching_plan.levels_of`). Un footing : facile, très facile ou
@@ -809,6 +816,31 @@ En affûtage, le volume n’est pas réduit davantage ; seul le rappel devient u
 L’adaptation de la semaine en cours et de la suivante est relue à chaque synchronisation ; celle des semaines
 passées est figée. Elle est gardée dans le plan (`coaching_plans.adaptations` : facteur et raison par semaine) :
 le calendrier dit pourquoi une semaine est allégée, même après coup.
+
+### Faire une pause
+
+Depuis le 24 décembre 2026 : malade, blessé ou en vacances, l’athlète touche un jour (ou « + ») › « Faire une pause » ›
+3 jours, 1 semaine, 2 semaines, ou la date de reprise. **La raison n’est ni demandée ni gardée.** Une ligne au-dessus du
+calendrier dit la date de reprise, avec « Je reprends » et « Changer la date ». Une personne qui suit le plan voit
+« Pause », sans bouton.
+
+- **Rien n’est rattrapé.** À la différence d’un jour « Indispo », la séance d’un jour de pause disparaît, elle ne va pas
+  sur un autre jour (`coaching.set_pause`). La course et les événements restent. Une séance ajoutée pendant la pause reste.
+- **Les jours manqués juste avant en font partie** : une pause posée aujourd’hui remonte aux séances manquées depuis la
+  dernière sortie, 7 jours au plus. Elles ne sont plus « pas faites » et n’allègent pas la semaine une seconde fois.
+  « Je reprends » le jour même annule tout.
+- **Le retour** (`coaching_plan.pause_week`) :
+
+| Pause | Au retour | Appui |
+|---|---|---|
+| 3 jours au plus | Le plan continue tel quel | (H) |
+| 4 à 7 jours | Séances faciles pendant autant de jours, semaine à 80 % ; la montée du volume a attendu | (H) chiffres |
+| 8 à 13 jours | Idem, à 70 % | (H) chiffres |
+| 14 à 28 jours | 14 jours faciles, le volume repart de 60 % de celui d’avant, puis +10 % par semaine | VO₂max : environ −4 à −5 % à deux semaines ; part (H) |
+| Plus de 28 jours | Idem, depuis 50 % | environ −10 % à cinq semaines ; part (H) |
+
+La perte vient de deux revues (Mujika 2000 ; Barbieri 2024). Aucune étude ne fixe la meilleure façon de revenir. L’affûtage n’est jamais réduit
+davantage, et les baisses ne s’additionnent pas : la plus forte compte seule.
 
 ### La réponse à chaque bloc
 
@@ -1604,6 +1636,8 @@ un écran large, le jour reste à côté du mois (sous la semaine), et « + » p
    - **« Ressenti »** : l’échelle 1 à 5 avec **ses cinq mots en vue** (Très facile, Facile, Bien, Dur, Très dur)
      (« Ton ressenti ajuste les semaines suivantes. » retiré le 8 décembre 2026, propriétaire : texte inutile). Il vit
      sur la séance faite.
+   - **« À emporter »** : une séance à venir d’1 h 30 ou plus dit combien de glucides prendre par heure, « jusqu’à » 30,
+     60 ou 90 g selon sa durée, les bandes de la page de course (Jeukendrup 2014 ; `race_prep.FUEL`).
    - **Les actions, en mots**, seulement celles qui s’appliquent, la principale en bouton plein : « C’est fait »,
      « Pas faite », « Déplacer » (« Reporter » pour une séance manquée), « Modifier », « Ajouter une note ».
      « Pas tous les mercredis » (la séance fixe posée par l’habitude) et « C’est ma séance de mardi » (une sortie hors
@@ -2167,6 +2201,9 @@ DOI vérifiés sur Crossref)
 - Mujika I., Padilla S. (2000). Detraining: loss of training-induced physiological and performance adaptations.
   Part I: short term insufficient training stimulus. *Sports Medicine*, 30(2), 79–87.
   [10.2165/00007256-200030020-00002](https://doi.org/10.2165/00007256-200030020-00002). Revue.
+- Barbieri A., Fuk A., Gallo G. et al. (2024). Cardiorespiratory and metabolic consequences of detraining in endurance
+  athletes. *Frontiers in Physiology*, 14, 1334766.
+  [10.3389/fphys.2023.1334766](https://doi.org/10.3389/fphys.2023.1334766). Revue.
 
 **Les séances de qualité**
 
@@ -2326,6 +2363,8 @@ Dit sans détour, pour que cette page reste vraie :
   séances de qualité (3 jours ; 5 jours et 4 h), le nombre de répétitions au départ, l’échauffement de 15 min, les
   bornes des zones de FC, les chiffres de l’adaptation au ressenti, la durée du footing et la règle des trois
   matins de la forme, le dénivelé à viser, le jour de repos obligatoire (l’étude citée en demanderait deux).
+- **La pause** : la perte de forme est mesurée, le retour ne l’est pas. Les seuils (3, 7, 13 et 28 jours), les parts de
+  volume (80, 70, 60 et 50 %) et les 14 jours faciles au plus sont (H) chiffre. Les 70 % de « Plus court » aussi.
 - **Les profils** : aucune étude n’a comparé des profils ; les seuils des niveaux (`NOVICE`, `TRAINED`), le plancher
   et la tenue du volume de « Garder la forme », ses 1 h 30, les 8 semaines faciles et les 4 jours d’un débutant, la
   séance avec du rythme dès deux séances et 75 min sont (H) chiffre ; l’absence de semaine allégée de « Garder la

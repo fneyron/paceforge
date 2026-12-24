@@ -236,6 +236,19 @@ BESIDE_FIXED = {"seuil": 0, "cotes_longues": 0, "rappels": 0, "cotes_courtes": 1
 DECLARED_KEY = "dure"  # its structure's key
 DECLARED_NAME = "Séance intense"
 
+# ── a pause (docs/coaching.md › « Faire une pause ») ──
+# Ill, injured or away: the athlete says until when, never why. Its sessions are not made up for. A few days off cost
+# nothing measurable; from two weeks the maximal oxygen uptake is down about 4–5 %, 10 % at five weeks (Mujika
+# 2000; Barbieri 2024). How to come back has no study to set its figures: the shares below are (H).
+PAUSE = "pause"  # its reason on a week
+PAUSE_MAX = 60  # choix pratique: the longest pause set at once, in days
+PAUSE_BACK = 7  # choix pratique: how far back a pause set today reaches, over the sessions already missed
+PAUSE_SHORT = 3  # (H) up to 3 days: the plan goes on as it was
+PAUSE_WAITS = 4  # (H) a week with 4 days of pause or more does not count as a step up
+PAUSE_RETURN = ((7, 0.8), (13, 0.7))  # (H) (up to this many days, share of the week's volume) on the way back…
+PAUSE_EASY_DAYS = 14  # (H) …easy sessions only for as many days as the pause, 14 at most
+PAUSE_LONG = ((28, 0.6), (None, 0.5))  # (H) from 14 days: the volume starts again from this share, then +10 % a week
+
 PHASES = {"base": "Base", "specifique": "Spécifique", "affutage": "Affûtage", "progression": "Progression",
           "entretien": "Entretien", "apres": "Après la course"}
 REASONS = {
@@ -246,7 +259,9 @@ REASONS = {
     RECOVERY: "Semaine de récupération après ta course : footings faciles seulement, puis le plan repart.",
     REALISE: "Volume repris de ce que tu as couru la semaine dernière, +10 %.",
     FORM: "Semaine allégée : ta récupération est restée basse plusieurs matins.",
+    PAUSE: "Reprise en douceur après la pause : séances faciles seulement.",
 }
+EASED = ("ressenti", "manquees", FORM, PAUSE)  # the weeks whose sessions are all easy
 # the levels of intensity: by feel first (the talk test: Persinger 2004; Foster 2008), a heart-rate range when a
 # maximum is known (the app's own five zones, heart_rate_zones: level 1 = zones 1–2, level 2 = zones 2–3, level 3 =
 # zone 4; HR_FAST for « vite » efforts of 3 min or more; none for shorter efforts, where the heart rate lags), and a
@@ -381,6 +396,8 @@ class Inputs:
     occasions: tuple[Occasion, ...] = ()
     # the Mondays from which one more « dose » applies: the weeks after a block that changed nothing (block_response)
     doses: tuple[date, ...] = ()
+    # the athlete's pauses, (first day, last day), apart from one another and in order; none: nothing changes
+    pauses: tuple[tuple[date, date], ...] = ()
 
 
 @dataclass(frozen=True)
@@ -750,6 +767,45 @@ def horizon(inp: Inputs, today: date) -> list[date]:
 
 # ── weekly volume ───────────────────────────────────────────────────────────
 
+def paused(inp: Inputs, day: date) -> bool:
+    return any(first <= day <= last for first, last in inp.pauses)
+
+
+def eases_back(first: date, last: date) -> bool:
+    """Whether the plan comes back gently after this pause (more than PAUSE_SHORT days)."""
+    return (last - first).days + 1 > PAUSE_SHORT
+
+
+@dataclass(frozen=True)
+class PauseWeek:
+    """What the pauses make of a week: `waits`, it is no step up; `easy`, easy sessions only at `factor` of its volume;
+    `restart`, (the pause's first day, the share of the volume before it) the progression starts again from."""
+    waits: bool = False
+    easy: bool = False
+    factor: float = 1.0
+    restart: tuple[date, float] | None = None
+
+
+def pause_week(inp: Inputs, monday: date) -> PauseWeek:
+    """The pauses read for the week of `monday`."""
+    days = [monday + timedelta(days=i) for i in range(7)]
+    waits, easy, factor, restart = sum(paused(inp, d) for d in days) >= PAUSE_WAITS, False, 1.0, None
+    for first, last in inp.pauses:
+        if not eases_back(first, last):
+            continue
+        length, back = (last - first).days + 1, last + timedelta(days=1)
+        gentle = [d for d in days if back <= d < back + timedelta(days=min(length, PAUSE_EASY_DAYS))]
+        if len(gentle) < 3 and back not in days:
+            continue
+        easy = True
+        share = next((f for upto, f in PAUSE_RETURN if length <= upto), None)
+        if share is not None:
+            factor = min(factor, share)
+        elif back in days:
+            restart = (first, next(f for upto, f in PAUSE_LONG if upto is None or length <= upto))
+    return PauseWeek(waits, easy, factor, restart)
+
+
 def week_targets(inp: Inputs, until: date) -> dict[date, dict]:
     """{Monday: {"target", "light", "reason", "easy"}} from week 0 to `until`. A chain: each week's volume reads the
     weeks before it (a repeated week shifts the progression by one, a restart starts it again from its new base),
@@ -768,6 +824,13 @@ def week_targets(inp: Inputs, until: date) -> dict[date, dict]:
             top = ceiling_of(inp, base)
         elif reason == "semaine_manquee":
             shift += 1
+        pause = pause_week(inp, m) if inp.pauses else PauseWeek()
+        if pause.restart is not None:  # back from two weeks or more: a share of the volume before, then up again
+            before = [out[x]["target"] for x in sorted(out) if x < monday_of(pause.restart[0])][-4:]
+            volume_before = statistics.median(before) if before else base
+            base, anchor, shift = max(WEEK_FLOOR, round5(volume_before * pause.restart[1])), k, 0
+        elif pause.waits and reason != "semaine_manquee":
+            shift += 1
         rel = k - anchor
         planned, capped = None, False
         light = rel % LIGHT_EVERY == LIGHT_EVERY - 1 and not hold
@@ -779,9 +842,13 @@ def week_targets(inp: Inputs, until: date) -> dict[date, dict]:
                 FORME_FLOOR, base * (1 + GROWTH) ** steps)
         else:
             more = doses_at(inp, m)
-            volume = (min(ceiling_of(inp, base, more) if more else top, base * (1 + GROWTH) ** steps)
+            volume = (min(max(top, ceiling_of(inp, base, more)) if more else top, base * (1 + GROWTH) ** steps)
                       * (LIGHT_FACTOR if light else 1))
         easy = reason in ("ressenti", "manquees", FORM, RECOVERY)
+        cut = float(a.get("factor") or ADAPT_FACTOR) if easy else 1.0
+        if pause.easy:  # one reduction, never two stacked: the largest of the pause's, the ressenti's, a lighter week's
+            cut = min(cut, pause.factor / LIGHT_FACTOR if light else pause.factor)
+            easy, reason = True, reason if reason == RECOVERY else PAUSE
         if rd and first_taper and m >= first_taper:
             # Affûtage: race_prep's bands on the base = the median of the 4 weeks before it (its own rule); the
             # ressenti never cuts a taper further, it only turns its reminder into a footing
@@ -796,7 +863,7 @@ def week_targets(inp: Inputs, until: date) -> dict[date, dict]:
             if reason == "semaine_manquee" and previous:
                 volume, light = previous["target"], False  # the week missed, again; the progression waits a week
             if easy:
-                volume *= float(a.get("factor") or ADAPT_FACTOR)
+                volume *= min(cut, 1.0)
             volume = max(volume, WEEK_FLOOR)
             planned = volume
             if a.get("cap"):  # a week built on what was run the week before (`under_done`)
@@ -1082,6 +1149,58 @@ def keep_sport(old: dict | None, new: dict | None) -> dict:
     said."""
     value = (old or {}).get("sport")
     return with_sport(new, value) if value in SPORTS else dict(new or {})
+
+
+# ── « Plus court », « Plus facile » (docs/coaching.md › « Plus court ou plus facile ») ──
+SHORT_CUT = 0.7  # (H) « Plus court »: about 70 % of the session; the intensity stays, it is what keeps the fitness when the volume drops (Hickson 1985, Spiering 2021)
+SHORT_STEP = 10  # choix pratique: under 10 min less, nothing is offered
+COURT, FACILE, ORIGINE = "court", "facile", "origine"
+
+
+def shorter(kind: str, minutes: int, structure: dict | None) -> tuple[str, int, dict] | None:
+    """« Plus court »: the same session in about SHORT_CUT of its time — fewer repetitions at the same intensity, or
+    a shorter steady run —, its climb cut with it. None when nothing shorter still makes the session."""
+    before = {k: v for k, v in (structure or {}).items() if k != "ai"}
+    steps = before.get("steps") or []
+    if before.get("key") in TEMPLATES:
+        key = before["key"]
+        now = next((int(s.get("reps") or 0) for s in steps if s.get("t") == "bloc"), 0)
+        options = [quality_session(key, reps) for reps in range(TEMPLATES[key][4], now)]
+        fits = [o for o in options if o[1] <= SHORT_CUT * minutes] or options[:1]
+        if not fits:
+            return None
+        _kind, length, out = fits[-1]
+        out = {**{k: v for k, v in before.items() if k not in ("key", "text", "steps")}, **out}
+    elif kind in (FOOTING, RECUP, LONG) and len(steps) == 1 and steps[0].get("t") == "continu":
+        length = max(MIN_SESSION, round5(SHORT_CUT * minutes))
+        out = {**before, "steps": [{**steps[0], "min": length}]}
+    else:
+        return None
+    if minutes - length < SHORT_STEP:
+        return None
+    if out.get("climb"):
+        climb = int(math.floor(out["climb"] * length / minutes / CLIMB_STEP + 0.5)) * CLIMB_STEP
+        out = {**out, "climb": climb} if climb >= CLIMB_MIN else {
+            k: v for k, v in out.items() if k not in ("climb", "descent")}
+    return kind, length, out
+
+
+def easier(kind: str, minutes: int, structure: dict | None) -> tuple[str, int, dict] | None:
+    """« Plus facile »: a hard session becomes a footing of the same length, a footing a recovery jog. None for the
+    others: a long run is eased by its length."""
+    to = {QUALITY: FOOTING, HILLS: FOOTING, FOOTING: RECUP}.get(kind)
+    if to is None:
+        return None
+    length = min(minutes, BIKE_RECUP_CAP if is_bike(structure) else RECUP_CAP) if to == RECUP else minutes
+    return to, length, keep_sport(structure, default_structure(to, length, BIKE if is_bike(structure) else None))
+
+
+def alternates(kind: str, minutes: int, structure: dict | None) -> dict[str, tuple[str, int, dict]]:
+    """What a session still to do may become in one tap; {} for the race, an event, a weekly or a built session."""
+    if kind == RACE or is_held(structure) or is_weekly(structure) or is_custom(structure):
+        return {}
+    found = {COURT: shorter(kind, minutes, structure), FACILE: easier(kind, minutes, structure)}
+    return {k: v for k, v in found.items() if v is not None}
 
 
 # ── « Modifier » › « Simple »: the intensity and the pace a person sets ──
@@ -1569,10 +1688,16 @@ def build(inp: Inputs, today: date) -> list[Week]:
             from app.services import coaching_around  # it reads this module
 
             sessions = coaching_around.arrange(m, sessions, inp, limit)
+        target = info["target"]
+        if inp.pauses:  # a paused day holds nothing, and what it held goes nowhere else
+            kept = [s for s in sessions if s.kind == RACE or is_event(s.structure) or not paused(inp, s.day)]
+            if len(kept) < len(sessions):
+                target = min(target, sum(s.minutes for s in kept if s.kind != RACE))
+            sessions = kept
         ahead += [(s.day, s.minutes) for s in sessions if s.kind != RACE and (not real or s.day >= today)
                   and sport_of(s.structure, inp.sport) == inp.sport]
         if m >= mondays[0]:
-            out.append(Week(m, index, phase, info["target"], sessions, light=info["light"], reason=info["reason"],
+            out.append(Week(m, index, phase, target, sessions, light=info["light"], reason=info["reason"],
                             limit=limit))
         m += timedelta(weeks=1)
     return out

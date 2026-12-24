@@ -180,13 +180,15 @@ def test_no_template_writes_a_figure_of_the_families():
     """The figures live in model_stats: the public templates write none of today's values."""
     ds, va, st = RAW["dataset"], RAW["validation"], RAW["studies"]
     values = {str(ds["races"]), fmt_int(ds["finisher_results"]), str(ds["finisher_results"]), str(ds["events"]),
-              fmt_dec(va["mean_abs_gap_min_after"]), str(va["held_out_finishers"]), str(st["cited_in_rules"]),
+              fmt_dec(va["mean_abs_gap_min_after"]), str(va["held_out_finishers"]),
               fmt_int(va["held_out_finishers"]), str(ds["checkpoint_passages"])}
     for name in ("login.html", "methode.html"):
         src = (ROOT / "app/templates" / name).read_text(encoding="utf-8")
         src = re.sub(r"<svg\b.*?</svg>", "", src, flags=re.S)  # a drawing's coordinates are no figure
         for v in values:
             assert not re.search(rf"(?<![\d,]){re.escape(v)}(?![\d,])", src), (name, v)
+        # the studies' count with its word: alone it may be any other number (100 m of D+, a width of 100 %)
+        assert not re.search(rf"(?<![\d,]){st['cited_in_rules']}(?:&nbsp;|\s|<[^>]*>)*(?:études|références)", src), name
         assert not re.search(r"\b(?:60|16) (?:nuits|semaines)\b", src), name
 
 

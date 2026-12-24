@@ -351,7 +351,7 @@ async def test_the_plans_settings_are_in_reglages_and_open_where_a_link_lands(cl
     athlete = people.athlete
     await _plan(client, db_session, athlete)
     page = (await client.get("/coaching")).text
-    menu = page[page.index('id="coach-addmenu"'):page.index("</details>", page.index('id="coach-addmenu"'))]
+    menu = page[page.index('id="coach-addmenu"'):page.index("</details>", page.index('id="coach-tests-link"'))]
     assert 'id="coach-tests-link" href="/coaching/tests"' in menu and "<span>Mes tests</span></a>" in menu
     assert menu.count('id="coach-follow-add" href="/coaching/athletes"') == 1, "following a plan: an action, here"
     for gone in ("coach-options", "Options du plan", "coaching-sheet.js", "coach-tool-", "Refaire le plan",

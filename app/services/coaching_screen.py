@@ -554,6 +554,7 @@ class Ctx:
             self.extras.setdefault(run.day, []).append(run)
         self.runs = {run.id: run for run in (*state.runs, *getattr(state, "others", ()))}
         self.off = co.off_days(state.plan)
+        self.paused = co.pause_days(state.plan)
         self.agenda_away = state.agenda.away if state.agenda is not None else frozenset()
         self.first, self.last = cv.bounds(state)
         self.plan_from = min([state.plan.start_monday] + [r.day for r in self.live])
@@ -669,7 +670,8 @@ def cell(day: date, ctx: Ctx, selected: date, *, full: bool, shown: list[date], 
                       "planned": None, "race": False,
                       "drag": day.isoformat() if not ctx.coach and ctx.moving is None else None})
         said.append(f"sortie hors plan, {hm_long(run.minutes)}")
-    off = not ctx.coach and (day in ctx.off or day in ctx.agenda_away)  # never why to a follower
+    paused = day in ctx.paused  # a follower sees it too: there is no reason to tell (coaching.set_pause)
+    off = not ctx.coach and not paused and (day in ctx.off or day in ctx.agenda_away)  # never why to a follower
     went = []
     for r in ctx.away.get(day, []):
         to = r.day
@@ -679,15 +681,18 @@ def cell(day: date, ctx: Ctx, selected: date, *, full: bool, shown: list[date], 
     stuck = off and any(r.status == co.PLANNED and r.kind != cp.RACE for r in rows)  # no other day took it
     if off:
         said.insert(0, "indisponible" + (", séance à déplacer" if stuck else ""))
+    if paused:
+        said.insert(0, "pause")
     in_plan = ctx.plan_from <= day <= max(ctx.plan_to, ctx.plan_from)
     out = {"iso": day.isoformat(), "num": day.day, "wd": JOURS[day.weekday()], "wd_long": JOURS_L[day.weekday()],
            "month": MOIS[day.month - 1], "today": day == today, "past": day < today, "selected": day == selected,
            "outside": month is not None and day.month != month.month, "in_plan": in_plan, "off": off,
+           "paused": paused,
            "stuck": stuck,
            "entries": items, "went": went, "monday": cp.monday_of(day).isoformat(),
            "aria": day_long(day) + (" (aujourd’hui)" if day == today else "") + ", "
            + (" ; ".join(said) if said else (REST_WORD.lower() if in_plan else "hors du plan")),
-           "rest": not items and not went and in_plan and not off}
+           "rest": not items and not went and in_plan and not off and not paused}
     if ctx.moving is not None:
         out["target"], out["warn"] = cv.drop(day, ctx.moving, today, ctx.free, ctx.hard)
     return out
@@ -812,6 +817,33 @@ def edit_form(r, critical, bike: bool) -> dict:
                        for n, word in cp.LEVELS.items()]}
 
 
+CARRY_FROM = 90  # (H) minutes: from here a session says what to eat (Jeukendrup 2014 starts at 1 h, for a race's effort)
+
+
+def carry(row) -> str | None:
+    """What to eat on a session of 1h30 or more: the grams of carbohydrate an hour its duration calls for, the bands
+    of the race page (race_prep.FUEL, Jeukendrup 2014). « Jusqu'à »: an easy run burns less than a race."""
+    if row.kind == cp.RACE or row.status != co.PLANNED or row.minutes < CARRY_FROM:
+        return None
+    grams = [g for start, g in rp.FUEL if row.minutes * 60 >= start][-1]
+    return rp.fr(f"À emporter : jusqu’à {grams} g de glucides par heure.")
+
+
+def quick_options(row) -> list[dict]:
+    """The one-tap changes of a session still to do, each with what it gives: « Plus court · 40 min »."""
+    out = []
+    for value, (kind, minutes, structure) in cp.alternates(row.kind, row.minutes, row.structure).items():
+        reps = next((f"{s['reps']} × {s['effort']} min" for s in structure.get("steps") or [] if s.get("t") == "bloc"),
+                    None)
+        gives = [hm(minutes)] + ([reps] if reps else []) if value == cp.COURT else [
+            cp.title(kind, structure), hm(minutes)]
+        out.append({"value": value, "label": "Plus court" if value == cp.COURT else "Plus facile",
+                    "gives": rp.fr(" · ".join(gives))})
+    if co.restorable(row):
+        out.append({"value": cp.ORIGINE, "label": "Séance d’origine", "gives": "Celle du plan"})
+    return out
+
+
 def _plain_plan(title: str, dur: str | None) -> dict:
     """« Prévu » of a session a run took the place of: its name and its duration, no target."""
     return {"lines": [{"what": title, "dur": dur, "targets": []}], "total": dur, "distance": None, "feel": None,
@@ -902,6 +934,7 @@ def _detail_session(r, ctx: Ctx, base: str) -> dict:
                             "build": None if r.kind == cp.RACE else {
                                 **cp.custom_form(r.structure), "sport": co.row_sport(r, ctx.state.plan)},
                             "built": cp.is_custom(r.structure),
+                            "quick": quick_options(r) if r.status == co.PLANNED else [],
                             "form": edit_form(r, ctx.critical, cp.is_bike(r.structure))})
         if info["undo"]:
             actions.append({"kind": "status", "value": "reset", "label": info["undo"]})
@@ -920,7 +953,7 @@ def _detail_session(r, ctx: Ctx, base: str) -> dict:
             "note": r.note, "coach_comment": r.coach_comment, "comment_by": info["comment_by"],
             "ressenti": r.ressenti, "rate": not coach and r.status == co.DONE, "actions": actions,
             "done_manual": info["done_manual"], "done_min": r.done_minutes, "text": info["text"],
-            "can_tick": info["can_tick"], "ai": ctx.ai and adjusted(r),
+            "can_tick": info["can_tick"], "carry": carry(r), "ai": ctx.ai and adjusted(r),
             "watch": r.id in ctx.watch}
 
 
@@ -970,6 +1003,35 @@ def activity_card(state: co.State, activity_id: int, *, critical=None, hr_refere
             "compare": None, "changed": said, "attach": cv._attach(run, ctx.live, ctx.today)}
 
 
+PAUSE_LENGTHS = ((3, "3 jours"), (7, "1 semaine"), (14, "2 semaines"))  # choix pratique: the lengths one tap sets
+
+
+def pause_choices(day: date, ctx: Ctx) -> dict | None:
+    """« Faire une pause » from this day (today when the day is behind): the lengths offered, and the bounds of « Je
+    reprends le… ». The athlete's own; None once a pause runs or is set (its line above the calendar changes it)."""
+    if ctx.coach or co.pause_at(ctx.state.plan, ctx.today) is not None:
+        return None
+    first = max(day, ctx.today)
+    return {"day": first.isoformat(), "lengths": PAUSE_LENGTHS, "min": (first + timedelta(days=1)).isoformat(),
+            "max": (first + timedelta(days=cp.PAUSE_MAX)).isoformat()}
+
+
+def pause_line(ctx: Ctx) -> dict | None:
+    """The pause running, or the next one: « En pause. Reprise lundi 4 janvier, en douceur. »"""
+    span_ = co.pause_at(ctx.state.plan, ctx.today)
+    if span_ is None:
+        return None
+    first, last = span_
+    back = last + timedelta(days=1)
+    running = first <= ctx.today
+    gentle = ", en douceur" if cp.eases_back(first, last) else ""
+    return {"running": running, "own": not ctx.coach,
+            "title": "En pause" if running else f"Pause dès {day_long(first)}",
+            "text": f"Reprise {day_long(back)}{gentle}", "back": back.isoformat(),
+            "min": (max(first, ctx.today) + timedelta(days=1)).isoformat(),
+            "max": (first + timedelta(days=cp.PAUSE_MAX)).isoformat()}
+
+
 def detail(day: date, ctx: Ctx, base: str) -> dict:
     """The day chosen: its sessions (« Prévu », « Fait », « Ressenti », the actions), the runs outside the plan
     (« Fait », and « C’est ma séance de … » when one may have been the week's), the sessions sent elsewhere from it,
@@ -988,7 +1050,7 @@ def detail(day: date, ctx: Ctx, base: str) -> dict:
         extras.append({**block, "attach": attach, "changed": said})
     went = [{"title": cp.title(r.kind, r.structure), "to": day_long(r.day), "iso": r.day.isoformat(),
              "dur": hm(r.minutes)} for r in ctx.away.get(day, [])]
-    off = not ctx.coach and day in ctx.off
+    off = not ctx.coach and day in ctx.off and day not in ctx.paused
     away = not ctx.coach and day in ctx.agenda_away and not off
     coming = None
     if not sessions and day >= today:
@@ -998,8 +1060,10 @@ def detail(day: date, ctx: Ctx, base: str) -> dict:
                       + ("" if nxt.kind == cp.RACE else f" {hm(nxt.minutes)}"), "when": day_long(nxt.day)}
     rate = next((s for s in sessions if s["rate"]), None)
     return {"iso": day.isoformat(), "title": day_title(day, today), "sessions": sessions, "extras": extras,
-            "went": went, "off": off, "away": away, "coming": coming,
-            "can_off": not ctx.coach and day > today and day <= ctx.last + timedelta(days=6),
+            "went": went, "off": off, "away": away, "coming": coming, "paused": day in ctx.paused,
+            "can_off": not ctx.coach and day > today and day <= ctx.last + timedelta(days=6)
+            and day not in ctx.paused,
+            "pause": pause_choices(day, ctx),
             "rate_id": rate["id"] if rate else None,
             "rest": not sessions and not extras and not went,
             # « Ajouter une séance »: a kind and a duration, or built block by block; « Chaque semaine » ticked, a weekly one
@@ -1086,7 +1150,7 @@ def page(state: co.State, *, d: date | None = None, w: date | None = None, m: da
     return {
         "today": today.isoformat(), "selected": selected.isoformat(), "vue": vue if vue in VUES else None,
         "head": cv.header(state, coach), "strip": strip(state, shown_mondays, monday), "week": week, "month": mon_view,
-        "detail": detail(selected, ctx, base),
+        "detail": detail(selected, ctx, base), "pause": pause_line(ctx),
         "moving": {"id": moving.id, "what": f"{cp.title(moving.kind, moving.structure)} {hm(moving.minutes)}",
                    "hard": moving.kind in cp.HARD} if moving else None,
         "ressenti": list(enumerate(cp.RESSENTI, start=1)),

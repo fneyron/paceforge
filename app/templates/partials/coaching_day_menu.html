@@ -33,7 +33,7 @@
         {% if scope.coach %}<p class="is-event"><span><b>{{ e.title }}</b><small>{{ line }}</small></span></p>
         {% else %}<a class="is-event" href="/coaching/evenements/{{ e.id }}">{{ row(e.title, line) }}</a>{% endif %}
         {% endfor %}
-        {% if not (dt.sessions or dt.extras or events) %}<p class="pf-coach-menu-none">{{ "Indispo ce jour." if dt.off else "Rien de prévu ce jour." if dt.can_add or dt.iso >= p.today else "Rien ce jour-là." }}</p>{% endif %}
+        {% if not (dt.sessions or dt.extras or events) %}<p class="pf-coach-menu-none">{{ "En pause." if dt.paused else "Indispo ce jour." if dt.off else "Rien de prévu ce jour." if dt.can_add or dt.iso >= p.today else "Rien ce jour-là." }}</p>{% endif %}
     </div>
     {% if not scope.readonly %}<div class="pf-coach-menu-acts{{ ' is-plusonly' if not dt.can_add }}">
     <a id="coach-add-session"{% if dt.can_add %} data-add-session{% endif %} href="{{ scope.base }}?jour={{ day }}&amp;ajout=1#coach-add">{{ icon("plus", "w-5 h-5", "2") }}<span>Une séance</span></a>
@@ -43,5 +43,20 @@
         <input type="hidden" name="value" value="{{ 'off' if dt.off else 'on' }}">
         <button type="submit" id="coach-off-{{ dt.iso }}">{{ icon("days" if dt.off else "day-off", "w-5 h-5", "1.9") }}<span>{{ "Je suis disponible" if dt.off else "Je suis indisponible" }}{% if not dt.off and dt.sessions %}<small>La séance de ce jour est déplacée</small>{% endif %}</span></button>
     </form>{% endif %}
+    {#- ill, injured, on holiday: until when, never why (docs/coaching.md › « Faire une pause ») -#}
+    {% if dt.pause %}{% set pz = dt.pause %}
+    <details class="pf-pause-pick" id="coach-pause">
+        <summary>{{ icon("pause", "w-5 h-5", "1.9") }}<span>Faire une pause<small>Malade, blessé ou en vacances</small></span>{{ icon("chev-r", "pf-chev") }}</summary>
+        <form method="post" action="{{ scope.base }}/pause" hx-post="{{ scope.base }}/pause" hx-target="#coach-main" hx-swap="outerHTML">
+            <input type="hidden" name="w" value="{{ p.week.monday }}"><input type="hidden" name="m" value="{{ p.month.first }}"><input type="hidden" name="back" value="{{ p.selected }}">{% if p.vue %}<input type="hidden" name="vue" value="{{ p.vue }}">{% endif %}
+            <input type="hidden" name="day" value="{{ pz.day }}">
+            <div class="pf-pause-len" role="group" aria-label="Durée de la pause">{% for n, word in pz.lengths %}<button type="submit" name="days" value="{{ n }}" id="coach-pause-{{ n }}" formnovalidate>{{ word }}</button>{% endfor %}</div>
+        </form>
+        <form method="post" action="{{ scope.base }}/pause" hx-post="{{ scope.base }}/pause" hx-target="#coach-main" hx-swap="outerHTML" class="pf-pause-date">
+            <input type="hidden" name="w" value="{{ p.week.monday }}"><input type="hidden" name="m" value="{{ p.month.first }}"><input type="hidden" name="back" value="{{ p.selected }}">{% if p.vue %}<input type="hidden" name="vue" value="{{ p.vue }}">{% endif %}
+            <input type="hidden" name="day" value="{{ pz.day }}">
+            <label for="coach-pause-date">Je reprends le</label><input type="date" id="coach-pause-date" name="until" min="{{ pz.min }}" max="{{ pz.max }}" required class="pf-coach-select"><button type="submit" id="coach-pause-go" class="pf-btn pf-btn-primary pf-btn-sm">OK</button>
+        </form>
+    </details>{% endif %}
     </div>{% endif %}
 </div>

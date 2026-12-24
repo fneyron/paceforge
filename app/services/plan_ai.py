@@ -307,14 +307,14 @@ _subscribe()
 # ── the dossier ─────────────────────────────────────────────────────────────
 
 def _off_days(plan: CoachingPlan) -> set[date]:
-    """« Je ne suis pas disponible ce jour » (plan.fixed["off"], when the calendar offers it)."""
+    """« Je ne suis pas disponible ce jour » (plan.fixed["off"]), and the days of a pause."""
     out = set()
     for value in (plan.fixed or {}).get("off") or []:
         try:
             out.add(date.fromisoformat(str(value)))
         except ValueError:
             continue
-    return out
+    return out | co.pause_days(plan)
 
 
 def ai_adjusted(row) -> bool:
@@ -580,7 +580,7 @@ async def dossier(db: AsyncSession, state: co.State, user: User) -> tuple[rules.
     for w in state.weeks:
         if w.monday > horizon:  # the weeks the window touches, no more (the dossier stays small)
             continue
-        info = {"target": w.target, "light": w.light, "easy": w.reason in ("ressenti", "manquees", cp.FORM)}
+        info = {"target": w.target, "light": w.light, "easy": w.reason in cp.EASED}
         weeks[w.monday] = rules.WeekBound(w.monday, w.target, w.limit, w.phase,
                                           cp.week_quality(w.monday, inp, info, w.phase, w.index))
     unavailable = {d for d in _off_days(plan) if today <= d <= horizon}
