@@ -18,7 +18,7 @@ function healthKitCode(error: unknown): number | undefined {
   }
 }
 
-export function readIssue(label: string, error: unknown): string {
+export function readIssue(label: string, error: unknown, service = 'Apple Santé'): string {
   if (error instanceof HealthReadTimeout) return `${label} : lecture interrompue par le délai maximal. Réessaie en gardant l’application ouverte.`;
   const code = healthKitCode(error);
   const message = error instanceof Error ? error.message : '';
@@ -28,7 +28,7 @@ export function readIssue(label: string, error: unknown): string {
   if (error instanceof HealthDataLocked || code === 6 || /\bprotected health data is inaccessible\b/i.test(message)) {
     return `${label} : données protégées indisponibles. Déverrouille l’iPhone, puis réessaie en gardant PaceForge ouvert.`;
   }
-  return `${label} : lecture indisponible. Réessaie dans Réglages → Apple Santé. Si l’erreur persiste, vérifie que PaceForge est à jour.`;
+  return `${label} : lecture indisponible. Réessaie dans Réglages → ${service}. Si l’erreur persiste, vérifie que PaceForge est à jour.`;
 }
 
 // Native health reads cannot be cancelled through these SDKs. Bound the wait;

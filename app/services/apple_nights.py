@@ -1,4 +1,4 @@
-"""Read-only HealthKit nights, kept per writer/device and per measurement method.
+"""Read-only nights of the phone (HealthKit, Health Connect), kept per writer/device and per measurement method.
 
 Raw intervals are validated and reduced here, never trusted as an already
 computed recovery score. Explicit wake takes precedence; gaps remain unknown.
@@ -17,12 +17,16 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app.models.health import HealthMetric
 from app.services.health import Daily
+from app.services.health_sources import phone_family
 
 logger = logging.getLogger(__name__)
 PREFIX = "Apple Santé:"
+PREFIXES = {"ios": PREFIX, "android": "Health Connect:"}
 SDNN_METHOD = "apple_sleep_sdnn_v1"
 HR_METHOD = "apple_sleep_hr_v1"
 RESP_METHOD = "apple_sleep_resp_v1"
+# Health Connect stores the RMSSD, never the SDNN (HeartRateVariabilityRmssdRecord): the same reduction, another statistic
+RMSSD_METHOD = "phone_sleep_rmssd_v1"
 
 
 class Strict(BaseModel):
@@ -66,6 +70,7 @@ class AppleNight(Strict):
     naps: list[list[Interval]] = Field(default_factory=list, max_length=12)
     hr: list[Reading] = Field(default_factory=list, max_length=5000)
     hrv_sdnn: list[Reading] = Field(default_factory=list, max_length=1000)
+    hrv_rmssd: list[Reading] = Field(default_factory=list, max_length=1000)
     resp: list[Reading] = Field(default_factory=list, max_length=5000)
 
     @model_validator(mode="after")
@@ -74,6 +79,8 @@ class AppleNight(Strict):
             zone = ZoneInfo(self.timezone)
         except (ZoneInfoNotFoundError, ValueError):
             raise ValueError("Fuseau inconnu.") from None
+        if self.hrv_sdnn and self.hrv_rmssd:
+            raise ValueError("Une seule mesure de VFC par nuit.")
         now = datetime.now(timezone.utc)
         if not now.astimezone(zone).date() - timedelta(days=90) <= self.date <= now.astimezone(zone).date():
             raise ValueError("Jour hors de la fenêtre autorisée.")
@@ -87,7 +94,7 @@ class AppleNight(Strict):
             lo, hi = min(s.start for s in intervals), max(s.end for s in intervals)
             if hi > now or hi - lo > timedelta(hours=18) or hi.astimezone(zone).date() != self.date:
                 raise ValueError("Fenêtre de sommeil incohérente.")
-        for readings, low, high in ((self.hr, 25, 230), (self.hrv_sdnn, 1, 400), (self.resp, 4, 60)):
+        for readings, low, high in ((self.hr, 25, 230), (self.hrv_sdnn, 1, 400), (self.hrv_rmssd, 1, 400), (self.resp, 4, 60)):
             if any(not low <= r.value <= high or r.at > now for r in readings):
                 raise ValueError("Mesure nocturne invalide.")
         return self
@@ -141,7 +148,7 @@ def reduce_night(packet: AppleNight):
                                 for name, kind in (("light", "core"), ("deep", "deep"), ("rem", "rem"), ("awake", "awake"))}
         rows.append(Daily("sleep", packet.date, minutes, detail))
         for metric, samples, method, minimum in (("hr_night", packet.hr, HR_METHOD, 12),
-                                                 ("hrv", packet.hrv_sdnn, SDNN_METHOD, 3),
+                                                 ("hrv", *((packet.hrv_rmssd, RMSSD_METHOD) if packet.hrv_rmssd else (packet.hrv_sdnn, SDNN_METHOD)), 3),
                                                  ("resp_night", packet.resp, RESP_METHOD, 3)):
             readings = filtered(samples, segs)
             # Sparse snippets must not masquerade as a whole-night summary (H).
@@ -182,7 +189,7 @@ def athlete_zone_name(name: str) -> str | None:
     return name
 
 
-async def ingest(db, user_id, packet, rows=None):
+async def ingest(db, user_id, packet, rows=None, platform="ios"):
     import asyncio
     # Overlap checks are quadratic in the intervals: keep them off the event loop
     # (the phone endpoint reduces the night after the token check, with no connection held).
@@ -197,7 +204,7 @@ async def ingest(db, user_id, packet, rows=None):
     if user is not None and not user.timezone and (zone := athlete_zone_name(packet.timezone)):
         # Until another service sets it, the phone's night zone defines the athlete's local day.
         user.timezone = zone
-    source = PREFIX + packet.source_id
+    source = PREFIXES[platform] + packet.source_id
     # Existing summaries survive empty/denied reads. A corrected sleep window
     # invalidates old heart summaries at read time through window_id matching.
     from sqlalchemy.dialects.postgresql import insert as pg_insert
@@ -214,22 +221,23 @@ async def ingest(db, user_id, packet, rows=None):
 
 
 def usable(row, sleep_rows):
-    if not row.source.startswith(PREFIX):
+    if (phone := phone_family(row.source)) is None:
         return True
     if row.metric in ("hrv", "hr_night", "resp_night"):
         sleep = sleep_rows.get((row.date, row.source))
-        expected = {"hrv": SDNN_METHOD, "hr_night": HR_METHOD, "resp_night": RESP_METHOD}[row.metric]
+        expected = {"hrv": SDNN_METHOD if phone == "Apple Santé" else RMSSD_METHOD, "hr_night": HR_METHOD, "resp_night": RESP_METHOD}[row.metric]
         return bool(sleep and (row.details or {}).get("method") == expected and
                     (row.details or {}).get("window_id") == (sleep.details or {}).get("window_id"))
     return True
 
 
 def supported_hrv(source, details):
-    """A nightly HRV PaceForge reads: its own (HRV_METHOD: COROS, Garmin, Oura), Apple Santé's SDNN, or WHOOP's RMSSD
+    """A nightly HRV PaceForge reads: its own (HRV_METHOD: COROS, Garmin, Oura), Apple Santé's SDNN, Health Connect's RMSSD, or WHOOP's RMSSD
     of the recovery (WHOOP_HRV_METHOD: one value per night, WHOOP's own, its series and baseline WHOOP's alone)."""
     from app.services.health import HRV_METHOD, WHOOP_HRV_METHOD
     if (details or {}).get("fused"):  # already sorted out device by device (night_fusion)
         return True
     method = (details or {}).get("method")
-    return method == HRV_METHOD or (bool(source and source.startswith(PREFIX)) and method == SDNN_METHOD) or (
+    phone = {"Apple Santé": SDNN_METHOD, "Health Connect": RMSSD_METHOD}.get(phone_family(source) or "")
+    return method == HRV_METHOD or (phone is not None and method == phone) or (
         source == "WHOOP" and method == WHOOP_HRV_METHOD)

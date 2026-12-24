@@ -359,6 +359,18 @@ test('Health Connect change tokens: no change reads nothing, a quota refusal sto
   assert.equal(quota.stored.state.retryAt, start + 3600000);
 });
 
+test('the nights’ change token moves once they are read and sent, whatever the days did', async () => {
+  const changed = { daysBack: 3, metrics: [] as Metric[], tokens: { weight: 'w1', nights: 'n2' } };
+  const run = async (overrides: Partial<EngineDeps>) => {
+    const f = fixture({ changes: async () => changed, readDaily: async () => ({ days: [], notices: [], complete: true }), ...overrides });
+    f.stored.state = { ...f.stored.state, tokens: { weight: 'w1', nights: 'n1' } };
+    await createEngine(f.deps).request('task');
+    return { token: f.stored.state.tokens.nights, sent: f.sent.map(s => s.path) };
+  };
+  assert.deepEqual(await run({}), { token: 'n2', sent: ['/api/mobile/nights'] });
+  assert.equal((await run({ readNights: async () => ({ nights: [], notices: [], complete: false }) })).token, 'n1');
+});
+
 test('Health Connect tokens move on only for categories read in full', async () => {
   const changed = { daysBack: 3, metrics: ['weight', 'steps'] as Metric[], tokens: { weight: 'w2', steps: 's2', hr_day: 'h2' } };
   const run = async (daily: Partial<HealthResult>) => {

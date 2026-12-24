@@ -32,15 +32,15 @@ def bridge_payload(html):
     return json.loads(re.search(r'<script id="paceforge-bridge-message" type="application/json">(.*?)</script>', html, re.S)[1])
 
 
-async def paired(client, user):
+async def paired(client, user, platform="ios"):
     login(client, user)
     verifier = "v" * 64
     challenge = digest(verifier)
-    response = await client.get(f"/mobile/connect?platform=ios&challenge={challenge}")
+    response = await client.get(f"/mobile/connect?platform={platform}&challenge={challenge}")
     assert response.status_code == 200
     assert response.headers["cache-control"] == "no-store"
     csrf = re.search(r'name="csrf_token" value="([^"]+)"', response.text)[1]
-    response = await client.post('/mobile/connect', data={"challenge": challenge, "platform": "ios", "csrf_token": csrf})
+    response = await client.post('/mobile/connect', data={"challenge": challenge, "platform": platform, "csrf_token": csrf})
     assert response.status_code == 200
     code = bridge_payload(response.text)['code']
     bad = await client.post('/api/mobile/exchange', json={"code": code, "verifier": "wrong" * 12})

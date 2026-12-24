@@ -37,7 +37,7 @@ longer yields for the days its parsers read, never a Garmin one):
                the sleepHeartRate readings selected like HRV ("points", scope);
                COROS: its « Sleep HR » line, which sits in the summary of the
                main sleep ("coros_sleep_summary", see docs/sante-v3-data-notes.md).
-- resp_night : overnight respiration (Garmin or Apple Santé); {method}.
+- resp_night : overnight respiration (Garmin, Apple Santé or Health Connect); {method}.
 - hr_day     : average heart rate of the day; {min, max} (a « watch worn » marker)
 - steps      : steps of the day; {kcal, exercise (min)} (same)
 - feel       : the former self-report (« ressenti », source "PaceForge"), no longer
@@ -68,6 +68,7 @@ from sqlalchemy import delete, func, insert, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.health import HealthMetric, HealthSample
+from app.services.health_sources import family
 from app.services.night_measurements import ASLEEP, WINDOW, series_source
 
 logger = logging.getLogger(__name__)
@@ -463,14 +464,14 @@ async def nights_upgraded(db: AsyncSession, user_id: int, source: str, today: da
 # fitness signal (compute_form, kept for its readers) compares only days on the
 # scale of the latest one (hrv_same_scale): never a COROS week against an
 # Apple baseline.
-RMSSD_SOURCES = ("COROS", "Garmin", "Oura", "WHOOP", "Withings", "Polar")
+RMSSD_SOURCES = ("COROS", "Garmin", "Oura", "WHOOP", "Withings", "Polar", "Health Connect")
 
 
 def hrv_same_scale(values: dict[date, float], sources: dict[date, str | None]) -> dict[date, float]:
     """The HRV days measured on the same scale as the latest one (see RMSSD_SOURCES)."""
     if not values:
         return values
-    rmssd = lambda d: sources.get(d) in RMSSD_SOURCES  # noqa: E731
+    rmssd = lambda d: family(sources.get(d)) in RMSSD_SOURCES  # noqa: E731
     latest = rmssd(max(values))
     return {d: v for d, v in values.items() if rmssd(d) == latest}
 
@@ -645,7 +646,7 @@ async def _daily_series(db: AsyncSession, user_id: int, lo: date, hi: date,
                 scoped.add(key)
         if metric == "hrv":
             hrv_sources[d] = source
-        sources.add(source if source in RMSSD_SOURCES else "Apple Santé")
+        sources.add(family(source) if family(source) in RMSSD_SOURCES else "Apple Santé")
     if "hrv" in series:
         series["hrv"] = hrv_same_scale(series["hrv"], hrv_sources)
     for key in scoped:
