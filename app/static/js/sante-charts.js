@@ -690,6 +690,7 @@
     chart.setOption(option);
     el.__pfEcKey = key;
     if (kind === "viz") follow(el, chart, pick, selValue);
+    deaf(chart);
     touches(el);
     if (el.parentNode && el.parentNode.classList.contains("pf-tl-wrap")) {  // the SVG's twin: show the drawing
       el.parentNode.classList.add("has-ec");
@@ -704,8 +705,16 @@
 
   // The finger on a chart, as on the SVG (pf-viz.js): a tap or a sideways drag reads a day, a vertical swipe scrolls
   // the page and chooses nothing. ECharts takes the first touch as a choice: scrolling left days chosen all down the
-  // page (owner's capture, 2026-12-24: « 12 oct. », « — »). It gets no touch, only what they turn out to mean
-  var SLOP = 8;
+  // page (owner's capture, 2026-12-24: « 12 oct. », « — »). It hears no touch (deaf), only what they turn out to mean.
+  // The page still hears them all: the slide back (back.js) may start over a chart
+  var SLOP = 8, EDGE = 24;   // EDGE: back.js's
+  function deaf(chart) {
+    var proxy = chart.getZr().handler.proxy, hear = proxy.trigger;
+    proxy.trigger = function (name, e) {   // touch events, or a finger's pointer events (Edge)
+      if (e && (/^touch/.test(e.type) || e.pointerType === "touch")) return this;
+      return hear.apply(this, arguments);
+    };
+  }
   function touches(el) {
     if (el.__pfEcTouch) return;
     el.__pfEcTouch = true;
@@ -719,12 +728,12 @@
     function on(type, run) {
       el.addEventListener(type, function (e) {
         if (e.target.closest && e.target.closest(".pf-ec-retry")) return;
-        e.stopPropagation(); run(e);
-      }, { capture: true, passive: type !== "touchend" });
+        run(e);
+      }, { passive: type !== "touchend" });
     }
     on("touchstart", function (e) {
       var p = e.touches[0];
-      from = e.touches.length === 1 ? { x: p.clientX, y: p.clientY, way: null } : null;
+      from = e.touches.length === 1 && p.clientX > EDGE ? { x: p.clientX, y: p.clientY, way: null } : null;
     });
     on("touchmove", function (e) {
       var p = e.touches[0];

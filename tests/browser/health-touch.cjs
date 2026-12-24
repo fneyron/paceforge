@@ -34,16 +34,20 @@ const base = process.env.PF_HEALTH_TOUCH_URL || 'http://127.0.0.1:8011';
       const tips = () => page.evaluate(() => [...document.querySelectorAll('.pf-ec > div')].filter(e => e.textContent
         && !e.querySelector('svg') && getComputedStyle(e).visibility !== 'hidden' && +getComputedStyle(e).opacity > 0).length);
       const rest = await readouts();
+      await page.evaluate(() => { document.addEventListener('touchstart', () => { window.heard = true; }); });
       await fits('the page');
       for (let i = 0; i < await page.locator('.pf-ec').count(); i++) {
         const at = await box(i);
         if (!at) continue;
         const y = at.y + at.height / 2, x = f => Math.min(at.x + at.width * f, width - 4);
         // a vertical swipe that starts on the chart
+        await page.evaluate(() => { window.heard = false; });
         await touch('touchStart', x(0.5), y);
         for (let k = 1; k <= 6; k++) await touch('touchMove', x(0.5) + k, y - 12 * k);
         await touch('touchEnd');
         await page.waitForTimeout(60);
+        assert.ok(await page.evaluate(() => window.heard),
+          `${key}: chart ${i} keeps its touches from the page (the slide back, back.js)`);
         assert.equal(await readouts(), rest, `${key}: chart ${i}, a scroll chose a day`);
         assert.equal(await tips(), 0, `${key}: chart ${i}, a scroll opened a tip`);
         for (const f of [0.05, 0.35, 0.65, 0.95]) {
