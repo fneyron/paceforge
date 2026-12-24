@@ -63,7 +63,10 @@
       tooltip: {
         confine: true, backgroundColor: t.surface, borderColor: t.line, borderWidth: 1, padding: [8, 10],
         textStyle: { color: t.ink, fontSize: 12, fontFamily: t.font },
-        extraCssText: "border-radius: 12px; box-shadow: 0 6px 24px rgba(0,0,0,.12);"
+        // never wider than its chart: ECharts keeps a tip on one line, and a long one made the whole page slide
+        // sideways on a phone (owner's capture, 2026-12-24)
+        extraCssText: "border-radius: 12px; box-shadow: 0 6px 24px rgba(0,0,0,.12); box-sizing: border-box; " +
+          "width: max-content; max-width: min(280px, 100%); white-space: normal; overflow-wrap: anywhere;"
       }
     };
   }
@@ -403,7 +406,13 @@
             lineStyle: { color: t.ok, type: "dashed" }, label: { show: false } };
           opt.series.push(beside(d.ref[0], d.ref[0].toLocaleString("fr-FR", { maximumFractionDigits: 1 }), 0), beside(d.ref[0], "habituel", -13, true));
         }
-        opt.pick = { at: function (k) { return k; }, back: function (k) { return k; } };
+        opt.pick = { at: function (k) { return k; }, back: function (k) {   // the measured day nearest the finger: a day without one says nothing (« — »)
+          for (var g = 0; g < n; g++) {
+            if (d.v[k - g] != null) return k - g;
+            if (d.v[k + g] != null) return k + g;
+          }
+          return k;
+        } };
       } else if (d.kind === "bars") {
         opt.yAxis.min = 0; opt.yAxis.max = d.clip != null ? d.clip : d.top; opt.yAxis.scale = false;
         if ((d.lines || []).length) {   // the server's labelled lines (« 8 h », « 4 h ») are the axis: no other numbers
@@ -681,6 +690,8 @@
     chart.setOption(option);
     el.__pfEcKey = key;
     if (kind === "viz") follow(el, chart, pick, selValue);
+    deaf(chart);
+    touches(el);
     if (el.parentNode && el.parentNode.classList.contains("pf-tl-wrap")) {  // the SVG's twin: show the drawing
       el.parentNode.classList.add("has-ec");
       chart.resize();
@@ -691,6 +702,74 @@
       el.__pfEcRo.observe(el);
     }
   }
+
+  // The finger on a chart, as on the SVG (pf-viz.js): a tap or a sideways drag reads a day, a vertical swipe scrolls
+  // the page and chooses nothing. ECharts takes the first touch as a choice: scrolling left days chosen all down the
+  // page (owner's capture, 2026-12-24: « 12 oct. », « — »). It hears no touch (deaf), only what they turn out to mean.
+  // The page still hears them all: the slide back (back.js) may start over a chart
+  var SLOP = 8, EDGE = 24;   // EDGE: back.js's
+  function deaf(chart) {
+    var proxy = chart.getZr().handler.proxy, hear = proxy.trigger;
+    proxy.trigger = function (name, e) {   // touch events, or a finger's pointer events (Edge)
+      if (e && (/^touch/.test(e.type) || e.pointerType === "touch")) return this;
+      return hear.apply(this, arguments);
+    };
+  }
+  function touches(el) {
+    if (el.__pfEcTouch) return;
+    el.__pfEcTouch = true;
+    var from = null;
+    function send(names, touch) {
+      var chart = window.echarts && window.echarts.getInstanceByDom(el), box = el.getBoundingClientRect();
+      if (chart) names.forEach(function (name) {
+        chart.getZr().handler.dispatch(name, { type: name, zrX: touch.clientX - box.left, zrY: touch.clientY - box.top });
+      });
+    }
+    function on(type, run) {
+      el.addEventListener(type, function (e) {
+        if (e.target.closest && e.target.closest(".pf-ec-retry")) return;
+        run(e);
+      }, { passive: type !== "touchend" });
+    }
+    on("touchstart", function (e) {
+      var p = e.touches[0];
+      from = e.touches.length === 1 && p.clientX > EDGE ? { x: p.clientX, y: p.clientY, way: null } : null;
+    });
+    on("touchmove", function (e) {
+      var p = e.touches[0];
+      if (!from) return;
+      if (!from.way) {
+        var dx = Math.abs(p.clientX - from.x), dy = Math.abs(p.clientY - from.y);
+        if (Math.max(dx, dy) <= SLOP) return;
+        from.way = dx > dy ? "scrub" : "scroll";
+      }
+      if (from.way === "scrub") { held = true; send(["mousemove"], p); }
+    });
+    on("touchend", function (e) {
+      var tap = from && !from.way, p = e.changedTouches[0];
+      from = null;
+      if (!tap) return;
+      if (e.cancelable) e.preventDefault();   // no mouse events made up from this touch: it is handled here
+      held = true;
+      send(["mousedown", "mousemove", "mouseup"], p);
+      setTimeout(function () { send(["click"], p); }, 60);   // once the point is chosen: the same one again lets it go
+    });
+    on("touchcancel", function () { from = null; });
+  }
+
+  // a touch anywhere else lets go of what a finger chose: back to the averages, no tip left open
+  var held = false;
+  document.addEventListener("touchstart", function (e) {
+    if (!held) return;
+    held = false;
+    charts.forEach(function (c) {
+      if (c.isDisposed()) return;
+      var fig = c.getDom().closest("figure[data-viz]");
+      if ((fig || c.getDom()).contains(e.target)) { held = true; return; }
+      c.dispatchAction({ type: "hideTip" });
+      if (fig && fig.__pfvizRest) fig.__pfvizRest();
+    });
+  }, { capture: true, passive: true });
 
   function epochs(d, step) {
     var stages = d.segs.filter(function (s) { return s[3] !== "nap" && s[3] !== "night"; });
@@ -734,7 +813,11 @@
       var info = e.axesInfo && e.axesInfo[0];
       if (!info || info.value == null) return;
       var i = pick.back(info.value);
-      if (i != null && i >= 0) { last = i; fig.__pfvizPick(i, false); }
+      if (i != null && i >= 0) {
+        last = i; fig.__pfvizPick(i, false);
+        // the finger between two measures: the line goes to the one that is read
+        if (pick.at(i) !== info.value) setTimeout(function () { if (!chart.isDisposed() && fig.__pfvizCur && fig.__pfvizCur() === i) show(i); }, 0);
+      }
     });
     var zr = chart.getZr(), last = null, before = null;
     zr.on("mousemove", function () { touched = true; });

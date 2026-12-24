@@ -140,6 +140,9 @@ def test_weigh_ins_with_a_long_gap_read_as_one_line_on_a_round_axis():
     assert bridge == [before[-1], after[0]]  # the time without a weigh-in is joined, dashed
     assert all(values[i] is not None for run in ec["joined"] for i, _ in run["pts"])  # no staircase between them
     assert c["mean"].count("M") == 2 and c["mean_gap"].count("M") == 1
+    # four weigh-ins in four days: their level, flat, not the hook of a window filling up (owner's capture, the same day)
+    assert [i for i, _ in after] == [85, 87] and after[0][1] == after[1][1] == pytest.approx(74.375, abs=0.05)
+    assert len({m for _, m in before}) > 2  # weeks of weigh-ins keep their curve
     assert _env().from_string("{% import 'partials/_viz.html' as v %}{{ v.viz_night_card(c, 'Poids') }}").render(
         c=c).count("is-gap") == 1
 

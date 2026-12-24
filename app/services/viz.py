@@ -45,6 +45,7 @@ import json
 import math
 import statistics
 from datetime import date, datetime, time, timedelta
+from itertools import pairwise
 
 from app.services.health_sources import phone_family
 
@@ -757,20 +758,23 @@ def day_ticks(days: list[date], xs: list[float]) -> list[dict]:
 
 # ── V3 night card: one nightly signal, a dot per night, the 7-night line, the normal ──
 
+SHORT_RUN_DAYS = 7  # (H) measures over fewer days than this show a level, not yet a trend
+
+
 def joined_mean(values: list, mean: list, gap: int) -> list[dict]:
     """The mean as one line through the measured days ({"pts": [[day, mean]], "gap": bool}): between two measures the
     window only drops old ones, a staircase that says nothing. Over more than `gap` days without a measure, a run of
-    its own (`gap`), drawn dashed: joined, never passed off as measured."""
-    pts = [[i, m] for i, (v, m) in enumerate(zip(values, mean, strict=True)) if v is not None and m is not None]
+    its own (`gap`), drawn dashed: joined, never passed off as measured. A run of a few days (SHORT_RUN_DAYS) is flat,
+    at the mean of its measures: its window was only filling up, and that drew a hook (owner's capture, 2026-12-24)."""
+    pts: list[list] = [[i, m] for i, (v, m) in enumerate(zip(values, mean, strict=True)) if v is not None and m is not None]
     solid: list[list[list]] = []
-    bridges: list[list[list]] = []
     for p in pts:
         if solid and p[0] - solid[-1][-1][0] <= gap:
             solid[-1].append(p)
-            continue
-        if solid:
-            bridges.append([solid[-1][-1], p])
-        solid.append([p])
+        else:
+            solid.append([p])
+    solid = [[[r[0][0], r[-1][1]], r[-1]] if 0 < r[-1][0] - r[0][0] < SHORT_RUN_DAYS else r for r in solid]
+    bridges = [[a[-1], b[0]] for a, b in pairwise(solid)]
     return [{"pts": r, "gap": False} for r in solid] + [{"pts": r, "gap": True} for r in bridges]
 
 
