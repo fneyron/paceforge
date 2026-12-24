@@ -28,6 +28,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app import features
 from app.config import settings
+from app.models.activity import Activity
 from app.models.coaching import CoachingSession
 from app.models.plan_ai import PlanAiCall, PlanMessage
 from app.models.user import User
@@ -36,7 +37,7 @@ from app.services import coaching_plan as cp
 from app.services import plan_ai
 from app.services import plan_ai_client as client
 from app.services import plan_ai_rules as rules
-from app.services import strength, viz
+from app.services import club, strength, viz
 
 logger = logging.getLogger(__name__)
 
@@ -66,10 +67,19 @@ TOO_LONG = f"Ton message est trop long : {MESSAGE_MAX} caractères au plus."
 GONE = "Ton plan a changé depuis cette réponse. Repose ta question pour une proposition à jour."
 
 
+class Club(BaseModel):
+    """One session of the athlete's club, on its date."""
+    date: str = Field(description="AAAA-MM-JJ, d'aujourd'hui à 8 semaines.")
+    minutes: int | None = Field(None, description="Sa durée en minutes ; vide si l'athlète ne l'a pas dite.")
+    hard: bool = Field(description="true : fractionné, côtes, seuil, piste, ou contenu inconnu ; false : sortie facile.")
+    text: str = Field("", description="Son contenu tel que l'athlète l'a dit (« 6 × 1000 m »), 60 caractères au plus.")
+
+
 class Answer(BaseModel):
     answer: str = Field(description="La réponse à l'athlète, en français, tutoiement, texte simple sans markdown.")
     changes: list[client.Change] = Field(description="Les changements proposés ; vide le plus souvent.")
     pause_days: int | None = Field(None, description="Une pause proposée, en jours à partir d'aujourd'hui ; vide sinon.")
+    club: list[Club] = Field(default_factory=list, description="Les séances club que l'athlète annonce ; vide sinon.")
     draw: Literal["semaines", "rien"] = Field("rien", description="Ce que l'app dessine sous la réponse.")
 
 
@@ -104,6 +114,25 @@ Ta place :
 - Si la personne parle d'idées suicidaires ou de se faire du mal, réponds avec chaleur, sans parler d'entraînement, et
   donne le 3114 (gratuit, jour et nuit, en France) et le 112. Si elle parle de se priver de manger ou de perdre du
   poids vite, ne donne aucun chiffre de calories ni de poids et oriente vers un médecin.
+
+Le débrief d'une séance faite (« fais le débrief », « c'était dur »…) :
+- En 2 à 4 phrases courtes : ce que la séance a donné face au prévu (durée, allure, fréquence cardiaque, tours : un ou
+  deux chiffres), ce que ça dit, puis la suite (la prochaine séance, telle quelle ou adaptée). Commence par ce qui
+  compte, pas par un compliment automatique.
+- Tiens compte de ce qu'il dit et de son ressenti. Si le dossier n'a pas les chiffres de la séance, dis-le et pars de
+  ce qu'il raconte ; s'il n'a rien raconté, pose une seule question.
+
+Les séances club (`club`) :
+- L'athlète annonce une séance de son club, d'un groupe ou d'un entraîneur (« aujourd'hui j'ai ma séance club », un
+  planning collé avec des dates) : mets chaque séance dans `club`, à sa date. Convertis les jours en dates d'après
+  `today` ; un planning sans année est à venir. Durée non dite : laisse vide, ne la demande pas.
+- L'app réécrit alors elle-même le plan autour (la séance club prend la place de la séance intense de la semaine, les
+  jours durs voisins s'écartent) et dessine les semaines avant et après sous ta réponse. Laisse donc `changes` et
+  `pause_days` vides, et n'annonce pas quelles séances bougent : dis en une ou deux phrases ce que tu as compris.
+- `club_sessions` du dossier : celles déjà notées. La même date de nouveau la remplace. Pour en retirer une : ouvrir la
+  séance dans Coaching, puis « Retirer ». Une séance club toutes les semaines sans fin : « + » puis « Une séance » et
+  « Chaque semaine ».
+- Une séance club déjà faite, ou une date passée : c'est un débrief, pas un ajout.
 
 Le dessin (`draw`) : « semaines » quand ta réponse parle de la charge, du volume ou de la progression : l'app montre
 alors les semaines autour de celle-ci, couru et prévu. Sinon « rien ».
@@ -272,6 +301,8 @@ async def _context(db: AsyncSession, state: co.State, user: User) -> tuple[rules
 
     frame, slots, d = await plan_ai.dossier(db, state, user, narrow=True)
     d["strength_sessions"] = _gym(state)
+    d["club_sessions"] = [{"date": x["day"].isoformat(), "minutes": x["minutes"], "hard": x["hard"], "text": x["text"]}
+                          for x in club.of(state.plan) if x["day"] >= state.clock.today]
     pause = co.pause_at(state.plan, state.clock.today)
     d["pause"] = {"from": pause[0].isoformat(), "to": pause[1].isoformat()} if pause else None
     topics = coaching_method.method(state, ai=False, shared=False)["topics"]
@@ -312,7 +343,7 @@ async def answer(db: AsyncSession, message_id: int, now: datetime | None = None,
                 if said is not None and not said.answer.strip():
                     said, result.status = None, client.INVALID
                 if said is not None:
-                    proposal = propose(frame, slots, before, said)
+                    proposal = propose_club(state, said) or propose(frame, slots, before, said)
                     if said.draw == "semaines":  # which drawing, never its figures: the page reads them itself
                         proposal = {**(proposal or {}), "draw": said.draw}
     except Exception:
@@ -338,6 +369,16 @@ async def answer(db: AsyncSession, message_id: int, now: datetime | None = None,
         kept.proposal = proposal
     await db.commit()
     return said is not None and kept is not None
+
+
+def propose_club(state: co.State, said: Answer) -> dict | None:
+    """The club's sessions the plan can hold, with the weeks they change drawn before and after: the rules write them
+    (services/club), never the model."""
+    new = club.clean(said.club, state.rows, state.inputs, state.clock.today)
+    if not new:
+        return None
+    return {"club": [{"day": x["day"].isoformat(), "minutes": x["minutes"], "hard": x["hard"], "text": x["text"]}
+                     for x in new], "weeks": club.preview(state, new)}
 
 
 def propose(frame: rules.Frame, slots: list[rules.Slot], before: dict[int, dict], said: Answer) -> dict | None:
@@ -378,7 +419,13 @@ async def apply(db: AsyncSession, user: User, message_id: int, now: datetime | N
         return m  # a second tap
     state = await co.sync(db, plan, user, now)
     c = state.clock
-    if said.get("pause"):
+    if said.get("club"):
+        new = club.clean([Club(date=x["day"], minutes=x["minutes"], hard=x["hard"], text=x["text"])
+                          for x in said["club"]], state.rows, state.inputs, c.today)
+        if len(new) < len(said["club"]):  # a day gone by, done, or taken since
+            raise co.Invalid(GONE)
+        await club.put(db, state, new)
+    elif said.get("pause"):
         # « à partir d'aujourd'hui » is the day it was said
         if _aware(m.created_at).astimezone(c.zone).date() != c.today:
             raise co.Invalid(GONE)
@@ -410,7 +457,7 @@ async def apply(db: AsyncSession, user: User, message_id: int, now: datetime | N
 
 def offers(m: PlanMessage) -> bool:
     """Something to apply, not only a drawing."""
-    return bool(m.proposal and (m.proposal.get("pause") or m.proposal.get("changes")))
+    return bool(m.proposal and (m.proposal.get("pause") or m.proposal.get("changes") or m.proposal.get("club")))
 
 
 def _versus(before: dict | None, after: dict) -> dict | None:
@@ -428,6 +475,21 @@ def _versus(before: dict | None, after: dict) -> dict | None:
 
 
 SAID_BY_SHAPE = {plan_ai.LABELS[k] for k in ("status", "minutes", "kind")}
+
+
+def _grids(weeks) -> list[dict]:
+    """The weeks a club's timetable changes, a day a column: each session a bar as long as it lasts, in its colour."""
+    from app.services import coaching_view as cv
+
+    longest = max((x[1] for w in weeks for side in ("before", "after") for x in w[side] if x), default=0) or 1
+
+    def bars(cells) -> list[dict | None]:
+        return [{"h": max(round(100 * x[1] / longest), 15), "cls": cv.KIND_CLASS.get(x[0], "easy"), "club": x[2],
+                 "said": f"{viz.JOURS_L[i]} : {club.NAME if x[2] else cp.KINDS.get(x[0], x[0])}, {viz.hm(x[1])}"}
+                if x else None for i, x in enumerate(cells)]
+
+    return [{"title": f"Semaine du {viz.d_short(date.fromisoformat(w['monday'])).split(' ', 1)[1]}",
+             "before": bars(w["before"]), "after": bars(w["after"])} for w in weeks]
 
 
 def _title(x: dict) -> str:
@@ -449,7 +511,7 @@ def view(rows: list[PlanMessage], now: datetime, zone) -> list[dict]:
         failed = m.status == ERROR or (m.status == PENDING and not waiting(m, now))
         item: dict = {"id": m.id, "mine": m.role == USER, "text": FAILED if failed else plan_ai.tidy(m.text),
                 "failed": failed, "waiting": waiting(m, now), "changes": [], "pause": None, "can_apply": False,
-                "applied": m.applied_at is not None, "day": None, "weeks": None,
+                "applied": m.applied_at is not None, "day": None, "weeks": None, "club": [], "grids": [],
                 "date": None if day == before else _day(day, today)}
         before = day
         if m.proposal and not failed:
@@ -459,7 +521,12 @@ def view(rows: list[PlanMessage], now: datetime, zone) -> list[dict]:
                          if not (versus and c["label"] in SAID_BY_SHAPE)]
                 item["changes"].append({"title": _title(x), "changes": words, "versus": versus})
             item["pause"] = m.proposal.get("pause")
-            item["day"] = min((x["after"]["day"] for x in m.proposal.get("changes") or ()), default=None)
+            for x in m.proposal.get("club") or ():
+                item["club"].append({"title": viz.d_short(date.fromisoformat(x["day"])), "dur": viz.hm(x["minutes"]),
+                                     "hard": x["hard"], "text": x["text"]})
+            item["grids"] = _grids(m.proposal.get("weeks") or ())
+            item["day"] = min([*(x["after"]["day"] for x in m.proposal.get("changes") or ()),
+                               *(x["day"] for x in m.proposal.get("club") or ())], default=None)
             item["can_apply"] = m is rows[-1] and not item["applied"] and offers(m)
         out.append(item)
     return out
@@ -477,10 +544,44 @@ async def draw(db: AsyncSession, user: User, rows: list[PlanMessage], items: lis
     items[asked]["weeks"] = screen.around(strip["bars"]) if strip else None
 
 
-async def about(db: AsyncSession, user: User, session_id: int | None) -> str:
-    """The start of a message on one session (the link in its detail), for the athlete to finish."""
-    row = await db.get(CoachingSession, session_id) if session_id else None
-    if row is None or row.user_id != user.id:
-        return ""
-    return (f"À propos de ma séance du {viz.JOURS_L[row.day.weekday()]} {row.day.day} "
-            f"({cp.title(row.kind, row.structure)}, {viz.hm(row.minutes)}) : ")
+def _day_said(day: date) -> str:
+    return f"{viz.JOURS_L[day.weekday()]} {day.day}"
+
+
+async def about(db: AsyncSession, user: User, session_id: int | None, run_id: int | None = None) -> dict | None:
+    """The session, or the run outside the plan, a chat icon was tapped on: {"title", "asks": the messages one tap
+    sends, "draft": the start of the athlete's own}. None for anything that is not theirs."""
+    today = (await co.clock(db, user)).today
+    opened = bool(session_id or run_id)
+    if session_id:
+        row = await db.get(CoachingSession, session_id)
+    elif not run_id:  # opened from the top of Coaching: today's session, its messages only
+        row = (await db.execute(select(CoachingSession).where(
+            CoachingSession.user_id == user.id, CoachingSession.day == today, CoachingSession.status != co.CANCELLED)
+            .order_by(CoachingSession.id).limit(1))).scalar_one_or_none()
+    else:
+        row = None
+    if row is not None and row.user_id == user.id and row.status != co.CANCELLED:
+        name, when = cp.title(row.kind, row.structure), _day_said(row.day)
+        what = f"ma séance du {when} ({name}, {viz.hm(row.minutes)})"
+        if row.status == co.PLANNED and row.day >= today:
+            asks = [] if row.kind == cp.RACE or cp.is_event(row.structure) else [
+                ("group", "C’est ma séance club", f"Le {when}, j’ai ma séance club à la place de : {name}. Adapte mon plan."),
+                ("clock", "J’ai moins de temps", f"J’ai moins de temps pour {what}. Raccourcis-la.")]
+            asks.append(("info", "À quoi elle sert ?", f"À quoi sert {what} ?"))
+        elif row.status == co.DONE:
+            asks = [("chart", "Fais le débrief", f"Fais le débrief de {what}."),
+                    ("heart", "C’était trop dur", f"C’était trop dur : {what}. On adapte la suite ?")]
+        else:
+            asks = [("repeat", "Je l’ai ratée", f"J’ai raté {what}, je fais quoi ?")]
+        return {"title": f"{name} · {viz.d_short(row.day)}", "asks": asks,
+                "draft": f"À propos de {what} : " if opened else ""}
+    run = await db.get(Activity, run_id) if run_id else None
+    if run is None or run.user_id != user.id or run.start_date is None:
+        return None
+    c = await co.clock(db, user)
+    day = _aware(run.start_date).astimezone(c.zone).date()
+    what = f"ma sortie hors plan du {_day_said(day)}"
+    return {"title": f"Sortie hors plan · {viz.d_short(day)}", "draft": f"À propos de {what} : ",
+            "asks": [("chart", "Fais le débrief", f"Fais le débrief de {what}."),
+                     ("group", "C’était ma séance club", f"{what[0].upper()}{what[1:]} était ma séance club. On adapte la suite ?")]}

@@ -661,6 +661,9 @@ def fixed_state(fixed: tuple[cp.Fixed, ...], plan: CoachingPlan | None = None) -
     strong = (plan.fixed or {}).get("strength") if plan is not None else None
     if strong:
         out["strength"] = strong  # … and what they said of the strength sessions (services/strength)
+    club = (plan.fixed or {}).get("club") if plan is not None else None
+    if club:
+        out["club"] = club  # … and the club's sessions (services/club)
     return out or None
 
 
@@ -1349,6 +1352,9 @@ async def sync(db: AsyncSession, plan: CoachingPlan, user: User, now: datetime |
     from app.services import coaching_around, coaching_events
 
     occasions, starts = await coaching_events.occasions(db, user.id, acts, sport, c, since, goal, plan.start_monday)
+    from app.services import club
+
+    occasions = (*occasions, *club.occasions(plan))  # … and the club's sessions they said
     read_adaptations(plan, mine, done_minutes, c.today, fresh, low, targets, coaching_around.race_weeks(occasions))
     inp = inputs(plan, goal, recent_runs(runs, own_rows(plan, rows), since), occasions)
     weeks = cp.build(inp, since)

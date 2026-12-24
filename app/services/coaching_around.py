@@ -35,10 +35,14 @@ def structure(occasion: cp.Occasion, kind: str, minutes: int, spike: bool) -> di
     """The event as the plan's session: no repetition nor target (its content is the group's), what it counts as. A
     race is hard from start to finish; an outing is easy."""
     race = occasion.kind == cp.OCCASION_RACE
-    text = AS_LONG if kind == cp.LONG else AS_QUALITY if race else AS_DAY
+    text = AS_LONG if kind == cp.LONG else AS_QUALITY if race or occasion.hard else AS_DAY
     out = {"key": cp.EVENT_KEY, "event": occasion.event, "race": race, "hard": minutes if race else 0,
            "text": f"{text} {SPIKE_NOTE}" if spike else text,
            "steps": [{"t": "club", "min": minutes, "level": 3 if race else 2}]}
+    if occasion.kind == cp.OCCASION_CLUB:
+        out |= {"club": True, "name": occasion.name, "hard": cp.fixed_hard(minutes) if occasion.hard else 0,
+                "text": f"{occasion.text}. {text}" if occasion.text else text}
+        out["steps"] = [{"t": "club", "min": minutes, "level": 4 if occasion.hard else 2}]
     if race:
         before, after = ease_days(occasion, minutes)
         out["autour"] = [before, after]  # the light days around it, drawn on the day itself
@@ -156,18 +160,18 @@ class _Week:
         if day < first or day in self.blocked or (there is not None and there.kind == cp.RACE):
             return
         own = o.sport is None or o.sport == self.inp.sport
-        race = o.kind == cp.OCCASION_RACE
+        hard = o.kind == cp.OCCASION_RACE or o.hard
         before, count = self.minutes(), len(self.by)
         longs = [s for d, s in self.by.items() if s.kind == cp.LONG and d not in self.blocked]
         usual = longs[0] if longs else None
         minutes = o.minutes or (there.minutes if there is not None else DEFAULT_MINUTES)
-        if not own:
-            as_long = False  # a ride in a running plan is no long run
+        if not own or o.hard:
+            as_long = False  # a ride in a running plan is no long run, nor is a club's intervals
         elif o.minutes is None:
             as_long = there is not None and there.kind == cp.LONG
         else:
             as_long = minutes >= (LONG_LIKE * usual.minutes if usual is not None else LONG_ALONE)
-        kind = cp.LONG if as_long else cp.QUALITY if race and own else cp.FOOTING
+        kind = cp.LONG if as_long else cp.QUALITY if hard and own else cp.FOOTING
         said = structure(o, kind, minutes, bool(own and self.limit is not None and minutes > self.limit))
         if not own:
             said = cp.with_sport(said, o.sport)
@@ -181,7 +185,7 @@ class _Week:
             freed = usual.day
         if there is not None and (cp.is_weekly(there.structure) or (as_long and there.kind == cp.LONG)):
             there = None  # replaced
-        if race and own:
+        if hard and own:
             if there is not None and there.kind in (cp.QUALITY, cp.HILLS):
                 there = None
             else:
@@ -263,7 +267,7 @@ def arrange(monday: date, sessions: list[cp.Planned], inp: cp.Inputs, limit: int
     base = dict(week.by)
     for o in sorted(near, key=lambda o: (o.known, o.day, o.event)):
         if o.day > sunday or o.last < monday:  # beside the week: a hard event keeps its neighbours easy
-            if o.kind != cp.OCCASION_OUTING or (o.minutes or 0) >= LONG_ALONE and o.sport in (None, inp.sport):
+            if o.hard or o.kind in (cp.OCCASION_RACE, cp.OCCASION_STAY) or (o.minutes or 0) >= LONG_ALONE and o.sport in (None, inp.sport):
                 side = {o.day if o.day > sunday else o.last}
                 week.outside |= side
                 week.keep_away(side, o.known)

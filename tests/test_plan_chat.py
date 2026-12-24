@@ -96,7 +96,7 @@ async def test_a_session_opens_its_own_question_never_another_athletes(client, d
     other = User(email="autre@x.fr", email_verified=True, timezone="UTC")
     db_session.add(other)
     await db_session.flush()
-    assert await plan_chat.about(db_session, other, row.id) == ""
+    assert await plan_chat.about(db_session, other, row.id) is None
 
 
 # ── the exchange ────────────────────────────────────────────────────────────

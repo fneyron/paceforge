@@ -352,6 +352,7 @@ class Fixed:
 # ── the events the athlete comes to (docs/coaching.md › « Les événements ») ──
 EVENT_KEY = "evenement"  # its session's structure's key
 OCCASION_OUTING, OCCASION_RACE, OCCASION_STAY = "sortie", "course", "stage"  # the event's kind (events.KINDS)
+OCCASION_CLUB = "club"  # a club's session the athlete said (services/club), no event
 
 
 @dataclass(frozen=True)
@@ -368,6 +369,8 @@ class Occasion:
     # negative, so that no real event ever shares it
     route: int | None = None
     name: str = ""
+    hard: bool = False  # a club's session: intervals, hills, tempo; False: an easy one
+    text: str = ""  # … and what the club announced
 
     @property
     def last(self) -> date:
@@ -947,6 +950,11 @@ def is_event(structure: dict | None) -> bool:
     return (structure or {}).get("key") == EVENT_KEY
 
 
+def is_club(structure: dict | None) -> bool:
+    """A club's session the athlete said (services/club): held as an event is, its content the club's."""
+    return is_event(structure) and bool((structure or {}).get("club"))
+
+
 def race_name(structure: dict | None) -> str:
     """The name of the athlete's own race on the way (« Mes courses »), "" for any other session."""
     s = structure or {}
@@ -1129,6 +1137,8 @@ def title(kind: str, structure: dict | None) -> str:
         return DECLARED_NAME
     if is_event(structure) and (structure or {}).get("race"):
         return KINDS[RACE]
+    if is_club(structure):
+        return str((structure or {}).get("name"))
     if is_event(structure) and kind == FOOTING:
         return "Sortie vélo" if is_bike(structure) else "Sortie"
     if is_fixed(structure):

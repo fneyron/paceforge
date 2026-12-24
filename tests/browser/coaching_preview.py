@@ -386,6 +386,13 @@ def preview_chat() -> None:
                             "ta sortie longue.",
                             changes=[{"ref": free["ref"], "action": "duration", "minutes": 30,
                                       "reason": "Semaine au-dessus de ta moyenne : 30 min suffisent."}])
+            elif "club" in asked:
+                day = date.fromisoformat(d["today"])
+                said.update(answer="C’est noté. Voici ta semaine avec le club.", club=[
+                    {"date": (day + timedelta(days=n)).isoformat(), "minutes": m, "hard": True, "text": t}
+                    for n, m, t in ([(0, 75, "")] if "planning" not in asked else [(5, 75, "6 × 1000 m"), (12, 90, "côtes")])])
+            elif "débrief" in asked:
+                said.update(answer="Séance tenue : 36 min pour 36 prévues, à l’aise. Demain, garde ton footing tel quel.")
             await asyncio.sleep(3)
             return SimpleNamespace(stop_reason="end_turn", stop_details=None, usage=None,
                                    content=[SimpleNamespace(type="text", text=json.dumps(said))])

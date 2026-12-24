@@ -1,7 +1,7 @@
 {#- « Discuter de mon plan »: the messages and what the last answer proposes, the part that scrolls. While an answer is on
     its way the block asks for it every second. data-draft: a message refused goes back in the field (static/js/plan-chat.js). -#}
 {% from "partials/_icons.html" import icon %}
-{% from "partials/_coach_visuals.html" import days, versus, weeks %}
+{% from "partials/_coach_visuals.html" import clubweek, days, versus, weeks %}
 {% set swap = 'hx-target="#chat" hx-swap="outerHTML"' %}
 <div id="chat" class="pf-chat"{% if error and draft %} data-draft="{{ draft }}"{% endif %}>
     {% if items %}
@@ -14,10 +14,13 @@
             <noscript><p class="pf-chat-foot"><a href="/coaching/discussion#fin">Voir la réponse</a></p></noscript>
             {% else %}<p class="pf-chat-text">{{ m.text }}</p>{% endif %}
             {% if m.weeks %}{{ weeks(m.weeks) }}{% endif %}
-            {% if (m.changes or m.pause) and (m.can_apply or m.applied) %}
+            {% if (m.changes or m.pause or m.club) and (m.can_apply or m.applied) %}
             <div class="pf-chat-offer">
                 {% if m.pause %}<h2>Pause de {{ m.pause }} jour{{ "s" if m.pause > 1 }}, dès {{ "aujourd’hui" if not m.applied else "ce jour-là" }}</h2>
                 {{ days(m.pause, easy=m.pause > chat.cp.PAUSE_SHORT) }}
+                {% elif m.club %}<h2>{{ "Ta séance club" if m.club|length == 1 else m.club|length ~ " séances club" }}</h2>
+                <ul class="pf-clubs">{% for x in m.club %}<li class="{{ 'is-hard' if x.hard else 'is-easy' }}"><b>{{ x.title }}</b><span>{{ x.dur }}{% if x.text %} · {{ x.text }}{% elif not x.hard %} · facile{% endif %}</span></li>{% endfor %}</ul>
+                {% for g in m.grids %}{{ clubweek(g) }}{% endfor %}
                 {% else %}
                 <ul>{% for x in m.changes %}<li><h2>{{ x.title }}</h2>
                     {% if x.versus %}{{ versus(x.versus) }}{% endif %}
@@ -32,7 +35,7 @@
     </ol>
     {% else %}
     <ol class="pf-chat-log"><li class="pf-chat-msg"><p class="pf-chat-text">{{ chat.CONSENT }}</p></li></ol>
-    {% if not draft %}
+    {% if not draft and not (about and about.draft) %}
     <form class="pf-chat-starters" method="post" action="/coaching/discussion" hx-post="/coaching/discussion" {{ swap|safe }} hx-disabled-elt="find button">
         {% for i, s in chat.STARTERS %}<button type="submit" name="text" value="{{ s }}">{{ icon(i, "w-5 h-5", "2") }}{{ s }}</button>{% endfor %}
     </form>
