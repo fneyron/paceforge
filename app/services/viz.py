@@ -907,6 +907,7 @@ def night_card(key: str, days: list[date], values: list, *, band: list, prov: li
     measured = sum(1 for v in values if v is not None)
     watches = carried(sources, values) if sources else None
     full, temp = _band_runs(band, prov, watches)
+    mean_watches = list(mean_sources) if mean_sources is not None else (list(sources) if sources else None)
     hs = X1 / max(n, 1) / 2  # a band known on one night only spans that night's slot
     ys = {k: ([y(b[0]) if b else None for b in runs], [y(b[1]) if b else None for b in runs])
           for k, runs in (("full", full), ("prov", temp))}
@@ -914,7 +915,7 @@ def night_card(key: str, days: list[date], values: list, *, band: list, prov: li
           "v": [_r(v) for v in values], "mean": [_r(v) for v in mean],
           "lo": [_r(b[0]) if b else None for b in band], "hi": [_r(b[1]) if b else None for b in band],
           "prov": [bool(p) for p in prov], "groups": watches,
-          "mgroups": list(mean_sources) if mean_sources is not None else (list(sources) if sources else None),
+          "mgroups": mean_watches,
           "ref": [reference[0], reference[1]] if reference else None, "last": last}
     few = n <= 31 or measured <= 31  # few points: each one large enough to see
     ec["dot"] = 6 if few else 4
@@ -923,7 +924,7 @@ def night_card(key: str, days: list[date], values: list, *, band: list, prov: li
         joined = joined_mean(values, mean, join_gap)
         ec["step"] = step
         ec["joined"] = [{"pts": [[i, _r(v)] for i, v in run["pts"]], "gap": run["gap"]} for run in joined]
-    bridges = [] if joined is not None else mean_bridges(mean, ec["mgroups"])
+    bridges = [] if joined is not None else mean_bridges(mean, mean_watches)
     ec["bridges"] = bridges
     half = min(hs * 0.5, 3)
     return {"key": key, "n": n, "W": W, "H": H, "X1": X1, "top": top, "bottom": bottom, "ec": ec,
