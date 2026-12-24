@@ -698,7 +698,7 @@ FIXED_NEXT = {-1: "la veille", 1: "le lendemain"}
 def fixed_warnings(fixed: tuple[cp.Fixed, ...], long_day: int) -> list[str]:
     """« Ta séance du samedi est la veille de ta sortie longue : deux jours durs de suite. » — said where a weekly
     session is set, and of two of them side by side (Stanley 2013: 48 h after a hard effort); nothing is moved (the
-    athlete chose the days; the weeks then say it, as for any two hard days)."""
+    athlete chose the days; the weeks say nothing of it)."""
     out = [f"Ta séance du {JOURS_L[f.day]} est {word} de ta sortie longue : deux jours durs de suite."
            for f in fixed for gap, word in FIXED_NEXT.items() if (f.day - long_day) % 7 == gap % 7]
     out += [f"Tes séances du {JOURS_L[a.day]} et du {JOURS_L[b.day]} se suivent : deux jours durs de suite."
@@ -1759,7 +1759,8 @@ def move(rows: list[CoachingSession], row: CoachingSession, target: date, today:
     - `free`: the days that hold a run no session took. An earlier day of this week is accepted when it is one of
       them: the next reading links the run and the session (« c'était ma séance de mardi »).
     - A planned session already on the day chosen takes the day left (they swap), when that day is still to come.
-    Two hard days side by side are never refused here: the calendar warns (coaching_view), the person decides."""
+    Two hard days side by side are never refused here: the days that make them are marked while the day is chosen
+    (coaching_view.drop), the person decides."""
     if not movable(row, today):
         raise Invalid("Cette séance ne se déplace pas.")
     if target < today and not (target in free and cp.monday_of(target) == cp.monday_of(today)):

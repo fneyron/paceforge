@@ -372,7 +372,8 @@ async def test_a_hard_session_the_day_after_is_moved_and_put_back(client, people
     assert "Séance reportée de mercredi, lendemain de la séance intense de mardi." in thu_page
     assert "Séance déplacée de jeudi." in (await client.get("/coaching/calendar?d=2026-11-18", headers=HTMX)).text
     state = await co.sync(db_session, await co.get_plan(db_session, athlete.id), athlete)
-    assert not cv.hard_neighbours(state.rows, TUE)
+    hard = sorted(r.day for r in state.rows if r.kind in cp.HARD and r.status in (co.PLANNED, co.DONE) and r.day >= TUE)
+    assert all((b - a).days > 1 for a, b in zip(hard, hard[1:], strict=False)), "never two hard days in a row"
     await client.post(f"/coaching/runs/{run_id}/corriger", data={}, headers=HTMX)
     rows = await _rows(db_session, athlete)
     assert [x for x in _state_of(rows, answers=False) if x[1] != TUE] == [x for x in before if x[1] != TUE]
