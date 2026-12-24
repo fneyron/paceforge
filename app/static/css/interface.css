@@ -2325,6 +2325,8 @@ html.pf-coach-locked, html.pf-coach-locked body { overflow: hidden; }
    solid inside it from the bottom, on the same scale (a week run over its plan rises above the pale bar) */
 .pf-cal-bar.is-ran i { background: color-mix(in srgb, rgb(var(--p)) 30%, rgb(var(--pf-surface))); }
 .pf-cal-bar b { position: absolute; left: 1.5px; right: 1.5px; bottom: 0; height: calc(var(--d) * 1%); border-radius: 3px 3px 1px 1px; background: rgb(var(--p)); pointer-events: none; }
+/* a race on the way (docs/coaching.md › « Les courses de préparation »): a small flag on its week's bar */
+.pf-cal-bar em { position: absolute; left: 50%; bottom: min(calc(var(--h) * 1% - 2px), calc(100% - 9px)); width: 9px; height: 12px; margin-left: -3px; background: rgb(var(--pf-coach-race)); clip-path: polygon(0 0, 100% 28%, 20% 56%, 20% 100%, 0 100%); pointer-events: none; }
 /* the keyboard's ring hugs the bar (owner, 19 Dec 2026: a frame as tall as the strip stood over the bar after a click —
    the link's own ring, drawn again when the swap put the focus back): none after a tap or a click */
 .pf-cal-bar:focus-visible { outline: none; }
@@ -3301,6 +3303,20 @@ select:is(.pf-input, .pf-coach-select):focus-visible { border-radius: 14px; }
 .pf-days > .pf-days-up { flex: none; display: inline-flex; align-items: flex-end; gap: 3px; height: 22px; margin-left: 5px; }
 .pf-days-up > i { width: 9px; border-radius: 3px; background: rgb(var(--pf-coach-easy)); }
 .pf-days-up > i:nth-child(1) { height: 9px; } .pf-days-up > i:nth-child(2) { height: 15px; } .pf-days-up > i:nth-child(3) { height: 22px; }
+.pf-racedays { margin-top: 12px; }
+.pf-racedays-row { display: flex; align-items: flex-end; gap: 3px; }
+.pf-racedays-row > i { flex: 1 1 0; min-width: 4px; max-width: 26px; height: 12px; border-radius: 4px; background: rgb(var(--pf-coach-easy) / .75); }
+.pf-racedays-row > i.is-after { background: rgb(var(--pf-coach-easy) / .4); }
+.pf-racedays-row > b { flex: none; display: grid; place-items: center; width: 28px; height: 28px; margin: 0 2px; border-radius: 8px; background: rgb(var(--pf-coach-race)); color: rgb(var(--pf-surface)); }
+.pf-racedays-said { display: flex; flex-wrap: wrap; gap: 2px 14px; margin-top: 6px; font-size: 0.8125rem; color: rgb(var(--pf-gray-600)); }
+.pf-coach-curve { display: flex; align-items: center; gap: 0 10px; min-height: 44px; width: fit-content; max-width: 100%; font-size: 0.875rem; color: rgb(var(--pf-gray-600)); text-decoration: none; }
+.pf-coach-curve svg { flex: none; overflow: visible; }
+.pf-coach-curve polyline { fill: none; stroke: rgb(var(--pf-accent)); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.pf-coach-curve circle { fill: rgb(var(--pf-accent)); }
+.pf-coach-curve line { stroke: rgb(var(--pf-gray-400)); stroke-width: 1.2; stroke-dasharray: 3 3; }
+.pf-coach-curve > * { white-space: nowrap; }
+.pf-coach-curve b { color: rgb(var(--pf-ink)); }
+.pf-coach-curve small { font-size: 0.8125rem; font-weight: 600; }
 .pf-days.is-grid { display: grid; grid-template-columns: repeat(7, 8px); justify-content: center; gap: 3px; height: auto; }
 .pf-days.is-grid > i { width: 8px; height: 8px; border-radius: 2.5px; }
 .pf-days.is-grid > i.is-in { background: rgb(var(--pf-accent-strong)); }

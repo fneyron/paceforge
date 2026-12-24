@@ -374,8 +374,22 @@ async def race_times(db: AsyncSession, plan: CoachingPlan, route, today: date) -
         logger.exception("Coaching: the race's prediction failed for user %d", plan.user_id)
     objective, estimate = times or (None, None)
     plan.goal_state = {"route": route.id, "sig": sig, "day": today.isoformat(), "objective_s": objective,
-                       "estimate_s": estimate}
+                       "estimate_s": estimate, **_history(kept, route, today, estimate)}
     return objective, estimate
+
+
+HISTORY_WEEKS = 60  # choix pratique: a plan's horizon and some: one point a week, a few bytes each
+
+
+def _history(kept: dict, route, today: date, estimate: int | None) -> dict:
+    """The estimate week after week (docs/coaching.md › « La courbe du temps prévu »): {"history": [[day, seconds]…],
+    "course"}, the last reading of each week. Another race, or a course of another length, starts it again."""
+    course = f"{route.id}|{round(route.total_distance_km or 0, 1)}|{round(route.total_elevation_gain or 0)}"
+    points = list(kept.get("history") or []) if kept.get("course") == course else []
+    if estimate:
+        monday = cp.monday_of(today).isoformat()
+        points = [p for p in points if p[0] < monday] + [[today.isoformat(), int(estimate)]]
+    return {"course": course, "history": points[-HISTORY_WEEKS:]} if points else {}
 
 
 _PEEKED: dict[tuple, tuple[int | None, int | None]] = {}  # this worker's readings for the onboarding's preview
@@ -1164,7 +1178,8 @@ def planned_by_week(rows: list) -> dict[date, float]:
 
 
 def read_adaptations(plan: CoachingPlan, rows: list, done: dict[date, float], today: date,
-                     fresh_base: int | None, low: list[date] | None = None, targets: dict | None = None) -> bool:
+                     fresh_base: int | None, low: list[date] | None = None, targets: dict | None = None,
+                     races: set[date] | None = None) -> bool:
     """This week's and next week's adaptation read again from the sessions (coaching_plan.adaptation) and kept on
     the plan with their reason; the weeks behind keep what they were given. Week 0 (the week the plan was made, or
     made again) is always as chosen. A restart keeps the base it was first given. `low`: the low mornings of an
@@ -1174,8 +1189,9 @@ def read_adaptations(plan: CoachingPlan, rows: list, done: dict[date, float], to
     something changed."""
     facts = [cp.Fact(r.day, r.kind, r.status, r.ressenti) for r in rows if r.status != CANCELLED]
     planned = planned_by_week(rows) if targets is not None else None
-    if planned:  # a week a pause cut short says nothing of what the athlete can run: no cap comes from it
-        planned = {m: v for m, v in planned.items() if m not in {cp.monday_of(d) for d in pause_days(plan)}}
+    if planned:  # a week a pause or a race on the way (`races`) cut short says nothing of what the athlete can run
+        cut = {cp.monday_of(d) for d in pause_days(plan)} | (races or set())
+        planned = {m: v for m, v in planned.items() if m not in cut}
     kept = dict(plan.adaptations or {})
     m0 = cp.monday_of(today)
     for week, closed in ((m0, True), (m0 + timedelta(weeks=1), False)):
@@ -1327,12 +1343,13 @@ async def sync(db: AsyncSession, plan: CoachingPlan, user: User, now: datetime |
         [cp.Fact(r.day, r.kind, r.status, r.ressenti) for r in mine if r.status != CANCELLED],
         done_minutes, planned_by_week(mine), low, c)
     targets = cp.week_targets(inputs(plan, goal), cp.monday_of(c.today) + timedelta(weeks=1))
-    read_adaptations(plan, mine, done_minutes, c.today, fresh, low, targets)
     # a plan that just lost its race starts again next Monday: until then nothing of this week is rewritten
     since = max(c.today, plan.start_monday)
-    from app.services import coaching_events  # the events the athlete comes to: the plan is written around them
+    # the events the athlete comes to and their races on the way: the plan is written around them
+    from app.services import coaching_around, coaching_events
 
-    occasions, starts = await coaching_events.occasions(db, user.id, acts, sport, c, since)
+    occasions, starts = await coaching_events.occasions(db, user.id, acts, sport, c, since, goal, plan.start_monday)
+    read_adaptations(plan, mine, done_minutes, c.today, fresh, low, targets, coaching_around.race_weeks(occasions))
     inp = inputs(plan, goal, recent_runs(runs, own_rows(plan, rows), since), occasions)
     weeks = cp.build(inp, since)
     rows = await apply(db, plan, rows, weeks, since, c.now)

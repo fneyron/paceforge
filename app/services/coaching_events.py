@@ -75,19 +75,70 @@ def _measures(event: Event, route: Route | None) -> tuple[float | None, float | 
     return km, climb, sport
 
 
+def _on_the_way(routes: list, created: dict[int, datetime | None], acts: dict[str, list], c, since: date,
+                goal: cp.Goal, start: date | None, taken: set[int],
+                held: set[date]) -> list[tuple[cp.Occasion, int | None]]:
+    """The athlete's dated races (« Mes courses ») the plan meets before its own: (occasion, start minute). One a
+    day, the last made. `start`: the plan's week 0, a race before it is behind the plan. `taken`: the Routes an
+    accepted event already stands for; `held`: the days of an accepted race. A race behind with outings recorded but
+    none that day was not run: nothing to recover from."""
+    out: dict[date, tuple[cp.Occasion, int | None]] = {}
+    ran: dict[date, float] = {}
+    for a in (a for some in acts.values() for a in some):
+        ran[a.day] = ran.get(a.day, 0) + a.minutes
+    since = max(since, start or since)
+    for route in sorted(routes, key=lambda r: r.id):
+        day, kind = rp.race_day(route), rp.sport(route)
+        if (day is None or day < since or kind not in ("foot", "bike") or route.id == goal.route_id
+                or route.id in taken or day in held or (goal.race_day is not None and day >= goal.race_day)):
+            continue
+        if day < c.today - timedelta(days=1) and ran and day not in ran:
+            continue
+        mine = cp.BIKE if kind == "bike" else cp.RUN
+        aimed = getattr(route, "target_time_s", None)
+        minutes = int(cp.clamp(round(aimed / 60), *MINUTES_RANGE)) if aimed else expected_minutes(
+            route.total_distance_km, route.total_elevation_gain, mine, usual_speed(acts.get(mine, []), mine, c.today))
+        if day < c.today and day in ran:  # behind: what it really took
+            minutes = int(cp.clamp(round(ran[day]), *MINUTES_RANGE))
+        made = created.get(route.id)
+        known = _utc(made).astimezone(c.zone).date() if made else day
+        at = None if route.start_hour is None else 60 * route.start_hour + (route.start_minute or 0)
+        out[day] = (cp.Occasion(-route.id, cp.OCCASION_RACE, day, known, minutes, None, mine, route.id,
+                                route.name or ""), at)
+    return list(out.values())
+
+
 async def occasions(db: AsyncSession, user_id: int, acts: dict[str, list], sport: str, c,
-                    since: date) -> tuple[tuple[cp.Occasion, ...], dict[int, int | None]]:
-    """The events the plan is written around, from the week of `since` on (and the day before it), and each one's
-    hour. `acts`: the athlete's outings by sport; `sport`: the plan's; `c`: their clock."""
+                    since: date, goal: cp.Goal = cp.Goal(),
+                    start: date | None = None) -> tuple[tuple[cp.Occasion, ...], dict[int, int | None]]:
+    """What the plan is written around — the events the athlete comes to, and their own dated races before the plan's
+    (`goal`) — and each one's hour. From the week of `since` on, and as far behind as a race still lightens the week
+    before it. `acts`: the athlete's outings by sport; `sport`: the plan's; `c`: their clock."""
+    from app.services.coaching_around import EASE_REACH
+
     out, starts = [], {}
-    for event, member, route in await _rows(db, user_id, cp.monday_of(since) - timedelta(days=1), ("oui",)):
+    first = cp.monday_of(since) - timedelta(days=7 + EASE_REACH)
+    taken, held = set(), set()
+    for event, member, route in await _rows(db, user_id, first, ("oui",)):
         km, climb, said = _measures(event, route)
         stay = event.kind == "stage"
         mine = said or sport
         minutes = None if stay else expected_minutes(km, climb, mine, usual_speed(acts.get(mine, []), mine, c.today))
         known = _utc(member.answered_at or member.created_at).astimezone(c.zone).date()
-        out.append(cp.Occasion(event.id, event.kind, event.starts_on, known, minutes, event.ends_on, said))
+        out.append(cp.Occasion(event.id, event.kind, event.starts_on, known, minutes, event.ends_on, said,
+                               name=event.title))
         starts[event.id] = event.start_min
+        if route is not None:
+            taken.add(route.id)
+        if event.kind == cp.OCCASION_RACE:
+            held.add(event.starts_on)
+    routes = [r for r in await rp.load_races(db, user_id, c.today) if (rp.race_day(r) or first) >= first]
+    if routes:
+        created: dict[int, datetime | None] = {i: at for i, at in (await db.execute(
+            select(Route.id, Route.created_at).where(Route.id.in_([r.id for r in routes])))).all()}
+        for o, at in _on_the_way(routes, created, acts, c, first, goal, start, taken, held):
+            out.append(o)
+            starts[o.event] = at
     return tuple(out), starts
 
 

@@ -52,6 +52,14 @@ def test_two_a_week_then_one_then_none_before_the_race():
     assert max(got) < GOAL.race_day - timedelta(days=sg.CLEAR)
 
 
+def test_none_on_the_light_days_around_a_race_on_the_way():
+    rows, first = _rows(INP), min(_days())
+    rows.append(SimpleNamespace(day=first + timedelta(days=1), kind=cp.QUALITY, status="planned",
+                                structure={"key": cp.EVENT_KEY, "race": True, "autour": [2, 5]}))
+    got = sg.days_of(SimpleNamespace(fixed=None), rows, INP, TODAY)
+    assert got and not [d for d in got if first - timedelta(days=1) <= d <= first + timedelta(days=6)]
+
+
 def test_a_session_put_off_goes_to_another_day_and_one_done_counts():
     first = min(_days())
     fixed = {"strength": {"skip": [first.isoformat()]}}

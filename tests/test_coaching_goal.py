@@ -412,3 +412,27 @@ async def test_a_race_behind_without_another_still_leaves_a_plan_without_a_race(
     clock.day = race_day + timedelta(days=1)
     page = (await client.get("/coaching")).text
     assert PROGRESS in _goal_line(page) and "est derrière toi" in page
+
+
+def test_the_expected_time_is_kept_week_after_week():
+    from types import SimpleNamespace
+
+    route = SimpleNamespace(id=4, total_distance_km=42.0, total_elevation_gain=2000)
+    monday, kept = date(2026, 12, 7), {}
+    for k, seconds in ((0, 18000), (3, 17900), (7, 17400), (14, None), (15, 17100)):
+        kept = co._history(kept, route, monday + timedelta(days=k), seconds)
+    assert [s for _, s in kept["history"]] == [17900, 17400, 17100], "the last reading of each week"
+    longer = SimpleNamespace(id=4, total_distance_km=50.0, total_elevation_gain=2000)
+    assert len(co._history(kept, longer, monday + timedelta(days=21), 20000)["history"]) == 1
+
+    goal = cp.Goal(date(2027, 3, 1), 285, route_id=4, time_kind="estimation")
+    state = SimpleNamespace(goal=goal, plan=SimpleNamespace(goal_state={**kept, "route": 4, "objective_s": 16800}))
+    curve = cv.goal_curve(state)
+    ys = [float(p.split(",")[1]) for p in curve["points"].split()]
+    assert ys == sorted(ys) and curve["aim"] > ys[-1], "faster is lower, the time aimed at lower still"
+    assert (curve["now"], curve["said"], curve["tone"]) == ("4h45", "−13 min en 2 semaines", "down")
+    assert cv.goal_curve(state, coach=True) is None
+    state.plan.goal_state = {"route": 4, "history": kept["history"][:1]}
+    assert cv.goal_curve(state) is None, "one point is no curve"
+    state.plan.goal_state = {"route": 4, "history": [["2026-12-07", 18000], ["2026-12-14", 18010]]}
+    assert cv.goal_curve(state)["said"] == "stable en 1 semaine"

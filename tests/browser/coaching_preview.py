@@ -63,6 +63,9 @@ AS = os.environ.get("PF_COACHING_AS", "athlete")
 # not queued) and Stella turned it on; two adjustments applied — next week's quality session moved to the day before
 # with one repetition less, this Sunday's long run 10 min shorter with a heart-rate target. Unset (the default): no AI.
 AI = os.environ.get("PF_COACHING_AI") == "1"
+# PF_COACHING_PREP=1: Stella has another race on the way (« Semi des Lacs », in three weeks and a half, 21 km) and seven
+# weeks of her race's expected time (docs/coaching.md › « Les courses de préparation », « La courbe du temps prévu »)
+PREP = os.environ.get("PF_COACHING_PREP") == "1"
 # PF_COACHING_GARMIN=1: Stella is linked through the official Garmin connector (as she is: owner, 6 Dec 2026) and this
 # week's Monday run came from it (« Garmin Forerunner 965 »): the week and the day it is drawn in say so, once each.
 GARMIN = os.environ.get("PF_COACHING_GARMIN") == "1"
@@ -197,6 +200,15 @@ async def lifespan(app):
             start = today - timedelta(weeks=3)
             plan = await co.save_plan(db, athlete, co.Clock(datetime.now(timezone.utc), timezone.utc, start),
                                       route_id=route.id, days=[0, 1, 3, 4, 6], long_day=6, base=200)
+            if PREP:
+                sunday = monday + timedelta(days=27)
+                db.add(Route(user_id=athlete.id, name="Semi des Lacs", race_date=sunday.isoformat(), start_hour=9,
+                             start_minute=30, sport_type="trail", total_distance_km=21.4, total_elevation_gain=620,
+                             created_at=datetime.combine(start, time(9), timezone.utc)))
+                course = f"{route.id}|{round(route.total_distance_km or 0, 1)}|{round(route.total_elevation_gain or 0)}"
+                plan.goal_state = {"route": route.id, "course": course, "history": [
+                    [(start - timedelta(weeks=w)).isoformat(), s]
+                    for w, s in ((4, 13980), (3, 13900), (2, 13930), (1, 13600), (0, 13440), (-1, 13260))]}
             goal = co.goal_of(await co.plan_route(db, plan), route.target_time_s)
             for week in cp.build(co.inputs(plan, goal), start):
                 for s in week.sessions:

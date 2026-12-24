@@ -66,15 +66,28 @@ SIDE_BY_SIDE = "Deux jours de suite : la séance rythmée devient un footing."
 FIXED_RACE_WEEK = "Semaine de la course : ta séance de chaque semaine laisse la place au rappel du plan."
 
 
+def is_race(kind: str, structure: dict | None) -> bool:
+    """The plan's race, or one on the way (an accepted event, or a dated race of « Mes courses »)."""
+    return kind == cp.RACE or (cp.is_event(structure) and bool((structure or {}).get("race")))
+
+
+def around_line(structure: dict | None) -> str | None:
+    """« Allégée avant Trail X »: why a session beside a race on the way is a short, easy one."""
+    said = cp.eased(structure)
+    if not said:
+        return None
+    return f"{'Allégée avant' if said.get('side') == 'avant' else 'Récupération après'} {said.get('name') or 'ta course'}"
+
+
 def short_title(kind: str, structure: dict | None) -> str:
     """The one word a day of the calendar carries: the kind's, or the fixed session's (its name's first word:
     « Séance » for the name given by default)."""
     if cp.is_fixed(structure):
         return cp.title(kind, structure).split()[0]
+    if is_race(kind, structure):
+        return KIND_SHORT[cp.RACE]
     if cp.is_event(structure) and kind != cp.LONG:
         return cp.title(kind, structure)
-    if cp.is_event(structure) and (structure or {}).get("race"):
-        return KIND_SHORT[cp.RACE]
     return (KIND_SHORT_BIKE if cp.is_bike(structure) else KIND_SHORT).get(kind, kind)
 
 
@@ -92,7 +105,8 @@ def session_name(row) -> str:
 
 
 def name_of(kind: str, structure: dict | None) -> str:
-    return NAME_BY_KEY.get(str((structure or {}).get("key"))) or cp.title(kind, structure)
+    return (cp.race_name(structure) or NAME_BY_KEY.get(str((structure or {}).get("key")))
+            or cp.title(kind, structure))
 
 
 def week_label(monday: date) -> str:
@@ -341,6 +355,49 @@ def goal_time(goal: cp.Goal, coach: bool = False) -> dict | None:
         return None
     return {"label": hm(goal.race_minutes), "word": TIME_WORD[goal.time_kind],
             "href": f"/simulator/routes/{goal.route_id}" if goal.route_id and not coach else None}
+
+
+CURVE_W, CURVE_H, CURVE_PAD = 84, 26, 4  # the drawing's box (px)
+CURVE_SPAN = 0.03  # choix pratique: the box is never less than 3 % of the time high: a flat estimate stays flat
+CURVE_SAME = 0.005  # choix pratique: under half a percent, the estimate has not moved
+
+
+def goal_curve(state: co.State, coach: bool = False) -> dict | None:
+    """The race's expected time week after week, drawn small (the race page's own estimate as kept each week:
+    coaching.race_times): {points, end, aim, now, said, tone, aria}. The athlete's own; None before two weeks."""
+    kept = state.plan.goal_state or {}
+    points = [(date.fromisoformat(d), int(s)) for d, s in kept.get("history") or []]
+    if coach or len(points) < 2 or state.goal.race_day is None or kept.get("route") != state.goal.route_id:
+        return None
+    first, last = points[0], points[-1]
+    times = [s for _, s in points]
+    aim = kept.get("objective_s")
+    lo, hi = float(min(times)), float(max(times))
+    if aim and abs(aim - last[1]) <= 0.1 * last[1]:  # the time aimed at, only near enough not to flatten the line
+        lo, hi = min(lo, aim), max(hi, aim)
+    else:
+        aim = None
+    room = max(CURVE_SPAN * last[1] - (hi - lo), 0) / 2
+    lo, hi = lo - room, hi + room
+    days = max((last[0] - first[0]).days, 1)
+
+    def y(seconds: float) -> float:  # a shorter time is lower: the line goes down as the athlete gets faster
+        return round(CURVE_PAD + (CURVE_H - 2 * CURVE_PAD) * (hi - seconds) / (hi - lo), 1)
+
+    drawn = [(round(CURVE_PAD + (CURVE_W - 2 * CURVE_PAD) * (d - first[0]).days / days, 1), y(s)) for d, s in points]
+    weeks = max(1, round(days / 7))
+    span = f"en {weeks} semaine{'s' if weeks > 1 else ''}"
+    delta = round((last[1] - first[1]) / 60)
+    moved = delta and abs(last[1] - first[1]) >= CURVE_SAME * first[1]
+    size = f"{abs(delta)} min" if abs(delta) < 60 else hm(abs(delta))
+    said = f"{'−' if delta < 0 else '+'}{size} {span}" if moved else f"stable {span}"
+    now = hm(round(last[1] / 60))
+    aria = f"Temps prévu {now}, " + (f"{size} de {'moins' if delta < 0 else 'plus'} {span}" if moved else said)
+    return {"w": CURVE_W, "h": CURVE_H, "points": " ".join(f"{px},{py}" for px, py in drawn), "end": drawn[-1],
+            "aim": y(aim) if aim else None, "now": now, "said": said,
+            "tone": ("down" if delta < 0 else "up") if moved else "flat",
+            "aria": aria + (f". Objectif {hm(round(aim / 60))}." if aim else "."),
+            "href": f"/simulator/routes/{state.goal.route_id}"}
 
 
 def chained_line(state: co.State) -> str | None:
@@ -682,6 +739,8 @@ def _session(row, state: co.State, reference, runs_by_id: dict, coach: bool, nam
         change = {"text": form["text"] + (". " + form["moved"] if form["moved"] else ""), "href": form["href"]}
     elif why or moved:
         change = {"text": why or moved, "href": None}
+    elif planned and around_line(row.structure):
+        change = {"text": around_line(row.structure), "href": None, "quiet": True}
     elif edited and planned:
         change = {"text": edited, "href": None, "quiet": True}
     else:
@@ -728,8 +787,11 @@ def _session(row, state: co.State, reference, runs_by_id: dict, coach: bool, nam
         # « Déplacer »: any session still to do; one missed earlier this week is « reportée »
         "can_move": co.movable(row, today), "move_word": "Reporter" if row.status == co.MISSED else "Déplacer",
         "can_edit": planned and row.kind != cp.RACE and not cp.is_event(row.structure) and (coach or row.day >= today),
-        "race_href": f"/simulator/routes/{state.goal.route_id}" if row.kind == cp.RACE and state.goal.route_id
-        and not coach else None,
+        "race_href": None if coach else f"/simulator/routes/{state.goal.route_id}" if row.kind == cp.RACE
+        and state.goal.route_id else f"/simulator/routes/{row.structure['route']}" if cp.race_name(row.structure)
+        else None,
+        # a race on the way: the light days it takes before and after, drawn
+        "around": (row.structure or {}).get("autour") if cp.is_event(row.structure) else None,
     }
 
 
@@ -1021,5 +1083,5 @@ def header(state: co.State, coach: bool = False) -> dict:
     phase = cp.phase_of(monday, state.inputs) if monday >= state.plan.start_monday else "apres"
     lead, race = road_head(state.goal, today, state.inputs.intent)
     return {"goal": countdown(state.goal, today, state.inputs.intent), "lead": lead, "race": race,
-            "time": goal_time(state.goal, coach),
+            "time": goal_time(state.goal, coach), "curve": goal_curve(state, coach),
             "phase": cp.PHASES.get(phase) if phase != "apres" else None, "ended": ended_line(state)}
