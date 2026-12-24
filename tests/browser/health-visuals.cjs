@@ -44,6 +44,16 @@ const required = ['#sommeil-detail [data-range-panel]:not([hidden]) figure',
       assert.ok(await page.locator('#sante-guide').isVisible(), `${label}: the guide opens`);
       await page.locator('[data-guide-close]').click();
       assert.ok(!await page.locator('#sante-guide').isVisible(), `${label}: the guide closes`);
+      // a chart's name opens its own drawing alone, the (i) all of them (owner, 2026-12-24)
+      const name = page.locator('.pf-guide-name', { hasText: /^VFC$/ });
+      await name.click();
+      const shown = () => page.locator('#sante-guide [data-note]').evaluateAll(ns => ns.filter(n => n.checkVisibility()).map(n => n.dataset.note));
+      assert.deepEqual(await shown(), ['VFC'], `${label}: a chart's name opens its drawing alone`);
+      assert.equal(await page.evaluate(() => { const g = document.getElementById('sante-guide'); return g.scrollWidth > g.clientWidth + 1; }), false, `${label}: the guide never slides sideways`);
+      await page.keyboard.press('Escape');
+      await page.locator('.pf-guide-open').click();
+      assert.ok((await shown()).length > 5, `${label}: the (i) shows every drawing again`);
+      await page.keyboard.press('Escape');
       // the manual feel is gone (2026-10-31): the fixture's stored answers show nowhere
       assert.equal(await page.locator('#ressenti, #ressenti-courbe, .pf-feel-chip, .pf-feel-dot').count(), 0, `${label}: no feel left on the page`);
       assert.doesNotMatch(await page.locator('#main-content').innerText(), /Ressenti/, `${label}: no feel left on the page`);

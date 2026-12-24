@@ -1,4 +1,5 @@
 """The shared readout preserves real measurements and phase totals."""
+import re
 import json
 from datetime import date, timedelta
 
@@ -39,7 +40,7 @@ def test_page_shows_charge_and_no_list_of_activities():
     assert html.index('<section id="entrainement"') < html.index('id="zones-fc"')
     assert '<section id="courbes"' not in html  # no weigh-in: no Corps card
     assert "Sortie ancienne" not in html
-    assert '<summary>Charge cumulée</summary><p id="help-charge">' in html
+    assert re.search(r'data-note="Charge cumulée"><summary>.*?</summary><p id="help-charge">', html, re.S)
     assert "<small>30 jours</small>" not in html and "Repère de forme" not in html
     assert "repère 8h00" not in html and "Tendance 7 j ·" not in html
     assert "Mes horaires habituels" not in html

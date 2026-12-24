@@ -492,6 +492,7 @@
     root.querySelectorAll("svg.pf-viz-svg").forEach(scaled);
     root.querySelectorAll('.pf-phases').forEach(phases);
     helpState(root);
+    names();
   }
 
   // A card's (i) on a phone (max-width: 480px, where its tip is a sheet across the screen's foot, over the tab bar): a
@@ -551,13 +552,38 @@
     if (sheetMQ.addEventListener) sheetMQ.addEventListener("change", mqChange); else if (sheetMQ.addListener) sheetMQ.addListener(mqChange);
   }
 
+  // a chart's name opens its own drawing in the guide: the help is where the question is, without one more (i)
+  // (owner, 2026-12-24). Names only, already printed: no mark added but the pointer and a dotted line
+  function names() {
+    var guide = document.getElementById("sante-guide");
+    if (!guide || !guide.showModal) return;
+    var known = {};
+    guide.querySelectorAll("[data-note]").forEach(function (n) { known[n.getAttribute("data-note")] = true; });
+    document.querySelectorAll(".pf-sante4 :is(.pf-card-h, .pf-health-panel-title)").forEach(function (h) {
+      var name = h.textContent.trim();
+      if (h.firstElementChild || !known[name]) return;
+      var b = document.createElement("button");
+      b.type = "button"; b.className = "pf-guide-name"; b.textContent = name;
+      b.setAttribute("data-guide-open", "sante-guide"); b.setAttribute("data-guide-only", name);
+      b.setAttribute("aria-haspopup", "dialog");
+      h.textContent = ""; h.appendChild(b);
+    });
+  }
+
   // Santé's one guide: the (i) beside the page's title opens it (a native dialog: Escape closes it, the focus goes
   // back to the (i)); its × and a press outside it close it too
   document.addEventListener("click", function (e) {
     var open = e.target.closest("[data-guide-open]");
     if (open) {
       var box = document.getElementById(open.getAttribute("data-guide-open"));
-      if (box && box.showModal && !box.open) box.showModal();
+      if (box && box.showModal && !box.open) {
+        var only = open.getAttribute("data-guide-only");   // a chart's own name: its drawing alone, larger
+        box.classList.toggle("is-one", !!only);
+        box.querySelectorAll("[data-note]").forEach(function (n) {
+          n.hidden = !!only && n.getAttribute("data-note") !== only; n.open = false;
+        });
+        box.showModal(); box.scrollTop = 0;
+      }
       return;
     }
     var guide = e.target.closest("dialog.pf-guide");

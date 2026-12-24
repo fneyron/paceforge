@@ -1,0 +1,76 @@
+{#- Santé's guide in drawings (owner, 2026-12-24: « Le I graphique c’est mieux qu’un pavé non ? »): one small sketch per
+    chart of the page, a few words beside it, its text only for who opens it. A sketch shows how the chart is read, never
+    the athlete's own values. Every drawing is decorative (aria-hidden): the words beside it say the same.
+    A new chart on Santé adds its sketch to `drawing` and its words to `WORDS` (tests/test_sante_glance.py) -#}
+{% set WORDS = {
+    "orbite": "Chaque jour : nuit, VFC, entraînement",
+    "sommeil": "Tes phases, estimées par la montre",
+    "recuperation": "Suit ton signal le moins bon",
+    "vfc": "Sous ta zone : à surveiller",
+    "fc": "Au-dessus de ta zone : à surveiller",
+    "respiration": "Compare tes nuits entre elles",
+    "apres-effort": "Le temps d’effacer une charge",
+    "volume": "Du temps facile, un peu d’intense",
+    "charge": "Dans la bande : ta charge habituelle",
+    "forme": "Ça baisse à la même allure : tu progresses",
+    "forme-coureur": "Ça monte : tu tiens plus vite",
+    "fin-sortie-longue": "Ta vitesse encore là après 1 h 30",
+    "reserve-d-prime": "Se vide quand tu forces, puis remonte",
+    "tendance-weight": "Un point : une pesée. La ligne : ta moyenne",
+    "tendance-body_fat": "Un point : une mesure. La ligne : ta moyenne",
+    "zones": "Facile en Z1–Z2, seuil en Z4",
+} %}
+
+{% macro _dots(points) %}{% for x, y in points %}<circle cx="{{ x }}" cy="{{ y }}" r="2.6" class="g-dot"/>{% endfor %}{% endmacro %}
+
+{% macro drawing(key) -%}
+<svg class="pf-guide-draw" viewBox="0 0 112 60" aria-hidden="true" focusable="false">
+{%- if key == "orbite" -%}
+    {% for x, h in ((8, 24), (28, 30), (48, 20), (68, 28), (88, 32)) %}<rect x="{{ x }}" y="{{ 42 - h }}" width="14" height="{{ h }}" rx="2" class="g-sleep is-pale"/>{% endfor %}
+    <path d="M15 24L35 16L55 28L75 20L95 12" class="g-line"/>{% for x, y in ((15, 24), (35, 16), (55, 28), (75, 20), (95, 12)) %}<circle cx="{{ x }}" cy="{{ y }}" r="3" class="g-ok"/>{% endfor %}
+    {% for x, h in ((8, 5), (48, 12), (88, 7)) %}<rect x="{{ x }}" y="{{ 58 - h }}" width="14" height="{{ h }}" rx="1.5" class="g-ink"/>{% endfor %}
+{%- elif key == "sommeil" -%}
+    <g class="g-ring" transform="rotate(-90 30 30)"><circle cx="30" cy="30" r="21" pathLength="100" stroke-dasharray="55 100" class="g-s-light"/><circle cx="30" cy="30" r="21" pathLength="100" stroke-dasharray="17 100" stroke-dashoffset="-58" class="g-s-deep"/><circle cx="30" cy="30" r="21" pathLength="100" stroke-dasharray="19 100" stroke-dashoffset="-78" class="g-s-rem"/></g>
+    {% for y, c in ((12, "light"), (27, "deep"), (42, "rem")) %}<rect x="66" y="{{ y }}" width="{{ {'light': 40, 'deep': 18, 'rem': 24}[c] }}" height="7" rx="3.5" class="g-f-{{ c }}"/>{% endfor %}
+{%- elif key == "recuperation" -%}
+    <g class="g-ring" transform="rotate(-90 30 30)"><circle cx="30" cy="30" r="21" class="g-track"/><circle cx="30" cy="30" r="21" pathLength="100" stroke-dasharray="62 100" class="g-s-warn"/></g>
+    <circle cx="70" cy="14" r="4" class="g-ok"/><rect x="80" y="11" width="28" height="6" rx="3" class="g-ok"/><circle cx="70" cy="30" r="4" class="g-ok"/><rect x="80" y="27" width="24" height="6" rx="3" class="g-ok"/><circle cx="70" cy="46" r="4" class="g-warn"/><rect x="80" y="43" width="14" height="6" rx="3" class="g-warn"/>
+    <path d="M62 46H54" class="g-arrow"/><path d="M57 42.5L53 46L57 49.5" class="g-arrow"/>
+{%- elif key in ("vfc", "fc") -%}
+    <rect x="2" y="18" width="108" height="24" class="g-band"/>
+    {% if key == "vfc" %}{{ _dots([(10, 22), (24, 34), (40, 24), (55, 36), (70, 40), (84, 54), (99, 47)]) }}<path d="M4 28C24 26 44 27 58 33S70 39 73 42" class="g-line is-ok"/><path d="M73 42C82 50 92 51 106 51" class="g-line is-warn"/>
+    {% else %}{{ _dots([(10, 38), (24, 26), (40, 36), (55, 24), (70, 20), (84, 6), (99, 13)]) }}<path d="M4 32C24 34 44 33 58 27S70 21 73 18" class="g-line is-ok"/><path d="M73 18C82 10 92 9 106 9" class="g-line is-warn"/>{% endif %}
+{%- elif key == "respiration" -%}
+    <path d="M2 30H110" class="g-dash"/>{{ _dots([(10, 27), (24, 33), (38, 28), (52, 31), (66, 26), (80, 34), (94, 29), (106, 32)]) }}
+{%- elif key == "apres-effort" -%}
+    <path d="M6 8C20 38 44 48 108 52V56H6Z" class="g-band"/><path d="M6 8C20 38 44 48 108 52" class="g-line is-ok"/><path d="M46 45V56" class="g-dash"/><circle cx="46" cy="44" r="4" class="g-ok"/>
+{%- elif key == "volume" -%}
+    {% for x, e, i in ((8, 26, 5), (28, 32, 6), (48, 22, 0), (68, 36, 8), (88, 28, 5)) %}<rect x="{{ x }}" y="{{ 56 - e }}" width="14" height="{{ e }}" class="g-ok"/>{% if i %}<rect x="{{ x }}" y="{{ 55 - e - i }}" width="14" height="{{ i }}" rx="1.5" class="g-warn"/>{% endif %}{% endfor %}
+{%- elif key == "charge" -%}
+    <rect x="2" y="22" width="108" height="20" class="g-band"/><path d="M2 34H110" class="g-dash"/><path d="M6 36L26 30L46 35L62 28" class="g-line"/><path d="M62 28L82 10L100 26" class="g-line is-warn"/><circle cx="82" cy="10" r="3.6" class="g-warn"/>{% for x, y in ((6, 36), (26, 30), (46, 35), (62, 28), (100, 26)) %}<circle cx="{{ x }}" cy="{{ y }}" r="3" class="g-ink"/>{% endfor %}
+{%- elif key == "forme" -%}
+    {{ _dots([(8, 10), (22, 20), (36, 16), (50, 28), (64, 26), (78, 38), (90, 36)]) }}<path d="M4 12C30 18 60 28 100 42" class="g-line is-ok"/><path d="M93 45L102 43L97 35" class="g-line is-ok"/>
+{%- elif key == "forme-coureur" -%}
+    <path d="M4 48L28 42L52 32L76 26L102 12V56H4Z" class="g-band"/><path d="M4 48L28 42L52 32L76 26L102 12" class="g-line is-ok"/>{% for x, y in ((4, 48), (28, 42), (52, 32), (76, 26), (102, 12)) %}<circle cx="{{ x }}" cy="{{ y }}" r="3" class="g-ok"/>{% endfor %}
+{%- elif key == "fin-sortie-longue" -%}
+    <rect x="2" y="12" width="104" height="13" rx="4" class="g-track-f"/><rect x="2" y="12" width="104" height="13" rx="4" class="g-ok is-pale"/><rect x="2" y="34" width="104" height="13" rx="4" class="g-track-f"/><rect x="2" y="34" width="92" height="13" rx="4" class="g-ok"/><path d="M106 6V54" class="g-dash"/>
+{%- elif key == "reserve-d-prime" -%}
+    <path d="M4 8H26L40 42L54 16L68 48L84 22L106 12V56H4Z" class="g-band"/><path d="M4 8H26L40 42L54 16L68 48L84 22L106 12" class="g-line is-ok"/><circle cx="68" cy="48" r="4" class="g-warn"/>
+{%- elif key.startswith("tendance") -%}
+    {{ _dots([(6, 14), (14, 24), (24, 17), (34, 27), (88, 36), (96, 44), (105, 38)]) }}<path d="M4 18C14 19 24 20 36 23" class="g-line"/><path d="M36 23L86 40" class="g-dash"/><path d="M86 40H107" class="g-line"/>
+{%- elif key == "zones" -%}
+    {% for n in range(1, 6) %}<rect x="{{ 2 + (n - 1) * 22 }}" y="{{ 46 - n * 7 }}" width="20" height="{{ 10 + n * 7 }}" rx="3" class="g-z{{ n }}"/>{% endfor %}
+{%- endif -%}
+</svg>
+{%- endmacro %}
+
+{#- the marks every chart shares, named where they are -#}
+{% macro legend() -%}
+<svg class="pf-guide-sketch" viewBox="0 0 320 128" role="img" aria-label="Un point est une mesure, la ligne ta moyenne, la bande ton habituel. La ligne est orange hors de ton habituel, en pointillé s’il manque des mesures.">
+    <rect x="4" y="44" width="312" height="40" class="g-band"/>
+    {{ _dots([(16, 52), (24, 74), (54, 74), (72, 54), (92, 76), (112, 51), (196, 72), (214, 80), (232, 96), (250, 90), (268, 108), (286, 96)]) }}
+    <path d="M10 62C40 66 70 60 112 66" class="g-line is-ok"/><path d="M112 66L190 72" class="g-dash"/><path d="M190 72C205 73 212 78 220 84" class="g-line is-ok"/><path d="M220 84C240 100 262 101 300 101" class="g-line is-warn"/>
+    <path d="M36 36V61M112 36V47" class="g-lead"/>
+    <text x="4" y="30">ta moyenne</text><text x="112" y="30" text-anchor="middle">une mesure</text><text x="153" y="60" text-anchor="middle">pas mesuré</text><text x="312" y="40" text-anchor="end" class="is-ok">ton habituel</text><text x="312" y="122" text-anchor="end" class="is-warn">hors habituel</text>
+</svg>
+{%- endmacro %}
