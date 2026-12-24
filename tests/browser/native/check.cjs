@@ -619,6 +619,11 @@ const bundle=fs.readFileSync(process.env.NATIVE_PREVIEW_BUNDLE||'/tmp/paceforge-
   await unavailable.getByRole('button',{name:'Réessayer',exact:true}).click();
   assert.equal(await unavailable.evaluate(()=>reloads),1);
   assert.equal(await unavailable.evaluate(()=>pull()),true,'offline retry must reload the document, not refresh an unavailable page');
+  await unavailable.evaluate(()=>pageFail());
+  await unavailable.getByRole('heading',{name:'Écran indisponible'}).waitFor();
+  await unavailable.getByRole('tab',{name:'Santé',exact:true}).click();
+  await unavailable.getByRole('heading',{name:'Écran indisponible'}).waitFor({state:'detached'});
+  assert.equal(await unavailable.evaluate(()=>new URL(actual).pathname),'/sante','the active tab again leaves the error');
   await unavailable.close();
   console.log('Actual App: cold start, pull-only UI, error details, account safety, inline Settings/reentry/cancellation/login/account change, offline, process recovery, late bridge recovery, delayed dashboard loading, connection screens, the consent refusal and the Coaching tab (order, full load, pull, saved screen, calendar link, the iPhone calendar: intervals only, refusal, settings) passed (native APIs mocked).');
  }finally{await browser.close();}

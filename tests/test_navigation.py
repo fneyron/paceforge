@@ -2,6 +2,8 @@
 import re
 from pathlib import Path
 
+import pytest
+
 ROOT = Path(__file__).resolve().parents[1]
 TEMPLATES = ROOT / "app/templates"
 
@@ -25,3 +27,26 @@ def test_the_ways_back_use_the_one_class():
 
 def test_the_event_page_links_to_a_route_that_exists():
     assert "/simulator/route/" not in (TEMPLATES / "event.html").read_text()
+
+
+HTML = {"accept": "text/html,application/xhtml+xml,*/*;q=0.8"}
+
+
+@pytest.mark.parametrize("address, page", [
+    ("/coaching/plan?app_nav=1-2", "/coaching"),
+    ("/coaching/dispos", "/coaching"),
+    ("/coaching/sessions/12/edit", "/coaching"),
+    ("/coaching/discussion/7/appliquer", "/coaching/discussion"),
+    ("/settings/plan-ai", "/settings"),
+    ("/auth/resend-verification", "/"),
+])
+async def test_a_form_address_opened_as_a_page_leads_to_its_page(client, address, page):
+    # the phone app opens a tab at its last address, here a refused form's
+    answer = await client.get(address, headers=HTML)
+    assert (answer.status_code, answer.headers["location"]) == (303, page)
+
+
+async def test_a_form_address_still_refuses_what_is_not_a_page(client):
+    assert (await client.get("/coaching/plan", headers={"accept": "application/json"})).status_code == 405
+    assert (await client.get("/coaching/plan", headers={**HTML, "HX-Request": "true"})).status_code == 405
+    assert (await client.delete("/coaching/plan", headers=HTML)).status_code in (403, 405)

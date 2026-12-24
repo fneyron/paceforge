@@ -890,6 +890,12 @@ function Companion() {
       finish();
     }
     if (lock.current && (!inlineSync.current || pending.current || next === 'devices')) return;
+    if (loadError && next === tab && next !== 'devices') {
+      // its page could not be shown: the active tab again opens the tab's own page, not the address that failed
+      delete tabLocations.current[next];
+      loadScreen(ORIGIN + destinations[next]);
+      return;
+    }
     if (next === tab && next !== 'devices' && !isBridgeUrl(documentUrl.current)) {
       // the active tab again: the top of its page, or back to it from a page opened from it
       if (documentReady.current && !softNavigation.current && !nextNavigation.current) web.current?.injectJavaScript(tabAgainScript(destinations[next]));
