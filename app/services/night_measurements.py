@@ -37,6 +37,8 @@ def select_readings(readings, start: datetime, end: datetime, intervals) -> tupl
 def series_source(source: str | None, details: dict | None, metric: str) -> str | None:
     """A readable series identity, used by means, reference bands and alerts."""
     details = details or {}
+    if details.get("fused"):  # several devices on one scale (night_fusion): one series
+        return source
     if source and source.startswith("Apple Santé:"):
         return source + (" (SDNN sommeil)" if metric == "hrv" else " (sommeil)")
     if source == "Garmin":
@@ -56,6 +58,8 @@ def series_source(source: str | None, details: dict | None, metric: str) -> str 
 
 def measurement_note(source: str | None, details: dict | None, metric: str) -> str:
     details = details or {}
+    if details.get("fused"):
+        return details["note"]
     if source and source.startswith("Apple Santé:"):
         return "SDNN · sommeil mesuré" if metric == "hrv" else "éveils détectés et périodes sans phase exclus"
     if source == "Garmin":
@@ -73,6 +77,8 @@ def measurement_note(source: str | None, details: dict | None, metric: str) -> s
     if source == "WHOOP":
         if metric == "hrv":
             return "RMSSD calculée par WHOOP pour sa récupération"
+        if metric == "hr":
+            return "FC de repos calculée par WHOOP pendant le sommeil"
         return "moyenne WHOOP : exclusion des éveils non vérifiable"
     if source == "COROS":
         if metric == "hrv":

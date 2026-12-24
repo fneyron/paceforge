@@ -59,18 +59,8 @@ def test_a_new_watch_without_a_baseline_cannot_recycle_old_other_signals():
 
 
 @pytest.mark.asyncio
-async def test_preferred_watch_can_be_saved_cleared_and_is_validated(as_user, test_user):
-    response = await as_user.post("/settings", data={"health_source": "Garmin"})
-    assert response.status_code == 200 and test_user.health_source == "Garmin"
-    assert (await as_user.post("/settings", data={"health_source": "unsupported"})).status_code == 422
-    assert test_user.health_source == "Garmin"
-    response = await as_user.post("/settings", data={"health_source": "auto"})
-    assert response.status_code == 200 and test_user.health_source is None
-
-
-@pytest.mark.asyncio
 @pytest.mark.parametrize("order", [("COROS", "Garmin"), ("Garmin", "COROS")])
-async def test_sync_preserves_both_sources_and_respects_user_choice(db_session, test_user, order):
+async def test_sync_preserves_both_sources_and_the_reading_merges_them(db_session, test_user, order):
     uid = test_user.id
     for source in order:
         value = 42 if source == "COROS" else 50
@@ -80,9 +70,9 @@ async def test_sync_preserves_both_sources_and_respects_user_choice(db_session, 
         await db_session.scalars(sa.select(HealthMetric).where(HealthMetric.user_id == uid))
     ).all()
     assert {(r.source, r.value) for r in rows} == {("COROS", 43), ("Garmin", 50)}
-    assert (await nights.read_rows(db_session, uid, D, D))["hr_night"][D][0] == 43
-    test_user.health_source = "Garmin"
-    assert (await nights.read_rows(db_session, uid, D, D))["hr_night"][D][0] == 50
+    merged = (await nights.read_rows(db_session, uid, D, D))["hr_night"][D]
+    assert 43 < merged[0] < 50 and merged[2] == "COROS + Garmin"
+    assert (await nights.read_rows(db_session, uid, D, D, merge=False))["hr_night"][D][0] == 43  # one named device
     # A correction removing COROS's row cannot delete Garmin's measurement.
     await store_daily(db_session, uid, [], "COROS", covered={"hr_night": {D}})
     assert (await nights.read_rows(db_session, uid, D, D))["hr_night"][D][0] == 50

@@ -546,8 +546,8 @@ async def test_an_oura_night_is_stored_as_paceforge_reads_its_nights(db_session,
     assert read["hrv"][D][2] == "Oura" and read["sleep"][D][2] == "Oura"
 
 
-async def test_a_whoop_night_is_stored_with_whoops_own_rmssd_and_no_night_heart_rate(db_session, test_user,
-                                                                                      whoop_on, fake, no_commit):
+async def test_a_whoop_night_is_stored_with_whoops_own_rmssd_and_resting_heart_rate(db_session, test_user, whoop_on,
+                                                                                    fake, no_commit):
     conn = await _link(db_session, test_user, "whoop")
     outcome = await whoop.run_sync(db_session, conn, backfill=True)
     assert outcome["ok"]
@@ -564,7 +564,7 @@ async def test_a_whoop_night_is_stored_with_whoops_own_rmssd_and_no_night_heart_
     assert rows["resp_night", D].value == 16.1
     assert rows["nap", D].value == 20
     assert rows["weight", datetime.now(timezone.utc).date()].value == 90.72
-    assert ("hr_night", D) not in rows  # WHOOP gives no night heart rate (its resting HR is another measure)
+    assert rows["hr_night", D].value == 64.0 and rows["hr_night", D].details["method"] == "whoop_resting_hr"
     assert not (await db_session.execute(select(HealthSample.id).where(HealthSample.source == "WHOOP"))).first()
     from app.services import nights as nights_service
 
@@ -578,7 +578,7 @@ def test_unscored_and_unreadable_sleeps_write_nothing():
     assert oura.nights([oura_night(total_sleep_duration=None)])[0] == []
     assert oura.nights([oura_night(bedtime_end="nope")])[0] == []
     rows = whoop.nights([whoop_sleep()], [whoop_recovery(score_state="UNSCORABLE", score=None)])
-    assert [r.metric for r in rows] == ["sleep", "resp_night"]  # no recovery, no HRV
+    assert [r.metric for r in rows] == ["sleep", "resp_night"]  # no recovery, no HRV nor heart rate
 
 
 async def test_a_night_oura_no_longer_gives_goes(db_session, test_user, oura_on, fake, no_commit):
@@ -828,18 +828,6 @@ async def test_the_privacy_page_names_them_only_while_active(client, oura_on, mo
     assert "<strong>WHOOP</strong> (Whoop, Inc." in page and "suppriment tes données WHOOP de PaceForge" in page
 
 
-async def test_the_health_source_choice_offers_them_once_linked(as_user, db_session, test_user, oura_on, whoop_on):
-    await _link(db_session, test_user)
-    await _link(db_session, test_user, "whoop")
-    page = (await as_user.get("/settings")).text
-    select_ = page.split('<select id="health_source"')[1].split("</select>")[0]
-    assert '<option value="Oura">Oura</option>' in select_ and '<option value="WHOOP">WHOOP</option>' in select_
-    assert 'value="COROS"' not in select_
-    assert (await as_user.post("/settings", data={"health_source": "WHOOP"})).status_code == 200
-    assert test_user.health_source == "WHOOP"
-    assert (await as_user.post("/settings", data={"health_source": "Fitbit"})).status_code == 422
-
-
 def test_the_default_order_and_one_source_per_day():
     from types import SimpleNamespace
 
@@ -852,8 +840,6 @@ def test_the_default_order_and_one_source_per_day():
     rows = [row("Apple Santé:x"), row("WHOOP"), row("Oura"), row("Oura", "hrv", 40), row("WHOOP", "hrv", 31)]
     chosen = select_metrics(rows)
     assert chosen[D, "sleep"].source == "Oura" and chosen[D, "hrv"].source == "Oura"  # the night's own source
-    chosen = select_metrics(rows, "WHOOP")
-    assert chosen[D, "sleep"].source == "WHOOP" and chosen[D, "hrv"].source == "WHOOP"
 
 
 async def test_santé_says_whoops_nights_are_whoops(db_session, test_user):

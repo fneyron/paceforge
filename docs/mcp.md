@@ -37,8 +37,8 @@ pouvoir générer des séances efficacement ». `app/services/mcp_context.py` :
 
 - **Une ligne par sortie**, comme sur Activités (`activity_dedupe` : doublons et faux départs écartés) ; une FC ou une allure
   impossible ne part pas, ni une distance ou un D+ à 0 (la source ne l’a pas donné).
-- **Une mesure de santé par jour**, choisie par la règle de Santé (`health_sources.select_metrics` : source préférée, puis les
-  montres, le téléphone en dernier) parmi les sources ouvertes. Une valeur impossible n’en cache jamais une autre.
+- **Une mesure de santé par jour**, celle d’un seul appareil, qui est nommé (`health_sources.select_metrics` : les
+  montres, le téléphone en dernier), jamais la valeur fusionnée de Santé, parmi les sources ouvertes. Une valeur impossible n’en cache jamais une autre.
 - **`get_training_context`** : course, phase des semaines, jours disponibles et refusés, FC maximale et FC par intensité, allures,
   séances de 28 jours passés et 21 à venir avec le ressenti, activités de 28 jours (tours des séances dures), charge de
   7 semaines, forme du matin si la santé est partagée.

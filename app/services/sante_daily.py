@@ -12,7 +12,8 @@ from app.models.user import User
 from app.services import sante_training as st
 from app.services import sante_trends
 from app.services import viz
-from app.services.health_sources import preference, select_metrics
+from app.services.health_sources import select_metrics
+from app.services.night_fusion import fuse
 from app.services.night_measurements import series_source
 
 SIGNALS = {
@@ -203,7 +204,11 @@ async def _context(db: AsyncSession, user_id: int, today: date, now: datetime | 
     # for aggregates; a weigh-in instead follows its actual measurement time.
     # Between phone platforms, choose the most recent measured weigh-in, otherwise
     # the most recently refreshed daily aggregate; never sum the two totals.
-    by_day = select_metrics([r for r in rows if _valid(r)], await preference(db, user_id))
+    by_day = select_metrics([r for r in rows if _valid(r)])
+    # the night's breathing: every device's, merged, as the state reads it (night_fusion)
+    for d, (v, det, src) in fuse([r for r in rows if r.metric == "resp_night" and _valid(r)], today).get(
+            "resp_night", {}).items():
+        by_day[d, "resp_night"] = HealthMetric(date=d, metric="resp_night", value=v, source=src, details=det)
     chosen = {}
     for r in await _phone_rows(db, user_id, today, days):
         chosen[(r.date, r.metric)] = r

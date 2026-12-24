@@ -81,6 +81,7 @@ class User(Base):
     max_heart_rate: Mapped[int | None] = mapped_column(Integer, nullable=True)
     # when the athlete typed weight_kg (the latest of this and a dated weigh-in wins: services/athlete_weight)
     weight_set_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # no longer read since 24 Dec 2026: every device\'s nights are merged (services/night_fusion)
     health_source: Mapped[str | None] = mapped_column(String(20), nullable=True)
     # IANA zone of the athlete (« Europe/Paris »): every local day is read in it (services/timezones)
     timezone: Mapped[str | None] = mapped_column(String(64), nullable=True)

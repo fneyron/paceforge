@@ -802,10 +802,10 @@ async def test_a_sync_that_only_failed_reloads_the_page_once(as_user: AsyncClien
     assert await routes.data_version(db_session, test_user.id) != errored
 
 
-@pytest.mark.parametrize(("field", "value"), (("max_heart_rate", 180), ("health_source", "COROS")))
+@pytest.mark.parametrize(("field", "value"), (("max_heart_rate", 180), ("sex", "F")))
 async def test_changed_health_reference_reloads_the_page_without_new_measurements(
         as_user: AsyncClient, db_session: AsyncSession, test_user: User, field: str, value):
-    """An open page must not keep the old HR reference or selected watch while a sync finishes."""
+    """An open page must not keep the old HR reference while a sync finishes."""
     from app.routers import sante as routes
 
     original = getattr(test_user, field)

@@ -46,7 +46,6 @@ async def former(db_session, test_user: User) -> User:
                             name="Sortie Garmin", start_date=datetime.now(timezone.utc) - timedelta(days=2),
                             distance=14000.0, moving_time=5400, elapsed_time=5600, total_elevation_gain=620.0,
                             raw_data={"source": "garmin"}))
-    test_user.health_source = "Garmin"
     await db_session.flush()
     return test_user
 

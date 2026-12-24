@@ -387,7 +387,7 @@ async def test_a_typed_weight_is_dated_so_it_competes_with_weigh_ins(as_user: As
         tzinfo=timezone.utc) <= datetime.now(timezone.utc)
     assert (await athlete_weight(db_session, test_user)).kg == 70.5  # typed after the weigh-in: it wins
     typed_at = test_user.weight_set_at
-    await as_user.post("/settings", data={"weight_kg": "70.5", "health_source": "auto"})  # another field saved
+    await as_user.post("/settings", data={"weight_kg": "70.5"})  # another field saved
     assert test_user.weight_set_at == typed_at  # same weight: not typed again
     assert (await as_user.post("/settings", data={"weight_kg": "250"})).status_code == 422  # the 30–200 kg check
     assert test_user.weight_kg == 70.5 and test_user.weight_set_at == typed_at
@@ -441,28 +441,14 @@ async def test_each_connection_is_one_closed_row_and_opens_with_its_message(as_u
     assert '<details id="strava" class="pf-srow-d scroll-mt-20">' in page  # the others stay closed
 
 
-async def test_the_health_source_shows_with_two_sources_and_a_form_without_it_keeps_it(as_user: AsyncClient,
-                                                                                      db_session, test_user: User):
-    """« Source prioritaire » only when there is something to choose: two sources or more among COROS, Garmin and Apple
-    Santé (linked now, or that wrote a value lately). Without the field, the profile's form leaves the saved choice
-    as it is."""
-    from datetime import date as day
-
-    from app.models.health import HealthMetric
+async def test_a_linked_phone_shows_on_its_row_and_no_source_is_chosen(as_user: AsyncClient, db_session,
+                                                                       test_user: User):
+    """The row unfolds in place like the other connections; « Source prioritaire » is gone: every device's nights are
+    merged (services/night_fusion; owner, 24 Dec 2026)."""
     from app.models.mobile import MobileDevice
 
-    test_user.health_source = "COROS"
-    db_session.add(HealthMetric(user_id=test_user.id, date=day.today(), metric="sleep", value=420, source="COROS"))
-    await db_session.flush()
-    page = (await as_user.get("/settings")).text
-    assert 'id="health_source"' not in page  # one source: nothing to choose
-    assert (await as_user.post("/settings", data={"weight_kg": "70"})).status_code == 200
-    assert test_user.health_source == "COROS", "a form without the field changes nothing"
-    # Apple Santé: a phone linked — the row says it, and two sources make the choice
-    # it unfolds in place like the other connections (« des fois ça déroule, des fois ça ouvre une autre page »)
-    row = page.split('id="apple-sante"')[1].split("</details>")[0]
-    assert page.split('id="apple-sante"')[0].endswith('<details ') and "Non connecté" in row
-    assert "/mobile/devices" not in row
+    row = (await as_user.get("/settings")).text.split('id="apple-sante"')[1].split("</details>")[0]
+    assert "Non connecté" in row and "/mobile/devices" not in row
     db_session.add(MobileDevice(user_id=test_user.id, platform="ios", token_hash="t" * 64,
                                 expires_at=datetime.now(timezone.utc)))
     await db_session.flush()
@@ -470,12 +456,7 @@ async def test_the_health_source_shows_with_two_sources_and_a_form_without_it_ke
     row = page.split('id="apple-sante"')[1].split("</details>")[0]
     assert '<span class="pf-dot"></span>Connecté' in row and 'href="/mobile/devices"' in row
     assert "<b>aucune</b>" in row  # nothing sent yet
-    select = page.split('<select id="health_source"')[1].split("</select>")[0]
-    assert '<option value="auto">Automatique</option>' in select and '<option value="COROS" selected>COROS</option>' in select
-    assert "Apple Santé" in select and 'value="Garmin"' not in select  # only the sources there are
-    assert '<label for="health_source" class="pf-srow-label">Source prioritaire<small>' in page
-    assert (await as_user.post("/settings", data={"weight_kg": "70", "health_source": "auto"})).status_code == 200
-    assert test_user.health_source is None
+    assert "health_source" not in page and "Source prioritaire" not in page
 
 
 async def test_strava_not_linked_is_a_row_like_the_others(as_user: AsyncClient, db_session, test_user: User):
