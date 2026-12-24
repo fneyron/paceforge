@@ -50,7 +50,6 @@ async def lifespan(app):
             await db.execute(delete(HealthMetric))
             user = await db.get(User, app.state.user_id)
             user.timezone = "Europe/Paris"
-            user.health_source = "COROS"
             for i in range(COUNTS["days"]):
                 day = today - timedelta(days=i)
                 sleep = 430 + i % 6 * 12

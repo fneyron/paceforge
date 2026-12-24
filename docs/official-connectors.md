@@ -37,7 +37,7 @@ Ce que chaque chemin stockait avant ce chantier :
   vient d’où, sauf le `raw_data` du service qui possède la ligne.
 - Santé (`health_metrics`, source « COROS » sur les deux chemins) : sommeil et phases, siestes, VFC de nuit, FC de
   nuit, FC et pas du jour (marqueurs « montre portée ») ; la connexion officielle n’écrit que les pas (`details.via`).
-  Aucun `health_samples` COROS. `users.health_source` n’est qu’une préférence d’affichage.
+  Aucun `health_samples` COROS. `users.health_source` n’est plus lue (24 déc. 2026).
 - Dérivés stockés : l’état de « Adapter à ma forme » du plan (`coaching_plans.form_state`, dates des matins bas lues
   dans Santé, et les séances marquées `form`) ; le résultat d’une course rapproché d’une activité
   (`routes.result_json`) ; le reste (charge, repères, indices) est calculé à la lecture, avec des caches par
@@ -427,15 +427,15 @@ tant que leurs applis ne sont pas approuvées.
 
 Les deux sont des sources de santé (`HEALTH_PROVIDERS`) : le consentement aux données de santé est demandé avant la
 connexion, comme pour Garmin ; le retirer, ou supprimer le compte, déconnecte et efface. Aucune activité n’est lue.
-Une nuit par jour et par source, comme aujourd’hui : aucune fusion entre appareils (« Source prioritaire » choisit ;
-défaut COROS, Garmin, Oura, WHOOP, puis Apple Santé).
+Une ligne par jour et par source ; à la lecture, les nuits de tous les appareils sont fusionnées (24 déc. 2026,
+`services/night_fusion.py`, docs/sante-estimates.md › « Plusieurs appareils »).
 
 | | Oura (source « Oura ») | WHOOP (source « WHOOP ») |
 |---|---|---|
 | Nuit | `long_sleep` (la plus longue si deux), nommée par son jour de réveil : fenêtre locale, minutes endormi (`total_sleep_duration`), phases (`deep/light/rem_sleep_duration`, `awake_time`), `time_in_bed` comme durée au lit | Le sommeil `nap: false` : fenêtre locale (`start`/`end` + `timezone_offset`), minutes endormi = léger + profond (« slow wave ») + paradoxal, phases ; seulement s’il est `SCORED` |
 | Hypnogramme | `sleep_phase_5_min` → intervalles (HealthSample) | aucun (WHOOP n’en donne pas) |
-| VFC | **PaceForge** : exp(moyenne ln) des échantillons `hrv` (RMSSD supposé) dans les phases endormies, 12 au moins (`HRV_METHOD`, `statistic: rmssd`) ; jamais `average_hrv` d’Oura | **WHOOP** : `hrv_rmssd_milli` de la récupération liée au sommeil (`WHOOP_HRV_METHOD`, `statistic: rmssd`) — une valeur, sa propre série et ses propres repères, jamais mêlée à celles calculées par PaceForge |
-| FC de nuit | Moyenne des échantillons `heart_rate` dans les phases endormies (« points »), min et max | **Non écrite** : WHOOP n’en donne pas pour le sommeil (la FC de repos de sa récupération est une autre mesure) |
+| VFC | **PaceForge** : exp(moyenne ln) des échantillons `hrv` (RMSSD supposé) dans les phases endormies, 12 au moins (`HRV_METHOD`, `statistic: rmssd`) ; jamais `average_hrv` d’Oura | **WHOOP** : `hrv_rmssd_milli` de la récupération liée au sommeil (`WHOOP_HRV_METHOD`, `statistic: rmssd`) — une valeur, mise à l’échelle des autres appareils à la lecture |
+| FC de nuit | Moyenne des échantillons `heart_rate` dans les phases endormies (« points »), min et max | **WHOOP** : `resting_heart_rate` de la récupération (`whoop_resting_hr`), sa moyenne du sommeil pondérée vers le sommeil profond, 1,4 bpm sous la moyenne de nuit d’un ECG (Dial 2025) ; mise à l’échelle des autres à la lecture |
 | Respiration | `average_breath` (méthode `oura_sleep_average`) | `respiratory_rate` (méthode `whoop_sleep`) |
 | Siestes | `sleep`, `late_nap`, par jour de fin | `nap: true`, par jour de fin |
 | Poids | Poids du profil (`personal_info.weight`), écrit quand il change, **sans heure de mesure** (l’API n’en donne pas : jamais classé devant une pesée datée) ; la taille n’est pas lue | `weight_kilogram` de `/v2/user/measurement/body`, idem |
@@ -523,8 +523,8 @@ charte : https://developer.whoop.com/docs/developing/design-guidelines et son PD
 - WHOOP §4 interdit les « permanent copies of WHOOP Data ». Nous gardons les nuits WHOOP tant que le lien existe
   (comme pour les autres montres) et les effaçons à la déconnexion. Si cette lecture ne convient pas, il faut une
   durée de conservation courte (par ex. 90 jours glissants), qui priverait Santé de repères longs pour WHOOP.
-- FC de nuit WHOOP : non écrite. La FC de repos de la récupération pourrait devenir une série à part (jamais mêlée à
-  la moyenne de nuit des autres) : au propriétaire de dire s’il la veut.
+- FC de nuit WHOOP : la FC de repos de la récupération, écrite depuis le 24 déc. 2026 (propriétaire : toutes les données
+  de tous les appareils).
 
 ## Withings (20 déc. 2026)
 
@@ -585,9 +585,9 @@ avec un autre serveur OAuth, sans webhook et sans fichier FIT : non retenue.
 - **Consentement aux données de santé** demandé avant la connexion. Sans lui, rien de tout cela n’est demandé à Polar et
   les séances arrivent quand même. Le retirer déconnecte Polar, comme Garmin.
 - Première lecture : 28 jours. Ensuite, le tour des 12 h relit les nuits et 3 jours de FC ; un push relit son seul jour.
-- Une mesure par jour, par la règle de `health_sources`. Polar passe après COROS, Garmin, Oura, WHOOP et Withings : VFC
+- Fusionnée avec les autres appareils (`night_fusion`). La VFC de Polar y pèse le moins : VFC
   de nuit moins juste (CCC 0,82 contre 0,97 à 0,99 pour Oura et 0,94 pour WHOOP ; Dial et al. 2025, PMC12367097, montre
-  Grit X Pro, 13 adultes) et mesurée sur 4 h seulement. L’athlète peut préférer Polar dans Réglages.
+  Grit X Pro, 13 adultes) et mesurée sur 4 h seulement.
 - Un 403 sur ces lectures est dit dans Réglages (autorisation à accepter sur account.polar.com) sans couper la connexion.
 
 ### Conditions qui nous lient (Polar API Agreement du 22 août 2025, lues le 23 déc. 2026)

@@ -521,7 +521,7 @@ def test_the_history_reads_the_series_as_far_back_as_the_live_page():
                 (then["score"].get("missing") or {}).get("key"))
         assert past == live, d
         assert nt.device(then["trends"]["hrv"]["source"]) == "Garmin", d
-    assert {v[2] for v in hist.values()} == {None, "elsewhere"}  # Garmin nights read, COROS nights « elsewhere »
+    assert {v[2] for v in hist.values()} == {None, "no_heart"}  # Garmin nights read (the pages merge the two: night_fusion)
 
 
 def test_a_low_week_is_read_against_the_weeks_before_it():
@@ -689,33 +689,6 @@ def test_a_past_day_never_reads_a_later_morning_for_its_naps():
     hist = {d: score for d, _, score in _history(rows)}
     assert (hist[x]["value"], hist[x]["tone"], hist[x]["reason"]) == (
         past["score"]["value"], past["score"]["tone"], past["score"]["reason"])
-
-
-def test_last_night_on_another_watch_says_so_rather_than_no_night():
-    """COROS five nights a week, Garmin the other two, last night on Garmin: the series stays COROS's (the most
-    nights), so last night is not on it and there is no state; the line says why — it read « il manque des
-    données de nuit » though a night was measured (owner, 2026-10-14). One Garmin night of another calculation:
-    the same, « avec un autre calcul »."""
-    coros = night_rows([k for k in range(0, 60) if k % 7 not in (0, 3)], source="COROS",
-                       hr_method="coros_sleep_summary")
-    garmin = night_rows([k for k in range(0, 60) if k % 7 in (0, 3)], source="Garmin")
-    rows = {m: {**coros[m], **garmin[m]} for m in coros}
-    day = _day(rows)
-    assert day["score"]["value"] is None and day["trends"]["hrv"]["source"] == "COROS"
-    assert day["score"]["missing"] == {"key": "elsewhere", "kind": "device",
-                                       "label": "dernière nuit mesurée par une autre montre que d'habitude"}
-    assert td.no_state_line(True, day["score"]["missing"]) == (
-        "Pas de score ce matin : dernière nuit mesurée par une autre montre que d'habitude.")
-    staged = night_rows(range(1, 60))
-    for metric in ("hrv", "hr_night"):
-        for d, (v, det, src) in list(staged[metric].items()):
-            staged[metric][d] = (v, {**det, "scope": "sleep_stages_v1"}, src)
-    window = night_rows([0])
-    for metric in ("hrv", "hr_night"):
-        v, det, src = window[metric][D]
-        window[metric][D] = (v, {**det, "scope": "main_window_v1"}, src)
-    other = _day({m: {**staged[m], **window[m]} for m in staged})
-    assert other["score"]["missing"]["key"] == "elsewhere" and other["score"]["missing"]["kind"] == "method"
 
 
 def test_the_day_after_an_alert_stops_firing_the_episode_is_still_read():

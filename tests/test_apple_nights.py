@@ -87,9 +87,8 @@ async def test_ingest_is_scoped_idempotent_and_separated_from_rmssd(client,db_se
     other=User(firstname='Other'); health_consent.record(other); db_session.add(other); await db_session.flush()
     await apple.ingest(db_session,other.id,apple.AppleNight(**p))
     rows=await nights.read_rows(db_session,test_user.id,d,d)
-    assert rows['sleep'][d][2]=='COROS' and rows['hrv'][d][0]==100
-    test_user.health_source='Apple Santé'; await db_session.flush()
-    rows=await nights.read_rows(db_session,test_user.id,d,d)
+    assert rows['hrv'][d][0]==100  # the RMSSD, never averaged with the phone's SDNN
+    rows=await nights.read_rows(db_session,test_user.id,d,d,valid=lambda r:r.source!='COROS')  # the phone alone
     n=nights.build_nights(rows,d)[d]
     assert n.hrv == pytest.approx(40) and n.hrv_source.endswith('(SDNN sommeil)')
     assert n.hr==50 and n.asleep==480

@@ -100,6 +100,8 @@ docs/decisions.md):
   the week's mean against the baseline's for nights correlated from one to
   the next: T ≈ 0.67 for 7 nights in a row, 0.84 for 3; a stable athlete reads
   « outside » on about 10–11 % of mornings at ρ = 0.3 (≈ 5 % at 0, 15 % at 0.5).
+- Several devices: their nights are merged on one scale when read (night_fusion), so the rules below read one
+  series; what follows chooses between series only where that is not possible (Apple's SDNN against an RMSSD).
 - Which series (_series_source): among the devices measured in the last 7 days,
   the one with the most nights in the 28; within it, among its series measured
   in the last 7 days, the one with the most nights in the 28; ties: the larger
@@ -233,6 +235,7 @@ class Night:
     end: datetime | None = None
     asleep: int | None = None  # minutes asleep in the main episode
     naps: list = field(default_factory=list)  # [(start, end, minutes asleep)] ending on this day
+    sleep_series: str | None = None  # « COROS + WHOOP » when several devices measure the sleep (night_fusion)
     nap_source: str | None = None
     hr: float | None = None
     hr_min: float | None = None
@@ -245,6 +248,7 @@ class Night:
     resp: float | None = None
     resp_source: str | None = None
     measurement_notes: dict[str, str] = field(default_factory=dict)
+    offset_sd: dict[str, float] = field(default_factory=dict)  # what is unknown of its scale (night_fusion)
     tz: int | None = None  # minutes east of UTC
     timeline: bool = False  # real stage intervals stored (Garmin)
     stages: dict | None = None  # minutes of the main night per stage {deep, light, rem, awake}, the watch's estimate
@@ -271,6 +275,8 @@ class Night:
         return getattr(self, _VALUE[metric])
 
     def source_of(self, metric: str) -> str | None:
+        if metric == "tst24" and self.sleep_series:
+            return self.sleep_series
         return getattr(self, _SOURCE[metric])
 
     def in_axis(self, a: datetime, b: datetime) -> bool:
@@ -330,15 +336,17 @@ def build_nights(rows: dict[str, dict[date, tuple]], today: date) -> dict[date, 
         n.start, n.end, n.asleep, n.source = win[0], win[1], round(v), src
         n.tz, n.timeline = (det or {}).get("tz"), bool((det or {}).get("timeline"))
         n.stages = stages_of((det or {}).get("stages"))
+        n.sleep_series = (det or {}).get("series")
     for d, (v, det, src) in rows.get("nap", {}).items():
         if d <= today and v:
             night(d).naps = [p for p in _nap_parts(d, v, det)]
-            night(d).nap_source = src
+            night(d).nap_source = None if (det or {}).get("series") else src  # merged: any night may count them
     for d, (v, det, src) in rows.get("hrv", {}).items():
         if d <= today and supported_hrv(src, det):
             n = night(d)
             n.hrv, n.hrv_n, n.hrv_source = v, (det or {}).get("n"), series_source(src, det, "hrv")
             n.measurement_notes["hrv"] = measurement_note(src, det, "hrv")
+            n.offset_sd["hrv"] = (det or {}).get("offset_sd", 0.0)
             if n.tz is None and (det or {}).get("tz") is not None:
                 n.tz = det["tz"]
     for d, (v, det, src) in rows.get("hr_night", {}).items():
@@ -346,12 +354,14 @@ def build_nights(rows: dict[str, dict[date, tuple]], today: date) -> dict[date, 
             n = night(d)
             n.hr, n.hr_min, n.hr_source = v, (det or {}).get("min"), series_source(src, det, "hr")
             n.measurement_notes["hr"] = measurement_note(src, det, "hr")
+            n.offset_sd["hr"] = (det or {}).get("offset_sd", 0.0)
             n.hr_method, n.hr_nap_day = (det or {}).get("method"), bool((det or {}).get("nap_day"))
     for d, (v, det, src) in rows.get("resp_night", {}).items():
         if d <= today:
             n = night(d)
             # Garmin's own night average (no readings of ours) makes its own band, never mixed with ours (H)
             n.resp, n.resp_source = v, series_source(src, det, "resp")
+            n.offset_sd["resp"] = (det or {}).get("offset_sd", 0.0)
     # the « naps » that are a night's start (H, health.fold_naps), whichever watch stored them: folded into it
     for d in sorted(out):
         n = out[d]
@@ -769,6 +779,8 @@ def _series_tied(nights: dict[date, Night], metric: str, until: date) -> list[st
         last = max((x for x in nights if x <= until and night_value(nights, x, metric) is not None), default=None)
         return [nights[last].source_of(metric)] if last is not None else []
     active = [x for x, day in seen.items() if (until - day).days < SERIES_ACTIVE_DAYS] or list(n28)
+    # Apple's SDNN enters no state: an RMSSD worn this week is read before it, however few its nights
+    active = [x for x in active if "(SDNN sommeil)" not in x] or active
     base: dict[str, int] = {}
 
     def baseline_n(series: str) -> int:
@@ -1011,7 +1023,22 @@ def reference_remaining(nights: dict[date, Night], metric: str, d: date) -> int:
     return required + lag
 
 
-def threshold(offsets, nb: int) -> float:
+T_MAX = 2.0  # (H) under sante_score.Z_FLOOR, so a far enough night always reads « outside »
+ALERT_OFFSET_SD = {"hr": 1.0, "resp": 0.4}  # (H) an alert never rests on a scale less known than this
+
+
+def scale_doubt(nights: dict[date, Night], metric: str, days, d: date) -> float:
+    """How little is known of the scale of `days`' nights against day `d`'s baseline, in the metric's unit (ln for
+    HRV): the gap between their mean offset_sd and the baseline's. A device in both cancels out; 0 for one device."""
+    def mean(xs):
+        sds = [nights[x].offset_sd.get(metric, 0.0) for x in xs if x in nights and nights[x].value(metric) is not None]
+        return statistics.fmean(sds) if sds else 0.0
+
+    until = baseline_until(d)
+    return abs(mean(days) - mean(until - timedelta(days=k) for k in range(1, BAND_DAYS + 1)))
+
+
+def threshold(offsets, nb: int, doubt: float = 0.0) -> float:
     """T = max(0.5, 1.28·√(Σᵢⱼ ρ^|tᵢ − tⱼ| / n7² + (1 + ρ)/((1 − ρ)·n_b))), ρ = 0.3 (H): 1.28 standard errors of
     the difference between the week's mean and the baseline's, for nights correlated from one to the next (an
     AR(1) of lag-1 correlation ρ), the week's n7 nights at their own days `offsets` (tᵢ, in days) and the
@@ -1019,12 +1046,14 @@ def threshold(offsets, nb: int) -> float:
     of a stable athlete's mornings would read « below »). T ≈ 0.67
     for 7 nights in a row against 60, never under the 0.5 SD band of Vesterinen 2016 and Javaloyes 2019. Under
     ρ = 0.3 a stable athlete reads « outside » on about 10–11 % of mornings; more if their nights are more
-    correlated (≈ 15 % at ρ = 0.5), fewer if less (≈ 5 % at 0)."""
+    correlated (≈ 15 % at ρ = 0.5), fewer if less (≈ 5 % at 0). `doubt` (SD units): the unknown part of a new
+    device's scale (scale_doubt), one more variance; T stays under T_MAX with it."""
     days = list(offsets)
     n = len(days)
     var = sum(TREND_RHO ** abs(i - j) for i in days for j in days) / (n * n)
     var += (1 + TREND_RHO) / ((1 - TREND_RHO) * max(nb, 1))
-    return max(SWC, SWC_Z * math.sqrt(var))
+    t = max(SWC, SWC_Z * math.sqrt(var))
+    return max(t, min(T_MAX, SWC_Z * math.sqrt(var + doubt ** 2))) if doubt else t
 
 
 def trend(nights: dict[date, Night], metric: str, d: date) -> dict | None:
@@ -1061,7 +1090,7 @@ def _trend(nights: dict[date, Night], metric: str, d: date) -> dict | None:
     if b is None or not b.get("sd"):
         return out
     z = (mean - (b["mean"] if metric == "hrv" else b["center"])) / b["sd"]
-    t = threshold([(x - d).days for x in days], b["n"])
+    t = threshold([(x - d).days for x in days], b["n"], scale_doubt(nights, metric, days, d) / b["sd"])
     out.update(z=z, T=t, status="below" if z <= -t else "above" if z >= t else "in")
     return out
 
@@ -1237,6 +1266,8 @@ def _two_nights(nights: dict[date, Night], metric: str, today: date) -> tuple[li
         return None
     if not (n1.tags.isdisjoint(CONTEXT) and n2.tags.isdisjoint(CONTEXT)):
         return None
+    if scale_doubt(nights, metric, [n1.day, n2.day], today) > ALERT_OFFSET_SD.get(metric, math.inf):
+        return None
     return [n1.value(metric), n2.value(metric)], n2.source_of(metric)
 
 
@@ -1267,7 +1298,7 @@ def _illness_alert(nights: dict[date, Night], today: date, races=()) -> dict | N
     if not all(alert_night(nights, races, d) for d in (d1, d2)):
         return None
     src = nights[d2].hr_source
-    if nights[d1].hr_source != src:
+    if nights[d1].hr_source != src or scale_doubt(nights, "hr", [d1, d2], today) > ALERT_OFFSET_SD["hr"]:
         return None
     b = band(nights, "hr", baseline_until(today), source=src, full=True)  # specific, not sensitive (Quer 2021)
     if not b:
@@ -1311,10 +1342,12 @@ NIGHT_ROWS = ("sleep", "nap", "hrv", "hr_night", "resp_night")  # never the form
 
 
 async def read_rows(db: AsyncSession, user_id: int, lo: date, hi: date,
-                    metrics: tuple[str, ...] = NIGHT_ROWS, valid=None) -> dict[str, dict[date, tuple]]:
-    """{metric: {day: (value, details, source)}} of the nightly rows. `valid`: a caller's own test of a row, before a
+                    metrics: tuple[str, ...] = NIGHT_ROWS, valid=None, merge: bool = True) -> dict[str, dict[date, tuple]]:
+    """{metric: {day: (value, details, source)}} of the nightly rows, every device cleaned and merged (night_fusion);
+    `merge` False: one device's own value a day, for a reader that must name its source (the MCP server). `valid`: a caller's own test of a row, before a
     source is chosen (a row refused never hides another source's)."""
-    from app.services.health_sources import preference, select_metrics
+    from app.services.health_sources import select_metrics
+    from app.services.night_fusion import fuse
 
     rows = (await db.scalars(
         select(HealthMetric)
@@ -1326,7 +1359,9 @@ async def read_rows(db: AsyncSession, user_id: int, lo: date, hi: date,
               (r.metric != "sleep" or main_window(r.date, r.details) is not None)
               and (r.metric != "hrv" or supported_hrv(r.source, r.details))
               and (valid is None or valid(r))]
-    chosen = select_metrics(usable, await preference(db, user_id))
+    if merge:
+        return fuse(usable, hi)
+    chosen = select_metrics(usable)
     out: dict[str, dict[date, tuple]] = defaultdict(dict)
     for (d, metric), row in chosen.items():
         out[metric][d] = (row.value, row.details or {}, row.source)

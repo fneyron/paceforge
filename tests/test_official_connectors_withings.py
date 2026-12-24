@@ -420,19 +420,6 @@ async def test_the_privacy_page_names_it_only_while_active(client, on):
     assert "Withings SA" in text and "Données Withings" in text
 
 
-async def test_the_health_source_choice_offers_it_once_linked(as_user, db_session, test_user, on):
-    assert '<option value="Withings"' not in (await as_user.get("/settings")).text
-    await _link(db_session, test_user)
-    await _link_garmin_or_phone(db_session, test_user)
-    assert '<option value="Withings"' in (await as_user.get("/settings")).text
-
-
-async def _link_garmin_or_phone(db, user: User) -> None:
-    """A second source, so the choice shows (it needs two)."""
-    db.add(HealthMetric(user_id=user.id, date=D, metric="sleep", value=400, source="Apple Santé", details={}))
-    await db.flush()
-
-
 def test_missing_permissions_and_the_url_overrides(monkeypatch):
     assert withings.missing_permissions("user.metrics") == ["nuits"]
     assert withings.missing_permissions("user.activity,user.metrics") == []

@@ -37,15 +37,28 @@ Code : `app/services/nights.py` (C2–C4), `sante_sleep.py` (C5), `sante_trainin
   0,10 en ln pour la VFC (CV nocturne de 9,5 à 12,4 %, Mishica 2022), 4 % du centre pour la FC
   (Mishica 2022), 0,5 /min pour la respiration (Miller 2020). Le SDNN d'Apple n'a pas d'a priori :
   il garde sa propre référence, sans conversion, et l'état ne le lit jamais.
-- **Série.** Une référence par série, c'est-à-dire par source et méthode (Dial 2025). Parmi les
+- **Plusieurs appareils (24 déc. 2026, `night_fusion.py`).** Les nuits de tous les appareils n'en font qu'une.
+  1. *Nettoyer* : valeurs impossibles, fragment de nuit (moins de 70 % de la nuit la plus longue, **(H)**), copie du
+     téléphone d'un appareil relié ; dès trois appareils, la valeur loin de la médiane.
+  2. *Même échelle* : deux appareils ne donnent jamais la même VFC (Dial 2025 ; Hauguel, Noel et Anctil, SSRN 6569138, lu
+     par le résumé de ses auteurs). Chaque série reçoit son décalage sur la série qui a le plus de nuits sur 90 jours :
+     un a priori centré sur 0 (10 % en VFC, 1,5 bpm, **(H)**), corrigé par les nuits mesurées par les deux, sinon par la
+     moyenne des deux périodes, sans les 7 derniers jours. L'échelle ne corrige qu'un écart constant, pas une différence
+     d'amplitude.
+  3. *Fusionner* : moyenne pondérée (VFC : inverse du carré de l'erreur de Dial 2025), minutes et phases de sommeil
+     moyennées, chaque sieste une fois.
+  Ce qu'on ignore encore du décalage élargit T (2 au plus) et retient les alertes. Simulation, athlète stable, appareil
+  nouveau porté seul : « VFC basse » 6 % des matins sans biais, 13 % à −5 %, 21 % à −10 % ; les deux portés ensemble,
+  7 à 12 %. Un seul appareil : rien ne change. Le SDNN d'Apple n'est jamais mis à l'échelle d'un RMSSD.
+- **Série.** Ce qui suit ne départage plus que le SDNN d'Apple et un RMSSD (un RMSSD mesuré ces 7 jours passe avant).
+  Une référence par série, c'est-à-dire par source et méthode (Dial 2025). Parmi les
   appareils portés ces 7 derniers jours, celui qui a le plus de nuits sur 28 jours ; dans cet
   appareil, parmi ses séries mesurées ces 7 jours, celle qui a le plus de nuits sur 28 jours
   **(H)**. Égalités : la plus grande référence (nuits de J−67 à J−8), puis la série de la veille,
   puis un ordre fixe (COROS, Garmin, puis les autres par nom) ; jamais la dernière nuit. Deux
   montres portées en alternance gardent une seule série ; une nuit isolée d'un autre calcul
   (Garmin sans phases) n'est pas une mise à jour. Un vrai changement de calcul prend la main
-  quand l'ancien n'est plus mesuré depuis 7 jours. Quand la dernière nuit vient d'une autre série,
-  pas d'état ce matin-là, et la page dit pourquoi.
+  quand l'ancien n'est plus mesuré depuis 7 jours.
 
 ## C3 — Tendances sur 7 jours
 
@@ -225,7 +238,7 @@ l’alerte FC, dont l’exclusion des nuits avec contexte connu, sont conservée
 - **Conditions.** La dernière nuit est mesurée sur la série ; au moins une série cardiaque a une
   référence utilisable (complète à 14 nuits, provisoire dès 7) ; la semaine compte au moins 3 nuits.
   Sinon, la page dit pourquoi, sans nombre : « repères en construction (n/7) », « pas assez de
-  nuits cette semaine (n/3) », autre montre ou calcul, nuit absente. Le SDNN reste séparé et exclu
+  nuits cette semaine (n/3) », nuit absente. Le SDNN reste séparé et exclu
   de l’indice. Jamais d’état à partir du seul sommeil ou des seules activités. L’alerte FC de nuit
   s’affiche sur sa carte même quand la semaine est trop mince pour une tendance.
 - **Séries cardiaques.** La VFC RMSSD et la FC de nuit disponibles contribuent chacune. Une FC

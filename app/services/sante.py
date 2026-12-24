@@ -378,17 +378,11 @@ def _assess(nights, sessions, efforts, d: date) -> dict:
     fresh = [k for k in ("hr", "hrv") if night and night.value(k) is not None]
     if tst is not None:
         fresh.append("sleep")
-    # a heart value of last night on another series than the one its trend reads (another watch, another
-    # calculation): no state from it, and the line says so rather than « il manque des données de nuit »
-    elsewhere = [k for k in ("hrv", "hr") if night and night.value(k) is not None and trends[k]
-                 and night.source_of(k) != trends[k]["source"] and not sc.is_sdnn({"source": night.source_of(k)})]
     day = {"day": d, "night_measured": _slept(nights, d), "trends": trends,
            "stats": {k: _night_stat(nights, k, d, trends[k]) for k in ("hr", "hrv")}, "tst24": tst,
            "measured_components": fresh, "window": st.effort_window(efforts, d),
            "alert": nt.illness_alert(nights, d), "resp": nt.resp_up_nights(nights, d),
-           "resp_ref": _resp_ref(nights, d),
-           "elsewhere": {k: ("device" if nt.device(night.source_of(k)) != nt.device(trends[k]["source"])
-                             else "method") for k in elsewhere}}
+           "resp_ref": _resp_ref(nights, d)}
     score = sc.score_of(day)
     day.update(score=score, state=td.state(score, day))
     return day
@@ -729,7 +723,7 @@ def _night_card(nights, metric: str, today: date, day: dict) -> dict | None:
     # incompatible measurements. Only label the known import pipelines.
     methods = [
         "SDNN" if src and "(SDNN sommeil)" in src else
-        "RMSSD" if src in ("COROS", "Garmin") or (src and src.startswith("Garmin (")) else None
+        "RMSSD" if src in ("COROS", "Garmin") or (src and (src.startswith("Garmin (") or " + " in src)) else None
         for src in sources
     ] if metric == "hrv" else None
     notes = [nights[d].measurement_notes.get(metric) if d in nights else None for d in days]
@@ -807,7 +801,7 @@ async def _timeline(db: AsyncSession, user_id: int, nights, d: date) -> dict:
         segs = [(k, datetime.fromisoformat(a), datetime.fromisoformat(b)) for k, a, b in row or []]
         return {d: segs} if segs else {}
     rows = (await db.execute(select(HealthSample.kind, HealthSample.start_at, HealthSample.end_at).where(
-        HealthSample.user_id == user_id, HealthSample.metric == "sleep", HealthSample.source == "Garmin",
+        HealthSample.user_id == user_id, HealthSample.metric == "sleep", HealthSample.source == n.source,
         HealthSample.start_at >= n.start - timedelta(hours=1), HealthSample.start_at < n.end)
         .order_by(HealthSample.start_at))).all()
     segs = [(k, a, b) for k, a, b in rows if b > n.start and a < n.end]

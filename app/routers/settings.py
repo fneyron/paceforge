@@ -109,8 +109,6 @@ async def _settings_context(request: Request, user: User, db: AsyncSession, **fl
     # Profil › « FC maximale » left empty: the one every page uses, said instead of a bare « auto »
     if "hr_auto" not in flags:
         flags["hr_auto"] = None if user.max_heart_rate else await _hr_auto(db, user)
-    # Profil › « Source prioritaire »: only with two sources or more to choose from
-    flags.setdefault("health_sources", await _health_sources(db, user.id, flags))
     # Entraînement and Partage: the plan's settings (once Coaching's « Options du plan »), while Coaching exists
     from app import features
 
@@ -179,34 +177,6 @@ async def _phones_linked(db: AsyncSession, user_id: int) -> tuple[int, str | Non
     count, latest = (await db.execute(select(func.count(), func.max(MobileDevice.last_sync_at)).where(
         MobileDevice.user_id == user_id, MobileDevice.token_hash.is_not(None)))).one()
     return count or 0, _ago(latest) if latest else None
-
-
-SOURCES_DAYS = 60  # a source that wrote a health value within this many days still competes for a day
-
-
-async def _health_sources(db: AsyncSession, user_id: int, flags: dict) -> list[str]:
-    """The health sources « Source prioritaire » chooses between (health_sources.WATCH_PRIORITY): those linked now (COROS,
-    the official Garmin, Oura, WHOOP and Withings links, a phone) and those that wrote a value in the last SOURCES_DAYS days (a closed link's
-    data still competes). One DISTINCT over the account's recent rows (ix_health_metrics_user_metric_date)."""
-    from datetime import timedelta
-
-    from app.models.health import HealthMetric
-    from app.services.health_sources import WATCH_PRIORITY, family
-
-    found = set()
-    if (flags.get("coros") or {}).get("connected"):
-        found.add("COROS")
-    linked = {o.get("provider") for o in flags.get("official") or [] if o.get("connected")}
-    found.update(name for provider, name in (("garmin", "Garmin"), ("polar", "Polar"), ("oura", "Oura"),
-                                             ("whoop", "WHOOP"), ("withings", "Withings"))
-                 if provider in linked)
-    if flags.get("phones_linked"):
-        found.add("Apple Santé")
-    since = datetime.now(timezone.utc).date() - timedelta(days=SOURCES_DAYS)
-    rows = await db.scalars(select(HealthMetric.source).where(HealthMetric.user_id == user_id,
-                                                              HealthMetric.date >= since).distinct())
-    found.update(family(src) for src in rows if src)
-    return [src for src in WATCH_PRIORITY if src in found]
 
 
 def _when(moment: datetime | None, zone, with_time: bool = False) -> str | None:
@@ -349,14 +319,8 @@ async def save_settings(
     db: AsyncSession = Depends(get_db),
     weight_kg: str = Form(default=""),
     ftp_watts: str = Form(default=""),
-    health_source: str | None = Form(default=None),
     max_heart_rate: str = Form(default=""),
 ):
-    from app.services.health_sources import WATCH_PRIORITY
-
-    if health_source is not None and health_source != "auto" and health_source not in WATCH_PRIORITY:
-        ctx = await _settings_context(request, user, db, health_source_bad=True)
-        return templates.TemplateResponse(request, "settings.html", context=ctx, status_code=422)
     weight = _to_float(weight_kg)
     if weight_kg.strip() and (weight is None or not math.isfinite(weight) or not 30 <= weight <= 200):
         ctx = await _settings_context(request, user, db, weight_bad=True)
@@ -395,8 +359,6 @@ async def save_settings(
     if weight != user.weight_kg:  # typed now: dated, so the most recent of it and the weigh-ins wins (athlete_weight)
         user.weight_kg = weight
         user.weight_set_at = datetime.now(timezone.utc) if weight is not None else None
-    if health_source is not None:
-        user.health_source = None if health_source == "auto" else health_source
     ftp_bad = False
     # Without the FTP field (cycling off) the form doesn't send it: keep the saved value.
     if cycling_enabled():

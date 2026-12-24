@@ -144,8 +144,8 @@ def _day(outing: dict) -> date | None:
 # ── health ──────────────────────────────────────────────────────────────────
 
 async def health_days(db: AsyncSession, c: tools.Caller, first: date, last: date) -> dict[str, list[dict]]:
-    """One value per day and measurement, chosen as Santé chooses it (health_sources: the athlete's preferred source,
-    then the watches, the phone last) among the sources an assistant may read; nothing unusable or impossible."""
+    """One value per day and measurement, from one device (health_sources: the watches, the
+    phone last; one device's own value, never a merged one: its source is said) among the sources an assistant may read; nothing unusable or impossible."""
     from app.routers import api_v1
     from app.services import nights
 
@@ -156,7 +156,7 @@ async def health_days(db: AsyncSession, c: tools.Caller, first: date, last: date
     values: dict[tuple[date, str], tuple[float, str, str]] = {}
     with tools._only_shared(db, c):
         chosen = await nights.read_rows(db, c.user.id, first, last, tuple(api_v1.HEALTH_METRICS),
-                                        lambda r: plausible(r.metric, r.value))
+                                        lambda r: plausible(r.metric, r.value), merge=False)
     for metric, by_day in chosen.items():
         unit = api_v1.HEALTH_METRICS[metric][0]
         for day, (value, _details, source) in by_day.items():

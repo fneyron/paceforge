@@ -451,7 +451,6 @@ async def test_the_computed_values_hold_nothing_of_strava_nor_oura(client, athle
     route_id, uid = route.id, athlete.id
     _id, tokens = await _link(client, athlete, health="1")
     token = tokens["access_token"]
-    athlete.health_source = "Oura"  # the page itself would read Oura first
     await db_session.commit()
     seen = []
     whole = sante._compute

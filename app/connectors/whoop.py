@@ -34,8 +34,10 @@ Mapping (source « WHOOP », details.via = VIA):
 - the respiration: the sleep's respiratory_rate (method WHOOP_RESP);
 - the naps (nap: true), summed per day they end;
 - the body measurement's weight, written when it changes, without a measurement time (as Oura's profile).
-NOT written: a night heart rate (WHOOP gives none for the sleep: its recovery's resting heart rate is another
-measure), the recovery score, strain, sleep performance and the like (WHOOP's scores: its guidelines forbid renaming
+- the night heart rate: the recovery's resting_heart_rate, WHOOP's own average over the sleep, weighted to its deep
+  phases (Dial 2025: 1.4 bpm under the ECG's whole-night mean), under its method WHOOP_HR (owner, 24 Dec 2026: every
+  device's data; its scale against another device's: services/night_fusion);
+NOT written: the recovery score, strain, sleep performance and the like (WHOOP's scores: its guidelines forbid renaming
 them, PaceForge shows none).
 """
 import base64
@@ -66,6 +68,7 @@ SCOPES = "offline read:sleep read:recovery read:body_measurement read:profile"
 REFRESH_MARGIN = timedelta(minutes=10)  # access tokens last about an hour (expires_in)
 EXPIRED = "La connexion à WHOOP a expiré ou a été retirée : reconnecte-toi."
 WHOOP_RESP = "whoop_sleep"
+WHOOP_HR = "whoop_resting_hr"
 
 API_PATHS = {
     "profile": "/v2/user/profile/basic",
@@ -242,7 +245,8 @@ def _scored(rec: dict) -> dict | None:
 
 
 def night_rows(s: dict, recovery: dict | None) -> list[Daily]:
-    """The night's rows: sleep (scored only: the stages come with the score), hrv (its recovery's RMSSD), resp."""
+    """The night's rows: sleep (scored only: the stages come with the score), hrv and hr_night (its recovery's RMSSD and
+    resting heart rate), resp."""
     score = _scored(s["rec"])
     given = score.get("stage_summary") if score else None
     summary: dict = given if isinstance(given, dict) else {}
@@ -268,6 +272,9 @@ def night_rows(s: dict, recovery: dict | None) -> list[Daily]:
         out.append(Daily("hrv", day, round(hrv, 1), {
             "method": WHOOP_HRV_METHOD, "statistic": "rmssd", "tz": s["tz"],
             "calibrating": rec_score.get("user_calibrating") is True if rec_score else False, "via": VIA}))
+    rhr = _f(rec_score.get("resting_heart_rate")) if rec_score else None
+    if rhr is not None and 25 <= rhr <= 130:
+        out.append(Daily("hr_night", day, round(rhr, 1), {"method": WHOOP_HR, "tz": s["tz"], "via": VIA}))
     resp = _f(score.get("respiratory_rate")) if score else None
     if resp is not None and 4 <= resp <= 40:
         out.append(Daily("resp_night", day, round(resp, 1), {"method": WHOOP_RESP, "via": VIA}))
@@ -308,7 +315,7 @@ def nights(sleeps: list[dict], recoveries: list[dict]) -> list[Daily]:
     return rows
 
 
-NIGHT_METRICS = ("sleep", "nap", "hrv", "resp_night")
+NIGHT_METRICS = ("sleep", "nap", "hrv", "hr_night", "resp_night")
 
 
 async def store_nights(db, conn, sleeps: list[dict], recoveries: list[dict], lo: date, hi: date) -> dict:
