@@ -204,7 +204,7 @@
     {% for c in p.trends %}
             {% set about = {'weight': 'du poids', 'body_fat': 'de la masse grasse'}.get(c.key, ': ' ~ c.title) %}
             <article id="tendance-{{ c.key }}" class="pf-card" aria-labelledby="trend-{{ c.key }}-title">
-                <div class="pf-measurement-head"><h3 class="pf-card-h" id="trend-{{ c.key }}-title">{{ c.title }}</h3><span class="pf-head-end">{{ viz.help('tendance-' ~ c.key, 'Les points montrent les mesures enregistrées, la ligne leur moyenne glissante. La moyenne affichée porte sur les mesures visibles, sans remplacer les jours manquants par des zéros. Sélectionne un point pour voir sa valeur datée.', about) }}</span></div>
+                <div class="pf-measurement-head"><h3 class="pf-card-h" id="trend-{{ c.key }}-title">{{ c.title }}</h3><span class="pf-head-end">{{ viz.help('tendance-' ~ c.key, 'Les points montrent les mesures enregistrées, la ligne leur moyenne glissante, en pointillé quand plus de 14 jours passent sans mesure. La moyenne affichée porte sur les mesures visibles, sans remplacer les jours manquants par des zéros. Sélectionne un point pour voir sa valeur datée.', about) }}</span></div>
                 {% if c.chart %}{{ viz.viz_night_card(c.chart, c.title, daytime=True, legend=c.chart.legend, central_details=True, quiet=True) }}{% else %}<p class="pf-measurement-meta"><b>{{ c.value }}</b> · {{ c.latest or 'Valeur du profil' }}</p>{% endif %}
             </article>
     {% endfor %}

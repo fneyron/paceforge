@@ -285,7 +285,11 @@
       });
       if (d.lohi) {   // the server's span (never narrower than its min_span: noise must not look like a cliff)
         opt.yAxis.min = d.lohi[0]; opt.yAxis.max = d.lohi[1]; opt.yAxis.scale = false;
-        opt.yAxis.axisLabel.showMinLabel = false; opt.yAxis.axisLabel.showMaxLabel = false;
+        if (d.step) opt.yAxis.interval = d.step;   // ends on round values: every line has its number
+        else {   // the span's own ends are no round value: neither a number nor a line without one, stuck to the next
+          opt.yAxis.axisLabel.showMinLabel = false; opt.yAxis.axisLabel.showMaxLabel = false;
+          opt.yAxis.splitLine.showMinLine = false; opt.yAxis.splitLine.showMaxLine = false;
+        }
       }
       function split(vals, groups) {   // a line broken where its series (its watch) changes: one series per run
         if (!groups) return [vals];
@@ -330,7 +334,14 @@
           prov.lo.push(p ? d.lo[i] : null); prov.hi.push(p ? d.hi[i] : null);
         }
         opt.series = opt.series.concat(band(full.lo, full.hi, bandFill, edge, false, 1, d.groups), band(prov.lo, prov.hi, provFill, edge, true, 2, d.groups));
-        split(d.mean, d.mgroups).forEach(function (m) {
+        // the weigh-ins: one line through them, dashed over a long time without one (viz.joined_mean)
+        (d.joined || []).forEach(function (r) {
+          var alone = r.pts.length === 1;
+          opt.series.push({ type: "line", data: r.pts, symbol: alone ? "rect" : "none", symbolSize: [10, 2], silent: true,
+                            z: 4, smooth: r.gap ? 0 : 0.3, smoothMonotone: "x", itemStyle: { color: ink },
+                            lineStyle: r.gap ? { color: ink, width: 1.5, type: [2, 5], opacity: 0.5 } : { color: ink, width: 2 } });
+        });
+        if (!d.joined) split(d.mean, d.mgroups).forEach(function (m) {
           // a mean with no neighbour (its first day after a long gap) draws no segment: mark it with a dash
           m = m.map(function (v, k) {
             return v != null && m[k - 1] == null && m[k + 1] == null
@@ -339,7 +350,7 @@
                             lineStyle: { color: ink, width: 2 }, connectNulls: false });
         });
         opt.series.push({ type: "scatter", data: d.v.map(function (v, k) { return v == null ? null : [k, v]; }),
-                          symbolSize: n <= 31 ? 6 : 4, z: 5, silent: true, itemStyle: { color: dot } });
+                          symbolSize: d.dot || 4, z: 5, silent: true, itemStyle: { color: dot } });
         if (d.ref) opt.series[0].markLine = { silent: true, symbol: "none", data: [{ yAxis: d.ref[0] }],
           lineStyle: { color: t.muted, type: "dashed" }, label: { show: false } };
         opt.pick = { at: function (k) { return k; }, back: function (k) { return k; } };
@@ -455,17 +466,26 @@
       });
     },
 
-    // Fin de sortie longue: the speed held hard after 90 min, in % of the critical speed, a point a long run
+    // Fin de sortie longue: the speed held hard after 90 min, in % of the critical speed, a point a long run at its
+    // date: side by side, two runs a day apart and two runs two months apart looked the same (owner's capture, 2026-12-24)
     late: function (d, t) {
-      var lo = Math.floor((Math.min.apply(null, d.share) - 3) / 5) * 5, hi = Math.ceil((Math.max.apply(null, d.share) + 3) / 5) * 5;
+      var at = d.days.map(function (s) { return Date.parse(s) / 864e5; }), end = at[at.length - 1];
+      var pad = Math.max(1, (end - at[0]) * 0.05), room = (end - at[0]) * 0.16, named = {}, prev = end;
+      named[end] = d.labels[at.length - 1];   // the last run's date first, then those with room beside the next one
+      for (var i = at.length - 2; i >= 0; i--) if (prev - at[i] >= room && prev > at[i]) { named[at[i]] = d.labels[i]; prev = at[i]; }
+      var least = Math.min.apply(null, d.share) - 1, most = Math.max.apply(null, d.share) + 1;
+      var step = most - least > 30 ? 20 : most - least > 15 ? 10 : 5;   // round ends: every line its number, evenly apart
+      var lo = Math.floor(least / step) * step, hi = Math.ceil(most / step) * step;
       return Object.assign(base(t), {
         grid: { left: 40, right: 10, top: 12, bottom: 24 },
-        xAxis: { type: "category", data: d.labels, boundaryGap: d.labels.length < 3, axisTick: { show: false },
-                 axisLine: { lineStyle: { color: t.line } }, axisLabel: axisText(t) },
-        yAxis: { type: "value", min: lo, max: hi, splitNumber: 3,
+        xAxis: { type: "value", min: at[0] - pad, max: end + pad, axisTick: { show: false }, splitLine: { show: false },
+                 axisLine: { lineStyle: { color: t.line } },
+                 axisLabel: Object.assign(axisText(t), { customValues: Object.keys(named).map(Number),
+                                                         formatter: function (v) { return named[v] || ""; } }) },
+        yAxis: { type: "value", min: lo, max: hi, interval: step, axisLine: { show: false }, axisTick: { show: false },
                  axisLabel: { ...axisText(t), formatter: "{value} %" }, splitLine: { lineStyle: { color: t.line } } },
         tooltip: Object.assign(base(t).tooltip, { trigger: "axis", formatter: function (ps) { return d.titles[ps[0].dataIndex]; } }),
-        series: [{ type: "line", data: d.share, smooth: 0.3, symbol: "circle", symbolSize: 7,
+        series: [{ type: "line", data: d.share.map(function (v, k) { return [at[k], v]; }), symbol: "circle", symbolSize: 7,
                    lineStyle: { color: t.accent, width: 2.5 }, itemStyle: { color: t.accent } }]
       });
     },

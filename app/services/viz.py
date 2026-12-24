@@ -224,6 +224,22 @@ def nice_ticks(lo: float, hi: float, n: int = 3) -> list[float]:
     return [a + i * step for i in range(int((hi - a) / step) + 1) if a + i * step <= hi]
 
 
+def round_span(values, min_span: float) -> tuple[float, float, float]:
+    """The round values around the points, never narrower than `min_span`, and their step: the first and the last line
+    of the axis carry their number too, and no point lies past the last number."""
+    vals = [v for v in values if v is not None] or [0.0]
+    lo, hi = min(vals), max(vals)
+    ticks = nice_ticks(0, max(hi - lo, min_span), 2)
+    step = ticks[1] - ticks[0]
+    a, b = math.floor(lo / step), math.ceil(hi / step)
+    while (b - a) * step < min_span:  # one more step on the side where the points are closest to the edge
+        if hi - b * step > a * step - lo:
+            b += 1
+        else:
+            a -= 1
+    return a * step, b * step, step
+
+
 def span_of(values, min_span: float, pad: float = 0.08) -> tuple[float, float]:
     """[lo, hi] covering the values, never narrower than `min_span` (noise must
     not look like a trend: HRV ≥ 20 ms, nightly HR ≥ 8 bpm, easy-pace HR ≥ 10)."""
@@ -738,6 +754,23 @@ def day_ticks(days: list[date], xs: list[float]) -> list[dict]:
 
 # ── V3 night card: one nightly signal, a dot per night, the 7-night line, the normal ──
 
+def joined_mean(values: list, mean: list, gap: int) -> list[dict]:
+    """The mean as one line through the measured days ({"pts": [[day, mean]], "gap": bool}): between two measures the
+    window only drops old ones, a staircase that says nothing. Over more than `gap` days without a measure, a run of
+    its own (`gap`), drawn dashed: joined, never passed off as measured."""
+    pts = [[i, m] for i, (v, m) in enumerate(zip(values, mean, strict=True)) if v is not None and m is not None]
+    solid: list[list[list]] = []
+    bridges: list[list[list]] = []
+    for p in pts:
+        if solid and p[0] - solid[-1][-1][0] <= gap:
+            solid[-1].append(p)
+            continue
+        if solid:
+            bridges.append([solid[-1][-1], p])
+        solid.append([p])
+    return [{"pts": r, "gap": False} for r in solid] + [{"pts": r, "gap": True} for r in bridges]
+
+
 def _band_runs(band: list, prov: list, groups=None) -> tuple[list, list]:
     """The band split into its full and its provisional days ([(lo, hi) | None] each), every run of one kind
     carried one day into the next run of the other kind, so the two drawings meet with no gap."""
@@ -757,7 +790,7 @@ def night_card(key: str, days: list[date], values: list, *, band: list, prov: li
                sources=None, mean_counts=None, mean_sources=None, notes=None, daytime: bool = False,
                zero_base: bool = False, label_nights: bool = False, reference=None,
                compact: bool = False, show_source: bool = True, method_labels=None,
-               mean_label: str = "moyenne 7 jours", count_word: str = "nuits") -> dict:
+               mean_label: str = "moyenne 7 jours", count_word: str = "nuits", join_gap: int | None = None) -> dict:
     """One nightly signal over the days (Santé's VFC and FC de nuit cards): a
     filled dot per measured night — every one counts toward the athlete's
     usual values (owner, 2026-10-08: « Tous les relevés VFC doivent compter
@@ -781,7 +814,8 @@ def night_card(key: str, days: list[date], values: list, *, band: list, prov: li
     context in a disclosure. `show_source=False` removes the brand from this
     compact visible stamp only; optional `method_labels` keeps a known method
     visible even without its brand. Spoken readouts, per-point provenance and the
-    boundaries between measurement series remain complete."""
+    boundaries between measurement series remain complete. `join_gap`, for measures some days apart (the weigh-ins):
+    the mean is one line through the measured days (joined_mean) and the axis ends on round values (round_span)."""
     n = len(days)
     xs = slot_x(n)
     lo_b = [b[0] if b else None for b in band]
@@ -789,6 +823,9 @@ def night_card(key: str, days: list[date], values: list, *, band: list, prov: li
     lo, hi = span_of(values + lo_b + hi_b + mean + ([reference[0]] if reference else []), min_span)
     if zero_base:
         lo = 0.0
+    step = None
+    if join_gap is not None:
+        lo, hi, step = round_span(values + mean, min_span)
     top, bottom = 10, H - 22
     y = scale(lo, hi, top, bottom)
     yv = [y(v) for v in values]
@@ -851,6 +888,14 @@ def night_card(key: str, days: list[date], values: list, *, band: list, prov: li
           "prov": [bool(p) for p in prov], "groups": list(sources) if sources else None,
           "mgroups": list(mean_sources) if mean_sources is not None else (list(sources) if sources else None),
           "ref": [reference[0], reference[1]] if reference else None, "last": last}
+    few = n <= 31 or measured <= 31  # few points: each one large enough to see
+    ec["dot"] = 6 if few else 4
+    joined = None
+    if join_gap is not None:
+        joined = joined_mean(values, mean, join_gap)
+        ec["step"] = step
+        ec["joined"] = [{"pts": [[i, _r(v)] for i, v in run["pts"]], "gap": run["gap"]} for run in joined]
+    half = min(hs * 0.5, 3)
     return {"key": key, "n": n, "W": W, "H": H, "X1": X1, "top": top, "bottom": bottom, "ec": ec,
             "compact": compact,
             "slot": round(X1 / max(n, 1), 2),
@@ -860,15 +905,22 @@ def night_card(key: str, days: list[date], values: list, *, band: list, prov: li
             "edge_hi": paths(xs, ys["full"][1], half=hs, groups=sources),
             "edge_prov_lo": paths(xs, ys["prov"][0], half=hs, groups=sources),
             "edge_prov_hi": paths(xs, ys["prov"][1], half=hs, groups=sources),
-            "mean": paths(xs, [y(v) for v in mean], half=min(hs * 0.5, 3),
-                          groups=mean_sources if mean_sources is not None else sources),
+            "mean": (paths(xs, [y(v) for v in mean], half=half,
+                           groups=mean_sources if mean_sources is not None else sources) if joined is None else
+                     " ".join(paths([xs[i] for i, _ in run["pts"]], [y(v) for _, v in run["pts"]], half=half)
+                              for run in joined if not run["gap"])),
+            "mean_gap": " ".join(paths([xs[i] for i, _ in run["pts"]], [y(v) for _, v in run["pts"]])
+                                 for run in joined or [] if run["gap"]),
             "ref": {"y": y(reference[0]), "label": reference[1]} if reference else None,
             "dots": [{"i": i, "x": xs[i], "y": yv[i]} for i, v in enumerate(values) if v is not None],
             # the selected night's place, drawn by the server too (no ring in a corner before pf-viz.js moves it)
             "at": {"x": xs[last], "y": yv[last]} if last is not None else None,
-            "dot_r": 2.6 if n <= 31 else 1.6,
+            "dot_r": 2.6 if few else 1.6,
             "ticks": [{"y": y(t), "label": (num(t / 1000, 1 if t % 1000 else 0) + NNBSP + "k")
-                       if abs(t) >= 1000 else num(t)} for t in nice_ticks(lo, hi, 3)], "xt": day_ticks(days, xs),
+                       if abs(t) >= 1000 else num(t)}
+                      for t in (nice_ticks(lo, hi, 3) if step is None else
+                                [lo + k * step for k in range(round((hi - lo) / step) + 1)])],
+            "xt": day_ticks(days, xs),
             "summary": f"{name}, {n} jours : {measured} mesures" if daytime else f"{name}, {n} nuits : {measured} enregistrée{'s' if measured > 1 else ''}",
             "title": name if compact else f"{name} · {n} {'jours' if daytime else 'nuits'}", **_data(xs, [yv], days, r, a, sel=last, night=not daytime)}
 

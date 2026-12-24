@@ -207,6 +207,7 @@
 {% if c.ref %}<line x1="0" x2="{{ c.X1 }}" y1="{{ c.ref.y }}" y2="{{ c.ref.y }}" class="pf-viz-ref"/>{% endif %}
 {{ flags(c, c.top, c.bottom) }}
 {% if c.mean %}<path d="{{ c.mean }}" class="pf-viz-line" pathLength="1"/>{% endif %}
+{% if c.mean_gap %}<path d="{{ c.mean_gap }}" class="pf-viz-line is-gap"/>{% endif %}
 {% for d in c.dots %}<circle cx="{{ d.x }}" cy="{{ d.y }}" r="{{ c.dot_r }}" class="pf-viz-dot{% if d.i == c.sel %} is-sel{% endif %}" data-i="{{ d.i }}"/>{% endfor %}
 {% for t in c.xt %}<text x="{{ t.x }}" y="{{ c.H - 5 }}" text-anchor="middle" class="pf-viz-date-tick{% if loop.first or loop.last or loop.index0 == (loop.length // 2) %} pf-viz-major-tick{% endif %}">{{ t.label }}</text>{% endfor %}
 {% endcall %}
