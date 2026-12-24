@@ -60,7 +60,7 @@ FIGURES = {
     # the profiles (docs/coaching.md › « Les profils »)
     "FORME_FLOOR": 75, "FORME_GROWTH": 0.0, "FORME_LIGHT": None, "FORME_LONG_CAP": 90, "FORME_REPS": "fewest",
     "DOSE_CEILING": 0.10, "DOSE_REPS": 1, "DOSE_MAX": 2, "NOVICE": (8, 75), "TRAINED": (10, 3, 240, 90), "NOVICE_EASY_WEEKS": 8, "NOVICE_MAX_DAYS": 4,
-    "TAPER_LAST": (2, 40), "PEAK_LONG_CAP": 300, "BIKE_WEEKDAY_AUTO": 120, "SECOND_DAY": 0.7, "BIKE_RECUP_CAP": 120, "BIKE_SECOND_DAY": 1.0,
+    "TAPER_LAST": (2, 40), "SECOND_DAY": 0.7, "BIKE_SECOND_DAY": 1.0,
 }
 # not a training decision: how far ahead to write, a rounding, a stable reading — its line says « choix pratique »
 PRACTICAL = {
@@ -73,6 +73,8 @@ PRACTICAL = {
 CITED = {
     "MIN_SESSION": (30, "Garber 2011"), "SPIKE": (0.10, "Frandsen 2025"), "SPIKE_DAYS": (30, "that study"),
     "HARD_SHARE": (0.20, "Muñoz 2014"), "RECUP_CAP": (70, "Haugen 2022"), "LONG_NAMED": ((45, 75), "Haugen 2022"),
+    "PEAK_LONG_CAP": (255, "Jaén-Carrillo 2024"), "BIKE_PEAK_LONG_CAP": (360, "Tønnessen 2024"),
+    "BIKE_RECUP_CAP": (120, "Tønnessen 2024"), "BIKE_WEEKDAY_AUTO": (120, "Tønnessen 2024"),
 }
 
 
