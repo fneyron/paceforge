@@ -533,13 +533,28 @@ async def get_recovery(db: AsyncSession, c: Caller, args: dict) -> dict:
                 "average": card["trend"]["value"], "average_of": card["trend"]["label"],
                 "against_usual": card["status"].get("word")}
 
-    hidden = await _hidden_since(db, c, sante_training.HISTORY_DAYS)
+    if await _hidden_since(db, c, sante_training.HISTORY_DAYS):  # the page's own missed the watch's copies
+        try:
+            week = (await get_training_load(db, c, {})).get("against_usual_week")
+        except ToolError:
+            week = None
+        done: Any = {"value": f"{week['percent']} %", "word": week["word"]} if week else WITHHELD
+    else:
+        done = ring(training)
     return {"day": page["today"].isoformat(), "sleep_against_8h": ring(sleep), "night_index": ring(recovery),
             "state": state.get("word"), "reasons": [r["label"] for r in state.get("reasons") or [] if r.get("label")],
             "verdict": verdict.get("text"), "hrv": night(page.get("vfc")), "night_heart_rate": night(page.get("fc")),
-            "training_against_usual_week": WITHHELD if hidden else ring(training), "sources": page["providers"],
+            "training_against_usual_week": done, "sources": page["providers"],
             "note": f"{coros_data.FITNESS_ONLY} Computed by PaceForge without Strava's, Garmin's, Wahoo's nor Oura's "
                     "data: it may differ from the Santé page."}
+
+
+async def get_training_load(db: AsyncSession, c: Caller, args: dict) -> dict:
+    from app.services import mcp_context
+
+    _wide(c)
+    clock = await co.clock(db, c.user)
+    return await mcp_context.training_load(db, c, clock.today, clock.zone)
 
 
 async def get_running_form(db: AsyncSession, c: Caller, args: dict) -> dict:
@@ -643,7 +658,8 @@ TOOLS: dict[str, tuple] = {
         "Read this first, before writing or changing any session. In one answer: the race, the weeks and their phase, "
         "the days available, the reference heart rates and paces by intensity, the sessions of the last 28 days and "
         "the next 21 with how they felt, the activities of the last 28 days (hard ones with their laps), the weekly "
-        "load, this morning's recovery if shared, and what is missing.", _schema({}), _READ),
+        "load and how it compares with a usual week, this morning's recovery if shared, and what is "
+        "missing.", _schema({}), _READ),
     "get_training_plan": (
         get_training_plan, "Lire le plan d’entraînement",
         "The athlete's PaceForge training plan: the race aimed at, the available weekdays and the sessions with their "
@@ -660,13 +676,18 @@ TOOLS: dict[str, tuple] = {
         _schema({"activity_id": {"type": "integer"}}, ("activity_id",)), _READ),
     "get_health": (
         get_health, "Lire les données de santé",
-        "Sleep, night heart rate, HRV, weight and the other daily measurements, each with its source (COROS, "
-        "WHOOP, Withings, the phone), if the athlete chose to share them. Without dates: the last 14 days. Never a "
-        "medical opinion.", _schema(_SPAN), _READ),
+        "Sleep, resting heart rate (hr_night, measured asleep), HRV, weight and the other daily measurements, each "
+        "with its source (COROS, WHOOP, Withings, the phone), if the athlete chose to share them. Without dates: "
+        "the last 14 days. Never a medical opinion.", _schema(_SPAN), _READ),
     "get_recovery": (
         get_recovery, "Lire la forme du jour",
-        "PaceForge's own reading of this morning: sleep, the night index and its reasons, HRV and night heart rate "
-        "against the athlete's usual values, the week's training. Never a medical opinion.", _schema({}), _READ),
+        "PaceForge's own reading of this morning: sleep, the night index and its reasons, HRV and resting (night) "
+        "heart rate against the athlete's usual values, the week's training. Never a medical opinion.",
+        _schema({}), _READ),
+    "get_training_load": (
+        get_training_load, "Lire la charge d’entraînement",
+        "The training load PaceForge computes from every shared outing: the last 7 days against the athlete's usual "
+        "week, the recent and usual daily averages, and the load of each of the last 28 days.", _schema({}), _READ),
     "get_running_form": (
         get_running_form, "Lire la forme de coureur",
         "The critical speed estimated from recent runs, its trend, and the race times it makes possible.",
