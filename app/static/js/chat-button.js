@@ -1,5 +1,5 @@
 /* The chat's floating button (base.html; owner, 24 Dec 2026: « l'icone pour discuter devrait être flottant et dispo
-   parrtout »), at the same place on every page.
+   parrtout », then « sur le plan le coaching ou les courses non ? »), at the same place on every page of the two.
    - It must cover nothing one is reading: aside while the page, or a session opened full screen, goes down; back at the
      first move up, and at the end.
    - In Coaching it opens the chat on the session on screen: the one opened on a phone, the one beside the calendar on a
@@ -33,6 +33,11 @@
     button.setAttribute('href', art ? '/coaching/discussion?seance=' + art.dataset.sid.slice(1) : plain);
   }
   ['pointerdown', 'focus', 'click'].forEach(function (name) { button.addEventListener(name, aim, true); });
+  // Santé and the activities' list replace one another without a new page (tab-navigation.js): never on Santé
+  document.addEventListener('pf:tabchange', function () {
+    button.hidden = !/^\/(coaching|activit|simulator)/.test(location.pathname);
+    button.classList.remove('is-aside');
+  });
   // a session opened or closed: the button is there, whatever the page behind it did
   document.addEventListener('click', function (event) {
     if (event.target.closest && event.target.closest('[data-sopen], [data-sclose], .pf-cal-day')) button.classList.remove('is-aside');

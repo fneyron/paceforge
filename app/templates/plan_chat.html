@@ -9,8 +9,6 @@
 {% block content %}
 <div class="pf-chat-page{{ ' is-on' if on }}" data-screen-label="{{ chat.TITLE }}">
     <div class="pf-chat-head">
-        <a class="pf-back" href="/coaching">{{ icon("chev-l", "w-4 h-4") }}Coaching</a>
-        <h1 class="pf-h1 pf-h1-sub">{{ chat.TITLE }}</h1>
         {% if on %}<details class="pf-chat-more">
             <summary aria-label="Options de la conversation">{{ icon("more", "w-6 h-6") }}</summary>
             <div>
@@ -19,6 +17,10 @@
                 <form method="post" action="/coaching/discussion/accord"><button type="submit" name="value" value="off" id="chat-off">Désactiver et tout effacer</button></form>
             </div>
         </details>{% endif %}
+        <h1 class="pf-h1 pf-h1-sub">{{ chat.TITLE }}</h1>
+        {#- a cross (owner, 24 Dec 2026: « il faut pouvoir la fermer facilement »): the page's way back (back.js) under
+            another look; the chat also closes with a slide down (plan-chat.js) and Escape -#}
+        <a class="pf-back pf-chat-close" href="/coaching" aria-label="Fermer la discussion">{{ icon("close", "w-5 h-5", "2.2") }}</a>
     </div>
     {% if on %}
     {% include "partials/plan_chat.html" %}
@@ -28,10 +30,13 @@
         {% for i, word, text in about.asks %}<button type="submit" name="text" value="{{ text }}">{{ icon(i, "w-5 h-5", "2") }}{{ word }}</button>{% endfor %}
     </form>
     {% endif %}
-    <form class="pf-chat-form" id="chat-form" method="post" action="/coaching/discussion" hx-post="/coaching/discussion" hx-target="#chat" hx-swap="outerHTML">
+    <form class="pf-chat-form" id="chat-form" method="post" action="/coaching/discussion" hx-post="/coaching/discussion" hx-target="#chat" hx-swap="outerHTML" enctype="multipart/form-data" hx-encoding="multipart/form-data">
+        {#- the club's planning as a photo, a capture or a PDF (services/chat_files); its thumbnail stands above the field -#}
+        <div class="pf-chat-joined" id="chat-joined" hidden><span></span><b></b><button type="button" aria-label="Retirer le fichier">{{ icon("close", "w-4 h-4", "2") }}</button></div>
+        <label class="pf-chat-join" title="Joindre le planning du club"><input type="file" id="chat-file" name="fichier" accept="image/*,application/pdf" aria-label="Joindre une photo ou un PDF, le planning du club par exemple">{{ icon("image", "w-6 h-6", "1.9") }}</label>
         <label for="chat-text" class="sr-only">Ton message</label>
-        <textarea id="chat-text" name="text" rows="1" maxlength="{{ chat.MESSAGE_MAX }}" required placeholder="Écris, ou colle ton planning club" enterkeyhint="send">{{ about.draft if about else draft }}</textarea>
-        <button type="submit" aria-label="Envoyer">{{ icon("send", "w-5 h-5", "2.2") }}</button>
+        <textarea id="chat-text" name="text" rows="1" maxlength="{{ chat.MESSAGE_MAX }}" placeholder="Écris, ou joins ton planning club" enterkeyhint="send">{{ about.draft if about else draft }}</textarea>
+        <button type="submit" id="chat-send" aria-label="Envoyer">{{ icon("send", "w-5 h-5", "2.2") }}</button>
         <p>L’IA peut se tromper et ne remplace pas un médecin.</p>
     </form>
     {% else %}

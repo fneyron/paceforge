@@ -252,7 +252,8 @@ def create_app() -> FastAPI:
     from app import features
 
     app.state.coaching_for = features.coaching_for
-    app.state.chat_for = plan_chat.everywhere  # the chat's floating button, on every page
+    app.state.chat_for = plan_chat.floats  # the chat's floating button
+    app.state.chat_page = plan_chat.about_page
     app.state.mcp_on = features.mcp_enabled  # Réglages and the privacy policy ask it per request
     app.state.api_visible = features.personal_api_visible  # the footer and Réglages ask it per request
     # the access log's lines without the tokens some links carry (?token=, ?code=…): in each worker, after uvicorn
