@@ -817,6 +817,22 @@ L’adaptation de la semaine en cours et de la suivante est relue à chaque sync
 passées est figée. Elle est gardée dans le plan (`coaching_plans.adaptations` : facteur et raison par semaine) :
 le calendrier dit pourquoi une semaine est allégée, même après coup.
 
+### Voir avant de lire
+
+Propriétaire, 24 décembre 2026 : « il faut que ca reste très visuel pour le cerveau humain ». Ce qui se compare, se compte
+ou se fait avec le corps est dessiné ; les mots restent à côté, courts, et entiers pour un lecteur d’écran
+(`partials/_coach_visuals.html`, `coaching_screen.drawn`, `fuel`, `around`). Aucun dessin ne porte un chiffre que l’app ne
+dit pas ailleurs.
+
+- **Pause** : une case par jour, pleine quand le jour est passé, puis trois marches quand le retour est progressif (elles
+  disent « en douceur », pas un pourcentage). Au choix de la durée, les jours pris sur deux semaines.
+- **« Plus court », « Plus facile »** et un changement proposé dans la discussion : la séance d’avant et celle d’après à la
+  même échelle, la longueur pour la durée, la hauteur pour l’intensité.
+- **Glucides et dénivelé** : une tuile à côté de l’allure et du cardio, un sachet pour 30 g par heure.
+- **Renforcement** : la position de chaque exercice dès la liste, un haltère dans le calendrier.
+- **Discussion** : des réponses de 1 à 3 phrases ; sous une réponse sur la charge, les semaines autour de celle-ci. L’IA dit
+  seulement quel dessin montrer (`draw`) ; les chiffres sont ceux de l’app, lus au moment d’afficher.
+
 ### Faire une pause
 
 Depuis le 24 décembre 2026 : malade, blessé ou en vacances, l’athlète touche un jour (ou « + ») › « Faire une pause » ›

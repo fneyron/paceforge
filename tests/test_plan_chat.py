@@ -82,7 +82,7 @@ async def test_the_way_in_the_consent_and_its_withdrawal(client, db_session, ath
 
     await client.post(f"{URL}/accord", data={"value": "on"})
     page = (await client.get(URL)).text
-    assert 'id="chat-text"' in page and all(s in page for s in plan_chat.STARTERS)
+    assert 'id="chat-text"' in page and all(s in page for _, s in plan_chat.STARTERS)
     assert "coach" not in page.split('id="chat"')[1].split("</form>")[0].replace("/coaching", "")
     await _ask(client, db_session, athlete, queued, ai=FakeAI(_says()))
     assert (await client.post(f"{URL}/accord", data={"value": "off"})).status_code == 303
@@ -193,7 +193,7 @@ async def test_a_proposal_waits_for_the_tap_then_is_an_adjustment_like_any_other
     reply = await _ask(client, db_session, athlete, queued, ai=FakeAI(_says(changes=[bad, _shorter(ref, 30)])))
     assert [x["session"] for x in reply.proposal["changes"]] == [row.id], "what breaks a bound is never offered"
     page = (await client.get(URL)).text
-    assert page.count('id="chat-apply"') == 1 and "pf-adjust-after" in page
+    assert page.count('id="chat-apply"') == 1 and "pf-vs-now" in page and "pf-adjust-after" not in page
     assert (await db_session.get(CoachingSession, row.id)).minutes == was, "nothing moves before the tap"
 
     r = await client.post(f"{URL}/{reply.id}/appliquer", headers=HTMX)
@@ -204,6 +204,17 @@ async def test_a_proposal_waits_for_the_tap_then_is_an_adjustment_like_any_other
     assert (await db_session.get(CoachingSession, row.id)).minutes == 30
     await plan_ai.undo(db_session, athlete, adj.id)
     assert (await db_session.get(CoachingSession, row.id)).minutes == was
+
+
+async def test_an_answer_on_the_load_draws_the_weeks_and_offers_nothing(client, db_session, athlete, talking, queued):  # noqa: F811
+    said = _says()
+    said.draw = "semaines"
+    reply = await _ask(client, db_session, athlete, queued, ai=FakeAI(said))
+    assert reply.proposal == {"draw": "semaines"}, "which drawing, never its figures"
+    page = (await client.get(URL)).text
+    assert page.count('class="pf-weeks"') == 1 and 'id="chat-apply"' not in page
+    r = await client.post(f"{URL}/{reply.id}/appliquer", headers=HTMX)
+    assert r.status_code == 200 and plan_chat.GONE in r.text
 
 
 async def test_a_change_that_changes_nothing_is_not_offered(client, db_session, athlete, talking, queued):  # noqa: F811

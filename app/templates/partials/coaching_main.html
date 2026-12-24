@@ -19,6 +19,7 @@
 {% import "partials/_viz.html" as vz %}
 {% from "partials/_icons.html" import icon %}
 {% from "partials/_muscle_figures.html" import figure %}
+{% from "partials/_coach_visuals.html" import graph, days, shape as session_shape %}
 {% import "partials/coros_source.html" as coros_src %}{% set coros_said = namespace(done=false) %}
 {#- the Garmin contract (services/garmin_data, routers/coaching._garmin): a Garmin run says it right under « Fait »
     (once per day shown: the same line is not said again in the same day), a week or a month drawing one says it
@@ -33,14 +34,10 @@
 {% set dt = p.detail %}
 {#- what every form sends back: what the calendar shows, and the day open -#}
 {% macro keep() %}<input type="hidden" name="w" value="{{ p.week.monday }}"><input type="hidden" name="m" value="{{ p.month.first }}"><input type="hidden" name="back" value="{{ p.selected }}">{% if p.vue %}<input type="hidden" name="vue" value="{{ p.vue }}">{% endif %}{% endmacro %}
-{#- a mini-graph: planned (outlined blocks: warm-up, efforts, recoveries, cool-down), done (the run's laps, filled) -#}
-{% macro graph(g, done=false) -%}
-{% if g %}<svg class="pf-cal-graph{{ ' is-done' if done }}{{ ' is-plain' if g.plain }}" width="100" height="24" viewBox="0 0 100 24" preserveAspectRatio="none" aria-hidden="true" focusable="false">{% for b in g.blocks %}<rect x="{{ b.x }}" y="{{ b.y }}" width="{{ b.w }}" height="{{ b.h }}" rx="1.2" class="{% if b.level %}is-l{{ b.level }}{% endif %}{% if b.effort %} is-effort{% endif %}"/>{% endfor %}</svg>{% endif %}
-{%- endmacro %}
 {#- one session (or a run outside the plan) inside a day: its word, its duration, its graph, its state in words -#}
 {% macro item(it, full=false) -%}
 <span class="pf-cal-item is-{{ it.cls }} is-{{ it.status }}{{ ' is-' ~ it.outcome if it.outcome }}{{ ' is-run' if it.type == 'run' }}"{% if it.ratio %} style="--r: {{ it.ratio }}"{% endif %} data-open="{{ 'x' if it.type == 'run' else 'r' if it.type == 'strength' else 's' }}{{ it.id }}"{% if it.href %} data-href="{{ it.href }}"{% endif %}{% if it.hand %} data-move="{{ base }}/sessions/{{ it.id }}/move" data-to="{{ it.hand.to }}" data-warn="{{ it.hand.warn }}" data-what="{{ it.hand.what }}"{% elif it.drag %} data-run="{{ it.drag }}"{% endif %}>
-    <span class="pf-cal-line"><b class="pf-cal-word">{% if it.race %}{{ icon("flag", "w-3.5 h-3.5", "2.2") }}{% elif it.outcome == "remplacee" %}{{ icon("repeat", "w-3.5 h-3.5", "2.2") }}{% endif %}{{ (it.name or it.word) if full else it.word }}</b>{% if it.dur %}<span class="pf-cal-dur">{{ it.dur }}</span>{% endif %}</span>
+    <span class="pf-cal-line"><b class="pf-cal-word">{% if it.race %}{{ icon("flag", "w-3.5 h-3.5", "2.2") }}{% elif it.type == "strength" %}{{ icon("dumbbell", "w-4 h-4", "2") }}{% elif it.outcome == "remplacee" %}{{ icon("repeat", "w-3.5 h-3.5", "2.2") }}{% endif %}{{ (it.name or it.word) if full else "" if it.type == "strength" else it.word }}</b>{% if it.dur %}<span class="pf-cal-dur">{{ it.dur }}</span>{% endif %}</span>
     {{ graph(it.graph, it.status == "done") }}
     {% if it.ratio %}<span class="pf-cal-ratio" aria-hidden="true"><i></i></span>{% endif %}
     {% if it.planned or (it.note and it.note != "fait") %}<span class="pf-cal-state">{% if it.note and it.note != "fait" %}{{ it.note }}{% endif %}{% if it.planned %}{{ " · " if it.note and it.note != "fait" }}{{ it.planned }}{% endif %}</span>{% endif %}
@@ -139,7 +136,9 @@
     <div class="pf-aim">
         <p class="pf-tile-label">{{ g.label }}</p>
         <p class="pf-aim-v">{{ g.value }}<small>{{ g.unit }}</small></p>
-        {% if g.steps %}<p class="pf-aim-scale">{% for n in range(1, g.steps + 1) %}<i{% if n in g.on %} class="is-on"{% endif %} style="height: {{ (100 * n / g.steps)|round|int }}%"></i>{% endfor %}<span>{{ g.word }}</span></p>{% endif %}
+        {% if g.steps %}<p class="pf-aim-scale">{% for n in range(1, g.steps + 1) %}<i{% if n in g.on %} class="is-on"{% endif %} style="height: {{ (100 * n / g.steps)|round|int }}%"></i>{% endfor %}<span>{{ g.word }}</span></p>
+        {% elif g.gels %}<p class="pf-aim-scale">{% for n in range(1, 4) %}<svg class="pf-gel{{ ' is-on' if n <= g.gels }}" viewBox="0 0 14 28" width="14" height="28" focusable="false"><path d="M5 1h4v4H5zM3 6h8l2 3v16a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V9z"/></svg>{% endfor %}<span>{{ g.word }}</span></p>
+        {% elif g.icon %}<p class="pf-aim-scale">{{ icon(g.icon, "w-7 h-7", "1.9") }}<span>{{ g.word }}</span></p>{% endif %}
     </div>
     {% endfor %}
     {% for n in notes %}<p class="pf-cal-text">{{ n }}</p>{% endfor %}
@@ -191,7 +190,7 @@
     <h3 class="pf-cal-stitle" id="coach-{{ g.id }}">{{ g.title }} <span class="pf-cal-status">{{ g.dur }}{{ " · " ~ g.status_line if g.status_line }}</span></h3>
     {% if g.exercises %}
     <div class="pf-renfo">
-        {% for e in g.exercises %}<details class="pf-renfo-ex" id="{{ g.id }}-{{ e.key }}"><summary><span><b>{{ e.name }}</b><small>{{ e.dose }}{% if e.weak %} · ton point faible{% endif %}</small></span>{{ icon("chev-r", "pf-chev") }}</summary>
+        {% for e in g.exercises %}<details class="pf-renfo-ex" id="{{ g.id }}-{{ e.key }}"><summary><span class="pf-renfo-thumb" aria-hidden="true">{{ figure(e.figure) }}</span><span class="pf-renfo-name"><b>{{ e.name }}</b><small>{{ e.dose }}</small>{% if e.weak %}<em>Ton point faible</em>{% endif %}</span>{{ icon("chev-r", "pf-chev") }}</summary>
             {{ figure(e.figure) }}
             <ol>{% for s in e.steps %}<li>{{ s }}</li>{% endfor %}</ol>
             <p>{{ e.why }}</p>
@@ -240,9 +239,12 @@
     {% if p.pause %}{% set pa = p.pause %}
     <section class="pf-pause" aria-label="Pause">
         {{ icon("pause", "w-5 h-5", "2") }}
-        <p><b>{{ pa.title }}</b><small>{{ pa.text }}</small></p>
+        <p><b>{{ pa.title }}</b><small>{{ pa.text }}{% if pa.easy %}<span class="sr-only">, en douceur</span>{% endif %}</small></p>
         {% if pa.own and not p.moving %}
         <form method="post" action="{{ base }}/pause/stop" hx-post="{{ base }}/pause/stop" {{ swap|safe }}>{{ keep() }}<button type="submit" id="coach-pause-stop" class="pf-btn pf-btn-secondary pf-btn-sm">{{ "Je reprends" if pa.running else "Annuler" }}</button></form>
+        {% endif %}
+        {{ days(pa.n, pa.gone, pa.easy) }}
+        {% if pa.own and not p.moving %}
         <details class="pf-pause-more" id="coach-pause-more"><summary>Changer la date{{ icon("chev-r", "pf-chev") }}</summary>
             <form method="post" action="{{ base }}/pause" hx-post="{{ base }}/pause" {{ swap|safe }} class="pf-pause-date">{{ keep() }}<label for="coach-pause-until">Je reprends le</label><input type="date" id="coach-pause-until" name="until" value="{{ pa.back }}" min="{{ pa.min }}" max="{{ pa.max }}" required class="pf-coach-select"><button type="submit" id="coach-pause-ok" class="pf-btn pf-btn-primary pf-btn-sm">Enregistrer</button></form>
         </details>
@@ -361,7 +363,7 @@
                 block in two lines — its duration and distance, then its targets — not its title again nor a « Total »
                 equal to its one line -#}
             {% set one = s.planned.lines|length == 1 %}
-            {% set pic = s.picture %}{% set gauges = pic.gauges if pic and one and not s.done else [] %}
+            {% set pic = s.picture %}{% set gauges = pic.gauges if pic and one and not s.done else [] %}{% set gauges = gauges + [s.fuel] if gauges and s.fuel else gauges %}
             <div class="pf-cal-block{{ ' has-gauges' if gauges }}{{ ' is-one' if pic and one and not s.done }}">
                 <h4 class="pf-cal-bh{{ '' if s.done else ' sr-only' }}">Prévu</h4>
                 {% if one %}{% set l = s.planned.lines[0] %}
@@ -378,7 +380,7 @@
                     </tbody>
                 </table>
                 {% endif %}
-                {% if s.carry %}<p class="pf-cal-text">{{ s.carry }}</p>{% endif %}
+                {% if s.carry %}<p class="sr-only">{{ s.carry }}</p>{% if not gauges %}{{ gauge_rows([s.fuel], []) }}{% endif %}{% endif %}
                 {% if s.hr_missing %}<p class="pf-cal-text"><a class="pf-cal-link" href="{{ s.hr_href }}">Confirme ta FC max</a> pour voir tes zones de cardio.</p>{% endif %}
                 {#- the athlete's own page, the sending off (services/coros_watch.offered): turned on from here. Nothing is
                     said while it is on, and no brand: the watch is the athlete's -#}
@@ -465,7 +467,7 @@
                     <div class="pf-edit">
                     {#- the two changes asked most often, in one tap, each with what it gives -#}
                     {% if a.quick %}
-                    <form class="pf-quick" method="post" action="{{ base }}/sessions/{{ s.id }}/quick" hx-post="{{ base }}/sessions/{{ s.id }}/quick" {{ swap|safe }}>{{ keep() }}{% for q in a.quick %}<button type="submit" name="value" value="{{ q.value }}" id="coach-quick-{{ q.value }}-{{ s.id }}"><b>{{ q.label }}</b><small>{{ q.gives }}</small></button>{% endfor %}</form>
+                    <form class="pf-quick" method="post" action="{{ base }}/sessions/{{ s.id }}/quick" hx-post="{{ base }}/sessions/{{ s.id }}/quick" {{ swap|safe }}>{{ keep() }}{% for q in a.quick %}<button type="submit" name="value" value="{{ q.value }}" id="coach-quick-{{ q.value }}-{{ s.id }}">{% if q.shape %}{{ session_shape(q.shape, q.was) }}{% else %}<span class="pf-vs-box" aria-hidden="true">{{ icon("repeat", "w-5 h-5", "2") }}</span>{% endif %}<b>{{ q.label }}</b><small>{{ q.gives }}</small></button>{% endfor %}</form>
                     {% endif %}
                     {% if not a.built and a.build %}{{ modes("coach-mode-" ~ s.id) }}{% endif %}
                     {% if not a.built %}

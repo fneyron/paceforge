@@ -6,6 +6,7 @@
     `.is-dayonly` is read only when a day was tapped, `.is-plusonly` only from « + » (a day gone by: today's actions).
     Expects `p`, `scope`. -#}
 {% from "partials/_icons.html" import icon %}
+{% from "partials/_coach_visuals.html" import days %}
 {% set dt = p.detail %}{% set day = p.selected if dt.can_add else p.today %}{% set events = (p.events or {}).get(p.selected, []) %}
 {% import "partials/data_source.html" as data_src %}{% import "partials/coros_source.html" as coros_src %}
 {% set gar = p.garmin if p.garmin is defined and p.garmin else {} %}
@@ -51,7 +52,7 @@
         <form method="post" action="{{ scope.base }}/pause" hx-post="{{ scope.base }}/pause" hx-target="#coach-main" hx-swap="outerHTML">
             <input type="hidden" name="w" value="{{ p.week.monday }}"><input type="hidden" name="m" value="{{ p.month.first }}"><input type="hidden" name="back" value="{{ p.selected }}">{% if p.vue %}<input type="hidden" name="vue" value="{{ p.vue }}">{% endif %}
             <input type="hidden" name="day" value="{{ pz.day }}">
-            <div class="pf-pause-len" role="group" aria-label="Durée de la pause">{% for n, word in pz.lengths %}<button type="submit" name="days" value="{{ n }}" id="coach-pause-{{ n }}" formnovalidate>{{ word }}</button>{% endfor %}</div>
+            <div class="pf-pause-len" role="group" aria-label="Durée de la pause">{% for n, word in pz.lengths %}<button type="submit" name="days" value="{{ n }}" id="coach-pause-{{ n }}" formnovalidate>{{ days(n, of=14) }}{{ word }}</button>{% endfor %}</div>
         </form>
         <form method="post" action="{{ scope.base }}/pause" hx-post="{{ scope.base }}/pause" hx-target="#coach-main" hx-swap="outerHTML" class="pf-pause-date">
             <input type="hidden" name="w" value="{{ p.week.monday }}"><input type="hidden" name="m" value="{{ p.month.first }}"><input type="hidden" name="back" value="{{ p.selected }}">{% if p.vue %}<input type="hidden" name="vue" value="{{ p.vue }}">{% endif %}

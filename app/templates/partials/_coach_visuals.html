@@ -1,0 +1,28 @@
+{#- What Coaching draws rather than writes (owner, 24 Dec 2026: « il faut que ca reste très visuel pour le cerveau
+    humain »; docs/coaching.md › « Voir avant de lire »). Every drawing is decorative (aria-hidden): the words of the
+    same thing stand beside it, for the eye or for a screen reader. -#}
+
+{#- a mini-graph: planned (outlined blocks: warm-up, efforts, recoveries, cool-down), done (the run's laps, filled) -#}
+{% macro graph(g, done=false) -%}
+{% if g %}<svg class="pf-cal-graph{{ ' is-done' if done }}{{ ' is-plain' if g.plain }}" width="100" height="24" viewBox="0 0 100 24" preserveAspectRatio="none" aria-hidden="true" focusable="false">{% for b in g.blocks %}<rect x="{{ b.x }}" y="{{ b.y }}" width="{{ b.w }}" height="{{ b.h }}" rx="1.2" class="{% if b.level %}is-l{{ b.level }}{% endif %}{% if b.effort %} is-effort{% endif %}"/>{% endfor %}</svg>{% endif %}
+{%- endmacro %}
+
+{#- a pause: one cell a day, those behind filled; `easy`: the steps of a gentle return; `of`: out of so many days -#}
+{% macro days(n, gone=0, easy=false, of=0) -%}
+<span class="pf-days{{ ' is-grid' if of }}" aria-hidden="true">{% for i in range([n, of]|max) %}<i class="{{ 'is-gone' if i < gone else 'is-in' if i < n }}"></i>{% endfor %}{% if easy %}<b class="pf-days-up"><i></i><i></i><i></i></b>{% endif %}</span>
+{%- endmacro %}
+
+{#- a session's shape on the scale of the longest shown, the one it replaces outlined behind it -#}
+{% macro shape(s, ghost=none) -%}
+<span class="pf-vs-box" aria-hidden="true">{% if ghost %}<span class="pf-vs-ghost" style="width: {{ ghost.w }}%">{{ graph(ghost.graph) }}</span>{% endif %}<span class="pf-vs-now is-{{ s.cls }}" style="width: {{ s.w }}%">{{ graph(s.graph) }}</span></span>
+{%- endmacro %}
+
+{#- a session before and after, one line each -#}
+{% macro versus(v) -%}
+<ul class="pf-vs">{% for s, word in ((v.before, "avant"), (v.after, "après")) if s %}<li class="{{ 'is-was' if word == 'avant' and v.after or s.gone else 'is-new' }}"><span class="sr-only">{{ word }}&nbsp;: </span>{{ shape(s) }}<span class="pf-vs-word"><b>{{ s.dur }}</b> {{ s.name }}{% if s.gone %}<span class="sr-only"> (annulée)</span>{% endif %}</span></li>{% endfor %}</ul>
+{%- endmacro %}
+
+{#- the weeks around this one: the time run filled, the time planned pale, their hours under them -#}
+{% macro weeks(bars) -%}
+<ol class="pf-weeks">{% for b in bars %}<li class="is-{{ b.cls }}{{ ' is-now' if b.current }}"><span class="sr-only">{{ b.aria }}</span><span class="pf-weeks-bar" aria-hidden="true"><i style="height: {{ b.h }}%"></i>{% if b.done is not none %}<b style="height: {{ b.done }}%"></b>{% endif %}</span><span class="pf-weeks-h" aria-hidden="true">{{ b.hours }}</span></li>{% endfor %}</ol>
+{%- endmacro %}

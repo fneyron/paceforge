@@ -147,6 +147,20 @@ def test_a_long_session_says_what_to_eat():
     said = [screen.carry(_row(TODAY, minutes=m, kind=cp.LONG)) for m in (85, 90, 120, 180)]
     assert said[0] is None and all(f"{g}" in s for g, s in zip((30, 60, 90), said[1:]))
     assert screen.carry(_row(TODAY, minutes=240, kind=cp.RACE)) is None
+    drawn = [screen.fuel(_row(TODAY, minutes=m, kind=cp.LONG)) for m in (85, 90, 120, 180)]
+    assert drawn[0] is None and [(d["value"], d["gels"]) for d in drawn[1:]] == [("30", 1), ("60", 2), ("90", 3)]
+
+
+def test_sessions_are_drawn_on_the_longest_ones_scale():
+    long, short = screen.drawn([(cp.LONG, 120, cp.steady(120, 2)), (cp.FOOTING, 60, cp.steady(60, 2))])
+    assert (long["w"], short["w"], short["dur"]) == (100, 50, "1h00") and long["graph"]["blocks"]
+
+
+def test_the_weeks_around_this_one():
+    bars = [{"current": i == 6, "h": 10 * (i + 1), "done": 20 if i <= 6 else None, "cls": "base", "i": i} for i in range(12)]
+    got = screen.around(bars)
+    assert [b["i"] for b in got] == [2, 3, 4, 5, 6, 7, 8] and max(b["h"] for b in got) == 100
+    assert screen.around([{**b, "current": False} for b in bars]) == []
 
 
 # ── the page ────────────────────────────────────────────────────────────────
