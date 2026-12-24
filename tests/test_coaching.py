@@ -865,7 +865,8 @@ async def test_the_feed_is_stable_follows_edits_and_dies_with_its_token(client, 
     assert after[uid(moved)]["DTSTART;VALUE=DATE"] == free.strftime("%Y%m%d")
     assert int(after[uid(moved)]["SEQUENCE"]) > int(before[uid(moved)]["SEQUENCE"])
     assert uid(removed) not in after and uid(removed) in before
-    untouched = [u for u in after if u not in (uid(edited), uid(moved))]
+    # (the strength sessions follow the runs around them)
+    untouched = [u for u in after if u not in (uid(edited), uid(moved)) and not u.startswith("renforcement-")]
     assert untouched and all(after[u] == before[u] for u in untouched)
     # a wrong token, then the regenerated link: the old one stops working
     assert (await client.get("/coaching/cal/" + "x" * 43 + ".ics")).status_code == 404
