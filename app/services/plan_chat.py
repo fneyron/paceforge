@@ -162,6 +162,12 @@ def offered(user: User | None) -> bool:
     return bool(user is not None and features.plan_ai_for(user))
 
 
+def everywhere(user: User | None) -> bool:
+    """The floating button of every page (base.html): the way in, for an athlete who has a plan to talk about. Read from
+    what the account was loaded with (User.has_plan): an account made in this very request has none."""
+    return offered(user) and bool(vars(user).get("has_plan"))
+
+
 def active(user: User | None) -> bool:
     return bool(user is not None and offered(user) and user.plan_chat_consent_at)
 

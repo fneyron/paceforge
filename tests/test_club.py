@@ -100,9 +100,9 @@ async def test_the_activity_s_page_opens_the_debrief(client, db_session, athlete
     db_session.add(_run(athlete, today, 40, 1))
     await db_session.flush()
     run = (await db_session.execute(select(Activity))).scalar_one()
+    await db_session.refresh(athlete)
     page = (await _as(client, athlete).get(f"/activity/{run.id}")).text
-    assert 'id="seance-ask"' in page and "Débrief" in page
-    href = page.split('id="seance-ask" href="')[1].split('"')[0]
+    href = page.split('id="chat-button" href="')[1].split('"')[0]
     assert "Fais le débrief" in (await client.get(href.replace("&amp;", "&"))).text
     outside = await plan_chat.about(db_session, athlete, None, run.id)
     assert outside["title"].startswith("Sortie hors plan") and await plan_chat.about(db_session, athlete, None, 10**6) is None

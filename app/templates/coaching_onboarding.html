@@ -11,6 +11,7 @@
 {#- `base`: /coaching, or /coaching/athletes/<id> for a person the athlete lets change their plan (`athlete_name`) -#}
 {% set base = base or "/coaching" %}
 
+{% block chat_button %}{% endblock %}
 {% block title %}{{ athlete_name ~ " · " if athlete_name }}Coaching — PaceForge{% endblock title %}
 
 {% block content %}

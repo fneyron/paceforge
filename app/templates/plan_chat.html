@@ -4,6 +4,7 @@
     (partials/plan_chat.html, swapped in place), the field stays under them and is never swapped, so that the phone's
     keyboard stays open from one message to the next. -#}
 {% from "partials/_icons.html" import icon %}
+{% block chat_button %}{% endblock %}
 {% block title %}{{ chat.TITLE }} — PaceForge{% endblock %}
 {% block content %}
 <div class="pf-chat-page{{ ' is-on' if on }}" data-screen-label="{{ chat.TITLE }}">

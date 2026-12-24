@@ -32,12 +32,13 @@ No pain, injury or illness field anywhere: the ressenti is how hard the session 
 """
 from datetime import date, datetime
 
-from sqlalchemy import Boolean, Date, DateTime, Float, ForeignKey, Index, Integer, String, UniqueConstraint, func, true
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy import Boolean, Date, DateTime, Float, ForeignKey, Index, Integer, String, UniqueConstraint, exists, func, true
+from sqlalchemy.orm import Mapped, column_property, mapped_column
 
 from app.crypto import EncryptedString
 from app.database import Base
 from app.models.activity import JSONType
+from app.models.user import User
 
 
 class CoachingPlan(Base):
@@ -227,3 +228,9 @@ class CoachingBusy(Base):
     start_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     end_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     away: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="false")
+
+
+# Whether the athlete has a plan, read with the account: the floating chat button stands on every page (base.html), and a
+# page of Santé or of Courses reads no plan. Never expired by a flush: a template cannot go back to the database.
+User.has_plan = column_property(
+    exists().where(CoachingPlan.user_id == User.id).correlate_except(CoachingPlan), expire_on_flush=False)

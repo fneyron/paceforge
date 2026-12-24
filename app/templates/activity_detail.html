@@ -2,6 +2,9 @@
 
 {% block title %}{{ activity.name }} — PaceForge{% endblock %}
 
+{#- the chat opened from a run is on its session, or on the run itself outside the plan -#}
+{% block chat_href %}/coaching/discussion{% if seance %}?{{ "seance=" ~ seance.session.id if seance.session else "sortie=" ~ activity.id }}{% endif %}{% endblock %}
+
 {% block head %}<script defer src="/static/vendor/alpine-3.14.8.min.js?v={{ request.app.state.asset_v('vendor/alpine-3.14.8.min.js') }}"></script>{% endblock %}
 {% import "partials/_viz.html" as vz %}
 
