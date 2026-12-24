@@ -10,6 +10,8 @@ jamais visitée ; « ce n’est pas normal que la navigation soit aussi peu user
   sert quand on arrive de nulle part (notification, lien partagé, sans script).
 - **Un formulaire envoyé n’est jamais une destination de retour.** La page qui suit reprend le retour du formulaire.
   « Annuler » (`data-back`) suit le même chemin que le retour.
+- **Une adresse qui ne reçoit qu’un formulaire** (`/coaching/plan`…), rechargée ou rouverte par l’app, mène à la page
+  au-dessus (`app/exceptions.py`), jamais à « Écran indisponible (405) ».
 - **Réglages** montre un retour quand on y arrive depuis une page ; rien sinon.
 - **Une page d’onglet** (Santé, Coaching, Mes courses) n’a pas de retour.
 - **Les activités sont dans Coaching** (propriétaire, 23 déc. 2026 : « Garde juste coaching pour voir les activités ») :

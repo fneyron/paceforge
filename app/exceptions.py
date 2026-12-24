@@ -4,8 +4,9 @@ from collections.abc import Mapping
 from fastapi import FastAPI, Request
 from fastapi.exception_handlers import http_exception_handler, request_validation_exception_handler
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import HTMLResponse, JSONResponse, Response
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 from starlette.exceptions import HTTPException as StarletteHTTPException
+from starlette.routing import Match
 from starlette.templating import Jinja2Templates
 
 logger = logging.getLogger(__name__)
@@ -127,6 +128,21 @@ async def _not_found_page(request: Request, message: str | None = None) -> HTMLR
     return templates.TemplateResponse(request, "404.html", context=context, status_code=404)
 
 
+def _page_above(request: Request) -> str | None:
+    """The nearest page above an address that only takes a form's POST (/coaching/plan → /coaching), when a browser
+    opens it as a page; None for anything else (a script, htmx, another method)."""
+    if request.method not in ("GET", "HEAD") or "text/html" not in request.headers.get("accept", "") \
+            or request.headers.get("HX-Request"):
+        return None
+    path = request.url.path.rstrip("/")
+    while path:
+        path = path.rpartition("/")[0]
+        scope = {"type": "http", "method": "GET", "path": path or "/", "root_path": "", "headers": []}
+        if any(route.matches(scope)[0] == Match.FULL for route in request.app.router.routes):
+            return path or "/"
+    return None
+
+
 # Starlette's own refusals of a form it will not parse (Request.form: a field past 1 MiB, too many fields or files),
 # an English JSON detail by default
 FORM_REFUSALS = {"Field exceeded maximum size": "Envoi trop volumineux : un champ dépasse 1 Mo.",
@@ -169,7 +185,13 @@ def register_exception_handlers(app: FastAPI) -> None:
 
     @app.exception_handler(405)
     async def method_handler(request: Request, exc: StarletteHTTPException) -> Response:
+        """A refused form is shown at its POST address: reloaded, or opened again by the phone app (which keeps each
+        tab's last address), that address is asked with GET. It leads to its page, never to a 405 (24 Dec. 2026:
+        Coaching stuck on « Écran indisponible (405) »)."""
         if not _api_v1(request):
+            above = _page_above(request)
+            if above is not None:
+                return RedirectResponse(above, status_code=303, headers={"Cache-Control": "no-store"})
             return await http_exception_handler(request, exc)
         return api_error(405, "L’API est en lecture seule : GET uniquement.", "method_not_allowed", exc.headers)
 
