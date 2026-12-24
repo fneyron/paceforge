@@ -578,7 +578,7 @@ async def _onboarding(request: Request, db: AsyncSession, user: User, *, plan: C
     if not chosen["base"]:
         chosen["base"] = cp.START_CHOICES[1]  # no history: 2 h a week, until the athlete says otherwise
     base = chosen["base"]
-    volumes = sorted({*range(60, 901, 15), base})
+    volumes = sorted({*range(60, 901, 15), base, *(v for v in computed_by.values() if v)})
     pv = await _preview(db, user, c, goal=chosen["goal"], days=chosen["days"], long_day=chosen["long_day"], base=base,
                         fields=chosen["race"], plan=plan, intent=chosen["intent"],
                         peak=chosen["peak"], sport=chosen["sport"], weekday=chosen["weekday"])
@@ -597,6 +597,7 @@ async def _onboarding(request: Request, db: AsyncSession, user: User, *, plan: C
         "athlete_name": (user.firstname or "Athlète") if follower else None, "redo": plan is not None,
         "kept": plan is not None and not follower,
         "error": error, "chosen": chosen, "computed": computed, "pv": pv,
+        "computed_word": hm(computed) if computed else None,
         "sports": [(k, cp.SPORT_WORD[k]) for k in cp.SPORTS],
         "computed_by": {k: v for k, v in computed_by.items() if v},
         "races": options, "today": c.today.isoformat(), "intents": cv.INTENT_CARDS,
@@ -645,8 +646,8 @@ async def _tools(db: AsyncSession, scope: Scope, plan: CoachingPlan, code: str |
 
 # ?outil=…: the row of « Modifier mon plan » a form comes back to (or the app's agenda sign-in, or a notification),
 # open; where each row is
-TOOL_ROWS = {"agenda": "agenda", "agenda-lu": "agenda", "calendrier": "feed", "partage": "share"}
-TOOL_ANCHORS = {"dispos": "dispos", "agenda": "agenda", "agenda-lu": "agenda", "forme": "coach-form", "fixe": "entrainement",
+TOOL_ROWS = {"agenda": "agenda", "calendrier": "feed", "partage": "share"}
+TOOL_ANCHORS = {"dispos": "dispos", "agenda": "agenda", "forme": "coach-form", "fixe": "entrainement",
                 "calendrier": "calendrier", "partage": "partage", "montre": "coros-seances", "ia": "plan-ia",
                 "options": "entrainement"}
 
@@ -834,7 +835,7 @@ async def coaching_page(request: Request, d: str | None = None, w: str | None = 
         return await _plan_page(
             request, db, scope.viewer, open_row=TOOL_ROWS.get(outil or ""),
             agenda_error=said[0] if said and not said[1] else None,
-            agenda_note=AGENDA_ASKED if outil == "agenda-lu" else said[0] if said and said[1] else None,
+            agenda_note=said[0] if said and said[1] else None,
             dispos_ok=request.session.pop("dispos_ok", None), plan_ai_ok=request.session.pop("plan_ai_ok", None))
     # an address of the former « Options du plan »
     if outil in MOVED_TOOLS:
@@ -1067,8 +1068,6 @@ async def coaching_run(run_id: int, action: str, request: Request, scope: Scope 
 # since 24 Nov 2026 no address can be added (owner: « on ne va pas rentrer d'URL à la main ») ──
 
 AGENDA = tool_url("agenda")
-AGENDA_ASKED = "Lecture demandée : recharge la page dans un instant."
-AGENDA_WAIT = "Une actualisation par minute : réessaie dans un instant."
 
 
 async def _agenda_plan(db: AsyncSession, scope: Scope) -> CoachingPlan:
@@ -1076,19 +1075,6 @@ async def _agenda_plan(db: AsyncSession, scope: Scope) -> CoachingPlan:
     if plan is None:
         raise HTTPException(status_code=404)
     return plan
-
-
-@router.post("/coaching/agenda/refresh")
-async def coaching_agenda_refresh(request: Request, scope: Scope = Depends(own_scope),
-                                  db: AsyncSession = Depends(get_db)):
-    """« Actualiser »: the calendars read again by a worker, once a minute at most."""
-    from app.services.auth import over_quota
-
-    await _agenda_plan(db, scope)
-    if await over_quota("coaching_agenda", user=scope.athlete.id):
-        return await _plan_page(request, db, scope.athlete, open_row="agenda", agenda_error=AGENDA_WAIT)
-    _queue_agenda(scope.athlete.id)
-    return RedirectResponse(tool_url("agenda-lu"), status_code=303)
 
 
 PHONE_BODY_MAX = 128 * 1024  # bytes: PHONE_MAX intervals of two epoch seconds fit in about half

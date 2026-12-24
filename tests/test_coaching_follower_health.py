@@ -25,8 +25,8 @@ from tests.test_coaching_runs import INTERVALS, _club
 
 SWITCH_LABEL = "Montrer aussi mon cardio et ma récupération à Florent"
 SWITCH_SAID = "Florent verra aussi ton cardio, ta récupération, ta page Santé et la raison des ajustements. Tu peux l’arrêter à tout moment."
-LEAD = ("La personne à qui tu donnes le code voit ton plan. Tu choisis si elle peut aussi le modifier, ou seulement "
-        "le voir. Tes données de santé&nbsp;: seulement si tu le décides, pour chaque personne.")
+LEAD = ("La personne à qui tu donnes le code voit ton plan. Ensuite, ici, tu peux l’autoriser à le modifier. "
+        "Tes données de santé&nbsp;: seulement si tu le décides, pour chaque personne.")
 QUIET = "ne partage pas"  # the line the owner had removed (8 Dec 2026): never on any screen
 # distinctive values seeded for the athlete: none may reach a follower while the switch is off
 RUN_HR, LAP_HR, MAX_HR, WEIGHT = 163, 171, 197, 61.7

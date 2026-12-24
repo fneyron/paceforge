@@ -137,7 +137,7 @@ async def watch_daily(db) -> int:
 
 @celery_app.task(name="paceforge.coaching_agenda", ignore_result=True)
 def coaching_agenda(user_id: int) -> int:
-    """One athlete's calendars read (an address just saved, « Actualiser »)."""
+    """One athlete's calendars read (a calendar just linked)."""
     return asyncio.run(_agenda(user_id))
 
 

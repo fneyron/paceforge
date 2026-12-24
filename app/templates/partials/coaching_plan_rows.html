@@ -61,11 +61,10 @@
                     <button type="submit" id="coach-cal-remove-{{ c.id }}" class="pf-coach-textbtn text-danger">Retirer</button>
                 </form>
                 {% endfor %}
-                {% if a.calendars %}
-                <form method="post" action="/coaching/agenda/refresh">
-                    <button type="submit" id="coach-cal-refresh" class="pf-coach-textbtn">Actualiser</button>
-                </form>
-                {% endif %}
+                {#- read on its own (every 3 hours, once linked, by the app on the phone): no « Actualiser ». The moments
+                    only serve to go round the appointments: asked once there are some, or while a choice made holds
+                    (owner, 24 Dec 2026: « éviter trop de réglage ») -#}
+                {% if a.calendars or a.moments|rejectattr(2)|list %}
                 <form class="pf-coach-moments" method="post" action="/coaching/agenda/moments">
                     <p class="pf-coach-q" id="coach-moments-h">Quand peux-tu courir&nbsp;?</p>
                     <div class="pf-coach-chips is-three" role="group" aria-labelledby="coach-moments-h">
@@ -73,6 +72,7 @@
                     </div>
                     <noscript><button type="submit" class="pf-btn pf-btn-secondary pf-btn-sm">Enregistrer</button></noscript>
                 </form>
+                {% endif %}
             </div>
         </details>
         {#- « Adapter à ma forme »: an explicit, separate choice (health data), off by default; offered only with the
@@ -119,7 +119,7 @@
         <details class="pf-srow-d" id="partage"{{ opened('share') }}>
             <summary class="pf-srow">{{ ic('share') }}<span class="pf-srow-label">Partager mon plan</span><span class="pf-srow-val">{% if tools.coaches %}{{ tools.coaches|length }} personne{{ 's' if tools.coaches|length > 1 }}{% else %}Personne{% endif %}</span>{{ chev() }}</summary>
             <div class="pf-srow-body">
-                <p class="pf-srow-msg">La personne à qui tu donnes le code voit ton plan. Tu choisis si elle peut aussi le modifier, ou seulement le voir. Tes données de santé&nbsp;: seulement si tu le décides, pour chaque personne.</p>
+                <p class="pf-srow-msg">La personne à qui tu donnes le code voit ton plan. Ensuite, ici, tu peux l’autoriser à le modifier. Tes données de santé&nbsp;: seulement si tu le décides, pour chaque personne.</p>
                 {% if share_error is defined and share_error %}<p class="pf-coach-error" role="alert">{{ share_error }}</p>{% endif %}
                 {% for c in tools.coaches %}
                 {% set who = c.first or "cette personne" %}
@@ -148,11 +148,11 @@
                 {% endfor %}
                 {% if share_code is defined and share_code %}
                 <p class="pf-coach-code" aria-label="Ton code">{{ share_code.code }}</p>
-                <p class="pf-srow-msg">Valable 7 jours, une seule fois. {{ "La personne pourra modifier ton plan." if share_code.edit else "La personne pourra seulement voir ton plan." }}</p>
+                <p class="pf-srow-msg">Valable 7 jours, une seule fois. {{ "La personne pourra modifier ton plan." if share_code.edit else "La personne verra ton plan, sans le modifier." }}</p>
                 {% endif %}
                 <form class="pf-coach-sharebtns pf-srow-actions" method="post" action="/coaching/share">
-                    <button type="submit" name="droits" value="modifier" id="coach-share-new" class="pf-btn pf-btn-secondary pf-btn-sm">Code pour modifier</button>
-                    <button type="submit" name="droits" value="voir" id="coach-share-view" class="pf-btn pf-btn-secondary pf-btn-sm">Code pour voir</button>
+                    {#- one code: it shows the plan; changing it is given afterwards, by the person's own switch above -#}
+                    <button type="submit" name="droits" value="voir" id="coach-share-new" class="pf-btn pf-btn-secondary pf-btn-sm">Créer un code</button>
                 </form>
             </div>
         </details>

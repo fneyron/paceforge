@@ -38,10 +38,8 @@
         // Native builds own the header; keep only one bar, including older app builds.
         if (window.ReactNativeWebView) document.documentElement.classList.add('pf-native');
         // Apply dark mode before render to avoid flash
-        try {
-            const theme = localStorage.getItem('darkMode');
-            if (theme === 'true' || (theme === null && matchMedia('(prefers-color-scheme: dark)').matches)) document.documentElement.classList.add('dark');
-        } catch (_) { /* Storage may be unavailable in private browsers. */ }
+        // The device's own setting, nothing to choose here (Apple HIG « Dark Mode »; owner, 24 Dec 2026)
+        if (matchMedia('(prefers-color-scheme: dark)').matches) document.documentElement.classList.add('dark');
     </script>
     {# htmx and the icons for the app's pages only: the public ones (landing, méthode, privacy, sign-in, errors,
        /setup) use neither, and app.js checks for them #}
@@ -72,7 +70,7 @@
                 {% if not _coaching %}<a href="/activities"{% if _in_activities %} aria-current="page"{% endif %}><span>Activités</span></a>{% endif %}
             </nav>
             <div class="pf-top-right">
-                {#- « Mode sombre » and « Se déconnecter » are in Réglages, nowhere else (owner, 23 Dec 2026) -#}
+                {#- « Se déconnecter » is in Réglages, nowhere else (owner, 23 Dec 2026) -#}
                 <a href="/settings" class="pf-avatar" aria-label="Réglages">
                     {% if user.profile_picture_url %}<img src="{{ user.profile_picture_url }}" alt="" loading="lazy" decoding="async">{% else %}{{ (user.firstname or 'A')[0] | upper }}{% endif %}
                 </a>
@@ -103,28 +101,8 @@
     {% endif %}
 
     <script>
-    function toggleDarkMode() {
-        const html = document.documentElement;
-        const isDark = html.classList.toggle('dark');
-        try { localStorage.setItem('darkMode', isDark); } catch (_) {}
-        updateDarkModeUI(isDark);
-        document.dispatchEvent(new CustomEvent('pf:theme', { detail: { dark: isDark } }));
-    }
-    function updateDarkModeUI(isDark) {
-        document.querySelectorAll('[data-theme-toggle]').forEach(function(button) {
-            // Réglages › Apparence: a switch row, « Mode sombre » on or off (its label stays)
-            if (button.getAttribute('role') === 'switch') { button.setAttribute('aria-checked', String(isDark)); return; }
-            button.setAttribute('aria-pressed', String(isDark));
-            button.setAttribute('aria-label', isDark ? 'Activer le mode clair' : 'Activer le mode sombre');
-        });
-    }
-    document.addEventListener('DOMContentLoaded', function() {
-        updateDarkModeUI(document.documentElement.classList.contains('dark'));
-    });
     matchMedia('(prefers-color-scheme: dark)').addEventListener('change', function(event) {
-        try { if (localStorage.getItem('darkMode') !== null) return; } catch (_) {}
         document.documentElement.classList.toggle('dark', event.matches);
-        updateDarkModeUI(event.matches);
         document.dispatchEvent(new CustomEvent('pf:theme', { detail: { dark: event.matches } }));
     });
     </script>

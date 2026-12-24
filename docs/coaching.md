@@ -1089,7 +1089,7 @@ fixes), et jamais pendant une requête web :
 
 **Quand.** Dans Celery seulement (`app/tasks/coaching.py`) — le calendrier de l’iPhone excepté, lu par l’app : à
 l’enregistrement d’une connexion (`paceforge.coaching_agenda`), toutes les 3 heures à :47 pour les comptes qui ont un plan et une adresse ou un compte
-connecté (`paceforge.coaching_agenda_round`), et sur « Actualiser » (une fois par minute au plus, `coaching_agenda`) ;
+connecté (`paceforge.coaching_agenda_round`) ; plus de bouton « Actualiser » (24 déc. 2026) ;
 un compte connecté est compté comme une adresse (`coaching_agenda_fetch`). Après
 chaque lecture, le plan est relu : chaque séance retrouve son créneau.
 
@@ -1111,7 +1111,7 @@ participant n’est jamais lu.
 ceux de la dernière réussie). **Jamais un titre, une description, un lieu ni un participant.**
 
 **Les moments.** « Quand peux-tu courir ? » — Matin, Midi, Soir, par plan, dans « Mon agenda » (l’écran de départ
-ne le demande plus depuis le 22 novembre 2026) ; les trois par défaut. Choix pratique `WINDOWS` : 6 h–9 h, 11 h 45–14 h, 17 h 30–21 h, à l’horloge de l’athlète.
+ne le demande plus depuis le 22 novembre 2026), seulement une fois un agenda relié ; les trois par défaut. Choix pratique `WINDOWS` : 6 h–9 h, 11 h 45–14 h, 17 h 30–21 h, à l’horloge de l’athlète.
 
 **Le placement** (`app/services/coaching_slots.py`, pur). Ce sont des choix pratiques : où une séance tient dans
 une journée, pas ce qu’elle est. Une seule règle touche à l’entraînement, l’heure de la séance de qualité : les
@@ -1813,6 +1813,7 @@ le plan est là, et nulle part ailleurs (propriétaire, 24 déc. 2026 : « met j
 montre sa valeur (`coaching_plan.html`, `partials/coaching_plan_rows.html`, `routers/coaching._plan_page`) :
 
 - **« Objectif et volume »** : « Changer » ouvre son écran (`&objectif=1`), où la semaine se redessine à chaque réponse.
+  « Tu cours aujourd’hui » y est dit, lu dans les activités, et demandé seulement sans historique.
 - **« Mes disponibilités »**, ouverte et réglable sur place : les jours, celui de la sortie longue, « En semaine, par
   jour », puis « Enregistrer », qui n’apparaît qu’au premier changement (`POST /coaching/dispos`,
   `coaching.set_availability`). L’objectif, le volume et l’avancement restent ; seules les séances à venir sont
@@ -1950,9 +1951,9 @@ mettre à jour, créer des séances et le modifier ? », puis « les deux » à 
 les proches, et les réglages du plan pour la personne qui l’entraîne. Plusieurs personnes peuvent suivre un même plan
 (une ligne `coaching_links` par personne, comme avant).
 
-| | Peut modifier (par défaut, et tout lien d’avant) | Voit seulement |
+| | Peut modifier (et tout lien d’avant) | Voit seulement |
 |---|---|---|
-| Le code | « Code pour modifier mon plan » | « Code pour voir seulement » |
+| Comment | L’interrupteur « <Prénom> peut modifier mon plan », une fois la personne là | Le code (« Créer un code »), un seul depuis le 24 déc. 2026 |
 | Les séances | Ajouter, modifier, déplacer, supprimer, commenter | Les voir, toutes ; aucun bouton, rien à glisser |
 | Les réponses du plan | « Modifier le plan de <Prénom> » → `/coaching/athletes/<id>/reglages` : l’écran de « Refaire le plan » (objectif, jours, sortie longue, volume, semaines de pic), le plan de l’athlète refait à partir d’aujourd’hui, ses séances faites gardées ; chaque ligne parle de l’athlète (« Ce que veut <Prénom> », « Sa première semaine », « sa course »), jamais à lui | Rien (une ligne : « <Prénom> te montre son plan : tu le vois, sans le modifier. ») |
 
@@ -1961,8 +1962,8 @@ faite », « Indispo », l’agenda, la séance fixe, l’option « forme », le
 
 **Les règles.**
 - `coaching_links.can_edit` et `coaching_invites.can_edit` (migration `a2b3c4d5e6f7`, vrai par défaut : rien ne change
-  pour un lien d’avant). Le code porte le droit choisi ; un nouveau code tapé par une personne qui suit déjà remplace
-  son droit par celui du code.
+  pour un lien d’avant). Le code de la page ne donne que la vue ; un nouveau code tapé par une personne qui suit déjà
+  ne change pas son droit : l’interrupteur seul le dit.
 - L’athlète le change à tout moment, par personne, d’un interrupteur « <Prénom> peut modifier mon plan » sous son nom
   (`POST /coaching/coaches/<id>/droits`, `own_scope`). Lu à chaque requête (`coach_scope` → `Scope.edit`) : la
   requête suivante le respecte.

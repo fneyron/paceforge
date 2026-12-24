@@ -359,7 +359,7 @@ async def save_settings(
     return templates.TemplateResponse(request, "settings.html", context=ctx)
 
 
-# « Synchroniser maintenant », per linked watch (Santé shows no sync status: owner, 2026-10-08). The request only
+# « Réessayer » (shown after a failed sync), per linked watch (Santé shows no sync status: owner, 2026-10-08). The request only
 # queues the sync for the Celery worker; the state then refreshes itself while it runs (watch_sync_state.html).
 _WATCHES = {"coros": (coros_service, coros_status)}
 CLOSED_WATCHES = ("garmin",)  # the former Garmin link (closed 4 Dec. 2026): a page left open reloads, shows the sentence

@@ -1651,8 +1651,7 @@ async def accept_invite(db: AsyncSession, coach: User, code: str, now: datetime)
                                                           CoachingLink.coach_id == coach.id))).scalar_one_or_none()
     if exists is None:
         db.add(CoachingLink(athlete_id=athlete.id, coach_id=coach.id, created_at=now, can_edit=invite.can_edit))
-    else:  # a new code for a person already there: what it gives is what the athlete just chose
-        exists.can_edit = invite.can_edit
+    # a new code for a person already there changes nothing: their switch in « Partager mon plan » says it
     await db.flush()
     return athlete
 

@@ -286,6 +286,9 @@ async def test_the_onboarding_computes_the_starting_volume_from_four_complete_we
     assert await co.starting_volume(db_session, athlete, c) == 150
     page = (await client.get("/coaching")).text
     assert '<option value="150" selected>2h30</option>' in page and "Calculé sur" not in page  # « Comment ça marche »
+    # said, never asked: the volume read in the activities, the list hidden
+    assert '<b class="tabular-nums">2h30</b><small>Tes 4 dernières semaines' in page
+    assert re.search(r'<select id="coach-base"[^>]* hidden>', page)
     # made again: the volume is computed again, never the old plan's
     await _plan(client, db_session, athlete, base="300")
     page = (await client.get("/coaching?refaire=1&objectif=1")).text

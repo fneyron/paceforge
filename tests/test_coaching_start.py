@@ -379,7 +379,7 @@ async def test_the_plans_settings_are_in_coaching_and_open_where_a_link_lands(cl
         assert edit.count(once) == 1, once
     assert 'id="coach-plan-edit" href="/coaching?refaire=1"' in (await client.get("/coaching")).text
     # a form, or a former address of the options, comes back on its row, open
-    for outil, row in (("agenda", "agenda"), ("agenda-lu", "agenda"), ("calendrier", "calendrier"),
+    for outil, row in (("agenda", "agenda"), ("calendrier", "calendrier"),
                        ("partage", "partage")):
         page = (await client.get(f"/coaching?refaire=1&outil={outil}")).text
         assert re.search(rf'<details class="pf-srow-d[^"]*" id="{row}" open>', page), outil
@@ -434,7 +434,7 @@ async def test_the_pages_never_say_coach(client, people, db_session, clock):
     await db_session.flush()
     page = (await client.get("/coaching")).text + (await client.get("/coaching?refaire=1")).text
     assert "Partager mon plan" in page and "Suivre un plan" in page
-    assert "La personne à qui tu donnes le code voit ton plan. Tu choisis si elle peut aussi le modifier" in page
+    assert "La personne à qui tu donnes le code voit ton plan. Ensuite, ici, tu peux l’autoriser à le modifier" in page
     assert "<b>Florent</b> suit ton plan" in page
     # one person follows the plan: a comment and a change are signed with that first name
     assert '<p class="pf-coach-said"><b>Florent</b> Bien joué</p>' in page
