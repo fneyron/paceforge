@@ -207,3 +207,13 @@ def test_the_charts_are_drawn_again_after_the_apps_refresh():
     root = Path(__file__).resolve().parents[1] / "app/static/js"
     assert "new CustomEvent('pf:refreshed')" in (root / "refresh.js").read_text()
     assert 'document.addEventListener("pf:refreshed", all);' in (root / "sante-charts.js").read_text()
+
+
+def test_no_chart_animates_its_entrance():
+    # WebKit does not repaint what ECharts' widening clip uncovers: the owner's iPhone kept « 30 jours » in pieces on
+    # the first load (2026-12-24)
+    from pathlib import Path
+    js = (Path(__file__).resolve().parents[1] / "app/static/js/sante-charts.js").read_text()
+    base = js[js.index("function base(t)"):js.index("function axisText(t)")]
+    assert "animation: false" in base
+    assert "animation: true" not in js and "animationDuration" not in js
