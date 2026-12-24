@@ -1,13 +1,14 @@
-{#- Réglages › Notifications (owner, 24 Dec 2026: « il faut pouvoir gérer les notifs non ? »): one switch per kind, the
-    hour of « Séance du jour », « Aussi par mail » (services/notifications). Same rows as the rest; each posts and comes
+{#- Réglages › Notifications (owner, 24 Dec 2026: « il faut pouvoir gérer les notifs non ? »): the hour of « Séance du
+    jour » and two switches (services/notifications); « Par mail » only to have back the mails refused from a mail. Same rows as the rest; each posts and comes
     back here. In the app, notifications.js says when the phone itself refuses them. Expects `notif` (settings_block). -#}
 {% from "partials/_settings_ui.html" import ic %}
-{% macro switch(key, icon, label, small) %}
+{% macro switch(key, icon, label) %}
         <form method="post" action="/settings/notifications" class="pf-srow-form">
             <input type="hidden" name="kind" value="{{ key }}">
-            <button type="submit" name="value" value="{{ 'off' if notif.on[key] else 'on' }}" id="notif-{{ key }}" class="pf-srow pf-srow-btn" role="switch" aria-checked="{{ 'true' if notif.on[key] else 'false' }}">{{ ic(icon) }}<span class="pf-srow-label">{{ label }}<small>{{ small }}</small></span><span class="pf-switch" aria-hidden="true"></span></button>
+            <button type="submit" name="value" value="{{ 'off' if notif.on[key] else 'on' }}" id="notif-{{ key }}" class="pf-srow pf-srow-btn" role="switch" aria-checked="{{ 'true' if notif.on[key] else 'false' }}">{{ ic(icon) }}<span class="pf-srow-label">{{ label }}</span><span class="pf-switch" aria-hidden="true"></span></button>
         </form>
 {% endmacro %}
+{% if coaching_on or not notif.on.mail %}
 <section class="pf-set-group scroll-mt-20" id="notifications" aria-labelledby="set-notifications">
     <h2 class="pf-set-gh" id="set-notifications">Notifications</h2>
     <div class="pf-set-card">
@@ -23,12 +24,11 @@
                 <noscript><button type="submit" class="pf-btn pf-btn-secondary pf-btn-sm">Enregistrer</button></noscript>
             </div>
         </form>
-        {{ switch('ressenti', 'activity', 'Ressenti', 'Après une séance, pour dire comment c’était.') }}
-        {{ switch('evenements', 'days', 'Événements', 'Invitations, réponses, changements, et un rappel la veille.') }}
-        {{ switch('plan', 'share', 'Plan partagé', 'Quand quelqu’un suit ou modifie mon plan.') }}
+        {{ switch('ressenti', 'activity', 'Ressenti après la séance') }}
+        {{ switch('evenements', 'days', 'Événements et partage') }}
         {% endif %}
-        {{ switch('connexions', 'link', 'Connexions', 'Quand un service est à reconnecter.') }}
-        {% if user.email %}{{ switch('mail', 'mail', 'Aussi par mail', 'Ce qui est important, sur ' ~ user.email ~ '.') }}{% endif %}
+        {% if user.email and not notif.on.mail %}{{ switch('mail', 'mail', 'Par mail') }}{% endif %}
     </div>
     {% if not notif.phone %}<p class="pf-set-foot pf-browser-only">Les notifications arrivent dans l’app PaceForge, sur iPhone et Android.</p>{% endif %}
 </section>
+{% endif %}

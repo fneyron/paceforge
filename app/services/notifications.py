@@ -2,9 +2,12 @@
 complet des notifs de l'application androïd ou Apple pur que ce soit complet ainsi que les notifs mails et il faut
 pouvoir gérer les notifs non ? »). docs/notifications.md lists them all.
 
-- The choices (Réglages › Notifications): users.notification_prefs, only what differs from the defaults. One per kind
-  (KINDS), the hour of « Séance du jour », and « Aussi par mail ». The mails an account cannot do without (address to
-  confirm, password, sign-in attempts) are not a choice: services/email.
+- The choices (Réglages › Notifications): users.notification_prefs, only what differs from the defaults. Three rows
+  (owner, 2026-12-24, of the first seven: « tu trouve ça optimal? »): the hour of « Séance du jour », « Ressenti », and
+  « Événements et partage ». A link to reconnect is always told: without it nothing comes in any more.
+- One thing said once: by mail (`mail`) only to who has no phone to tell. No choice for it, but the way out in each
+  mail, and a row to have them back. The mails an account cannot do without (address to confirm, password, sign-in
+  attempts) are not a choice either: services/email.
 - « Séance du jour » and « C'était comment ? » keep their own senders (push_matin, push_ressenti), which read the
   choices here. Everything else is a row of `notifications`, added (`add`) in the transaction of what it is about, so
   nothing is told of a change that was not kept, and sent by the worker every minute (`send_due`).
@@ -38,7 +41,8 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 MORNING, FEEL, EVENTS, PLAN, LINKS, MAIL = "matin", "ressenti", "evenements", "plan", "connexions", "mail"
-SWITCHES = (FEEL, EVENTS, PLAN, LINKS, MAIL)  # on until turned off
+SWITCHES = (FEEL, EVENTS, MAIL)  # on until turned off
+UNDER = {PLAN: EVENTS}  # « Événements et partage »: one switch for what others do
 KINDS = (EVENTS, PLAN, LINKS)  # those told by a row of `notifications`
 MORNING_DEFAULT = "07:30"
 MORNING_HOURS = ("05:30", "06:00", "06:30", "07:00", "07:30", "08:00", "08:30", "09:00")
@@ -61,7 +65,7 @@ def _prefs(user: User) -> dict:
 
 
 def wants(user: User, kind: str) -> bool:
-    return _prefs(user).get(kind) is not False
+    return kind == LINKS or _prefs(user).get(UNDER.get(kind, kind)) is not False
 
 
 def morning_at(user: User) -> time | None:
@@ -342,13 +346,18 @@ async def _tell(db: AsyncSession, user: User, said: Said) -> bool:
     to = user.email if said.mail and user.email_verified and wants(user, MAIL) else None
     user_id = user.id
     tokens = (await db.scalars(select(PushToken.token).where(PushToken.user_id == user_id))).all()
-    mailed = False
-    if to:  # before the push: one failing never keeps the other from leaving
-        mailed = await asyncio.to_thread(email.send_notification_email, to, said.title, said.body,
-                                         settings.BASE_URL.rstrip("/") + said.path, mail_off_url(user_id))
     if tokens:
-        await push_ressenti.deliver(db, list(tokens), said.title, said.body, said.path)
-    return bool(tokens) or mailed
+        try:
+            if await push_ressenti.deliver(db, list(tokens), said.title, said.body, said.path):
+                return True
+        except Exception:
+            await db.rollback()
+            if not to:
+                raise
+            logger.exception("Notifications: the push of user %d failed, told by mail", user_id)
+    return to is not None and await asyncio.to_thread(
+        email.send_notification_email, to, said.title, said.body, settings.BASE_URL.rstrip("/") + said.path,
+        mail_off_url(user_id))
 
 
 async def forget_old(db: AsyncSession, now: datetime | None = None) -> None:

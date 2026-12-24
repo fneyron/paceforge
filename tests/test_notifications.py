@@ -72,8 +72,9 @@ async def test_every_choice_is_in_settings_and_kept(client, people, db_session):
     c = _as(client, me)
     page = (await c.get("/settings")).text
     assert 'id="notifications"' in page
+    rows = re.findall(r'id="notif-(\w+)"', page[page.index('id="notifications"'):page.index('id="donnees"')])
+    assert rows == ["phone", "matin", "ressenti", "evenements"], "three choices, and the phone's own when it is off"
     for kind in nt.SWITCHES:
-        assert re.search(rf'id="notif-{kind}"[^>]*aria-checked="true"', page), kind
         r = await c.post("/settings/notifications", data={"kind": kind, "value": "off"}, follow_redirects=False)
         assert r.status_code == 303 and r.headers["location"] == "/settings#notifications"
     r = await c.post("/settings/notifications", data={"kind": "matin", "value": "06:00"}, follow_redirects=False)
@@ -81,6 +82,8 @@ async def test_every_choice_is_in_settings_and_kept(client, people, db_session):
     await db_session.refresh(me)
     assert not any(nt.wants(me, k) for k in nt.SWITCHES) and nt.morning_at(me).hour == 6
     page = (await c.get("/settings")).text
+    assert 'id="notif-mail"' in page, "the way back, once refused"
+    assert not nt.wants(me, "plan") and nt.wants(me, "connexions")
     assert 'aria-checked="false"' in page and '<option value="06:00" selected>' in page
     for data in ({"kind": "matin", "value": "03:00"}, {"kind": "autre", "value": "off"}, {"kind": "mail", "value": "x"}):
         assert (await c.post("/settings/notifications", data=data, follow_redirects=False)).status_code == 422
@@ -127,23 +130,34 @@ async def test_the_page_a_tap_asks_for(client, people):
 
 # ── sending ──
 
-async def test_told_once_by_push_and_by_mail(db_session, out):
-    ann, bob = await _user(db_session, "Ann"), await _user(db_session, "Bob")
-    event = await _event(db_session, ann, bob)
+async def test_told_once_by_push_or_by_mail(db_session, monkeypatch, out):
+    ann, bob, cat = [await _user(db_session, n) for n in ("Ann", "Bob", "Cat")]
+    event = await _event(db_session, ann, bob, cat)
     await pr.register(db_session, bob.id, TOKEN, "ios")
     await nt.event_invited(db_session, event, ann, bob, NOON)
     await nt.event_invited(db_session, event, ann, bob, NOON)
     assert len(await _rows_of(db_session)) == 1
     assert await nt.send_due(db_session, NOON) == 1
     assert await nt.send_due(db_session, NOON) == 0
+    assert out.mails == [], "the phone told: no second time by mail"
+    await nt.event_invited(db_session, event, ann, cat, NOON)
+    assert await nt.send_due(db_session, NOON) == 1
     push, mail = out.pushes[0], out.mails[0]
+    assert len(out.pushes) == len(out.mails) == 1
     assert push["title"] == "Sortie Sainte-Baume"
     assert push["body"].startswith("Ann D. t’invite : dimanche 10 janvier") and push["body"].endswith("Tu viens ?")
     assert push["data"]["url"] == pr.link(f"/coaching/evenements/{event.id}")
-    assert mail[0] == "bob@x.fr" and f"/coaching/evenements/{event.id}" in mail[2] and "Tu viens ?" in mail[3]
+    assert mail[0] == "cat@x.fr" and f"/coaching/evenements/{event.id}" in mail[2] and "Tu viens ?" in mail[3]
     assert mail[4]["List-Unsubscribe-Post"] == "List-Unsubscribe=One-Click"
     await nt.event_invited(db_session, event, ann, bob, NOON + timedelta(days=2))
-    assert len(await _rows_of(db_session)) == 1, "never told twice"
+    assert len(await _rows_of(db_session)) == 2, "never told twice"
+
+    async def down(messages):
+        raise RuntimeError("Expo is down")
+    monkeypatch.setattr(pr, "send", down)
+    await nt.event_cancelled(db_session, event, ann, NOON)
+    assert await nt.send_due(db_session, NOON + timedelta(hours=1)) == 2
+    assert [m[0] for m in out.mails[1:]] == ["bob@x.fr", "cat@x.fr"], "a push that cannot leave goes by mail"
 
 
 async def test_a_choice_is_obeyed_until_the_last_moment(db_session, out):
