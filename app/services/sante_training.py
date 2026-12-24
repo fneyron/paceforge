@@ -34,13 +34,14 @@ from collections import defaultdict
 from dataclasses import dataclass, replace
 from datetime import date, datetime, time, timedelta, timezone
 
-from sqlalchemy import Integer, String, and_, case, cast, column, func, literal, select, true
+from sqlalchemy import Integer, String, and_, case, cast, column, func, literal, or_, select, true
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.activity import Activity
 from app.services import activity_env as env
 from app.services.activity_dedupe import is_false_start
+from app.services.health_sources import PHONE_FAMILIES
 
 HISTORY_DAYS = 730
 FOOT = {"Run", "TrailRun", "VirtualRun", "Hike", "Walk", "BackcountrySki", "NordicSki", "Snowshoe"}
@@ -284,13 +285,13 @@ async def _known_offset(db: AsyncSession, user_id: int) -> tuple[float, datetime
 
 
 async def _phone_night(db: AsyncSession, user_id: int) -> tuple[str | None, datetime | None]:
-    """The IANA zone and the end (UTC) of the athlete's latest phone night (Apple Santé), as it says them."""
+    """The IANA zone and the end (UTC) of the athlete's latest phone night (Apple Santé, Health Connect), as it says them."""
     from app.models.health import HealthMetric
 
     row = (await db.execute(select(HealthMetric.details["timezone"].as_string(),
                                    HealthMetric.details["utc_end"].as_string()).where(
         HealthMetric.user_id == user_id, HealthMetric.metric == "sleep",
-        HealthMetric.source.startswith("Apple Santé:"))
+        or_(*(HealthMetric.source.startswith(f + ":") for f in PHONE_FAMILIES)))
         .order_by(HealthMetric.date.desc(), HealthMetric.updated_at.desc()).limit(1))).first()
     if row is None:
         return None, None

@@ -590,7 +590,7 @@ async function sheet(page) {
       const page = await open(browser, { width: 393, dark });
       await page.goto(athlete + '/coaching?refaire=1', { waitUntil: 'networkidle' });
       assert.ok(await page.getByText('Trail des Crêtes').first().isVisible());
-      assert.match(await page.locator('#coach-base option:checked').innerText(), /^\dh\d\d$/, 'the computed volume');
+      assert.match(await page.locator('#coach-base-read b').innerText(), /^\dh\d\d$/, 'the computed volume');
       // her plan's own answers, and the week they make, drawn: a bar over each of her four days
       assert.deepEqual(await page.locator('[data-days] input:checked').evaluateAll(all => all.map(i => i.value)), ['0', '1', '3', '4', '6']);
       assert.equal(await page.locator('#coach-long').inputValue(), '6');
@@ -775,7 +775,7 @@ async function sheet(page) {
         assert.deepEqual(await page.locator('[data-days] input:checked').evaluateAll(all => all.map(i => i.value)), ['0', '2', '5'], 'the days he runs');
         assert.equal(await page.locator('#coach-long').inputValue(), '5', 'his usual long-run day');
         assert.equal(await page.locator('input[name="goal"]:checked + span b').innerText(), 'Semi des Vignes', 'his next race');
-        assert.match(await page.locator('#coach-base option:checked').innerText(), /^2h5\d|^3h0\d$/, 'his computed volume');
+        assert.match(await page.locator('#coach-base-read b').innerText(), /^2h5\d|^3h0\d$/, 'his computed volume');
         assert.deepEqual((await previewBars(page)).map(([day, kind]) => [day, kind]), [[0, 'easy'], [2, 'hard'], [5, 'long']]);
         assert.equal(await page.getByRole('button', { name: 'Créer mon plan' }).isDisabled(), false);
         await noOverflow(page, 'habit onboarding');

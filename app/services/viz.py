@@ -46,6 +46,8 @@ import math
 import statistics
 from datetime import date, datetime, time, timedelta
 
+from app.services.health_sources import phone_family
+
 NNBSP = " "
 NBSP = " "
 MINUS = "−"
@@ -60,7 +62,8 @@ GLYPH = {"race": "⚑", "long": "◆", "tag": "◇", "up": "▲", "down": "▼",
 
 def source_label(source):
     # Keep the full identity for curve breaks and baselines; never print device hashes.
-    return "Apple Santé · SDNN" if source and source.startswith("Apple Santé:") and "SDNN" in source else "Apple Santé" if source and source.startswith("Apple Santé:") else source
+    phone = phone_family(source)
+    return f"{phone} · SDNN" if phone and "SDNN" in source else phone or source
 
 
 # ── formats ─────────────────────────────────────────────────────────────────

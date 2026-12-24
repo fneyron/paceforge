@@ -12,7 +12,7 @@
             <span class="sr-only">{{ "Toi" if m.mine else "Réponse de l’IA" }}&nbsp;:</span>
             {% if m.waiting %}<p class="pf-chat-text" role="status" hx-get="/coaching/discussion/fil" hx-trigger="every 1s" {{ swap|safe }}><span class="sr-only">Je regarde ton plan…</span><i class="pf-chat-dots" aria-hidden="true"><b></b><b></b><b></b></i></p>
             <noscript><p class="pf-chat-foot"><a href="/coaching/discussion#fin">Voir la réponse</a></p></noscript>
-            {% else %}<p class="pf-chat-text">{{ m.text }}</p>{% endif %}
+            {% else %}{% if m.file %}<p class="pf-chat-file">{{ icon("image" if m.file == "photo" else "calendar", "w-4 h-4", "2") }}{{ chat.chat_files.WORDS[m.file] }}</p>{% endif %}<p class="pf-chat-text">{{ m.text }}</p>{% endif %}
             {% if m.weeks %}{{ weeks(m.weeks) }}{% endif %}
             {% if (m.changes or m.pause or m.club) and (m.can_apply or m.applied) %}
             <div class="pf-chat-offer">

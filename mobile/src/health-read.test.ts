@@ -7,6 +7,7 @@ test('a stalled native read times out; expiry does not start another query', asy
   let resolve: ((value: number) => void) | undefined;
   await assert.rejects(read(() => new Promise<number>(done => { resolve = done; })), /trop longue/);
   resolve!(70); // a late native callback cannot change the rejected result
+  await new Promise(done => setTimeout(done, 5)); // a timer may fire within the last millisecond of the budget
   let queried = false;
   await assert.rejects(read(async () => { queried = true; return 1; }), /trop longue/);
   assert.equal(queried, false);

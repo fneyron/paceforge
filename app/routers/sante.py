@@ -6,7 +6,7 @@ health_consent.erase_health_data).
 
 Opening the page syncs a stale watch in the background and reloads quietly
 when something new arrived (sync-status); Réglages manage the links (status,
-last sync, errors, « Synchroniser maintenant », disconnect: app.routers.settings).
+last sync, errors, « Réessayer », disconnect: app.routers.settings).
 The old views' links (?vue=sommeil, entrainement, course, tendances) land on
 the one page, at the section that holds what is left of them. An htmx call
 from a page left open since an older version gets a full navigation
@@ -407,7 +407,7 @@ async def sante_sync(
     db: AsyncSession = Depends(get_db),
 ):
     """The phone app's refresh (JSON: each linked watch queued, its progress polled on /sante/sync-status), and the
-    sync button of a Santé page left open since v4 (Santé has none any more: « Synchroniser maintenant » is in
+    sync button of a Santé page left open since v4 (Santé has none any more: « Réessayer » is in
     Réglages, per watch): that page just reloads — opening Santé syncs a stale watch in the background (the
     durable worker), never inline in this request (it ran Garmin's whole sync in it)."""
     if request.headers.get("accept") == "application/json":

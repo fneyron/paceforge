@@ -141,7 +141,7 @@ RECENT_DAYS = 7
 HRV_CHUNK_DAYS = 7  # querySleepHrv: 7 days max per call
 SLEEP_CHUNK_DAYS = 31
 SYNC_EVERY = timedelta(hours=2)  # last night shows up the same morning
-PRESSED_FULL_EVERY = 3600  # s: an owed history read again on a press of « Synchroniser maintenant », at most hourly
+PRESSED_FULL_EVERY = 3600  # s: an owed history read again on a press of « Réessayer », at most hourly
 CLAIM_TTL = timedelta(minutes=15)  # a crashed sync frees its claim after this
 # read after « Dernière synchro échouée : »; also how the next sync knows the history is owed
 PARTIAL = ("COROS a cessé de répondre en cours de route, le reste de ton historique arrive avec la synchro complète "
@@ -946,7 +946,7 @@ async def _gap_before_consent(db: AsyncSession, user_id: int, now: datetime) -> 
 
 
 def _pressed_read_allowed(conn: CorosConnection) -> bool:
-    """A press of « Synchroniser maintenant » may read an owed history again the same day, once an hour per link
+    """A press of « Réessayer » may read an owed history again the same day, once an hour per link
     (Redis); False without Redis (the day's first sync reads it then)."""
     try:
         from app.services.strava_state import _redis
@@ -959,7 +959,7 @@ def _pressed_read_allowed(conn: CorosConnection) -> bool:
 async def sync_connection(db: AsyncSession, conn: CorosConnection, *, pressed: bool = False) -> dict:
     """Fetch and store; returns store_daily's counts. Raises CorosAuthError
     when the athlete must reconnect, CorosError when COROS can't be read.
-    `pressed`: the athlete pressed « Synchroniser maintenant » (an owed history
+    `pressed`: the athlete pressed « Réessayer » (an owed history
     is read now, not tomorrow: _pressed_read_allowed)."""
     # the history comes once: on the first sync, or while no daily value
     # arrived yet (a first sync that read nothing must not lose the 60 days;

@@ -42,7 +42,7 @@ async def test_a_relative_sees_the_plan_and_changes_nothing(client, people, db_s
     athlete, coach = people.athlete, people.coach
     plan = await _plan(client, db_session, athlete)
     code, html = await _code(client, athlete, "voir")
-    assert "La personne pourra seulement voir ton plan." in html
+    assert "La personne verra ton plan, sans le modifier." in html
     assert (await _as(client, coach).post("/coaching/athletes/join", data={"code": code})).status_code == 303
     link = (await db_session.execute(select(CoachingLink))).scalar_one()
     assert link.can_edit is False
@@ -86,10 +86,13 @@ async def test_the_athlete_switches_a_person_between_looking_and_changing(client
     r = await _as(client, athlete).post(f"/coaching/coaches/{coach.id}/droits", data={"value": "on"})
     assert r.status_code == 303
     assert (await _as(client, coach).get(f"{base}/reglages")).status_code == 200
-    # a new code for the same person gives what it says
+    # a new code typed by the same person changes nothing: the switch says what they may do
     code, _ = await _code(client, athlete, "voir")
     await _as(client, coach).post("/coaching/athletes/join", data={"code": code})
-    assert (await db_session.execute(select(CoachingLink.can_edit))).scalar_one() is False
+    assert (await db_session.execute(select(CoachingLink.can_edit))).scalar_one() is True
+    # one button for the code, which only shows the plan
+    page = (await _as(client, athlete).get("/coaching?refaire=1&outil=partage")).text
+    assert page.count('name="droits"') == 1 and 'value="voir" id="coach-share-new"' in page and "Créer un code" in page
     # someone who does not follow the plan: 404
     assert (await _as(client, athlete).post(f"/coaching/coaches/{people.outsider.id}/droits",
                                             data={"value": "on"})).status_code == 404

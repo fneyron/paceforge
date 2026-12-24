@@ -78,7 +78,7 @@ async def test_sante_shows_no_sync_information(as_user: AsyncClient, db_session:
                        r'hx-swap="outerHTML"></div>', html)
     assert poller and "Mise à jour" not in html  # silent
     settings = (await as_user.get("/settings")).text
-    assert "Dernière synchro" in settings and "Synchroniser maintenant" in settings
+    assert "Dernière synchro" in settings and "coros-sync-btn" not in settings
 
 
 # ── A2: the sleep stages ────────────────────────────────────────────────────

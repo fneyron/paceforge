@@ -365,14 +365,32 @@ def preview_chat() -> None:
     import json
     from types import SimpleNamespace
 
-    from app.services import plan_chat
+    from app.services import chat_files, plan_chat
+
+    files: dict[int, dict] = {}
+
+    async def keep_file(message_id, kind, data):  # (no Redis here)
+        files[message_id] = {"type": "document" if kind == chat_files.PDF else "image", "source": {}}
+
+    async def read_file(message_id):
+        return files.get(message_id)
+
+    async def forget_files(ids):
+        for i in ids:
+            files.pop(i, None)
+
+    chat_files.keep, chat_files.read, chat_files.forget = keep_file, read_file, forget_files
 
     class Fake:
         def __init__(self):
             self.messages = self
 
+        async def count_tokens(self, **req):
+            return SimpleNamespace(input_tokens=9000)
+
         async def create(self, **req):
-            dossier, asked = (x["text"] for x in req["messages"][-1]["content"])
+            said_now = req["messages"][-1]["content"]
+            dossier, asked = said_now[0]["text"], said_now[-1]["text"]
             d = json.loads(dossier.removeprefix("<dossier>").removesuffix("</dossier>"))
             said = {"answer": "Ta semaine reste dans tes habitudes : garde le rythme prévu.", "changes": [],
                     "pause_days": None}

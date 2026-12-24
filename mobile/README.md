@@ -235,7 +235,7 @@ changement de compte et déconnexion. Les API natives y sont simulées : vérifi
   par HealthKit / Health Connect ; moyennes quotidiennes pour FC / respiration.
   Les totaux de pas HealthKit, fournis en nombres réels, sont arrondis au pas
   entier avant envoi pour respecter le contrat serveur.
-- Sur **iPhone**, lecture du sommeil sur **60 jours**, avec SDNN, FC et respiration
+- Lecture du sommeil sur **60 jours**, avec VFC (SDNN sur iPhone, RMSSD sur Android), FC et respiration
   à l'intérieur des périodes de sommeil mesurées, du même auteur/appareil.
   Les intervalles sont envoyés à `/api/mobile/nights` puis réduits sur le serveur.
   Règle des sessions (`night-samples.ts`) : les relevés d’un même auteur/appareil
@@ -251,8 +251,16 @@ changement de compte et déconnexion. Les API natives y sont simulées : vérifi
   les autres (≤ 6 h) des siestes ; des siestes invraisemblables (plus de 12, ou
   plus de 10 h) sont écartées sans écarter la nuit.
   Les moyennes quotidiennes restent exclues. SDNN ne devient jamais RMSSD.
-  Aucune écriture dans le référentiel santé du téléphone. Android garde ses
-  cinq catégories quotidiennes ; les nouvelles nuits sont propres à iOS.
+  Aucune écriture dans le référentiel santé du téléphone. 
+- Sur **Android** (`health-connect-nights.ts`, 24 déc. 2026), les nuits de Health
+  Connect prennent le même chemin et les mêmes règles de sessions. Une application
+  est une source ; la FC est ramenée à une valeur par minute ; une session sans
+  phases compte comme endormie du début à la fin, comme son application le dit.
+  Health Connect n'ouvre que les 30 jours qui précèdent l'autorisation. Une
+  application installée avant cette version demande sommeil et VFC au prochain
+  « Synchroniser ». Une application qui n'écrit qu'une ou deux VFC par nuit (il en
+  faut trois sur 2 h) ou aucune donne le sommeil sans la VFC. Pas encore essayé
+  sur un téléphone.
 - Les imports vont dans `mobile_daily`, avec leur plateforme, leurs sources et
   leur date, séparément des données nocturnes utilisées pour la récupération.
   Un envoi répété remplace le résumé du jour. Un total direct Garmin/COROS a
@@ -337,8 +345,8 @@ demande de reconnexion dans Réglages).
 - **Android.** WorkManager (`expo-background-task`, environ toutes les 60 min)
   exécute la lecture sans écran, avec la permission
   `READ_HEALTH_DATA_IN_BACKGROUND`, demandée à l’association et par « Synchroniser » tant qu’elle manque.
-  Un jeton de changements Health Connect par catégorie indique ce qui a changé :
-  seules ces catégories sont relues sur 3 jours ; un jeton expiré relit 7 jours ;
+  Un jeton de changements Health Connect par catégorie, et un pour les nuits,
+  indique ce qui a changé : seules ces catégories sont relues sur 3 jours ; un jeton expiré relit 7 jours ;
   un refus de quota arrête la lecture jusqu’à l’heure suivante.
 - **Envois.** Un condensat des valeurs déjà envoyées évite les renvois identiques
   (oublié chaque jour) ; le serveur ignore aussi un renvoi identique, sans
@@ -479,7 +487,7 @@ l'application dans Play Console) permet au workflow d'envoyer lui-même sur la
 piste choisie, en `draft` tant que l'application n'a jamais été publiée.
 
 Dans Play Console : déclaration Health Connect (types lus : poids, masse grasse,
-pas, fréquence cardiaque, fréquence respiratoire, lecture en arrière-plan),
+pas, fréquence cardiaque, fréquence respiratoire, sommeil, variabilité cardiaque, lecture en arrière-plan),
 sécurité des données alignée sur l'App Store, politique de confidentialité
 `https://paceforge.fr/mobile/privacy`. Le compte développeur est un compte
 d'organisation (Hello Stay), dispensé du test fermé de 14 jours.

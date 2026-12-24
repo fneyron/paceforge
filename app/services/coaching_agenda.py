@@ -5,7 +5,7 @@ time read from them, and the time each session is given. The reading itself is p
 too (coaching_slots); the fetch is safe_fetch's, the only code that requests a user-typed address.
 
 - an address pasted before is stored encrypted, shown masked; it is NEVER fetched in a web request:
-  app.tasks.coaching reads it every 3 hours and on « Actualiser » (once a minute at most), each fetch counted per
+  app.tasks.coaching reads it every 3 hours, each fetch counted per
   account (auth.QUOTAS); a connected account is read in the same round, under the same counts;
 - the iPhone's calendar is never fetched by the server: the app reads it with EventKit and sends busy intervals
   alone, numbers (phone_intervals checks them), when the athlete connects it and when the Coaching page loads and

@@ -2,6 +2,8 @@
 
 from datetime import datetime
 
+from app.services.health_sources import phone_family
+
 FILTER_READ = "night_filter_v1"
 ASLEEP = "sleep_stages_v1"
 WINDOW = "main_window_v1"
@@ -39,8 +41,8 @@ def series_source(source: str | None, details: dict | None, metric: str) -> str 
     details = details or {}
     if details.get("fused"):  # several devices on one scale (night_fusion): one series
         return source
-    if source and source.startswith("Apple Santé:"):
-        return source + (" (SDNN sommeil)" if metric == "hrv" else " (sommeil)")
+    if phone := phone_family(source):
+        return f"{source} (SDNN sommeil)" if metric == "hrv" and phone == "Apple Santé" else f"{source} (sommeil)"
     if source == "Garmin":
         if metric == "resp" and details.get("method") == "garmin_summary":
             return "Garmin (résumé)"
@@ -60,8 +62,8 @@ def measurement_note(source: str | None, details: dict | None, metric: str) -> s
     details = details or {}
     if details.get("fused"):
         return details["note"]
-    if source and source.startswith("Apple Santé:"):
-        return "SDNN · sommeil mesuré" if metric == "hrv" else "éveils détectés et périodes sans phase exclus"
+    if phone := phone_family(source):
+        return "SDNN · sommeil mesuré" if metric == "hrv" and phone == "Apple Santé" else "éveils détectés et périodes sans phase exclus"
     if source == "Garmin":
         if details.get("scope") == ASLEEP:
             return "éveils détectés et périodes sans phase exclus"

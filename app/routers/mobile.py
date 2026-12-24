@@ -835,13 +835,13 @@ async def ingest(request: Request, raw: bytes = Depends(daily_bytes), phone: Mob
 @router.post("/api/mobile/nights")
 async def ingest_night(request: Request, raw: bytes = Depends(night_bytes), phone: MobileDevice = Depends(uploader),
                        db: AsyncSession = Depends(get_db)):
-    if phone.platform != "ios":
-        raise HTTPException(422, "Les nuits Apple Santé nécessitent un iPhone.")
     if refused := refused_without_consent(request, phone):
         return refused
     # Up to ~25 000 validated objects, then quadratic overlap checks: off the event loop.
     packet, rows = await asyncio.to_thread(parse_night, raw)
-    received = await apple_nights.ingest(db, phone.user_id, packet, rows)
+    if packet.hrv_sdnn if phone.platform == "android" else packet.hrv_rmssd:
+        raise HTTPException(422, "Mesure de VFC inattendue pour ce téléphone.")
+    received = await apple_nights.ingest(db, phone.user_id, packet, rows, phone.platform)
     now = datetime.now(timezone.utc)
     if received:
         await synced(db, phone, now)
@@ -878,7 +878,7 @@ async def erase(request: Request, csrf_token: str = Form(), user: User = Depends
     check_csrf(request, csrf_token)
     await db.execute(delete(MobileDaily).where(MobileDaily.user_id == user.id))
     await db.execute(delete(HealthMetric).where(HealthMetric.user_id == user.id,
-                     HealthMetric.source.startswith(apple_nights.PREFIX)))
+                     or_(*(HealthMetric.source.startswith(p) for p in apple_nights.PREFIXES.values()))))
     await db.execute(delete(MobileDevice).where(MobileDevice.user_id == user.id))
     await db.commit()
     return RedirectResponse("/mobile/devices", status_code=303)

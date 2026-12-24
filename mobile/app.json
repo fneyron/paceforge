@@ -20,6 +20,7 @@
         "CFBundleDevelopmentRegion": "fr",
         "CFBundleLocalizations": ["fr"],
         "UIViewControllerBasedStatusBarAppearance": true,
+        "NSCameraUsageDescription": "Pour photographier le planning de ton club et l’envoyer dans « Discuter de mon plan ».",
         "NSLocalNetworkUsageDescription": "Pendant le développement, PaceForge se connecte au serveur local de l’ordinateur du développeur."
       },
       "privacyManifests": {
@@ -61,6 +62,8 @@
         "android.permission.health.READ_STEPS",
         "android.permission.health.READ_HEART_RATE",
         "android.permission.health.READ_RESPIRATORY_RATE",
+        "android.permission.health.READ_SLEEP",
+        "android.permission.health.READ_HEART_RATE_VARIABILITY",
         "android.permission.health.READ_HEALTH_DATA_IN_BACKGROUND"
       ],
       "adaptiveIcon": {

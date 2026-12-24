@@ -653,7 +653,7 @@ async def test_callback_stores_encrypted_tokens_and_starts_the_sync(as_user: Asy
     assert conn.expires_at is not None and not conn.needs_reauth
     page = (await as_user.get("/settings")).text
     # Réglages manage the link and sync on demand (Santé shows no sync status: owner, 2026-10-08)
-    assert "Connecté" in page and "Première synchro en cours" in page and "Synchroniser maintenant" in page
+    assert "Connecté" in page and "Première synchro en cours" in page and "coros-sync-btn" not in page
     # the state is single use
     r = await as_user.get(f"/coros/callback?code=the-code&state={state}")
     assert "expiré" in (await as_user.get("/settings")).text
@@ -1225,14 +1225,21 @@ async def test_settings_block_manual_sync_and_disconnect(as_user: AsyncClient, d
     # Santé: no sync status, no button (owner, 2026-10-08: « c'est affiché déjà dans Réglages »)
     sante = (await as_user.get("/sante")).text
     assert "Synchroniser maintenant" not in sante and "synchro" not in sante.lower()
-    # Réglages: the button next to « Dernière synchro … »; its answer replaces the content of a persistent live
+    # Réglages: the state alone, the sync runs on its own (owner, 24 Dec 2026: « éviter trop de réglage ») …
+    assert "coros-sync-btn" not in (await as_user.get("/settings")).text
+    # … and a button once the last one failed; its answer replaces the content of a persistent live
     # region (said to a screen reader), the button never swapped (its focus kept), its spinner on itself (UX4)
+    conn_ = (await db_session.execute(select(CorosConnection))).scalar_one()
+    conn_.last_error = "COROS ne répond pas"
+    await db_session.flush()
     settings_page = (await as_user.get("/settings")).text
+    conn_.last_error = None
+    await db_session.flush()
     block = settings_page.split('id="coros"')[1].split('id="garmin"')[0]
     assert '<div id="coros-sync-state" class="pf-watch-state" role="status" aria-live="polite">' in block
     assert ('<button id="coros-sync-btn" type="button" hx-post="/settings/coros/sync" hx-target="#coros-sync-state" '
             'hx-swap="innerHTML"') in block and "hx-indicator" not in block and "hx-disabled-elt" not in block
-    assert block.index("coros-sync-state") < block.index("coros-sync-btn") and "Synchroniser maintenant" in block
+    assert block.index("coros-sync-state") < block.index("coros-sync-btn") and "Réessayer" in block
     r = await as_user.post("/settings/coros/sync")
     assert r.status_code == 200 and "HX-Refresh" not in r.headers and "<button" not in r.text
     # the request only queues it (the worker syncs) and the state follows it until it is done
@@ -1246,7 +1253,7 @@ async def test_settings_block_manual_sync_and_disconnect(as_user: AsyncClient, d
     assert (await _work(db_session, queued.pop()))["ok"]
     assert "Synchronisation en cours…" not in (await as_user.get("/settings/coros/sync")).text
     settings_page = (await as_user.get("/settings")).text
-    assert "Dernière synchro" in settings_page and settings_page.count("Synchroniser maintenant") == 1
+    assert "Dernière synchro" in settings_page and "coros-sync-btn" not in settings_page
     # a Santé page left open since v4 still posts /sante/sync: harmless, it reloads (without the button)
     r = await as_user.post("/sante/sync")
     assert r.status_code == 200 and r.headers.get("HX-Refresh") == "true"

@@ -54,7 +54,7 @@ export function DevicesScreen(p: Props) {
     {detail === 'health' && <>
       <View style={ui.card}>
         <Text style={ui.cardTitle}>{healthState}</Text>
-        <Text style={ui.body}>{Platform.OS === 'ios' ? 'Sommeil, VFC, fréquence cardiaque, respiration, poids, masse grasse et pas.' : 'Poids, masse grasse, pas, fréquence cardiaque et respiration.'}</Text>
+        <Text style={ui.body}>Sommeil, VFC, fréquence cardiaque, respiration, poids, masse grasse et pas.</Text>
         {pair && <Text style={ui.small}>Compte de {pair.name}{last ? ` · Dernier envoi : ${when(last)}` : ''}</Text>}
         {/* Two actions (owner, 2026-10-17): sync now, disconnect. Updates are automatic; a permission never
             asked opens by itself (App.upload). */}

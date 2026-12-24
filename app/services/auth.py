@@ -121,10 +121,9 @@ QUOTAS = {  # action: (window in seconds, {scope: allowed in the window})
     # feed's requests per address (each a guess at its token, or a calendar app's refresh)
     "coaching_code": (60 * 60, {"user": 10}),
     "coaching_feed": (10 * 60, {"ip": 120}),
-    # Coaching › Mon agenda: « Actualiser » once a minute per account, the iPhone calendar's readings sent per hour
+    # Coaching › Mon agenda: the iPhone calendar's readings sent per hour
     # (each Coaching page load in the app may send one), and every outbound read of a calendar (the worker counts
-    # each: refreshes, the 3-hourly round)
-    "coaching_agenda": (60, {"user": 1}),
+    # each: a calendar just linked, the 3-hourly round)
     # Événements: the events made and the invitations sent per account, the invitation links opened per address
     # (each a guess at a token)
     "event_write": (60 * 60, {"user": 60}),
