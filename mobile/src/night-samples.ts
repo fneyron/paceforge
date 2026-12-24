@@ -1,4 +1,4 @@
-// HealthKit timestamps stay absolute until the server assigns the local wake day.
+// HealthKit (and Health Connect, mapped by health-connect-nights.ts) timestamps stay absolute until the server assigns the local wake day.
 // Keep each writer/device separate: SDNN and RMSSD are never interconverted.
 export type SourceSample = {
   sourceRevision: { source: { bundleIdentifier: string; name: string }; productType?: string | null };
@@ -10,7 +10,7 @@ export type Stage = 'asleep' | 'awake' | 'core' | 'deep' | 'rem';
 export type Interval = { start: string; end: string; stage: Stage };
 export type Reading = { at: string; value: number };
 export type AppleNight = { date: string; source_id: string; source_name: string; timezone: string;
-  sleep: Interval[]; naps: Interval[][]; hr: Reading[]; hrv_sdnn: Reading[]; resp: Reading[] };
+  sleep: Interval[]; naps: Interval[][]; hr: Reading[]; hrv_sdnn: Reading[]; hrv_rmssd?: Reading[]; resp: Reading[] };
 export type Episode = { date: string; key: string; source_name: string; timezone: string; sleep: Interval[]; naps: Interval[][] };
 const stages: Record<number, Stage | undefined> = { 1: 'asleep', 2: 'awake', 3: 'core', 4: 'deep', 5: 'rem' };
 export function writer(s: SourceSample): string {

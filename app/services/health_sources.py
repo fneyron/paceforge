@@ -11,9 +11,17 @@ from app.models.health import HealthMetric
 # 24 Dec 2026), whatever the device. Polar after the others: its HRV
 # covers the first four hours only and was the least accurate against an ECG strap (Dial et al. 2025, Physiol Rep:
 # CCC 0.82 for a Grit X Pro, 0.87 Garmin, 0.94 WHOOP, 0.97 to 0.99 Oura)
-WATCH_PRIORITY = ("COROS", "Garmin", "Oura", "WHOOP", "Withings", "Polar", "Apple Santé")
+WATCH_PRIORITY = ("COROS", "Garmin", "Oura", "WHOOP", "Withings", "Polar", "Apple Santé", "Health Connect")
+PHONE_FAMILIES = ("Apple Santé", "Health Connect")  # a night's source: « <family>:<writer's digest> » (apple_nights)
+
+
+def phone_family(source: str | None) -> str | None:
+    """« Apple Santé » or « Health Connect » for a night the phone sent, else None."""
+    return next((f for f in PHONE_FAMILIES if source and source.startswith(f + ":")), None)
+
+
 def family(source):
-    return "Apple Santé" if source and source.startswith("Apple Santé:") else source
+    return phone_family(source) or source
 
 
 SERIES_DAYS = 28  # owner, 2026-10-14: scientific basis — between writers of one family, the most worn of 28 days

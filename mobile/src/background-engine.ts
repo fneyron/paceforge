@@ -3,6 +3,7 @@
 import { ApiError, authorized, Credentials } from './api';
 import { syncHealth, SyncReport } from './sync';
 import type { AppleNight } from './night-samples';
+import { NIGHTS_TOKEN } from './types';
 import type { ChangePlan, Daily, HealthResult, Metric, Pair, ReadBudget, SleepResult } from './types';
 
 export const TASK_NAME = 'paceforge-health-sync';
@@ -350,6 +351,7 @@ export function createEngine(deps: EngineDeps) {
     const read = daily as HealthResult | null; // assigned in the callback above
     const unread = new Set<string>(!read || quota ? Object.keys(plan.tokens)
       : read.unread ?? (read.complete ? [] : Object.keys(plan.tokens)));
+    if (!report.complete) unread.add(NIGHTS_TOKEN); // a night not read or not received
     const tokens = skip.dailyDone()
       ? { ...state.tokens, ...Object.fromEntries(Object.entries(plan.tokens).filter(([metric]) => !unread.has(metric))) }
       : state.tokens;

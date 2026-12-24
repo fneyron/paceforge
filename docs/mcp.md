@@ -75,7 +75,7 @@ Propriétaire, 23 déc. 2026 : « Non il faut tout car tout est fusionne dans pa
 | Wahoo | **non** | accord d’API : ne pas « disclose […] any Wahoo Data to any third party […] even if your Developer Applications' users consents » |
 | WHOOP | oui | conditions du 6 oct. 2026, §4 : un tiers avec l’accord explicite de l’athlète ; interdit de créer, tester ou entraîner une IA, pas d’en consulter une. Lecture moyennement sûre : le §3 interdit de « redistribute ». L’ajustement du plan par une IA garde sa lecture stricte |
 | Withings | oui | accord développeur du 24 avril 2023 : rien sur l’IA |
-| Apple Santé, Health Connect | oui | App Review 5.1.2(i) et règles de Google Play : accord explicite, IA tierce nommée |
+| Apple Santé, Health Connect (mesures du jour ; pas les nuits d'Android, souvent écrites par Garmin ou Oura) | oui | App Review 5.1.2(i) et règles de Google Play : accord explicite, IA tierce nommée |
 | Strava | **non** | API Policy 5.3 : ni ses données ni ce qui en dérive dans le contexte d’une IA, sauf par le MCP de Strava (3.5) ; l’accord d’API interdit d’opérer un MCP qui les expose. Propriétaire, 23 déc. 2026 : « Oui la règle ne touche que le mcp » (l’IA du coaching ne change pas) |
 | Oura | **non** | accord du 8 juin 2026, §4(d) : une IA ne lit Oura que par le MCP d’Oura |
 

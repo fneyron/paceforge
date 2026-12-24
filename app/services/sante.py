@@ -47,6 +47,7 @@ from app.services import sante_today as td
 from app.services import sante_training as st
 from app.services import viz
 from app.services.health import FEEL, HRV_METHOD, WATCH_SOURCES, fmt_minutes
+from app.services.health_sources import phone_family
 from app.services.sante_daily import daily_and_trends
 
 logger = logging.getLogger(__name__)
@@ -118,7 +119,7 @@ async def health_page(db: AsyncSession, user_id: int, today: date | None = None,
 
 
 BRANDS = {"coros": "COROS", "garmin": "Garmin", "oura": "Oura", "whoop": "WHOOP", "polar": "Polar", "wahoo": "Wahoo",
-          "apple santé": "Apple Santé", "withings": "Withings", "fitbit": "Fitbit", "suunto": "Suunto"}
+          "apple santé": "Apple Santé", "health connect": "Health Connect", "withings": "Withings", "fitbit": "Fitbit", "suunto": "Suunto"}
 
 
 def providers(sources) -> list[str]:
@@ -794,7 +795,7 @@ async def _timeline(db: AsyncSession, user_id: int, nights, d: date) -> dict:
     n = nights.get(d)
     if not n or not n.timeline or not n.start:
         return {}
-    if n.source and n.source.startswith("Apple Santé:"):
+    if phone_family(n.source):
         row = await db.scalar(select(HealthMetric.details["segments"]).where(HealthMetric.user_id == user_id,
                               HealthMetric.date == d, HealthMetric.metric == "sleep", HealthMetric.source == n.source))
         segs = [(k, datetime.fromisoformat(a), datetime.fromisoformat(b)) for k, a, b in row or []]
