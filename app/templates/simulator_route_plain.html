@@ -3,6 +3,7 @@
     add for the full plan. -#}
 {% import "partials/_icons.html" as ic %}
 
+{% block chat_href %}/coaching/discussion?course={{ route.id }}{% endblock %}
 {% block title %}{{ route.name }} — PaceForge{% endblock title %}
 
 {% block content %}

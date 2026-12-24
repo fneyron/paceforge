@@ -1605,6 +1605,7 @@ lues à travers le validateur de production. Sans option, il construit les dossi
 
 Propriétaire, 24 décembre 2026 : « ajoute la discussion avec le coach ia aussi du coup ? ». Une page de Coaching
 (`/coaching/discussion`), ouverte par un bouton rond qui flotte au même endroit sur toutes les pages
+de Coaching et de Courses
 (propriétaire, le même jour : « l’icone pour discuter devrait être flottant et dispo partout »). C’est la seule entrée
 (`#chat-button`, base.html) : ni bulle en haut de Coaching, ni bulle par séance. Il s’efface quand on lit vers le bas, revient au
 premier mouvement vers le haut et en fin de page (`static/js/chat-button.js`), et une marge lui est gardée sous la page : il
@@ -1642,6 +1643,23 @@ après, un jour par colonne ; rien ne change sans « Appliquer ». Une séance c
 en temps dur, comme une séance de chaque semaine au contenu libre (`fixed_hard`). Choix pratiques : 8 semaines et
 16 séances à venir au plus, 1 h 15 quand la durée n’est pas dite, 3 semaines dessinées. « Retirer », sur la séance, rend le
 jour au plan. Une séance de club toutes les semaines reste « Chaque mercredi ». Gardées dans `coaching_plans.fixed` › `club`.
+
+**Où, et sur une course** (propriétaire, le même jour : « la discussion ça doit être sur le plan, le coaching ou les
+courses non ? »). Le bouton n’est ni dans Santé (l’IA n’en voit rien) ni dans Réglages (`plan_chat.PLACES`). Depuis une course,
+la discussion s’ouvre sur elle (`?course=`, 0 = la prochaine, depuis « Mes courses ») : « Où j’en suis ? », « Comment la
+courir ? », « La dernière semaine », « Fais le bilan ». Ses chiffres sont écrits dans le message, que l’athlète relit : rien des
+courses n’est ajouté au dossier. L’objectif et le temps prévu sont ceux de sa page (`simulator.race_times`).
+
+**La fermer** (propriétaire, le même jour : « la fenêtre de chat il faut pouvoir la fermer facilement »). Une croix en haut à
+droite, un glissement vers le bas depuis l’en-tête (ou depuis les messages tant qu’ils tiennent à l’écran), Échap sur ordinateur
+quand le champ est vide. Les trois suivent le même lien `.pf-back` : la page d’où l’on vient, comme on l’a laissée.
+
+**Le planning du club en photo ou en PDF** (le même jour : « il faut pouvoir uploader les séances de son club aussi »).
+`services/chat_files.py` : une photo est réduite par la page (1 600 px, JPEG) et perd ses métadonnées, dans la page puis sur le
+serveur ; 4 Mo au plus ; un PDF dont la requête dépasse 60 000 jetons, comptés avant l’envoi, est refusé avec une phrase. Le fichier est gardé chiffré
+une heure dans Redis (« quel groupe ? » doit pouvoir y revenir), jamais en base. Le message garde seulement « photo » ou
+« pdf ». Les anciennes versions de l’app iPhone ne proposent que « Fichiers » : sans `NSCameraUsageDescription`, iOS ferme l’app
+quand on touche « Prendre une photo » (`paceforgeNativeCamera`).
 
 **Ce qui part.** Le dossier de l’ajustement au plus étroit (`plan_ai.dossier(narrow=True)`) : aucune donnée de Santé et rien
 de Garmin, même quand `PLAN_AI_HEALTH_DATA` et `PLAN_AI_GARMIN_DATA` sont allumés ; plus les séances de renforcement à venir

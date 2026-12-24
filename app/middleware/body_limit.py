@@ -40,6 +40,8 @@ BODY_LIMITS: tuple[tuple[re.Pattern[str], int, bool], ...] = tuple(
         # a plan not saved yet posts its whole course, URL-encoded, in one field: Starlette refuses a field past
         # FORM_FIELD (1 MiB), so the course, its points and its weather fit in twice that
         (r"/api/simulator/routes|/partials/simulator/passage-times", 2 * FORM_FIELD, SIGNED_IN),
+        # a photo or a PDF in the chat (app.services.chat_files.MAX_BYTES)
+        (r"/coaching/discussion", 4 * MiB + MULTIPART_MARGIN, SIGNED_IN),
         # the phone's uploads (its bearer token, no session): the same caps as its routes
         # (routers.mobile.MAX_NIGHT_BYTES, MAX_DAILY_BYTES)
         (r"/api/mobile/nights", 2 * MiB, ANYONE),

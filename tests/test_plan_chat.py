@@ -3,6 +3,7 @@ is a fake. Here: nothing exists while the AI is off; the consent of its own, giv
 health, Garmin, a name); the answer, the failures, the caps; a proposal shown, applied once and only as the plan's
 rules allow; what a follower gets; the erasing."""
 from datetime import date, datetime, timedelta, timezone
+from types import SimpleNamespace
 
 import anthropic
 import httpx
@@ -12,9 +13,10 @@ from sqlalchemy import select
 from app.config import settings
 from app.models.coaching import CoachingPlan, CoachingSession
 from app.models.plan_ai import PlanAdjustment, PlanAiCall, PlanMessage
+from app.models.route import Route
 from app.models.user import User
 from app.services import coaching as co
-from app.services import plan_ai, plan_ai_client, plan_chat
+from app.services import chat_files, plan_ai, plan_ai_client, plan_chat
 from tests.test_plan_ai import HTMX, NOW, FakeAI, _as, _free, _plan, _ref, _rows, _run, ai_on, athlete  # noqa: F401
 
 URL = "/coaching/discussion"
@@ -73,10 +75,11 @@ async def test_the_way_in_the_consent_and_its_withdrawal(client, db_session, ath
     await db_session.refresh(athlete)
     assert 'id="chat-button"' not in (await client.get("/settings")).text
     await _plan(client, db_session, athlete)
-    assert not plan_chat.everywhere(User(id=athlete.id, email=athlete.email)), "an account just made: no reading of the database"
+    assert not plan_chat.floats(User(id=athlete.id, email=athlete.email)), "an account just made: no reading of the database"
     await db_session.refresh(athlete)
-    for path in ("/coaching", "/sante", "/simulator", "/activities", "/settings"):
-        assert (await client.get(path)).text.count('id="chat-button"') == 1, path
+    for path, shown in (("/coaching", True), ("/simulator", True), ("/activities", True), ("/sante", False), ("/settings", False)):
+        text = (await client.get(path)).text
+        assert ('id="chat-button" href' in text, 'id="chat-button" hidden href' in text) == (shown, not shown), path
     page = (await client.get(URL)).text
     assert plan_chat.CONSENT_SENT in page and "hors de l’Union européenne" in page and "sur ta santé" in page
     assert 'id="chat-text"' not in page, "nothing to write before the consent"
@@ -284,3 +287,108 @@ async def test_it_is_a_chat(client, db_session, athlete, talking, queued):  # no
     assert r.text.count("pf-chat-date") == 2 and r.text.index("Hier") < r.text.index("Aujourd’hui")
     page = (await client.get(URL)).text
     assert page.index('id="chat"') < page.index('id="chat-form"') and "js/plan-chat.js" in page
+
+
+# ── the races, and the club's planning as a file (owner, 24 Dec 2026) ───────
+
+@pytest.fixture
+def files(monkeypatch):
+    kept: dict[int, dict] = {}
+
+    async def keep(message_id, kind, data):
+        kept[message_id] = {"type": "document" if kind == chat_files.PDF else "image", "source": {"data": data}}
+
+    async def read(message_id):
+        return kept.get(message_id)
+
+    async def forget(ids):
+        for i in ids:
+            kept.pop(i, None)
+
+    for name, f in (("keep", keep), ("read", read), ("forget", forget)):
+        monkeypatch.setattr(chat_files, name, f)
+    return kept
+
+
+def _jpeg(exif=b"GPS 48.8566") -> bytes:
+    def part(marker, body):
+        return bytes([0xFF, marker]) + (len(body) + 2).to_bytes(2, "big") + body
+    return b"\xff\xd8" + part(0xE0, b"JFIF\0") + part(0xE1, b"Exif\0\0" + exif) + part(0xDB, b"q" * 64) + part(0xDA, b"s") + b"pixels\xff\xd9"
+
+
+def test_a_photo_loses_where_it_was_taken():
+    kind, data = chat_files.clean(_jpeg())
+    assert kind == "photo" and b"GPS" not in data and b"JFIF" in data and data.endswith(b"pixels\xff\xd9")
+    for bad in (b"GIF89a", b"\xff\xd8\xff", b"%PDF-1.7" + b"x" * chat_files.MAX_BYTES):
+        with pytest.raises(chat_files.Unreadable):
+            chat_files.clean(bad)
+
+
+async def test_a_file_goes_with_its_message_and_is_erased(client, db_session, athlete, talking, queued, files):  # noqa: F811
+    r = await client.post(URL, files={"fichier": ("club.jpg", _jpeg(), "image/jpeg")}, headers=HTMX)
+    assert r.status_code == 200 and "Photo" in r.text and "Voici le planning de mon club" in r.text
+    ai = FakeAI(_says("Quel est ton groupe ?"))
+    assert await plan_chat.answer(db_session, queued[-1], now=NOW, ai=ai)
+    said = ai.calls[-1]["messages"][-1]["content"]
+    assert [b["type"] for b in said] == ["text", "image", "text"] and b"GPS" not in said[1]["source"]["data"]
+    # the next message still has it, where it was
+    await _ask(client, db_session, athlete, queued, "Le groupe 2", ai=ai)
+    first = ai.calls[-1]["messages"][0]["content"]
+    assert [b["type"] for b in first] == ["image", "text"]
+    files.clear()  # past its hour
+    await _ask(client, db_session, athlete, queued, "Et ensuite ?", ai=ai)
+    assert ai.calls[-1]["messages"][0]["content"].startswith(plan_chat.FILE_GONE)
+    r = await client.post(URL, files={"fichier": ("club.gif", b"GIF89a", "image/gif")}, headers=HTMX)
+    assert "Envoie une photo" in r.text
+    await client.post(URL, files={"fichier": ("club.jpg", _jpeg(), "image/jpeg")}, headers=HTMX)
+    assert files
+    await client.post(f"{URL}/effacer")
+    assert not files and await _messages(db_session, athlete) == []
+
+
+async def test_a_pdf_too_long_is_never_sent(client, db_session, athlete, talking, queued, files):  # noqa: F811
+    class Counting(FakeAI):
+        tokens = chat_files.MAX_TOKENS + 1
+
+        async def count_tokens(self, **req):
+            return SimpleNamespace(input_tokens=self.tokens)
+
+    await client.post(URL, files={"fichier": ("club.pdf", b"%PDF-1.7 ...", "application/pdf")}, headers=HTMX)
+    ai = Counting(_says())
+    assert await plan_chat.answer(db_session, queued[-1], now=NOW, ai=ai) and ai.calls == []
+    assert (await _messages(db_session, athlete))[-1].text == plan_chat.FILE_LONG
+    ai.tokens = 9000
+    await _ask(client, db_session, athlete, queued, "Et lui ?", ai=ai)
+    assert ai.calls[-1]["messages"][0]["content"][0]["type"] == "document"
+
+
+async def test_a_race_opens_the_chat_on_it(client, db_session, athlete, talking):  # noqa: F811
+    race = Route(user_id=athlete.id, name="Trail des Crêtes", total_distance_km=42, total_elevation_gain=2100,
+                 race_date="2099-02-16", sport_type="trail", target_time_s=18000)
+    old = Route(user_id=athlete.id, name="Semi", total_distance_km=21.1, race_date="2020-02-16", sport_type="road",
+                result_json={"total_elapsed_s": 6000})
+    db_session.add_all([race, old])
+    await db_session.flush()
+    page = (await client.get(f"{URL}?course={race.id}")).text
+    assert "À propos de ma course « Trail des Crêtes » du 16 févr. 2099 (trail, 42 km, 2100 m D+, objectif 5h00)" in page
+    asks = (await plan_chat.about(db_session, athlete, None, None, old.id))
+    assert asks["asks"][0][1] == "Fais le bilan" and "21,1 km, courue en 1h40" in asks["draft"]
+    nearest = await plan_chat.about(db_session, athlete, None, None, 0)
+    assert nearest["title"] and nearest["draft"] == ""
+    other = User(email="autre@x.fr", email_verified=True, timezone="UTC")
+    db_session.add(other)
+    await db_session.flush()
+    assert await plan_chat.about(db_session, other, None, None, race.id) is None
+
+
+def test_the_button_stands_where_there_is_something_to_talk_about():
+    where = plan_chat.about_page
+    assert where("/coaching") and where("/activity/3") and where("/sante/muscles")
+    assert where("/simulator") == f"{URL}?course=0"
+    assert where("/sante") is None and where("/settings") is None
+
+
+async def test_the_chat_closes_with_a_cross(client, athlete, talking):  # noqa: F811
+    page = (await client.get(URL)).text
+    assert page.count('class="pf-back pf-chat-close" href="/coaching" aria-label="Fermer la discussion"') == 1
+    assert page.count('class="pf-back') == 1, "one way out, back.js's"
