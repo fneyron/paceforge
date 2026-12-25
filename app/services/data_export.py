@@ -45,6 +45,7 @@ from app.models.mobile import MobileDaily, MobileDevice
 from app.models.nutrition import NutritionProduct
 from app.models.official_connection import OfficialConnection, WatchWorkout
 from app.models.plan_ai import PlanAdjustment, PlanMessage
+from app.models.problem import AppProblem
 from app.models.route import Route, RouteCheckpoint
 from app.models.user import User
 from app.services import events
@@ -218,7 +219,7 @@ async def _legacy_batches(db: AsyncSession, table: str, user_id: int,
 
 
 # the plan's own fields: never the calendar feed's token (nor its hash)
-COACHING_PLAN_FIELDS = ("intent", "level", "level_read", "route_id", "race_name", "race_date", "race_km", "race_target_s", "days", "long_day", "base_minutes", "peak_minutes", "weekday_minutes", "start_monday", "generated_at", "adaptations", "block_responses",
+COACHING_PLAN_FIELDS = ("intent", "level", "level_read", "route_id", "days", "long_day", "base_minutes", "peak_minutes", "weekday_minutes", "start_monday", "generated_at", "adaptations", "block_responses",
                         "goal_state", "form_on_at", "form_state", "moments", "fixed", "created_at", "updated_at")
 
 
@@ -349,6 +350,7 @@ async def export_zip(db: AsyncSession, user: User) -> AsyncIterator[bytes]:
         ("coaching_seances.json", _batches(db, CoachingSession, uid)),
         ("coaching_ajustements_ia.json", _batches(db, PlanAdjustment, uid)),
         ("coaching_discussion.json", _batches(db, PlanMessage, uid)),
+        ("problemes_app.json", _batches(db, AppProblem, uid)),
         ("seances_montre.json", _batches(db, WatchWorkout, uid)),
         *((f"{LEGACY_DIR}{table}.json", _legacy_batches(db, table, uid)) for table in legacy),
     )

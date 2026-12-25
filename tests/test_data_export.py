@@ -35,7 +35,7 @@ NOW = datetime.now(timezone.utc)
 FILES = {"LISEZMOI.txt", "compte.json", "connexions.json", "activites.json", "sante_mesures.json",
          "sante_echantillons.json", "ressenti.json", "telephone_jours.json", "parcours.json", "lactate.json", "tests_musculaires.json",
          "nutrition.json", "coaching.json", "evenements.json", "coaching_seances.json", "coaching_ajustements_ia.json",
-         "coaching_discussion.json",
+         "coaching_discussion.json", "problemes_app.json",
          "seances_montre.json"}
 
 

@@ -12,6 +12,11 @@ from __future__ import annotations
 from datetime import date, timedelta
 from typing import NamedTuple
 
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.models.route import Route
+
 TRAIL, ROAD, BIKE, TRI = "trail", "road", "velo", "tri"
 SPORTS = {TRAIL: "Trail", ROAD: "Route", BIKE: "Vélo", TRI: "Triathlon"}
 NAME_MAX = 80
@@ -145,10 +150,10 @@ def clean_target(hours, minutes) -> int | None:
     if not h and not m:
         return None
     if not (h or "0").isdecimal() or not (m or "0").isdecimal() or len(h) > 3 or int(m or 0) > 59:
-        raise Invalid("Indique ton objectif en heures et minutes.")
+        raise Invalid("Indique le temps visé en heures et minutes.")
     target = (int(h or 0) * 60 + int(m or 0)) * 60
     if not TARGET_RANGE[0] <= target <= TARGET_RANGE[1]:
-        raise Invalid("Indique un objectif de 10 minutes au moins.")
+        raise Invalid("Indique un temps visé de 10 minutes au moins.")
     return target
 
 
@@ -159,10 +164,18 @@ def light_profile(points: list[dict], most: int = 80) -> list[dict]:
     return [{"distance_km": round(float(p["distance_km"]), 2), "elevation": round(float(p["elevation"]))} for p in kept]
 
 
-def form_values(route=None) -> dict:
-    """The form filled in: empty, or a race's own values."""
+async def usual_sport(db: AsyncSession, user_id: int) -> str:
+    """The sport « Nouvelle course » opens on: the athlete's last race's, else the road (a first race is a 5 or 10 km
+    far more often than a trail, and the road asks one field less)."""
+    last = (await db.execute(select(Route.sport_type).where(Route.user_id == user_id, Route.sport_type.in_(SPORTS))
+                             .order_by(Route.id.desc()).limit(1))).scalar_one_or_none()
+    return last or ROAD
+
+
+def form_values(route=None, sport: str = ROAD) -> dict:
+    """The form filled in: empty (on `sport`), or a race's own values."""
     if route is None:
-        return {"sport": TRAIL, "name": "", "race_date": "", "km": "", "climb": "", "tri_format": "M",
+        return {"sport": sport, "name": "", "race_date": "", "km": "", "climb": "", "tri_format": "M",
                 "legs": ("", "", ""), "h": "", "min": ""}
     target = route.target_time_s
     km = route.total_distance_km or 0

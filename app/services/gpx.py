@@ -167,7 +167,10 @@ def read_gpx(content: bytes) -> ParsedGpx:
             continue
         waypoints.append({"name": wname, "lat": wpt.latitude, "lon": wpt.longitude, "elevation": wpt.elevation or 0.0})
 
-    title = (gpx.name or name or "").strip()[:120]
+    title = (gpx.name or name or "").strip()
+    if title.lower().endswith(".gpx"):  # the file's own name, not one a person reads: « la-6000d-2026.gpx »
+        title = title[:-4].replace("_", " ").replace("-", " ").strip()
+    title = title[:120]
     return ParsedGpx(points, waypoints, title or None, notice)
 
 

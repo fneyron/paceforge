@@ -29,7 +29,7 @@ from starlette.exceptions import HTTPException
 from app.connectors import ERASED_WITH_LINK, NAMES, PROVIDERS, base, ready, visible_to
 from app.dependencies import get_current_user, get_db
 from app.models.user import User
-from app.services import health_consent
+from app.services import health_consent, problems
 from app.services.app_return import app_return, is_app_return, with_result
 
 logger = logging.getLogger(__name__)
@@ -77,7 +77,8 @@ def _next(provider: str, next_: str | None) -> str:
 
 
 @router.get("/connect/{provider}")
-async def connect(provider: str, request: Request, next: str | None = None, user: User = Depends(get_current_user)):
+async def connect(provider: str, request: Request, next: str | None = None, user: User = Depends(get_current_user),
+                  db: AsyncSession = Depends(get_db)):
     """Send the athlete to the provider's consent page (state, and PKCE for Garmin and Oura). The consent to health
     data first for the ones that bring nights, HRV, heart rate (spec.HEALTH; Wahoo brings activities only, as
     Strava: not asked)."""
@@ -86,6 +87,7 @@ async def connect(provider: str, request: Request, next: str | None = None, user
         raise HTTPException(status_code=404)
     spec = base.module(provider)
     if spec.HEALTH and not health_consent.given(user):
+        await problems.finished(db, user.id, provider, connected=False)  # the consent comes first: not left on the way
         here = request.url.path + (f"?{request.url.query}" if request.url.query else "")
         return RedirectResponse(health_consent.consent_url(here), status_code=303)
     verifier, challenge = base.pkce_pair() if spec.PKCE else (None, None)
@@ -95,6 +97,7 @@ async def connect(provider: str, request: Request, next: str | None = None, user
         "next": _next(provider, next),
         # « Envoyer mes séances sur ma montre » without the permission (Réglages): the same link authorised again, the switch on once granted
         "workouts": next == "workouts" and _watch_offered(provider)}
+    await problems.began(db, user.id, provider, problems.PROVIDER, request.headers.get("user-agent"))
     return RedirectResponse(spec.authorize_url(state, challenge), status_code=302)
 
 
@@ -116,21 +119,30 @@ async def callback(provider: str, request: Request, code: str | None = None, sta
     pending = request.session.pop(_pending_key(provider), None) or {}
     target = pending.get("next") if isinstance(pending, dict) else None
     expired = f"La connexion à {name} a expiré. Réessaie."
+
+    async def lost(why: str, *, mailed: bool = True) -> None:  # `mailed`: an ERROR of its own says it already
+        await problems.failed(db, user.id, provider, why, request.headers.get("user-agent"), alert=not mailed)
+
     if not isinstance(pending, dict) or not base.state_matches(state, base.unseal(pending.get("state"))):
+        await lost("Retour sans demande en cours : expirée, ou ouverte dans un autre navigateur", mailed=False)
         return _back(request, provider, target, error=expired, result="expired")
     verifier = base.unseal(pending.get("verifier")) if spec.PKCE else None
     if spec.PKCE and not verifier:
+        await lost("Retour trop tardif : la demande a expiré", mailed=False)
         return _back(request, provider, target, error=expired, result="expired")
     if error:
         if error == "access_denied":
             logger.info("%s official authorization declined by user %d", name, user.id)
+            await problems.finished(db, user.id, provider, connected=False)
             return _back(request, provider, target, error=f"Connexion à {name} annulée.", result="cancelled")
         # ERROR, as the refusals below: mailed (app.error_alerts), or the athlete's « n'a pas abouti » leaves no trace
         logger.error("%s official authorization refused for user %d: %r %r", name, user.id, error[:60],
                      (error_description or "")[:300])
+        await lost(f"{name} a refusé : {error[:60]} {(error_description or '')[:200]}")
         return _back(request, provider, target, error=f"{name} a refusé la connexion. Réessaie.")
     if not code:
         logger.error("%s official callback without a code for user %d", name, user.id)
+        await lost(f"{name} n’a pas renvoyé d’autorisation")
         return _back(request, provider, target, error=f"{name} n’a pas renvoyé d’autorisation. Réessaie.")
     try:
         async with base.http_client() as client:
@@ -138,19 +150,24 @@ async def callback(provider: str, request: Request, code: str | None = None, sta
             provider_user_id, scopes = await spec.identify(client, tokens, user.id)
     except base.TokenError as e:
         logger.error("%s official code exchange refused for user %d: %s %r", name, user.id, e.code, e.description)
+        await lost(f"{name} a refusé l’échange du code : {e.code}")
         return _back(request, provider, target, error=f"La connexion à {name} a échoué. Réessaie.")
     except (base.ConnectorError, httpx.HTTPError, ValueError, KeyError):
         logger.exception("%s official code exchange failed for user %d", name, user.id)
+        await lost(f"{name} ne répond pas, ou pas comme prévu")
         return _back(request, provider, target,
                      error=f"{name} ne répond pas pour l’instant. Réessaie dans quelques minutes.")
     if not provider_user_id:
         logger.error("%s official link of user %d: no provider user id", name, user.id)
+        await lost(f"{name} n’a pas dit de quel compte il s’agit")
         return _back(request, provider, target, error=f"La connexion à {name} a échoué. Réessaie.")
     try:
         conn = await base.store_connection(db, user.id, provider, provider_user_id, tokens, scopes)
     except base.AlreadyLinkedError as e:
+        await lost(str(e), mailed=False)
         return _back(request, provider, target, error=str(e))
     await base.replace_legacy(db, user.id, provider)
+    await problems.finished(db, user.id, provider, connected=True)
     said = spec.CONNECTED
     if _watch_offered(provider):  # no switch: the sessions go as soon as the provider grants their sending
         from app.services import watch_targets

@@ -57,6 +57,15 @@ logger = logging.getLogger(__name__)
 router = APIRouter(tags=["simulator"])
 
 
+async def _aimed(db: AsyncSession, user: User) -> int | None:
+    """The race the athlete's plan prepares, marked on « Mes courses »; None without a plan."""
+    from app import features
+    from app.services import coaching
+
+    plan = await coaching.get_plan(db, user.id) if features.coaching_for(user) else None
+    return plan.route_id if plan else None
+
+
 @router.get("/simulator", response_class=HTMLResponse)
 async def simulator_page(
     request: Request,
@@ -149,7 +158,7 @@ async def simulator_page(
     return templates.TemplateResponse(
         request,
         "simulator.html",
-        context={"user": user, "saved_routes": saved_routes, "form": form_context(today)},
+        context={"user": user, "saved_routes": saved_routes, "aimed": await _aimed(db, user), "form": form_context(today, sport=await plain_race.usual_sport(db, user.id))},
     )
 
 
@@ -324,8 +333,7 @@ def _route_card(rt: Route, real_s: int | None = None, plan_s: int | None = None,
         out["date"] = _date_fr(d, d.year != today.year or d < today)
     days = getattr(rt, "days_to", None)
     if days is not None and days >= 0:
-        out["when"] = ("aujourd'hui" if days == 0 else "demain" if days == 1 else f"J\u2011{days}" if days < 100
-                       else f"dans {round(days / 30.4)} mois")
+        out["when"] = ("aujourd'hui" if days == 0 else "demain" if days == 1 else f"J\u2011{days}")
     if obj := _objective_s(rt, legacy_s=getattr(rt, "legacy_estimate_s", 0), imported_s=getattr(rt, "imported_estimate_s", 0)):
         out["objective"] = _hm(obj)
     if estimate_s and estimate_s > 0:
@@ -701,7 +709,7 @@ async def save_route(
         if len(name) > 200 or sport_type not in {"trail", "road", "running", "bike", "triathlon"}:
             raise ValueError("Nom ou sport invalide")
         if target_time_s is not None and not 0 < target_time_s <= 7 * 86400:
-            raise ValueError("Objectif invalide")
+            raise ValueError("Temps visé invalide")
         if start_hour is not None and not 0 <= start_hour <= 23:
             raise ValueError("Heure de départ invalide")
         if start_minute is not None and not 0 <= start_minute <= 59:
@@ -1483,7 +1491,7 @@ async def save_route_scenarios(
 # the points, their kinds, crew, drop bag and cutoffs, the weather fetched for the date, the result, race day's
 # recorded passage, his profile).
 OWN_LABELS = (
-    ("objective", "Objectif"),          # Route.target_time_s (+ params_json.target_v): the estimate's finish instead
+    ("objective", "Temps visé"),        # Route.target_time_s (+ params_json.target_v): the estimate's finish instead
     ("pins", "heures fixées"),          # RouteCheckpoint.target_s: each point's estimated passage instead
     ("stops", "arrêts"),                # RouteCheckpoint.stop_s, Route.stop_minutes: the stop model per kind instead
     ("scenarios", "plans de rechange"),  # params_json scenario_* / switch_km: the 20th / 80th percentiles, automatic switch
@@ -1512,7 +1520,7 @@ def own_values(route: Route, cps: list[dict], objective_s: int | None, scenario:
 
 
 def reset_sentence(keys: list[str]) -> str:
-    """What « Revenir aux estimations » puts back, naming only what is set: « Objectif, heures fixées et arrêts
+    """What « Revenir aux estimations » puts back, naming only what is set: « Temps visé, heures fixées et arrêts
     reviennent aux estimations. » (gpx-result.js resetSentence writes the same)."""
     words = [label for k, label in OWN_LABELS if k in keys]
     if not words:

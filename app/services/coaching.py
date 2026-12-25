@@ -8,6 +8,7 @@ edit) and once a day for every plan (app.tasks.coaching). Nothing hooks into the
 matched the next time the plan is read (the page, the coach's page) or at the daily round at the latest.
 """
 import hashlib
+import json
 import logging
 import secrets
 from dataclasses import dataclass, field, replace
@@ -15,11 +16,13 @@ from datetime import date, datetime, timedelta, timezone, tzinfo
 from types import SimpleNamespace
 from typing import Any
 
+from cryptography.fernet import InvalidToken
 from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import load_only
 
 from app import features
+from app.crypto import decrypt_secret, encrypt_secret
 from app.models.coaching import CoachingInvite, CoachingLink, CoachingPlan, CoachingSession
 from app.models.route import Route
 from app.models.user import User
@@ -27,8 +30,10 @@ from app.services import coaching_agenda as ag
 from app.services import coaching_plan as cp
 from app.services import coaching_slots as cs
 from app.services import health_consent
+from app.services import plain_race as pr
 from app.services import race_prep as rp
 from app.services import sante_training as st
+from app.services.race_plan import TARGET_VERSION
 from app.services.viz import JOURS_L
 
 logger = logging.getLogger(__name__)
@@ -244,71 +249,34 @@ def goal_of(route, objective_s: int | None = None, estimate_s: int | None = None
     return cp.Goal(rd, seconds / 60, trail, route.id, route.name or "", kind, rate, float(km) if km else None)
 
 
-RACE_NAME_MAX = 80
-RACE_KM = (1.0, 400.0)  # what a typed distance is held to
-RACE_TARGET = (10 * 60, 100 * 3600)  # what a typed time aimed at is held to
-RACE_AHEAD_DAYS = 2 * 366  # a race further than two years is refused (a typo in the year)
-
-
-def custom_goal(name: str | None, day: date | None, km: float | None, target_s: int | None,
-                sport: str = cp.RUN) -> cp.Goal:
-    """A race without a course (« Ajouter une course »: no GPX file). Its expected time: the time aimed at when one
-    is given (« Objectif »), else race_prep.expected_s's rough guess from the distance (« Environ »: the same
-    fallback a Route without a prediction gets; no second estimator). No D+ is known: a road race for the plan, no
-    climb target."""
-    if day is None or not km or km <= 0:
-        return cp.Goal()
-    if sport == cp.BIKE:  # a cycling race: the time aimed at, else bike_expected_s's rough guess
-        seconds = target_s or bike_expected_s(float(km)) or 3600
-        return cp.Goal(day, seconds / 60, False, None, (name or "").strip() or "Ta course",
-                       OBJECTIVE if target_s else ROUGH, None, float(km))
-    stub = SimpleNamespace(target_time_s=target_s or None, total_distance_km=float(km), total_elevation_gain=0,
-                           sport_type="road")
-    seconds = rp.expected_s(stub) or 3600
-    return cp.Goal(day, seconds / 60, False, None, (name or "").strip() or "Ta course",
-                   OBJECTIVE if target_s else ROUGH, None, float(km))
-
-
-def plan_custom(plan: CoachingPlan) -> SimpleNamespace | None:
-    """The plan's race without a course, read as a race (its name and day), or None."""
-    if plan.race_date is None:
-        return None
-    return SimpleNamespace(id=None, name=plan.race_name or "", race_date=plan.race_date.isoformat())
-
-
-def custom_goal_of(plan: CoachingPlan) -> cp.Goal:
-    return custom_goal(plan.race_name, plan.race_date, plan.race_km, plan.race_target_s, plan_sport(plan))
-
-
-def clean_race(name, day, km, hours, minutes, today: date) -> tuple[str, date, float, int | None]:
-    """« Ajouter une course »: a name, a day still to come, a distance in km and, optionally, a time aimed at (hours
-    and minutes, both blank: none). Invalid says what is missing, as the form shows it."""
-    name = " ".join(str(name or "").split())[:RACE_NAME_MAX]
-    if not name:
-        raise Invalid("Donne un nom à ta course.")
+def new_race(user_id: int, fields: dict, sport: str, today: date) -> Route:
+    """« Nouvelle course » as the athlete typed it: the same Route « Mes courses » makes (services/plain_race), so
+    that a race is one thing in the whole site (owner, 25 Dec 2026). Not stored here: the preview only reads it,
+    save_plan keeps it. Invalid says what is missing."""
+    kind = pr.BIKE if sport == cp.BIKE else pr.TRAIL if fields.get("race_type") == pr.TRAIL else pr.ROAD
     try:
-        day = day if isinstance(day, date) else date.fromisoformat(str(day or "").strip())
-    except ValueError as e:
-        raise Invalid("Indique la date de ta course.") from e
-    if day < today:
-        raise Invalid("Choisis une date à venir pour ta course.")
-    if day > today + timedelta(days=RACE_AHEAD_DAYS):
-        raise Invalid("Ta course est à plus de deux ans : vérifie l’année.")
-    try:
-        km = round(float(str(km or "").replace(",", ".").strip()), 1)
-    except ValueError as e:
-        raise Invalid("Indique la distance de ta course, en km.") from e
-    if not RACE_KM[0] <= km <= RACE_KM[1]:
-        raise Invalid("Indique une distance entre 1 et 400 km.")
-    h, m = str(hours or "").strip(), str(minutes or "").strip()
-    target = None
-    if h or m:
-        if not (h or "0").isdigit() or not (m or "0").isdigit() or int(m or 0) > 59:
-            raise Invalid("Indique le temps visé en heures et minutes.")
-        target = (int(h or 0) * 60 + int(m or 0)) * 60
-        if not RACE_TARGET[0] <= target <= RACE_TARGET[1]:
-            raise Invalid("Indique un temps visé de 10 minutes au moins.")
-    return name, day, km, target
+        values = pr.clean({"sport": kind, "name": fields.get("race_name"), "race_date": fields.get("race_date"),
+                           "km": fields.get("race_km"), "climb": fields.get("race_climb")}, today)
+        target = pr.clean_target(fields.get("race_h"), fields.get("race_min"))
+    except pr.Invalid as e:
+        raise Invalid(str(e)) from e
+    # (« target_v »: an objective of the athlete's own, services/race_plan)
+    return Route(user_id=user_id, target_time_s=target, params_json={"target_v": TARGET_VERSION} if target else None,
+                 **values)
+
+
+async def keep_race(db: AsyncSession, race: Route) -> int:
+    """The id of the race just typed, stored in « Mes courses »; the one already there when the same form is sent
+    twice (its name, day, sport and distance)."""
+    same = (await db.execute(select(Route.id).where(
+        Route.user_id == race.user_id, Route.name == race.name, Route.race_date == race.race_date,
+        Route.sport_type == race.sport_type, Route.total_distance_km == race.total_distance_km,
+        Route.target_time_s.is_not_distinct_from(race.target_time_s)).limit(1))).scalar_one_or_none()
+    if same is not None:
+        return same
+    db.add(race)
+    await db.flush()
+    return race.id
 
 
 async def plan_route(db: AsyncSession, plan: CoachingPlan):
@@ -335,8 +303,7 @@ async def race_entry(db: AsyncSession, user: User, route) -> dict | None:
             week = min(weeks, max(1, (cp.monday_of(today) - plan.start_monday).days // 7 + 1))
             return {"href": "/coaching", "label": f"Plan de coaching · semaine {week} sur {weeks}", "planned": True}
         if plan is not None:  # the plan prepares an earlier race: it goes on to this one after it (follow_goal)
-            custom = plan_custom(plan)
-            current = custom if custom is not None else await plan_route(db, plan)
+            current = await plan_route(db, plan)
             first = rp.race_day(current) if current is not None else None
             if first is not None and today <= first < rd:
                 nxt = await next_race(db, user.id, first, today)
@@ -432,9 +399,7 @@ async def first_goal(db: AsyncSession, user: User, route_id: int | None, today: 
 
 async def goal_light(db: AsyncSession, plan: CoachingPlan) -> cp.Goal:
     """The plan's race as the last reading kept it (`goal_state`), without a prediction or a write: the calendar
-    feed's (a race without a course: its own; none: no race)."""
-    if plan_custom(plan) is not None:
-        return custom_goal_of(plan)
+    feed's (none: no race)."""
     route = await plan_route(db, plan)
     if route is None:
         return cp.Goal()
@@ -495,13 +460,11 @@ async def follow_goal(db: AsyncSession, plan: CoachingPlan, route, rows: list, t
     if kind == PASSED and rd is not None and (nxt := await next_race(db, plan.user_id, rd, today)) is not None:
         # another race on foot comes after it: the plan goes on to it, from a recovery week (cp.RECOVERY)
         plan.route_id, plan.start_monday = nxt.id, start
-        clear_custom(plan)
         plan.goal_state = None
         plan.adaptations = {start.isoformat(): {"reason": cp.RECOVERY, "factor": cp.RECOVERY_FACTOR, "after": name}}
         logger.info("Coaching: plan of user %d goes on from its race to route %d", plan.user_id, nxt.id)
         return nxt, rows
     plan.route_id, plan.start_monday = None, start
-    clear_custom(plan)
     plan.goal_state = {"ended": kind, "name": name, "from": start.isoformat()}
     return None, rows
 
@@ -532,10 +495,6 @@ def level_of(plan: CoachingPlan) -> cp.Level | None:
                         int(kept.get("base") or plan.base_minutes))
     except (TypeError, ValueError):
         return cp.Level(plan.level)
-
-
-def clear_custom(plan: CoachingPlan) -> None:
-    plan.race_name = plan.race_date = plan.race_km = plan.race_target_s = None
 
 
 def recent_runs(runs: list[st.Session], rows: list[CoachingSession], day: date) -> tuple[tuple[date, int], ...]:
@@ -954,12 +913,11 @@ KEEP = object()  # an answer of save_plan the screen did not ask (a screen opene
 
 
 async def save_plan(db: AsyncSession, user: User, c: Clock, *, route_id: int | None, days, long_day,
-                    base, moments=None, race: tuple | None = None, intent: str | None = None,
+                    base, moments=None, race: Route | None = None, intent: str | None = None,
                     peak: Any = KEEP, sport: Any = KEEP, weekday: Any = KEEP) -> CoachingPlan:
     """The onboarding's answers kept: a new plan, or the same one made again (« Refaire le plan »: week 0 is this
     week again, what the ressenti changed is forgotten; the sessions done, past or edited by a person stay).
-    `race`: a race without a course, (name, day, km, target_s) as clean_race reads it — the plan's goal instead of
-    a Route. The weekly sessions stay; answers they do not fit are refused (`check_fixed`). `peak`:
+    `race`: a race just typed (new_race), stored in « Mes courses » and aimed at instead of `route_id`. The weekly sessions stay; answers they do not fit are refused (`check_fixed`). `peak`:
     « Semaines de pic » as typed (empty: the plan's own), KEEP: as it was (a screen opened before it). `sport`:
     « course » or « velo » (docs/coaching.md › « Le vélo »), KEEP: as it was (a screen opened before it). `weekday`:
     « En semaine, par jour » as typed (empty: « Auto »), KEEP: as it was."""
@@ -979,6 +937,8 @@ async def save_plan(db: AsyncSession, user: User, c: Clock, *, route_id: int | N
     level = None if intent is None else cp.read_level(
         history(await runs_of(db, user.id, c, sport), own_rows(plan, await sessions_of(db, plan))
                 if plan is not None else []), c.today, base)
+    if race is not None:
+        route_id = await keep_race(db, race)
     if plan is None:
         plan = CoachingPlan(user_id=user.id)
         db.add(plan)
@@ -990,9 +950,6 @@ async def save_plan(db: AsyncSession, user: User, c: Clock, *, route_id: int | N
         plan.peak_minutes = clean_peak(peak, base, sport)
     if weekday is not KEEP:
         plan.weekday_minutes = clean_weekday(weekday, sport)
-    clear_custom(plan)
-    if race is not None:
-        plan.race_name, plan.race_date, plan.race_km, plan.race_target_s = race
     plan.intent = intent
     plan.sport = cp.BIKE if sport == cp.BIKE else None
     plan.level, plan.level_read = (level.level, level_state(level, c.today)) if level is not None else (None, None)
@@ -1322,13 +1279,9 @@ async def sync(db: AsyncSession, plan: CoachingPlan, user: User, now: datetime |
     await db.execute(select(CoachingPlan.id).where(CoachingPlan.id == plan.id).with_for_update())
     rows = await sessions_of(db, plan)
     match_all(plan, rows, acts, c.today)
-    custom = plan_custom(plan)  # a race without a course: no page, no prediction, its own expected time
-    route, rows = await follow_goal(db, plan, custom if custom is not None else await plan_route(db, plan), rows,
-                                    c.today)
+    route, rows = await follow_goal(db, plan, await plan_route(db, plan), rows, c.today)
     if route is None:
         goal = cp.Goal()
-    elif custom is not None:
-        goal = custom_goal_of(plan)
     else:
         goal = goal_of(route, *await race_times(db, plan, route, c.today))
     fresh = cp.starting_minutes(weekly_minutes(runs, c.today))
@@ -1972,6 +1925,46 @@ def move(rows: list[CoachingSession], row: CoachingSession, target: date, today:
     touch(row, now)
 
 
+MOVE_KEPT = ("day", "pinned", "origin", "status", "manual", "slot_min", "slot_chosen", "slot_flag")
+
+
+def before_move(rows: list[CoachingSession]) -> dict[int, dict]:
+    """What a move may change on each session, read before it (`moved_back` puts it back)."""
+    return {r.id: {f: getattr(r, f) for f in MOVE_KEPT} for r in rows}
+
+
+def moved(rows: list[CoachingSession], before: dict[int, dict], row: CoachingSession, now: datetime) -> str | None:
+    """« Annuler » after a move: the session moved and the one it traded its day with, as they were, sealed (nothing
+    is stored; the page sends it back). None when nothing moved, or when the session is done since: put on the day of
+    a run no session took, it is that run's."""
+    if row.id not in before or row.status != PLANNED or before[row.id]["day"] == row.day:
+        return None
+    traded = [r for r in rows if r is not row and r.id in before and r.status == PLANNED
+              and before[r.id]["day"] == row.day and r.day == before[row.id]["day"]]
+    kept = [{"id": r.id, "seq": r.seq, **before[r.id], "day": before[r.id]["day"].isoformat()} for r in (row, *traded)]
+    return encrypt_secret(json.dumps({"move": row.plan_id, "at": int(now.timestamp()), "rows": kept})).decode()
+
+
+def moved_back(rows: list[CoachingSession], plan_id: int, token: str, now: datetime) -> CoachingSession:
+    """« Annuler »: each session back to its day, exactly as it was — refused once one of them changed again."""
+    try:
+        said = json.loads(decrypt_secret(token.encode(), ttl=UNDO_S))
+    except (InvalidToken, ValueError):
+        said = {}
+    by_id = {r.id: r for r in rows}
+    kept = said.get("rows") or []
+    if said.get("move") != plan_id or not kept or any(
+            k["id"] not in by_id or by_id[k["id"]].seq != k["seq"] or by_id[k["id"]].status != PLANNED for k in kept):
+        raise Invalid("Ce déplacement ne s’annule plus.")
+    for k in kept:
+        row = by_id[k["id"]]
+        for f in MOVE_KEPT:
+            setattr(row, f, date.fromisoformat(k[f]) if f == "day" else k[f])
+        touch(row, now)
+    return by_id[kept[0]["id"]]
+
+
+UNDO_S = 600  # a page left open: « Annuler » is no longer taken after ten minutes
 DEBRIEF_DAYS = 7  # (H) a session done waits for its ressenti for a week; older ones are no longer asked
 
 

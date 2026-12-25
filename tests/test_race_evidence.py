@@ -893,14 +893,14 @@ async def test_no_phantom_objective_once_the_date_and_its_weather_are_saved(as_u
          {"target_time_s": int(shown * 1.015)}),
     ):
         html = await page(await route(label, first, later))
-        assert "Modifier l'objectif" not in html and ">Estimation<" in html, label
+        assert "Modifier le temps visé" not in html and ">Estimation<" in html, label
     # an older tab's objective (8 % off its estimate): his
     rid = await route("an older objective", {"target_time_s": int(shown * 0.92)}, {"target_time_s": int(shown * 0.92)})
-    assert "Modifier l'objectif" in await page(rid)
+    assert "Modifier le temps visé" in await page(rid)
     # a time he typed (marked): his, before and after the weather, even a minute from the estimate
     rid = await route("Objectif", {"target_time_s": 5 * 3600, "target_v": "2"}, {"target_time_s": 5 * 3600, "target_v": "2"})
     html = await page(rid)
-    assert "Modifier l'objectif" in html and ">Objectif<" in html and 'data-objective-set="1"' in html
+    assert "Modifier le temps visé" in html and ">Temps visé<" in html and 'data-objective-set="1"' in html
     rt = await db_session.get(Route, rid)
     ctx = await sim._build_route_context(rt, db_session, test_user.id)
     rt.target_time_s = ctx["estimate_s"] + 30  # 30 s from the estimate: still his
@@ -1023,8 +1023,8 @@ async def test_mes_courses_reads_the_objective_by_the_same_rule(as_user: AsyncCl
     html = (await as_user.get("/simulator")).text
     estimated = html.split(f'id="route-card-{ids["Estimée"]}"')[1].split("</a>")[0]
     chosen = html.split(f'id="route-card-{ids["Visée"]}"')[1].split("</a>")[0]
-    assert "estimation" in estimated.lower() and "Objectif " not in estimated
-    assert "estimation" in chosen.lower() and "objectif 5h00" in chosen.lower()
+    assert "estimation" in estimated.lower() and "Temps visé " not in estimated
+    assert "estimation" in chosen.lower() and "temps visé 5h00" in chosen.lower()
 
 
 # the owner's races as Strava gives them (moving hours, Strava D+): the older page read his level with the law of

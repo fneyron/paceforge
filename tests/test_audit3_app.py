@@ -273,8 +273,8 @@ async def test_plan_sheets_menu_profile_and_objective(as_user):
     js = (ROOT / "app/static/js/gpx-result.js").read_text(encoding="utf-8")  # the plan's script
     assert "button, [href], input, select, textarea, summary, [tabindex]" in js  # the sheet's trap knows « Autres formats »
     assert "function openerOf(el)" in js  # back to « … » when its menu item is gone
-    assert 'aria-label="Modifier l&#39;objectif : 5h00"' in html or "aria-label=\"Modifier l'objectif : 5h00\"" in html
-    assert "'Modifier l\\'objectif : ' + fmtHM(total)" in js
+    assert 'aria-label="Modifier le temps visé : 5h00"' in html or "aria-label=\"Modifier le temps visé : 5h00\"" in html
+    assert "'Modifier le temps visé : ' + fmtHM(total)" in js
     assert "role: 'img'" in js and "Profil d’altitude : " in js
 
 

@@ -66,7 +66,9 @@ button:disabled, button[data-load-more][aria-disabled="true"] { cursor: wait; op
 .pf-avatar img { width: 100%; height: 100%; object-fit: cover; }
 .pf-main { min-width: 0; }
 .pf-page { padding-top: 24px; padding-bottom: 48px; }
-.pf-tabbar { position: sticky; left: 0; right: 0; bottom: 0; z-index: 45; display: grid; grid-template-columns: repeat(3, 1fr); padding: 6px 8px calc(8px + env(safe-area-inset-bottom, 0px)); background: rgb(var(--pf-bg) / .94); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); border-top: 1px solid rgb(var(--pf-line)); }
+/* fixed, like the chat's button above it: a sticky bar is held by the page's end, so where Safari shows room past that end
+   (its bounce, a page that got shorter) it rose with the page, over the button. The body keeps the bar's height free */
+.pf-tabbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 45; display: grid; grid-template-columns: repeat(3, 1fr); padding: 6px 8px calc(8px + env(safe-area-inset-bottom, 0px)); background: rgb(var(--pf-bg) / .94); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); border-top: 1px solid rgb(var(--pf-line)); }
 .pf-tabbar a { display: flex; flex-direction: column; align-items: center; gap: 3px; min-height: 48px; justify-content: center; font-size: 0.6875rem; font-weight: 500; color: rgb(var(--pf-gray-500)); border-radius: 12px; }
 .pf-tabbar a .pf-ic { width: 24px; height: 24px; }
 .pf-tabbar a[aria-current="page"] { color: rgb(var(--pf-accent)); font-weight: 700; }   /* not by hue alone: bold too */
@@ -475,6 +477,7 @@ html.pf-sliding #main-content, html.pf-sliding .pf-cal-sbody { background: rgb(v
 }
 body.pf-app { display: flex; flex-direction: column; min-height: 100vh; min-height: 100dvh; }
 body.pf-app > .pf-main { flex: 1 0 auto; }
+@media (max-width: 899px) { html:not(.pf-native) body.pf-app { padding-bottom: calc(63px + env(safe-area-inset-bottom, 0px)); } }   /* .pf-tabbar */
 /* one gray for every note glyph, in both themes (.dark :is(.text-amber-600…) would tint some) */
 .dark .pf-detnote svg { color: rgb(var(--pf-gray-500)) !important; }
 .pf-detnote.is-alert { color: rgb(var(--pf-danger)); }
@@ -488,6 +491,8 @@ body.pf-app > .pf-main { flex: 1 0 auto; }
 .pf-next:hover .pf-next-name { color: rgb(var(--pf-accent)); }
 .pf-next-name { display: block; font-family: var(--pf-font-display); font-size: 1.5rem; font-weight: 700; letter-spacing: -.03em; margin-top: 10px; }
 .pf-next-meta { display: block; color: rgb(var(--pf-gray-600)); font-size: 0.875rem; margin-top: 2px; }
+.pf-goal-flag { display: flex; width: fit-content; margin-top: 10px; }
+.pf-item-main .pf-goal-flag { margin-top: 6px; }
 .pf-next-big { display: flex; gap: 28px; margin-top: 18px; align-items: flex-start; }
 .pf-next-v { display: block; font-size: 2.5rem; }
 .pf-next-pf { display: block; width: 100%; height: 70px; margin-top: 12px; }
@@ -1940,12 +1945,9 @@ a.pf-health-status { min-height: 44px; display: inline-flex; align-items: center
 fieldset.pf-coach-card { margin: 0; }
 .pf-coach-h { font-family: var(--pf-font-display); font-size: 1.0625rem; font-weight: 650; letter-spacing: -.015em; color: rgb(var(--pf-ink)); }
 .pf-coach-error { margin: 0; padding: 10px 14px; border-radius: 14px; background: rgb(var(--pf-danger-soft)); color: rgb(var(--pf-danger)); font-size: 0.875rem; font-weight: 600; }
-.pf-coach-reason, .pf-coach-moving { margin-top: 8px; padding: 10px 12px; border-radius: 14px; background: rgb(var(--pf-accent-soft)); color: rgb(var(--pf-accent-strong)); font-size: 0.875rem; font-weight: 600; line-height: 1.35; }
-.dark .pf-coach-reason, .dark .pf-coach-moving { color: rgb(var(--pf-accent)); }
+.pf-coach-reason { margin-top: 8px; padding: 10px 12px; border-radius: 14px; background: rgb(var(--pf-accent-soft)); color: rgb(var(--pf-accent-strong)); font-size: 0.875rem; font-weight: 600; line-height: 1.35; }
+.dark .pf-coach-reason { color: rgb(var(--pf-accent)); }
 .pf-coach-hardpair, .pf-coach-ended, .dark .pf-coach-hardpair, .dark .pf-coach-ended { background: rgb(var(--pf-warn-soft)); color: rgb(var(--pf-warn)); }
-.pf-coach-moving { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-top: 0; padding-bottom: 0; }
-.pf-coach-moving:focus { outline: none; }
-.pf-coach-moving a { flex: none; display: inline-block; min-width: 44px; padding: 11px 6px; text-decoration: underline; font-weight: 700; color: inherit; }
 
 /* the header's one line — « J‑54 » large, the race, its time (the race page's link) */
 .pf-coach-goalrow { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
@@ -2242,19 +2244,23 @@ html.pf-coach-locked, html.pf-coach-locked body { overflow: hidden; }
 .pf-coach-pv-lines { display: grid; gap: 6px; margin: 10px 0 0; padding: 0; list-style: none; }
 .pf-coach-pv-lines li { position: relative; padding-left: 14px; font-size: 0.875rem; line-height: 1.35; color: rgb(var(--pf-gray-700)); }
 .pf-coach-pv-lines li::before { content: ""; position: absolute; left: 2px; top: .5em; width: 5px; height: 5px; border-radius: 50%; background: rgb(var(--pf-accent)); }
-/* « Ajouter une course »: a name, a date, a distance, a time aimed at (optional) — under its option */
-.pf-coach-newrace { display: grid; gap: 10px; margin: -2px 0 2px; padding: 12px 14px 14px; border-radius: 0 0 16px 16px; background: rgb(var(--pf-soft)); }
+/* « Nouvelle course »: the fields of « Nouvelle course » (.pf-rf), under its option */
+.pf-coach-newrace { margin: -2px 0 2px; padding: 12px 14px 14px; border-radius: 16px; background: rgb(var(--pf-soft)); }
 .pf-coach-newrace[hidden] { display: none; }
-.pf-coach-field { display: grid; gap: 4px; min-width: 0; margin: 0; padding: 0; border: 0; }
-.pf-coach-field > label, .pf-coach-field > legend { padding: 0; font-size: 0.875rem; font-weight: 600; color: rgb(var(--pf-ink)); }
-.pf-coach-field > legend { float: left; width: 100%; margin-bottom: 4px; }
-.pf-coach-field > legend + * { clear: both; }
-.pf-coach-field legend small { font-weight: 500; color: rgb(var(--pf-gray-500)); }
-.pf-coach-field .pf-input { min-height: 44px; width: 100%; min-width: 0; }
-.pf-coach-field-pair { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 10px; }
-.pf-coach-unit { display: flex; align-items: center; gap: 6px; min-width: 0; }
-.pf-coach-unit > span { flex: none; font-size: 0.875rem; font-weight: 600; color: rgb(var(--pf-gray-600)); }
-.pf-coach-field-time .pf-coach-unit .pf-input { width: 4.25rem; flex: none; padding: 0 8px; text-align: center; font-variant-numeric: tabular-nums; }
+.pf-coach-option > .pf-coach-raceopt { display: flex; align-items: center; gap: 12px; }
+.pf-coach-option > .pf-coach-raceopt > svg { flex: none; color: rgb(var(--pf-gray-600)); }
+.pf-coach-option > .pf-coach-raceopt > span { min-width: 0; }
+.pf-coach-option-new > span { display: flex; align-items: center; gap: 8px; }
+.pf-coach-option-new svg { flex: none; color: rgb(var(--pf-accent)); }
+.pf-coach-newrace .pf-rf-sports { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.pf-coach-newrace :is(.pf-rf-sport > span, .pf-rf-quick) { background: rgb(var(--pf-surface)); }
+.pf-coach-newrace .pf-rf-sport input:checked + span { background: rgb(var(--pf-accent-soft)); }
+.pf-coach-newrace .pf-rf-quick { padding: 0 12px; }
+.pf-coach-newrace legend small { font-weight: 500; color: rgb(var(--pf-gray-600)); }
+@media (max-width: 639px) { .pf-coach-newrace.pf-rf { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); } .pf-coach-newrace input[type="date"] { padding-left: 12px; padding-right: 8px; } }
+/* a cycling plan's race: neither trail nor road */
+form:has(input[name="sport"][value="velo"]:checked) .pf-coach-newrace :is(.pf-rf-sports, .pf-rf-road) { display: none; }
+form:has(input[name="sport"][value="velo"]:checked) .pf-coach-newrace.pf-rf:has(input) .pf-rf-climb { display: grid; }
 .pf-coach-chips { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
 .pf-coach-chip { position: relative; display: block; cursor: pointer; }
 .pf-coach-chip > span { display: grid; place-items: center; text-align: center; min-height: 46px; border-radius: 14px; box-shadow: inset 0 0 0 1px rgb(var(--pf-gray-300)); background: rgb(var(--pf-surface)); font-size: 0.8125rem; font-weight: 600; color: rgb(var(--pf-gray-600)); }
@@ -2276,8 +2282,6 @@ html.pf-coach-locked, html.pf-coach-locked body { overflow: hidden; }
     .pf-coach-pv-col small { font-size: 0.625rem; }
     .pf-coach-row .pf-coach-select { min-width: 7.5rem; }
     .pf-coach-chip > span { font-size: 0.75rem; }
-    .pf-coach-field-pair { grid-template-columns: minmax(0, 1fr); }
-    .pf-coach-field-pair .pf-coach-unit .pf-input { max-width: 8rem; }
     .pf-coach-newrace { padding-left: 10px; padding-right: 10px; }
 }
 
@@ -2384,10 +2388,10 @@ html:not([data-pf-pointer]) .pf-cal-bar:focus-visible .pf-cal-tip { display: blo
 /* a phone: « Aujourd’hui » stands at the end of the title's line, whose height never changes — beside ‹ › it wrapped
    the row and pushed the calendar down as soon as another week was opened (owner, 22 Dec 2026) */
 @media (max-width: 639.98px) {
-    .pf-cal-page:not(.is-moving) .pf-cal-bar-top { position: relative; }
-    .pf-cal-page:not(.is-moving) .pf-cal-title { display: flex; align-items: center; min-height: 36px; padding-right: 7.5rem; }
-    .pf-cal-page:not(.is-moving) .pf-coach-todaybtn { position: absolute; top: calc(100% + 6px); right: 0; height: 36px; padding: 0 14px; border-radius: 18px; }
-    .pf-cal-page:not(.is-moving) .pf-coach-todaybtn::after { content: ""; position: absolute; inset: -4px 0; }  /* 44 px to the finger */
+    .pf-cal-page .pf-cal-bar-top { position: relative; }
+    .pf-cal-page .pf-cal-title { display: flex; align-items: center; min-height: 36px; padding-right: 7.5rem; }
+    .pf-cal-page .pf-coach-todaybtn { position: absolute; top: calc(100% + 6px); right: 0; height: 36px; padding: 0 14px; border-radius: 18px; }
+    .pf-cal-page .pf-coach-todaybtn::after { content: ""; position: absolute; inset: -4px 0; }  /* 44 px to the finger */
 }
 
 /* which view: the month on a wide screen (owner, 18 Dec 2026: « Met la vue mois par défaut »), the week on a phone
@@ -2429,8 +2433,6 @@ html[data-coach-vue="mois"] .pf-cal-page:not([data-vue]) :is(.pf-cal-week-view, 
 .pf-cal-went { font-size: 0.75rem; font-weight: 600; color: rgb(var(--pf-gray-600)); }
 .pf-cal-rest { font-size: 0.8125rem; color: rgb(var(--pf-gray-500)); }
 .pf-cal-warn { position: absolute; right: 4px; bottom: 4px; padding: 1px 5px; border-radius: 6px; background: rgb(var(--pf-warn-soft)); color: rgb(var(--pf-state-warn-text)); font-size: 0.6875rem; font-weight: 700; }
-.pf-cal-day.is-target { box-shadow: inset 0 0 0 2px rgb(var(--pf-accent)); }
-.pf-cal-day:disabled { opacity: .45; cursor: default; }
 
 /* a session in a day: its kind's colour --c (outline) / --cs (fill); planned outlined, done filled */
 .pf-cal-item { --c: var(--pf-coach-easy); --cs: var(--pf-coach-easy); display: grid; gap: 2px; min-width: 0; padding: 4px 6px 5px; border: 1.5px solid rgb(var(--c)); border-radius: 8px; background: color-mix(in srgb, rgb(var(--c)) 7%, rgb(var(--pf-surface))); }
@@ -2702,13 +2704,73 @@ html[data-pf-pointer] .pf-cal-weeklink:focus-visible { outline: none; }
 @media (forced-colors: active) {
     .pf-cal-item, .pf-cal-day, .pf-cal-detail { border: 1px solid CanvasText; }
 }
-/* by hand (coaching-calendar.js): the session held floats above the finger; the days that take it are outlined,
-   the one under it tinted; a day that would put two hard days side by side says so in words */
-.pf-cal-ghost { position: fixed; left: 0; top: 0; z-index: 80; pointer-events: none; box-shadow: 0 10px 24px rgb(0 0 0 / .25); }
-.pf-cal-item.is-lifted { opacity: .35; }
-.pf-cal-day.is-drop { box-shadow: inset 0 0 0 2px rgb(var(--pf-accent)); }
-.pf-cal-day.is-over { background: rgb(var(--pf-accent-soft)); }
-.pf-cal-day.is-drop-warn::after { content: "2 jours durs"; position: absolute; right: 4px; bottom: 4px; padding: 1px 5px; border-radius: 6px; background: rgb(var(--pf-warn-soft)); color: rgb(var(--pf-state-warn-text)); font-size: 0.6875rem; font-weight: 700; }
+/* a session being moved — by hand (coaching-calendar.js) or by « Déplacer », the same look: the block itself under the
+   finger, its place in dotted lines, the days that cannot take it pale; what the drop does is drawn before it */
+.pf-coach.is-dragging { -webkit-user-select: none; user-select: none; cursor: grabbing; }
+.pf-cal-item[data-move], .pf-cal-item[data-run] { -webkit-user-select: none; user-select: none; }
+@media (hover: hover) { .pf-cal-item[data-move] { cursor: grab; } .is-dragging .pf-cal-item { cursor: grabbing; } }
+.pf-cal-ghost, .pf-cal-ghost.pf-cal-week, .pf-cal-ghost.pf-cal-month { position: fixed; left: 0; top: 0; z-index: 80; display: block; pointer-events: none; will-change: transform; }
+.pf-cal-ghost > .pf-cal-item { background: color-mix(in srgb, rgb(var(--c)) 14%, rgb(var(--pf-surface))); box-shadow: 0 12px 28px rgb(0 0 0 / .28); color: rgb(var(--pf-ink)); }
+.pf-cal-ghost > .pf-cal-item.is-done { background: rgb(var(--cs)); color: rgb(var(--pf-coach-on)); }
+.pf-cal-ghost:not(.is-landing) > .pf-cal-item { transform: scale(1.03); }
+.pf-cal-ghost.is-small > .pf-cal-item { padding: 8px 14px; border-radius: 999px; font-size: 0.875rem; font-weight: 700; white-space: nowrap; }
+.pf-cal-gives { position: absolute; left: 8px; bottom: calc(100% + 6px); padding: 5px 10px; border-radius: 10px; background: rgb(var(--pf-ink)); color: rgb(var(--pf-bg)); font-size: 0.8125rem; font-weight: 650; white-space: nowrap; }
+.pf-cal-item.is-lifted { border: 1.5px dashed rgb(var(--c)); background: color-mix(in srgb, rgb(var(--c)) 10%, transparent); }
+.pf-cal-item.is-lifted > * { visibility: hidden; }
+.pf-cal-item.is-lifted.is-missed { border-color: rgb(var(--pf-gray-400)); }
+.is-drop .pf-cal-item.is-lifted { --c: var(--pf-accent); }
+.pf-cal-items > .is-away { display: none; }
+.pf-cal-day.is-nodrop, .pf-cal-day:disabled:not(.is-source) { opacity: .4; }
+.pf-cal-day.is-source { opacity: 1; cursor: default; }
+.is-dragging .pf-cal-day.is-selected, .is-moving .pf-cal-day.is-selected { box-shadow: none; }
+.is-dragging .pf-cal-day.is-over { background: rgb(var(--pf-accent-soft)); box-shadow: inset 0 0 0 2px rgb(var(--pf-accent)); }
+.pf-cal-day.is-drop-warn::after { content: "2 jours durs"; position: absolute; right: 6px; bottom: 6px; padding: 1px 6px; border-radius: 6px; background: rgb(var(--pf-warn-soft)); color: rgb(var(--pf-state-warn-text)); font-size: 0.6875rem; font-weight: 700; }
+/* « Déplacer »: each day that takes the session says how — trades its own (two arrows) or simply takes it (+) */
+.pf-cal-put { position: absolute; left: 42px; top: 6px; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: rgb(var(--pf-accent)); color: rgb(var(--pf-accent-ink)); }
+.is-dragging .pf-cal-put, .is-dragging .pf-cal-warn { display: none; }
+.pf-cal-warn { right: 6px; bottom: 6px; }
+@media (min-width: 900px) { .pf-cal-put { left: auto; right: 5px; top: 4px; } }
+@media (max-width: 899.98px) {
+    .is-moving :is(.pf-cal-view, .pf-cal-day) { scroll-margin-top: 8px; }
+    /* the month's squares: too small for a sign or for words — a ring, and a dot where two hard days would follow */
+    .pf-cal-month .pf-cal-put { display: none; }
+    .pf-cal-month .pf-cal-day.is-target { box-shadow: inset 0 0 0 1.5px rgb(var(--pf-accent)); }
+    .pf-cal-month .pf-cal-warn, .pf-cal-month .pf-cal-day.is-drop-warn::after { right: 4px; top: 4px; bottom: auto; width: 8px; height: 8px; padding: 0; border-radius: 50%; overflow: hidden; color: transparent; font-size: 0; background: rgb(var(--pf-state-warn)); }
+}
+/* « Déplacer »: at the foot of the screen, what is in hand, the weeks around, the way out; by hand, the weeks alone, at the
+   top (the days still to come are below) */
+.pf-cal-dock { position: fixed; left: 50%; bottom: calc(76px + env(safe-area-inset-bottom, 0px)); z-index: 60; display: grid; gap: 8px; width: min(440px, calc(100vw - 20px)); padding: 10px; border: 1px solid rgb(var(--pf-line)); border-radius: 22px; background: rgb(var(--pf-surface)); box-shadow: 0 10px 32px rgb(0 0 0 / .2); transform: translateX(-50%); }
+.pf-cal-dock:focus { outline: none; }
+.pf-cal-dock.is-hand:empty, .is-dragging #coach-moving { display: none; }
+.pf-cal-dock.is-hand, .pf-native .pf-cal-dock.is-hand { top: calc(8px + env(safe-area-inset-top, 0px)); bottom: auto; padding: 6px; border-radius: 20px; }
+.pf-native .pf-cal-dock { bottom: calc(12px + env(safe-area-inset-bottom, 0px)); }
+.pf-cal-dockline { display: flex; align-items: center; gap: 10px; min-width: 0; font-size: 0.875rem; color: rgb(var(--pf-gray-700)); }
+.pf-cal-dockline > .pf-btn { flex: none; margin-left: auto; }
+.pf-cal-hand { --c: var(--pf-coach-easy); min-width: 0; padding: 7px 10px; border: 1.5px solid rgb(var(--c)); border-radius: 10px; background: color-mix(in srgb, rgb(var(--c)) 10%, rgb(var(--pf-surface))); color: rgb(var(--pf-ink)); line-height: 1.2; }
+.pf-cal-hand.is-long { --c: var(--pf-coach-long); }
+.pf-cal-hand.is-hard { --c: var(--pf-coach-hard); }
+.pf-cal-flips { display: flex; gap: 8px; }
+.pf-cal-flips > * { position: relative; flex: 1; display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 48px; border-radius: 14px; overflow: hidden; background: rgb(var(--pf-soft)); color: rgb(var(--pf-ink)); font-size: 0.875rem; font-weight: 650; text-decoration: none; }
+.pf-cal-flips > a:focus-visible { outline: 3px solid rgb(var(--pf-accent)); outline-offset: 1px; }
+/* held on it, it fills, then the week turns */
+.is-flipping { background: linear-gradient(rgb(var(--pf-accent) / .3), rgb(var(--pf-accent) / .3)) left / 100% 100% no-repeat rgb(var(--pf-accent-soft)); }
+.is-moving .pf-cal-layout { padding-bottom: 150px; }
+@media (max-width: 899.98px) { .is-moving .pf-cal-detail { display: none; } }
+body:has(.pf-cal-page.is-moving, .pf-coach.is-dragging, .pf-cal-undo) .pf-chatfab { visibility: hidden; }
+/* a session just moved: where it went, and the way back */
+.pf-cal-undo { position: fixed; left: 50%; bottom: calc(84px + env(safe-area-inset-bottom, 0px)); z-index: 60; display: flex; align-items: center; gap: 6px; width: max-content; max-width: calc(100vw - 24px); margin: 0; padding: 4px 6px 4px 18px; border-radius: 16px; background: rgb(var(--pf-ink)); color: rgb(var(--pf-bg)); font-size: 0.9375rem; box-shadow: 0 8px 24px rgb(0 0 0 / .24); transform: translateX(-50%); }
+.pf-native .pf-cal-undo { bottom: calc(16px + env(safe-area-inset-bottom, 0px)); }
+.pf-cal-undo button { min-height: 44px; padding: 0 12px; border: 0; border-radius: 12px; background: none; color: inherit; font: inherit; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.pf-cal-undo button:focus-visible { outline: 2px solid currentColor; }
+@media (min-width: 900px) { .pf-cal-dock:not(.is-hand), .pf-cal-undo { bottom: 28px; } }
+@media (prefers-reduced-motion: no-preference) {
+    .is-flipping { animation: pf-flip .3s linear; }
+    @keyframes pf-flip { from { background-size: 0 100%, auto; } }
+    .pf-cal-undo, .pf-cal-dock { animation: pf-undo .2s ease-out; }
+    @keyframes pf-undo { from { opacity: 0; transform: translate(-50%, 12px); } }
+    .pf-cal-item.is-landed { animation: pf-landed .3s ease-out; }
+    @keyframes pf-landed { from { box-shadow: 0 0 0 5px rgb(var(--pf-accent) / .45); } to { box-shadow: 0 0 0 0 rgb(var(--pf-accent) / 0); } }
+}
 /* « Prévu » on a phone (and with large text): each block on its line — its name and duration, then its targets
    under them, full width (a table of three columns would push them out of the card) */
 @media (max-width: 599.98px) {
@@ -3339,6 +3401,7 @@ select:is(.pf-input, .pf-coach-select):focus-visible { border-radius: 14px; }
 .pf-chat-joined > b::after { content: "Envoyé à l’IA, effacé après une heure"; display: block; font-size: 0.8125rem; font-weight: 400; color: rgb(var(--pf-gray-600)); }
 .pf-chat-form .pf-chat-joined > button { width: 44px; height: 44px; margin-left: auto; background: rgb(var(--pf-soft)); color: rgb(var(--pf-ink)); }
 .pf-chat-file { display: flex; align-items: center; justify-content: flex-end; gap: 6px; margin: 0 4px 4px; font-size: 0.8125rem; font-weight: 600; color: rgb(var(--pf-gray-600)); }
+.pf-chat-file:last-child { margin: 0; padding: 10px 14px; border-radius: 18px 18px 5px 18px; background: rgb(var(--pf-accent-strong)); color: rgb(var(--pf-surface)); font-size: 1rem; }  /* sent without a word */
 .pf-chat-foot { margin: 8px 0 0; font-size: 0.8125rem; }
 .pf-chat-about { flex: none; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; position: relative; justify-content: flex-start; align-items: center; margin: 0; padding: 6px 0 4px; }
 .pf-chat-about > button { flex: none; white-space: nowrap; }
@@ -3590,6 +3653,28 @@ body:has(.pf-chatfab:not([hidden])) :is(.pf-page, .pf-cal-session.is-open > .pf-
 .pf-plainrace-edit > form { display: grid; gap: 14px; padding: 4px 16px 16px; }
 .pf-plainrace-edit > summary { padding-left: 16px; padding-right: 16px; }
 /* ── end of the races without a GPX ─────────────────────────────────────────────────────────────────────── */
+
+/* Réglages › « Problèmes rencontrés », the owner's (templates/problems.html): the tone on the row's drawing */
+.pf-prob > .pf-srow { padding: 12px 0; }
+.pf-prob.is-bad .pf-srow-ic { background: rgb(var(--pf-danger-soft)); color: rgb(var(--pf-danger)); }
+.pf-prob.is-warn .pf-srow-ic { background: rgb(var(--pf-warn-soft)); color: rgb(var(--pf-warn)); }
+.pf-prob.is-ok .pf-srow-ic { background: rgb(var(--pf-ok-soft)); color: rgb(var(--pf-ok)); }
+.pf-prob.is-muted .pf-srow-ic { background: rgb(var(--pf-line)); color: rgb(var(--pf-gray-600)); }
+.pf-prob-n { font-size: 0.875rem; font-weight: 600; font-variant-numeric: tabular-nums; color: rgb(var(--pf-gray-600)); }
+.pf-prob-n + .pf-srow-chev { margin-left: 0; }
+.pf-prob-people { display: flex; flex-wrap: wrap; gap: 12px 20px; margin: 20px 0 24px; padding: 0 3px; list-style: none; }
+.pf-prob-people li { display: grid; justify-items: center; gap: 2px; min-width: 4.5rem; font-size: 0.875rem; }
+.pf-prob-people small { font-size: 0.8125rem; color: rgb(var(--pf-gray-600)); }
+.pf-prob-face { display: flex; align-items: center; justify-content: center; width: 48px; height: 48px; margin-bottom: 4px; border-radius: 50%; background: rgb(var(--pf-soft)); font-size: 1.125rem; font-weight: 700; box-shadow: 0 0 0 3px rgb(var(--pf-state-alert)); }
+.pf-prob-people .is-warn .pf-prob-face { box-shadow: 0 0 0 3px rgb(var(--pf-state-warn)); }
+.pf-prob-way { display: flex; justify-self: stretch; margin: 4px 0 0; padding: 0; list-style: none; }
+.pf-prob-way li { position: relative; flex: 1 1 0; padding: 20px 4px 0 0; font-size: 0.75rem; line-height: 1.3; color: rgb(var(--pf-gray-600)); }
+.pf-prob-way li::before { content: ""; position: absolute; top: 4px; left: 0; z-index: 1; width: 12px; height: 12px; border-radius: 50%; background: rgb(var(--pf-line)); }
+.pf-prob-way li:not(:last-child)::after { content: ""; position: absolute; top: 9px; left: 0; right: 0; height: 2px; background: rgb(var(--pf-line)); }
+.pf-prob-way .is-done::before, .pf-prob-way .is-done:not(.is-last)::after { background: rgb(var(--pf-state-ok)); }
+.pf-prob-way .is-last { font-weight: 600; color: rgb(var(--pf-ink)); }
+.pf-prob-way .is-last::before { background: rgb(var(--pf-state-warn)); }
+.pf-prob-code { justify-self: stretch; margin: 0; overflow-x: auto; font-size: 0.75rem; line-height: 1.5; color: rgb(var(--pf-gray-600)); }
 
 /* ── Santé at a glance (owner, 2026-12-24: « Il y a des I partout beaucoup de texte rends ça plus visuel stp ») ──
    One (i) for the page, one line over each chart (name, value), the usual range named and numbered in the drawing. */

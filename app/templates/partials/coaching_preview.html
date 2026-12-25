@@ -9,7 +9,7 @@
 <div id="coach-preview" class="pf-coach-pv{% if pv.error or pv.empty %} is-empty{% endif %}" role="img" aria-label="{{ pv.aria }}">
     {% for c in pv.cols %}<span class="pf-coach-pv-col" aria-hidden="true">{% for b in c.bars %}<small>{{ b.duration }}</small><i class="pf-coach-bar-s is-{{ b.cls }}" style="--h: {{ b.h }}"></i>{% endfor %}</span>{% endfor %}
     {#- days out of range: the line under the days says it (and the button waits) -#}
-    {% if (pv.error and not pv.silent) or pv.empty %}<p class="pf-coach-pv-msg{% if pv.error %} is-error{% endif %}" aria-hidden="true">{{ pv.error or pv.empty }}</p>{% endif %}
+    {% if (pv.error and not pv.silent) or pv.empty %}<p class="pf-coach-pv-msg{% if pv.error and not pv.waiting %} is-error{% endif %}" aria-hidden="true">{{ pv.error or pv.empty }}</p>{% endif %}
 </div>
 {% endif %}
 {% if part in ("more", "swap") %}

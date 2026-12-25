@@ -10,7 +10,7 @@ le plan revient aux estimations.
 
 | Valeur | Où elle est rangée | « Sienne » quand | L’estimation à la place |
 |---|---|---|---|
-| Objectif (le chiffre du haut, « Objectif ») | `Route.target_time_s`, marqué `params_json.target_v` | `_route_objective` le lit comme objectif (un temps marqué ; un temps non marqué loin de l’estimation d’une ancienne page) | l’arrivée estimée (`_estimate`) |
+| Temps visé (le chiffre du haut, « Temps visé ») | `Route.target_time_s`, marqué `params_json.target_v` | `_route_objective` le lit comme objectif (un temps marqué ; un temps non marqué loin de l’estimation d’une ancienne page) | l’arrivée estimée (`_estimate`) |
 | Heures fixées (« Heure de passage visée », Fixer) | `RouteCheckpoint.target_s` | non nul | l’heure de passage estimée du point ; le haut redevient « Estimation » |
 | Arrêt d’un point (« Temps d’arrêt ici ») | `RouteCheckpoint.stop_s` | non nul (même 0) | la durée par type de poste et durée de course (`race_simulator.default_stop_s`) |
 | « Même durée partout » (Réglages du plan) | `Route.stop_minutes` | > 0 | idem, par point |
@@ -26,11 +26,11 @@ leur type, assistance, drop bag et barrière horaire, la météo prise pour la d
 
 ## « Revenir aux estimations »
 
-- **Où** : à côté du « Objectif » ou du « Avec tes heures fixées » du haut, en lien discret ; et dans le menu
+- **Où** : à côté du « Temps visé » ou du « Avec tes heures fixées » du haut, en lien discret ; et dans le menu
   « ••• », sous « Réglages du plan ». Visible seulement quand au moins une valeur du tableau est la sienne (le menu
   pour n’importe laquelle ; le haut pour un objectif ou des heures fixées).
 - **Confirmation** : une feuille de la page (pas de boîte du navigateur) dit en une phrase ce qui revient, en ne
-  nommant que ce qui est posé (`simulator.reset_sentence`, `resetSentence` dans le script) : « Objectif, heures
+  nommant que ce qui est posé (`simulator.reset_sentence`, `resetSentence` dans le script) : « Temps visé, heures
   fixées et arrêts reviennent aux estimations. » Puis « Le nom, la date, le départ et tes points restent comme ils
   sont. » Boutons « Revenir aux estimations » et « Garder mon plan ». Pas d’annulation après coup : la page n’a pas
   de geste « annuler » ; la confirmation en tient lieu.
@@ -60,8 +60,12 @@ Décision : docs/decisions.md, 4 décembre 2026. Tests : `tests/test_plan_reset.
 Propriétaire, 24 décembre 2026 : « pour les courses ca peut être trail running route ou vélo ou triathlon », « or la on
 doit mettre un gpx direct ». « Nouvelle course » ouvre un panneau sur « Mes courses » : le sport (quatre dessins), le nom,
 la date, la distance, et le D+ s’il est connu. Un triathlon se choisit par son format, ou par ses trois distances. « Importer un GPX »
-est à côté, et prend le sport, le nom et la date déjà remplis.
+est à côté, et prend le sport, le nom et la date déjà remplis. Le panneau s’ouvre sur le sport de la dernière course de
+l’athlète, sinon sur « Route ». « Nouvelle course », dans Coaching, crée la même course.
 
+- **Un mot par chose** (25 décembre 2026, « nettoie un peu les courses et objectifs ») : l’**objectif** est la course que
+  le plan prépare, marquée d’un drapeau « Objectif de mon plan » sur « Mes courses » ; le chrono est le **temps visé**. Le
+  compte à rebours est « J‑121 » partout.
 - Une telle course est une `Route` sans `course_json` (`services/plain_race.py`, `routers/simulator_plain.py`,
   `simulator_route_plain.html`). Aucune estimation n’est affichée sans parcours, sauf en triathlon.
 - **Trail, Route** : « Ajouter le GPX » sur sa page en fait la page complète, avec estimation et temps de passage.

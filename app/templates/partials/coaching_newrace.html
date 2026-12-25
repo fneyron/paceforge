@@ -1,25 +1,24 @@
-{#- Coaching › the start screen's « Ajouter une course »: a race without a GPX file — a name, a date, a distance, and
-    optionally a time aimed at; nothing else. Its fields open under the option once it is chosen (without JavaScript
-    they always show); typing in them chooses it. `chosen.race`: what was typed (filled again after a refusal). -#}
+{#- Coaching › the start screen's « Nouvelle course »: the race « Mes courses » makes (services/plain_race), with the
+    fields of partials/race_form.html: Trail or Route (a cycling plan's race is a cycling one, no question), a name, a
+    date, a distance, the climb where it matters, and optionally a time aimed at. They open under the option once it is
+    chosen (without JavaScript they always show); typing in them chooses it. `chosen.race`: what was typed (filled again
+    after a refusal). The sport's own fields show by CSS (:has). -#}
 {% set nr = chosen.race or {} %}
-<label class="pf-coach-option"><input type="radio" name="goal" value="new" id="coach-goal-new"{% if chosen.goal == "new" %} checked{% endif %}><span><b>Ajouter une course</b></span></label>
-<div class="pf-coach-newrace" id="coach-newrace" data-newrace>
-    <div class="pf-coach-field">
-        <label for="race-name">Nom de la course</label>
-        <input id="race-name" name="race_name" class="pf-input" maxlength="80" autocomplete="off" placeholder="10 km du lac d’Annecy" value="{{ nr.race_name or '' }}">
+{% set kind = nr.race_type or race_type %}
+<label class="pf-coach-option pf-coach-option-new"><input type="radio" name="goal" value="new" id="coach-goal-new"{% if chosen.goal == "new" %} checked{% endif %}><span>{{ icon("plus", "w-5 h-5", "2.2") }}<b>Nouvelle course</b></span></label>
+<div class="pf-coach-newrace pf-rf" id="coach-newrace" data-newrace>
+    <fieldset class="pf-rf-sports"><legend class="sr-only">Type de course</legend>
+        {% for key, label in race_types.items() %}<label class="pf-rf-sport"><input type="radio" name="race_type" value="{{ key }}"{% if kind == key %} checked{% endif %}><span><i aria-hidden="true">{{ icon("road" if key == "road" else "mountain", "w-6 h-6") }}</i>{{ label }}</span></label>{% endfor %}
+    </fieldset>
+    <label class="pf-rf-field pf-rf-name">Nom<input id="race-name" name="race_name" class="pf-input" maxlength="80" autocomplete="off" value="{{ nr.race_name or '' }}"></label>
+    <label class="pf-rf-field pf-rf-day">Date<input id="race-date" name="race_date" type="date" class="pf-input" min="{{ today }}" max="{{ race_max }}" value="{{ nr.race_date or '' }}"></label>
+    <label class="pf-rf-field pf-rf-km">Distance<span class="pf-rf-unit"><input id="race-km" name="race_km" class="pf-input" inputmode="decimal" maxlength="6" autocomplete="off" value="{{ nr.race_km or '' }}"><span aria-hidden="true">km</span></span></label>
+    <label class="pf-rf-field pf-rf-climb">D+<span class="pf-rf-unit"><input id="race-climb" name="race_climb" class="pf-input" inputmode="numeric" maxlength="6" autocomplete="off" aria-label="Dénivelé positif, facultatif" value="{{ nr.race_climb or '' }}"><span aria-hidden="true">m</span></span></label>
+    <div class="pf-rf-road" role="group" aria-label="Distances courantes">
+        {% for label, km in road_km %}<button type="button" class="pf-rf-quick" data-km="{{ km }}">{{ label }}</button>{% endfor %}
     </div>
-    <div class="pf-coach-field-pair">
-        <div class="pf-coach-field">
-            <label for="race-date">Date</label>
-            <input id="race-date" name="race_date" type="date" class="pf-input" min="{{ today }}" max="{{ race_max }}" value="{{ nr.race_date or '' }}">
-        </div>
-        <div class="pf-coach-field">
-            <label for="race-km">Distance</label>
-            <span class="pf-coach-unit"><input id="race-km" name="race_km" class="pf-input" inputmode="decimal" autocomplete="off" placeholder="10" value="{{ nr.race_km or '' }}"><span aria-hidden="true">km</span></span>
-        </div>
-    </div>
-    <fieldset class="pf-coach-field pf-coach-field-time">
+    <fieldset class="pf-rf-goal">
         <legend>Temps visé <small>facultatif</small></legend>
-        <span class="pf-coach-unit"><input name="race_h" class="pf-input" inputmode="numeric" maxlength="2" autocomplete="off" aria-label="Heures" value="{{ nr.race_h or '' }}"><span aria-hidden="true">h</span><input name="race_min" class="pf-input" inputmode="numeric" maxlength="2" autocomplete="off" aria-label="Minutes" value="{{ nr.race_min or '' }}"><span aria-hidden="true">min</span></span>
+        <span class="pf-rf-unit"><input name="race_h" class="pf-input" inputmode="numeric" maxlength="2" autocomplete="off" aria-label="Heures" value="{{ nr.race_h or '' }}"><span aria-hidden="true">h</span><input name="race_min" class="pf-input" inputmode="numeric" maxlength="2" autocomplete="off" aria-label="Minutes" value="{{ nr.race_min or '' }}"><span aria-hidden="true">min</span></span>
     </fieldset>
 </div>

@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block chat_button %}{% endblock %}
 {% block title %}{{ name }} · PaceForge{% endblock %}
-{% block head %}<style>.pf-nav,.pf-tabbar{display:none!important}.pf-connection{max-width:540px;margin:0 auto}.pf-connection details{margin-top:20px}.pf-connection summary{cursor:pointer;font-weight:600}.pf-connection .pf-btn{min-height:44px}</style>{% endblock %}
+{% block head %}<style>.pf-nav,.pf-tabbar{display:none!important}html:not(.pf-native) body.pf-app{padding-bottom:0}.pf-connection{max-width:540px;margin:0 auto}.pf-connection details{margin-top:20px}.pf-connection summary{cursor:pointer;font-weight:600}.pf-connection .pf-btn{min-height:44px}</style>{% endblock %}
 {% block content %}
 <div class="pf-connection space-y-5">
     <div><h1 class="pf-h1">{{ name }}</h1></div>

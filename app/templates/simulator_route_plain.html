@@ -17,13 +17,13 @@
         <span class="pf-pill pf-next-date tabular-nums">{% if card.date %}{{ card.date }}{% if card.when %} · {{ card.when }}{% endif %}{% else %}Sans date{% endif %}</span>
         <div class="pf-next-big">
             {% if real %}<span><span class="pf-label block">Temps réel</span><span class="pf-big pf-next-v">{{ real }}</span></span>{% endif %}
-            {% if card.objective %}<span><span class="pf-label block">Objectif</span><span class="pf-big pf-next-v">{{ card.objective }}</span></span>{% endif %}
+            {% if card.objective %}<span><span class="pf-label block">Temps visé</span><span class="pf-big pf-next-v">{{ card.objective }}</span></span>{% endif %}
             {% if estimate %}<span><span class="pf-label block">Estimation</span><span class="pf-big pf-next-v">{{ estimate.total }}</span><small class="pf-tri-range">entre {{ estimate.low }} et {{ estimate.high }}</small></span>{% endif %}
             {% if tri %}{% elif not real and not card.objective %}<span><span class="pf-label block">Distance</span><span class="pf-big pf-next-v">{{ num(route.total_distance_km) }}<small> km</small></span></span>
             {% if route.total_elevation_gain %}<span><span class="pf-label block">D+</span><span class="pf-big pf-next-v">{{ '{:,}'.format(route.total_elevation_gain|round|int).replace(',', ' ') }}<small> m</small></span></span>{% endif %}
             {% else %}<span><span class="pf-label block">Distance</span><b class="pf-plainrace-v">{{ num(route.total_distance_km) }} km</b>{% if route.total_elevation_gain %}<span class="block text-sm">{{ '{:,}'.format(route.total_elevation_gain|round|int).replace(',', ' ') }} m D+</span>{% endif %}</span>{% endif %}
         </div>
-        {% if card.diff %}<p class="pf-item-sub mt-2 {% if card.good %}text-ok{% elif card.good is not none %}text-danger{% endif %}">{{ card.diff }} par rapport à ton objectif</p>{% endif %}
+        {% if card.diff %}<p class="pf-item-sub mt-2 {% if card.good %}text-ok{% elif card.good is not none %}text-danger{% endif %}">{{ card.diff }} par rapport à ton temps visé</p>{% endif %}
         {% if legs %}
         <ol class="pf-legs" aria-label="Les trois épreuves"{% if estimate %} style="grid-template-columns: {% for k in ('swim', 'bike', 'run') %}minmax(84px, {{ estimate.legs[k].share }}fr) {% endfor %}"{% endif %}>
             {% for icon, name, km in [('swim', 'Natation', legs.swim), ('bike', 'Vélo', legs.bike), ('run', 'Course', legs.run)] %}{% set leg = estimate.legs[icon] if estimate else none %}<li class="is-{{ icon }}{% if leg and not leg.own %} is-guess{% endif %}">{{ ic.icon(icon, 'w-6 h-6') }}{% if leg %}<b>{{ '≈ ' if not leg.own }}{{ leg.time }}</b><small>{{ ('%g'|format(km)).replace('.', ',') }} km</small>{% else %}<b>{{ ('%g'|format(km)).replace('.', ',') }} km</b><small>{{ name }}</small>{% endif %}</li>{% endfor %}
@@ -49,7 +49,7 @@
     </form>
     {% endif %}
 
-    <details class="pf-box pf-fold pf-plainrace-edit"{% if not route.race_date %} open{% endif %}><summary>{{ "Modifier" if card.objective else "Fixer un objectif, modifier" }}</summary>
+    <details class="pf-box pf-fold pf-plainrace-edit"{% if not route.race_date %} open{% endif %}><summary>{{ "Modifier" if card.objective else "Fixer un temps visé, modifier" }}</summary>
         <form hx-post="/api/simulator/routes/{{ route.id }}/course" hx-target="#course-error" hx-swap="innerHTML">
             {% with v = form.v, edit = True %}{% include "partials/race_form.html" %}{% endwith %}
             <div id="course-error" role="alert"></div>

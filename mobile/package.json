@@ -6,6 +6,7 @@
     "@bacons/apple-targets": "^5.0.0",
     "@kingstinct/react-native-healthkit": "^16.2.0",
     "expo": "~57.0.27",
+    "expo-application": "~57.0.3",
     "expo-background-task": "~57.0.21",
     "expo-build-properties": "~57.0.22",
     "expo-calendar": "~57.0.7",

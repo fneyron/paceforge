@@ -19,7 +19,7 @@ from app.crypto import encrypt_secret
 from app.dependencies import get_current_user, get_db, get_optional_user, sign_in
 from app.models.mobile import MobileDevice
 from app.models.user import User
-from app.services import api_tokens, mcp_grants, notifications, sessions
+from app.services import api_tokens, mcp_grants, notifications, problems, sessions
 from app.services.app_return import app_return, is_app_return, with_result
 from app.services.auth import (
     ACCOUNT,
@@ -551,6 +551,7 @@ async def strava_link(request: Request, next: str | None = None,
         if next == "app":  # the keys are typed on the site, not in the app's sign-in sheet
             return RedirectResponse(with_result(app_return("strava"), "failed"), status_code=302)
         return RedirectResponse(f"/setup?next={next}" if next in ("settings", "devices") else "/setup", status_code=302)
+    await problems.began(db, user.id, "strava", problems.PROVIDER, request.headers.get("user-agent"))
     # Bind the attempt to its selected app, even if configuration changes meanwhile. The shared app's
     # secret stays in the server configuration: the attempt keeps its client id only.
     state = await begin_strava(request, db, user.id, {"mode": "shared", "client_id": service.client_id}
@@ -569,10 +570,19 @@ async def strava_callback(
     user: User = Depends(get_current_user),
 ):
     pending = await consume_strava(request, db, user.id, state)
+
+    async def lost(why: str, *, mailed: bool = False) -> None:  # `mailed`: an ERROR of its own says it already
+        await problems.failed(db, user.id, "strava", why, request.headers.get("user-agent"), alert=not mailed)
+
     if pending is None:
+        await lost("Retour sans demande en cours : expirée, ou ouverte dans un autre navigateur")
         back = _back_to_settings(request, "La connexion a expiré ou le lien est invalide. Recommence depuis Réglages.")
         return back or RedirectResponse("/setup?error=auth_failed", status_code=302)
     if error or not code:
+        if error == "access_denied":
+            await problems.finished(db, user.id, "strava", connected=False)
+        else:
+            await lost(f"Strava a refusé : {error[:60]}" if error else "Strava n’a pas renvoyé d’autorisation")
         back = _back_to_settings(request, "Connexion à Strava annulée." if error == "access_denied"
                                  else "La connexion à Strava a échoué. Réessaie.",
                                  "cancelled" if error == "access_denied" else "failed")
@@ -582,6 +592,7 @@ async def strava_callback(
     shared = pending.get("mode") == "shared"
     if shared:
         if not settings.strava_shared_ready or pending_id != settings.STRAVA_CLIENT_ID:
+            await lost("L’application Strava de PaceForge a changé pendant la connexion")
             return _back_to_settings(request, "La connexion Strava a changé. Recommence depuis Réglages.") or RedirectResponse("/connections/strava", status_code=302)
         pending_secret = settings.STRAVA_CLIENT_SECRET  # never stored with the attempt
     if pending_id and pending_secret:
@@ -596,6 +607,7 @@ async def strava_callback(
         token_data = await strava.exchange_token(code)
     except Exception as exc:
         logger.exception("Strava token exchange failed")
+        await lost("Strava a refusé l’échange du code, ou ne répond pas", mailed=True)
         typed = pending_id and not pending.get("mode")
         request.session.pop("pending_client_secret", None)
         # keys just typed in the wizard: type them again there (and still come
@@ -617,6 +629,7 @@ async def strava_callback(
     strava_athlete_id = athlete.get("id")
 
     if not strava_athlete_id:
+        await lost("Strava n’a pas dit de quel compte il s’agit")
         back = _back_to_settings(request, "La connexion à Strava a échoué. Réessaie.")
         if back:
             return back
@@ -631,6 +644,7 @@ async def strava_callback(
     )
     old_user = existing.scalar_one_or_none()
     if old_user:
+        await lost("Ce compte Strava est déjà lié à un autre compte PaceForge")
         back = _back_to_settings(request, "Ce compte Strava est déjà lié à un autre compte PaceForge. Aucune donnée n’a été déplacée.")
         return back or RedirectResponse("/setup?error=already_linked", status_code=302)
 
@@ -661,6 +675,7 @@ async def strava_callback(
 
     await db.flush()
     await notifications.link_back(db, user.id, "strava")
+    await problems.finished(db, user.id, "strava", connected=True)
     logger.info("Strava linked for user %d (athlete %d)", user.id, strava_athlete_id)
 
     # Create webhook subscription

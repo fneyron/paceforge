@@ -11,6 +11,7 @@ from app.services import coaching_plan as cp
 from app.services import coaching_screen as cs
 from app.services import coaching_view as cv
 from tests.test_coaching import HTMX, _as, _rows, _run, beta, people  # noqa: F401 (fixtures)
+from tests.test_coaching_race import typed_goal
 
 NB, NNB = "\u00a0", "\u202f"
 MONDAY = date(2027, 3, 1)
@@ -68,10 +69,10 @@ def test_a_rides_target_is_in_watts_from_the_ftp_never_a_pace():
 
 
 def test_a_cycling_race_without_a_time_is_guessed_at_25_kmh():
-    goal = co.custom_goal("Étape du Tour", MONDAY + timedelta(weeks=10), 100.0, None, sport=cp.BIKE)
+    goal = typed_goal("Étape du Tour", MONDAY + timedelta(weeks=10), 100.0, None, sport=cp.BIKE)
     assert goal.race_minutes == 240 and not goal.trail and goal.time_kind == co.ROUGH
     assert co.bike_expected_s(100, 1000) == 5 * 3600
-    aimed = co.custom_goal("Étape du Tour", MONDAY + timedelta(weeks=10), 100.0, 3 * 3600, sport=cp.BIKE)
+    aimed = typed_goal("Étape du Tour", MONDAY + timedelta(weeks=10), 100.0, 3 * 3600, sport=cp.BIKE)
     assert aimed.race_minutes == 180 and aimed.time_kind == co.OBJECTIVE
 
 

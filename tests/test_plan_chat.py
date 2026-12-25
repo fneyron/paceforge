@@ -326,11 +326,14 @@ def test_a_photo_loses_where_it_was_taken():
 
 async def test_a_file_goes_with_its_message_and_is_erased(client, db_session, athlete, talking, queued, files):  # noqa: F811
     r = await client.post(URL, files={"fichier": ("club.jpg", _jpeg(), "image/jpeg")}, headers=HTMX)
-    assert r.status_code == 200 and "Photo" in r.text and "Voici le planning de mon club" in r.text
+    assert r.status_code == 200 and "Photo" in r.text
+    # nothing is said in the athlete's place, least of all what the picture is
+    assert "planning" not in r.text and (await _messages(db_session, athlete))[-2].text == ""
     ai = FakeAI(_says("Quel est ton groupe ?"))
     assert await plan_chat.answer(db_session, queued[-1], now=NOW, ai=ai)
     said = ai.calls[-1]["messages"][-1]["content"]
     assert [b["type"] for b in said] == ["text", "image", "text"] and b"GPS" not in said[1]["source"]["data"]
+    assert said[2]["text"] == plan_chat.FILE_ALONE
     # the next message still has it, where it was
     await _ask(client, db_session, athlete, queued, "Le groupe 2", ai=ai)
     first = ai.calls[-1]["messages"][0]["content"]
@@ -344,6 +347,21 @@ async def test_a_file_goes_with_its_message_and_is_erased(client, db_session, at
     assert files
     await client.post(f"{URL}/effacer")
     assert not files and await _messages(db_session, athlete) == []
+
+
+async def test_a_picture_sent_before_is_no_longer_called_the_clubs(client, db_session, athlete, talking, queued, files):  # noqa: F811
+    """Until 25 Dec 2026 the app wrote « Voici le planning de mon club » for whoever sent a file without a word."""
+    await client.post(URL, files={"fichier": ("a.jpg", _jpeg(), "image/jpeg")}, headers=HTMX)
+    ai = FakeAI(_says("Je vois un profil de course."))
+    assert await plan_chat.answer(db_session, queued[-1], now=NOW, ai=ai)
+    (await _messages(db_session, athlete))[0].text = plan_chat.OLD_FILE_TEXT
+    await db_session.commit()
+    assert plan_chat.OLD_FILE_TEXT not in (await client.get(URL)).text
+    await _ask(client, db_session, athlete, queued, "Et ensuite ?", ai=ai)
+    assert ai.calls[-1]["messages"][0]["content"][1]["text"] == plan_chat.FILE_ALONE
+    # typed without a file, the same words are the athlete's
+    await _ask(client, db_session, athlete, queued, plan_chat.OLD_FILE_TEXT, ai=ai)
+    assert ai.calls[-1]["messages"][-1]["content"][-1]["text"] == plan_chat.OLD_FILE_TEXT
 
 
 async def test_a_pdf_too_long_is_never_sent(client, db_session, athlete, talking, queued, files):  # noqa: F811

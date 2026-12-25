@@ -43,6 +43,8 @@ from app.services import coaching_view as cv
 from app.services import coros_watch
 from app.services import health_consent
 from app.services import notifications
+from app.services import plain_race as pr
+from app.services import problems
 from app.services import race_prep as rp
 from app.services import strength
 from app.services import watch_targets
@@ -326,12 +328,13 @@ async def _garmin(db: AsyncSession, scope: Scope, state: co.State, ids: list[int
 
 async def _main(request: Request, db: AsyncSession, scope: Scope, state: co.State, *, d: date | None = None,
                 w: date | None = None, m: date | None = None, vue: str | None = None, move: int | None = None,
-                error: str | None = None, note: str | None = None, status_code: int = 200) -> Response:
+                error: str | None = None, note: str | None = None, undo: dict | None = None,
+                status_code: int = 200) -> Response:
     """The swapped part (partials/coaching_main.html), for an htmx swap; `note`: a line said in the day (an
-    adjustment undone)."""
+    adjustment undone); `undo`: a session just moved, and what « Annuler » sends back."""
     p = await _view(db, scope, state, d=d, w=w, m=m, vue=vue, move=move)
     return templates.TemplateResponse(request, "partials/coaching_main.html", status_code=status_code, context={
-        "p": p, "scope": scope, "error": error, "note": note, "coros": await _coros(db, scope, state),
+        "p": p, "scope": scope, "error": error, "note": note, "undo": undo, "coros": await _coros(db, scope, state),
         "swapped": True})
 
 
@@ -342,10 +345,12 @@ def _query(d: date | None, w: date | None, m: date | None, vue: str | None) -> s
 
 
 async def _after(request: Request, db: AsyncSession, scope: Scope, *, d: date | None, v: str | None = None,
-                 error: str | None = None, follow: bool = False, note: str | None = None) -> Response:
+                 error: str | None = None, follow: bool = False, note: str | None = None,
+                 moved: tuple[CoachingSession, dict] | None = None) -> Response:
     """After a change: the plan read again (matching, adaptation, regeneration), then the swapped part in place, or
     the page for a browser without JavaScript. Every form says what the calendar was showing (`w`, `m`, `vue`) and
-    which day was open (`back`): the calendar stays where it was."""
+    which day was open (`back`): the calendar stays where it was. `moved`: the session just moved and the plan's
+    sessions before it (coaching.before_move): the answer offers « Annuler »."""
     form = await request.form()
     w, back, m = _day(str(form.get("w") or "")), _day(str(form.get("back") or "")), _month(str(form.get("m") or ""))
     vue = _vue(form.get("vue"))
@@ -358,11 +363,18 @@ async def _after(request: Request, db: AsyncSession, scope: Scope, *, d: date | 
     state = await _state(db, scope)
     if scope.coach and not error:
         await notifications.plan_changed(db, scope.athlete, scope.viewer, state.clock.now, d)
+    undo = None
+    if moved and not error:
+        row, before = moved
+        token = co.moved(state.rows, before, row, state.clock.now)
+        undo = {"token": token, "id": row.id, "what": cv.short_title(row.kind, row.structure),
+                "to": f"{cs_.JOURS_L[row.day.weekday()]} {row.day.day}",
+                "w": cp.monday_of(before[row.id]["day"]).isoformat()} if token else None
     await db.commit()
     if not _htmx(request):
         query = _query(d, w, m, vue)
         return RedirectResponse(scope.base + (f"?{query}" if query else "") + "#jour", status_code=303)
-    return await _main(request, db, scope, state, d=d, w=w, m=m, vue=vue, error=error, note=note)
+    return await _main(request, db, scope, state, d=d, w=w, m=m, vue=vue, error=error, note=note, undo=undo)
 
 
 async def activity_session(db: AsyncSession, user: User, activity_id: int, started: datetime | None) -> dict | None:
@@ -453,34 +465,13 @@ WEEKDAYS = ("lun.", "mar.", "mer.", "jeu.", "ven.", "sam.", "dim.")
 WEEKDAYS_L = ("lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche")
 
 
-NEW_RACE, OWN_RACE = "new", "race"  # the goal's values beside a Route's id and « none »
-RACE_FIELDS = ("race_name", "race_date", "race_km", "race_h", "race_min")
+NEW_RACE = "new"  # the goal's value beside a Route's id and « none »
+RACE_FIELDS = ("race_type", "race_name", "race_date", "race_km", "race_climb", "race_h", "race_min")
 
 
 def _race_fields(values) -> dict:
-    """What « Ajouter une course » typed, as the form sends it (kept to fill the form again)."""
+    """What « Nouvelle course » typed, as the form sends it (kept to fill the form again)."""
     return {k: str(values.get(k) or "").strip()[:80] for k in RACE_FIELDS}
-
-
-def _own_race(plan: CoachingPlan | None, today: date) -> tuple | None:
-    """The plan's race without a course, still to come: (name, day, km, target_s)."""
-    if plan is None or plan.race_date is None or plan.race_date < today:
-        return None
-    return plan.race_name or "", plan.race_date, plan.race_km, plan.race_target_s
-
-
-def _custom_race(goal: str | None, fields: dict, plan: CoachingPlan | None, today: date) -> tuple | None:
-    """The race without a course the answers aim at — typed now (« Ajouter une course »), or the plan's own —, else
-    None (a Route, or no race). Invalid says what is missing."""
-    if goal == NEW_RACE:
-        return co.clean_race(fields.get("race_name"), fields.get("race_date"), fields.get("race_km"),
-                             fields.get("race_h"), fields.get("race_min"), today)
-    if goal == OWN_RACE:
-        own = _own_race(plan, today)
-        if own is None:
-            raise co.Invalid("Cette course n’est plus disponible.")
-        return own
-    return None
 
 
 def _intent(value) -> str | None:
@@ -494,7 +485,8 @@ async def _preview(db: AsyncSession, user: User, c: co.Clock, *, goal: str | Non
                    peak=None, sport: str = cp.RUN, weekday=None) -> dict:
     """The onboarding's week, drawn from the answers as they stand (coaching_view.first_week: the generator's own
     sessions, with the intent's rules). Reads only. Answers that cannot make a plan give {"error"}: the screen says
-    what is missing where the week would be."""
+    what is missing where the week would be, a race still being typed without the error's colour (`waiting`)."""
+    unfinished = False
     try:
         clean_days, clean_long, clean_base = co.clean_answers(days, long_day, base)
         own = co.fixed_of(plan) if plan is not None else ()  # the weekly sessions stay when the plan is made again
@@ -504,16 +496,17 @@ async def _preview(db: AsyncSession, user: User, c: co.Clock, *, goal: str | Non
         else:
             if intent == cp.COURSE and goal in (None, "", "none"):
                 raise co.Invalid("Choisis ta course, ou ajoute-la.")
-            custom = _custom_race(goal, fields or {}, plan, c.today)
-            if custom is not None:
-                target = co.custom_goal(custom[0], custom[1], custom[2], custom[3], sport=sport)
+            if goal == NEW_RACE:
+                typed = fields or {}
+                unfinished = not all(typed.get(k) for k in ("race_name", "race_date", "race_km"))
+                target = co.goal_of(co.new_race(user.id, typed, sport, c.today))  # read, not stored
             else:
                 target = await co.first_goal(db, user, int(goal) if goal and goal.isdigit() else None, c.today,
                                              sport)
     except co.Invalid as e:
         picked = co.clean_days(days)
         # days out of range are said by the line under the days (`silent`: not twice)
-        return {"error": str(e), "silent": not 2 <= len(picked) <= 6, "label": "", "aria": str(e), "empty": None,
+        return {"error": str(e), "waiting": unfinished, "silent": not 2 <= len(picked) <= 6, "label": "", "aria": str(e), "empty": None,
                 "peaks": [], "peak": None, "peak_line": None, "weekdays": [], "weekday": None,
                 "cols": [{"wd": w, "bars": []} for w in WEEKDAYS], "legend": [], "first": None,
                 "lines": [], "long_day": _int(long_day), "long_days": [(d, WEEKDAYS_L[d]) for d in picked]}
@@ -554,13 +547,11 @@ async def _onboarding(request: Request, db: AsyncSession, user: User, *, plan: C
     else:
         proposed = cst.proposal(runs, c.today)
         days, long_day = proposed.days, proposed.long_day
-    own = _own_race(plan, c.today)
-    aimed = bool(plan and (plan.route_id or own))
+    aimed = bool(plan and plan.route_id)
     mine = [r for r in races if co.route_sport(r) == sport]
     chosen: dict[str, Any] = {
         "sport": sport,
-        "goal": str(plan.route_id) if plan and plan.route_id else OWN_RACE if own else (
-            "none" if plan or not mine else None),
+        "goal": str(plan.route_id) if plan and plan.route_id else "none" if plan or not mine else None,
         # the intent: the plan's own (a plan made before the profiles: « Préparer une course » when it aims at one,
         # else « Progresser »); a new plan: « Préparer une course » when a race is to come, else « Progresser »
         "intent": (plan.intent if plan.intent in cp.INTENTS and (plan.intent != cp.COURSE or aimed) else
@@ -583,11 +574,8 @@ async def _onboarding(request: Request, db: AsyncSession, user: User, *, plan: C
                         fields=chosen["race"], plan=plan, intent=chosen["intent"],
                         peak=chosen["peak"], sport=chosen["sport"], weekday=chosen["weekday"])
     options = [{"id": str(r.id), "name": r.name, "when": d_short(day), "j": rp.j_label(-(day - c.today).days),
-                "sport": co.route_sport(r)}
+                "sport": co.route_sport(r), "kind": r.sport_type, "km": fr_num(r.total_distance_km or 0, 1).removesuffix(",0")}
                for r, day in ((r, rp.race_day(r)) for r in races) if day is not None]
-    if own is not None:  # the plan's race without a course, offered again beside the courses imported since
-        options.append({"id": OWN_RACE, "name": own[0], "when": d_short(own[1]),
-                        "j": rp.j_label(-(own[1] - c.today).days), "sport": co.plan_sport(plan)})
     follower = scope if scope is not None and scope.coach else None
     if follower:  # « Modifier le plan de <Prénom> »: the lines about the athlete, never to them
         name = user.firstname or "Athlète"
@@ -600,8 +588,10 @@ async def _onboarding(request: Request, db: AsyncSession, user: User, *, plan: C
         "computed_word": hm(computed) if computed else None,
         "sports": [(k, cp.SPORT_WORD[k]) for k in cp.SPORTS],
         "computed_by": {k: v for k, v in computed_by.items() if v},
-        "races": options, "today": c.today.isoformat(), "intents": cv.INTENT_CARDS,
-        "race_max": (c.today + timedelta(days=co.RACE_AHEAD_DAYS)).isoformat(),
+        "races": options, "race_types": {k: pr.SPORTS[k] for k in (pr.TRAIL, pr.ROAD)}, "road_km": pr.ROAD_KM,
+        "race_type": pr.TRAIL if await pr.usual_sport(db, user.id) == pr.TRAIL else pr.ROAD,
+        "today": c.today.isoformat(), "intents": cv.INTENT_CARDS,
+        "race_max": (c.today + timedelta(days=pr.AHEAD_DAYS)).isoformat(),
         "weekdays": list(enumerate(zip(WEEKDAYS, WEEKDAYS_L, strict=True))),
         "volumes": [(m, hm(m)) for m in volumes],
         "choices": [(m, f"{m // 60}\u00a0h" + (" et +" if m == cp.START_CHOICES[-1] else ""))
@@ -892,6 +882,9 @@ async def _save_plan(request: Request, db: AsyncSession, scope: Scope) -> Respon
     goal, days = str(form.get("goal") or "none"), form.getlist("days")
     user = scope.athlete
     follower = scope if scope.coach else None
+    from app.routers.simulator_shared import _room_for_a_route
+    from app.services.gpx import GpxError
+
     c = await co.clock(db, user)
     fields = _race_fields(form)
     intent = _intent(form.get("intent"))
@@ -905,7 +898,15 @@ async def _save_plan(request: Request, db: AsyncSession, scope: Scope) -> Respon
         if "intent" in form and intent is None:
             raise co.Invalid("Choisis ce que tu veux : garder la forme, progresser ou préparer une course.")
         aims = intent in (None, cp.COURSE)  # « Garder la forme » and « Progresser » aim at no race
-        race = _custom_race(goal, fields, await co.get_plan(db, user.id), c.today) if aims else None
+        race = None
+        if aims and goal == NEW_RACE:
+            plan = await co.get_plan(db, user.id)
+            aimed = str(sport) if sport is not co.KEEP else co.plan_sport(plan) if plan is not None else cp.RUN
+            race = co.new_race(user.id, fields, aimed, c.today)
+            try:
+                await _room_for_a_route(db, user)
+            except GpxError as e:
+                raise co.Invalid(str(e)) from e
         route_id = int(goal) if aims and goal.isdigit() else None
         co.clean_intent(intent, race is not None or route_id is not None)
         plan = await co.save_plan(db, user, c, route_id=route_id, days=days, intent=intent,
@@ -1176,9 +1177,16 @@ async def coaching_agenda_connect(provider: str, request: Request, app: str | No
     await _agenda_plan(db, scope)
     verifier, challenge = base.pkce_pair()
     state = base.new_state()
+    await problems.began(db, scope.athlete.id, provider, problems.PROVIDER, request.headers.get("user-agent"))
     request.session[AGENDA_PENDING] = {"provider": provider, "state": base.seal(state),
                                        "verifier": base.seal(verifier), "app": app == "1"}
     return RedirectResponse(accounts.authorize_url(provider, state, challenge), status_code=302)
+
+
+# what the owner reads of an agenda's connection that failed (services/problems)
+AGENDA_SAID = {"expire": "Retour sans demande en cours : expirée, ou ouverte dans un autre navigateur",
+               "refus": "Le service a refusé la connexion", "organisation": "Compte d’une organisation qui l’interdit",
+               "panne": "Le service ne répond pas, ou pas comme prévu"}
 
 
 @router.get("/coaching/agenda/{provider}/callback")
@@ -1199,36 +1207,41 @@ async def coaching_agenda_callback(provider: str, request: Request, code: str | 
     app = pending.get("app") is True
     name = accounts.NAMES[provider]
 
-    def back(result: str) -> RedirectResponse:
+    async def back(result: str) -> RedirectResponse:
+        if result in ("ok", "annule"):
+            await problems.finished(db, scope.athlete.id, provider, connected=result == "ok")
+        else:
+            await problems.failed(db, scope.athlete.id, provider, AGENDA_SAID.get(result, "Connexion ratée"),
+                                  request.headers.get("user-agent"))
         return RedirectResponse(accounts.back_to(provider, result, app), status_code=303)
 
     if pending.get("provider") != provider or not base.state_matches(state, base.unseal(pending.get("state"))):
-        return back("expire")
+        return await back("expire")
     verifier = base.unseal(pending.get("verifier"))
     if not verifier:
-        return back("expire")
+        return await back("expire")
     if error:
         logger.info("Coaching: %s refused the agenda connection of user %d (%s)", name, scope.athlete.id,
                     str(error)[:40])
-        return back(accounts.refusal(str(error), error_description))
+        return await back(accounts.refusal(str(error), error_description))
     if not code:
-        return back("refus")
+        return await back("refus")
     await _agenda_plan(db, scope)
     try:
         async with base.http_client(timeout=accounts.TIMEOUT_S) as client:
             tokens = await accounts.exchange(client, provider, code, verifier)
     except base.TokenError as e:
         logger.warning("Coaching: %s code exchange failed for user %d (%s)", name, scope.athlete.id, e.code)
-        return back("refus")
+        return await back("refus")
     except (httpx.HTTPError, ValueError, KeyError) as e:
         logger.warning("Coaching: %s code exchange failed for user %d (%s)", name, scope.athlete.id,
                        type(e).__name__)
-        return back("panne")
+        return await back("panne")
     await ag.connect_account(db, scope.athlete.id, provider, tokens)
     await db.commit()  # the worker reads the tokens from its own session
     _queue_agenda(scope.athlete.id)
     logger.info("Coaching: %s connected to the agenda of user %d", name, scope.athlete.id)
-    return back("ok")
+    return await back("ok")
 
 
 @router.post("/coaching/agenda/{provider}/app")
@@ -1620,15 +1633,32 @@ def _session_routes(prefix: str, scope_of) -> APIRouter:
         plan, row = await _row(db, scope, session_id)
         c = await co.clock(db, scope.athlete)
         target, error = _day(to), None
+        rows = await co.sessions_of(db, plan)
+        before = co.before_move(rows)
         try:
             if target is None:
                 raise co.Invalid("Jour inconnu.")
-            rows = await co.sessions_of(db, plan)
             free = {run.day for run in co.hors_plan(await co.runs_of(db, scope.athlete.id, c), rows)}
             co.move(rows, row, target, c.today, c.now, scope.origin, free)
         except co.Invalid as e:
             error = str(e)
-        return await _after(request, db, scope, d=row.day, v=v, error=error, follow=True)
+        return await _after(request, db, scope, d=row.day, v=v, error=error, follow=True, moved=(row, before))
+
+    @r.post(prefix + "/moved-back", response_class=HTMLResponse)
+    async def session_moved_back(request: Request, token: str = Form(...), scope: Scope = Depends(scope_of),
+                                 db: AsyncSession = Depends(get_db)):
+        """« Annuler » after a move (services/coaching.moved_back)."""
+        _writable(scope)
+        plan = await co.get_plan(db, scope.athlete.id)
+        if plan is None:
+            raise HTTPException(status_code=404)
+        c = await co.clock(db, scope.athlete)
+        day, error = None, None
+        try:
+            day = co.moved_back(await co.sessions_of(db, plan), plan.id, token, c.now).day
+        except co.Invalid as e:
+            error = str(e)
+        return await _after(request, db, scope, d=day, error=error, follow=True)
 
     @r.post(prefix + "/sessions/{session_id}/edit", response_class=HTMLResponse)
     async def session_edit(session_id: int, request: Request, kind: str = Form(...), minutes: str = Form(...),

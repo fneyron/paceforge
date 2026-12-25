@@ -72,7 +72,7 @@ jobs:
     if: github.event_name == 'workflow_dispatch' && inputs.platform != 'ios'
     needs: check
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 50
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -96,12 +96,33 @@ jobs:
       - run: python3 scripts/check-background-sync.py --android-manifest android/app/src/main/AndroidManifest.xml
         working-directory: mobile
       - name: Build installable Android preview
-        run: ./gradlew :app:assembleRelease -PreactNativeArchitectures=arm64-v8a --no-daemon
+        run: ./gradlew :app:assembleRelease -PreactNativeArchitectures=arm64-v8a,x86_64 --no-daemon
         working-directory: mobile/android
       - uses: actions/upload-artifact@v4
         with:
           name: paceforge-android-preview
           path: mobile/android/app/build/outputs/apk/release/app-release.apk
+          retention-days: 14
+      # As on the iPhone simulator below: installed, opened, still there 40 s later.
+      - name: Let the emulator use the runner's virtualisation
+        run: sudo chmod 666 /dev/kvm
+      - name: Launch app in Android emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          target: google_apis
+          profile: pixel_7
+          disable-animations: true
+          script: bash mobile/scripts/android-smoke.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: paceforge-android-emulator
+          path: |
+            android-emulator.png
+            android-smoke.log
+          if-no-files-found: ignore
           retention-days: 14
 
   # The app itself on an Android emulator: Strava, then a source of health data (its consent first), connected from

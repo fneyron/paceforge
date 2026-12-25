@@ -13,6 +13,8 @@
 {% macro sport(r, cls="w-5 h-5") %}{{ ic.icon({'road': 'road', 'velo': 'bike', 'bike': 'bike', 'tri': 'swim'}.get(r.sport_type, 'mountain'), cls) }}<span class="sr-only">{{ {'road': 'Route', 'velo': 'Vélo', 'bike': 'Vélo', 'tri': 'Triathlon'}.get(r.sport_type, 'Trail') }}. </span>{% endmacro %}
 {#- a race without its GPX has no estimate: its distance says more than « Estimation indisponible » -#}
 {% macro km(r) %}{{ ('%.1f'|format(r.total_distance_km)).replace('.0', '').replace('.', ',') }} km{% endmacro %}
+{#- the race Coaching prepares: one, the same as on « Modifier mon plan » -#}
+{% macro goal_flag() %}<span class="pf-pill pf-pill-accent pf-goal-flag">{{ ic.icon('flag') }}Objectif de mon plan</span>{% endmacro %}
 {% macro row_menu(r) %}
 <details class="relative pf-rowmenu">
     <summary class="pf-ibtn list-none cursor-pointer" aria-label="Actions pour {{ r.name }}" title="Renommer ou supprimer">{{ ic.icon('more') }}</summary>
@@ -29,16 +31,17 @@
         <span class="pf-item-main">
             <span class="pf-item-title block truncate" id="route-name-{{ r.id }}">{{ r.name }}</span>
             <span class="pf-item-sub block">{{ meta(r) }}</span>
+            {% if r.id == aimed and not done %}{{ goal_flag() }}{% endif %}
             {% if done and r.card.source %}<span class="pf-item-sub pf-source block" data-source="{{ r.card.source.source }}">{{ r.card.source.line }}</span>{% endif %}
         </span>
         <span class="pf-item-end">
             {% if done %}
                 {% if r.card.real %}<b>{{ r.card.real }}</b><span class="pf-item-sub block {% if r.card.good %}text-ok{% elif r.card.good is not none %}text-danger{% endif %} font-semibold">{% if r.card.diff %}{{ r.card.diff }} vs plan{% else %}temps réel{% endif %}</span>
-                {% elif r.card.objective %}<b>{{ r.card.objective }}</b><span class="pf-item-sub block">objectif</span>
-                {% else %}<span class="pf-item-sub block">sans objectif</span>{% endif %}
+                {% elif r.card.objective %}<b>{{ r.card.objective }}</b><span class="pf-item-sub block">temps visé</span>
+                {% else %}<span class="pf-item-sub block">sans temps visé</span>{% endif %}
             {% else %}
-                {% if r.card.estimate %}<b>{{ r.card.estimate }}</b><span class="pf-item-sub block">estimation{% if r.card.objective %}<span class="pf-item-goal"><span> · </span>objectif {{ r.card.objective }}</span>{% endif %}</span>
-                {% elif r.card.objective %}<b>{{ r.card.objective }}</b><span class="pf-item-sub block">objectif</span>
+                {% if r.card.estimate %}<b>{{ r.card.estimate }}</b><span class="pf-item-sub block">estimation{% if r.card.objective %}<span class="pf-item-goal"><span> · </span>temps visé {{ r.card.objective }}</span>{% endif %}</span>
+                {% elif r.card.objective %}<b>{{ r.card.objective }}</b><span class="pf-item-sub block">temps visé</span>
                 {% elif not r.has_course %}<b>{{ km(r) }}</b>
                 {% else %}<span class="pf-item-sub block">Estimation indisponible</span>{% endif %}
             {% endif %}
@@ -88,16 +91,17 @@
                 <span class="sr-only" id="route-name-{{ nxt.id }}">{{ nxt.name }}</span>
                 <span class="pf-next-name">{{ nxt.name }}</span>
                 <span class="pf-next-meta tabular-nums">{{ sport(nxt, 'w-4 h-4') }}{% if nxt.has_course %}{{ ('%.1f'|format(nxt.total_distance_km)).replace('.', ',') }} km{% else %}{{ km(nxt) }}{% endif %}{% if nxt.has_course or nxt.total_elevation_gain %} · {{ '{:,}'.format(nxt.total_elevation_gain|int).replace(',', ' ') }} m D+{% endif %}</span>
-                <span class="pf-next-big">
+                {% if nxt.id == aimed %}{{ goal_flag() }}{% endif %}
+                {% if nxt.card.estimate or nxt.card.objective %}<span class="pf-next-big">
                     {% if nxt.card.estimate %}
                     <span><span class="pf-label block">Estimation</span><span class="pf-big pf-next-v">{{ nxt.card.estimate }}</span></span>
                     {% elif nxt.card.objective %}
-                    <span><span class="pf-label block">Objectif</span><span class="pf-big pf-next-v">{{ nxt.card.objective }}</span></span>
+                    <span><span class="pf-label block">Temps visé</span><span class="pf-big pf-next-v">{{ nxt.card.objective }}</span></span>
                     {% endif %}
-                </span>
+                </span>{% endif %}
                 {% if nxt.has_course and not nxt.card.estimate %}<span class="pf-item-sub block mt-2">Estimation indisponible</span>{% endif %}
-                {% if nxt.card.estimate and nxt.card.objective %}<span class="pf-item-sub block mt-2">Objectif {{ nxt.card.objective }}</span>{% endif %}
-                {% if not nxt.card.objective %}<span class="pf-link text-sm mt-2 block">Fixe ton objectif →</span>{% endif %}
+                {% if nxt.card.estimate and nxt.card.objective %}<span class="pf-item-sub block mt-2">Temps visé {{ nxt.card.objective }}</span>{% endif %}
+                {% if not nxt.card.objective %}<span class="pf-link text-sm mt-2 block">Fixer un temps visé</span>{% endif %}
                 {% if nxt.card.profile %}<svg class="pf-next-pf" viewBox="0 0 400 70" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="nxg" x1="0" x2="0" y1="0" y2="1"><stop offset="0" class="pfp-g0"/><stop offset="1" class="pfp-g1"/></linearGradient></defs><path d="{{ nxt.card.profile.area }}" fill="url(#nxg)"/><path d="{{ nxt.card.profile.line }}" class="pfp-line" vector-effect="non-scaling-stroke"/></svg>{% endif %}
             </a>
             <div class="pf-next-menu">{{ row_menu(nxt) }}</div>

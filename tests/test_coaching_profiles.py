@@ -17,6 +17,7 @@ from app.services import coaching_view as cv
 from app.services import sante_training
 from app.services.race_prep import fr as rp_fr
 from tests.test_coaching import HTMX, _as, _rows, beta, people  # noqa: F401
+from tests.test_coaching_race import typed_goal
 
 TODAY = date(2026, 11, 21)  # a Saturday
 M0 = cp.monday_of(TODAY)
@@ -324,7 +325,7 @@ ANNECY = date(2027, 4, 24)
 
 
 def _annecy(level, base):
-    goal = co.custom_goal("10 km du lac d’Annecy", ANNECY, 10.0, None)
+    goal = typed_goal("10 km du lac d’Annecy", ANNECY, 10.0, None)
     inp = cp.Inputs((1, 6), 6, base, cp.monday_of(STORY_TODAY), goal, {}, intent=cp.COURSE, level=level)
     return inp, cp.build(inp, STORY_TODAY)
 
@@ -454,7 +455,7 @@ def test_every_profile_plan_keeps_the_rules(intent, level):
 
 
 def test_two_days_say_what_they_give_and_what_a_third_would_add():
-    pv = cv.first_week((1, 6), 6, 120, co.custom_goal("10 km", ANNECY, 10.0, None), STORY_TODAY, intent=cp.COURSE,
+    pv = cv.first_week((1, 6), 6, 120, typed_goal("10 km", ANNECY, 10.0, None), STORY_TODAY, intent=cp.COURSE,
                        level=cp.Level(cp.REGULIER, history=False, base=120))
     assert not set(cv.TWO_DAYS) & set(pv["lines"]), "the rule is in « Comment ça marche »"
     side = cv.first_week((5, 6), 6, 120, cp.Goal(), STORY_TODAY, intent=cp.PROGRESSER,
@@ -463,7 +464,7 @@ def test_two_days_say_what_they_give_and_what_a_third_would_add():
     three = cv.first_week((1, 3, 6), 6, 120, cp.Goal(), STORY_TODAY, intent=cp.PROGRESSER)
     assert three["lines"] == []
     assert len(cv.TWO_DAYS) == 2
-    close = cv.first_week((1, 6), 6, 60, co.custom_goal("10 km", STORY_TODAY + timedelta(days=24), 10.0, None),
+    close = cv.first_week((1, 6), 6, 60, typed_goal("10 km", STORY_TODAY + timedelta(days=24), 10.0, None),
                           STORY_TODAY, intent=cp.COURSE, level=cp.Level(cp.DEBUTANT, history=False, base=60))
     assert any(line.startswith("Ta course arrive vite") for line in close["lines"]), close["lines"]
 

@@ -23,6 +23,7 @@ export class File {
  write(value:string){if(w.failDisk)throw Error('disk full');sessionStorage.setItem(this.uri,value);}
  delete(){sessionStorage.removeItem(this.uri);}
 }
+export const nativeApplicationVersion="1.1.0",nativeBuildVersion="99";
 export const getRandomBytes=(n:number)=>crypto.getRandomValues(new Uint8Array(n));
 export const CryptoDigestAlgorithm={SHA256:'SHA256'};
 export const digestStringAsync=async()=> 'a'.repeat(64);
@@ -45,7 +46,8 @@ export const collect=async()=>{w.collects++;if(w.holdHealth)await new Promise(re
 const day=new Date(Date.now()-86400000).toISOString().slice(0,10);
 return{days:w.emptyHealth?[]:[{date:day,metric:'weight',value:64,unit:'kg',sources:['Fixture'],measured_at:`${day}T08:00:00Z`}],complete:true,notices:[]}};
 export const collectSleep=async()=>({nights:[],notices:w.partialHealth?['Lecture du sommeil interrompue.']:[],complete:!w.partialHealth});
-w.fetch=async(url:string)=>{w.writes.push(url);if(w.failUpload)throw Error('Envoi de test interrompu');if(w.failStatus)return{ok:false,status:w.failStatus,headers:{get:()=>null},json:async()=>(w.failBody||{})};return{ok:true,json:async()=>url.endsWith('/exchange')?{token:'fixture',user_id:1,name:'Athlete'}:url.endsWith('/token')?{token:'r'.repeat(64),user_id:1}:{received:w.emptyHealth?0:1,checked_at:new Date().toISOString(),latest:{weight:{value:64,measured_at:'2026-10-12T08:00:00Z'}}}}};
+w.problems=[];
+w.fetch=async(url:string,options?:any)=>{if(url.endsWith('/api/problems')){w.problems.push(JSON.parse(options.body));return{ok:true,status:204};}w.writes.push(url);if(w.failUpload)throw Error('Envoi de test interrompu');if(w.failStatus)return{ok:false,status:w.failStatus,headers:{get:()=>null},json:async()=>(w.failBody||{})};return{ok:true,json:async()=>url.endsWith('/exchange')?{token:'fixture',user_id:1,name:'Athlete'}:url.endsWith('/token')?{token:'r'.repeat(64),user_id:1}:{received:w.emptyHealth?0:1,checked_at:new Date().toISOString(),latest:{weight:{value:64,measured_at:'2026-10-12T08:00:00Z'}}}}};
 // expo-calendar (« Mon agenda » › « Calendrier de l’iPhone »): w.calendarAccess 'granted' | 'denied' | 'undetermined'
 // (asked: w.calendarAnswer), w.phoneEvents the phone's events — with titles and places the app must never send.
 w.calendarAccess='undetermined';w.calendarAnswer='granted';w.calendarAsks=0;w.phoneEvents=[];
@@ -78,7 +80,8 @@ export const StatusBar=()=>null;
 export const WebView=forwardRef((props:any,ref:any)=>{
  const current=useRef(props);current.current=props;
  const [actual,setActual]=useState(props.source.uri);
- useImperativeHandle(ref,()=>({injectJavaScript:(s:string)=>{
+ useImperativeHandle(ref,()=>({injectJavaScript:(s:string)=>{const told=/fetch\('\/api\/problems'.*body: (".*") \}\)/.exec(s);if(told){w.problems.push(JSON.parse(JSON.parse(told[1])));return;}
+
   w.scripts.push(s);
   if(s.includes("type:'page-account'")) {
    const nonce=JSON.parse(s.match(/nonce:("[^"]+")/)[1]);
@@ -144,6 +147,6 @@ export const WebView=forwardRef((props:any,ref:any)=>{
  w.followLink=(url:string)=>{if(!listed(url)){w.unlisted=[...(w.unlisted||[]),url];return false;}return current.current.onShouldStartLoadWithRequest({url,navigationType:'click',isTopFrame:true});};
  w.pull=()=>current.current.onShouldStartLoadWithRequest({url:w.actual,navigationType:'reload',isTopFrame:true});
  w.terminate=()=>current.current.onContentProcessDidTerminate();
- w.pageFail=()=>{current.current.onError();current.current.onLoadEnd({nativeEvent:{url:actual}});};
+ w.pageFail=()=>{current.current.onError({nativeEvent:{url:actual,code:-1009,description:'Offline'}});current.current.onLoadEnd({nativeEvent:{url:actual}});};
  return <View testID="mock-webview" style={[props.style,{backgroundColor:'#fff'}]}><span id="document-text">{actual.includes('/mobile/session')?'Compte vérifié':actual.includes('/auth')?'Connexion au compte':'Tableau de bord Santé'}</span></View>;
 });
