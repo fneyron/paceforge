@@ -274,7 +274,7 @@ async def test_a_strava_only_athlete_after_an_ultra_gets_context_without_a_state
     assert page["state"] is None and page["score"]["value"] is None and page["connect"]
     assert page["line"] == td.NO_WATCH and page["score"]["missing"]["key"] == "no_night"
     html = await _page(as_user, monkeypatch, today)
-    assert "Effort récent" not in html and 'href="/settings#coros"' in html and "Après Grand Raid · J+2" not in _main(html)
+    assert "Effort récent" not in html and 'href="/settings#connections"' in html and "Après Grand Raid · J+2" not in _main(html)
     assert "Connecte ta montre pour ta récupération." not in html
 
 

@@ -3450,6 +3450,28 @@ body:has(.pf-chatfab:not([hidden])) :is(.pf-page, .pf-cal-session.is-open > .pf-
 .pf-chat-starters button > svg { flex: none; color: rgb(var(--pf-accent-strong)); }
 .dark .pf-chat-starters button > svg { color: rgb(var(--pf-accent)); }
 
+/* ── Santé before any data (owner, 2026-12-25): the example, the one thing to do, what will come ── */
+.pf-first { display: grid; gap: 16px; max-width: 720px; margin: 16px auto 0; }
+.pf-first-day { position: relative; padding: 14px 8px 12px; background: rgb(var(--pf-surface)); border: 1px solid rgb(var(--pf-line)); border-radius: 22px; }
+.pf-sante4 .pf-first-day .pf-dials { margin: 12px auto 0; padding: 0; background: none; border: 0; }
+.pf-first-tag { display: block; width: max-content; margin: 0 auto; padding: 3px 12px; border-radius: 999px; background: rgb(var(--pf-soft)); font-size: .8125rem; font-weight: 600; color: rgb(var(--pf-gray-700)); }
+.pf-first .pf-health-connect { display: grid; gap: 10px; }
+.pf-first .pf-health-connect > .pf-btn { justify-content: center; width: 100%; }
+.pf-first-wait { display: grid; justify-items: center; gap: 4px; text-align: center; }
+.pf-first-wait .pf-link { display: inline-flex; align-items: center; min-height: 44px; }
+.pf-first-dot { display: inline-block; width: 10px; height: 10px; margin-right: 8px; border-radius: 50%; background: rgb(var(--pf-state-ok)); }
+.pf-first-quiet { text-align: center; font-weight: 600; }
+.pf-first-cards { margin: 0; padding: 4px 16px; list-style: none; background: rgb(var(--pf-surface)); border: 1px solid rgb(var(--pf-line)); border-radius: 22px; }
+.pf-first-cards li { display: flex; align-items: center; gap: 18px; padding: 14px 0; }
+.pf-first-cards li + li { border-top: 1px solid rgb(var(--pf-line)); }
+.pf-first-cards .pf-guide-draw { flex: none; width: 112px; }
+.pf-first-cards li > span { display: grid; gap: 2px; min-width: 0; }
+.pf-first-cards small { font-size: .875rem; color: rgb(var(--pf-gray-600)); }
+.pf-first-plan { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 0 16px; font-weight: 600; color: rgb(var(--pf-accent-strong)); }
+.pf-first-plan .pf-chev { margin-left: auto; }
+.dark .pf-first-plan { color: rgb(var(--pf-accent)); }
+.pf-large-text .pf-first-cards li { flex-wrap: wrap; }
+
 /* ── Coaching › the plan adjusted by an AI: partials/coaching_adjustments.html (services/plan_ai) ─────────────
    One self-contained block: a card listing each adjustment — when (one line), before → after, why, the undo.
    The tones are the shared ones (theme.css): the « after » value in the accent, the undo a quiet outlined button. */
@@ -3613,28 +3635,28 @@ body:has(.pf-chatfab:not([hidden])) :is(.pf-page, .pf-cal-session.is-open > .pf-
 .pf-guide-sketch text { font: 600 11.5px var(--pf-font-text); fill: rgb(var(--pf-ink)); }
 .pf-guide-sketch text.is-ok { fill: rgb(var(--pf-state-ok)); }
 .pf-guide-sketch text.is-warn { fill: rgb(var(--pf-state-warn)); }
-.pf-guide .g-band { fill: rgb(var(--pf-accent) / .14); }
-.pf-guide .g-dot { fill: rgb(var(--pf-gray-400)); }
-.pf-guide .g-ink { fill: rgb(var(--pf-ink)); }
-.pf-guide .g-ok { fill: rgb(var(--pf-state-ok)); }
-.pf-guide .g-warn { fill: rgb(var(--pf-state-warn)); }
-.pf-guide .g-sleep { fill: rgb(var(--pf-tone-long)); }
-.pf-guide .is-pale { opacity: .35; }
-.pf-guide .g-track-f { fill: rgb(var(--pf-soft)); }
-.pf-guide .g-line { fill: none; stroke: rgb(var(--pf-ink)); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
-.pf-guide .g-line.is-ok { stroke: rgb(var(--pf-state-ok)); }
-.pf-guide .g-line.is-warn { stroke: rgb(var(--pf-state-warn)); }
-.pf-guide .g-dash { fill: none; stroke: rgb(var(--pf-gray-500)); stroke-width: 1.8; stroke-dasharray: 2 5; stroke-linecap: round; }
-.pf-guide .g-lead { stroke: rgb(var(--pf-gray-400)); stroke-width: 1; }
-.pf-guide .g-arrow { fill: none; stroke: rgb(var(--pf-state-warn)); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.pf-guide .g-ring circle { fill: none; stroke-width: 9; }
-.pf-guide .g-track { stroke: rgb(var(--pf-line)); }
-.pf-guide .g-s-warn { stroke: rgb(var(--pf-state-warn)); }
-.pf-guide .g-s-light { stroke: rgb(var(--pf-st-light)); } .pf-guide .g-f-light { fill: rgb(var(--pf-st-light)); }
-.pf-guide .g-s-deep { stroke: rgb(var(--pf-st-deep)); } .pf-guide .g-f-deep { fill: rgb(var(--pf-st-deep)); }
-.pf-guide .g-s-rem { stroke: rgb(var(--pf-st-rem)); } .pf-guide .g-f-rem { fill: rgb(var(--pf-st-rem)); }
-.pf-guide .g-z1 { fill: rgb(var(--pf-gray-600)); } .pf-guide .g-z2 { fill: rgb(var(--pf-tone-easy)); } .pf-guide .g-z3 { fill: rgb(var(--pf-tone-long)); }
-.pf-guide .g-z4 { fill: rgb(var(--pf-tone-hard-solid)); } .pf-guide .g-z5 { fill: rgb(var(--pf-tone-alert)); }
+:is(.pf-guide, .pf-first) .g-band { fill: rgb(var(--pf-accent) / .14); }
+:is(.pf-guide, .pf-first) .g-dot { fill: rgb(var(--pf-gray-400)); }
+:is(.pf-guide, .pf-first) .g-ink { fill: rgb(var(--pf-ink)); }
+:is(.pf-guide, .pf-first) .g-ok { fill: rgb(var(--pf-state-ok)); }
+:is(.pf-guide, .pf-first) .g-warn { fill: rgb(var(--pf-state-warn)); }
+:is(.pf-guide, .pf-first) .g-sleep { fill: rgb(var(--pf-tone-long)); }
+:is(.pf-guide, .pf-first) .is-pale { opacity: .35; }
+:is(.pf-guide, .pf-first) .g-track-f { fill: rgb(var(--pf-soft)); }
+:is(.pf-guide, .pf-first) .g-line { fill: none; stroke: rgb(var(--pf-ink)); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+:is(.pf-guide, .pf-first) .g-line.is-ok { stroke: rgb(var(--pf-state-ok)); }
+:is(.pf-guide, .pf-first) .g-line.is-warn { stroke: rgb(var(--pf-state-warn)); }
+:is(.pf-guide, .pf-first) .g-dash { fill: none; stroke: rgb(var(--pf-gray-500)); stroke-width: 1.8; stroke-dasharray: 2 5; stroke-linecap: round; }
+:is(.pf-guide, .pf-first) .g-lead { stroke: rgb(var(--pf-gray-400)); stroke-width: 1; }
+:is(.pf-guide, .pf-first) .g-arrow { fill: none; stroke: rgb(var(--pf-state-warn)); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+:is(.pf-guide, .pf-first) .g-ring circle { fill: none; stroke-width: 9; }
+:is(.pf-guide, .pf-first) .g-track { stroke: rgb(var(--pf-line)); }
+:is(.pf-guide, .pf-first) .g-s-warn { stroke: rgb(var(--pf-state-warn)); }
+:is(.pf-guide, .pf-first) .g-s-light { stroke: rgb(var(--pf-st-light)); } :is(.pf-guide, .pf-first) .g-f-light { fill: rgb(var(--pf-st-light)); }
+:is(.pf-guide, .pf-first) .g-s-deep { stroke: rgb(var(--pf-st-deep)); } :is(.pf-guide, .pf-first) .g-f-deep { fill: rgb(var(--pf-st-deep)); }
+:is(.pf-guide, .pf-first) .g-s-rem { stroke: rgb(var(--pf-st-rem)); } :is(.pf-guide, .pf-first) .g-f-rem { fill: rgb(var(--pf-st-rem)); }
+:is(.pf-guide, .pf-first) .g-z1 { fill: rgb(var(--pf-gray-600)); } :is(.pf-guide, .pf-first) .g-z2 { fill: rgb(var(--pf-tone-easy)); } :is(.pf-guide, .pf-first) .g-z3 { fill: rgb(var(--pf-tone-long)); }
+:is(.pf-guide, .pf-first) .g-z4 { fill: rgb(var(--pf-tone-hard-solid)); } :is(.pf-guide, .pf-first) .g-z5 { fill: rgb(var(--pf-tone-alert)); }
 .pf-guide-pic { flex: none; width: 104px; }
 .pf-guide-draw { display: block; width: 100%; height: auto; }
 .pf-guide-say { flex: 1; min-width: 0; display: grid; gap: 2px; }

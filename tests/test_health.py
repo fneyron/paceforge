@@ -117,8 +117,9 @@ def test_sleep_average_shows_from_one_night():
 
 
 async def test_current_form_and_sante_verdict(as_user: AsyncClient, db_session: AsyncSession, test_user: User, same_today):
+    test_user.strava_access_token = None
     r = await as_user.get("/sante")
-    assert "Connecter COROS" in r.text  # empty state
+    assert "Relier ma montre" in r.text  # empty state
     today = same_today
     # Seven recent nights at +7 bpm remain above the lagged personal reference;
     # the acute HR alert must stay visible under the new descriptive labels.

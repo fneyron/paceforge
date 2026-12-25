@@ -186,7 +186,7 @@ async def test_a_former_garmin_athlete_history_still_renders_without_any_sync(as
     sante = await as_user.get("/sante")
     assert sante.status_code == 200
     assert "Impossible d'afficher tes données" not in sante.text
-    assert "pf-dials" in sante.text and "Tes premiers repères" not in sante.text
+    assert "pf-dials" in sante.text and "Bienvenue" not in sante.text
     assert "3 nuits enregistrées" in sante.text  # the nights Garmin brought
     assert "data-sync-issue" not in sante.text and 'hx-get="/sante/sync-status' not in sante.text  # never waits
     status = await as_user.get("/sante/sync-status", params={"watches": "COROS,Garmin"},

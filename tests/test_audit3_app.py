@@ -116,7 +116,7 @@ def test_the_recovery_axis_says_100():
 
 
 def test_connect_apple_health_is_one_run_of_text():
-    page = (ROOT / "app/templates/sante.html").read_text(encoding="utf-8")
+    page = (ROOT / "app/templates/partials/sante_first.html").read_text(encoding="utf-8")
     assert '<span>Connecter <span data-phone-health>Apple Santé</span></span>' in page
 
 

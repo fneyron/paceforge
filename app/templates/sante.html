@@ -3,17 +3,17 @@
 {% block title %}Santé — PaceForge{% endblock title %}
 
 {% block content %}
-{% set watches = [] %}{% for name, link in (('COROS', coros),) if link.connected and not link.needs_reauth %}{% set _ = watches.append(name) %}{% endfor %}
+{% set first = first if first is defined else none %}{% set watches = [] %}{% for name, link in (('COROS', coros),) if link.connected and not link.needs_reauth %}{% set _ = watches.append(name) %}{% endfor %}
 <div class="pf-health pf-sante4">
     {#- WHOOP-like: the morning the rings describe; no sync status here (Réglages shows each watch's last sync and
         syncs on demand): opening the page syncs a stale watch in the background and reloads quietly when something
         new arrived (partials/sante_sync.html, invisible) -#}
     <div class="pf-sante-head">
-        <h1 class="pf-sante-h1"><span class="sr-only">Santé · </span>{{ 'Dernier bilan' if page and page.cycle_pending else "Aujourd'hui" }}</h1>
-        {% if page and page.day_label %}<p class="pf-sante-lines"><span>{{ page.day_label }}</span></p>{% endif %}
+        <h1 class="pf-sante-h1"{% if first %} data-screen-label="Santé"{% endif %}><span class="sr-only">Santé · </span>{{ 'Bienvenue' if first else 'Dernier bilan' if page and page.cycle_pending else "Aujourd'hui" }}</h1>
+        {% if page and page.day_label and not first %}<p class="pf-sante-lines"><span>{{ page.day_label }}</span></p>{% endif %}
         {% if page and page.has_data %}{% include "partials/sante_guide_button.html" %}{% endif %}
         {% include "partials/_app_settings.html" %}
-        {% if watches and auto_sync %}{% include "partials/sante_sync.html" %}{% endif %}
+        {% if watches and auto_sync and not first %}{% include "partials/sante_sync.html" %}{% endif %}
     </div>
 
     {% set sync_issues = [] %}{% set sync_notes = [] %}
@@ -33,26 +33,7 @@
     {% if page is none %}
     <section class="pf-note mt-4"><p>Impossible d'afficher tes données pour l'instant. Réessaie dans quelques minutes.</p></section>
     {% elif not page.has_data %}
-    {% if watches %}
-    <section class="pf-note mt-4"><p>Pas encore de données de {{ watches|join(' ni de ') }}. Elles arrivent dans quelques minutes.</p></section>
-    {% else %}
-    <section class="pf-health-connect pf-panel space-y-3 mt-4">
-        <h2 class="pf-h2">Tes premiers repères</h2>
-        <a href="paceforge://devices" data-phone-connect class="pf-btn pf-btn-primary pf-native-only"><span>Connecter <span data-phone-health>Apple Santé</span></span></a>
-        <a href="/settings#connections" class="pf-link pf-native-only">Choisir un autre service</a>
-        <div class="pf-browser-only">
-        <div class="flex flex-wrap gap-2">
-            <a href="/settings#coros" class="pf-btn pf-btn-primary pf-btn-sm">Connecter COROS</a>
-            <a href="/settings#strava" class="pf-btn pf-btn-secondary pf-btn-sm">Connecter Strava</a>
-        </div>
-        {#- Garmin's brand guidelines: its app's full name and the Garmin Connect tile, unaltered, 88 px high -#}
-        {% if garmin_offered is defined and garmin_offered(user) %}<div class="pf-gc-connect mt-4">
-            <img src="/static/img/garmin-connect-tile.png?v=1" width="88" height="88" alt="Garmin Connect" class="pf-gc-tile">
-            <a href="/settings#official-garmin" class="pf-btn pf-btn-primary pf-btn-sm">Connecter Garmin Connect</a>
-        </div>{% endif %}
-        </div>
-    </section>
-    {% endif %}
+    {% include "partials/sante_first.html" %}
     {% else %}
     {% include "partials/sante_page.html" %}
     {% endif %}

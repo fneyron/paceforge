@@ -368,13 +368,13 @@ plateforme serait une entrée de plus dans `TARGETS`).
   copie de l’app, chaque balise `<img>` (88 × 88) et la règle `.pf-gc-tile` de `interface.css`. Où il s’affiche, avec
   « Garmin Connect » en toutes lettres (« Connecter Garmin Connect »), et seulement pour un compte à qui la connexion
   officielle est ouverte (`garmin_offered()`, `visible_to`) : Réglages › `#official-garmin`
-  (`partials/official_connection.html`) ; Santé, le panneau « Tes premiers repères » sans données (`sante.html`) ; la
+  (`partials/official_connection.html`) ; Santé, la première ouverture, sans données (`partials/sante_first.html`) ; la
   page `/connections/garmin` qu’ouvre une ancienne version de l’app (elle propose alors la connexion officielle,
   `/connect/garmin?next=devices`) ; la page de la feuille de connexion de l’app (`/mobile/oauth/garmin/confirm`) ;
   dans l’app, l’écran Garmin Connect (88 × 88 pt au-dessus de l’intro, `ProviderCard`). Seule exception sous 88 : la
   ligne de la liste des sources dans l’app (36 pt, la même image à l’échelle, sans rayon ajouté), l’écran où la
-  connexion se fait montrant la tuile à 88 pt. Le lien « Connecter Garmin Connect › » sous les anneaux de Santé et la
-  phrase de la liste vide d’Activités nomment l’app en entier et mènent à Réglages, où est la tuile. Le nom de la
+  connexion se fait montrant la tuile à 88 pt. La
+  phrase de la liste vide d’Activités nomme l’app en entier et mène à Réglages, où est la tuile. Le nom de la
   connexion est « Garmin Connect » partout où il la désigne (`app.connectors.NAMES`, `PROVIDERS` de
   `app/routers/mobile.py` : textes envoyés à l’app, que les anciennes versions affichent tels quels ;
   `providerNames` de l’app) ; la mention des données reste « Garmin » (`garmin_data`). **Reste** : une version

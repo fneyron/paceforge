@@ -111,9 +111,14 @@ async def test_sante_requires_login(client: AsyncClient):
     assert r.status_code == 303
 
 
-async def test_not_connected(as_user: AsyncClient):
+async def test_not_connected(as_user: AsyncClient, test_user: User):
+    test_user.strava_access_token = None  # a new account: nothing linked
     page = (await as_user.get("/sante")).text
-    assert "Connecter COROS" in page and 'href="/settings#coros"' in page
+    # an example of the page, said so, over one way to link a source: every service is a row of Réglages
+    assert "Bienvenue" in page and ">Exemple<" in page and page.count("pf-ring-value") == 3
+    assert "Relier ma montre" in page and 'href="/settings#connections"' in page and "COROS" not in page
+    assert 'href="/mobile/devices"' in page  # the app opens the phone's health permission at once (mobile/App.tsx)
+    assert "Commencer par mon plan" in page and "sante-sync" not in page
     assert "/coros/connect" not in page and "Synchroniser maintenant" not in page  # connecting happens in Réglages
     assert 'role="tablist"' not in page and "séance" not in page.lower()
 
@@ -121,8 +126,52 @@ async def test_not_connected(as_user: AsyncClient):
 async def test_connected_without_data_yet(as_user: AsyncClient, db_session: AsyncSession, test_user: User):
     await _link(db_session, test_user)
     page = (await as_user.get("/sante")).text
-    assert "Pas encore de données de COROS" in page and "Connecter COROS" not in page
+    assert "tes données arrivent" in page and "Relier ma montre" not in page and "first=1" in page
     assert "Synchroniser maintenant" not in page and "/sante/sync\"" not in page  # Réglages' (owner, 2026-10-08)
+
+
+async def test_any_linked_source_is_awaited_and_its_first_data_reload_the_page(as_user: AsyncClient,
+                                                                               db_session: AsyncSession, test_user: User):
+    """A phone (or Strava, or an official link) linked and nothing received yet: never asked to link again; the page
+    asks quietly until something arrives, then reloads; it stops after FIRST_POLLS."""
+    from app.models.mobile import MobileDevice
+    from app.routers.sante import FIRST_POLLS
+
+    assert "tes données arrivent" in (await as_user.get("/sante")).text  # Strava, its first import still to run
+    test_user.initial_sync_done = True
+    page = (await as_user.get("/sante")).text  # it brought nothing: said, and the way to link another source
+    assert "rien reçu pour l’instant" in page and "Relier ma montre" in page and "sante-sync" not in page
+    test_user.strava_access_token = None
+    phone = MobileDevice(user_id=test_user.id, platform="ios", expires_at=datetime.now(timezone.utc))
+    db_session.add(phone)
+    await db_session.commit()
+    assert "Relier ma montre" in (await as_user.get("/sante")).text  # its pairing never finished: not linked
+    phone.token_hash = "f" * 64
+    await db_session.commit()
+    page = (await as_user.get("/sante")).text
+    assert "tes données arrivent" in page and "Relier ma montre" not in page and page.count('id="sante-sync"') == 1
+    poll = re.search(r'hx-get="(/sante/sync-status[^"]+)"', page).group(1).replace("&amp;", "&")
+    r = await as_user.get(poll)
+    assert "hx-refresh" not in r.headers and "n=1" in r.text and "first=1" in r.text
+    r = await as_user.get(re.sub(r"n=\d+", f"n={FIRST_POLLS}", poll))
+    assert "hx-get" not in r.text
+    await _seed_rows(db_session, test_user, night_rows([0], today=date(2026, 10, 8), source="COROS",
+                                                       hr_method="coros_sleep_summary"))
+    await db_session.commit()
+    assert (await as_user.get(poll)).headers["hx-refresh"] == "true"
+
+
+async def test_a_phone_linked_for_a_day_that_sent_nothing_is_not_awaited(as_user: AsyncClient, db_session: AsyncSession,
+                                                                         test_user: User):
+    from app.models.mobile import MobileDevice
+
+    test_user.strava_access_token = None
+    now = datetime.now(timezone.utc)
+    db_session.add(MobileDevice(user_id=test_user.id, platform="ios", expires_at=now, token_hash="f" * 64,
+                                created_at=now - timedelta(days=2)))
+    await db_session.commit()
+    page = (await as_user.get("/sante")).text
+    assert "rien reçu pour l’instant" in page and "tes données arrivent" not in page and "sante-sync" not in page
 
 
 async def test_a_failure_is_not_shown_as_not_connected(as_user: AsyncClient, db_session: AsyncSession,
@@ -133,7 +182,7 @@ async def test_a_failure_is_not_shown_as_not_connected(as_user: AsyncClient, db_
         raise ValueError("bad row")
     monkeypatch.setattr("app.routers.sante.health_page", boom)
     page = (await as_user.get("/sante")).text
-    assert "Impossible d'afficher tes données" in page and "Connecter COROS" not in page
+    assert "Impossible d'afficher tes données" in page and "Relier ma montre" not in page
 
 
 async def test_the_old_views_land_on_the_one_page(as_user: AsyncClient, db_session: AsyncSession, test_user: User):
@@ -672,7 +721,7 @@ async def test_strava_only_has_no_score_and_one_line(as_user: AsyncClient, db_se
     html = (await as_user.get("/sante")).text
     # no card of signals (owner, 2026-10-17): the one line says why, once
     assert "Mesures insuffisantes" not in html and html.count("Connecte ta montre pour voir tes signaux nocturnes.") == 1
-    assert 'href="/settings#coros"' in html and "Connecter Garmin" not in html  # Garmin: its official link only
+    assert 'href="/settings#connections"' in html and "Connecter Garmin" not in html  # Garmin: its official link only
     assert 'id="sommeil"' not in html and "Comment je lis tes nuits" not in html
     assert 'id="recuperation"' not in html  # no empty card, and its dial is not a dead link
     assert 'data-viz-key="recuperation"' not in html  # no invented recovery chart without nights
@@ -695,12 +744,10 @@ async def test_a_watch_without_a_night_this_morning_is_not_asked_to_connect(db_s
     assert (page["dials"][0]["value"], page["dials"][0]["sub"]) == ("—", "pas de données")
 
 
-async def test_nothing_at_all_is_the_connect_panel(as_user: AsyncClient):
+async def test_nothing_at_all_is_the_connect_panel(as_user: AsyncClient, test_user: User):
+    test_user.strava_access_token = None
     page = (await as_user.get("/sante")).text
-    assert "Tes premiers repères" in page and "pf-rings" not in page
-    for anchor in ("coros", "strava"):  # Strava too: the panel names it, a button connects it
-        assert f'href="/settings#{anchor}"' in page, anchor
-    assert "Connecter Strava" in page
+    assert "Bienvenue" in page and "Relier ma montre" in page and "pf-rings" not in page
     # the former Garmin login is closed (4 Dec. 2026): Garmin only once its official connection is open
     assert "Connecter Garmin" not in page and "settings#garmin" not in page
 
@@ -740,6 +787,8 @@ async def test_opening_sante_syncs_a_stale_link_and_reloads_only_with_news(as_us
     from app.services import coros as coros_service
 
     conn = await _link(db_session, test_user)
+    _add(db_session, test_user, "sleep", date.today() - timedelta(days=9), 450, {"bedtime": "23:00", "wake": "07:00"})
+    await db_session.flush()  # not the first opening (that one: test_any_linked_source…)
     started = []
     monkeypatch.setattr(coros_service, "schedule_sync", lambda uid: started.append(uid) or True)
     # never synced: the page starts a sync and waits for it, silently (no spinner, no word: owner, 2026-10-08)
@@ -784,6 +833,7 @@ async def test_a_sync_that_only_failed_reloads_the_page_once(as_user: AsyncClien
     from app.services import coros as coros_service
 
     conn = await _link(db_session, test_user)
+    test_user.strava_access_token = None
     monkeypatch.setattr(coros_service, "schedule_sync", lambda uid: True)
     version = await routes.data_version(db_session, test_user.id)
     conn.last_sync_at = datetime.now(timezone.utc)
