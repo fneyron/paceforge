@@ -411,6 +411,8 @@ def preview_chat() -> None:
                 said.update(answer="C’est noté. Voici ta semaine avec le club.", club=[
                     {"date": (day + timedelta(days=n)).isoformat(), "minutes": m, "hard": True, "text": t}
                     for n, m, t in ([(0, 75, "")] if "planning" not in asked else [(5, 75, "6 × 1000 m"), (12, 90, "côtes")])])
+            elif asked == plan_chat.FILE_ALONE:
+                said.update(answer="Je vois le profil d’une course en montagne. Tu veux savoir si ton plan t’y prépare ?")
             elif "débrief" in asked:
                 said.update(answer="Séance tenue : 36 min pour 36 prévues, à l’aise. Demain, garde ton footing tel quel.")
             await asyncio.sleep(3)
