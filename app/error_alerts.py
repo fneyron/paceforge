@@ -5,6 +5,8 @@ ALERT_EMAIL through the app's own SMTP (services/email): no third party, nothing
 - One mail per kind of error (its logger and its exception type, else its message's template) per ALERT_EVERY_S, and
   MAX_PER_DAY at most per process: a broken sync that fails every minute sends one mail an hour, never a flood.
   The mail says how many of that kind were held back since the last one.
+- What the apps and the pages report (services/problems) names its own kind (`alert_kind` on the record) and has a
+  budget of its own, MAX_APP_PER_DAY: a noisy screen never uses up the server's alerts.
 - What it carries: the logger, the message and the traceback (code lines), cut at MAX_CHARS, with the secret query
   values and API keys masked (app.log_redaction) and every e-mail address masked. Never a request body, a cookie or
   a frame's variables (the logging record holds none).
@@ -24,6 +26,8 @@ from app.log_redaction import redact
 
 ALERT_EVERY_S = 3600
 MAX_PER_DAY = 24
+MAX_APP_PER_DAY = 12
+APP = "app:"  # the first letters of a kind reported by an app or a page
 MAX_CHARS = 6000
 EMAIL = re.compile(r"[\w.+-]+@[\w-]+(\.[\w-]+)+")
 
@@ -39,11 +43,13 @@ class AlertHandler(logging.Handler):
         self._clock = clock
         self._last: dict[str, float] = {}
         self._held: dict[str, int] = {}
-        self._day: tuple[int, int] = (0, 0)  # (day number, mails sent that day)
+        self._day: dict[bool, tuple[int, int]] = {}  # reported by an app or not: (day number, mails sent that day)
         self._lock = threading.Lock()
 
     @staticmethod
     def kind(record: logging.LogRecord) -> str:
+        if own := getattr(record, "alert_kind", None):
+            return f"{APP}{own}"
         if record.exc_info and record.exc_info[0] is not None:
             return f"{record.name}|{record.exc_info[0].__name__}"
         return f"{record.name}|{record.msg if isinstance(record.msg, str) else type(record.msg).__name__}"
@@ -54,14 +60,17 @@ class AlertHandler(logging.Handler):
         now = self._clock()
         today = int(time.time() // 86400)
         with self._lock:
-            day, sent = self._day if self._day[0] == today else (today, 0)
+            app = kind.startswith(APP)
+            day, sent = self._day.get(app, (today, 0))
+            if day != today:
+                day, sent = today, 0
             last = self._last.get(kind)
-            if (last is not None and now - last < ALERT_EVERY_S) or sent >= MAX_PER_DAY:
+            if (last is not None and now - last < ALERT_EVERY_S) or sent >= (MAX_APP_PER_DAY if app else MAX_PER_DAY):
                 self._held[kind] = self._held.get(kind, 0) + 1
-                self._day = (day, sent)
+                self._day[app] = (day, sent)
                 return None
             self._last[kind] = now
-            self._day = (day, sent + 1)
+            self._day[app] = (day, sent + 1)
             return self._held.pop(kind, 0)
 
     @staticmethod

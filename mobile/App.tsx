@@ -25,6 +25,8 @@ import { accessScript, notificationsAsked, openedUrl, pushScript, readMorning, r
 import { access, launchUrl, onTap, pushToken, scheduleReminders, turnOn } from './src/reminders-native';
 import { readWidget } from './src/widget';
 import { clearWidget, writeWidget } from './src/widget-native';
+import { kindOf } from './src/problems';
+import { pagePost, problems, userAgent } from './src/problems-native';
 import { PageStatusBar } from './src/status-bar';
 import healthIcon from './assets/tabs/health.png';
 import coachingIcon from './assets/tabs/coaching.png';
@@ -100,6 +102,29 @@ function Companion() {
     const subscription = AppState.addEventListener('change', state => { if (state === 'active') purge(); });
     return () => subscription.remove();
   }, []);
+  // Every error message shown is told, with where it was (docs/problemes.md; the owner had no idea of them, 25 Dec 2026)
+  const sendProblems = useEffectEvent(() => {
+    const page = documentReady.current && trusted(documentUrl.current) && !isBridgeUrl(documentUrl.current);
+    void problems.send(page ? body => web.current?.injectJavaScript(pagePost(body)) : undefined);
+  });
+  const shown = useEffectEvent((message: string) => {
+    const kind = message && kindOf(message);
+    if (!kind) return;
+    problems.tell({ kind, message, screen: tab === 'devices' && !showWeb ? `/app/${detail || 'reglages'}` : pagePath || `/app/${tab}`,
+      brand: tab === 'devices' && detail && detail !== 'health' ? detail : '' });
+    sendProblems();
+  });
+  useEffect(() => { shown(error); }, [error]);
+  useEffect(() => { shown(loadError); }, [loadError]);
+  useEffect(() => { shown(healthIssue); }, [healthIssue]);
+  useEffect(() => { shown(refreshIssue); }, [refreshIssue]);
+  useEffect(() => {
+    const seen = (state: string) => { problems.onScreen(state === 'active'); if (state === 'active') sendProblems(); };
+    seen(AppState.currentState);
+    const subscription = AppState.addEventListener('change', seen);
+    return () => subscription.remove();
+  }, []);
+  useEffect(() => { if (!pageLoading) sendProblems(); }, [pageLoading]);
   const pending = useRef<Pending | null>(null);
   const lock = useRef(false);
   const lastAttempt = useRef(0);
@@ -765,7 +790,12 @@ function Companion() {
   function connectProvider(provider: Provider, known: Connections | null = connections) {
     if (lock.current) return;
     // Garmin, Polar, Oura, WHOOP and Withings: only while the server offers their official connection to this account
-    if (['garmin', 'polar', 'oura', 'whoop', 'withings'].includes(provider) && !known?.official.includes(provider)) return;
+    if (['garmin', 'polar', 'oura', 'whoop', 'withings'].includes(provider) && !known?.official.includes(provider)) {
+      problems.tell({ kind: 'connexion', brand: provider, screen: `/app/${provider}`, message: known
+        ? 'Rien ne s’est ouvert : connexion pas proposée à ce compte' : 'Rien ne s’est ouvert : connexions pas encore lues' });
+      sendProblems();
+      return;
+    }
     refreshConnections({ provider, kind: 'link' });
   }
   /** The sheet shares no cookie with the app's WebView: a one-time ticket signs it in (server), and it lives only
@@ -1013,7 +1043,10 @@ function Companion() {
         bounces decelerationRate={Platform.OS === 'ios' ? 'normal' : undefined} automaticallyAdjustContentInsets={false} contentInsetAdjustmentBehavior="never"
         injectedJavaScriptBeforeContentLoaded={shellScript + textScaleScript} injectedJavaScript={shellScript + textScaleScript}
         originWhitelist={['https://*', 'paceforge://*', calendarOrigin]} mixedContentMode="never" allowFileAccess={false} setSupportMultipleWindows
-        onMessage={message} onError={() => pageFailed('Cet écran nécessite une connexion. Tes données déjà enregistrées restent conservées. Réessaie lorsque le réseau revient.')}
+        applicationNameForUserAgent={userAgent()} onMessage={message} onError={event => {
+          problems.tell({ kind: 'reseau', message: `Page non chargée : ${event.nativeEvent.description || event.nativeEvent.code}`, screen: new URL(screenUrl(event.nativeEvent.url)).pathname });
+          pageFailed('Cet écran nécessite une connexion. Tes données déjà enregistrées restent conservées. Réessaie lorsque le réseau revient.');
+        }}
         onLoadStart={event => {
           // Android says a page that took another's place in the same document as a load begun and already over
           if (event.nativeEvent.loading === false && documentReady.current && soft(event.nativeEvent.url) && soft(documentUrl.current)) return;

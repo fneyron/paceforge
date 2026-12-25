@@ -327,10 +327,11 @@ def create_app() -> FastAPI:
 
     app.include_router(plan_chat_pages.router)
     app.include_router(coaching.router)
-    from app.routers import notifications
+    from app.routers import notifications, problems
     from app.routers import events  # Coaching › Événements (docs/evenements.md)
 
     app.include_router(events.router)
+    app.include_router(problems.router)  # what went wrong on a screen, and the owner's page (docs/problemes.md)
     app.include_router(notifications.router)  # « Ne plus recevoir ces mails », from a mail
 
     # Browsers ask for /favicon.ico at the root, whatever the page links to

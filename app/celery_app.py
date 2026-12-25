@@ -123,6 +123,11 @@ celery_app.conf.beat_schedule["notifications-send"] = {
 celery_app.conf.beat_schedule["notifications-eve"] = {
     "task": "paceforge.notifications_eve", "schedule": crontab(minute="2-59/10")}
 
+# The connections begun in an app or on the site and never finished (services/problems)
+celery_app.conf.include = [*celery_app.conf.include, "app.tasks.problems"]
+celery_app.conf.beat_schedule["problems-sweep"] = {
+    "task": "paceforge.problems_sweep", "schedule": crontab(minute="6-59/10")}
+
 # Coaching › the plan adjusted by an AI (services/plan_ai): one athlete's call, queued after a debounce by the plan's
 # reading, never by beat; the worker loads it only while the feature is configured (read once, when it starts)
 if settings.plan_ai_ready:

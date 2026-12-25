@@ -33,7 +33,7 @@ from app.dependencies import get_current_user, get_db
 from app.models.mobile import MobileDaily, MobileDevice
 from app.models.user import User
 from app.models.health import HealthMetric
-from app.services import apple_nights
+from app.services import apple_nights, problems
 from app.services.apple_nights import AppleNight
 from app.services.auth import RETRY_AFTER, TOO_MANY, client_ip, over_quota
 
@@ -267,7 +267,7 @@ async def connections(request: Request, nonce: str, user: User = Depends(get_cur
 
 
 @router.post("/mobile/connections")
-async def connection_action(nonce: str, provider: Provider, action: Literal["sync", "disconnect", "link"],
+async def connection_action(request: Request, nonce: str, provider: Provider, action: Literal["sync", "disconnect", "link"],
                             user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
     """The app's screen of a connection (owner, 2026-10-17: the Apple Santé screen's two actions for each one):
     « Synchroniser », « Déconnecter », and for COROS and Strava the link its sign-in sheet opens. Session-bound,
@@ -275,9 +275,13 @@ async def connection_action(nonce: str, provider: Provider, action: Literal["syn
     if not re.fullmatch(r"[a-f0-9]{64}", nonce):
         raise HTTPException(400)
     name, extra = PROVIDERS[provider], {}
+    agent = request.headers.get("user-agent")
     if action == "link":
         if provider in OFFICIAL_ONLY and not _official_sheet(provider, user):  # their official flow, while it is active
+            await problems.failed(db, user.id, provider, "Connexion demandée par l’app, pas proposée à ce compte", agent)
+            await db.commit()  # kept although the answer is a refusal
             raise HTTPException(400)
+        await problems.began(db, user.id, provider, problems.ASKED, agent)
         extra["link"] = f"{settings.BASE_URL.rstrip('/')}/mobile/oauth/{provider}#{_ticket(user, provider)}"
     elif action == "sync":
         extra["result"] = await _sync(db, user, provider)
@@ -435,6 +439,7 @@ async def oauth_start(request: Request, provider: SheetProvider, ticket: str = F
         return RedirectResponse(with_result(app_return(provider), "expired"), status_code=303)
     request.session.clear()
     sign_in(request, user)
+    await problems.began(db, user.id, provider, problems.CONFIRM, request.headers.get("user-agent"))
     return RedirectResponse(f"/mobile/oauth/{provider}/confirm", status_code=303)
 
 

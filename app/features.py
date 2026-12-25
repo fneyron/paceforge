@@ -71,6 +71,12 @@ def mcp_enabled() -> bool:
     return bool(settings.MCP_ENABLED)
 
 
+def owner(user) -> bool:
+    """Whether this account sees what went wrong for everyone (Réglages › « Problèmes », config.OWNER_USERS)."""
+    listed = {int(x) for x in settings.OWNER_USERS.replace(" ", "").split(",") if x.isdigit()}
+    return getattr(user, "id", None) in listed
+
+
 def coaching_for(user) -> bool:
     """Whether this account has Coaching: any signed-in account by default, the listed emails when restricted."""
     if user is None:
