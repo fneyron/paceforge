@@ -51,7 +51,9 @@ def find(wanted: str, seconds: int = 90, scroll: bool = False, checkbox: bool = 
             hit = node.get("class", "").endswith("CheckBox") if checkbox else re.fullmatch(wanted, words.strip())
             if hit and 100 < middle(node)[1] < 2150 and node["bounds"] != "[0,0][0,0]":
                 return node
-        for words, _ in seen:
+        for words, node in seen:
+            if words == "No thanks":  # Chrome's own offer (notifications), over the page
+                adb("shell", "input", "tap", *map(str, middle(node)))
             if "prend trop de temps" in words:
                 shot("trop-long")
                 raise SystemExit(f"L’app a renoncé en attendant « {wanted} » : {words}")
@@ -94,6 +96,7 @@ def main() -> None:
     flags = "chrome --disable-fre --no-first-run --no-default-browser-check"
     adb("shell", f"echo '{flags}' > /data/local/tmp/chrome-command-line")
     adb("shell", "am", "set-debug-app", "--persistent", "com.android.chrome")
+    adb("shell", "pm", "grant", "com.android.chrome", "android.permission.POST_NOTIFICATIONS", check=False)
     adb("shell", "am", "start", "-W", "-n", f"{APP}/.MainActivity")
     find("Réglages", seconds=180)
     shot("ouverture")
