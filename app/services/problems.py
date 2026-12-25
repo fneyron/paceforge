@@ -43,6 +43,7 @@ BRANDS = {"strava": "Strava", "coros": "COROS", "garmin": "Garmin", "polar": "Po
 TAPPED, ASKED, CONFIRM, PROVIDER = 1, 2, 3, 4
 STEPS = {TAPPED: "Bouton touché", ASKED: "Fenêtre de connexion demandée", CONFIRM: "Fenêtre de connexion ouverte",
          PROVIDER: "Page de la marque ouverte"}
+STEP_WORDS = {TAPPED: "Bouton", ASKED: "Demande", CONFIRM: "Fenêtre", PROVIDER: "Marque"}  # the same, under the drawing
 LEFT_AFTER = timedelta(minutes=15)  # an attempt without news for that long will not come back
 KEPT = timedelta(days=90)
 SHOWN = timedelta(days=30)

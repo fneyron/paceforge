@@ -275,7 +275,9 @@ async def lifespan(app):
             # Rémi's plan, made this morning: five days, the long run on Sunday, 4 h 20 a week, his 10 km
             road_plan = await co.save_plan(
                 db, road, co.Clock(noon, timezone.utc, today), route_id=None, days=[0, 1, 3, 4, 6], long_day=6,
-                base=260, race=("10 km de la Voie Verte", today + timedelta(days=33), 10.0, 45 * 60),
+                base=260, race=co.new_race(road.id, {
+                    "race_name": "10 km de la Voie Verte", "race_date": (today + timedelta(days=33)).isoformat(),
+                    "race_km": "10", "race_min": "45"}, cp.RUN, today),
                 intent=cp.COURSE)
             await co.sync(db, road_plan, road, noon)
             cards = await card_accounts(db, today, noon)

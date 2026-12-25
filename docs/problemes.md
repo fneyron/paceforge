@@ -40,4 +40,4 @@ sans identifiant. Tout s’efface à 90 jours ou avec le compte, et figure dans 
 ## Ajouter un message d’erreur dans l’app
 
 L’afficher par `error`, `loadError`, `healthIssue` ou `refreshIssue` de `App.tsx` : il remonte seul. Ailleurs, appeler
-`tell` de `mobile/src/problems-native.ts`.
+`problems.tell` de `mobile/src/problems-native.ts`.

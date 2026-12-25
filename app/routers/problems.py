@@ -93,4 +93,4 @@ async def page(request: Request, user: User = Depends(get_current_user), db: Asy
     if not features.owner(user):
         raise HTTPException(404)
     return templates.TemplateResponse(request, "problems.html", context={
-        "user": user, "steps": problems.STEPS, **await problems.listing(db)}, headers={"Cache-Control": "no-store"})
+        "user": user, "steps": problems.STEP_WORDS, **await problems.listing(db)}, headers={"Cache-Control": "no-store"})

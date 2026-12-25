@@ -1,15 +1,15 @@
 """The problems met in the apps and on the site (services/problems; owner, 25 Dec 2026): app_problems, and the
 connections begun and not finished yet (connect_attempts).
 
-Revision ID: f8b0c2d4e6a7
-Revises: e7a9b1c3d5f6
+Revision ID: a9c1d3e5f7b8
+Revises: f8b0c2d4e6a7
 """
 import sqlalchemy as sa
 
 from alembic import op
 
-revision: str = "f8b0c2d4e6a7"
-down_revision: str | None = "e7a9b1c3d5f6"
+revision: str = "a9c1d3e5f7b8"
+down_revision: str | None = "f8b0c2d4e6a7"
 branch_labels = None
 depends_on = None
 

@@ -2242,19 +2242,20 @@ html.pf-coach-locked, html.pf-coach-locked body { overflow: hidden; }
 .pf-coach-pv-lines { display: grid; gap: 6px; margin: 10px 0 0; padding: 0; list-style: none; }
 .pf-coach-pv-lines li { position: relative; padding-left: 14px; font-size: 0.875rem; line-height: 1.35; color: rgb(var(--pf-gray-700)); }
 .pf-coach-pv-lines li::before { content: ""; position: absolute; left: 2px; top: .5em; width: 5px; height: 5px; border-radius: 50%; background: rgb(var(--pf-accent)); }
-/* « Ajouter une course »: a name, a date, a distance, a time aimed at (optional) — under its option */
-.pf-coach-newrace { display: grid; gap: 10px; margin: -2px 0 2px; padding: 12px 14px 14px; border-radius: 0 0 16px 16px; background: rgb(var(--pf-soft)); }
+/* « Ajouter une course »: the fields of « Nouvelle course » (.pf-rf), under its option */
+.pf-coach-newrace { margin: -2px 0 2px; padding: 12px 14px 14px; border-radius: 16px; background: rgb(var(--pf-soft)); }
 .pf-coach-newrace[hidden] { display: none; }
-.pf-coach-field { display: grid; gap: 4px; min-width: 0; margin: 0; padding: 0; border: 0; }
-.pf-coach-field > label, .pf-coach-field > legend { padding: 0; font-size: 0.875rem; font-weight: 600; color: rgb(var(--pf-ink)); }
-.pf-coach-field > legend { float: left; width: 100%; margin-bottom: 4px; }
-.pf-coach-field > legend + * { clear: both; }
-.pf-coach-field legend small { font-weight: 500; color: rgb(var(--pf-gray-500)); }
-.pf-coach-field .pf-input { min-height: 44px; width: 100%; min-width: 0; }
-.pf-coach-field-pair { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 10px; }
-.pf-coach-unit { display: flex; align-items: center; gap: 6px; min-width: 0; }
-.pf-coach-unit > span { flex: none; font-size: 0.875rem; font-weight: 600; color: rgb(var(--pf-gray-600)); }
-.pf-coach-field-time .pf-coach-unit .pf-input { width: 4.25rem; flex: none; padding: 0 8px; text-align: center; font-variant-numeric: tabular-nums; }
+.pf-coach-option-new > span { display: flex; align-items: center; gap: 8px; }
+.pf-coach-option-new svg { flex: none; color: rgb(var(--pf-accent)); }
+.pf-coach-newrace .pf-rf-sports { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.pf-coach-newrace :is(.pf-rf-sport > span, .pf-rf-quick) { background: rgb(var(--pf-surface)); }
+.pf-coach-newrace .pf-rf-sport input:checked + span { background: rgb(var(--pf-accent-soft)); }
+.pf-coach-newrace .pf-rf-quick { padding: 0 12px; }
+.pf-coach-newrace legend small { font-weight: 500; color: rgb(var(--pf-gray-600)); }
+@media (max-width: 639px) { .pf-coach-newrace.pf-rf { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); } .pf-coach-newrace input[type="date"] { padding-left: 12px; padding-right: 8px; } }
+/* a cycling plan's race: neither trail nor road */
+form:has(input[name="sport"][value="velo"]:checked) .pf-coach-newrace :is(.pf-rf-sports, .pf-rf-road) { display: none; }
+form:has(input[name="sport"][value="velo"]:checked) .pf-coach-newrace.pf-rf:has(input) .pf-rf-climb { display: grid; }
 .pf-coach-chips { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
 .pf-coach-chip { position: relative; display: block; cursor: pointer; }
 .pf-coach-chip > span { display: grid; place-items: center; text-align: center; min-height: 46px; border-radius: 14px; box-shadow: inset 0 0 0 1px rgb(var(--pf-gray-300)); background: rgb(var(--pf-surface)); font-size: 0.8125rem; font-weight: 600; color: rgb(var(--pf-gray-600)); }
@@ -2276,8 +2277,6 @@ html.pf-coach-locked, html.pf-coach-locked body { overflow: hidden; }
     .pf-coach-pv-col small { font-size: 0.625rem; }
     .pf-coach-row .pf-coach-select { min-width: 7.5rem; }
     .pf-coach-chip > span { font-size: 0.75rem; }
-    .pf-coach-field-pair { grid-template-columns: minmax(0, 1fr); }
-    .pf-coach-field-pair .pf-coach-unit .pf-input { max-width: 8rem; }
     .pf-coach-newrace { padding-left: 10px; padding-right: 10px; }
 }
 

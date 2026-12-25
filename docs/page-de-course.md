@@ -60,7 +60,8 @@ Décision : docs/decisions.md, 4 décembre 2026. Tests : `tests/test_plan_reset.
 Propriétaire, 24 décembre 2026 : « pour les courses ca peut être trail running route ou vélo ou triathlon », « or la on
 doit mettre un gpx direct ». « Nouvelle course » ouvre un panneau sur « Mes courses » : le sport (quatre dessins), le nom,
 la date, la distance, et le D+ s’il est connu. Un triathlon se choisit par son format, ou par ses trois distances. « Importer un GPX »
-est à côté, et prend le sport, le nom et la date déjà remplis.
+est à côté, et prend le sport, le nom et la date déjà remplis. Le panneau s’ouvre sur le sport de la dernière course de
+l’athlète, sinon sur « Route ». « Ajouter une course », dans Coaching, crée la même course.
 
 - Une telle course est une `Route` sans `course_json` (`services/plain_race.py`, `routers/simulator_plain.py`,
   `simulator_route_plain.html`). Aucune estimation n’est affichée sans parcours, sauf en triathlon.
