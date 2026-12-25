@@ -38,6 +38,10 @@ non ? ». Santé reste l’onglet d’arrivée : relier une source nourrit aussi
   10 s, 10 min au plus, et se remplace seule dès la première donnée. Reliée
   depuis plus d’un jour (ou import Strava terminé) sans rien envoyer : « Relié, mais rien reçu pour l’instant », et de
   nouveau le bouton.
+- **La nuit** (Florent, 25 déc. 2026 : « il faut préciser de garder sa montre pour dormir ? ») : « Garde ta montre la
+  nuit » (`partials/sante_nights.html`) sur l’accueil, puis sous les anneaux de Santé avec une case par nuit, tant que
+  les 14 premières manquent et que Récupération n’a pas de score. Jamais un rappel : rien pour qui a cessé de la porter
+  la nuit depuis une semaine, ni, sans aucune nuit, au-delà de 30 jours après l’inscription ou la dernière connexion.
 - **Sans montre** : « Commencer par mon plan » mène à Coaching, qui propose un plan sans aucune donnée.
 
 ## Le code

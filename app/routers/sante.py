@@ -181,8 +181,13 @@ async def _health_context(db: AsyncSession, user: User, r: str | None = None) ->
         logger.exception("Santé's own guide failed for user %d", user.id)
     # nothing yet: the example of the page over the way to link a source, or to wait for one just linked
     first = await sante_first.first_view(db, user, status) if page and not page["has_data"] else None
+    try:  # the watch kept on at night, said while the first nights are missing (owner, 2026-12-25)
+        nights_tip = await sante_first.nights_tip(db, user, page) if page and page["has_data"] else None
+    except Exception:
+        logger.exception("Santé's first nights failed for user %d", user.id)
+        nights_tip = None
     waiting = bool(first and first["link"] == "arriving")
-    return {"user": user, "first": first, "sync_first": waiting, "plan_offered": bool(first and coaching_for(user)), "coros": status, "page": page, "auto_sync": auto_sync, "lactate_card": lactate_card,
+    return {"user": user, "first": first, "nights_tip": nights_tip, "sync_first": waiting, "plan_offered": bool(first and coaching_for(user)), "coros": status, "page": page, "auto_sync": auto_sync, "lactate_card": lactate_card,
             "today_session": today, "runner": runner, "late": late, "reserve": reserve, "decay": decay,
             "guide_own": guide,
             "blocks": blocks,
