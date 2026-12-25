@@ -70,6 +70,14 @@ async def test_app_shell_top_bar_and_tab_bar(as_user: AsyncClient):
     assert "Vélo" not in tabbar and "Triathlon" not in tabbar
 
 
+def test_tab_bar_holds_to_the_window_like_the_chat_button():
+    """Both fixed: a sticky bar rose with the page's end in Safari and covered the button (owner, 25 December 2026)."""
+    css = (ROOT / "app/static/css/interface.css").read_text(encoding="utf-8")
+    assert ".pf-tabbar { position: fixed;" in css and ".pf-chatfab { position: fixed;" in css
+    # the page keeps the bar's height free, not in the app, whose bar is its own
+    assert "html:not(.pf-native) body.pf-app { padding-bottom: calc(63px + env(safe-area-inset-bottom, 0px)); }" in css
+
+
 # ── race plan ───────────────────────────────────────────────────────────────
 
 def _visible(html: str) -> str:
