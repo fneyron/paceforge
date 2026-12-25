@@ -440,6 +440,29 @@ def volume_line(state: co.State) -> str | None:
     return rp.fr(text) or text
 
 
+def merge_events(page: dict, state: co.State) -> None:
+    """An event the plan counts as the day's session is one thing: its session carries its name, its hour and the way to
+    its page, and the event is not drawn a second time (owner, 25 Dec 2026: « C’est quoi la sortie 1h ? », above
+    « Pouet », the same outing). A session of before, without the event's name, leaves the event as it was."""
+    holders = {(r.day.isoformat(), r.structure["event"]): r.id for r in state.rows
+               if r.status != co.CANCELLED and cp.is_event(r.structure) and r.structure.get("name")
+               and r.structure.get("event")}
+    held: dict[int, dict] = {}
+    for iso, events in page["events"].items():
+        for e in events:
+            sid = holders.get((iso, e["id"]))
+            e["counted"] = sid is not None
+            if sid is not None:
+                held[sid] = e
+    cells = page["week"]["days"] + [c for row in page["month"]["rows"] for c in row["days"]]
+    for item in (i for c in cells for i in c["entries"] if i["type"] == "session" and i["id"] in held):
+        item["event"] = held[item["id"]]
+    for s in page["detail"]["sessions"]:
+        s["event"] = held.get(s["id"])
+        if s["event"] and not s["href"]:  # a run's card opens its activity: the event keeps its own line beside it
+            s["event"]["in_session"] = True
+
+
 def mark_events(page: dict, state: co.State, road: dict[str, list[dict]], link: bool) -> None:
     """The events of the plan's weeks, on what the page shows already (owner, 25 Dec 2026: « Comment voir facilement
     les événements objectifs etc sans surcharger »): a dot on their week's bar, named in its bubble and its label; and
@@ -670,7 +693,7 @@ def adjusted(row) -> bool:
 def _said(r, ctx: Ctx) -> str:
     """What a screen reader says of a session in its cell: « séance intense faite, 1 h 03, prévu 1 h 35 »."""
     name = cp.title(r.kind, r.structure)
-    name = name if cp.is_fixed(r.structure) or cp.is_declared(r.structure) else name.lower()
+    name = name if cp.is_held(r.structure) or cp.is_declared(r.structure) else name.lower()
     run = ctx.runs.get(r.activity_id) if r.activity_id else None
     if r.status == co.DONE:
         did = run.minutes if run is not None else (r.done_minutes or r.minutes)

@@ -212,6 +212,8 @@ async def test_the_plan_and_the_feed_follow_the_answer(client, db_session, monke
     page = (await client.get(f"/coaching?jour={saturday.isoformat()}")).text
     assert "Compte comme ta sortie longue de la semaine." in page and f'id="coach-event-{event.id}"' in page
     assert f'id="coach-move-{row.id}"' not in page and f'id="coach-edit-{row.id}"' not in page
+    assert row.structure["name"] == event.title and "is-event" in page
+    assert "pf-cal-event is-" not in page and "pf-cal-evline" not in page, "one block: the event is the session"
 
     token = co.new_feed_token(plan)
     await db_session.flush()
@@ -231,6 +233,8 @@ async def test_the_plan_and_the_feed_follow_the_answer(client, db_session, monke
     await co.sync(db_session, plan, user)
     back = {r.day: (r.kind, r.minutes) for r in await co.sessions_of(db_session, plan)}
     assert back == planned, "« Peut-être »: the plan is what it was"
+    page = (await client.get(f"/coaching?jour={saturday.isoformat()}")).text
+    assert "pf-cal-event is-sortie is-maybe" in page, "an event the plan does not count keeps its own line"
     assert (await _rows(db_session, saturday))[0].slot_min is None
     feed = (await client.get(f"/coaching/cal/{token}.ics")).text.replace("\r\n ", "")
     assert "SUMMARY:Peut-être : Crêtes" in feed and "STATUS:TENTATIVE" in feed
@@ -243,6 +247,20 @@ async def test_the_plan_and_the_feed_follow_the_answer(client, db_session, monke
     await co.sync(db_session, plan, user)
     assert {r.day: (r.kind, r.minutes) for r in await co.sessions_of(db_session, plan)} == planned
     assert "evenement-" not in (await client.get(f"/coaching/cal/{token}.ics")).text
+
+
+async def test_an_accepted_race_keeps_its_name_and_has_no_race_plan(client, db_session, monkeypatch):
+    monkeypatch.setattr(db_session, "commit", db_session.flush)
+    user, c, plan, _ = await _account(db_session)
+    saturday = cp.monday_of(c.today) + timedelta(days=12)
+    event = await _event(db_session, user, saturday, kind="course")
+    await co.sync(db_session, plan, user)
+    row, = await _rows(db_session, saturday)
+    assert cp.race_name(row.structure) == event.title
+    login(client, user)
+    page = (await client.get(f"/coaching?jour={saturday.isoformat()}")).text
+    assert f'id="coach-event-{event.id}"' in page and "pf-cal-event is-" not in page
+    assert "/simulator/routes/None" not in page
 
 
 async def test_a_camp_in_the_feed_and_the_page(client, db_session, monkeypatch):

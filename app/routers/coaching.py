@@ -280,6 +280,7 @@ async def _view(db: AsyncSession, scope: Scope, state: co.State, *, d: date | No
     from app.services import events as ev
 
     page["events"] = await ev.for_calendar(db, scope.athlete.id, day - timedelta(days=45), day + timedelta(days=45))
+    cs_.merge_events(page, state)
     # … and on the whole road: a dot on their week's bar, and the next thing to come, said in one line
     bars = page["strip"]["bars"] if page.get("strip") else []
     today = state.clock.today

@@ -956,9 +956,9 @@ def is_club(structure: dict | None) -> bool:
 
 
 def race_name(structure: dict | None) -> str:
-    """The name of the athlete's own race on the way (« Mes courses »), "" for any other session."""
+    """The name of a race on the way (an accepted event, or « Mes courses »), "" for any other session."""
     s = structure or {}
-    return str(s.get("name") or "") if is_event(s) and s.get("route") else ""
+    return str(s.get("name") or "") if is_event(s) and s.get("race") else ""
 
 
 def eased(structure: dict | None) -> dict | None:
@@ -1132,12 +1132,13 @@ def custom_form(structure: dict | None) -> dict:
 
 
 def title(kind: str, structure: dict | None) -> str:
-    """A session's name: the fixed session's own (and a run declared « une séance intense »), else its kind's."""
+    """A session's name: the fixed session's own, an event's (and a run declared « une séance intense »), else its
+    kind's."""
     if is_declared(structure):
         return DECLARED_NAME
     if is_event(structure) and (structure or {}).get("race"):
         return KINDS[RACE]
-    if is_club(structure):
+    if is_event(structure) and (structure or {}).get("name"):  # the event's, the club's
         return str((structure or {}).get("name"))
     if is_event(structure) and kind == FOOTING:
         return "Sortie vélo" if is_bike(structure) else "Sortie"

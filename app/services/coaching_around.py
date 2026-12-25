@@ -39,15 +39,17 @@ def structure(occasion: cp.Occasion, kind: str, minutes: int, spike: bool) -> di
     out = {"key": cp.EVENT_KEY, "event": occasion.event, "race": race, "hard": minutes if race else 0,
            "text": f"{text} {SPIKE_NOTE}" if spike else text,
            "steps": [{"t": "club", "min": minutes, "level": 3 if race else 2}]}
+    if occasion.name:  # what the session is called everywhere: « Sortie » said nothing (owner, 25 Dec 2026)
+        out["name"] = occasion.name
     if occasion.kind == cp.OCCASION_CLUB:
-        out |= {"club": True, "name": occasion.name, "hard": cp.fixed_hard(minutes) if occasion.hard else 0,
+        out |= {"club": True, "hard": cp.fixed_hard(minutes) if occasion.hard else 0,
                 "text": f"{occasion.text}. {text}" if occasion.text else text}
         out["steps"] = [{"t": "club", "min": minutes, "level": 4 if occasion.hard else 2}]
     if race:
         before, after = ease_days(occasion, minutes)
         out["autour"] = [before, after]  # the light days around it, drawn on the day itself
     if occasion.route is not None:
-        out |= {"route": occasion.route, "name": occasion.name}
+        out["route"] = occasion.route
     return out
 
 

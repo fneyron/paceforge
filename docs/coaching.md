@@ -532,6 +532,9 @@ appliquent celles du plan déjà sourcées, ou portent leur marque.
 
 L’événement est une séance du plan comme une autre (`structure.key` « evenement ») : la sortie enregistrée s’y lie,
 le ressenti se note. Elle ne se modifie ni ne se déplace dans Coaching : sa ligne mène à la page de l’événement.
+Elle porte le nom de l’événement, dans sa couleur, avec son heure : l’événement n’est pas dessiné une seconde fois
+sous elle (« C’est quoi la sortie 1h ? », propriétaire, 25 décembre 2026 ; `coaching_screen.merge_events`). Un
+« Peut-être » et un stage gardent leur propre ligne.
 Ni la forme, ni l’agenda, ni l’IA ne la touchent. L’aperçu de « Refaire le plan » ne montre pas les événements.
 Un plan sans événement ne change pas.
 
