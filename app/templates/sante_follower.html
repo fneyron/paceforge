@@ -16,7 +16,6 @@
     <div class="pf-sante-head pf-sante-follower-head">
         <h1 class="pf-sante-h1">Santé de {{ athlete_name }}</h1>
         {% if page and page.day_label %}<p class="pf-sante-lines"><span>{{ 'Dernier bilan · ' if page.cycle_pending }}{{ page.day_label }}</span></p>{% endif %}
-        {% if page and page.has_data %}{% include "partials/sante_guide_button.html" %}{% endif %}
     </div>
     {% if page is none %}
     <section class="pf-note mt-4"><p>Impossible d'afficher ces données pour l'instant. Réessaie dans quelques minutes.</p></section>

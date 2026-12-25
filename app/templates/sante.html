@@ -11,7 +11,6 @@
     <div class="pf-sante-head">
         <h1 class="pf-sante-h1"{% if first %} data-screen-label="Santé"{% endif %}><span class="sr-only">Santé · </span>{{ 'Bienvenue' if first else 'Dernier bilan' if page and page.cycle_pending else "Aujourd'hui" }}</h1>
         {% if page and page.day_label and not first %}<p class="pf-sante-lines"><span>{{ page.day_label }}</span></p>{% endif %}
-        {% if page and page.has_data %}{% include "partials/sante_guide_button.html" %}{% endif %}
         {% include "partials/_app_settings.html" %}
         {% if watches and auto_sync and not first %}{% include "partials/sante_sync.html" %}{% endif %}
     </div>

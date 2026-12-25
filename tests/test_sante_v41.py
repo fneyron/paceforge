@@ -67,7 +67,7 @@ async def test_sante_shows_no_sync_information(as_user: AsyncClient, db_session:
     head = html.split('class="pf-sante-head">')[1].split("</div>", 1)[0]
     assert "COROS" not in head and "synchro" not in head.lower() and "pf-sync" not in html
     # the last one: the initial in the app's way to Réglages (partials/_app_settings.html)
-    assert H.unescape(re.sub(r"<[^>]+>", " ", head)).split() == ["Santé", "·", "Aujourd'hui", "jeu.", "8", "oct.", "i",
+    assert H.unescape(re.sub(r"<[^>]+>", " ", head)).split() == ["Santé", "·", "Aujourd'hui", "jeu.", "8", "oct.",
                                                                  test_user.initial]
     assert "Mesures reçues et synchronisation" not in html and "il y a 25 min" not in html
     assert "pas encore reçue" not in html
