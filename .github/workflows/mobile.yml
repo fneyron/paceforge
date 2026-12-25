@@ -342,3 +342,24 @@ jobs:
           path: mobile/ios-simulator*.png
           if-no-files-found: error
           retention-days: 14
+
+  ios-device-once:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: xcode-27
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          ls -d /Applications/Xcode*; xcrun simctl list runtimes; pod --version; fastlane --version | tail -1
+          sudo xcode-select -s "$(ls -d /Applications/Xcode_27.app /Applications/Xcode_27.*.app 2>/dev/null | grep -Eiv 'beta|candidate' | sort -V | tail -n 1)/Contents/Developer"
+          xcodebuild -version
+          npm ci && npx expo prebuild --platform ios --no-install && pod install --project-directory=ios
+          xcodebuild -workspace ios/PaceForge.xcworkspace -scheme PaceForge -configuration Release -sdk iphoneos \
+            -destination 'generic/platform=iOS' -derivedDataPath build/ios CODE_SIGNING_ALLOWED=NO build > b.log 2>&1 || { grep -E 'error:|not installed' b.log | sort -u | head -40; tail -n 40 b.log; exit 1; }
+          plutil -extract DTSDKName raw build/ios/Build/Products/Release-iphoneos/PaceForge.app/Info.plist
