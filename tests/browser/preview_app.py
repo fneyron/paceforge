@@ -1,7 +1,8 @@
 """Synthetic dashboard for browser regressions; bind to localhost only."""
 import os
 from tempfile import TemporaryDirectory
-os.environ.update(DEBUG='false',COROS_SYNC='false',ACTIVITY_ENV_FETCH='false',PERSONAL_API_VISIBLE='true')
+os.environ.update(DEBUG='false',COROS_SYNC='false',ACTIVITY_ENV_FETCH='false',PERSONAL_API_VISIBLE='true',
+                  SIGNIN_APPLE_CLIENT_ID='preview',SIGNIN_GOOGLE_CLIENT_ID='preview')
 from contextlib import asynccontextmanager
 from datetime import datetime,timezone,timedelta
 from fastapi import Depends, Request

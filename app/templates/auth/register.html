@@ -16,6 +16,7 @@
         <div id="form-error" class="mb-4 pf-note !text-danger" role="alert">{{ error }}</div>
         {% endif %}
 
+        {% with above = true %}{% include "partials/_identities.html" %}{% endwith %}
         <form method="POST" action="/auth/register" class="space-y-4">
             {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
             <div class="grid grid-cols-2 gap-3">

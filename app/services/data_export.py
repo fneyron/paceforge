@@ -8,7 +8,7 @@ race plans with their checkpoints (waypoints, cut-offs, pinned times), the lacta
 which services and phones are linked, with their dates (never a token, a pairing code or a phone's key), the
 Coaching plan with its sessions, ressenti and notes, who it is shared with and whom the account follows (first names
 and dates: never the calendar feed's token nor a coach's code), the API
-keys' names, first characters, scopes and dates (never a key nor its hash), the passkeys' names and dates, and the account's rows in the tables of the features switched off, while the database still has them (legacy_tables).
+keys' names, first characters, scopes and dates (never a key nor its hash), the passkeys' names and dates, whether Google or Apple opens the account, and the account's rows in the tables of the features switched off, while the database still has them (legacy_tables).
 
 Streamed: the ZIP is written as it is sent (zipfile on an output that cannot seek: each entry ends with a data
 descriptor), the tables read by keyset batches (a few rows at a time for activities and plans) and compressed off
@@ -48,6 +48,7 @@ from app.models.plan_ai import PlanAdjustment, PlanMessage
 from app.models.passkey import Passkey
 from app.models.problem import AppProblem
 from app.models.route import Route, RouteCheckpoint
+from app.models.signin_identity import SigninIdentity
 from app.models.user import User
 from app.services import events
 from app.services.health import FEEL  # the former feel's answers (no longer written since 2026-10-31): their own file
@@ -166,6 +167,7 @@ async def connections(db: AsyncSession, user: User) -> dict[str, Any]:
                                .order_by(MobileDevice.created_at))).all()
     keys = (await db.scalars(select(ApiToken).where(ApiToken.user_id == user.id).order_by(ApiToken.id))).all()
     passkeys = (await db.scalars(select(Passkey).where(Passkey.user_id == user.id).order_by(Passkey.id))).all()
+    identities = (await db.scalars(select(SigninIdentity).where(SigninIdentity.user_id == user.id))).all()
     return {
         "strava": {"lie": user.has_strava_linked, "athlete_id": user.strava_athlete_id,
                    "application": ("la tienne" if user.has_own_strava_app else
@@ -185,6 +187,7 @@ async def connections(db: AsyncSession, user: User) -> dict[str, Any]:
                                   "valeurs_du_dernier_envoi": user.health_last_push_count},
         "cles_api": [{field: _plain(getattr(k, field)) for field in API_KEY_FIELDS} for k in keys],
         "cles_acces": [{field: _plain(getattr(p, field)) for field in PASSKEY_FIELDS} for p in passkeys],
+        "connexion_avec": [{"service": i.provider, "depuis": _plain(i.created_at)} for i in identities],
     }
 
 

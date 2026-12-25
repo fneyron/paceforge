@@ -23,6 +23,7 @@ dependencies = [
     "sentry-sdk[fastapi]>=2.0",
     "anthropic>=2.16",
     "webauthn>=3.0",
+    "pyjwt[crypto]>=2.10",
 ]
 
 [project.optional-dependencies]

@@ -117,6 +117,13 @@
     button.addEventListener('click', go);
     if (!adding) go();   // asked already in the app: the face at once; the button stays for a second try
   }
+  // Google and Apple: links in a browser; in the app, whose page they refuse, the same system sheet
+  if (native && able) document.querySelectorAll('[data-identity]').forEach(function (a) {
+    a.addEventListener('click', async function (event) {
+      event.preventDefault();
+      try { location.href = (await post('/auth/app/begin/' + a.dataset.identity)).link; } catch (e) { if (window.pfToast) window.pfToast(e.message); }
+    });
+  });
   if (!able) {
     if (document.querySelector('[data-passkey-sheet]')) say(document.getElementById('pk-error'), 'Ce navigateur ne sait pas utiliser une clé d’accès.');
     return;
