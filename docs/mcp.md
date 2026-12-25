@@ -26,7 +26,7 @@ et autorise. Claude lit alors son plan et y écrit des séances. Une séance éc
 | `get_training_load` | charge des 7 derniers jours contre la semaine habituelle, moyennes de 7 et 42 jours, charge de chaque jour sur 28 jours |
 | `get_running_form` | vitesse critique, temps possibles |
 | `list_races`, `get_race` | courses, points de passage, prévisions |
-| `add_session`, `update_session`, `move_session` | par les fonctions de Coaching (`services/coaching`), mêmes règles et mêmes refus ; intensité et allure comme dans « Modifier » |
+| `add_session`, `update_session`, `move_session` | par les fonctions de Coaching (`services/coaching`), mêmes règles et mêmes refus ; intensité et allure comme dans « Modifier » ; `update_session` change aussi le sport (la récup du dimanche faite à vélo) |
 | `delete_session` | une séance encore à faire ; celle du plan n’est pas réécrite ce jour-là |
 | `write_sessions` | jusqu’à 60 séances en un appel, tout ou rien ; avec une période, elles remplacent ce que le plan y avait encore à faire |
 | `restore_plan_sessions` | rend une période au plan : ses propres séances reviennent |
@@ -52,6 +52,8 @@ l’allure de son plan : « Donne toute les capacités au mcp ». `app/services/
 - **Les semaines légères et la semaine type** ne sont pas des réglages : Claude les écrit avec `write_sessions`. La
   première séance d’un jour prend la place de celle du plan (« Séance d’origine » marche encore), les autres partent. Les
   courses, les événements, les séances club et la séance de chaque semaine au contenu libre restent.
+- **Une course créée après coup** prend son jour, même si une séance y avait été écrite ou supprimée à la main
+  (`coaching._race_takes`) ; la séance écrite reste à côté. Changer le volume ne réécrit aucune séance écrite à la main.
 - **L’allure corrigée** (`services/plan_pace`, `coaching_plans.fixed["pace"]`) : la vitesse critique lue sur 16 semaines est en
   avance après une coupure. Une allure au seuil, jusqu’à une date (28 jours par défaut, 112 au plus), déplace les allures
   facile, seuil et vite des séances, dans l’app et sur la montre, puis s’arrête seule. Une ligne de « Modifier mon plan »

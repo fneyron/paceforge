@@ -5,6 +5,8 @@ Run a separate localhost process per scenario:
     PF_HEALTH_SCENARIO=missing .venv/bin/uvicorn tests.browser.health_scenarios:app --port 8869
     PF_HEALTH_SCENARIO=stages .venv/bin/uvicorn tests.browser.health_scenarios:app --port 8870
     PF_HEALTH_SCENARIO=sparse .venv/bin/uvicorn tests.browser.health_scenarios:app --port 8871
+    PF_HEALTH_SCENARIO=nights .venv/bin/uvicorn tests.browser.health_scenarios:app --port 8872
+    PF_HEALTH_SCENARIO=empty .venv/bin/uvicorn tests.browser.health_scenarios:app --port 8873
 """
 import os
 from contextlib import asynccontextmanager
@@ -19,8 +21,8 @@ from app.models.user import User
 from app.services import garmin_data, sante
 
 SCENARIO = os.environ.get("PF_HEALTH_SCENARIO", "conflict")
-if SCENARIO not in {"conflict", "missing", "stages", "sparse"}:
-    raise ValueError("Use the synthetic conflict, missing, stages or sparse Health scenario")
+if SCENARIO not in {"conflict", "missing", "stages", "sparse", "nights", "empty"}:
+    raise ValueError("Use the synthetic conflict, missing, stages, sparse, nights or empty Health scenario")
 
 
 @asynccontextmanager
@@ -54,6 +56,11 @@ async def lifespan(app):
                     raw_data={"utc_offset": 0, "source": "garmin", "via": garmin_data.VIA}))
                 db.add(HealthMetric(user_id=uid, date=today - timedelta(days=1), metric="steps", value=6200,
                                     source="Garmin", details={"via": garmin_data.VIA}))
+            elif SCENARIO in ("nights", "empty"):
+                # The first days with a watch: three nights so far; or a new account, nothing linked.
+                since = today - timedelta(days=2) if SCENARIO == "nights" else today + timedelta(days=1)
+                await db.execute(delete(HealthMetric).where(HealthMetric.user_id == uid, HealthMetric.date < since))
+                await db.execute(delete(Activity).where(Activity.user_id == uid))
             elif SCENARIO == "conflict":
                 # 56 bpm is above the usual seven-day band (baseline 50–54),
                 # below the two-night alert threshold. RMSSD stays habitual.

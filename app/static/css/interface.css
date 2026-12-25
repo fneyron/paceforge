@@ -3595,6 +3595,15 @@ body:has(.pf-chatfab:not([hidden])) :is(.pf-page, .pf-cal-session.is-open > .pf-
 .pf-first-wait .pf-link { display: inline-flex; align-items: center; min-height: 44px; }
 .pf-first-dot { display: inline-block; width: 10px; height: 10px; margin-right: 8px; border-radius: 50%; background: rgb(var(--pf-state-ok)); }
 .pf-first-quiet { text-align: center; font-weight: 600; }
+/* « Garde ta montre la nuit »: the welcome page, and Santé while the first nights are missing */
+.pf-nights { display: flex; align-items: center; gap: 14px; padding: 14px 16px; background: rgb(var(--pf-surface)); border: 1px solid rgb(var(--pf-line)); border-radius: 22px; }
+.pf-dials ~ .pf-nights { margin-top: 12px; }
+.pf-nights-pic { display: grid; place-items: center; flex: none; width: 3.25rem; height: 3.25rem; border-radius: 50%; color: rgb(var(--pf-tone-long)); background: rgb(var(--pf-tone-long) / .14); }
+.pf-nights-words { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.pf-nights-why { text-wrap: balance; }
+.pf-nights-why, .pf-nights-count small { font-size: .875rem; line-height: 1.35; color: rgb(var(--pf-gray-600)); }
+.pf-nights-count { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-top: 6px; }
+.pf-nights-count .pf-blocks-need { flex: 1 1 130px; margin: 0; gap: 3px; }
 .pf-first-cards { margin: 0; padding: 4px 16px; list-style: none; background: rgb(var(--pf-surface)); border: 1px solid rgb(var(--pf-line)); border-radius: 22px; }
 .pf-first-cards li { display: flex; align-items: center; gap: 18px; padding: 14px 0; }
 .pf-first-cards li + li { border-top: 1px solid rgb(var(--pf-line)); }

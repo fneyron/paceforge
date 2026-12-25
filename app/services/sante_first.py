@@ -6,6 +6,7 @@ from datetime import datetime, timedelta, timezone
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.models.coros import CorosConnection
 from app.models.mobile import MobileDevice
 from app.models.official_connection import OfficialConnection
 from app.models.user import User
@@ -18,6 +19,12 @@ CARDS = (("sommeil", "Sommeil", "Dès ta première nuit"),
          ("volume", "Entraînement", "Dès ta première sortie"))
 
 ARRIVING = timedelta(days=1)  # a phone or an official link: past a day without a measure, nothing is on its way
+
+
+# « Garde ta montre la nuit » (owner, 2026-12-25): said while the first nights are missing, then never again
+FIRST_NIGHTS = 14  # two weeks of nights, as the Récupération card says above
+NEW_DAYS = 30  # no night at all: said to a new account or a new link only, never to one who sleeps without a watch
+STILL_WORN = timedelta(days=7)  # the first nights begun, then none for a week: a choice, not said again
 
 
 def example_rings() -> list[dict]:
@@ -50,3 +57,20 @@ async def link(db: AsyncSession, user: User, coros: dict) -> str | None:
 
 async def first_view(db: AsyncSession, user: User, coros: dict) -> dict:
     return {"rings": example_rings(), "cards": CARDS, "link": await link(db, user, coros)}
+
+
+async def nights_tip(db: AsyncSession, user: User, page: dict) -> dict | None:
+    """{n, of}: the first nights measured so far, while Récupération still waits for them; None once it speaks, without
+    a device linked (the page then offers to link one), and for who does not wear theirs at night."""
+    worn = page.get("nights_worn")
+    if not worn or page.get("state") or page.get("connect") or worn["n"] >= FIRST_NIGHTS:
+        return None
+    if worn["n"]:
+        return {"n": worn["n"], "of": FIRST_NIGHTS} if page["today"] - worn["last"] <= STILL_WORN else None
+    since = datetime.now(timezone.utc) - timedelta(days=NEW_DAYS)
+    for owner, start in ((User.id, User.created_at), (CorosConnection.user_id, CorosConnection.connected_at),
+                         (OfficialConnection.user_id, OfficialConnection.created_at),
+                         (MobileDevice.user_id, MobileDevice.created_at)):
+        if await db.scalar(select(func.count()).where(owner == user.id, start > since)):
+            return {"n": 0, "of": FIRST_NIGHTS}
+    return None

@@ -28,6 +28,7 @@
         </div>{% endif %}
     </section>
     {% endif %}
+    {% with tip = none %}{% include "partials/sante_nights.html" %}{% endwith %}
     <ul class="pf-first-cards" aria-label="Ce que tu verras">
         {% for key, name, when in first.cards %}<li>{{ g.drawing(key) }}<span><b>{{ name }}</b><small>{{ when }}</small></span></li>{% endfor %}
     </ul>
