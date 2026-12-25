@@ -27,6 +27,11 @@ def me(client, test_user):
     return client
 
 
+@pytest.fixture(autouse=True)
+def started_long_ago(monkeypatch):
+    monkeypatch.setattr(problems, "STARTED", datetime.now(timezone.utc) - timedelta(days=1))
+
+
 async def _rows(db):
     return (await db.scalars(select(AppProblem).order_by(AppProblem.id)
                              .execution_options(populate_existing=True))).all()
@@ -117,6 +122,33 @@ async def test_a_connection_left_on_the_way_is_found_and_solved_by_the_next_one(
     await problems.finished(db_session, uid, "garmin", connected=True)
     await db_session.refresh(kept)
     assert kept.solved_at is not None
+
+
+async def test_our_own_page_left_without_a_touch_is_not_a_failure(db_session, test_user, tracker):
+    for brand, step in (("garmin", problems.CONFIRM), ("polar", problems.ASKED)):
+        db_session.add(ConnectAttempt(user_id=test_user.id, brand=brand, step=step, source="android", version="1.1.0 (13)",
+                                      device="", updated_at=datetime.now(timezone.utc) - timedelta(minutes=20)))
+    await db_session.flush()
+    assert await problems.sweep(db_session) == 1
+    assert [r.brand for r in await _rows(db_session)] == ["polar"], "a sheet that never opened is still told"
+    assert len(tracker) == 1
+    assert await db_session.scalar(select(ConnectAttempt)) is None
+
+
+async def test_the_seconds_of_a_deploy_are_not_told_a_longer_outage_is(me, db_session, monkeypatch):
+    started = datetime.now(timezone.utc) - timedelta(minutes=5)
+    monkeypatch.setattr(problems, "STARTED", started)
+
+    async def told(message, seconds):
+        await me.post("/api/problems", json={"kind": "reseau", "app": "android", "message": message,
+                                             "at": (started + timedelta(seconds=seconds)).isoformat()})
+        return len(await _rows(db_session))
+    down = "PaceForge ne répond pas pour le moment (502). Réessaie dans quelques instants."
+    assert [await told(down, s) for s in (-3, 10)] == [0, 0]
+    assert await told("Connexion interrompue", 0) == 1, "only the proxy's answers"
+    assert await told(down, -120) == 2, "down for two minutes"
+    assert (await _rows(db_session))[-1].count == 1 and await told(down, 200) == 2, "without a deploy"
+    assert (await _rows(db_session))[-1].count == 2
 
 
 async def test_a_brands_refusal_is_kept(me, db_session, test_user, monkeypatch):

@@ -80,6 +80,8 @@ async def report(request: Request, user: User | None = Depends(get_optional_user
               else problems.client_of(agent))
     now = datetime.now(timezone.utc)
     at = said.at if said.at and said.at.tzinfo and now - timedelta(days=14) < said.at < now else now
+    if problems.of_a_deploy(said.kind, said.message, at):
+        return done
     await problems.record(db, user_id=user_id, kind=said.kind, message=said.message, screen=said.screen, brand=brand,
                           detail=said.stack, at=at, client=client)
     return done
