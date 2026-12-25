@@ -362,15 +362,17 @@ async function sheet(page) {
       let found = null;
       for (let k = 1; k <= 14 && !found; k++) {
         await page.goto(`${athlete}/coaching?jour=${at(k)}`, { waitUntil: 'networkidle' });
-        if (await page.locator('#jour tr.is-effort').count()) found = at(k);
+        if (await page.locator('#jour .pf-step.is-effort').count()) found = at(k);
       }
       assert.ok(found, 'a quality session within two weeks');
-      const table = await page.locator('#jour .pf-cal-plan-t').innerText();
+      const table = await page.locator('#jour .pf-steps').innerText();  // one card per block (owner, 25 Dec 2026)
       assert.match(table, /Échauffement\s+15 min/);
       assert.match(table, /\d+ × \d+\s*min/);
       assert.match(table, /\/km|à l’effort/);
       assert.match(table, /bpm/);
       assert.match(table, /Retour au calme/);
+      assert.match(table, /récup \d/, 'the recovery said on the efforts’ card');
+      assert.equal(await page.locator('#jour .pf-step').count(), 3, 'no card for the recovery alone');
       assert.match(await page.locator('#jour .pf-cal-total').innerText(), /Total\s+\d/);
       const noBar = () => page.addStyleTag({ content: '.pf-tabbar, .pf-top { visibility: hidden !important; }' });
       await noBar();
@@ -550,7 +552,7 @@ async function sheet(page) {
       const text = (await detail.innerText()).replace(/\s+/g, ' ');
       assert.match(text, /PRÉVU .*Ajustée automatiquement le \d+ \S+ Durée .*Pourquoi\s: .*Annuler cet ajustement .*Déplacer/i);
       assert.doesNotMatch(text, /Séance ajustée par l’IA/);
-      assert.match(await detail.locator('.pf-cal-plan-t').innerText(), /118\W+138\s*bpm/, 'the AI’s heart-rate target in « Prévu »');
+      assert.match(await detail.locator('.pf-cal-block').first().innerText(), /118\W+138\s*bpm/, 'the AI’s heart-rate target in « Prévu »');
       await noOverflow(page, 'ai day');
       await page.addStyleTag({ content: '.pf-tabbar, .pf-top { visibility: hidden !important; }' });
       await detail.screenshot({ path: `${out}/day-ai-393.png` });
@@ -839,7 +841,7 @@ async function sheet(page) {
             const link = page.locator('#jour a[href="/settings#max-heart-rate"]');
             assert.equal(await link.innerText(), 'Confirme ta FC max');
             assert.ok((await link.boundingBox()).height >= 44, 'a 44 px target');
-            assert.doesNotMatch(await page.locator('#jour .pf-cal-plan-t').innerText(), /bpm|\/km/, 'no value');
+            assert.doesNotMatch(await page.locator('#jour .pf-cal-block').first().innerText(), /bpm|\/km/, 'no value');
             // no number at all: the talk-test sentence is the target (owner, 24 Nov 2026)
             assert.match(await page.locator('#jour .pf-cal-plan-t td:last-child').first().innerText(), /(Très facile|Facile)\s?:/, 'no numbers: the sentence stays');
             await page.locator('#jour').screenshot({ path: `${out}/cible-393-nodata.png` });
