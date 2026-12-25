@@ -1,22 +1,18 @@
 name: Publish Android to Google Play
 
-# Manual, from main: builds the Android App Bundle with EAS on this runner, keeps it as
-# an artifact, and sends it to a Google Play track once Play access is configured.
-# The upload key lives in EAS under the owner's Expo account (EXPO_TOKEN, as for the
-# iPhone): on the very first run EAS generates it itself, so no key or password ever
-# goes through the repository or a person. Play App Signing holds the app signing key.
-# Google requires the very first bundle of an app to be uploaded by hand in Play
-# Console: take it from this run's artifact. PLAY_SERVICE_ACCOUNT_JSON then lets this
-# workflow upload by itself.
-# Every push to main that changes the app also builds a bundle and, once Play access is
-# configured, publishes it to the internal testers at once (owner, 2026-12-25: « pareil
-# pour android il faut automatiquement proposer la dernière »). Production stays manual.
+# Builds the Android App Bundle with EAS on this runner, from main, keeps it as an artifact, and sends it to a Google
+# Play track. Called by mobile-release.yml once every check has passed, and only when the native part of the app is new
+# (docs/mises-a-jour-app.md): the rest reaches the phones without the store. By hand for another track or a new bundle.
+# The upload key lives in EAS under the owner's Expo account (EXPO_TOKEN, as for the iPhone); Play App Signing holds
+# the app signing key. Called, it goes to the internal testers at once (owner, 2026-12-25: « pareil pour android il
+# faut automatiquement proposer la dernière »). Production stays manual.
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'mobile/**'
-      - '.github/workflows/android-play.yml'
+  workflow_call:
+    secrets:
+      EXPO_TOKEN:
+        required: true
+      PLAY_SERVICE_ACCOUNT_JSON:
+        required: false
   workflow_dispatch:
     inputs:
       track:

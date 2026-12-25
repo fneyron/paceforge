@@ -27,6 +27,7 @@ import { readWidget } from './src/widget';
 import { clearWidget, writeWidget } from './src/widget-native';
 import { kindOf } from './src/problems';
 import { pagePost, problems, userAgent } from './src/problems-native';
+import { followUpdates, tellRefusedUpdate } from './src/updates-native';
 import { PageStatusBar } from './src/status-bar';
 import healthIcon from './assets/tabs/health.png';
 import coachingIcon from './assets/tabs/coaching.png';
@@ -126,6 +127,19 @@ function Companion() {
     return () => subscription.remove();
   }, []);
   useEffect(() => { if (!pageLoading) sendProblems(); }, [pageLoading]);
+  // A correction received over the air restarts the app: never while something of the athlete's is under way, nor over
+  // what a notification or a link has just asked for.
+  const lastLink = useRef(0);
+  const signingIn = useRef(false);
+  const idle = useEffectEvent(() => !lock.current && !pending.current && !nextNavigation.current && !softNavigation.current &&
+    !phoneReading.current && !signingIn.current && !tapped && Date.now() - lastLink.current > 5000);
+  useEffect(() => {
+    tellRefusedUpdate();
+    const follow = followUpdates(() => idle());
+    void follow(AppState.currentState);
+    const subscription = AppState.addEventListener('change', state => { void follow(state); });
+    return () => subscription.remove();
+  }, []);
   const pending = useRef<Pending | null>(null);
   const lock = useRef(false);
   const lastAttempt = useRef(0);
@@ -266,7 +280,7 @@ function Companion() {
   // Coaching's local reminders (src/reminders.ts): a tap opens Coaching at that day, also from a cold start
   const openReminder = useEffectEvent((data: unknown) => {
     const target = openedUrl(data);
-    if (target) setTapped(target);
+    if (target) { lastLink.current = Date.now(); setTapped(target); }
   });
   // A tap often comes while the app checks the account or syncs, as it does on opening: it waits for that, as a tab's
   // tap does (openTab), and is never dropped.
@@ -287,6 +301,7 @@ function Companion() {
   }, []);
 
   const onAppLink = useEffectEvent((link: string) => {
+    lastLink.current = Date.now();
     if (link === 'paceforge://privacy') openSettings('/mobile/privacy');
     if (link === 'paceforge://devices') openTab('devices');
     if (link === 'paceforge://health') openHealth();
@@ -877,18 +892,20 @@ function Companion() {
   /** The sheet shares no cookie with the app's WebView: a one-time ticket signs it in (server), and it lives only
    * as long as the sheet. It closes on paceforge://devices with the outcome. */
   async function signIn(provider: Provider, link: string) {
+    signingIn.current = true;
     try {
       const outcome = await WebBrowser.openAuthSessionAsync(link, 'paceforge://devices', { preferEphemeralSession: true });
       afterRefresh.current = signInResult(outcome.type === 'success' ? outcome.url : null, provider);
       refreshConnections();
-    } catch (e) { fail(e); }
+    } catch (e) { fail(e); } finally { signingIn.current = false; }
   }
   /** « Mon agenda »: the sheet, signed in by the ticket of its link; then « Mon agenda » with the outcome in one line. */
   async function signInAgenda(provider: string, link: string) {
+    signingIn.current = true;
     try {
       const outcome = await WebBrowser.openAuthSessionAsync(link, agendaScheme, { preferEphemeralSession: true });
       openSettings(agendaReturnUrl(provider, outcome.type === 'success' ? outcome.url : null));
-    } catch (e) { fail(e); }
+    } catch (e) { fail(e); } finally { signingIn.current = false; }
   }
   /** « Mon agenda » › « Calendrier de l’iPhone » (iPhone only): the page asks (connect, refresh, settings); the app
    * reads the phone's calendars and hands the page ONLY busy intervals, which it posts in its own session. A refusal

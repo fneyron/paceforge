@@ -1,0 +1,42 @@
+# The iPhone app itself, on a simulator (mobile.yml, ios-simulator): what no bench shows, the real WKWebView and the
+# system's sign-in sheet. Against tests/android/site.py on the same machine. Run: maestro test tests/ios/walk.yaml
+appId: Fr.paceforge.mobile
+name: Parcours iPhone
+---
+- launchApp:
+    clearState: true
+    clearKeychain: true
+    permissions: { all: allow }
+- extendedWaitUntil: { visible: "Réglages", timeout: 120000 }
+- takeScreenshot: 01-ouverture
+# Réglages alone with « Réessayer » (25 Dec 2026)
+- tapOn: "Réglages"
+- extendedWaitUntil: { visible: "Prénom", timeout: 60000 }
+- assertNotVisible: "Réessayer"
+- assertNotVisible: "Impossible de lire l.association.*"
+- takeScreenshot: 02-reglages
+# A brand, from its row to its own page and back
+- scrollUntilVisible: { element: "Strava.*", direction: DOWN, timeout: 60000 }
+- tapOn: "Strava.*"
+- scrollUntilVisible: { element: "Connecter Strava", direction: DOWN, timeout: 30000 }
+- tapOn: "Connecter Strava"
+- extendedWaitUntil: { visible: "Continuer avec Strava", timeout: 60000 }
+- tapOn: "Continuer avec Strava"
+- extendedWaitUntil: { visible: "AUTORISER", timeout: 60000 }
+- takeScreenshot: 03-strava-marque
+- tapOn: "AUTORISER"
+- extendedWaitUntil: { visible: "Connecté.*", timeout: 60000 }
+- takeScreenshot: 04-strava-connecte
+# Every tab, then Réglages again: its loader stayed over it for ever (25 Dec 2026)
+- tapOn: "Santé"
+- extendedWaitUntil: { visible: "Santé.*", timeout: 60000 }
+- takeScreenshot: 05-sante
+- tapOn: "Coaching"
+- extendedWaitUntil: { visible: "Coaching", timeout: 60000 }
+- takeScreenshot: 06-coaching
+- tapOn: "Courses"
+- extendedWaitUntil: { visible: ".*Trail des Crêtes.*|.*Course test UX.*", timeout: 60000 }
+- takeScreenshot: 07-courses
+- openLink: "paceforge://devices"
+- extendedWaitUntil: { visible: "Prénom", timeout: 60000 }
+- takeScreenshot: 08-reglages-au-retour

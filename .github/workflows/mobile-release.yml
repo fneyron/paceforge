@@ -1,0 +1,102 @@
+name: Give the app's changes to the phones
+
+# Every push to main that touches the app: all the checks first (mobile.yml: the app walked through on Android and
+# iPhone), then the change goes to the installed apps over the air (EAS Update, docs/mises-a-jour-app.md). A new version
+# to install is built only when the native part of the app is new (mobile/native-version.json), once per native part.
+on:
+  push:
+    branches: [main]
+    paths: ['mobile/**', '.github/workflows/mobile-release.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: paceforge-mobile-release
+  cancel-in-progress: false
+
+jobs:
+  checks:
+    uses: ./.github/workflows/mobile.yml
+
+  update:
+    needs: checks
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    outputs:
+      android: ${{ steps.native.outputs.android }}
+      ios: ${{ steps.native.outputs.ios }}
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - run: npm ci
+      - name: Send this version of the app's code to the installed apps
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          TITLE: ${{ github.event.head_commit.message || github.sha }}
+        run: |
+          npx --yes eas-cli@24.12.1 update --channel production --environment production --platform all \
+            --message "$(printf '%s' "$TITLE" | head -n 1 | cut -c1-200)" --non-interactive | tee update.log
+          { echo '```'; cat update.log; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - name: Which native parts no published version has yet
+        id: native
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for platform in android ios; do
+            tag="app-$platform-$(node -p "require('./native-version.json').$platform")"
+            if [ -n "$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/$tag" --jq '.[].ref')" ]; then
+              echo "$platform: installed versions take this change by themselves." >> "$GITHUB_STEP_SUMMARY"
+            else
+              echo "$platform=$tag" >> "$GITHUB_OUTPUT"
+              echo "$platform: new native part, a version to install is being built." >> "$GITHUB_STEP_SUMMARY"
+            fi
+          done
+
+  android:
+    needs: update
+    if: needs.update.outputs.android != ''
+    uses: ./.github/workflows/android-play.yml
+    secrets:
+      EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+      PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+
+  ios:
+    needs: update
+    if: needs.update.outputs.ios != ''
+    uses: ./.github/workflows/ios-testflight.yml
+    secrets:
+      EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+
+  # The mark that a published version holds this native part: a failed build leaves none, and the next push builds again.
+  android-published:
+    needs: [update, android]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - run: gh api "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/$TAG" -f sha="$GITHUB_SHA"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.update.outputs.android }}
+  ios-published:
+    needs: [update, ios]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - run: gh api "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/$TAG" -f sha="$GITHUB_SHA"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.update.outputs.ios }}

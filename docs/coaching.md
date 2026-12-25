@@ -2154,7 +2154,7 @@ les 3 heures), « Retirer », et Réglages › PaceForge › Calendriers.
 3. Elle touche « Partager mon plan », donne le code ; le coach le saisit dans Coaching › Suivre le plan de
    quelqu’un.
 4. L’onglet natif arrive avec la version 1.1.0 de l’app, publiée sur TestFlight par un commit sur `main` dont le
-   message contient `[testflight]` (docs/testflight-without-expo-build-quota.md). En attendant, l’app installée
+   message contient `[testflight]` (remplacé le 25 décembre 2026 : docs/mises-a-jour-app.md). En attendant, l’app installée
    garde la carte en haut d’Activités.
 5. Pour restreindre : `COACHING_BETA_USERS=<e-mails>`. Pour tout éteindre : `COACHING_BETA_USERS=off`. Redéployer.
    Les données restent en base, invisibles ; elles partent avec « Arrêter le coaching » (une fois la fonction
