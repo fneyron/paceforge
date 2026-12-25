@@ -2915,6 +2915,7 @@ html[data-pf-pointer] .pf-cal-weeklink:focus-visible { outline: none; }
 /* tiles: the number on top, its words under it, two by two on a phone (five of them since 2026-12-19) */
 .pf-insights { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 14px 0 0; padding: 0; list-style: none; }
 @media (min-width: 560px) { .pf-insights { grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); } }
+.pf-insight:only-child { grid-column: 1 / -1; }
 .pf-insight { display: flex; flex-direction: column; gap: 2px; padding: 12px 14px; border-radius: 16px; background: rgb(var(--pf-soft)); }
 .pf-insight b { line-height: 1.1; font-family: var(--pf-font-display); font-size: 1.75rem; font-weight: 700; letter-spacing: -.03em; font-variant-numeric: tabular-nums; color: rgb(var(--pf-ink)); }
 .pf-insight span { font-size: .875rem; line-height: 1.25rem; color: rgb(var(--pf-ink)); }
