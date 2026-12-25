@@ -11,7 +11,7 @@ window.pfPlanChat = function (page, signal) {
   if (!form) return;   // the consent, not given yet
   var field = document.getElementById('chat-text'), button = document.getElementById('chat-send'), sent = '';
   var input = document.getElementById('chat-file'), joined = document.getElementById('chat-joined'), sending = false;
-  var FILE_TEXT = 'Voici le planning de mon club. Adapte mon plan.', MAX = 4 * 1024 * 1024, EDGE = 1600;
+  var MAX = 4 * 1024 * 1024, EDGE = 1600;
 
   function chat() { return document.getElementById('chat'); }
   function waiting() { return !!chat().querySelector('.is-waiting'); }
@@ -37,7 +37,7 @@ window.pfPlanChat = function (page, signal) {
     on(view, 'scroll', fit);
   }
 
-  // ── the club's planning: a picture made small here, without its place (a canvas keeps none), or a PDF ──
+  // ── a file joined: a picture made small here, without its place (a canvas keeps none), or a PDF ──
   // An iPhone app that does not say why it would use the camera is closed by iOS when « Prendre une photo » is touched:
   // until its next version, its menu opens the files only (a capture kept in « Fichiers », a PDF)
   if (window.ReactNativeWebView && /iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent) && !window.paceforgeNativeCamera) {
@@ -118,6 +118,7 @@ window.pfPlanChat = function (page, signal) {
       tag.className = 'pf-chat-file';
       tag.textContent = file;
       mine.insertBefore(tag, mine.firstChild);
+      if (!text) mine.lastChild.remove();   // sent without a word: nothing is said in their place
     }
     dots.firstChild.innerHTML = '<i class="pf-chat-dots" aria-hidden="true"><b></b><b></b><b></b></i>';
     page.querySelectorAll('.pf-chat-about, .pf-chat-about-t').forEach(function (e) { e.remove(); });
@@ -134,14 +135,11 @@ window.pfPlanChat = function (page, signal) {
     var by = e.detail.requestConfig.parameters;
     sent = String((by.get ? by.get('text') : by.text) || '').trim();
     var file = from === form && input.files.length ? (input.files[0].type === 'image/jpeg' ? 'Photo' : 'PDF') : '';
-    var typed = sent;
-    sent = sent || (file ? FILE_TEXT : '');
-    if (!sent) return;
+    if (!sent && !file) return;
     sending = !!file;
     // sent from a session's own buttons: the start of a message on it is no longer to finish
     if (from === form || (from.matches('.pf-chat-about') && field.value === field.defaultValue)) field.value = '';
     show(sent, file);
-    sent = typed;
     if (file) joined.hidden = true;   // (kept until it has gone: a failure shows it again)
     ready();
   });

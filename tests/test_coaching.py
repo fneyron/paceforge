@@ -507,6 +507,27 @@ async def test_moving_a_session_swaps_with_the_one_already_there(client, people,
     assert "à partir d’aujourd’hui" in r.text and (await db_session.get(CoachingSession, a.id)).day == days[1]
 
 
+async def test_a_move_is_taken_back_as_it_was(client, people, beta, db_session, same_today):
+    """« Annuler » after a move: both sessions back, pins included, once — never another person's plan."""
+    athlete = people.athlete
+    _as(client, athlete)
+    await _plan(client, db_session, athlete)
+    rows = [r for r in await _rows(db_session, athlete) if r.day > same_today]
+    a, b = rows[0], rows[1]
+    before = {r.id: (r.day, r.pinned, r.origin) for r in rows}
+    r = await client.post(f"/coaching/sessions/{a.id}/move", data={"to": b.day.isoformat()}, headers=HTMX)
+    token = re.search(r'name="token" value="([^"]+)"', r.text).group(1)
+    assert 'id="coach-undo"' in r.text and before[a.id][0] != (await db_session.get(CoachingSession, a.id)).day
+    r = await client.post("/coaching/moved-back", data={"token": token}, headers=HTMX)
+    assert r.status_code == 200 and "pf-coach-error" not in r.text and 'id="coach-undo"' not in r.text
+    got = {r.id: (r.day, r.pinned, r.origin) for r in await _rows(db_session, athlete)}
+    assert (got[a.id], got[b.id]) == (before[a.id], before[b.id])
+    for bad in (token, "n’importe quoi"):  # changed again since, or not ours
+        r = await client.post("/coaching/moved-back", data={"token": bad}, headers=HTMX)
+        assert "Ce déplacement ne s’annule plus." in r.text
+    assert (await db_session.get(CoachingSession, a.id)).day == before[a.id][0]
+
+
 async def test_fait_pas_faite_and_the_ressenti_are_saved_on_the_tap(client, people, beta, db_session, same_today):
     athlete = people.athlete
     _as(client, athlete)

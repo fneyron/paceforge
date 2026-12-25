@@ -150,10 +150,10 @@ def clean_target(hours, minutes) -> int | None:
     if not h and not m:
         return None
     if not (h or "0").isdecimal() or not (m or "0").isdecimal() or len(h) > 3 or int(m or 0) > 59:
-        raise Invalid("Indique ton objectif en heures et minutes.")
+        raise Invalid("Indique le temps visé en heures et minutes.")
     target = (int(h or 0) * 60 + int(m or 0)) * 60
     if not TARGET_RANGE[0] <= target <= TARGET_RANGE[1]:
-        raise Invalid("Indique un objectif de 10 minutes au moins.")
+        raise Invalid("Indique un temps visé de 10 minutes au moins.")
     return target
 
 

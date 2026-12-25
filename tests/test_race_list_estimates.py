@@ -44,7 +44,7 @@ async def test_future_card_matches_detail_prediction_without_setting_an_objectiv
     shown = card(html, route.id)
     assert 'class="pf-label block">Estimation</span>' in shown
     assert f'class="pf-big pf-next-v">{sim._hm(expected)}</span>' in shown
-    assert "Objectif 23h00" in shown if target else "Fixe ton objectif" in shown
+    assert "Temps visé 23h00" in shown if target else "Fixer un temps visé" in shown
     await db_session.refresh(route)
     assert route.target_time_s == target
     assert route.params_json == original_params and route.course_json == original_course

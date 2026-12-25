@@ -699,6 +699,12 @@ def cell(day: date, ctx: Ctx, selected: date, *, full: bool, shown: list[date], 
     today = ctx.today
     rows = ctx.by_day.get(day, [])
     items = [_session_item(r, ctx, full=full, shown=shown) for r in rows]
+    # the session that takes the day left when another is put here (services/coaching.move): shown before the drop
+    trade = next((r.id for r in rows if r is not ctx.moving and r.status == co.PLANNED and r.kind != cp.RACE
+                  and not cp.is_event(r.structure)), None)
+    for item in items:
+        item["trade"] = item["id"] == trade
+        item["held"] = ctx.moving is not None and item["id"] == ctx.moving.id
     said = [_said(r, ctx) for r in rows]
     for run in ctx.extras.get(day, []):
         laps = ctx.laps.get(run.id)
@@ -739,6 +745,8 @@ def cell(day: date, ctx: Ctx, selected: date, *, full: bool, shown: list[date], 
            "rest": not items and not went and in_plan and not off and not paused}
     if ctx.moving is not None:
         out["target"], out["warn"] = cv.drop(day, ctx.moving, today, ctx.free, ctx.hard)
+        out["source"] = day == ctx.moving.day
+        out["trades"] = trade is not None and ctx.moving.day >= today  # a day gone by is not given in exchange
     return out
 
 
@@ -1232,7 +1240,7 @@ def page(state: co.State, *, d: date | None = None, w: date | None = None, m: da
         "head": cv.header(state, coach), "strip": strip(state, shown_mondays, monday), "week": week, "month": mon_view,
         "detail": detail(selected, ctx, base), "pause": pause_line(ctx),
         "moving": {"id": moving.id, "what": f"{cp.title(moving.kind, moving.structure)} {hm(moving.minutes)}",
-                   "hard": moving.kind in cp.HARD} if moving else None,
+                   "hard": moving.kind in cp.HARD, "cls": cv.KIND_CLASS.get(moving.kind, "easy")} if moving else None,
         "ressenti": list(enumerate(cp.RESSENTI, start=1)),
         # the plan's sport and the other one (docs/coaching.md › « Le vélo »): a session added says which; the kinds
         # in the plan's words, each with its two words for the select that follows « Sport »

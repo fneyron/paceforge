@@ -75,15 +75,15 @@ def _reset_forms(html: str) -> dict:
 
 
 def test_the_sentence_names_only_what_is_set():
-    assert reset_sentence(["objective", "pins", "stops"]) == "Objectif, heures fixées et arrêts reviennent aux estimations."
-    assert reset_sentence(["objective"]) == "Objectif revient à l'estimation."
+    assert reset_sentence(["objective", "pins", "stops"]) == "Temps visé, heures fixées et arrêts reviennent aux estimations."
+    assert reset_sentence(["objective"]) == "Temps visé revient à l'estimation."
     assert reset_sentence(["stops"]) == "Arrêts reviennent aux estimations."
     assert reset_sentence(["pins", "hr_cap"]) == "Heures fixées et plafond cardio reviennent aux estimations."
     assert reset_sentence([k for k, _ in OWN_LABELS]) == (
-        "Objectif, heures fixées, arrêts, plans de rechange et plafond cardio reviennent aux estimations.")
+        "Temps visé, heures fixées, arrêts, plans de rechange et plafond cardio reviennent aux estimations.")
     assert reset_sentence([]) == ""
     # the order is the page's, whatever the order asked
-    assert reset_sentence(["stops", "objective"]) == "Objectif et arrêts reviennent aux estimations."
+    assert reset_sentence(["stops", "objective"]) == "Temps visé et arrêts reviennent aux estimations."
 
 
 async def test_the_action_shows_only_when_something_is_set(as_user: AsyncClient):
@@ -102,7 +102,7 @@ async def test_the_action_shows_only_when_something_is_set(as_user: AsyncClient)
     own = await _create(as_user, cps=_own_cps())
     html = (await as_user.get(f"/simulator/routes/{own}")).text
     assert _reset_forms(html) == {"own-reset-hero": True, "own-reset-menu": True}
-    assert ">Objectif, heures fixées et arrêts reviennent aux estimations.</p>" in html
+    assert ">Temps visé, heures fixées et arrêts reviennent aux estimations.</p>" in html
     assert f'action="/api/simulator/routes/{own}/reset" data-reset="go"' in html  # the confirmation posts as a form
     assert "Revenir à l&#39;estimation</button>" in html or "Revenir à l'estimation</button>" in html  # the objective editor's own
 
@@ -179,7 +179,7 @@ async def test_every_reader_of_the_plan_shows_the_estimate_after_a_reset(as_user
         return out
 
     before = await readings(own)
-    assert "Objectif 5h17" in before["print"] or "Plan " in before["print"]
+    assert "Temps visé 5h17" in before["print"] or "Plan " in before["print"]
     assert "5h17" in (await as_user.get("/simulator")).text  # « Mes courses »: his objective on the card
     assert before["csv"] != (await readings(plain))["csv"]  # his own plan differs from the estimate's
     assert (await as_user.post(f"/api/simulator/routes/{own}/reset", headers=JSON)).status_code == 200
@@ -189,7 +189,7 @@ async def test_every_reader_of_the_plan_shows_the_estimate_after_a_reset(as_user
     times = lambda t: re.findall(r"\b\d{1,2}:\d{2}\b", t)  # noqa: E731
     assert times(after["print"]) == times(estimate["print"]) and times(after["gpx"]) == times(estimate["gpx"])
 
-    assert "Estimé " in after["print"] and "Objectif 5h17" not in after["print"]
+    assert "Estimé " in after["print"] and "Temps visé 5h17" not in after["print"]
     # « Mes courses »: no objective on the card any more
     page = (await as_user.get("/simulator")).text
     assert "5h17" not in page and f'/simulator/routes/{own}"' in page

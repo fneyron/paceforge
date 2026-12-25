@@ -32,7 +32,7 @@ EXTRA_WORD = "Sortie"  # a run outside the plan, as a day's block reads
 UNDO = {co.DONE: "Annuler « fait »", co.MISSED: "Annuler « pas faite »"}
 # which time the plan runs on, said once in the header: the race page's objective, the simulator's estimate, or —
 # no prediction — a rough guess
-TIME_WORD = {co.OBJECTIVE: "Objectif", co.ESTIMATE: "Estimation", co.ROUGH: "Environ"}
+TIME_WORD = {co.OBJECTIVE: "Temps visé", co.ESTIMATE: "Estimation", co.ROUGH: "Environ"}
 # the form (docs/coaching.md › « La forme »): the athlete reads why, with the way to Santé, never the number; a
 # coach reads that the session was adapted, never why (no health word reaches a coach's page)
 FORM_ATHLETE = "Séance allégée : récupération basse ce matin"
