@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}Mettre l’app à jour{% endblock %}
+{% block head %}<meta name="robots" content="noindex">{% endblock %}
+{#- opened by the notification of a new version (routers/notifications.update_app): the installed apps open PaceForge's own
+    pages only, so this one hands over to the store; its button stays for the way back, or if nothing opened. -#}
+{% macro said() %}
+        <h1 class="pf-h1 pf-auth-h1 mb-2">Mettre l’app à jour</h1>
+        {% if store %}
+        <p class="text-sm text-gray-500 leading-relaxed">Touche « Mettre à jour » dans {{ store }}.</p>
+        <a href="{{ url }}" id="store" class="pf-btn pf-btn-primary mt-6">Ouvrir {{ store }}</a>
+        <p class="mt-4"><a href="/coaching" class="pf-btn pf-btn-secondary">Retour à mon plan</a></p>
+        {% if in_app %}
+        <script>
+        // Once per tap: a page brought back by the system does not open the store again.
+        if (location.search !== "?vu") {
+            window.addEventListener("load", function () {
+                setTimeout(function () {
+                    history.replaceState(history.state, "", "/mise-a-jour?vu");
+                    location.href = document.getElementById("store").href;
+                }, 400);
+            });
+        }
+        </script>
+        {% endif %}
+        {% else %}
+        <p class="text-sm text-gray-500 leading-relaxed">Ouvre cette page sur ton téléphone. Le site, lui, est toujours à jour.</p>
+        <a href="/coaching" class="pf-btn pf-btn-secondary mt-6">Retour à mon plan</a>
+        {% endif %}
+{% endmacro %}
+{% block content_public %}
+<div class="pf-auth-page">
+<main id="main-content" tabindex="-1" class="pf-auth">
+    <div class="w-full max-w-sm text-center">
+        <a href="/" class="pf-logo pf-auth-logo" aria-label="PaceForge, accueil">{% include "partials/_logo_mark.html" %}<span>PaceForge</span></a>
+        {{ said() }}
+    </div>
+</main>
+</div>
+{% endblock %}
