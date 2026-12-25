@@ -26,8 +26,8 @@ from app.dependencies import get_current_user, get_db
 from app.models.lactate import LactateTest
 from app.models.user import User
 from app.routers.official_connectors import _queue_backfill
-from app.services import (block_response, coaching, coaching_today, coros, d_prime, fatigue_decay, health_consent, lactate,
-                          late_speed, runner_form, sante_first, sante_guide)
+from app.services import (block_response, coaching, coros, d_prime, fatigue_decay, health_consent, lactate,
+                          late_speed, runner_form, sante_first, sante_guide, sante_now)
 from app.services.sante import health_page
 from app.services.watch_sync_status import sync_notice
 from app.services.viz import d_full
@@ -133,13 +133,13 @@ async def _health_context(db: AsyncSession, user: User, r: str | None = None) ->
     # its curve, small, with its two marks (owner, 2026-12-18: « plus de graphiques visuels moins de texte »)
     lactate_card = dict(test=last, levels=levels,
                         chart=lactate.chart(last, levels=levels) if last and levels and "lt1" in levels else None)
-    # today's planned session, one line under the rings that opens Coaching at that day (owner, 2026-12-20)
-    try:  # only for an account that has Coaching: the line must not lead to a 404
-        today = (await coaching_today.today_session(db, user.id, (await coaching.clock(db, user)).today)
-                 if coaching_for(user) else None)
+    # what the day holds, as tiles under the rings (owner, 2026-12-25: a reel of a one-screen dashboard; the session of
+    # the day was one line since 2026-12-20): the session and the next race (services/sante_now)
+    try:  # the session only for an account that has Coaching: its tile must not lead to a 404
+        now_tiles = await sante_now.tiles(db, user, (await coaching.clock(db, user)).today, coaching_for(user))
     except Exception:  # never the page's failure
-        logger.exception("Santé's today line failed for user %d", user.id)
-        today = None
+        logger.exception("Santé's tiles of the day failed for user %d", user.id)
+        now_tiles = []
     # Forme de coureur: the critical speed week after week and the race times it gives (owner, 2026-12-20)
     try:
         runner = await runner_form.runner_form(db, user.id, (await coaching.clock(db, user)).today, version)
@@ -188,7 +188,7 @@ async def _health_context(db: AsyncSession, user: User, r: str | None = None) ->
         nights_tip = None
     waiting = bool(first and first["link"] == "arriving")
     return {"user": user, "first": first, "nights_tip": nights_tip, "sync_first": waiting, "plan_offered": bool(first and coaching_for(user)), "coros": status, "page": page, "auto_sync": auto_sync, "lactate_card": lactate_card,
-            "today_session": today, "runner": runner, "late": late, "reserve": reserve, "decay": decay,
+            "now_tiles": now_tiles, "runner": runner, "late": late, "reserve": reserve, "decay": decay,
             "guide_own": guide,
             "blocks": blocks,
             "consent_card": health_consent.texts() if consent_card else None,
