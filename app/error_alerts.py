@@ -1,6 +1,7 @@
 """Error alerts by e-mail (owner, 2026-12-20: « brancher les alertes d'erreur »: the COROS outage of 17 Dec 2026 ran
 15 h before anyone saw it). Every log record at ERROR or above, from the web app and the workers, is mailed to
 ALERT_EMAIL through the app's own SMTP (services/email): no third party, nothing while the address is empty.
+The way of a server without an error tracker: with SENTRY_DSN set, Bugsink receives the errors and mails them.
 
 - One mail per kind of error (its logger and its exception type, else its message's template) per ALERT_EVERY_S, and
   MAX_PER_DAY at most per process: a broken sync that fails every minute sends one mail an hour, never a flood.
@@ -109,8 +110,9 @@ class AlertHandler(logging.Handler):
 
 
 def install() -> bool:
-    """The handler on the root logger, once per process; whether alerts are on."""
-    if not settings.ALERT_EMAIL.strip():
+    """The handler on the root logger, once per process; whether alerts are on. Off while the tracker is on
+    (app.sentry): it receives the same errors and mails the new ones, one channel instead of two."""
+    if not settings.ALERT_EMAIL.strip() or settings.SENTRY_DSN.strip():
         return False
     root = logging.getLogger()
     if not any(isinstance(h, AlertHandler) for h in root.handlers):  # again after Celery set its own logging up

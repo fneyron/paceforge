@@ -5,8 +5,11 @@ Three sources, one table (app_problems): the app and the pages (routers/problems
 (app.exceptions), and the brands' connections, each followed from the tap to the return (`began`, `finished`,
 `failed`): one that never comes back is a problem too, found by the sweep.
 
-A new problem goes out by mail with the other alerts (app.error_alerts), except the QUIET kinds: a deploy's minute of
-502s, a refused address. The owner's page lists them all (`listing`).
+Each one goes to the error tracker (Bugsink, app.sentry.tell), which groups them, keeps the trace, the version and the
+device, and mails the owner when a new one appears (owner, 25 Dec 2026: « il faut juste mettre sur bugsink non ? »,
+« ca ne doit pas etre visible des user »): no page of the app shows them. Without a tracker (SENTRY_DSN empty), a new
+problem leaves by mail with the other alerts (app.error_alerts), except the QUIET kinds: a deploy's minute of 502s, a
+refused address.
 
 Never health data: a message keeps no figure nor quoted text, a stack only its places in the code, an address only
 its path without its identifiers.
@@ -17,25 +20,23 @@ import hashlib
 import logging
 import re
 from datetime import datetime, timedelta, timezone
-from typing import Any
 
 from sqlalchemy import delete, func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.config import settings
+from app import sentry
 from app.log_redaction import redact
 from app.models.problem import AppProblem, ConnectAttempt
-from app.models.user import User
 
 logger = logging.getLogger(__name__)
 
-# kind: what it is called on the page and in the mail
+# kind: what it is called in the tracker and in the mail
 KINDS = {"plantage": "L’app s’est fermée toute seule", "connexion": "Connexion refusée ou ratée",
          "inacheve": "Connexion jamais terminée", "ecran": "Message d’erreur affiché",
          "serveur": "Page en erreur", "script": "Bouton ou page qui ne répond plus",
          "reseau": "Serveur injoignable", "refus": "Demande refusée"}
-QUIET = ("reseau", "refus")  # on the page, never by mail
+QUIET = ("reseau", "refus")  # a warning in the tracker, never a mail of ours
 SOURCES = {"android": "Android", "iphone": "iPhone", "site": "Site"}
 BRANDS = {"strava": "Strava", "coros": "COROS", "garmin": "Garmin", "polar": "Polar", "oura": "Oura", "whoop": "WHOOP",
           "withings": "Withings", "wahoo": "Wahoo", "google": "Google Agenda", "microsoft": "Outlook"}
@@ -43,10 +44,8 @@ BRANDS = {"strava": "Strava", "coros": "COROS", "garmin": "Garmin", "polar": "Po
 TAPPED, ASKED, CONFIRM, PROVIDER = 1, 2, 3, 4
 STEPS = {TAPPED: "Bouton touché", ASKED: "Fenêtre de connexion demandée", CONFIRM: "Fenêtre de connexion ouverte",
          PROVIDER: "Page de la marque ouverte"}
-STEP_WORDS = {TAPPED: "Bouton", ASKED: "Demande", CONFIRM: "Fenêtre", PROVIDER: "Marque"}  # the same, under the drawing
 LEFT_AFTER = timedelta(minutes=15)  # an attempt without news for that long will not come back
 KEPT = timedelta(days=90)
-SHOWN = timedelta(days=30)
 MAX_VISITOR_ROWS = 500  # what visitors (no account) may fill, at most
 
 _QUOTED = re.compile(r"\"[^\"]*\"|«[^»]*»|“[^”]*”|`[^`]*`")
@@ -119,8 +118,8 @@ def _fingerprint(*parts: object) -> str:
 async def record(db: AsyncSession, *, user_id: int | None, kind: str, message: str,
                  client: dict[str, str] | None = None, brand: str = "", screen: str = "", detail: str = "",
                  step: int | None = None, at: datetime | None = None, alert: bool = True) -> None:
-    """One problem kept (counted when already known) and, new or not, handed to the alerts, which hold back what they
-    said within the hour. `client`: client_of's. Never raises: what went wrong already did. The caller's transaction commits it."""
+    """One problem kept (counted when already known) and, new or not, handed to the tracker, or to the mails, which
+    hold back what they said within the hour. `alert`: False where the caller logs an ERROR itself. `client`: client_of's. Never raises: what went wrong already did. The caller's transaction commits it."""
     said = client or {}
     source, version, device = said.get("source", "site"), said.get("version", "")[:40], said.get("device", "")[:60]
     try:
@@ -131,8 +130,14 @@ async def record(db: AsyncSession, *, user_id: int | None, kind: str, message: s
     except Exception:
         logger.warning("A problem could not be kept (%s, %s)", kind, source, exc_info=True)
         return
-    # a visitor's report is kept, never mailed: anyone can write one
-    if count and alert and kind not in QUIET and user_id is not None:
+    if not count or not alert:
+        return
+    if sentry.on():
+        # anyone can write a visitor's report: sent once, all of a kind in one issue
+        if user_id is not None or count == 1:
+            _track(user_id=user_id, kind=kind, message=clean_message(message), source=source, version=version,
+                   device=device, brand=brand, screen=clean_screen(screen), detail=clean_stack(detail), step=step, at=at)
+    elif kind not in QUIET and user_id is not None:
         _alert(user_id=user_id, kind=kind, message=clean_message(message), source=source, version=version, device=device,
                brand=brand, screen=clean_screen(screen), step=step, count=count)
 
@@ -159,6 +164,25 @@ async def _keep(db: AsyncSession, **row) -> int:
         return (await db.execute(again)).scalar() or 0
 
 
+def _track(*, user_id: int | None, kind: str, message: str, source: str, version: str, device: str, brand: str,
+           screen: str, detail: str, step: int | None, at: datetime | None) -> None:
+    """The problem as an event of the tracker. One issue per problem, whoever met it and on whatever phone: these are
+    its tags. A cut network is one issue for every page."""
+    title = " : ".join(x for x in (BRANDS.get(brand, ""), KINDS[kind].lower() if brand else KINDS[kind]) if x)
+    if step:
+        message = f"{message} Arrêtée après : {STEPS[step].lower()}"
+    group = ([kind] if kind == "reseau" else [kind, brand, screen, message])
+    frames = []
+    for line in reversed(detail.splitlines()):  # the tracker reads the innermost place last
+        place, row, col = line.rsplit(":", 2)
+        fn, _, file = place.rpartition(" ")
+        frames.append({"function": fn or "?", "filename": file, "lineno": int(row), "colno": int(col), "in_app": True})
+    tags = {"appareil": SOURCES[source], "version": version, "système": device, "marque": BRANDS.get(brand, "")}
+    sentry.tell(title=title, message=message, level="fatal" if kind == "plantage" else "warning" if kind in QUIET
+                else "error", group=group if user_id is not None else ["visiteur", kind], where=screen, frames=frames,
+                tags={k: v for k, v in tags.items() if v}, user_id=user_id, at=at)
+
+
 def _alert(*, user_id: int, kind: str, message: str, source: str, version: str, device: str, brand: str, screen: str,
            step: int | None, count: int) -> None:
     where = " ".join(x for x in (SOURCES[source], version) if x)
@@ -170,7 +194,7 @@ def _alert(*, user_id: int, kind: str, message: str, source: str, version: str, 
         lines.append(f"Écran : {screen}")
     if device:
         lines.append(f"Appareil : {device}")
-    lines += [f"Compte n° {user_id}, vu {count} fois", f"{settings.BASE_URL.rstrip('/')}/settings/problemes"]
+    lines += [f"Compte n° {user_id}, vu {count} fois"]
     logger.error("%s", "\n".join(lines), extra={"alert_kind": "|".join((kind, source, brand, screen, message))})
 
 
@@ -247,51 +271,5 @@ async def sweep(db: AsyncSession) -> int:
     return len(rows)
 
 
-# ── the owner's page ─────────────────────────────────────────────────────────────────────────────────────────────
-
 def _aware(moment: datetime) -> datetime:
     return moment if moment.tzinfo else moment.replace(tzinfo=timezone.utc)
-
-
-def ago(moment: datetime) -> str:
-    s = max(0, (_now() - _aware(moment)).total_seconds())
-    if s < 3600:
-        return f"il y a {max(1, int(s // 60))} min"
-    if s < 86400:
-        return f"il y a {int(s // 3600)} h"
-    days = int(s // 86400)
-    return "hier" if days == 1 else f"il y a {days} j"
-
-
-async def open_count(db: AsyncSession) -> int:
-    """The problems of the last 7 days, neither quiet nor solved: the figure on Réglages' row."""
-    return await db.scalar(select(func.count(AppProblem.id)).where(
-        AppProblem.last_at >= _now() - timedelta(days=7), AppProblem.solved_at.is_(None),
-        AppProblem.kind.not_in(QUIET))) or 0
-
-
-async def listing(db: AsyncSession) -> dict:
-    """The page: who met something these 30 days, then each problem, the newest first, the solved ones last."""
-    rows = (await db.execute(select(AppProblem, User.firstname, User.lastname).outerjoin(User, User.id == AppProblem.user_id)
-                             .where(AppProblem.last_at >= _now() - SHOWN)
-                             .order_by(AppProblem.last_at.desc()).limit(200))).all()
-    items: list[dict[str, Any]] = []
-    people: dict[int, dict[str, Any]] = {}
-    for p, first, last in rows:
-        name = " ".join(x for x in (first, f"{last[0]}." if last else "") if x) or (
-            f"Compte {p.user_id}" if p.user_id else "Visiteur")
-        tone = "ok" if p.solved_at else "muted" if p.kind in QUIET else "warn" if p.kind == "inacheve" else "bad"
-        items.append({
-            "title": KINDS[p.kind], "brand": BRANDS.get(p.brand, ""), "kind": p.kind, "tone": tone, "name": name,
-            "source": p.source, "app": " ".join(x for x in (SOURCES.get(p.source, p.source), p.version) if x),
-            "device": p.device, "screen": p.screen, "message": p.message, "detail": p.detail, "count": p.count,
-            "ago": ago(p.last_at), "step": p.step or 0, "step_label": STEPS.get(p.step or 0, "")})
-        if tone in ("bad", "warn"):
-            who = people.setdefault(p.user_id or 0, {"name": name, "count": 0, "tone": "warn"})
-            who["count"] += 1
-            who["tone"] = "bad" if tone == "bad" else who["tone"]
-    order = {"bad": 0, "warn": 0, "muted": 1, "ok": 2}
-    items.sort(key=lambda i: order[i["tone"]])  # stable: the newest first within each
-    return {"open": [i for i in items if order[i["tone"]] == 0], "quiet": [i for i in items if order[i["tone"]] == 1],
-            "solved": [i for i in items if order[i["tone"]] == 2],
-            "people": sorted(people.values(), key=lambda w: -w["count"])}

@@ -91,3 +91,9 @@ def test_install_once(monkeypatch):
     finally:
         for h in [h for h in root.handlers if isinstance(h, ea.AlertHandler)]:
             root.removeHandler(h)
+
+
+def test_one_channel_when_the_tracker_is_on(monkeypatch):
+    monkeypatch.setattr(settings, "ALERT_EMAIL", "alerts@example.org")
+    monkeypatch.setattr(settings, "SENTRY_DSN", "https://k@bugsink.example.org/1")
+    assert ea.install() is False
