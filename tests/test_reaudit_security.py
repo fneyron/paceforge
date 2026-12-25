@@ -183,7 +183,10 @@ async def test_the_known_browser_cookie_is_signed_http_only_and_for_the_auth_rou
     value = cookie.split(";")[0].split("=", 1)[1]
     assert "me@x.fr" not in value and auth_service.known_version(value, user.email) == 0
     assert auth_service.known_version(value, "other@x.fr") is None  # names this account only
-    assert auth_service.known_version(value[:-2] + "xx", user.email) is None  # forged
+    # forged: the signature's first character (its last one holds two unused bits: « xx » for « xw » is the same signature)
+    body, signature = value.rsplit(".", 1)
+    forged = f"{body}.{'A' if signature[0] != 'A' else 'B'}{signature[1:]}"
+    assert auth_service.known_version(forged, user.email) is None
     # a browser remembers its last accounts, the newest first, never one twice
     value = auth_service.known_cookie(value, "other@x.fr", 3)
     value = auth_service.known_cookie(value, user.email, 1)
