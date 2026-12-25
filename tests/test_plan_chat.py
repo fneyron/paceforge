@@ -400,3 +400,13 @@ async def test_the_chat_opens_over_the_page(client, db_session, athlete, talking
     page = (await client.get("/coaching")).text
     assert page.index("js/plan-chat.js") < page.index("js/chat-button.js") and "htmx" in page
     assert (await client.get(URL)).text.count("js/plan-chat.js") == 1
+
+
+@pytest.mark.parametrize("exc", [None, RuntimeError("boom")])
+async def test_the_client_made_for_an_answer_is_closed_with_it(client, db_session, athlete, talking, queued,  # noqa: F811
+                                                               monkeypatch, exc):
+    made = FakeAI(_says(), exc=exc)
+    monkeypatch.setattr(plan_chat, "make_client", lambda: made)
+    await client.post(URL, data={"text": "Ma semaine est-elle trop chargée ?"}, headers=HTMX)
+    assert await plan_chat.answer(db_session, queued[-1]) is (exc is None)
+    assert len(made.calls) == 1 and made.closed

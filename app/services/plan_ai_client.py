@@ -161,9 +161,13 @@ async def propose(dossier: dict, client=None) -> Result:
 
 
 async def send(req: dict, client=None) -> tuple[Result, str]:
-    """The request made: its outcome (status, tokens billed) and the answer's text, empty unless the status is OK."""
+    """The request made: its outcome (status, tokens billed) and the answer's text, empty unless the status is OK.
+    A client made here is closed here, in the loop that opened its connections: each Celery task runs its own loop, and
+    a client left open is closed by the garbage collector in a later one (« Event loop is closed », 25 Dec 2026)."""
+    if client is None:
+        async with make_client() as own:
+            return await send(req, own)
     model = req["model"]
-    client = client or make_client()
     try:
         response = await client.messages.create(**req)
     except anthropic.BadRequestError as e:

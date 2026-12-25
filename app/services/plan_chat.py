@@ -417,6 +417,7 @@ async def answer(db: AsyncSession, message_id: int, now: datetime | None = None,
     user_id, call_id = m.user_id, m.call_id
     user = await db.get(User, user_id)
     result, said, proposal = client.Result(client.ERROR, detail="not_sent"), None, None
+    own = None  # the client made here, closed here: in the loop that opened its connections (plan_ai_client.send)
     try:
         plan = await co.get_plan(db, user_id)
         model = settings.PLAN_AI_MODEL.strip()
@@ -431,7 +432,8 @@ async def answer(db: AsyncSession, message_id: int, now: datetime | None = None,
             if question is not None:
                 past = [x for x in history if x.id < question.id][-HISTORY:]
                 files = await _files(past, question)
-                ai = ai or make_client()
+                if ai is None:
+                    ai = own = make_client()
                 req = request(d, past, question, model, files)
                 if await _too_long(req, files, ai):
                     said = Answer(answer=FILE_LONG, changes=[])
@@ -453,6 +455,9 @@ async def answer(db: AsyncSession, message_id: int, now: datetime | None = None,
         await db.rollback()
         logger.exception("Plan chat: the answer failed for user %d", user_id)
         said, result.status = None, client.ERROR
+    finally:
+        if own is not None:
+            await own.close()
     if said is None:
         logger.warning("Plan chat: no answer for user %d (%s)", user_id, result.detail or result.status)
     call = await db.get(PlanAiCall, call_id) if call_id else None

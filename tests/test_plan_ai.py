@@ -109,6 +109,17 @@ class FakeAI:
                                usage=SimpleNamespace(input_tokens=9100, output_tokens=1400,
                                                      cache_read_input_tokens=1900, cache_creation_input_tokens=0))
 
+    closed = False
+
+    async def close(self):
+        self.closed = True
+
+    async def __aenter__(self):
+        return self
+
+    async def __aexit__(self, *exc):
+        await self.close()
+
 
 def _proposal(*changes) -> pac.Proposal:
     return pac.Proposal(changes=list(changes), summary="Ta semaine s’allège un peu : 3 footings trop rapides.")
@@ -1120,3 +1131,18 @@ def test_the_evaluation_says_why_it_never_holds_real_garmin_data():
     text = (ROOT / "scripts" / "plan_ai_eval.py").read_text(encoding="utf-8")
     assert "art. 15.11" in text and "Never put real Garmin data here, nor in any test fixture" in text
 
+
+@pytest.mark.parametrize("exc", [None, RuntimeError("boom")])
+async def test_the_client_made_for_a_call_is_closed_with_it(monkeypatch, exc):
+    """Left open, it was closed by the garbage collector in a later task's loop: « Event loop is closed »."""
+    made = FakeAI(_proposal(), exc=exc)
+    monkeypatch.setattr(pac, "make_client", lambda: made)
+    if exc is None:
+        assert (await pac.send({"model": "m"}))[0].status == pac.OK
+    else:
+        with pytest.raises(RuntimeError):
+            await pac.send({"model": "m"})
+    assert made.closed
+    given = FakeAI(_proposal())
+    await pac.send({"model": "m"}, given)
+    assert not given.closed  # the caller's client is the caller's to close
