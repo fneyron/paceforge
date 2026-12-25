@@ -97,7 +97,7 @@ def _nightly(key: str, c: dict) -> dict | None:
     if night is not None:
         place = _place(night, lo, hi) if band else None
         rows.append(_row("Cette nuit", viz.num(night, digits, unit), (NIGHT[place] if place else "") + ("" if place == "in" else ONE_NIGHT),
-                         "ok" if place == "in" else "warn" if place == spec["bad"] else None))
+                         None))  # a night alone is never good nor bad: the 7 nights are (owner, 2026-12-25)
     if band:
         ref = c["reference"]
         rows.append(_row("Ta zone", f"{viz.num(lo, digits)} à {viz.num(hi, digits, unit)}",
@@ -239,13 +239,13 @@ def _load(c: dict) -> dict | None:
         return None
     ec = c["ec"]
     v, lo, hi = ec["pct"][-1], ec["lo"], ec["hi"]
-    text = {"low": "Semaine allégée : utile pour récupérer ou s’affûter.", "ok": "Proche de ton habitude.",
-            "high": "Ta charge monte plus vite que ton habitude."}[c["tone"]]
+    text = {"low": "Moins que ta semaine la plus légère : utile pour récupérer ou s’affûter.", "ok": "Comme d’habitude.",
+            "high": "Plus que ta semaine la plus chargée."}[c["tone"]]
     return {"lead": "Tes 7 derniers jours comparés à ta semaine habituelle, qui vaut 100 %.",
-            "scale": _scale(v, lo, hi, low=f"{lo}{viz.NBSP}%", high=f"{hi}{viz.NBSP}%", now=f"{v}{viz.NBSP}%", span=(0, max(200, v * 1.1)),
-                            tone={"high": "warn", "ok": "ok"}.get(c["tone"], "none"), zone="fourchette de référence"),
+            "scale": _scale(v, lo, hi, low=f"{lo}{viz.NBSP}%", high=f"{hi}{viz.NBSP}%", now=f"{v}{viz.NBSP}%", span=(0, max(200, v * 1.1, hi * 1.1)),
+                            tone={"high": "warn", "ok": "ok"}.get(c["tone"], "none"), zone="tes semaines habituelles"),
             "rows": [_row("7 jours", f"{v}{viz.NBSP}%", text, {"high": "warn", "ok": "ok"}.get(c["tone"])),
-                     _row("La bande", f"{lo} à {hi}{viz.NBSP}%", "Une fourchette tirée d’études, discutée : un repère, pas une limite.", cls="is-band")]}
+                     _row("La bande", f"{lo} à {hi}{viz.NBSP}%", "De ta semaine la plus légère à la plus chargée, sur 11 semaines.", cls="is-band")]}
 
 
 def _zones(z: dict | None) -> dict | None:
@@ -267,7 +267,7 @@ def build(page: dict) -> dict:
         out[key] = _nightly(key, page[key]) if page.get(key) else None
     resp = page.get("respiration")
     if resp and resp.get("chart"):
-        out["respiration"] = _spread(resp["chart"], lead="Combien de fois tu respires par minute en dormant.", unit="resp./min", digits=1,
+        out["respiration"] = _spread(resp["chart"], lead="Combien de fois tu respires par minute en dormant.", unit="/min", digits=1,
                                      one="Dernière nuit", many="nuits")
     if page.get("temperature"):
         out["temperature"] = _temperature(page["temperature"])

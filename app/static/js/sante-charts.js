@@ -426,11 +426,15 @@
     // Sommeil et VFC: one point per night, the usual VFC band
     // Volume: the 12 weeks, easy and intense stacked, the complete weeks' mean
     weeks: function (d, t) {
+      var most = Math.max.apply(null, d.easy.map(function (v, k) { return v + d.hard[k]; }).concat(d.mean || 0, 60));
+      var hours = [1, 2, 3, 4, 5, 6, 8, 10, 15, 20].find(function (h) { return h * 180 >= most; }) || Math.ceil(most / 180);
       return Object.assign(base(t), {
         grid: { left: 40, right: 8, top: 14, bottom: 24 },
         xAxis: { type: "category", data: d.labels, axisTick: { show: false }, axisLine: { lineStyle: { color: t.line } },
                  axisLabel: { ...axisText(t), interval: function (j) { return j % 4 === 3 || j === 0; } } },
-        yAxis: { type: "value", splitNumber: 3, axisLabel: { ...axisText(t), formatter: function (v) { return v ? hm(v / 60) : "0"; } },
+        // lines on whole hours (it drew 3h20, 6h40, 10h00)
+        yAxis: { type: "value", min: 0, max: hours * 3 * 60, interval: hours * 60,
+                 axisLabel: { ...axisText(t), formatter: function (v) { return v ? v / 60 + " h" : "0"; } },
                  splitLine: { lineStyle: { color: t.line } } },
         tooltip: Object.assign(base(t).tooltip, { trigger: "axis", axisPointer: { type: "shadow" },
                                                    formatter: function (ps) { return d.titles[ps[0].dataIndex]; } }),
@@ -525,30 +529,34 @@
     },
 
     // Calendrier: 12 weeks, a square a day, its shade its minutes
-    // Charge cumulée (owner, 2026-12-21): the Entraînement % a point a week, against the 80–130 % reference
+    // Charge cumulée (owner, 2026-12-21): the Entraînement % a point a week, in the band of its own usual weeks (the
+    // ring's range): grey under it, orange over it. A week past the top is drawn at the top, its number in its tip
     load: function (d, t) {
-      var n = d.pct.length, warn = t.warn, low = t.c("--pf-gray-500"), iv = d.top > 250 ? 100 : 50;
+      var n = d.pct.length, iv = d.top > 250 ? 100 : 50, top = Math.ceil(d.top / iv) * iv;
+      var tone = function (k) { return d.sides[k] === "more" ? t.warn : d.sides[k] === "less" ? t.c("--pf-gray-500") : t.ink; };
+      var edge = function (data, fill) {
+        return { type: "line", data: data, stack: "usual", symbol: "none", silent: true, z: 1, tooltip: { show: false },
+                 lineStyle: { opacity: 0 }, areaStyle: fill ? { color: t.c("--pf-state-ok", 0.16), opacity: 1 } : undefined };
+      };
       return Object.assign(base(t), {
         grid: { left: 10, right: 50, top: 10, bottom: 22 },
         xAxis: { type: "category", data: d.labels, boundaryGap: false, axisTick: { show: false },
                  axisLine: { lineStyle: { color: t.line } },
                  axisLabel: { ...axisText(t), interval: 0, formatter: function (v, j) { return d.months[j] || ""; } } },
-        yAxis: { type: "value", position: "right", min: 0, interval: iv, max: Math.ceil(d.top / iv) * iv,
+        yAxis: { type: "value", position: "right", min: 0, interval: iv, max: top,
                  axisLabel: { ...axisText(t), formatter: function (v) { return v === 100 ? "habituel" : v === 0 ? "" : v + " %"; } },
                  splitLine: { show: false } },
         tooltip: Object.assign(base(t).tooltip, { trigger: "axis", formatter: function (ps) { return d.titles[ps[0].dataIndex]; },
                                                    axisPointer: { type: "line", lineStyle: { color: t.muted, type: "dashed", width: 1 } } }),
-        visualMap: { show: false, type: "piecewise", dimension: 1, seriesIndex: 0,
-                     pieces: [{ lt: d.lo, color: low }, { gte: d.lo, lte: d.hi, color: t.ink }, { gt: d.hi, color: warn }] },
-        series: [{ type: "line", data: d.pct, symbol: "circle", symbolSize: 7, z: 5, lineStyle: { width: 2.5 },
-                   markArea: { silent: true, itemStyle: { color: t.c("--pf-state-ok", 0.16) },
-                               data: [[{ yAxis: d.lo }, { yAxis: d.hi }]] },
+        series: [edge(d.los.map(function (v) { return Math.min(v, top); })),
+                 edge(d.his.map(function (v, k) { return Math.min(v, top) - Math.min(d.los[k], top); }), true),
+                 { type: "line", z: 5, symbol: "circle", symbolSize: 7, lineStyle: { width: 2.5, color: t.ink },
+                   data: d.pct.map(function (v, k) { return { value: Math.min(v, top), itemStyle: { color: tone(k) } }; }),
                    markLine: { silent: true, symbol: "none", label: { show: false },
                                lineStyle: { color: t.muted, type: "dashed", width: 1 }, data: [{ yAxis: 100 }] },
                    markPoint: { silent: true, symbol: "circle", symbolSize: 11,
-                                itemStyle: { color: t.surface, borderWidth: 2.5,
-                                             borderColor: d.pct[n - 1] > d.hi ? warn : d.pct[n - 1] < d.lo ? low : t.ink },
-                                label: { show: false }, data: [{ coord: [n - 1, d.pct[n - 1]] }] } }]
+                                itemStyle: { color: t.surface, borderWidth: 2.5, borderColor: tone(n - 1) },
+                                label: { show: false }, data: [{ coord: [n - 1, Math.min(d.pct[n - 1], top)] }] } }]
       });
     },
 

@@ -20,7 +20,7 @@ SIGNALS = {
     "steps": ("Pas", "pas", 0, 2000, "Le mouvement de ta journée, à comparer à tes habitudes."),
     "hr_day": ("FC sur 24 h", "bpm", 0, 20,
                "Moyenne des relevés reçus, activité et sommeil compris. Ce n’est pas ta FC au repos."),
-    "resp_night": ("Respiration nocturne", "resp./min", 1, 4,
+    "resp_night": ("Respiration nocturne", "/min", 1, 4,
                    "À lire avec tes autres valeurs nocturnes et ton ressenti."),
     "resp_day": ("Respiration sur 24 h", "resp./min", 1, 4,
                  "Moyenne des relevés du téléphone, éveil et sommeil compris. À distinguer de la respiration nocturne."),

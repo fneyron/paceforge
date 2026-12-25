@@ -18,7 +18,7 @@
 {% endmacro %}
 
 {#- the week's load in a word and an arrow, beside the card's name; the range it reads is named in the drawing -#}
-{% macro load_word(c) %}{% set w = {"low": ("↓", "allégée"), "high": ("↑", "en forte hausse")}.get(c.tone, ("→", "régulière")) %}<p class="pf-flag is-{{ {"high": "warn", "ok": "ok"}.get(c.tone, "none") }}" title="{{ c.word }}"><span aria-hidden="true">{{ w[0] }}</span> {{ w[1] }}</p>{% endmacro %}
+{% macro load_word(c) %}{% if c.tone != "ok" %}<p class="pf-flag is-{{ "warn" if c.tone == "high" else "none" }}"><span aria-hidden="true">{{ "↑" if c.tone == "high" else "↓" }}</span> {{ c.word|lower }}</p>{% endif %}{% endmacro %}
 
 {% macro load(c) %}
 <figure class="pf-load-ratio">
