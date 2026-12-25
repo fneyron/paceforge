@@ -174,12 +174,13 @@ async def session(request: Request, nonce: str, user: User = Depends(get_current
 # the names the app is sent (its results, the sign-in sheet's pages): Garmin's app in full, « Garmin Connect »
 # (app.connectors.NAMES); plain text, an older app prints it as it comes
 PROVIDERS = {"coros": "COROS", "garmin": "Garmin Connect", "strava": "Strava", "polar": "Polar", "oura": "Oura",
-             "whoop": "WHOOP", "withings": "Withings"}
+             "whoop": "WHOOP", "withings": "Withings", "wahoo": "Wahoo"}
 HEALTH_PROVIDERS = ("coros", "garmin", "polar", "oura", "whoop", "withings")  # their connection asks for the consent to health data
+OFFICIAL = HEALTH_PROVIDERS + ("wahoo",)  # every official link the app signs in; Wahoo brings activities only (25 Dec. 2026)
 # Oura and WHOOP: their official link only, offered in the app while it is active for the account (16 Dec. 2026);
 # an older app ignores their keys
-OFFICIAL_ONLY = ("garmin", "polar", "oura", "whoop", "withings")  # Withings (20 Dec. 2026), Polar (23 Dec.) likewise
-Provider = Literal["coros", "garmin", "strava", "polar", "oura", "whoop", "withings"]
+OFFICIAL_ONLY = ("garmin", "polar", "oura", "whoop", "withings", "wahoo")  # Withings (20 Dec. 2026), Polar (23 Dec.) likewise
+Provider = Literal["coros", "garmin", "strava", "polar", "oura", "whoop", "withings", "wahoo"]
 TICKET_TTL_S = 120  # the app opens its sign-in sheet at once: a ticket older than this was never used for it
 TICKET_SALT = "mobile-oauth"
 
@@ -233,7 +234,7 @@ async def _connections(db: AsyncSession, user: User, nonce: str, **extra) -> dic
     # the former Garmin link is closed (4 Dec. 2026): Garmin is never « connected » but through its official link
     states = {"coros": await coros_status(db, user.id), "garmin": {"connected": False},
               "strava": strava_status(user)}
-    for key in HEALTH_PROVIDERS:  # an official link (app.connectors) is that brand's link
+    for key in OFFICIAL:  # an official link (app.connectors) is that brand's link
         if ready(key) and await official.connection_for(db, user.id, key):
             states[key] = await official.status(db, user.id, key)
         elif ready(key) and key not in states:
@@ -241,7 +242,7 @@ async def _connections(db: AsyncSession, user: User, nonce: str, **extra) -> dic
     # Oura and WHOOP while they are off: not a word (no key; the app then shows neither)
     # which connections sign in through the official flow, in the sign-in sheet (« link »): said only while one is
     # active, an extra key older apps ignore
-    sheet = {key: True for key in HEALTH_PROVIDERS if visible_to(key, user.id)}
+    sheet = {key: True for key in OFFICIAL if visible_to(key, user.id)}
     details = {key: _detail(key, w) for key, w in states.items()}
     # Garmin while its official connection is not offered nor held: « closed », the app shows no row and no button
     # for it (older apps, which ignore the key, open /connections/garmin: a sentence, no form); for an athlete it
@@ -407,7 +408,7 @@ async def _redeem(db: AsyncSession, ticket: str, provider: str) -> User | None:
 
 
 # Garmin, Oura and WHOOP only through their official flow, while it is active
-SheetProvider = Literal["coros", "strava", "garmin", "polar", "oura", "whoop", "withings"]
+SheetProvider = Literal["coros", "strava", "garmin", "polar", "oura", "whoop", "withings", "wahoo"]
 
 
 def _sheet_open(provider: str) -> None:

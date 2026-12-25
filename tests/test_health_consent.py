@@ -90,12 +90,29 @@ async def test_the_consent_is_recorded_with_its_version(client, db_session, newc
         assert newcomer.health_consent_at is None and not health_consent.given(newcomer)
         before = datetime.now(timezone.utc)
         r = await c.post("/sante/consentement", data={"next": "/coros/connect?region=europe", "accept": "1"})
-        assert r.status_code == 303 and r.headers["location"] == "/coros/connect?region=europe"
+        # a page that goes on by itself, never a redirect: Chrome holds a form's redirects to form-action 'self'
+        assert r.status_code == 200 and "location" not in r.headers
+        assert 'id="next" href="/coros/connect?region=europe"' in r.text
     assert newcomer.health_consent_version == HEALTH_CONSENT_VERSION
     assert newcomer.health_consent_at >= before and health_consent.given(newcomer)
     # asked again only for another text
     newcomer.health_consent_version = "2020-01-01"
     assert not health_consent.given(newcomer)
+
+
+@pytest.mark.parametrize("provider", ["coros", "garmin", "polar", "oura", "whoop", "withings"])
+def test_a_connection_started_in_the_app_comes_back_to_it_after_the_consent(provider):
+    """The first source of health data asks for the consent on its way: lost there, « next=app » left the app's sheet
+    open on the site's Réglages, the source linked (seen on the emulator, 25 Dec 2026)."""
+    assert safe_next(f"/connect/{provider}?next=app") == f"/connect/{provider}?next=app"
+    assert safe_next(f"/connect/{provider}?next=ailleurs") == f"/connect/{provider}"
+
+
+@pytest.mark.parametrize("target,leaves", [
+    ("/connect/garmin?next=app", True), ("/connect/withings", True), ("/coros/connect?region=chine", True),
+    ("/connections/garmin", False), ("/sante", False), ("/settings#donnees", False)])
+def test_only_a_provider_sign_in_leaves_the_site(target, leaves):
+    assert health_consent.leaves_site(target) is leaves
 
 
 async def test_the_consent_page_never_sends_elsewhere(client, newcomer, no_commit):

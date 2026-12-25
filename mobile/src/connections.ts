@@ -1,10 +1,10 @@
 import { trusted } from './api';
 
-export const providers = ['coros', 'garmin', 'polar', 'oura', 'whoop', 'withings', 'strava'] as const;
+export const providers = ['coros', 'garmin', 'polar', 'oura', 'whoop', 'withings', 'wahoo', 'strava'] as const;
 export type Provider = typeof providers[number];
 /** Oura and WHOOP (16 Dec. 2026): their official link only, sent by a server that offers them. An older server sends
  * neither: they are then « closed » (no row, no button). */
-const optional: readonly Provider[] = ['polar', 'oura', 'whoop', 'withings'];  // Withings (20 Dec. 2026) and Polar (23 Dec.) likewise
+const optional: readonly Provider[] = ['polar', 'oura', 'whoop', 'withings', 'wahoo'];  // Withings (20 Dec. 2026), Polar (23 Dec.) and Wahoo (25 Dec.) likewise
 /** The connections whose data PaceForge erases when they are disconnected: COROS's contract, Oura's §5(f), WHOOP's §4. */
 export const erasedOnDisconnect: readonly Provider[] = ['coros', 'oura', 'whoop'];
 export type ConnectionState = 'connected' | 'disconnected' | 'reconnect' | 'syncing' | 'attention';
@@ -19,7 +19,7 @@ export type ConnectionAction = { provider: Provider; kind: 'sync' | 'disconnect'
 /** Each connection's name on screen. Garmin's is its app's full name (its brand guidelines, « Authenticating
  * applications »: « Garmin Connect », never abbreviated): its buttons, its confirmation, its sign-in message. */
 export const providerNames: Record<Provider, string> = { coros: 'COROS', garmin: 'Garmin Connect', polar: 'Polar', oura: 'Oura',
-  whoop: 'WHOOP', withings: 'Withings', strava: 'Strava' };
+  whoop: 'WHOOP', withings: 'Withings', wahoo: 'Wahoo', strava: 'Strava' };
 const states: ConnectionState[] = ['connected', 'disconnected', 'reconnect', 'syncing', 'attention'];
 const empty: ConnectionDetail = { lastSync: null, notice: null };
 

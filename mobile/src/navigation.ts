@@ -27,6 +27,18 @@ export function messagePageUrl(transport: string, logical: string, frame: string
   return soft(transport) && soft(logical) && sameScreen(transport, frame) && data?.page_url === logical
     ? logical : transport;
 }
+// Android's WebView names the site alone (« https://paceforge.fr »), never the page, as the sender of a message
+// (react-native-webview: WebMessageListener's sourceOrigin); iOS names the page. The site itself then says which page
+// sent it (page_url), or it is the page shown. Without it no answer was ever recognised on Android: a connection's
+// check, the account's, Health Connect's association waited until their time-out. Another origin is never renamed.
+export function senderUrl(transport: string, raw: string, shown: string): string {
+  if (transport !== ORIGIN) return transport;
+  try {
+    const page = JSON.parse(raw)?.page_url;
+    if (typeof page === 'string' && trusted(page)) return page;
+  } catch { /* not one of the site's messages: the checks that follow refuse it */ }
+  return trusted(shown) ? shown : transport;
+}
 // The pages know their own way back and what a second touch on the active tab does (the site's static/js/back.js). An
 // older page, without it: the tab's page.
 export function tabAgainScript(path: string): string {

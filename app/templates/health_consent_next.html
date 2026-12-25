@@ -1,0 +1,12 @@
+<!doctype html>
+{#- After the consent's form, on the way to a provider's sign-in: this page goes there itself (health_consent.leaves_site:
+    Chrome refuses a form whose redirects leave the site). The link is for a browser that runs no script. -#}
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Connexion · PaceForge</title>
+{% include "partials/_fonts.html" %}
+<link rel="stylesheet" href="/static/css/theme.css?v={{ request.app.state.asset_v('css/theme.css') if request is defined and request else 0 }}">
+<script>if(matchMedia('(prefers-color-scheme: dark)').matches)document.documentElement.classList.add('dark');</script>
+<style>body{font:16px/1.6 var(--pf-font-text);color:rgb(var(--pf-ink));background:rgb(var(--pf-bg));margin:0;padding:24px 20px}a{color:rgb(var(--pf-accent))}</style>
+</head><body><p role="status">Accord enregistré. <a id="next" href="{{ next }}">Continuer</a></p>
+<script>location.replace(document.getElementById('next').href);</script>
+</body></html>

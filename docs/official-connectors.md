@@ -917,6 +917,17 @@ retrouvé (même sport, départ à 3 min, distance à 15 %) et rattaché.
    feuille officielle Garmin dès que le serveur l’offre (`official.garmin`) ; rien d’autre à livrer. Une app plus
    ancienne ouvre `/connections/garmin`, qui n’affiche plus qu’une phrase : la mettre à jour avant d’ouvrir Garmin.
 
+### Dans l’app Android et dans Chrome (25 déc. 2026)
+
+- La WebView Android ne donne que l’origine (`https://paceforge.fr`) comme expéditeur d’un message, jamais la page :
+  l’app rejetait donc toutes les réponses du site, et aucune connexion ne pouvait s’y faire. `senderUrl`
+  (`mobile/src/navigation.ts`) prend la page que le site déclare, seulement si l’origine est la nôtre. Le banc natif
+  tourne aussi dans ce mode (`NATIVE_SENDER=origin`).
+- Chrome applique `form-action` à toutes les redirections qui suivent un formulaire : après l’accord santé,
+  « Continuer » n’ouvrait pas la marque. La réponse est maintenant une page qui y va d’elle-même
+  (`health_consent.leaves_site`). Ne pas revenir à une redirection.
+- Wahoo passe, comme les autres, par la feuille de connexion de l’app.
+
 ## Bascule depuis les anciens liens
 
 Garmin : **fait le 4 déc.**, sans attendre l’officiel (voir la section suivante). Ce qui suit vaut pour COROS.

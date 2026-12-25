@@ -486,6 +486,11 @@ Console ; ensuite, `PLAY_SERVICE_ACCOUNT_JSON` (compte de service avec accès à
 l'application dans Play Console) permet au workflow d'envoyer lui-même sur la
 piste choisie, en `draft` tant que l'application n'a jamais été publiée.
 
+Depuis le 25 déc. 2026, `READ_SLEEP` et `READ_HEART_RATE_VARIABILITY` sont retirées de `app.json` : Google refuse
+tout envoi, test interne compris, tant que sa déclaration santé ne les nomme pas. L’app ne lit donc pas encore les
+nuits de Health Connect. Une fois la déclaration complétée, remettre ces deux lignes suffit (`src/health.android.ts`
+les demande dès qu’elles y sont).
+
 Dans Play Console : déclaration Health Connect (types lus : poids, masse grasse,
 pas, fréquence cardiaque, fréquence respiratoire, sommeil, variabilité cardiaque, lecture en arrière-plan),
 sécurité des données alignée sur l'App Store, politique de confidentialité
@@ -662,3 +667,10 @@ automatique, les connexions directes précèdent leurs copies Apple.
 
 Lactate : repris le 17 décembre 2026 (`../docs/lactate-seuils.md`) ; le panneau « Seuils lactate » de Santé
 s’affiche dans l’app comme sur le site. Aucune permission ajoutée.
+
+## Une connexion essayée sur un vrai Android
+
+Le banc de `tests/browser/native` joue les écrans dans un navigateur : il ne voit ni la WebView d’Android ni la fenêtre
+de connexion de Chrome. Le job `android-emulator` de `.github/workflows/mobile.yml` installe donc l’app sur un émulateur
+et relie Strava, puis Polar (avec l’accord santé), jusqu’au retour dans l’app (`tests/android`). Les pages des marques y
+sont remplacées par une page de test. Ses captures d’écran sont dans l’artefact `paceforge-android-emulator`.

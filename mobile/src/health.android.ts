@@ -4,9 +4,13 @@ import * as Crypto from 'expo-crypto';
 import { ChangePlan, Daily, HealthResult, NIGHTS_TOKEN, ReadBudget, SleepResult, Metric, labels, latestWeighIn, valid, windows } from './types';
 import { collectConnectNights } from './health-connect-nights';
 import { healthReader } from './health-read';
+import app from '../app.json';
 const records: Record<Metric, RecordType> = { weight: 'Weight', body_fat: 'BodyFat', steps: 'Steps', hr_day: 'HeartRate', resp_day: 'RespiratoryRate' };
 // The nights also read HeartRate and RespiratoryRate, already asked for the days.
-const nightTypes: RecordType[] = ['SleepSession', 'HeartRateVariabilityRmssd'];
+// Asked only once app.json declares them: Google Play refuses a bundle with READ_SLEEP or READ_HEART_RATE_VARIABILITY
+// until its health form names them (README.md, « Google Play »). Adding the two permissions back is all it takes.
+const nightTypes: RecordType[] = app.expo.android.permissions.includes('android.permission.health.READ_SLEEP')
+  ? ['SleepSession', 'HeartRateVariabilityRmssd'] : [];
 const readTypes: RecordType[] = [...Object.values(records), ...nightTypes];
 export const backgroundTypes: readonly string[] = readTypes;
 // Background reads have a smaller Health Connect quota: once refused, stop until the next run.
