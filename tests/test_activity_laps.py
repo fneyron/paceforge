@@ -254,6 +254,18 @@ def test_the_watch_s_own_kilometre_laps_are_not_the_athlete_s():
     assert not al.auto_laps(laps(*[1000] * 5, 600, 1000, 867)) and al.auto_laps(joined, pieces=2)
 
 
+def test_a_garmin_watch_s_kilometre_laps_stored_a_little_short_are_still_its_own():
+    """Owner, 25 Dec 2026, a 3.9 km run without a press: « découpé en km encore alors qu’elle n’a pas fait de lap ».
+    Each stored lap lacked the metres between its last sample and the next one."""
+    def laps(*dists):
+        return [{"distance": d, "moving_time": 440} for d in dists]
+
+    assert al.auto_laps(laps(1000.6, 978.4, 979.0, 866.3))
+    assert al.auto_laps([*laps(1000, 1000, 1000), {"moving_time": 1}])  # stopped right on the kilometre
+    assert not al.auto_laps([*laps(1000), {"moving_time": 60}, *laps(1000)])
+    assert not al.auto_laps(laps(900, 900, 900)) and not al.auto_laps(laps(1500, 1500, 1500))
+
+
 async def test_the_page_hides_auto_laps_whatever_their_count_and_keeps_real_ones(as_user, db_session, test_user):
     auto = [{"distance": 1000, "moving_time": 282 + 14 * (i % 8)} for i in range(8)] + [
         {"distance": 499.11, "moving_time": 173}]  # nine laps for 8.5 km
