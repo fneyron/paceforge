@@ -114,7 +114,7 @@ export const WebView=forwardRef((props:any,ref:any)=>{
    w.softTasks=(w.softTasks||[]).concat([{nonce,target}]);
    if(w.commitSoftBeforeReady&&w.softTabs){
     w.actual=target;setActual(target);
-    w.oldHistory=()=>{current.current.onLoadEnd({nativeEvent:{url:target}});current.current.onNavigationStateChange({url:target,loading:false});};
+    w.oldHistory=()=>{current.current.onLoadEnd({nativeEvent:{url:target,navigationType:'other'}});current.current.onNavigationStateChange({url:target,loading:false});};
    }
    if(!w.holdSoft)queueMicrotask(()=>w.finishSoft());
   }
@@ -148,7 +148,7 @@ export const WebView=forwardRef((props:any,ref:any)=>{
  // state: a reply sent between a commit and the next render was read against the previous document and ignored.
  w.reply=(overrides:any={})=>{const actual=w.actual,url=new URL(actual),inline=!url.pathname.startsWith('/mobile/');return current.current.onMessage({nativeEvent:{url:sender(w.staleFrame?w.frameURL:actual),data:JSON.stringify({type:'session',...(inline?{page_url:actual}:{}),nonce:inline?w.nonce:url.searchParams.get('nonce'),transport:inline?'inline':undefined,user_id:1,...overrides})}})};
  w.navigate=(url:string)=>commit(url);
- w.softWebNavigate=(url:string)=>{w.actual=url;setActual(url);w.oldHistory=()=>{current.current.onLoadEnd({nativeEvent:{url}});current.current.onNavigationStateChange({url,loading:false});};};
+ w.softWebNavigate=(url:string)=>{w.actual=url;setActual(url);w.oldHistory=()=>{current.current.onLoadEnd({nativeEvent:{url,navigationType:'other'}});current.current.onNavigationStateChange({url,loading:false});};};
  // A page that took another's place in the document, as react-native-webview tells it on Android (doUpdateVisitedHistory)
  // (loading: the WebView's progress is not at 100, whatever began it; no end follows)
  w.androidPush=(url:string,loading=false)=>{w.actual=url;setActual(url);current.current.onLoadStart?.({nativeEvent:{url,loading}});current.current.onNavigationStateChange({url,loading});};
@@ -159,6 +159,8 @@ export const WebView=forwardRef((props:any,ref:any)=>{
   return ['about:blank',...(current.current.originWhitelist||[])].some((x:string)=>new RegExp('^'+x.replace(/[|\\{}()[\]^$+*?.]/g,'\\$&').replace(/-/g,'\\x2d').replace(/\\\*/g,'.*')).test(origin));};
  // A document load as the WebView reports it: its start and its end are two events, each followed by a render.
  w.loadDocument=(url:string)=>new Promise<void>(resolve=>{if(current.current.onShouldStartLoadWithRequest({url,navigationType:'click',isTopFrame:true})===false)return resolve();current.current.onLoadStart?.({nativeEvent:{url}});setTimeout(()=>{commit(url);resolve();},30);});
+ // the iPhone says a document's load begun with « loading » false (the page itself went there: a slow change in place)
+ w.iphoneDocument=(url:string)=>{if(current.current.onShouldStartLoadWithRequest({url,navigationType:'other',isTopFrame:true})===false)return;current.current.onLoadStart?.({nativeEvent:{url,loading:false}});current.current.onNavigationStateChange({url,loading:true});commit(url);};
  w.followLink=(url:string)=>{if(!listed(url)){w.unlisted=[...(w.unlisted||[]),url];return false;}return current.current.onShouldStartLoadWithRequest({url,navigationType:'click',isTopFrame:true});};
  w.pull=()=>current.current.onShouldStartLoadWithRequest({url:w.actual,navigationType:'reload',isTopFrame:true});
  w.terminate=()=>current.current.onContentProcessDidTerminate();

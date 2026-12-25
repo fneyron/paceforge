@@ -1170,7 +1170,12 @@ function Companion() {
         }}
         onLoadStart={event => {
           // Android says a page that took another's place in the same document as a load begun and already over
-          if (event.nativeEvent.loading === false && documentReady.current && soft(event.nativeEvent.url) && soft(documentUrl.current)) return;
+          // The iPhone says every document's load begun that way too (it tells no page changed in place here): the
+          // page that loads whole, by itself, the screen a change in place was slow to bring (Réglages, over 20 s) is a
+          // document. Taken for a change in place, the first one stayed waited for ever, and « Connecter » then
+          // answered « PaceForge se charge encore » (iPhone walk, 25 Dec 2026)
+          const tookOver = Platform.OS === 'ios' && !!softNavigation.current && sameScreen(event.nativeEvent.url, softNavigation.current.target);
+          if (!tookOver && event.nativeEvent.loading === false && documentReady.current && soft(event.nativeEvent.url) && soft(documentUrl.current)) return;
           dropInlineCheck();  // the script that asked goes with its page
           pageKnowsBack.current = false; setPageBack(false);
           frameLoading.current = true; cancelledReadingContext.current = null; softNavigation.current = null; setPageLoading(true); documentReady.current = false; pageLoadFailed.current = false; setLoadError('');
