@@ -124,10 +124,12 @@ export const WebView=forwardRef((props:any,ref:any)=>{
   if(!w.holdNavigation)commit(url);
  },[props.source.uri]);
  w.actual=actual;w.source=props.source.uri;w.pullEnabled=props.pullToRefreshEnabled;
- w.webMessage=(data:any)=>current.current.onMessage({nativeEvent:{url:w.staleFrame?w.frameURL:w.actual,data:JSON.stringify({page_url:w.actual,...data})}});
+ // ?android=1: the sender of a message is the site alone (RNCWebView.java, onPostMessage's sourceOrigin), never its page.
+ const sender=(url:string)=>location.search.includes('android')?new URL(url).origin:url;
+ w.webMessage=(data:any)=>current.current.onMessage({nativeEvent:{url:sender(w.staleFrame?w.frameURL:w.actual),data:JSON.stringify({page_url:w.actual,...data})}});
  // The document that answers is the one committed (w.actual, set with the navigation events), not this render's
  // state: a reply sent between a commit and the next render was read against the previous document and ignored.
- w.reply=(overrides:any={})=>{const actual=w.actual,url=new URL(actual),inline=!url.pathname.startsWith('/mobile/');return current.current.onMessage({nativeEvent:{url:w.staleFrame?w.frameURL:actual,data:JSON.stringify({type:'session',page_url:actual,nonce:inline?w.nonce:url.searchParams.get('nonce'),transport:inline?'inline':undefined,user_id:1,...overrides})}})};
+ w.reply=(overrides:any={})=>{const actual=w.actual,url=new URL(actual),inline=!url.pathname.startsWith('/mobile/');return current.current.onMessage({nativeEvent:{url:sender(w.staleFrame?w.frameURL:actual),data:JSON.stringify({type:'session',...(inline?{page_url:actual}:{}),nonce:inline?w.nonce:url.searchParams.get('nonce'),transport:inline?'inline':undefined,user_id:1,...overrides})}})};
  w.navigate=(url:string)=>commit(url);
  w.softWebNavigate=(url:string)=>{w.actual=url;setActual(url);w.oldHistory=()=>{current.current.onLoadEnd({nativeEvent:{url}});current.current.onNavigationStateChange({url,loading:false});};};
  // A page that took another's place in the document, as react-native-webview tells it on Android (doUpdateVisitedHistory)

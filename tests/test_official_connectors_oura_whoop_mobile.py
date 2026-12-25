@@ -80,3 +80,26 @@ async def test_sync_queues_their_pull_and_disconnect_erases(client, db_session, 
     assert not (await db_session.execute(select(HealthMetric.id).where(HealthMetric.source == "Oura"))).first()
     r = await client.post(f"/mobile/connections?nonce={NONCE}&provider=whoop&action=sync")
     assert r.json()["result"] == "WHOOP n’est pas connecté."
+
+
+async def test_wahoo_signs_in_through_the_sheet_too(client, db_session, test_user, no_commit, monkeypatch):
+    """Its « Connecter » used to open the phone's browser, signed in to nothing (25 Dec. 2026)."""
+    login(client, test_user)
+    assert "wahoo" not in (await _status(client))["providers"]
+    monkeypatch.setattr(settings, "WAHOO_CLOUD_ENABLED", True)
+    monkeypatch.setattr(settings, "WAHOO_CLOUD_CLIENT_ID", "wahoo-client")
+    monkeypatch.setattr(settings, "WAHOO_CLOUD_CLIENT_SECRET", "wahoo-secret")
+    test_user.health_consent_at = None  # activities only: no consent to health data asked
+    await db_session.flush()
+    payload = await _status(client)
+    assert payload["official"]["wahoo"] and payload["providers"]["wahoo"] == "disconnected"
+    r = await client.post(f"/mobile/connections?nonce={NONCE}&provider=wahoo&action=link")
+    ticket = r.json()["link"].split("#", 1)[1]
+    async with AsyncClient(transport=client._transport, base_url="https://test") as sheet:
+        r = await sheet.post("/mobile/oauth/wahoo", data={"ticket": ticket})
+        confirm = (await sheet.get(r.headers["location"])).text
+        assert 'href="/connect/wahoo?next=app"' in confirm and "/sante/consentement" not in confirm
+        r = await sheet.get("/connect/wahoo?next=app")
+        state = parse_qs(urlsplit(r.headers["location"]).query)["state"][0]
+        r = await sheet.get(f"/connect/wahoo/callback?error=access_denied&state={state}")
+        assert r.headers["location"] == "paceforge://devices?connection=wahoo&result=cancelled"

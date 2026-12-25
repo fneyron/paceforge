@@ -12,7 +12,7 @@ import { KEYS, KeychainLocked, secure } from './src/secure';
 import { backgroundBlock, backgroundPending, blockBackgroundSync, cancelBackgroundSync, disableBackgroundSync, enableBackgroundSync,
   onBackgroundReport, resetBackgroundState, skipSent, syncExclusively } from './src/background';
 import type { Block } from './src/background-engine';
-import { agendaReturnUrl, agendaScheme, agendaSheetUrl, appShellScript, backScript, calendarFeedUrl, calendarOrigin, destinations, isBridgeUrl, messagePageUrl, prepareNavigationScript, presentationScript, refreshable, reloadable, reloadScript, sameScreen, screenUrl, soft, Tab, tabAgainScript, tabForUrl, tabNavigationScript, tabs } from './src/navigation';
+import { agendaReturnUrl, agendaScheme, agendaSheetUrl, appShellScript, backScript, calendarFeedUrl, calendarOrigin, destinations, isBridgeUrl, messagePageUrl, prepareNavigationScript, presentationScript, refreshable, reloadable, reloadScript, sameScreen, screenUrl, senderUrl, soft, Tab, tabAgainScript, tabForUrl, tabNavigationScript, tabs } from './src/navigation';
 import { ConnectionAction, Connections, Provider, providerNames, signInResult } from './src/connections';
 import { acknowledge, inlineConnectionsScript, inlineSessionScript, Pending, retryBridgeScript, takeReply } from './src/bridge';
 import { DeviceDetail, DevicesScreen } from './src/DevicesScreen';
@@ -498,7 +498,8 @@ function Companion() {
     }
   }
   async function message(event: WebViewMessageEvent) {
-    const transportUrl = event.nativeEvent.url;
+    const transportUrl = senderUrl(event.nativeEvent.url, event.nativeEvent.data, documentUrl.current);
+    if (transportUrl !== event.nativeEvent.url) event = { ...event, nativeEvent: { ...event.nativeEvent, url: transportUrl } };
     // The transport frame stays bound to its last full load. Logical reading
     // URLs are accepted only with explicit page metadata and existing nonces.
     try {
@@ -760,8 +761,8 @@ function Companion() {
    * the Garmin password, is closed (4 Dec. 2026), and nothing opens while the server does not offer the official one. */
   function connectProvider(provider: Provider, known: Connections | null = connections) {
     if (lock.current) return;
-    // Garmin, Polar, Oura, WHOOP and Withings: only while the server offers their official connection to this account
-    if (['garmin', 'polar', 'oura', 'whoop', 'withings'].includes(provider) && !known?.official.includes(provider)) return;
+    // Garmin, Polar, Oura, WHOOP, Withings and Wahoo: only while the server offers their official connection to this account
+    if (['garmin', 'polar', 'oura', 'whoop', 'withings', 'wahoo'].includes(provider) && !known?.official.includes(provider)) return;
     refreshConnections({ provider, kind: 'link' });
   }
   /** The sheet shares no cookie with the app's WebView: a one-time ticket signs it in (server), and it lives only
@@ -1077,7 +1078,7 @@ function Companion() {
               return false;
             }
             // Réglages' « Connecter » of an official connection: the app's screen, its sheet signs in.
-            const official = /^\/connect\/(coros|garmin|polar|oura|whoop|withings)$/.exec(path);
+            const official = /^\/connect\/(coros|garmin|polar|oura|whoop|withings|wahoo)$/.exec(path);
             if (official) { connectFromWeb(official[1] as Provider); return false; }
             return true;
           }

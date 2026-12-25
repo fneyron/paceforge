@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
-import { agendaReturnUrl, agendaScheme, agendaSheetUrl, appShellScript, backScript, calendarFeedUrl, calendarOrigin, destinations, isBridgeUrl, messagePageUrl, prepareNavigationScript, refreshable, reloadable, sameScreen, screenUrl, soft, tabAgainScript, tabForUrl, tabNavigationScript, tabs } from './navigation';
+import { agendaReturnUrl, agendaScheme, agendaSheetUrl, appShellScript, backScript, calendarFeedUrl, calendarOrigin, destinations, isBridgeUrl, messagePageUrl, prepareNavigationScript, refreshable, reloadable, sameScreen, screenUrl, senderUrl, soft, tabAgainScript, tabForUrl, tabNavigationScript, tabs } from './navigation';
 
 test('internal detail pages keep the right native tab; external URLs cannot change it', () => {
   assert.equal(tabForUrl('https://paceforge.fr/accueil'), 'health');
@@ -205,4 +205,15 @@ test('the active tab again and the back key are the page\'s to answer, with a wa
   vm.runInNewContext(backScript, page);
   assert.equal(page.location.href, '');
   assert.equal(JSON.stringify(calls.slice(1)), '["/coaching"]');
+});
+
+test('Android names the site alone as the sender of a message: the page says which one it is', () => {
+  const site = 'https://paceforge.fr', shown = site + '/settings?app_nav=1';
+  const from = (page_url?: unknown) => JSON.stringify({ type: 'connections', page_url });
+  assert.equal(senderUrl(site, from(site + '/settings?app_nav=1#strava'), shown), site + '/settings?app_nav=1#strava');
+  assert.equal(senderUrl(site, from(), site + '/mobile/connections?nonce=a'), site + '/mobile/connections?nonce=a', 'the bridge page says no address: the page shown');
+  assert.equal(senderUrl(site, from('https://evil.example/settings'), shown), shown);
+  assert.equal(senderUrl(site, 'not json', shown), shown);
+  assert.equal(senderUrl(site + '/sante', from(site + '/settings'), shown), site + '/sante', 'iOS names the page: unchanged');
+  assert.equal(senderUrl('https://evil.example', from(site + '/settings'), shown), 'https://evil.example', 'another origin is never renamed');
 });

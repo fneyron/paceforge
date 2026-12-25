@@ -264,6 +264,9 @@ async def health_consent_give(
     logger.info("Health data consent given by user %d", user.id)
     if target == "/settings#donnees":  # Réglages' « Donner mon accord »: said there, as a withdrawal is
         request.session["health_ok"] = "Consentement enregistré."
+    if health_consent.leaves_site(target):
+        return templates.TemplateResponse(request, "health_consent_next.html", context={"next": target},
+                                          headers={"Cache-Control": "no-store"})
     return RedirectResponse(target, status_code=303)
 
 

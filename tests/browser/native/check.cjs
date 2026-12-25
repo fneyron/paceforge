@@ -4,11 +4,12 @@ const openSettings=async p=>{await p.waitForFunction(()=>window.followLink);awai
 // The Coaching tab left on its « Liste » (/activities, a reading page like Santé), then Santé: the tab goes back to it in place
 const listSeen=async p=>{await p.evaluate(()=>fullNavigate('https://paceforge.fr/activities'));await p.evaluate(()=>fullNavigate('https://paceforge.fr/sante'));};
 const assert=require('node:assert/strict'),fs=require('node:fs');
+// NATIVE_SENDER=origin: the same screens with Android's messages, which name the site and never its page (mocks.tsx)
 const bundle=fs.readFileSync(process.env.NATIVE_PREVIEW_BUNDLE||'/tmp/paceforge-native-preview.js','utf8');
 (async()=>{
  const browser=await chromium.launch({headless:true});
  try{
-  async function page(unpaired=false){const p=await browser.newPage({viewport:{width:393,height:852}});await p.route('http://native.test/**',r=>r.fulfill({contentType:'text/html',body:'<html><body style="margin:0"><div id="app" style="height:100dvh;display:flex"></div><script src="/bundle.js"></script></body></html>'}));await p.route('**/bundle.js',r=>r.fulfill({contentType:'text/javascript',body:bundle}));await p.goto('http://native.test/'+(unpaired?'?unpaired=1':''));await p.waitForFunction(()=>window.actual);return p;}
+  async function page(unpaired=false){const p=await browser.newPage({viewport:{width:393,height:852}});await p.route('http://native.test/**',r=>r.fulfill({contentType:'text/html',body:'<html><body style="margin:0"><div id="app" style="height:100dvh;display:flex"></div><script src="/bundle.js"></script></body></html>'}));await p.route('**/bundle.js',r=>r.fulfill({contentType:'text/javascript',body:bundle}));await p.goto('http://native.test/?'+(unpaired?'unpaired=1&':'')+(process.env.NATIVE_SENDER==='origin'?'android=1':''));await p.waitForFunction(()=>window.actual);return p;}
   const p=await page();await p.waitForFunction(()=>window.nonce);
   assert.equal(await p.evaluate(()=>collects),0,'health read before identity verified');
   assert.equal(await p.locator('[data-testid="mock-webview"]').count(),1);

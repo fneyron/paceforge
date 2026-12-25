@@ -33,6 +33,7 @@ jobs:
           node "$NODE_PATH/playwright/cli.js" install --with-deps chromium
           node tests/browser/native/build.cjs
           node tests/browser/native/check.cjs
+          NATIVE_SENDER=origin node tests/browser/native/check.cjs
           node tests/browser/native/background.cjs
           node tests/browser/native/interrupted.cjs
       - name: Check the project with expo-doctor

@@ -24,6 +24,7 @@ const imported: Record<Provider, string> = { coros: 'Activités, sommeil, VFC et
   oura: 'Sommeil et phases, siestes, VFC et fréquence cardiaque de nuit, respiration et poids du profil. Aucune activité.',
   whoop: 'Sommeil et phases, siestes, VFC, respiration et poids du profil. Aucune activité.',
   withings: 'Sommeil et phases, siestes, VFC et fréquence cardiaque de nuit, respiration, poids et masse grasse. Aucune activité.',
+  wahoo: 'Activités sportives. Aucune donnée de santé.',
   strava: 'Activités sportives.' };
 const isProvider = (detail: DeviceDetail): detail is Provider => providers.includes(detail as Provider);
 const when = (iso: string) => new Date(iso).toLocaleString('fr-FR');

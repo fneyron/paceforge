@@ -90,12 +90,21 @@ async def test_the_consent_is_recorded_with_its_version(client, db_session, newc
         assert newcomer.health_consent_at is None and not health_consent.given(newcomer)
         before = datetime.now(timezone.utc)
         r = await c.post("/sante/consentement", data={"next": "/coros/connect?region=europe", "accept": "1"})
-        assert r.status_code == 303 and r.headers["location"] == "/coros/connect?region=europe"
+        # a page that goes on by itself, never a redirect: Chrome holds a form's redirects to form-action 'self'
+        assert r.status_code == 200 and "location" not in r.headers
+        assert 'id="next" href="/coros/connect?region=europe"' in r.text
     assert newcomer.health_consent_version == HEALTH_CONSENT_VERSION
     assert newcomer.health_consent_at >= before and health_consent.given(newcomer)
     # asked again only for another text
     newcomer.health_consent_version = "2020-01-01"
     assert not health_consent.given(newcomer)
+
+
+@pytest.mark.parametrize("target,leaves", [
+    ("/connect/garmin?next=app", True), ("/connect/withings", True), ("/coros/connect?region=chine", True),
+    ("/connections/garmin", False), ("/sante", False), ("/settings#donnees", False)])
+def test_only_a_provider_sign_in_leaves_the_site(target, leaves):
+    assert health_consent.leaves_site(target) is leaves
 
 
 async def test_the_consent_page_never_sends_elsewhere(client, newcomer, no_commit):

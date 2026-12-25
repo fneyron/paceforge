@@ -74,6 +74,8 @@ _FRAGMENTS = ("coros", "garmin", "connections", "donnees", "nouveau-test", "offi
 _SOURCES = ("/coros/connect", "/connections/coros", "/connections/garmin", "/connect/coros", "/connect/garmin",
             "/connect/polar", "/connect/oura", "/connect/whoop", "/connect/withings")
 DEFAULT_NEXT = "/sante"
+# the ones that send on to the provider's own site: never by a redirect of the consent's form (leaves_site)
+_STARTS = tuple(p for p in _SOURCES if p == "/coros/connect" or p.startswith("/connect/"))
 
 
 def texts() -> dict:
@@ -136,6 +138,13 @@ def safe_next(raw: str | None) -> str:
     query = [(k, v) for k, v in parse_qsl(parts.query) if v in allowed.get(k, ())]
     url = parts.path + (f"?{urlencode(query)}" if query else "")
     return url + (f"#{parts.fragment}" if parts.fragment in _FRAGMENTS else "")
+
+
+def leaves_site(target: str) -> bool:
+    """Whether `target` starts a provider's sign-in. Chrome (so Android's sign-in sheet too) holds every redirect that
+    follows a form to the page's form-action, which is this site: sent on by a redirect, « Continuer » did nothing.
+    The page answered to the form then goes there by itself (health_consent_next.html), as a link would."""
+    return urlsplit(target).path in _STARTS
 
 
 def consent_url(next_url: str) -> str:
