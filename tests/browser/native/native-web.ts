@@ -1,5 +1,7 @@
 export * from 'react-native-web';
-export const Platform = { OS:'ios', select:(v:any)=>v.ios??v.default };
+// ?os=android: the app's Android side
+const os=new URLSearchParams(location.search).get('os')||'ios';
+export const Platform = { OS:os, select:(v:any)=>v[os]??v.default };
 // ?state=background starts like an iOS background launch (HealthKit, periodic task): no screen shown.
 // ?missed=1: the app became active while it was starting, before any listener (no change event).
 const params=new URLSearchParams(location.search),appListeners=new Set<(state:string)=>void>();

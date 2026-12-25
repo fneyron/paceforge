@@ -39,6 +39,14 @@ export function senderUrl(transport: string, raw: string, shown: string): string
   } catch { /* not one of the site's messages: the checks that follow refuse it */ }
   return trusted(shown) ? shown : transport;
 }
+// Android's WebView says a load began each time the address changes (react-native-webview: doUpdateVisitedHistory), for
+// a page changed in place too, whose end never comes. The document answers once it is complete, at once if it is.
+export function pageShownScript(nonce: string): string {
+  return `(function () {
+    const shown = () => window.ReactNativeWebView.postMessage(JSON.stringify({type:'page-shown',nonce:${JSON.stringify(nonce)},page_url:location.href}));
+    if (document.readyState === 'complete') shown(); else window.addEventListener('load', shown, { once: true });
+  })(); true;`;
+}
 // The pages know their own way back and what a second touch on the active tab does (the site's static/js/back.js). An
 // older page, without it: the tab's page.
 export function tabAgainScript(path: string): string {

@@ -87,6 +87,11 @@ export const WebView=forwardRef((props:any,ref:any)=>{
    const nonce=JSON.parse(s.match(/nonce:("[^"]+")/)[1]);
    queueMicrotask(()=>w.webMessage({type:'page-account',nonce,user_id:w.actual.includes('/auth/')?null:(w.accountId||1)}));
   }
+  if(s.includes("type:'page-shown'")) {
+   const nonce=JSON.parse(s.match(/nonce:("[^"]+")/)[1]);
+   w.pageShown=()=>w.webMessage({type:'page-shown',nonce});
+   if(!w.holdShown)queueMicrotask(()=>w.pageShown());
+  }
   if(s.includes('window.paceforgeTabs?.cancel?.()')) w.softEpoch=(w.softEpoch||0)+1;
   if(s.includes("type:'tab-navigation'")) {
    const nonce=JSON.parse(s.match(/nonce:("[^\"]+")/)[1]);
@@ -95,7 +100,7 @@ export const WebView=forwardRef((props:any,ref:any)=>{
    w.finishSoft=()=>{
     if(epoch!==(w.softEpoch||0))return;
     if(!w.softTabs)w.webMessage({type:'tab-navigation',nonce,url:target,status:'fallback'});
-    else {w.actual=target;setActual(target);w.webMessage({type:'tab-navigation',nonce,url:target,status:'ready'});}
+    else {if(w.pushLoading!==undefined)w.androidPush(target,w.pushLoading);else{w.actual=target;setActual(target);}w.webMessage({type:'tab-navigation',nonce,url:target,status:'ready'});}
    };
    w.softTasks=(w.softTasks||[]).concat([{nonce,target}]);
    if(w.commitSoftBeforeReady&&w.softTabs){
@@ -136,7 +141,8 @@ export const WebView=forwardRef((props:any,ref:any)=>{
  w.navigate=(url:string)=>commit(url);
  w.softWebNavigate=(url:string)=>{w.actual=url;setActual(url);w.oldHistory=()=>{current.current.onLoadEnd({nativeEvent:{url}});current.current.onNavigationStateChange({url,loading:false});};};
  // A page that took another's place in the document, as react-native-webview tells it on Android (doUpdateVisitedHistory)
- w.androidPush=(url:string)=>{w.actual=url;setActual(url);current.current.onLoadStart?.({nativeEvent:{url,loading:false}});current.current.onNavigationStateChange({url,loading:false});};
+ // (loading: the WebView's progress is not at 100, whatever began it; no end follows)
+ w.androidPush=(url:string,loading=false)=>{w.actual=url;setActual(url);current.current.onLoadStart?.({nativeEvent:{url,loading}});current.current.onNavigationStateChange({url,loading});};
  w.fullNavigate=(url:string)=>{if(current.current.onShouldStartLoadWithRequest({url,navigationType:'other',isTopFrame:true})===false)return;current.current.onLoadStart?.({nativeEvent:{url}});commit(url);};
  // As react-native-webview 13.16.1 (WebViewShared.tsx): a URL whose origin is outside originWhitelist never reaches
  // the app's handler and is not loaded (the library asks the system about it itself; recorded in `unlisted`).
