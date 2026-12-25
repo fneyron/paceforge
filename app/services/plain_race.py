@@ -16,6 +16,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.route import Route
+from app.services.race_plan import TARGET_VERSION
 
 TRAIL, ROAD, BIKE, TRI = "trail", "road", "velo", "tri"
 SPORTS = {TRAIL: "Trail", ROAD: "Route", BIKE: "Vélo", TRI: "Triathlon"}
@@ -155,6 +156,30 @@ def clean_target(hours, minutes) -> int | None:
     if not TARGET_RANGE[0] <= target <= TARGET_RANGE[1]:
         raise Invalid("Indique un temps visé de 10 minutes au moins.")
     return target
+
+
+def change(route, values: dict, target_s: int | None) -> None:
+    """A race without a course as its form (`clean`, `clean_target`) now says it."""
+    values = dict(values)
+    params = {**(route.params_json or {}), "target_v": TARGET_VERSION}  # an objective of the athlete's own
+    legs = values.pop("params_json", {}).get("legs")
+    if route.sport_type == TRI:
+        same_course = legs == list(tri_legs(route)[1:])
+    else:
+        same_course = (values["sport_type"], values["total_distance_km"]) == (
+            route.sport_type, round(route.total_distance_km or 0, 1))
+    params.pop("legs", None)
+    if legs:
+        params["legs"] = legs
+    if same_course:
+        del values["total_distance_km"]  # a GPX gave it to the metre, the form shows it to 100 m
+    else:
+        params.pop("profile", None)  # drawn from another course
+    if not same_course or values["race_date"] != route.race_date:
+        route.result_json = route.result_activity_id = None  # found again on the new day and distance
+    for key, value in values.items():
+        setattr(route, key, value)
+    route.target_time_s, route.params_json = target_s, params
 
 
 def light_profile(points: list[dict], most: int = 80) -> list[dict]:

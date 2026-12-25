@@ -623,6 +623,9 @@ def fixed_state(fixed: tuple[cp.Fixed, ...], plan: CoachingPlan | None = None) -
     club = (plan.fixed or {}).get("club") if plan is not None else None
     if club:
         out["club"] = club  # … and the club's sessions (services/club)
+    corrected = (plan.fixed or {}).get("pace") if plan is not None else None
+    if corrected:
+        out["pace"] = corrected  # … and the threshold pace they corrected (services/plan_pace)
     return out or None
 
 

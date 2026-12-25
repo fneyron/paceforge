@@ -48,5 +48,11 @@ class McpGrant(Base):
         return "polar" in (self.scopes or "").split()
 
     @property
+    def manage(self) -> bool:
+        """The races, the plan's settings and whole weeks written again (services/mcp_actions): a link made before
+        25 Dec 2026 only spoke of changing sessions; one tap in Réglages opens the rest."""
+        return "manage" in (self.scopes or "").split()
+
+    @property
     def health(self) -> bool:
         return "health" in (self.scopes or "").split()

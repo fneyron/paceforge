@@ -182,7 +182,7 @@ async def release(db: AsyncSession, conn_id: int) -> None:
 async def targets_of(db: AsyncSession, user) -> tuple[float | None, object]:
     """The athlete's maximum heart rate and critical speed, as their page reads them."""
     from app.services import coaching as co
-    from app.services import coaching_pace, heart_rate_reference
+    from app.services import heart_rate_reference, plan_pace
 
     c = await co.clock(db, user)
     try:
@@ -191,7 +191,7 @@ async def targets_of(db: AsyncSession, user) -> tuple[float | None, object]:
         logger.exception("Watch targets: the heart-rate reference failed for user %d", user.id)
         reference = user.max_heart_rate
     try:
-        critical = await coaching_pace.for_athlete(db, user.id, c.today, streams=True)
+        critical = await plan_pace.for_athlete(db, user.id, c.today, streams=True)
     except Exception:
         logger.exception("Watch targets: the critical speed failed for user %d", user.id)
         critical = None

@@ -24,7 +24,6 @@ from app.services import plain_race as pr
 from app.services import sante_training as st
 from app.services import tri_estimate
 from app.services.gpx import GpxError, import_course
-from app.services.race_plan import TARGET_VERSION
 
 logger = logging.getLogger(__name__)
 router = APIRouter(tags=["simulator"])
@@ -66,25 +65,7 @@ async def update_race(route_id: int, request: Request, user: User = Depends(get_
         target = pr.clean_target(form.get("h"), form.get("min"))
     except pr.Invalid as exc:
         return _gpx_error(str(exc))
-    params = {**(route.params_json or {}), "target_v": TARGET_VERSION}  # an objective of the athlete's own
-    legs = values.pop("params_json", {}).get("legs")
-    if route.sport_type == pr.TRI:
-        same_course = legs == list(pr.tri_legs(route)[1:])
-    else:
-        same_course = (values["sport_type"], values["total_distance_km"]) == (
-            route.sport_type, round(route.total_distance_km or 0, 1))
-    params.pop("legs", None)
-    if legs:
-        params["legs"] = legs
-    if same_course:
-        del values["total_distance_km"]  # a GPX gave it to the metre, the form shows it to 100 m
-    else:
-        params.pop("profile", None)  # drawn from another course
-    if not same_course or values["race_date"] != route.race_date:
-        route.result_json = route.result_activity_id = None  # found again on the new day and distance
-    for key, value in values.items():
-        setattr(route, key, value)
-    route.target_time_s, route.params_json = target, params
+    pr.change(route, values, target)
     await db.flush()
     await _commit(db)
     return _imported(route, None)

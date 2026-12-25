@@ -16,8 +16,8 @@
     <p class="pf-ev-lead">Compte&nbsp;: {{ user.email or user.firstname }}. Réponse envoyée à <b>{{ host }}</b>.</p>
     {% if local %}<p class="pf-coach-error" role="note">Un programme de cet ordinateur fait la demande. Accepte seulement si tu viens de la lancer toi-même.</p>{% endif %}
     {% if not coaching %}<p class="text-sm text-gray-500">Coaching n’est pas ouvert sur ton compte&nbsp;: seules tes activités seront lisibles.</p>{% endif %}
-    {% call ask("assistant-accord", None, (("calendar", "Ton plan et tes notes"), ("run", "Tes activités"), ("flag", "Tes courses"), ("pencil", "Modifier tes séances")),
-                "Acceptes-tu que " ~ name ~ " lise ces données et modifie tes séances ?",
+    {% call ask("assistant-accord", None, (("calendar", "Ton plan et tes notes"), ("run", "Tes activités"), ("flag", "Tes courses"), ("pencil", "Modifier ton plan et tes courses")),
+                "Acceptes-tu que " ~ name ~ " lise ces données et modifie ton plan et tes courses ?",
                 "Elles partent vers une IA : celle de l’éditeur de l’assistant (Anthropic pour Claude, hors de l’Union européenne). Tu peux le déconnecter à tout moment dans Réglages › Connexions.") %}
     <form method="post" action="/oauth/authorize">
         <input type="hidden" name="csrf_token" value="{{ csrf }}">
@@ -38,7 +38,10 @@
     <ul>
         <li>lire ton plan, tes séances et tes notes&nbsp;;</li>
         <li>lire les activités de ta montre COROS ou Polar (jamais celles de Garmin, Wahoo ou Strava), ta FC maximale et tes allures de référence, et tes courses avec leurs prévisions&nbsp;;</li>
-        <li>ajouter, modifier et déplacer des séances, et supprimer celles que tu as ajoutées.</li>
+        <li>écrire, modifier, déplacer et supprimer des séances, une ou des semaines entières, et noter ce que tu as fait&nbsp;;</li>
+        <li>régler ton plan&nbsp;: objectif, jours, volume, allures, pause, renforcement, ou l’arrêter&nbsp;;</li>
+        <li>créer, modifier et supprimer des courses&nbsp;;</li>
+        <li>changer ta FC maximale et ta puissance seuil et, si tu partages ta santé, ton poids et tes tests (lactate, muscles).</li>
     </ul>
     <p>Tes données suivent les conditions de ton compte chez l’éditeur de l’assistant. Désactives-y l’entraînement des modèles sur tes conversations.</p>
     {% endcall %}

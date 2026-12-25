@@ -19,7 +19,7 @@ from app.models.activity import Activity
 from app.models.mobile import MobileDaily
 from app.services import coaching as co
 from app.services import coaching_plan as cp
-from app.services import health_consent
+from app.services import health_consent, mcp_actions
 from app.services import mcp_tools as tools
 from app.services.activity_dedupe import duplicate_representatives, is_false_start, same_recording, sport_group
 
@@ -274,13 +274,15 @@ def _from_threshold(watch: dict) -> dict:
                     "it. PaceForge's own targets may differ by a few seconds."}
 
 
-async def _paces(db: AsyncSession, c: tools.Caller, today: date, watch: dict) -> dict:
+async def _paces(db: AsyncSession, c: tools.Caller, today: date, watch: dict, fixed: dict | None) -> dict:
     """The paces the plan uses, from the critical speed, when every run it is computed from may be read: without the
     others, the fastest efforts may be missing and the paces would be wrong. Else those of the watch's own estimate."""
     from app.services import coaching_pace as pace
 
     hidden = await tools._hidden_since(db, c, pace.WINDOW_DAYS + 1)
     critical = None if hidden else await pace.for_athlete(db, c.user.id, today)
+    if (set_by_hand := mcp_actions.paces_of(fixed, today, critical)) is not None:
+        return set_by_hand
     if critical is None:
         if watch.get("threshold_pace"):
             return _from_threshold(watch)
@@ -435,10 +437,11 @@ async def read(db: AsyncSession, c: tools.Caller) -> dict:
         "plan": {"sport": tools.SPORT_NAMES[co.plan_sport(plan)], "weeks": weeks,
                  "available_weekdays": [tools.WEEKDAYS[d] for d in plan.weekdays],
                  "long_session_weekday": tools.WEEKDAYS[plan.long_day],
-                 "unavailable_days": sorted(d.isoformat() for d in plan_ai._off_days(plan) if d >= today)},
+                 "unavailable_days": sorted(d.isoformat() for d in plan_ai._off_days(plan) if d >= today),
+                 "settings": mcp_actions.settings_of(plan, today)},
         "race": race,
         "references": {"heart_rate": await _heart_rate(db, c, today, zone, watch),
-                       "paces": await _paces(db, c, today, watch)},
+                       "paces": await _paces(db, c, today, watch, plan.fixed)},
         "sessions": [tools._session(r, plan, shared) for r in sessions],
         "activities_last_28_days": recent,
         "weekly_load": _weeks(rows, hidden, today),

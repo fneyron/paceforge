@@ -157,10 +157,10 @@ async def _hr_reference(db: AsyncSession, athlete: User, c: co.Clock) -> float |
 async def _critical(db: AsyncSession, athlete: User, c: co.Clock, streams: bool = True):
     """The athlete's critical speed from their own runs (coaching_pace), for the sessions' paces; None when the runs
     do not give one."""
-    from app.services import coaching_pace
+    from app.services import plan_pace
 
     try:
-        return await coaching_pace.for_athlete(db, athlete.id, c.today, streams=streams)
+        return await plan_pace.for_athlete(db, athlete.id, c.today, streams=streams)
     except Exception:
         logger.exception("Coaching: the critical speed failed for user %d", athlete.id)
         return None
@@ -618,6 +618,15 @@ def _fixed_tool(plan: CoachingPlan, day: int, weekly: dict) -> dict:
             "warnings": co.fixed_warnings(co.fixed_of(plan), plan.long_day) if kept is not None else []}
 
 
+def _paces_set(plan: CoachingPlan, today: date) -> dict | None:
+    """The threshold pace corrected for a while (services/plan_pace), as its row says it; None without one."""
+    from app.services import plan_pace
+    from app.services.viz import d_long
+
+    now = plan_pace.said(plan.fixed, today)
+    return {"pace": f"{now[0] // 60}:{now[0] % 60:02d}", "until": d_long(now[1]).split(" ", 1)[1]} if now else None
+
+
 async def _tools(db: AsyncSession, scope: Scope, plan: CoachingPlan, code: str | None = None,
                  runs: list | None = None, state: co.State | None = None) -> dict:
     # the form option: offered only with the health consent and an index in Santé (a switch, nothing else)
@@ -635,7 +644,8 @@ async def _tools(db: AsyncSession, scope: Scope, plan: CoachingPlan, code: str |
                for u, link in await co.followers_of(db, scope.athlete.id)]
     return {"feed": feed_urls(plan), "coaches": coaches, "health_consent": consent, "code": code,
             "form": offer, "agenda": await _agenda(db, plan, c),
-            "ai": ai, "availability": coaching_method.availability(state) if state else None,
+            "paces": _paces_set(plan, c.today), "ai": ai,
+            "availability": coaching_method.availability(state) if state else None,
             # « Mes séances sur ma montre » (services/watch_targets): its state and the way to its switch in Réglages,
             # only while it exists for this athlete (a Garmin link, the feature on); never a follower's
             "watch": None if scope.coach else await watch_targets.block(db, scope.athlete)}
@@ -959,6 +969,20 @@ async def coaching_availability(request: Request, scope: Scope = Depends(own_sco
     request.session["dispos_ok"] = "Enregistré. Tes séances à venir suivent."
     logger.info("Coaching: availability saved for user %d", scope.athlete.id)
     return RedirectResponse(tool_url("dispos"), status_code=303)
+
+
+@router.post("/coaching/allures/auto")
+async def coaching_paces_auto(scope: Scope = Depends(own_scope), db: AsyncSession = Depends(get_db)):
+    """« Annuler » on the corrected threshold pace: the sessions' paces are PaceForge's own again."""
+    from app.services import plan_pace
+
+    plan = await co.get_plan(db, scope.athlete.id)
+    if plan is None:
+        raise HTTPException(status_code=404)
+    plan_pace.put(plan, None)
+    await db.commit()
+    watch_targets.queue(scope.athlete.id)  # the same sessions, other targets
+    return RedirectResponse(tool_url("options"), status_code=303)
 
 
 @router.post("/coaching/stop")
