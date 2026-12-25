@@ -65,6 +65,17 @@ def mcp_url() -> str:
     return f"{issuer()}/mcp"
 
 
+def new_url() -> str:
+    """The same server under a second address: Claude keeps the tools it read once for an address, for a day and more,
+    even after a reconnection (anthropics/claude-ai-mcp#137, #1182); it has read nothing yet under this one."""
+    return f"{issuer()}/mcp/2"
+
+
+def is_ours(resource: str) -> bool:
+    """An address of this server, as a client names what it wants a token for (RFC 8707)."""
+    return resource.rstrip("/") in (mcp_url(), new_url(), issuer())
+
+
 # ── the clients ─────────────────────────────────────────────────────────────
 
 def is_loopback(uri: str) -> bool:
