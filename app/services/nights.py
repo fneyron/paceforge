@@ -167,6 +167,12 @@ ALERT_END_BPM = 3  # (H) an alert episode ends on a night at or under the median
 RESP_UP_MIN = 1.0  # (H) breaths/min
 RESP_UP_SD = 2  # (H)
 RESP_SD_PRIOR = 0.5  # (H) σ0, breaths/min (Miller 2020)
+# the skin temperature's usual range: its median ± the larger of 0.5 °C and 2 SD, the SD shrunk towards 0.3 °C, all (H).
+# Oura's finger reading rose by 0.63 ± 1 °C with a fever (Smarr 2020, 50 adults); a cold room, a hand out of the
+# blanket or the menstrual cycle move it as much: it never flags a day alone, it only adds to the night-HR alert
+TEMP_RANGE_MIN = 0.5  # (H) °C
+TEMP_RANGE_SD = 2  # (H)
+TEMP_SD_PRIOR = 0.3  # (H) σ0, °C
 SHORT_DAY_MIN = 6 * 60  # ≤ 6 h per 24 h (Craven 2022)
 REGULARITY_NIGHTS = 8  # of 28 days, any order (H; « 1 week or more » of the main sleep: ANSI/CTA/NSF-2052.1-A)
 REGULAR_WINDOW = 60  # minutes: a bedtime « à moins d'1 h » of the usual one (the RU-SATED item: Ravyts 2021)
@@ -206,8 +212,8 @@ def tag_words(tags, words=None) -> list[str]:
     say several tags alike: Santé's table, sante_sleep.WORDS)."""
     w = {**TAG_WORDS, **(words or {})}
     return list(dict.fromkeys(w[t] for t in sorted(tags)))
-_VALUE = {"hr": "hr", "hrv": "hrv", "resp": "resp"}
-_SOURCE = {"hr": "hr_source", "hrv": "hrv_source", "tst24": "source", "resp": "resp_source"}
+_VALUE = {"hr": "hr", "hrv": "hrv", "resp": "resp", "temp": "temp"}
+_SOURCE = {"hr": "hr_source", "hrv": "hrv_source", "tst24": "source", "resp": "resp_source", "temp": "temp_source"}
 
 
 def round5(t: datetime) -> datetime:
@@ -247,6 +253,8 @@ class Night:
     hrv_source: str | None = None
     resp: float | None = None
     resp_source: str | None = None
+    temp: float | None = None  # skin temperature, °C
+    temp_source: str | None = None
     measurement_notes: dict[str, str] = field(default_factory=dict)
     offset_sd: dict[str, float] = field(default_factory=dict)  # what is unknown of its scale (night_fusion)
     tz: int | None = None  # minutes east of UTC
@@ -362,6 +370,11 @@ def build_nights(rows: dict[str, dict[date, tuple]], today: date) -> dict[date, 
             # Garmin's own night average (no readings of ours) makes its own band, never mixed with ours (H)
             n.resp, n.resp_source = v, series_source(src, det, "resp")
             n.offset_sd["resp"] = (det or {}).get("offset_sd", 0.0)
+    for d, (v, det, src) in rows.get("skin_temp", {}).items():
+        if d <= today:
+            n = night(d)
+            n.temp, n.temp_source = v, series_source(src, det, "temp")
+            n.offset_sd["temp"] = (det or {}).get("offset_sd", 0.0)
     # the « naps » that are a night's start (H, health.fold_naps), whichever watch stored them: folded into it
     for d in sorted(out):
         n = out[d]
@@ -912,6 +925,10 @@ def _band(nights: dict[date, Night], metric: str, until: date, source: str | Non
                    alert=med + max(ALERT_SD * robust, ALERT_MIN_BPM), end=med + ALERT_END_BPM)
     elif metric == "tst24":
         out.update(center=med, sd=sd, lo=med - SLEEP_BAND_MIN, hi=med + SLEEP_BAND_MIN)
+    elif metric == "temp":
+        sd = shrunk_sd(sd, len(vals), TEMP_SD_PRIOR)
+        half = max(TEMP_RANGE_MIN, TEMP_RANGE_SD * sd)
+        out.update(center=med, sd=sd, lo=med - half, hi=med + half, up=med + half)
     else:  # resp: no band drawn, one upper line (RESP_UP_MIN, RESP_UP_SD)
         sd = shrunk_sd(sd, len(vals), RESP_SD_PRIOR)
         out.update(center=med, sd=sd, lo=None, hi=None, up=med + max(RESP_UP_MIN, RESP_UP_SD * sd))
@@ -1024,7 +1041,7 @@ def reference_remaining(nights: dict[date, Night], metric: str, d: date) -> int:
 
 
 T_MAX = 2.0  # (H) under sante_score.Z_FLOOR, so a far enough night always reads « outside »
-ALERT_OFFSET_SD = {"hr": 1.0, "resp": 0.4}  # (H) an alert never rests on a scale less known than this
+ALERT_OFFSET_SD = {"hr": 1.0, "resp": 0.4, "temp": 0.2}  # (H) an alert never rests on a scale less known than this
 
 
 def scale_doubt(nights: dict[date, Night], metric: str, days, d: date) -> float:
@@ -1292,7 +1309,7 @@ def _illness_alert(nights: dict[date, Night], today: date, races=()) -> dict | N
     """The two nights in a row (yesterday's and today's) each ≥ the HR alert line — the median + max(2 σ̂, 5 bpm)
     of the FULL baseline (14 nights, never a provisional one) from day −67 to day −8 of the series that measured
     both (one baseline per series: a new watch has none for 3 weeks, so no alert): {days, values, threshold, hi
-    (the trend band's top), end (the median + 3 bpm: the episode's end, alert_episodes), resp_up, source}; None
+    (the trend band's top), end (the median + 3 bpm: the episode's end, alert_episodes), resp_up, temp_up, source}; None
     otherwise (no baseline, a night missing or tagged, two series)."""
     d2, d1 = today, today - timedelta(days=1)
     if not all(alert_night(nights, races, d) for d in (d1, d2)):
@@ -1306,13 +1323,17 @@ def _illness_alert(nights: dict[date, Night], today: date, races=()) -> dict | N
     vals = [nights[d1].hr, nights[d2].hr]
     if not all(v >= b["alert"] for v in vals):
         return None
-    resp_source = nights[d2].resp_source
-    rb = (band(nights, "resp", baseline_until(today), source=resp_source, full=True)
-          if resp_source and nights[d1].resp_source == resp_source else None)
-    resp = [nights[d].resp for d in (d1, d2)]
-    resp_up = (all(r is not None for r in resp) and statistics.fmean(resp) >= rb["up"]) if rb else None
+    def up_too(metric: str) -> bool | None:
+        """The two nights' mean over this signal's own line; None without its full baseline on one series."""
+        series, (x1, x2) = nights[d2].source_of(metric), (nights[d1].value(metric), nights[d2].value(metric))
+        if not series or nights[d1].source_of(metric) != series:
+            return None
+        own = band(nights, metric, baseline_until(today), source=series, full=True)
+        return bool(x1 is not None and x2 is not None and (x1 + x2) / 2 >= own["up"]) if own else None
+
+    temp_up = up_too("temp") if scale_doubt(nights, "temp", [d1, d2], today) <= ALERT_OFFSET_SD["temp"] else None
     return {"days": [d1, d2], "values": vals, "threshold": b["alert"], "hi": b["hi"], "end": b["end"],
-            "resp_up": resp_up, "source": src}
+            "resp_up": up_too("resp"), "temp_up": temp_up, "source": src}
 
 
 def alert_episodes(nights: dict[date, Night], today: date, races=(), days: int = BAND_DAYS + 7) -> set[date]:
@@ -1338,7 +1359,7 @@ def alert_episodes(nights: dict[date, Night], today: date, races=(), days: int =
 
 # ── reading ─────────────────────────────────────────────────────────────────
 
-NIGHT_ROWS = ("sleep", "nap", "hrv", "hr_night", "resp_night")  # never the former self-report's (health.FEEL)
+NIGHT_ROWS = ("sleep", "nap", "hrv", "hr_night", "resp_night", "skin_temp")  # never the former self-report's (health.FEEL)
 
 
 async def read_rows(db: AsyncSession, user_id: int, lo: date, hi: date,

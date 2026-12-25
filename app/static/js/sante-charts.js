@@ -388,11 +388,12 @@
           // the axis is the usual band itself: its two ends numbered, its name in it, no other line
           opt.yAxis.axisLabel.show = false; opt.yAxis.splitLine.show = false;
           var b = n - 1; while (b > 0 && d.lo[b] == null) b--;
+          var edgeText = function (v) { return d.digits ? v.toFixed(d.digits).replace(".", ",") : String(Math.round(v)); };
           var near = (d.hi[b] - d.lo[b]) / (d.lohi[1] - d.lohi[0]) * 124 < 13;   // too thin a band for two numbers
           opt.grid.right = 50;
-          opt.series.push(near ? beside((d.lo[b] + d.hi[b]) / 2, Math.round(d.lo[b]) + "–" + Math.round(d.hi[b]), 0)
-                               : beside(d.lo[b], Math.round(d.lo[b]), 0));
-          if (!near) opt.series.push(beside(d.hi[b], Math.round(d.hi[b]), 0));
+          opt.series.push(near ? beside((d.lo[b] + d.hi[b]) / 2, edgeText(d.lo[b]) + "–" + edgeText(d.hi[b]), 0)
+                               : beside(d.lo[b], edgeText(d.lo[b]), 0));
+          if (!near) opt.series.push(beside(d.hi[b], edgeText(d.hi[b]), 0));
           opt.series.push(beside(near ? (d.lo[b] + d.hi[b]) / 2 : d.hi[b], "habituel", -13, true));
           var e = n - 1;   // where it stands today: the number beside the title (none while the week is too thin for a mean)
           if (d.mean[e] != null) opt.series.push({ type: "scatter", data: [[e, d.mean[e]]], symbolSize: 11, silent: true, z: 7,

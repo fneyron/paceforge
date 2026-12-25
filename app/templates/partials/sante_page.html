@@ -88,7 +88,7 @@
 {#- Récupération (owner, 2026-12-18: one card, its signals once each): each nightly signal's 30 nights. The radar, the
     gauges and the cloud of sleep and VFC left (owner, 2026-12-23: « supprime les doublons »): the rings, each curve
     and « 30 jours » already show those numbers -#}
-{% if rows or p.respiration %}
+{% if rows or p.respiration or (p.temperature and not follower) %}
 <section id="recuperation" class="pf-health-panel" aria-labelledby="h-recuperation">
     <header class="pf-health-panel-heading"><h2 id="h-recuperation" class="pf-health-panel-title">Récupération</h2>{% set _ = notes.append(('recuperation', 'Récupération', 'VFC, FC de nuit et respiration comparées à tes valeurs habituelles : 60 nuits, sans la dernière semaine. Chaque courbe montre les 30 dernières nuits, sa zone tes valeurs habituelles. L’indice sur 100 de l’anneau suit le signal le plus défavorable ; 40 et 70 délimitent les zones de lecture. Il ne garantit pas l’absence de fatigue.')) %}</header>
     <div class="pf-panel-body">
@@ -109,6 +109,13 @@
         {% set _ = notes.append(('respiration', 'Respiration', 'Nombre de respirations par minute pendant le sommeil. Compare les variations à tes valeurs habituelles, en tenant compte de ton ressenti.')) %}
         {% if c.chart %}{{ viz.viz_night_card(c.chart, c.title, central_details=True, quiet=True, group="jours", heading="Respiration", heading_id="h-respiration") }}
         {% else %}<h3 id="h-respiration" class="pf-card-h">Respiration</h3><p class="pf-measurement-meta">{{ c.value }}{% if c.latest %} · {{ c.latest }}{% endif %}</p>{% endif %}
+    </article>
+    {% endif %}
+    {#- the skin's temperature at night (owner, 2026-12-25): it adds to the night-HR alert, it never raises one -#}
+    {% if p.temperature and not follower %}{% set c = p.temperature %}
+    <article id="temperature" class="pf-card pf-curve pf-signal" aria-labelledby="h-temperature">
+        {% set _ = notes.append(('temperature', 'Température de peau', 'Température de ta peau pendant la nuit, comparée à tes propres nuits. Une chambre chaude, l’alcool, le cycle menstruel ou un début de maladie peuvent la faire monter : ce n’est pas ta température corporelle, elle ne dit pas la cause. Seule, elle ne change pas ton indice ; elle confirme une FC de nuit nettement plus haute (Mason 2022 ; Smarr 2020).')) %}
+        {{ viz.viz_night_card(c.chart, "Température de peau", central_details=True, quiet=True, group="jours", heading="Température de peau", heading_id="h-temperature", flag=c.flag) }}
     </article>
     {% endif %}
     {#- Récupération après l'effort (owner, 2026-12-21): how long a load shows in the athlete's own nights

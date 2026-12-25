@@ -111,11 +111,37 @@ async def health_page(db: AsyncSession, user_id: int, today: date | None = None,
     # a night. The other daily cards (FC sur 24 h, stress, respiration sur 24 h) left the page.
     # Tendances now keeps body composition only; night HR already has its curve and steps left this page.
     out["respiration"] = next((c for c in daily if c["key"] == "resp_night"), None)
+    out["temperature"] = temperature_card(nights, today)
     out.pop("race_marks", None)
     out["trends"] = [t for t in (trends.get("weight"), trends.get("body_fat")) if t]
     out["explanations"] = sante_explain.build(out)
     out["verdict"] = verdict(out)
     return out
+
+
+TEMP_DAYS = 30  # as the other nightly cards
+
+
+def temperature_card(nights, today: date) -> dict | None:
+    """The skin temperature of the last 30 nights in its usual range (nights.TEMP_RANGE_MIN), last night's value beside
+    its name; the range once 14 nights older than a week are there. None without a measure in the 30 days. It says
+    « plus chaude » of last night only, in words of habit: one warm night has many ordinary causes."""
+    days = [today - timedelta(days=TEMP_DAYS - 1 - i) for i in range(TEMP_DAYS)]
+    values = [nights[d].temp if d in nights else None for d in days]
+    last = max((i for i, v in enumerate(values) if v is not None), default=None)
+    if last is None:
+        return None
+    sources = [nights[d].temp_source if d in nights else None for d in days]
+    b = nt.band(nights, "temp", nt.baseline_until(today), source=sources[last], full=True)
+    chart = viz.night_card("temperature", days, values, band=[(b["lo"], b["hi"]) if b else None] * TEMP_DAYS,
+                           prov=[False] * TEMP_DAYS, mean=[None] * TEMP_DAYS, unit="°C", unit_long="degrés",
+                           name="Température de peau", digits=1, min_span=2, sources=sources, compact=True,
+                           show_source=False)
+    flag = None
+    if b and last == TEMP_DAYS - 1 and not b["lo"] <= values[last] <= b["hi"]:
+        hot = values[last] > b["hi"]
+        flag = {"tone": "warn" if hot else None, "arrow": "↑" if hot else "↓", "text": "plus chaude" if hot else "plus fraîche"}
+    return {"chart": chart, "flag": flag, "ready": bool(b)}
 
 
 BRANDS = {"coros": "COROS", "garmin": "Garmin", "oura": "Oura", "whoop": "WHOOP", "polar": "Polar", "wahoo": "Wahoo",

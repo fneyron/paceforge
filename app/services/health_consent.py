@@ -23,13 +23,22 @@ _BIKE = bool(settings.CYCLING_ENABLED)
 # uses, what a withdrawal keeps
 # kept when the feel left the list later that day: collecting less needs no new consent
 # 2026-12-18: the muscle tests join the list (Santé › Tests musculaires): collecting more, a new consent
-HEALTH_CONSENT_VERSION = "2026-12-18" + ("-v" if _BIKE else "")
+# 2026-12-25: the night's skin temperature joins it. It alone waits for the new consent (ADDED): what an athlete accepted
+# before keeps coming, and only one whose device measures it is asked (asks_more), with a « Non merci » kept (DECLINED)
+HEALTH_CONSENT_VERSION = "2026-12-25" + ("-v" if _BIKE else "")
+PREVIOUS_VERSION = "2026-12-18" + ("-v" if _BIKE else "")
+DECLINED = PREVIOUS_VERSION + "-no"  # the previous text accepted, what this one adds refused
+ACCEPTED = (HEALTH_CONSENT_VERSION, PREVIOUS_VERSION, DECLINED)
+ADDED = frozenset({"skin_temp"})  # the metrics only the current text names
+ADDED_PROVIDERS = ("whoop",)  # the linked sources that send them
+MORE = "Ton bracelet mesure aussi la température de ta peau la nuit. L’ajouter à Santé ?"
 
 NBSP = "\u00a0"
 TITLE = "Tes données de santé"
 # what is collected: what the syncs write (health.store_daily: COROS, Garmin; apple_nights), the phone's days
 # (mobile.Daily), the lactate and muscle tests
-DATA = ("sommeil et ses phases, siestes, VFC, fréquence cardiaque de nuit et du jour, respiration, pas, calories, "
+DATA = ("sommeil et ses phases, siestes, VFC, fréquence cardiaque de nuit et du jour, respiration, "
+        "température de peau la nuit, pas, calories, "
         "minutes d’exercice, stress et altitude (Garmin), poids, masse grasse, tests de lactate et tests musculaires")
 # what a withdrawal keeps (settings.withdraw_health_consent erases the health data, and COROS's activities with its
 # link: the COROS contract, services/coros_data); keeping less after a withdrawal needs no new consent
@@ -73,20 +82,46 @@ def texts() -> dict:
 
 
 def given(user: User | None) -> bool:
-    """Whether the athlete consented to the current text."""
-    return bool(user and user.health_consent_at and user.health_consent_version == HEALTH_CONSENT_VERSION)
+    """Whether the athlete consented to the current text, or to the one before (all but ADDED)."""
+    return bool(user and user.health_consent_at and user.health_consent_version in ACCEPTED)
 
 
-async def allowed(db: AsyncSession, user_id: int) -> bool:
-    """given() for an account known by its id (a sync, a phone): asked before any health data is written."""
+def current(user: User | None) -> bool:
+    """Whether the consent names everything collected today (ADDED too)."""
+    return given(user) and user is not None and user.health_consent_version == HEALTH_CONSENT_VERSION
+
+
+async def asks_more(db: AsyncSession, user: User) -> bool:
+    """Whether to ask for what the current text adds: consented to the previous one, never answered, and a linked
+    source sends it."""
+    return given(user) and user.health_consent_version == PREVIOUS_VERSION and bool(await added_links(db, user.id))
+
+
+async def added_links(db: AsyncSession, user_id: int) -> list[tuple[str, int]]:
+    """[(provider, link id)] of the linked sources that send what the current text adds."""
+    from app.models.official_connection import OfficialConnection
+
+    return [(p, i) for p, i in await db.execute(select(OfficialConnection.provider, OfficialConnection.id).where(
+        OfficialConnection.user_id == user_id, OfficialConnection.provider.in_(ADDED_PROVIDERS)))]
+
+
+async def allowed(db: AsyncSession, user_id: int, added: bool = False) -> bool:
+    """given() for an account known by its id (a sync, a phone): asked before any health data is written; `added`:
+    current(), before a metric of ADDED is."""
     row = (await db.execute(select(User.health_consent_at, User.health_consent_version).where(
         User.id == user_id))).one_or_none()
-    return bool(row and row[0] and row[1] == HEALTH_CONSENT_VERSION)
+    return bool(row and row[0] and (row[1] == HEALTH_CONSENT_VERSION if added else row[1] in ACCEPTED))
 
 
 def record(user: User) -> None:
     user.health_consent_at = datetime.now(timezone.utc)
     user.health_consent_version = HEALTH_CONSENT_VERSION
+
+
+def decline_added(user: User) -> None:
+    """« Non merci » to what the current text adds: the previous consent stands, the question does not come back."""
+    if user.health_consent_version == PREVIOUS_VERSION:
+        user.health_consent_version = DECLINED
 
 
 def safe_next(raw: str | None) -> str:

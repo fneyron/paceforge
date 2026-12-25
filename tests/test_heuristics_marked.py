@@ -101,6 +101,10 @@ HEURISTICS = [
     ("app/services/nights.py", "RESP_UP_MIN", 1.0),
     ("app/services/nights.py", "RESP_UP_SD", 2),
     ("app/services/nights.py", "RESP_SD_PRIOR", 0.5),
+    # 2026-12-25: the skin temperature's usual range (it only adds to the night-HR alert)
+    ("app/services/nights.py", "TEMP_RANGE_MIN", 0.5),
+    ("app/services/nights.py", "TEMP_RANGE_SD", 2),
+    ("app/services/nights.py", "TEMP_SD_PRIOR", 0.3),
     # « sortie intense le soir »: only a vigorous session close to sleep (Stutz 2019; Myllymäki 2012)
     ("app/services/nights.py", "VIGOROUS_HRR", 0.8),
     ("app/services/nights.py", "VIGOROUS_MIN", 20),
