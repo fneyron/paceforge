@@ -4,12 +4,17 @@ What no bench shows (tests/browser/native runs the screens in a browser): the re
 as a message's sender (no connection answered on Android until 25 Dec 2026), and Chrome's sign-in sheet.
 Needs tests.android.site running and an APK whose ORIGIN is that site. Run: python tests/android/connect.py app.apk
 """
+import json
 import re
 import subprocess
 import sys
 import time
 import xml.etree.ElementTree as ET
 from pathlib import Path
+from urllib.request import urlopen
+
+from websockets.exceptions import WebSocketException
+from websockets.sync.client import connect as connect_ws
 
 APP = "fr.paceforge.mobile"
 OUT = Path("android-shots")
@@ -27,6 +32,43 @@ def shot(name: str) -> None:
         subprocess.run(["adb", "exec-out", "screencap", "-p"], stdout=f, check=False)
 
 
+# What the page on screen says, and where, in its own pixels turned into the phone's: what can be touched first
+PAGE = """(() => { const v = visualViewport, k = v.scale * devicePixelRatio;
+  return document.visibilityState !== 'visible' ? null : { said: [...document.querySelectorAll('a,button,[role=button]'), ...document.querySelectorAll('h1,h2,p')].map(e => {
+    const b = e.getBoundingClientRect();
+    return [e.getAttribute('aria-label') || e.innerText.trim(), b.left - v.offsetLeft, b.top - v.offsetTop, b.right - v.offsetLeft, b.bottom - v.offsetTop, b.width * b.height]; })
+    .filter(e => e[0] && e[5] && e[2] >= 0).map(e => [e[0], ...e.slice(1, 5).map(n => n * k)]) }; })()"""
+
+
+def chrome_page(port: int = 9222) -> list[tuple[str, list[float]]]:
+    """[(words, left, top, right, bottom)] of the page in Chrome's sheet, asked to Chrome itself (DevTools). uiautomator
+    turns accessibility on and off at each reading, and Chrome then often tells nothing of a page that is on screen
+    (runs of 25 Dec 2026, 20:36, 21:02 and 21:34 UTC; mobile-next/mobilecli#415)."""
+    with urlopen(f"http://127.0.0.1:{port}/json/list", timeout=5) as answer:
+        pages = [p for p in json.load(answer) if p["type"] == "page"]
+    for page in pages:
+        with connect_ws(page["webSocketDebuggerUrl"], open_timeout=5, max_size=None) as ws:
+            ws.send(json.dumps({"id": 1, "method": "Runtime.evaluate", "params": {"expression": PAGE, "returnByValue": True}}))
+            while (said := json.loads(ws.recv(timeout=5))).get("id") != 1:
+                pass
+        seen = said.get("result", {}).get("result", {}).get("value")
+        if seen:
+            return [(words, box) for words, *box in seen["said"]]
+    return []
+
+
+def sheet_nodes(bar: dict) -> list[tuple[str, dict]]:
+    """The page under the bar of Chrome's sheet, whose « Close tab » is in its middle (56 dp high)."""
+    top = middle(bar)[1] + 28 * int(re.findall(r"\d+", adb("shell", "wm", "density"))[-1]) / 160
+    adb("forward", "tcp:9222", "localabstract:chrome_devtools_remote")
+    try:
+        return [(words, {"bounds": "[{:.0f},{:.0f}][{:.0f},{:.0f}]".format(x1, y1 + top, x2, y2 + top)})
+                for words, (x1, y1, x2, y2) in chrome_page()]
+    except (OSError, TimeoutError, WebSocketException, ValueError) as e:
+        print(f"Chrome ne répond pas : {type(e).__name__} {e}", flush=True)
+        return []
+
+
 def nodes() -> list[tuple[str, dict]]:
     """[(what a node says, its attributes)] of the screen; none while it moves."""
     dump = adb("exec-out", "uiautomator", "dump", "/dev/tty", check=False)
@@ -34,7 +76,9 @@ def nodes() -> list[tuple[str, dict]]:
         tree = ET.fromstring(dump[dump.index("<?xml"):dump.rindex(">") + 1])
     except (ValueError, ET.ParseError):
         return []
-    return [(n.get("text") or n.get("content-desc") or "", dict(n.attrib)) for n in tree.iter("node")]
+    seen = [(n.get("text") or n.get("content-desc") or "", dict(n.attrib)) for n in tree.iter("node")]
+    bar = next((node for words, node in seen if words == "Close tab"), None)
+    return seen + sheet_nodes(bar) if bar else seen
 
 
 def middle(node: dict) -> tuple[int, int]:
@@ -64,11 +108,6 @@ def find(wanted: str, seconds: int = 90, scroll: bool = False) -> dict:
             if "prend trop de temps" in words:
                 shot("trop-long")
                 raise SystemExit(f"L’app a renoncé en attendant « {wanted} » : {words}")
-        # Chrome's sheet drawn, its page absent from the dump though on screen (25 Dec 2026, 20:36 and 21:02 UTC): each
-        # dump turns accessibility on, then off, and Chrome never finishes the page's tree under one a second. A pause
-        # lets it (mobile-next/mobilecli#415)
-        if "Close tab" in said:
-            time.sleep(6)
         if scroll and time.time() - begun > 15:  # loaded, so further down
             adb("shell", "input", "swipe", "500", "1500", "500", "900", "400")
         time.sleep(1)
@@ -139,8 +178,7 @@ def main() -> None:
     # the home screen, slow on a runner, stops answering and comes back over the app: not needed here
     adb("shell", "pm", "disable-user", "--user", "0", "com.google.android.apps.nexuslauncher", check=False)
     # Chrome's welcome screens are not the athlete's sign-in
-    flags = ("chrome --disable-fre --no-first-run --no-default-browser-check --disable-features=Translate "
-             "--force-renderer-accessibility")
+    flags = "chrome --disable-fre --no-first-run --no-default-browser-check --disable-features=Translate"
     adb("shell", f"echo '{flags}' > /data/local/tmp/chrome-command-line")
     adb("shell", "am", "set-debug-app", "--persistent", "com.android.chrome")
     adb("shell", "pm", "grant", "com.android.chrome", "android.permission.POST_NOTIFICATIONS", check=False)
