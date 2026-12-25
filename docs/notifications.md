@@ -35,6 +35,8 @@ de connexion.
 - Un mail ne part que vers une adresse confirmée.
 - Le toucher : les apps installées n’ouvrent depuis une notification que `/coaching`. Toute autre page passe par
   `/coaching?ouvrir=…`, avec une liste fermée d’adresses (`push_ressenti.opened`).
+- « Séance du jour » ouvre `/coaching?d=…#seance-du-jour` : la séance du jour, ou le panneau du jour s’il y en a plusieurs
+  (course et renforcement). C’est la page qui choisit (`coaching-calendar.js`), le plan ayant pu changer depuis.
 - Sans jeton d’envoi, l’app programme elle-même la séance du jour et le ressenti (`mobile/src/reminders.ts`).
 
 ## iPhone et Android
