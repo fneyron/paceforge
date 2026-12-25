@@ -124,7 +124,8 @@ async def approve(db: AsyncSession, user_id: int, *, client_id: str, name: str, 
     """The athlete's yes: a grant waiting for its code, and the code. Not committed."""
     code = secrets.token_urlsafe(32)
     db.add(McpGrant(user_id=user_id, client_name=name[:NAME_MAX], client_hash=digest(client_id),
-                    scopes="plan all polar health" if health else "plan all", redirect_uri=redirect_uri, code_hash=digest(code),
+                    scopes="plan all manage polar health" if health else "plan all manage",
+                    redirect_uri=redirect_uri, code_hash=digest(code),
                     code_challenge=challenge, code_expires_at=_now() + CODE_TTL))
     await db.flush()
     return code
@@ -214,6 +215,17 @@ async def disconnect(db: AsyncSession, user_id: int, grant_id: int | None = None
         query = query.where(McpGrant.id == grant_id)
     result = await db.execute(query.execution_options(synchronize_session=False))
     return bool(getattr(result, "rowcount", 0))
+
+
+async def allow(db: AsyncSession, user_id: int, grant_id: int) -> bool:
+    """« Autoriser » in Réglages, on a link made before its page named the races and the plan's settings
+    (McpGrant.manage): the athlete's own yes, given on their account."""
+    grant = await db.scalar(select(McpGrant).where(McpGrant.id == grant_id, McpGrant.user_id == user_id))
+    if grant is None:
+        return False
+    if not grant.manage:
+        grant.scopes = f"{grant.scopes} manage"
+    return True
 
 
 async def drop_health(db: AsyncSession, user_id: int) -> None:

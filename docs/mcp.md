@@ -11,7 +11,7 @@ et autorise. Claude lit alors son plan et y écrit des séances. Une séance éc
 ## Les fichiers
 
 - `app/routers/mcp.py` : `POST /mcp` (JSON-RPC, une réponse JSON par requête, aucune session) et l’OAuth.
-- `app/services/mcp_tools.py` : les outils. `app/services/mcp_grants.py` : codes et jetons. Table `mcp_grants`.
+- `app/services/mcp_tools.py` : les outils de lecture et d’une séance ; `app/services/mcp_actions.py` : tout le reste. `app/services/mcp_grants.py` : codes et jetons. Table `mcp_grants`.
 - `MCP_ENABLED` : éteint par défaut, allumé par `docker-compose.prod.yml`. `false` ferme tout (404), sans effacer les
   liens.
 
@@ -27,9 +27,41 @@ et autorise. Claude lit alors son plan et y écrit des séances. Une séance éc
 | `get_running_form` | vitesse critique, temps possibles |
 | `list_races`, `get_race` | courses, points de passage, prévisions |
 | `add_session`, `update_session`, `move_session` | par les fonctions de Coaching (`services/coaching`), mêmes règles et mêmes refus ; intensité et allure comme dans « Modifier » |
-| `delete_session` | seulement une séance ajoutée par l’athlète, encore à faire |
+| `delete_session` | une séance encore à faire ; celle du plan n’est pas réécrite ce jour-là |
+| `write_sessions` | jusqu’à 60 séances en un appel, tout ou rien ; avec une période, elles remplacent ce que le plan y avait encore à faire |
+| `restore_plan_sessions` | rend une période au plan : ses propres séances reviennent |
+| `record_session` | faite, pas faite, ressenti, note |
+| `update_plan` | créer ou régler le plan : objectif et course, jours, sortie longue, limite en semaine, volume de départ et de pic |
+| `pause_plan`, `resume_plan`, `set_days_off` | pause, jours indisponibles |
+| `set_weekly_session`, `add_club_session`, `set_strength`, `set_recovery_adaptation` | séance de chaque semaine, séance club, renforcement, « Adapter à ma forme » |
+| `set_training_paces` | l’allure au seuil corrigée jusqu’à une date (plus bas) |
+| `create_race`, `update_race` | les courses de « Mes courses », avec ou sans en faire l’objectif du plan |
+| `delete_race`, `delete_plan` | seulement avec `confirmed_by_athlete`, après le oui de l’athlète |
+| `update_profile`, `record_lactate_test`, `record_muscle_test` | FC maximale, puissance seuil ; poids et tests avec la case santé |
+| `sync_watch` | lire COROS tout de suite |
 
-60 changements par heure et par compte, 60 appels par minute, 2 000 par jour.
+60 changements par heure et par compte (`write_sessions` en compte un), 60 appels par minute, 2 000 par jour.
+
+## Tout ce que l’athlète peut régler
+
+Propriétaire, 25 déc. 2026, après une réponse de Claude qui ne pouvait ni créer sa course ni changer les jours, le volume et
+l’allure de son plan : « Donne toute les capacités au mcp ». `app/services/mcp_actions.py` :
+
+- **Aucune règle à part** : chaque outil passe par la fonction du bouton de l’app, avec ses refus. La réponse redit les
+  réglages obtenus et les semaines à venir (phase, semaine légère, minutes prévues).
+- **Les semaines légères et la semaine type** ne sont pas des réglages : Claude les écrit avec `write_sessions`. La
+  première séance d’un jour prend la place de celle du plan (« Séance d’origine » marche encore), les autres partent. Les
+  courses, les événements, les séances club et la séance de chaque semaine au contenu libre restent.
+- **L’allure corrigée** (`services/plan_pace`, `coaching_plans.fixed["pace"]`) : la vitesse critique lue sur 16 semaines est en
+  avance après une coupure. Une allure au seuil, jusqu’à une date (28 jours par défaut, 112 au plus), déplace les allures
+  facile, seuil et vite des séances, dans l’app et sur la montre, puis s’arrête seule. Une ligne de « Modifier mon plan »
+  la dit et l’annule. Le niveau de l’athlète (Santé, prévisions, lecture des sorties) reste celui de ses sorties.
+- **Le contexte** : une blessure ou une maladie n’est gardée nulle part (Coaching n’a aucun champ pour elle). Claude la
+  traduit en pause, volume, jours indisponibles ou allures.
+- **Un lien d’avant** (`McpGrant.manage` faux) garde ce que sa page disait : ajouter et modifier des séances. « Autoriser »,
+  dans Réglages › Connexions › Claude, ouvre le reste en un geste, sans relier de nouveau.
+- **Laissés à l’app** : le compte, les accords, les liens avec les montres, le partage du plan, le GPX d’une course, et les
+  événements (ils écrivent à d’autres personnes).
 
 ## Des données propres, fusionnées, complètes
 

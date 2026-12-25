@@ -295,6 +295,9 @@ async def test_a_session_is_added_changed_moved_and_deleted(client, athlete, db_
 
     own = next(s for s in (await _tool(client, token, "get_training_plan"))[0]["sessions"]
                if s["written_by"] == "plan" and s["status"] == "planned" and s["kind"] != "race")
+    grant = await db_session.scalar(select(McpGrant).where(McpGrant.user_id == athlete.id))
+    grant.scopes = "plan all"  # a link whose page only spoke of the sessions added
+    await db_session.commit()
     said, refused = await _tool(client, token, "delete_session", session_id=own["id"])
     assert refused and "Only a session the athlete added" in said
 
@@ -505,7 +508,7 @@ async def test_health_needs_its_box_and_the_consent_and_leaves_oura_out(client, 
     said, refused = await _tool(client, plain["access_token"], "get_health")
     assert refused and "did not share" in said
     _id, tokens = await _link(client, athlete, health="1")
-    assert tokens["scope"] == "plan all polar health"
+    assert tokens["scope"] == "plan all manage polar health"
     read, refused = await _tool(client, tokens["access_token"], "get_health")
     assert not refused
     days = [read["days"][(today - timedelta(days=i)).isoformat()] for i in (1, 2, 3)]
@@ -517,7 +520,8 @@ async def test_health_needs_its_box_and_the_consent_and_leaves_oura_out(client, 
     await db_session.commit()
     db_session.expire_all()
     assert (await _tool(client, tokens["access_token"], "get_health"))[1]
-    assert {g.scopes for g in (await db_session.scalars(select(McpGrant))).all()} == {"plan all polar", "plan all"}
+    left = {g.scopes for g in (await db_session.scalars(select(McpGrant))).all()}
+    assert left == {"plan all manage polar", "plan all manage"}
 
 
 async def test_the_intensity_and_the_pace_are_the_app_s(client, athlete, db_session, same_today):  # noqa: F811
@@ -691,6 +695,7 @@ def test_what_each_tool_says_of_itself():
     for tool in mcp_tools.listing():
         assert tool["annotations"]["title"] and "readOnlyHint" in tool["annotations"]
         assert tool["annotations"]["readOnlyHint"] is tool["name"].startswith(("get_", "list_"))
+        assert len(tool["name"]) <= 64 and tool["inputSchema"]["additionalProperties"] is False
         assert set(tool["inputSchema"]["required"]) <= set(tool["inputSchema"]["properties"])
 
 

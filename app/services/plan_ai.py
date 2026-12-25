@@ -566,6 +566,7 @@ async def dossier(db: AsyncSession, state: co.State, user: User, *,
     `narrow` (« Discuter de mon plan », services/plan_chat): no health row and nothing of Garmin, whatever the
     switches of the adjustment say."""
     from app.services import coaching_pace as pace
+    from app.services import plan_pace
     from app.services.heart_rate_zones import running_zones
 
     c, plan, inp, goal = state.clock, state.plan, state.inputs, state.goal
@@ -593,7 +594,7 @@ async def dossier(db: AsyncSession, state: co.State, user: User, *,
     critical = None
     if not g.pace:
         try:
-            critical = await pace.for_athlete(db, user.id, today)
+            critical = await plan_pace.for_athlete(db, user.id, today)
         except Exception:
             logger.exception("Plan AI: the critical speed failed for user %d", user.id)
     zones = running_zones(reference) if reference else None

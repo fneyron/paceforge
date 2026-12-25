@@ -192,7 +192,8 @@ async def _assistant_rows(db: AsyncSession, user: User) -> list[dict]:
     from app.services.timezones import athlete_zone
 
     zone = athlete_zone(user)
-    return [{"id": g.id, "name": g.client_name, "health": g.health, "wide": g.wide, "created": _when(g.created_at, zone),
+    return [{"id": g.id, "name": g.client_name, "health": g.health, "wide": g.wide,
+             "manage": g.manage, "created": _when(g.created_at, zone),
              "last_used": _when(g.last_used_at, zone, with_time=True)} for g in await mcp_grants.active(db, user.id)]
 
 
@@ -286,6 +287,18 @@ async def revoke_api_token(
         request.session["api_ok"] = "Clé révoquée : elle ne fonctionne plus."
         logger.info("User %d revoked API key %d", user.id, token_id)
     return RedirectResponse(API_TARGET, status_code=303)
+
+
+@router.post("/settings/assistants/{grant_id}/allow")
+async def allow_assistant(grant_id: int, request: Request, csrf_token: str = Form(default=""),
+                          user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    """« Autoriser »: the races, the plan's settings and whole weeks, for an assistant linked before they existed."""
+    check_csrf(request, csrf_token)
+    if await mcp_grants.allow(db, user.id, grant_id):
+        await db.commit()
+        request.session["mcp_ok"] = "C’est fait : Claude peut aussi gérer tes courses et régler ton plan."
+        logger.info("User %d allowed assistant %d to manage the plan", user.id, grant_id)
+    return RedirectResponse("/settings#assistants", status_code=303)
 
 
 @router.post("/settings/assistants/{grant_id}/disconnect")

@@ -35,6 +35,11 @@
                 </div>
             </form>
         </details>
+        {#- the threshold pace corrected for a while (services/plan_pace), set through a linked assistant: said here with
+            its end, and taken back in one tap. No row without one. -#}
+        {% if tools.paces %}
+        <form method="post" action="/coaching/allures/auto" class="pf-srow" id="allures">{{ ic('activity') }}<span class="pf-srow-label">Allure au seuil&nbsp;: {{ tools.paces.pace }}/km<small>Corrigée jusqu’au {{ tools.paces.until }}</small></span><button type="submit" class="pf-btn pf-btn-secondary pf-btn-sm" id="coach-pace-auto" aria-label="Revenir aux allures calculées par PaceForge">Annuler</button></form>
+        {% endif %}
         {#- « Éviter mes rendez-vous »: direct connections only (owner, 24 Nov 2026: « on ne va pas rentrer d'URL à la
             main »). Google Agenda and Outlook by OAuth (in the app, the system's sign-in sheet: coaching-agenda.js;
             an older app hides them); the iPhone's calendar read on the phone (.pf-native-calendar). The addresses
