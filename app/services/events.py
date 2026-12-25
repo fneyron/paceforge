@@ -74,6 +74,16 @@ def person(user: User | None) -> str:
     return f"{first} {last[0].upper()}." if last else first
 
 
+def initials(user: User) -> str:
+    """The two letters of a person's round picture."""
+    return ((user.firstname or "").strip()[:1] + (user.lastname or "").strip()[:1]).upper() or "?"
+
+
+def share_text(event: Event) -> str:
+    """The message that goes with the link when it is shared: what, when, where."""
+    return f"{event.title}, {when_label(event)}" + (f", {event.place}" if event.place else "") + ". Tu viens ?"
+
+
 def facts(event: Event, route: Route | None = None) -> list[dict]:
     """The lines under the title: distance, climb, pace, the race plan's name."""
     out = []
@@ -299,14 +309,22 @@ async def known_people(db: AsyncSession, user: User, event: Event) -> list[User]
     return list(rows)
 
 
-async def invite(db: AsyncSession, event: Event, inviter: User, user_id: int, now: datetime) -> User:
-    """An organiser adds a person they know: on the list, not answered yet (« Invitations » on their page)."""
+async def invite(db: AsyncSession, event: Event, inviter: User, user_ids: list[int], now: datetime) -> list[User]:
+    """An organiser adds people they know: on the list, not answered yet (« Invitations » on their page). All of them,
+    or none when one is not known."""
     people = {u.id: u for u in await known_people(db, inviter, event)}
-    if user_id not in people:
+    chosen = list(dict.fromkeys(user_ids))
+    if not chosen:
+        raise Invalid("Choisis au moins une personne.")
+    if any(i not in people for i in chosen):
         raise Invalid("Tu ne peux inviter ici que des personnes que tu connais dans PaceForge.")
-    db.add(EventMember(event_id=event.id, user_id=user_id, role=PARTICIPANT, invited_by=inviter.id, created_at=now))
+    if len(await members(db, event.id)) + len(chosen) > MAX_MEMBERS:
+        raise Invalid("Cet événement a atteint le nombre de personnes possible.")
+    for user_id in chosen:
+        db.add(EventMember(event_id=event.id, user_id=user_id, role=PARTICIPANT, invited_by=inviter.id,
+                           created_at=now))
     await db.flush()
-    return people[user_id]
+    return [people[i] for i in chosen]
 
 
 async def organisers(db: AsyncSession, event_id: int) -> int:

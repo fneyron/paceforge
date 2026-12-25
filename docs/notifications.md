@@ -11,6 +11,7 @@ pouvoir gérer les notifs ». Les choix sont dans Réglages › Notifications (`
 | Séance du jour | à l’heure choisie (7 h 30 au départ), les jours avec une séance | oui | non | heure, ou « Jamais » |
 | C’était comment ? | après une séance du plan reçue, si le ressenti manque | oui | non | Ressenti après la séance |
 | Invitation à un événement | à l’invitation | oui | oui | Événements et partage |
+| Invitation restée sans réponse | une fois, trois jours avant, entre 18 h et 21 h | oui | oui | Événements et partage |
 | Réponse à mon événement | une fois par réponse, aux organisateurs | oui | non | Événements et partage |
 | Événement changé (date, heure, lieu), annulé, rétabli | 5, 2 et 0 minutes après, à ceux qui n’ont pas dit non | oui | oui | Événements et partage |
 | C’est demain | la veille entre 18 h et 21 h, à ceux qui viennent | oui | non | Événements et partage |

@@ -51,6 +51,7 @@ OFF = "off"
 QUIET_FROM, QUIET_TO = time(22, 0), time(8, 0)  # choix pratique
 STALE = timedelta(hours=24)  # choix pratique: a worker down for a day tells no old news
 KEPT = timedelta(days=120)  # a sent row is kept that long (never told twice), then erased
+ASK_AGAIN_DAYS = 3  # choix pratique: an invitation not answered is said once more, that many days before
 EVE_FROM, EVE_TO = time(18, 0), time(21, 0)  # choix pratique: « demain », the evening before an event
 PLAN_EVERY = timedelta(hours=12)  # someone working on an athlete's plan is told once, not at each session
 LINK_EVERY = timedelta(days=3)
@@ -196,6 +197,20 @@ async def event_answered(db: AsyncSession, event: Event, who: User, answer: str 
                       f"{ev.person(who)} {said}.", _event_path(event), now=now)
 
 
+async def event_left(db: AsyncSession, event_id: int, user_id: int) -> None:
+    """Off the list: nothing more about it to this person (its page is no longer theirs), and an invitation made again
+    is told again."""
+    await db.execute(delete(Notification).where(
+        Notification.user_id == user_id, Notification.path == f"{EVENTS_PATH}/{event_id}",
+        Notification.sent_at.is_(None) | Notification.key.in_((f"invitation:{event_id}", f"relance:{event_id}"))))
+
+
+async def event_erased(db: AsyncSession, event_id: int) -> None:
+    """Deleted: what was still to be told would open a page that is gone."""
+    await db.execute(delete(Notification).where(Notification.path == f"{EVENTS_PATH}/{event_id}",
+                                                Notification.sent_at.is_(None)))
+
+
 async def _tell_members(db: AsyncSession, event: Event, actor: User, key: str, title: str, body: str, path: str,
                         now: datetime, delay: timedelta) -> None:
     for member, user in await ev.members(db, event.id):
@@ -219,6 +234,8 @@ async def event_changed(db: AsyncSession, event: Event, actor: User, before: tup
 
 async def event_cancelled(db: AsyncSession, event: Event, actor: User, now: datetime, erased: bool = False) -> None:
     """Cancelled, or deleted (`erased`: called before its rows go; the tap opens the list)."""
+    if erased:
+        await event_erased(db, event.id)
     if not _over(event, now):
         await _tell_members(db, event, actor, f"annule:{event.id}", f"{event.title} : annulé",
                             f"{ev.when_label(event)} : l’événement est annulé.",
@@ -256,7 +273,29 @@ async def event_eves(db: AsyncSession, now: datetime | None = None) -> int:
         at = f" à {ev.clock_time(event.start_min)}" if event.start_min is not None else ""
         count += await add(db, user, EVENTS, f"veille:{event.id}:{event.starts_on.isoformat()}", event.title,
                            f"C’est demain{at}{', ' + event.place if event.place else ''}.", _event_path(event), now=now)
+    count += await _ask_again(db, now)
     await db.commit()
+    return count
+
+
+async def _ask_again(db: AsyncSession, now: datetime) -> int:
+    """ASK_AGAIN_DAYS before, in the evening: whoever was invited at least a day ago and did not answer, once. The
+    organiser has nobody to run after."""
+    rows = (await db.execute(
+        select(Event, User).join(EventMember, EventMember.event_id == Event.id)
+        .join(User, User.id == EventMember.user_id)
+        .where(Event.cancelled_at.is_(None), EventMember.answer.is_(None), EventMember.role != ev.ORGANISER,
+               EventMember.created_at <= now - timedelta(days=1),
+               Event.starts_on >= now.date() + timedelta(days=ASK_AGAIN_DAYS - 1),
+               Event.starts_on <= now.date() + timedelta(days=ASK_AGAIN_DAYS + 1)))).all()
+    count = 0
+    for event, user in rows:
+        local = now.astimezone(athlete_zone(user))
+        if event.starts_on != local.date() + timedelta(days=ASK_AGAIN_DAYS) or not EVE_FROM <= local.time() < EVE_TO:
+            continue
+        count += await add(db, user, EVENTS, f"relance:{event.id}", event.title,
+                           f"C’est dans {ASK_AGAIN_DAYS} jours : {_said(event)}. Tu viens ?", _event_path(event),
+                           mail=True, now=now)
     return count
 
 

@@ -230,7 +230,7 @@
         {% endif %}
         {% if p.strip %}{% set s = p.strip %}
         <nav class="pf-cal-strip" id="coach-road" hx-sync="#coach-main:replace" aria-label="{{ s.aria }}">
-            {% for b in s.bars %}<a class="pf-cal-bar is-{{ b.cls }}{{ ' is-current' if b.current }}{{ ' is-selected' if b.selected }}{{ ' is-ran' if b.done is not none }}{{ ' is-short' if b.short }}" style="--h: {{ b.h }}{% if b.done is not none %}; --d: {{ b.done }}{% endif %}" href="{{ base }}?w={{ b.monday }}{{ vq }}" hx-get="{{ base }}/calendar?w={{ b.monday }}{{ vq }}" {{ swap|safe }} id="coach-bar-{{ b.monday }}" aria-label="{{ b.aria }}"{% if b.current %} aria-current="date"{% elif b.selected %} aria-current="true"{% endif %}><i></i>{% if b.done is not none %}<b></b>{% endif %}{% if b.flag %}<em aria-hidden="true"></em>{% endif %}<span class="pf-cal-tip{{ ' is-start' if loop.index0 * 3 < loop.length else (' is-end' if loop.revindex0 * 3 < loop.length else '') }}" aria-hidden="true">{{ b.tip }}</span></a>{% endfor %}
+            {% for b in s.bars %}<a class="pf-cal-bar is-{{ b.cls }}{{ ' is-current' if b.current }}{{ ' is-selected' if b.selected }}{{ ' is-ran' if b.done is not none }}{{ ' is-short' if b.short }}" style="--h: {{ b.h }}{% if b.done is not none %}; --d: {{ b.done }}{% endif %}" href="{{ base }}?w={{ b.monday }}{{ vq }}" hx-get="{{ base }}/calendar?w={{ b.monday }}{{ vq }}" {{ swap|safe }} id="coach-bar-{{ b.monday }}" aria-label="{{ b.aria }}"{% if b.current %} aria-current="date"{% elif b.selected %} aria-current="true"{% endif %}><i></i>{% if b.done is not none %}<b></b>{% endif %}{% if b.flag %}<em aria-hidden="true"></em>{% endif %}{% if b.events %}<u aria-hidden="true"></u>{% endif %}<span class="pf-cal-tip{{ ' is-start' if loop.index0 * 3 < loop.length else (' is-end' if loop.revindex0 * 3 < loop.length else '') }}" aria-hidden="true">{{ b.tip }}</span></a>{% endfor %}
         </nav>
         {#- the week open in the calendar is outlined (owner, 17 Dec 2026: a tap on a bar showed nothing); the current
             week is named once under its bar, kept inside the strip's width whatever its
@@ -238,8 +238,10 @@
             the week's own line says its volume) -#}
         {% set ns = namespace(i=none) %}{% for b in s.bars %}{% if b.current %}{% set ns.i = loop.index0 %}{% endif %}{% endfor %}
         {% if ns.i is not none %}<p class="pf-cal-nowline" aria-hidden="true"><span style="--pos: {{ ((ns.i + 0.5) / s.bars|length * 100)|round(2) }}">cette semaine</span></p>{% endif %}
-        {% if s.legend %}<ul class="pf-cal-legend" aria-label="Les phases du plan">{% for l in s.legend %}<li class="is-{{ l.cls }}"><i aria-hidden="true"></i>{{ l.word }}</li>{% endfor %}</ul>{% endif %}
+        {% if s.legend %}<ul class="pf-cal-legend" aria-label="Les phases du plan">{% for l in s.legend %}<li class="is-{{ l.cls }}"><i aria-hidden="true"></i>{{ l.word }}</li>{% endfor %}{% if s.bars|selectattr("events", "defined")|list %}<li class="is-event"><i aria-hidden="true"></i>Événement</li>{% endif %}</ul>{% endif %}
         {% endif %}
+        {#- the next thing on the road, before the goal the title names (coaching_screen.mark_events) -#}
+        {% if p.upnext %}{% set u = p.upnext %}<a class="pf-cal-upnext is-{{ u.kind }}" id="coach-upnext" href="{{ u.href }}">{% if u.kind == "race" %}{{ icon("flag", "w-4 h-4", "2.2") }}{% else %}<i aria-hidden="true"></i>{% endif %}<b>{{ u.title }}</b><span>{{ u.when }}{% if u.left %} · {{ u.left }}{% endif %}</span>{{ icon("chev-r", "pf-chev") }}</a>{% endif %}
         {% if head.ended %}<p class="pf-coach-reason pf-coach-ended">{{ head.ended }}</p>{% endif %}
     </section>
 

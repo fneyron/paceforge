@@ -115,6 +115,20 @@ export function agendaReturnUrl(provider: string, returned: string | null): stri
   // Réglages › « Éviter mes rendez-vous » (owner, 2026-12-21: « un seul menu settings »), a path for openSettings
   return `/settings?outil=agenda&connexion=${name}&resultat=${result}#agenda`;
 }
+// An event's invitation opened from its page in Safari (« Ouvrir dans l’app »): the same invitation, in the app, where
+// the person is signed in already. Only a token of the shape the server makes, on this site.
+export function invitationUrl(link: string): string | null {
+  const match = typeof link === 'string' ? /^paceforge:\/\/evenement\/([A-Za-z0-9_-]{16,64})$/.exec(link) : null;
+  return match ? `${ORIGIN}/coaching/evenements/invitation/${match[1]}` : null;
+}
+// « Envoyer le lien » of an event: Android's WebView has no share sheet of its own (navigator.share), the app opens the
+// system's. Nothing but an invitation's address of this site, with its message.
+export function sharedMessage(sender: string, data: unknown): string | null {
+  const d = data as { type?: unknown; text?: unknown; url?: unknown } | null;
+  if (!trusted(sender) || d?.type !== 'share' || typeof d.url !== 'string' || typeof d.text !== 'string' || d.text.length > 400) return null;
+  const token = d.url.startsWith(ORIGIN + '/coaching/evenements/invitation/') ? d.url.split('/').pop()! : '';
+  return invitationUrl('paceforge://evenement/' + token) === d.url ? `${d.text}\n${d.url}`.trim() : null;
+}
 export function tabForUrl(url: string): Tab | null {
   if (!trusted(url)) return null;
   const path = new URL(url).pathname;
@@ -154,6 +168,8 @@ export const appShellScript = `
     // iOS knows why this app would use the camera (NSCameraUsageDescription, app.json): the chat's file button may offer
     // « Prendre une photo » (an older shell is closed by iOS when it is touched; the page offers the files only there).
     window.paceforgeNativeCamera = 1;
+    // An event's « Envoyer le lien » opens the system's share sheet through the app where the page cannot (Android).
+    window.paceforgeNativeShare = 1;
     if (!window.paceforgeAppearanceObserver) {
       const reportAppearance = () => window.ReactNativeWebView?.postMessage(JSON.stringify({ type: 'appearance', dark: document.documentElement.classList.contains('dark') }));
       window.paceforgeAppearanceObserver = new MutationObserver(reportAppearance);

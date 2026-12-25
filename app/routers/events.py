@@ -50,7 +50,7 @@ def _today(user: User):
 
 
 async def _form(request: Request):
-    form = await request.form(max_fields=40, max_files=0, max_part_size=4096)
+    form = await request.form(max_fields=140, max_files=0, max_part_size=4096)
     check_csrf(request, str(form.get("csrf_token", "")))
     return form
 
@@ -166,7 +166,8 @@ async def _page(request: Request, db: AsyncSession, user: User, event: Event, me
     rows = await ev.members(db, event.id)
     groups: dict[str | None, list[dict]] = {key: [] for key in ("oui", "peutetre", None, "non")}
     for m, u in rows:
-        groups.setdefault(m.answer, []).append({"m": m, "name": ev.person(u), "me": u.id == user.id})
+        groups.setdefault(m.answer, []).append({"m": m, "name": ev.person(u), "initials": ev.initials(u),
+                                                "me": u.id == user.id})
     organiser = member.role == ev.ORGANISER
     route = await db.get(Route, event.route_id) if event.route_id else None
     today = _today(user)
@@ -176,9 +177,20 @@ async def _page(request: Request, db: AsyncSession, user: User, event: Event, me
         route_mine=route is not None and route.user_id == user.id, past=event.last_day < today,
         full=bool(event.capacity) and len(groups["oui"]) >= (event.capacity or 0),
         link=_link(event) if organiser else None,
-        people=await ev.known_people(db, user, event) if organiser else [],
-        error=error, note=note or ("Événement créé. Partage le lien pour inviter." if
-                                   request.query_params.get("nouveau") else None)), headers=NO_STORE)
+        share_text=ev.share_text(event),
+        people=[{"id": u.id, "name": ev.person(u), "initials": ev.initials(u)}
+                for u in await ev.known_people(db, user, event)] if organiser else [],
+        error=error, note=note or _note(request)), headers=NO_STORE)
+
+
+def _note(request: Request) -> str | None:
+    """What was just done, said once at the top."""
+    if request.query_params.get("nouveau"):
+        return "Événement créé. Il reste à inviter."
+    sent = request.query_params.get("invites", "")
+    if sent.isdigit() and 0 < int(sent) <= ev.MAX_MEMBERS:
+        return "Invitation envoyée." if int(sent) == 1 else f"{int(sent)} invitations envoyées."
+    return None
 
 
 @router.get("/{event_id:int}", response_class=HTMLResponse)
@@ -210,17 +222,20 @@ async def invite(event_id: int, request: Request, user: User = Depends(events_us
 
     event, member = await _organiser_event(db, event_id, user)
     form = await _form(request)
-    raw = str(form.get("user_id", ""))
+    chosen = [int(raw) for raw in map(str, form.getlist("user_id")) if raw.isdigit() and len(raw) < 10]
     if await over_quota("event_write", user=user.id):
         return await _page(request, db, user, event, member, error="Trop d’envois. Réessaie dans une heure.")
     try:
-        invited = await ev.invite(db, event, user, int(raw) if raw.isdigit() else 0, _now())
+        if event.cancelled_at is not None:
+            raise ev.Invalid("Cet événement est annulé.")
+        invited = await ev.invite(db, event, user, chosen, _now())
     except ev.Invalid as e:
         return await _page(request, db, user, event, member, error=str(e))
-    await notifications.event_invited(db, event, user, invited, _now())
+    for person in invited:
+        await notifications.event_invited(db, event, user, person, _now())
     await db.commit()
-    logger.info("Events: user %d invited user %d to event %d", user.id, invited.id, event.id)
-    return RedirectResponse(f"{BASE}/{event.id}#inviter", status_code=303)
+    logger.info("Events: user %d invited %d people to event %d", user.id, len(invited), event.id)
+    return RedirectResponse(f"{BASE}/{event.id}?invites={len(invited)}", status_code=303)
 
 
 async def _target(db: AsyncSession, event: Event, member_id: int) -> EventMember:
@@ -252,10 +267,12 @@ async def take_off(event_id: int, member_id: int, request: Request, user: User =
     event, member = await _organiser_event(db, event_id, user)
     await _form(request)
     target = await _target(db, event, member_id)
+    target_user = target.user_id
     try:
         gone = await ev.remove(db, event, target)
     except ev.Invalid as e:
         return await _page(request, db, user, event, member, error=str(e))
+    await notifications.event_left(db, event_id, target_user)
     await db.commit()
     return RedirectResponse(BASE if gone or target.id == member.id else f"{BASE}/{event.id}#membres", status_code=303)
 
@@ -268,6 +285,7 @@ async def leave(event_id: int, request: Request, user: User = Depends(events_use
         await ev.remove(db, event, member)
     except ev.Invalid as e:
         return await _page(request, db, user, event, member, error=str(e))
+    await notifications.event_left(db, event_id, user.id)
     await db.commit()
     return RedirectResponse(BASE, status_code=303)
 
@@ -291,6 +309,8 @@ async def erase(event_id: int, request: Request, user: User = Depends(events_use
     await _form(request)
     if event.cancelled_at is None:
         await notifications.event_cancelled(db, event, user, _now(), erased=True)
+    else:
+        await notifications.event_erased(db, event_id)
     await ev.erase(db, event)
     await db.commit()
     logger.info("Events: user %d deleted event %d", user.id, event_id)
@@ -333,7 +353,7 @@ async def invitation(token: str, request: Request, user: User | None = Depends(g
             "user": user, "event": None, "base": BASE}, headers=NO_STORE)
     if user is None:
         response = templates.TemplateResponse(request, "event_invitation.html", context={
-            "user": None, "event": event, "base": BASE, "kinds": ev.KINDS,
+            "user": None, "event": event, "base": BASE, "kinds": ev.KINDS, "token": token,
             "when": ev.when_label(event)}, headers=NO_STORE)
         response.set_cookie(INVITE_COOKIE, token, max_age=INVITE_COOKIE_AGE, path=BASE, secure=not settings.DEBUG,
                             httponly=True, samesite="lax")
@@ -355,12 +375,12 @@ async def accept(token: str, request: Request, answer: str = Form(default=""), c
     if event is None:
         raise HTTPException(status_code=404)
     try:
-        member = await ev.join(db, event, user, _now())
-        if answer in ev.ANSWERS and event.cancelled_at is None:
-            await ev.answer(db, event, member, answer, _now())
-            await notifications.event_answered(db, event, user, answer, _now())
+        async with db.begin_nested():  # refused (« Complet »): not on the list either, and the page still reads the event
+            member = await ev.join(db, event, user, _now())
+            if answer in ev.ANSWERS and event.cancelled_at is None:
+                await ev.answer(db, event, member, answer, _now())
+                await notifications.event_answered(db, event, user, answer, _now())
     except ev.Invalid as e:
-        await db.rollback()
         return templates.TemplateResponse(request, "event_invitation.html", status_code=400, context=_ctx(
             request, user, event=event, token=token, when=ev.when_label(event, _today(user)), error=str(e),
             count=await ev.coming(db, event.id)), headers=NO_STORE)

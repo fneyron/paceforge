@@ -6,6 +6,10 @@
 
 {% block title %}{{ event.title if event else "Invitation" }} — PaceForge{% endblock title %}
 
+{#- the preview a message shows of the link: what this page says signed out, no more -#}
+{% block meta_title %}{% if event %}{{ event.title }} · {{ when }}{% else %}Invitation PaceForge{% endif %}{% endblock meta_title %}
+{% block meta_description %}{% if event %}{{ kinds[event.kind] }} : dis si tu viens, en un toucher.{% else %}Un événement sur PaceForge.{% endif %}{% endblock meta_description %}
+
 {% macro body() %}
 <div class="pf-coach pf-ev pf-ev-invitation">
     {% if not event %}
@@ -28,6 +32,9 @@
     </form>
     {% else %}
     <p class="pf-ev-lead">Connecte-toi à PaceForge pour voir les détails et répondre.</p>
+    {#- the app opens the invitation itself, already signed in; hidden until the page knows it is on an iPhone's browser
+        (Android: once its testers have the version that reads this address) -#}
+    <a class="pf-btn pf-btn-primary pf-ev-app" id="ev-app" href="paceforge://evenement/{{ token }}" hidden>Ouvrir dans l’app</a>
     <div class="pf-ev-actions">
         <a class="pf-btn pf-btn-primary" id="ev-login" href="/auth/login?next=evenement">Se connecter</a>
         <a class="pf-btn pf-btn-secondary" id="ev-register" href="/auth/register?next=evenement">Créer un compte</a>
@@ -35,6 +42,7 @@
     {% endif %}
     {% endif %}
 </div>
+    {% if event and not user %}<script>if (/iPhone|iPod/.test(navigator.userAgent) && !window.ReactNativeWebView) { document.getElementById("ev-app").hidden = false; document.getElementById("ev-login").className = "pf-btn pf-btn-secondary"; }</script>{% endif %}
 {% endmacro %}
 
 {% block content %}{% if user %}{{ body() }}{% endif %}{% endblock content %}
