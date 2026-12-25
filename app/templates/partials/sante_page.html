@@ -11,7 +11,7 @@
     the button beside the page's title -#}
 {% set notes = [] %}
 {#- the Garmin contract (services/garmin_data): right under the page's heading, above the rings (title level), then
-    under the heading of each panel it feeds (its nights, its sessions, its weigh-ins); « Calculé à partir de données
+    under the heading of each panel it feeds (its nights, its sessions, its weigh-ins, never a card with nothing of it); « Calculé à partir de données
     d’appareils Garmin » under a derived value (an index, the load, the FC en footing) -#}
 {% set g = p.garmin if p.garmin is defined and p.garmin else none %}
 {% macro garmin_for(g, kind, derived=false) %}{% if g and g[kind] %}{{ data_src.line(g.derived if derived else g.line, "pf-source-panel") }}{% endif %}{% endmacro %}
@@ -139,16 +139,10 @@
         {{ ch.weeks(p.volume) }}{% endif %}
         {% if p.load %}{% set c = p.load %}
         <section id="charge-detail" class="pf-load-detail">
-            {#- no sentence under the chart (owner): what it counts and a usual line still building are said in its (i) -#}
-            <div class="pf-measurement-head"><h3 class="pf-card-h">Charge cumulée</h3>{% if c.ec %}{{ ch.load_word(c) }}{% endif %}{% set _ = notes.append(('charge', 'Charge cumulée', ('La charge combine la durée et l’intensité de toutes les activités reçues. La courbe reprend, une fois par semaine, le pourcentage de l’anneau Entraînement : ta charge des 7 derniers jours face à ta semaine habituelle des 11 semaines d’avant (100 %, ligne pointillée). La bande de 80 à 130 % est la fourchette où les études regroupées voient le moins de blessures (Gabbett 2016 ; Qin et al. 2025) ; c’est un repère débattu (Impellizzeri 2020), pas une limite ni un risque calculé pour toi. Sous 80 %, tu allèges (récupération, affûtage) ; au-dessus de 130 %, ta charge monte plus vite que ton habitude.' if c.ec else 'La charge combine la durée et l’intensité de toutes les activités reçues. La ligne récente réagit plus vite que la ligne habituelle.') ~ ('' if c.ready else ' Le repère habituel est en cours de constitution.') ~ (' ' ~ t.word[:1]|upper ~ t.word[1:] ~ '.' if t.word else '') ~ ('' if c.ec else ' Les unités sont propres à cet indicateur et ne mesurent pas un risque de blessure.'))) %}</div>
-            {% if c.ec %}{{ ch.load(c) }}{% else %}
-            {% call viz.figure(c, "Charge cumulée", "charge-accumulee", unit_word="jour", card=True, quiet=True) %}
-                {% for tick in c.ticks %}<line x1="0" x2="{{ c.X1 }}" y1="{{ tick.y }}" y2="{{ tick.y }}" class="pf-viz-grid"/><text x="{{ c.W }}" y="{{ tick.y + 4 }}" text-anchor="end">{{ tick.label }}</text>{% endfor %}
-                {% for line in c.series %}<path d="{{ line.path }}" class="pf-viz-line {{ line.cls }}{% if loop.index == 2 %} pf-load-usual{% endif %}"/>{% endfor %}
-                {% for tick in c.xt %}<text x="{{ tick.x }}" y="136" text-anchor="middle">{{ tick.label }}</text>{% endfor %}
-                <g class="pf-viz-cross"><line x1="0" x2="0" y1="10" y2="120"/>{% for line in c.series %}<circle cx="0" cy="0" r="3.5"/>{% endfor %}</g>
-            {% endcall %}
-            {{ viz.viz_legend([("is-mean", "récente")] + ([("is-ref", "habituelle")] if c.ready else [])) }}{% endif %}
+            {#- no sentence under the chart (owner): what it counts is said in its (i). Before 8 active weeks nothing
+                compares: the weeks filled so far, never an empty chart (owner's captures, 2026-12-25) -#}
+            <div class="pf-measurement-head"><h3 class="pf-card-h">Charge cumulée</h3>{% if c.ready %}{{ ch.load_word(c) }}{% else %}<span class="pf-load-count">{{ c.weeks }} semaine{{ 's' if c.weeks > 1 }} sur {{ c.need }}</span>{% endif %}{% set _ = notes.append(('charge', 'Charge cumulée', 'La charge combine la durée et l’intensité de toutes les activités reçues. ' ~ ('La courbe reprend, une fois par semaine, le pourcentage de l’anneau Entraînement : ta charge des 7 derniers jours face à ta semaine habituelle des 11 semaines d’avant (100 %, ligne pointillée). La bande de 80 à 130 % est la fourchette où les études regroupées voient le moins de blessures (Gabbett 2016 ; Qin et al. 2025) ; c’est un repère débattu (Impellizzeri 2020), pas une limite ni un risque calculé pour toi. Sous 80 %, tu allèges (récupération, affûtage) ; au-dessus de 130 %, ta charge monte plus vite que ton habitude.' if c.ready else 'Pour la comparer à ta semaine habituelle, il faut ' ~ c.need ~ ' semaines avec une activité parmi les 11 qui précèdent les 7 derniers jours ; la courbe apparaît alors toute seule.') ~ (' ' ~ t.word[:1]|upper ~ t.word[1:] ~ '.' if t.word else ''))) %}</div>
+            {% if c.ready %}{{ ch.load(c) }}{% else %}<div class="pf-blocks-need pf-load-weeks" aria-hidden="true">{% for n in range(c.need) %}<i{% if n < c.weeks %} class="is-on"{% endif %}></i>{% endfor %}</div>{% endif %}
         </section>
         {% endif %}
     {#- FC en footing, and the same heart rate block after block of the plan (services/block_response,
@@ -199,7 +193,7 @@
 <section id="courbes" class="pf-health-panel pf-health-curves" aria-labelledby="h-courbes">
     <header class="pf-health-panel-heading"><h2 id="h-courbes" class="pf-health-panel-title">Corps</h2></header>
     <div class="pf-panel-body pf-curves">
-    {{ garmin_for(g, "nights") }}
+    {{ garmin_for(g, "body") }}
     {% for c in p.trends %}
             <article id="tendance-{{ c.key }}" class="pf-card" aria-labelledby="trend-{{ c.key }}-title">
                 {% set _ = notes.append(('tendance-' ~ c.key, c.title, 'Les points montrent les mesures enregistrées, la ligne leur moyenne glissante, en pointillé quand plus de 14 jours passent sans mesure. La moyenne affichée porte sur les mesures visibles, sans remplacer les jours manquants par des zéros. Sélectionne un point pour voir sa valeur datée.')) %}
@@ -274,7 +268,8 @@
 {% if from_coros %}{{ coros_src.fitness_only("pf-fitness-foot") }}{% endif %}
 {% set brands = p.providers if p.providers is defined and p.providers else (["COROS"] if from_coros else []) %}
 {% if from_coros and "COROS" not in brands %}{% set brands = ["COROS"] + brands %}{% endif %}
-{% if brands %}<p class="pf-source text-xs text-gray-500 pf-source-foot" data-source="{{ 'coros' if from_coros else 'all' }}">Données fournies par {% if brands|length == 1 %}{{ brands[0] }}{% else %}{{ brands[:-1]|join(', ') }} et {{ brands[-1] }}{% endif %}</p>{% endif %}
+{#- Garmin alone: the line under the page's heading already says these very words -#}
+{% if brands and not (g and g.any and brands|list == ["Garmin"]) %}<p class="pf-source text-xs text-gray-500 pf-source-foot" data-source="{{ 'coros' if from_coros else 'all' }}">Données fournies par {% if brands|length == 1 %}{{ brands[0] }}{% else %}{{ brands[:-1]|join(', ') }} et {{ brands[-1] }}{% endif %}</p>{% endif %}
 {#- no « Comprendre mes indicateurs » (owner, 2026-12-18) nor « Méthode et références » (2026-12-19) on the page: the guide
     behind its one (i) -#}
 {% include "partials/sante_guide.html" %}

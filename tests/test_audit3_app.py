@@ -81,9 +81,11 @@ def test_a_phone_opens_the_help_sheet_on_a_click():
 
 def test_the_charge_card_has_one_name():
     _, html = _page()
-    # with a usual load, the card is one line in % of it (owner, 2026-12-21), its name said once
+    # too few active weeks for a usual load: how many there are, no chart and no word (owner's captures, 2026-12-25);
+    # with one, the card is one line in % of it (owner, 2026-12-21: test_sante_train_hr). Its name said once
     assert "Charge accumulée" not in html and html.count("<h3 class=\"pf-card-h\">Charge cumulée</h3>") == 1
-    assert html.split("Charge cumulée</h3>")[1].lstrip().startswith('<p class="pf-flag') and 'data-ec="load"' in html
+    after = html.split("Charge cumulée</h3>")[1].lstrip()
+    assert after.startswith('<span class="pf-load-count">') and 'data-ec="load"' not in html
     assert "Charge accumulée" not in (ROOT / "app/templates/sante_help.html").read_text(encoding="utf-8")
     # the range's word takes its article: « une nuit », « un jour »
     assert not re.search(r"choisis une jour\b", html) and "choisis une nuit" in html

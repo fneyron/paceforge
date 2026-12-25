@@ -17,6 +17,7 @@ from app.services import viz
 
 INTENSE = 0.80  # Z4 and Z5 start at 80 % of the maximal HR (heart_rate_reference, the five-zone model)
 WEEKS = 12
+MEAN_MIN_WEEKS = 4  # (H) the mean line once 4 complete weeks hold a session
 
 
 def _intense_minutes(s, max_hr: float) -> float:
@@ -30,7 +31,9 @@ def _intense_minutes(s, max_hr: float) -> float:
 
 def weeks(sessions, until: date, max_hr: float | None) -> dict | None:
     """The 12 last Monday-weeks' moving time (the current one so far), each bar split into easy and intense
-    minutes when a maximal HR is known; the 11 complete weeks' mean as a dashed line. None without any minute."""
+    minutes when a maximal HR is known; the complete weeks' mean as a dashed line, from the athlete's first session on
+    and once 4 of them hold one (as sante_load.usual_weeks): one run in 11 weeks is no « 5 min a week ». None without
+    any minute."""
     monday = until - timedelta(days=until.weekday())
     starts = [monday - timedelta(weeks=WEEKS - 1 - i) for i in range(WEEKS)]
     total, hard = [0.0] * WEEKS, [0.0] * WEEKS
@@ -47,8 +50,9 @@ def weeks(sessions, until: date, max_hr: float | None) -> dict | None:
     k = (base - 12) / top
     slot = (W - 34) / WEEKS
     bw = round(slot * 0.68, 1)
-    complete = [t for t in total[:-1]]
-    mean = sum(complete) / len(complete) if complete else 0
+    first = min(s.day for s in sessions)
+    complete = [t for start, t in zip(starts[:-1], total[:-1]) if start + timedelta(days=6) >= first]
+    mean = sum(complete) / len(complete) if sum(1 for t in complete if t) >= MEAN_MIN_WEEKS else 0
     bars = []
     for i, (t, h) in enumerate(zip(total, hard)):
         x = round(i * slot + (slot - bw) / 2, 1)

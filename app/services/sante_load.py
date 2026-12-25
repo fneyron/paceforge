@@ -21,7 +21,6 @@ Descriptive: the time constants are smoothing constants, not individual recovery
 performance predictions (Impellizzeri 2020). No future session participates in a day's load. All received sports
 count.
 """
-import json
 import math
 import statistics
 from collections import defaultdict
@@ -150,38 +149,28 @@ def _ratio_card(sessions, load: dict, today: date) -> dict | None:
             "aria": f"Charge de 7 jours en pourcentage de ta semaine habituelle, sur {len(kept)} semaines. {word}. Fourchette de référence : {RATIO_LO} à {RATIO_HI} %."}
 
 
+def active_weeks(sessions, until: date) -> int:
+    """How many of the 11 weeks before the 7 days ending `until` hold an activity (week_ratio needs 8)."""
+    since = until - timedelta(days=6)
+    held = {(since - s.end_day).days - 1 for s in valid(sessions)}
+    return len({k // 7 for k in held if 0 <= k < 7 * USUAL_WEEKS})
+
+
 def card(sessions, today: date, load: dict | None = None, rest: float = 50.0, peak: float | None = None):
+    """Charge cumulée: the ratio's chart (`ready`), or, until 8 active weeks give a usual week, how many there are
+    (`weeks` of `need`): no curve and no word on a load nothing compares to yet. None without a recent session."""
     rows = history(sessions, today, load, rest, peak)[-SHOWN_DAYS:]
     if not rows:
         return None
     sessions = [s for s in valid(sessions) if s.end_day <= today]
-    ratio = _ratio_card(sessions, _loads(sessions, today, load, rest, peak), today)
-    if ratio:
-        ratio.update(ready=True, estimated=sum(r["estimated"] for r in rows),
-                     recorded=sum(r["measured"] + r["estimated"] for r in rows))
-        return ratio
-    chart = viz.lines([r['day'] for r in rows], [
-        {'name': 'Récente', 'values': [r['recent'] for r in rows]},
-        {'name': 'Habituelle', 'values': [r['usual'] for r in rows], 'cls': 'is-soft'},
-    ], title='Charge cumulée des activités reçues sur 90 jours')
-    readouts = [[viz.num(r['recent'], unit='u.a.'), 'charge récente',
-                 viz.d_long(r['day']) + (' · habituelle : '+viz.num(r['usual'], unit='u.a.') if r['usual'] is not None else ' · repères en cours')]
-                for r in rows]
-    chart['read'] = readouts[-1]
-    data = json.loads(chart['data'])
-    data['r'] = readouts
-    data['a'] = [' · '.join(r) for r in readouts]
-    chart['aria_now'] = data['a'][-1]
-    chart['data'] = json.dumps(data, ensure_ascii=False).replace('</', '<\\/')
-    chart['date_now'] = viz.selection_date(today)
-    lo, hi = viz.span_of([v for r in rows for v in (r['recent'], r['usual'])], 1)
-    lo = min(lo, 0)
-    y = viz.scale(lo, hi, 16, 120)
-    chart['ticks'] = [{"y": y(t), "label": viz.num(t)} for t in viz.nice_ticks(lo, hi, 3)]
-    chart['ready'] = rows[-1]['usual'] is not None
-    chart['estimated'] = sum(r['estimated'] for r in rows)
-    chart['recorded'] = sum(r['measured']+r['estimated'] for r in rows)
-    return viz.card_average(chart, [r["recent"] for r in rows], unit="u.a.")
+    out = _ratio_card(sessions, _loads(sessions, today, load, rest, peak), today)
+    if out:
+        out["ready"] = True
+    else:
+        out = {"ready": False, "weeks": min(active_weeks(sessions, today), USUAL_LABEL_WEEKS), "need": USUAL_LABEL_WEEKS}
+    out.update(estimated=sum(r["estimated"] for r in rows),
+               recorded=sum(r["measured"] + r["estimated"] for r in rows))
+    return out
 
 
 def usual_weeks(sessions, since: date, value=None) -> list[float] | None:
