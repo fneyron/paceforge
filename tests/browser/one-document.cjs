@@ -1,7 +1,7 @@
 // The whole signed-in site in one document (static/js/tab-navigation.js, docs/navigation.md › « Sans rechargement »):
 // no page of the walk loads a document again, a page seen comes back at once and as it was left, a change is read.
 // Start: python -m uvicorn tests.browser.coaching_preview:app --host 127.0.0.1 --port 8961
-// Run with Playwright installed: node tests/browser/one-document.cjs [phone app computer changes installed]
+// Run with Playwright installed: node tests/browser/one-document.cjs [phone app computer changes late installed]
 const { chromium } = require('playwright');
 const assert = require('node:assert/strict');
 const base = process.env.PF_PREVIEW_URL || 'http://127.0.0.1:8961';
@@ -10,7 +10,7 @@ async function open(browser, options, native) {
   const context = await browser.newContext(options), page = await context.newPage();
   page.setDefaultTimeout(8000);
   const seen = { errors: [], documents: [], asked: [] };
-  page.on('pageerror', e => seen.errors.push(e.message));
+  page.on('pageerror', e => seen.errors.push(e.stack));
   page.on('console', m => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) seen.errors.push(m.text()); });
   page.on('request', r => { if (r.isNavigationRequest() && r.frame() === page.mainFrame()) seen.documents.push(r.method() + ' ' + new URL(r.url()).pathname); });
   if (native) await page.addInitScript(soft => {
@@ -138,6 +138,22 @@ async function fresh(browser) {
   assert.deepEqual(seen.documents, []); assert.deepEqual(seen.errors, []);
   await context.close(); console.log('ok changes');
 }
+// a race's plan left while its weather is on the way: the late answer neither draws nor saves over the page after it
+async function late(browser) {
+  const { page, seen, context } = await open(browser, { viewport: { width: 1280, height: 900 } });
+  let answer, saves = 0;
+  const held = new Promise(done => { answer = done; });
+  await page.route('**/api/simulator/weather', async r => { await held; await r.fulfill({ json: { error: 'essai' } }).catch(() => {}); });
+  page.on('request', r => { if (r.method() === 'POST' && /\/api\/simulator\/routes$/.test(r.url())) saves++; });
+  await page.follow('/simulator'); await page.at(/^\/simulator$/);
+  const asked = page.waitForRequest('**/api/simulator/weather', { timeout: 3000 }).catch(() => null);
+  await page.locator('a[href^="/simulator/routes/"]').first().click(); await page.at(/^\/simulator\/routes\/\d+/);
+  assert.ok(await asked, 'this preview asks for no weather: the check is empty');
+  await page.follow('/sante'); await page.at(/^\/sante$/);
+  saves = 0; answer(); await page.waitForTimeout(1300);
+  assert.equal(saves, 0, 'a plan left was saved'); assert.deepEqual(seen.errors, []);
+  await context.close(); console.log('ok late weather');
+}
 async function installed(browser) {
   const { page, seen, context } = await open(browser, { viewport: { width: 393, height: 760 }, isMobile: true, hasTouch: true }, 'old');
   await page.follow('/coaching'); await page.at(/^\/coaching/); await page.waitForLoadState('networkidle');
@@ -155,6 +171,7 @@ async function installed(browser) {
       app: () => walk(browser, 'app', phone, 'new'),
       computer: () => walk(browser, 'computer', { viewport: { width: 1280, height: 900 } }),
       changes: () => fresh(browser),
+      late: () => late(browser),
       installed: () => installed(browser),
     };
     for (const part of process.argv.length > 2 ? process.argv.slice(2) : Object.keys(parts)) await parts[part]();

@@ -30,7 +30,7 @@ function initPlan(root) {
     var predictedTotalS = parseInt(ds.estS, 10) || 0;  // « Estimation »: the finish, its stops in it (not the course's moving time)
     var objectiveSet = ds.objectiveSet === '1';  // a time he set (typed, slid): his until « Revenir à l'estimation »
 
-    var map = null, hoverMarker = null;
+    var map = null, hoverMarker = null, gone = false;
     var checkpoints = [], cpMarkerEls = [];
     var currentHeatFactor = 1.0, currentHourly = null, currentWeather = null;
     var savedSportType = ds.sport || 'trail';
@@ -737,7 +737,7 @@ function initPlan(root) {
     // ── RECALC (server) + PLAN DATA ──
     function startParts() { var v = startVal || '06:00'; var p = v.split(':'); return { h: parseInt(p[0], 10) || 0, m: parseInt(p[1], 10) || 0 }; }
     var recalcSeq = 0, recalcTimer = null, recalcCtl = null, pendingTimer = null;
-    function recalc() { if (recalcTimer) clearTimeout(recalcTimer); recalcTimer = setTimeout(recalcNow, 120); }
+    function recalc() { if (gone) return; if (recalcTimer) clearTimeout(recalcTimer); recalcTimer = setTimeout(recalcNow, 120); }
     function setPending(on) { var t = document.getElementById('plan-table'); if (t) t.classList.toggle('opacity-60', !!on); }
     function recalcNow() {
         recalcTimer = null; updateHero();
@@ -951,6 +951,7 @@ function initPlan(root) {
         return pending;
     }
     function scheduleSave() {
+        if (gone) return;
         editVersion++; setStatus('saving'); clearTimeout(saveTimer);
         saveTimer = setTimeout(function () { saveRoute().catch(function () {}); }, 800);
     }
@@ -1038,7 +1039,7 @@ function initPlan(root) {
         var last = routeCoords[routeCoords.length - 1]; pts.push([last[0], last[1], last[2]]); b.append('points_json', JSON.stringify(pts));
         var rb = document.getElementById('wx-refresh'); if (rb) rb.disabled = true;
         var ww = document.getElementById('wx-when'); if (ww) ww.textContent = 'Mise à jour de la météo…';
-        var done = function (w) { weatherInFlight = false; if (raceDate !== d) { fetchWeather(); return; } renderWeather(w); recalc(); scheduleSave(); };
+        var done = function (w) { weatherInFlight = false; if (gone) return; if (raceDate !== d) { fetchWeather(); return; } renderWeather(w); recalc(); scheduleSave(); };
         fetch('/api/simulator/weather', { method: 'POST', body: b }).then(function(r) { return r.json(); }).then(done).catch(function() { done({ error: 'météo indisponible' }); });
     }
     function weatherStale(w) { var d = raceDate; if (!d) return false; if (!w || w.date !== d || !w.fetched_at) return true; return (Date.now() / 1000 - w.fetched_at) > ((w.source === 'prevision') ? 3 * 3600 : 24 * 3600); }
@@ -1298,7 +1299,8 @@ function initPlan(root) {
     function fallbackCopy(text) { try { var ta = document.createElement('textarea'); ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.appendChild(ta); ta.select(); var ok = document.execCommand('copy'); ta.remove(); return ok; } catch (e) { return false; } }
     function showMap() { toggleMap(true); }
     function openTool(id) { closeMenus(); if (id === 'advanced') { openSettings(); return; } var el = document.getElementById(id); if (!el) return; setTimeout(function () { el.scrollIntoView({ block: 'start', behavior: 'smooth' }); }, 30); }
-    function cleanup() { if (listeners) listeners.abort(); document.removeEventListener('visibilitychange', backgroundSave); window.removeEventListener('pagehide', flushOnHide); if (window.paceforgeBeforeLeave === flushSave) delete window.paceforgeBeforeLeave; if (map) { try { map.remove(); } catch(e) {} map = null; } if (prof.ro) { try { prof.ro.disconnect(); } catch(e) {} prof.ro = null; } prof.svg = null; hoverMarker = null; cpMarkerEls = []; }
+    // a late answer (the weather) or timer of a plan left must neither draw nor save: the page may hold another race
+    function cleanup() { gone = true; recalcSeq++; [recalcTimer, saveTimer, pendingTimer].forEach(clearTimeout); if (recalcCtl) { try { recalcCtl.abort(); } catch (e) {} } if (listeners) listeners.abort(); document.removeEventListener('visibilitychange', backgroundSave); window.removeEventListener('pagehide', flushOnHide); if (window.paceforgeBeforeLeave === flushSave) delete window.paceforgeBeforeLeave; if (map) { try { map.remove(); } catch(e) {} map = null; } if (prof.ro) { try { prof.ro.disconnect(); } catch(e) {} prof.ro = null; } prof.svg = null; hoverMarker = null; cpMarkerEls = []; }
 
     // ── INIT ──
     listen(window, 'error', function (ev) { try { if (!ev.filename || ev.filename.indexOf(location.origin) !== 0 || /Script error|ResizeObserver/.test(ev.message || '')) return; console.error('Plan page error: ' + ev.message + ' (' + ev.filename + ':' + ev.lineno + ')'); var el = document.getElementById('page-error'); if (el) { el.textContent = 'Un problème est survenu sur cette page. Recharge-la.'; el.classList.remove('hidden'); } } catch (e) {} });
