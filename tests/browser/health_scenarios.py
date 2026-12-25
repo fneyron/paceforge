@@ -4,6 +4,7 @@ Run a separate localhost process per scenario:
     PF_HEALTH_SCENARIO=conflict .venv/bin/uvicorn tests.browser.health_scenarios:app --port 8868
     PF_HEALTH_SCENARIO=missing .venv/bin/uvicorn tests.browser.health_scenarios:app --port 8869
     PF_HEALTH_SCENARIO=stages .venv/bin/uvicorn tests.browser.health_scenarios:app --port 8870
+    PF_HEALTH_SCENARIO=sparse .venv/bin/uvicorn tests.browser.health_scenarios:app --port 8871
 """
 import os
 from contextlib import asynccontextmanager
@@ -14,11 +15,12 @@ from sqlalchemy import delete, update
 from tests.browser import preview_app as preview
 from app.models.activity import Activity
 from app.models.health import HealthMetric, HealthSample
-from app.services import sante
+from app.models.user import User
+from app.services import garmin_data, sante
 
 SCENARIO = os.environ.get("PF_HEALTH_SCENARIO", "conflict")
-if SCENARIO not in {"conflict", "missing", "stages"}:
-    raise ValueError("Use the synthetic conflict, missing or stages Health scenario")
+if SCENARIO not in {"conflict", "missing", "stages", "sparse"}:
+    raise ValueError("Use the synthetic conflict, missing, stages or sparse Health scenario")
 
 
 @asynccontextmanager
@@ -37,7 +39,22 @@ async def lifespan(app):
                 total_elevation_gain=4500, average_heartrate=142, max_heartrate=180,
                 raw_data={"utc_offset": 0, "workout_type": 1},
             ))
-            if SCENARIO == "conflict":
+            if SCENARIO == "sparse":
+                # A watch just linked (owner's captures, 2026-12-25): one Garmin run two weeks ago, a day value, no
+                # night, a weight typed in Réglages.
+                await db.execute(delete(HealthMetric).where(HealthMetric.user_id == uid))
+                await db.execute(delete(Activity).where(Activity.user_id == uid))
+                user = await db.get(User, uid)
+                user.weight_kg, user.birth_date, user.max_heart_rate = 64, None, None
+                db.add(Activity(
+                    user_id=uid, garmin_activity_id=900002, name="Footing synthétique", sport_type="Run",
+                    start_date=datetime.combine(today - timedelta(days=14), time(9), timezone.utc),
+                    distance=10_000, moving_time=57 * 60, elapsed_time=58 * 60, average_heartrate=148,
+                    max_heartrate=171, total_elevation_gain=60,
+                    raw_data={"utc_offset": 0, "source": "garmin", "via": garmin_data.VIA}))
+                db.add(HealthMetric(user_id=uid, date=today - timedelta(days=1), metric="steps", value=6200,
+                                    source="Garmin", details={"via": garmin_data.VIA}))
+            elif SCENARIO == "conflict":
                 # 56 bpm is above the usual seven-day band (baseline 50–54),
                 # below the two-night alert threshold. RMSSD stays habitual.
                 for metric, value in (("hr_night", 56), ("hrv", 65)):

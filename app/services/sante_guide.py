@@ -235,9 +235,9 @@ def _volume(c: dict) -> dict | None:
 
 
 def _load(c: dict) -> dict | None:
-    ec = c.get("ec") or {}
-    if "pct" not in ec:  # no usual week yet: the card draws two curves, nothing to place
+    if not c["ready"]:  # no usual week yet: nothing to place
         return None
+    ec = c["ec"]
     v, lo, hi = ec["pct"][-1], ec["lo"], ec["hi"]
     text = {"low": "Semaine allégée : utile pour récupérer ou s’affûter.", "ok": "Proche de ton habitude.",
             "high": "Ta charge monte plus vite que ton habitude."}[c["tone"]]

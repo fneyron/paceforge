@@ -8,7 +8,8 @@
         {% if not z.ready %}<span class="pf-hr-zones-status">Données insuffisantes</span>{% endif %}
     </header>
     <div class="pf-panel-body">
-    {%- if p.garmin and p.garmin.sessions %}{% import "partials/data_source.html" as data_src %}{{ data_src.line(p.garmin.derived, "pf-source-panel") }}{% endif %}
+    {#- only zones read from the runs themselves: a typed or an age-predicted maximum owes a watch nothing -#}
+    {%- if z.source == 'observed' and p.garmin and p.garmin.sessions %}{% import "partials/data_source.html" as data_src %}{{ data_src.line(p.garmin.derived, "pf-source-panel") }}{% endif %}
     {% if z.ready %}
     {#- the five ranges as one bar, Z1 → Z5, each as wide as its bpm (owner, 2026-12-18: more charts, fewer words) -#}
     <div class="pf-hr-zone-bar" aria-hidden="true">{% for row in z.rows %}<span class="is-z{{ row.number }}" style="flex-grow: {{ (row.high|int) - (row.low|int) + 1 }}"><b>Z{{ row.number }}</b></span>{% endfor %}</div>
@@ -29,8 +30,9 @@
     <p class="pf-viz-cap">FC maximale renseignée · {{ z.reference }} bpm.{% if not follower %} <a class="pf-link" href="/settings#max-heart-rate">Modifier</a>{% endif %}</p>
     {% endif %}
     {% else %}
-    {#- one line and its link (owner, 2026-12-18: « moins de texte »); the reason is the (i)'s -#}
-    <p class="pf-sante-note pf-hr-zones-wait">{% if not follower %}<a class="pf-link" href="/settings#max-heart-rate">Renseigner une FC maximale confirmée</a>{% endif %}</p>
+    {#- one link (owner, 2026-12-18: « moins de texte »); the birth date alone gives the zones at once
+        (heart_rate_reference.age_predicted), and everyone knows theirs; the reason is the (i)'s -#}
+    {% if not follower %}<p class="pf-sante-note pf-hr-zones-wait"><a class="pf-link" href="/settings#birth-date">Ajouter ma date de naissance</a></p>{% endif %}
     {% endif %}
     </div>
 </section>

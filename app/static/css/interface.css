@@ -1590,7 +1590,6 @@ body:has(.pf-sante4) { background: rgb(var(--pf-bg)); }
 .pf-lactate-history span { color: rgb(var(--pf-gray-600)); font-size: 0.8125rem; }
 .pf-lactate-error { padding: 12px; border: 1px solid currentColor; border-radius: 10px; }
 .pf-lactate .pf-fold p { margin-block: 12px; }
-.pf-load-usual { stroke-dasharray: 5 4; }
 @media (max-width: 360px) { .pf-lactate-result { padding: 14px; } .pf-lactate-stage { padding: 12px; gap: 12px; } }
 
 /* iPhone: generous targets, wrapping text, progressive disclosure. */
@@ -2728,7 +2727,8 @@ html[data-pf-pointer] .pf-cal-weeklink:focus-visible { outline: none; }
 /* where data came from (partials/data_source.html; the Garmin contract: services/garmin_data): right under the
    heading it belongs to, in the page's quiet text, never hidden, never a logo */
 .pf-cal-source { margin: 2px 0 8px; }
-.pf-source-head { margin: -4px 0 12px; }
+.pf-source-head { margin: 4px 0 12px; }
+.pf-native-compact .pf-source-head { margin-top: -4px; }
 .pf-source-panel { margin: 0 0 10px; }
 .pf-db-source { margin-top: 6px; }
 .pf-source-inline { white-space: nowrap; }
@@ -2874,6 +2874,9 @@ html[data-pf-pointer] .pf-cal-weeklink:focus-visible { outline: none; }
 .pf-large-text .pf-tonight-night { flex-direction: column; align-items: stretch; }
 .pf-large-text .pf-tonight-night .pf-donut { align-self: center; }
 .pf-load-ratio { margin: 4px 0 14px; }
+.pf-load-count { font-size: .8125rem; font-weight: 600; font-variant-numeric: tabular-nums; color: rgb(var(--pf-gray-600)); }
+.pf-load-weeks { margin: 10px 0 6px; }
+.pf-load-weeks i { max-width: none; }
 .pf-load-head { margin: 2px 0 6px; font-size: .9375rem; font-weight: 600; color: rgb(var(--pf-ink)); }
 .pf-load-head.is-high { color: rgb(var(--pf-state-warn)); }
 .pf-load-head.is-low { color: rgb(var(--pf-gray-600)); }

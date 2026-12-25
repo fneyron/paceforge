@@ -144,6 +144,31 @@ async def test_sante_says_it_under_its_heading_and_each_panel_and_not_for_the_fo
     assert "COROS" not in page.split('<section id="sommeil"')[1].split("</header>")[0]
 
 
+async def test_sante_with_little_data_names_garmin_once_and_draws_no_empty_chart(as_user, db_session, test_user):
+    """Owner's captures, 2026-12-25: one Garmin run, a typed weight, no night. The line under the heading and the one
+    under Entraînement stay (the guidelines); a card with nothing of Garmin's, and the foot, no longer repeat it."""
+    test_user.weight_kg, test_user.birth_date, test_user.max_heart_rate = 64.0, None, None
+    db_session.add(_garmin(test_user, 21))
+    db_session.add(HealthMetric(user_id=test_user.id, date=NOW.date(), metric="steps", value=6000, source="Garmin",
+                                details={"via": VIA}))
+    await db_session.flush()
+    page = (await as_user.get("/sante")).text
+    assert page.count(f">{LINE}</p>") == 1 and page.count(f">{DERIVED}</p>") == 1
+    assert page.index(LINE) < page.index("pf-dials") and "pf-source-foot" not in page
+    charge = page.split('id="charge-detail"')[1].split("</section>")[0]
+    assert "1 semaine sur 8" in charge and charge.count('class="is-on"') == 1 and "data-ec" not in charge
+    assert "régulière" not in charge
+    assert 'href="/settings#birth-date">Ajouter ma date de naissance</a>' in page
+    # a Garmin weigh-in: Corps says it
+    db_session.add(HealthMetric(user_id=test_user.id, date=NOW.date(), metric="weight", value=63.5, source="Garmin",
+                                details={"via": VIA, "measured_at": NOW.isoformat()}))
+    await db_session.flush()
+    from app.routers import sante
+    sante.forget_pages()
+    page = (await as_user.get("/sante")).text
+    assert LINE in page.split('<section id="courbes"')[1].split("</section>")[0]
+
+
 # ── Coaching ────────────────────────────────────────────────────────────────
 
 async def test_a_garmin_run_is_attributed_in_fait_and_the_calendar_for_both_readers(client, people, db_session, clock):

@@ -27,6 +27,14 @@ def test_twelve_weeks_split_easy_and_intense_at_80_percent_of_the_max():
     assert ch.weeks(sessions, D, None)["split"] is False and ch.weeks([], D, 190) is None
 
 
+def test_the_volume_mean_starts_with_the_first_session_and_needs_four_active_weeks():
+    monday = D - timedelta(days=D.weekday())
+    runs = [_run(monday - timedelta(weeks=k), 60, sid=k) for k in range(1, 5)]
+    assert ch.weeks(runs[:1], D, None)["mean"] is None and ch.weeks(runs[:3], D, None)["ec"]["mean"] is None
+    assert ch.weeks(runs, D, None)["ec"]["mean"] == 60  # not 4 h spread over 11 weeks
+    assert ch.weeks([*runs, _run(monday - timedelta(weeks=8), 60, sid=9)], D, None)["ec"]["mean"] == round(300 / 8)
+
+
 def test_the_phase_ring_shares_its_circle_by_minutes_and_skips_empty_phases():
     parts = [{"key": "light", "name": "Léger", "min": 240, "hm": "4h00"},
              {"key": "deep", "name": "Profond", "min": 120, "hm": "2h00"},
