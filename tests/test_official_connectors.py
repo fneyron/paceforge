@@ -473,7 +473,7 @@ async def test_activity_details_are_reduced_to_laps_before_being_queued(as_user,
     (kind, entries), = queued["garmin"]
     item = entries[0]["item"]
     assert kind == "activityDetails" and "samples" not in item and len(item["laps"]) == 3
-    assert item["laps"][0]["moving_time"] == 1790 and 130 <= item["laps"][0]["average_heartrate"] <= 137
+    assert item["laps"][0]["moving_time"] == 1800 and 130 <= item["laps"][0]["average_heartrate"] <= 137
 
 
 async def test_a_broker_down_answers_503_so_garmin_sends_again(as_user, db_session, test_user, garmin_on,
@@ -551,9 +551,22 @@ async def test_activity_details_give_garmins_own_row_its_laps(db_session, test_u
     await garmin_connect.process(db_session, "activityDetails", [{"conn": conn.id, "item": reduced}])
     act = (await db_session.execute(select(Activity))).scalar_one()  # the details came first: the session made
     assert len(act.laps) == 3 and act.raw_data["laps_read"] is True
-    assert act.laps[1]["distance"] == pytest.approx(1790 * 2.63, abs=1) and act.laps[2]["max_heartrate"] <= 250
+    assert act.laps[1]["distance"] == pytest.approx(1800 * 2.63, abs=1) and act.laps[2]["max_heartrate"] <= 250
     await garmin_connect.process(db_session, "activities", [{"conn": conn.id, "item": fx.garmin_activity()}])
     assert len(act.laps) == 3 and act.raw_data["laps_read"] is True  # the summary keeps them
+
+
+def test_a_lap_runs_to_the_next_one_between_two_samples():
+    """A watch that records every 7 s: a kilometre lap is a kilometre, its time its own (they stopped at the last
+    sample before the next lap)."""
+    start, speed = fx.ACTIVITY_START, 2.5
+    item = {"userId": "u", "activityId": 1, "summary": {"startTimeInSeconds": start, "durationInSeconds": 1400},
+            "samples": [{"startTimeInSeconds": start + t, "heartRate": 140, "timerDurationInSeconds": t,
+                         "totalDistanceInMeters": t * speed} for t in range(0, 1401, 7)],
+            "laps": [{"startTimeInSeconds": start + s} for s in (0, 400, 800, 1200)]}
+    laps = garmin_connect.detail_laps(item)["laps"]
+    assert [x["distance"] for x in laps] == [1000, 1000, 1000, 500]
+    assert [x["moving_time"] for x in laps] == [400, 400, 400, 200]
 
 
 async def _health(db, user) -> dict:
