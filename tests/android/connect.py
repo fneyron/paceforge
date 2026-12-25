@@ -52,7 +52,8 @@ def find(wanted: str, seconds: int = 90, scroll: bool = False, checkbox: bool = 
             if hit and 100 < middle(node)[1] < 2150 and node["bounds"] != "[0,0][0,0]":
                 return node
         for words, node in seen:
-            if words == "No thanks":  # Chrome's own offer (notifications), over the page
+            # Chrome's own offer (notifications), or another app of a slow emulator « isn't responding »: over the page
+            if words in ("No thanks", "Wait"):
                 adb("shell", "input", "tap", *map(str, middle(node)))
             if "prend trop de temps" in words:
                 shot("trop-long")
@@ -92,6 +93,7 @@ def connect(name: str, consent: bool) -> None:
 def main() -> None:
     OUT.mkdir(exist_ok=True)
     adb("install", "-r", sys.argv[1])
+    adb("shell", "settings", "put", "global", "hide_error_dialogs", "1")
     # Chrome's welcome screens are not the athlete's sign-in
     flags = "chrome --disable-fre --no-first-run --no-default-browser-check"
     adb("shell", f"echo '{flags}' > /data/local/tmp/chrome-command-line")
