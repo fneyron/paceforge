@@ -62,6 +62,10 @@ def check_info(info: dict, config: dict, built: bool) -> list[str]:
             errors.append("The IPA bundle identifier does not match app.json.")
         if info.get("DTPlatformName") != "iphoneos" or info.get("CFBundleSupportedPlatforms") != ["iPhoneOS"]:
             errors.append("TestFlight requires a device archive, not a simulator build.")
+        # Apple refuses App Store uploads made with an older SDK from April 2027 (ITMS-90725)
+        sdk = re.match(r"iphoneos(\d+)", str(info.get("DTSDKName", "")))
+        if not sdk or int(sdk[1]) < 27:
+            errors.append(f"The IPA must be built with the iOS 27 SDK or later (DTSDKName: {info.get('DTSDKName')!r}).")
         build = info.get("CFBundleVersion", "")
         if not isinstance(build, str) or not re.fullmatch(r"[1-9]\d*(?:\.\d+){0,2}", build):
             errors.append("The IPA has no valid iOS build number.")
@@ -101,6 +105,10 @@ def check_info(info: dict, config: dict, built: bool) -> list[str]:
         errors.append("UIUserInterfaceStyle must be Automatic (the WebView reports the system scheme).")
     if info.get("UIViewControllerBasedStatusBarAppearance") is not True:
         errors.append("UIViewControllerBasedStatusBarAppearance must be true (mobile/modules/status-bar sets the clock's colour).")
+    # An app built with the iOS 27 SDK does not start without a scene (app.json expo-build-properties ios.enableSceneSupport)
+    scenes = info.get("UIApplicationSceneManifest", {}).get("UISceneConfigurations", {}).get("UIWindowSceneSessionRoleApplication", [])
+    if not any(scene.get("UISceneDelegateClassName") for scene in scenes):
+        errors.append("UIApplicationSceneManifest names no scene delegate: the app would not start on iOS 27.")
     if info.get("ITSAppUsesNonExemptEncryption") is not False:
         errors.append("Missing the configured encryption declaration.")
     # Background sync: weigh-ins and nights wake the app (HealthKit background delivery),
@@ -148,7 +156,7 @@ def checked_keys() -> str:
     return ("Info.plist: CFBundleShortVersionString, NSHealthShareUsageDescription, NSHealthUpdateUsageDescription, "
             "NSFaceIDUsageDescription, NSLocalNetworkUsageDescription, NSCalendarsUsageDescription, "
             "NSCalendarsFullAccessUsageDescription, no reminders keys, CFBundleLocalizations, CFBundleDevelopmentRegion, "
-            "UIUserInterfaceStyle, ITSAppUsesNonExemptEncryption, UIBackgroundModes, BGTaskSchedulerPermittedIdentifiers; "
+            "UIUserInterfaceStyle, UIApplicationSceneManifest, ITSAppUsesNonExemptEncryption, UIBackgroundModes, BGTaskSchedulerPermittedIdentifiers; "
             "PrivacyInfo.xcprivacy: NSPrivacyTracking, NSPrivacyTrackingDomains, NSPrivacyAccessedAPITypes, NSPrivacyCollectedDataTypes")
 
 

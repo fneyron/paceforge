@@ -236,11 +236,11 @@ jobs:
   ios-simulator:
     if: github.event_name == 'workflow_dispatch' && inputs.platform != 'android'
     needs: check
-    # The current macOS image and the newest release Xcode of the project's major, as the release workflow.
-    runs-on: macos-latest
+    # GitHub's Xcode 27 image and the newest release Xcode of the project's major, as the release workflow.
+    runs-on: xcode-27
     timeout-minutes: 40
     env:
-      XCODE_MIN: '26'
+      XCODE_MIN: '27'
     defaults:
       run:
         working-directory: mobile
@@ -312,6 +312,16 @@ jobs:
           rows = [line.split() for line in sys.stdin if "Fr.paceforge.mobile" in line]
           assert any(row[0].isdigit() and int(row[0]) > 0 for row in rows), "PaceForge exited after launch"'
           xcrun simctl io "$simulator_id" screenshot ios-simulator.png
+          # Woken by iOS without a screen, as for a weigh-in (plugins/with-background-start): the app runs, then takes its screen
+          xcrun simctl terminate "$simulator_id" Fr.paceforge.mobile
+          SIMCTL_CHILD_PF_START_WITHOUT_SCREEN=1 xcrun simctl launch "$simulator_id" Fr.paceforge.mobile -AppleLanguages '(fr)' -AppleLocale fr_FR
+          sleep 20
+          xcrun simctl spawn "$simulator_id" log show --last 1m --style compact \
+            --predicate 'eventMessage CONTAINS "PaceForge started without a screen"' | tee /dev/stderr | python3 -c '
+          import re, sys
+          drawn = re.search(r"views drawn: (\d+)", sys.stdin.read())
+          assert drawn and int(drawn[1]) > 5, "Without a screen, the app did not start"'
+          xcrun simctl io "$simulator_id" screenshot ios-simulator-woken.png
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -324,6 +334,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: paceforge-ios-simulator-screenshot
-          path: mobile/ios-simulator.png
+          path: mobile/ios-simulator*.png
           if-no-files-found: error
           retention-days: 14

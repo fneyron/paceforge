@@ -337,7 +337,8 @@ demande de reconnexion dans Réglages).
   les observateurs sont réenregistrés nativement à chaque lancement, avant le
   JavaScript ; une erreur signalée par un observateur est journalisée, sans
   lecture (la tâche horaire rattrape). Il n’y a pas de JavaScript sans écran sur iOS : un réveil lance
-  l’application entière, mais la WebView ne se charge qu’au premier passage au
+  l’application entière, sans qu’iOS lui donne d’écran
+  (`plugins/with-background-start`, nécessaire depuis le SDK iOS 27), mais la WebView ne se charge qu’au premier passage au
   premier plan. HealthKit garde l’application éveillée environ 25 s à partir de
   son signal, démarrage à froid compris : une fois les réveils regroupés (1,5 s),
   chaque réveil lit 3 jours et 3 nuits (8 s et 10 s de lecture, 3 s par requête,
@@ -623,8 +624,8 @@ la vérification statique. Ils ne remplacent pas les essais sur appareils réels
 
 Le workflow mobile peut être lancé manuellement avec `platform=all`, `android`
 ou `ios`. Il compile un APK Android avec SDK/NDK et/ou une application iOS native
-Release pour le simulateur Apple Silicon sur le runner macOS courant, avec le
-Xcode 26 le plus récent de l’image (`XCODE_MIN`, comme le workflow TestFlight).
+Release pour le simulateur Apple Silicon sur l'image macOS `xcode-27` de GitHub, avec le
+Xcode 27 le plus récent de l’image (`XCODE_MIN`, comme le workflow TestFlight).
 L'artefact `paceforge-android-preview` est signé
 avec la clé de test du projet généré, pour installation de test uniquement ;
 il ne remplace pas une signature Play Store. Il n'inclut pas de serveur Metro.

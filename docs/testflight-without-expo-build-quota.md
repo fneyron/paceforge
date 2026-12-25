@@ -6,9 +6,9 @@ Le compte Apple Developer, la signature et le traitement TestFlight restent néc
 
 ## Depuis GitHub Actions
 
-Le workflow `Publish iPhone to TestFlight` compile sur le runner macOS courant
-de GitHub (`macos-latest`), avec le Xcode 26 le plus récent de l’image (la
-version majeure exigée par Apple, `XCODE_MIN` dans le workflow : une version
+Le workflow `Publish iPhone to TestFlight` compile sur l’image macOS
+de GitHub pour Xcode 27 (`xcode-27`), avec le Xcode 27 le plus récent de l’image (la
+version majeure exigée par Apple à partir d’avril 2027, `XCODE_MIN` dans le workflow : une version
 majeure plus récente n’est jamais choisie sans le dire) et Node 22, puis
 transmet le fichier `.ipa` produit à
 EAS Submit. La version de l’application est celle de `app.json` (`version`,
@@ -88,7 +88,7 @@ Apple propriétaire, dans `mobile/` :
 
 ## Depuis un Mac personnel
 
-Installer une version de Xcode compatible avec le projet (26 au minimum, comme
+Installer une version de Xcode compatible avec le projet (27 au minimum, comme
 en CI), Node 22, CocoaPods et fastlane, puis exécuter depuis `mobile/` :
 
 ```sh

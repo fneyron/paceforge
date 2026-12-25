@@ -85,15 +85,15 @@ jobs:
 
   publish:
     needs: check
-    # The current macOS image; the newest release Xcode on it is selected below.
-    runs-on: macos-latest
+    # GitHub's image for Xcode 27 (macos-latest has Xcode 26); the newest release Xcode on it is selected below.
+    runs-on: xcode-27
     timeout-minutes: 90
     outputs:
       build: ${{ steps.build.outputs.number }}
     env:
-      # The Xcode major this project builds with (Apple requires the iOS 26 SDK for App
-      # Store uploads); a newer major is never picked silently.
-      XCODE_MIN: '26'
+      # The Xcode major this project builds with (Apple requires the iOS 27 SDK for App
+      # Store uploads from April 2027); a newer major is never picked silently.
+      XCODE_MIN: '27'
       FASTLANE_SKIP_UPDATE_CHECK: '1'
       PF_APP_VERSION: ${{ needs.check.outputs.version }}
     defaults:
