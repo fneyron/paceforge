@@ -163,6 +163,9 @@ jobs:
     if: github.event_name != 'workflow_dispatch' || inputs.platform != 'ios'
     needs: check
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix: {api: [30, 34]}
     timeout-minutes: 50
     services:
       redis:
@@ -215,16 +218,16 @@ jobs:
       - name: Connect Strava and Polar in the app
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 34
+          api-level: ${{ matrix.api }}
           target: google_apis
           arch: x86_64
           profile: pixel_6
           disable-animations: true
-          script: python tests/android/connect.py mobile/android/app/build/outputs/apk/release/app-release.apk
+          script: python -m tests.android.health_missing mobile/android/app/build/outputs/apk/release/app-release.apk ${{ matrix.api }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: paceforge-android-emulator
+          name: paceforge-android-emulator-${{ matrix.api }}
           path: |
             android-shots
             site.log
