@@ -49,7 +49,7 @@ class CoachingPlan(Base):
                                          unique=True, index=True)
     # the race aimed at; None: « Progresser, sans course » (the race deleted: the same)
     route_id: Mapped[int | None] = mapped_column(Integer, ForeignKey("routes.id", ondelete="SET NULL"), nullable=True)
-    # unused since 25 Dec 2026: « Ajouter une course » makes a Route, as « Mes courses » does; the races kept here were
+    # unused since 25 Dec 2026: « Nouvelle course » makes a Route, as « Mes courses » does; the races kept here were
     # moved there (alembic f8b0c2d4e6a7). The columns stay, empty, for the version still running during a deployment
     race_name: Mapped[str | None] = mapped_column(String(80), nullable=True)
     race_date: Mapped[date | None] = mapped_column(Date, nullable=True)

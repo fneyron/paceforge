@@ -247,7 +247,7 @@ def goal_of(route, objective_s: int | None = None, estimate_s: int | None = None
 
 
 def new_race(user_id: int, fields: dict, sport: str, today: date) -> Route:
-    """« Ajouter une course » as the athlete typed it: the same Route « Mes courses » makes (services/plain_race), so
+    """« Nouvelle course » as the athlete typed it: the same Route « Mes courses » makes (services/plain_race), so
     that a race is one thing in the whole site (owner, 25 Dec 2026). Not stored here: the preview only reads it,
     save_plan keeps it. Invalid says what is missing."""
     kind = pr.BIKE if sport == cp.BIKE else pr.TRAIL if fields.get("race_type") == pr.TRAIL else pr.ROAD

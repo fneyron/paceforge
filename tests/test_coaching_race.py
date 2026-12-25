@@ -1,4 +1,4 @@
-"""Coaching › « Ajouter une course » (docs/coaching.md › « Une course ajoutée depuis le plan »): the race typed on the
+"""Coaching › « Nouvelle course » (docs/coaching.md › « Une course ajoutée depuis le plan »): the race typed on the
 start screen is a race of « Mes courses » (a Route without its GPX, services/plain_race), aimed at by the plan — one
 race, seen at both places. The plan runs on the time aimed at, else on race_prep.expected_s's rough guess. The races kept
 on the plan alone before 25 Dec 2026 are moved by a migration."""
@@ -98,7 +98,7 @@ async def test_a_new_account_adds_its_race_without_a_file_and_gets_a_plan_to_it(
     athlete = people.athlete
     _as(client, athlete)
     page = (await client.get("/coaching")).text
-    assert "Ajouter une course" in page and 'name="race_name"' in page and 'name="race_km"' in page
+    assert "Nouvelle course" in page and 'name="race_name"' in page and 'name="race_km"' in page
     assert 'type="date"' in page and f'min="{TODAY.isoformat()}"' in page
     # the week drawn as the race is typed (nothing written)
     pv = await client.get("/coaching/apercu", params=_story(), headers=HTMX)
@@ -118,6 +118,7 @@ async def test_a_new_account_adds_its_race_without_a_file_and_gets_a_plan_to_it(
     assert (kept.name, kept.race_date, kept.total_distance_km, kept.sport_type) == (NAME, ANNECY.isoformat(), 10.0, "road")
     # the same race in « Mes courses », and its page says the plan prepares it
     assert f"/simulator/routes/{kept.id}" in (await client.get("/simulator")).text
+    assert (await client.get("/simulator")).text.count("Objectif de mon plan</span>") == 1, "marked as the plan's"
     assert "Plan de coaching · semaine 1" in (await client.get(f"/simulator/routes/{kept.id}")).text
     rows = await _rows(db_session, athlete)
     race = [r for r in rows if r.kind == cp.RACE]
@@ -163,7 +164,7 @@ async def test_the_race_day_shows_in_the_feed_and_on_the_followers_page(client, 
     await db_session.flush()
     _as(client, coach)
     page = (await client.get(f"/coaching/athletes/{athlete.id}")).text
-    assert "10 km du lac d" in page and '<span class="sr-only">Objectif </span>52 min' in page and "/simulator/routes/" not in page, "the race's page is the athlete's own"
+    assert "10 km du lac d" in page and '<span class="sr-only">Temps visé </span>52 min' in page and "/simulator/routes/" not in page, "the race's page is the athlete's own"
 
 
 async def test_a_course_imported_later_is_offered_by_refaire_le_plan(client, people, beta, db_session, clock):

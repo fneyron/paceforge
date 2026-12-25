@@ -15,7 +15,7 @@
 {% macro rp_mode(rp) -%}
 {% set fin_day = (rp.finish_clock_s // 86400) | int %}
 {% set plan_day = ((rp.target_clock_s if rp.target_clock_s else start_offset_s) // 86400) | int %}
-{% if rp.mode == 'pin' %}cap sur {{ rp.pin_name }} {{ hhmm(rp.pin_clock_s) }}{% elif rp.mode == 'target' %}objectif tenable{% else %}à ton rythme · arrivée <span class="text-gray-700">{{ hhmm(rp.finish_clock_s) }}{% if fin_day > plan_day %} <span data-day-of="{{ fin_day }}">+{{ fin_day - plan_day }}j</span>{% endif %}</span>{% endif %}
+{% if rp.mode == 'pin' %}cap sur {{ rp.pin_name }} {{ hhmm(rp.pin_clock_s) }}{% elif rp.mode == 'target' %}temps visé tenable{% else %}à ton rythme · arrivée <span class="text-gray-700">{{ hhmm(rp.finish_clock_s) }}{% if fin_day > plan_day %} <span data-day-of="{{ fin_day }}">+{{ fin_day - plan_day }}j</span>{% endif %}</span>{% endif %}
 {%- endmacro %}
 {% set sc = scenarios if (scenarios is defined and scenarios and not (replan is defined and replan)) else none %}
 {% set rp = replan if (replan is defined and replan) else none %}
@@ -28,7 +28,7 @@
 {% set stops_vary = stop_set | length > 1 %}
 {% if plan_data is defined %}<script type="application/json" id="plan-data">{{ plan_data | safe }}</script>{% endif %}
 {% if rp %}{% set dm = (rp.delta_s / 60) | round | int %}
-<div data-replan class="pf-replan" title="{% if rp.mode == 'pin' %}heure fixée à {{ rp.pin_name }} ({{ hhmm(rp.pin_clock_s) }}) tenable : seuls les tronçons jusque-là changent{% elif rp.mode == 'target' %}objectif {{ fmt_time(rp.target_time_s) }} tenable{% if rp.required_ratio < 0.99 %}, {{ ((1 - rp.required_ratio) * 100) | round | int }} % plus vite sur la suite{% endif %}{% else %}{% if rp.target_time_s %}objectif hors de portée · {% endif %}arrivée à ton rythme {{ hhmm(rp.finish_clock_s) }}{% endif %} · recalé depuis {{ rp.anchor_name }} {{ hhmm(rp.anchor_clock_s) }}">
+<div data-replan class="pf-replan" title="{% if rp.mode == 'pin' %}heure fixée à {{ rp.pin_name }} ({{ hhmm(rp.pin_clock_s) }}) tenable : seuls les tronçons jusque-là changent{% elif rp.mode == 'target' %}temps visé {{ fmt_time(rp.target_time_s) }} tenable{% if rp.required_ratio < 0.99 %}, {{ ((1 - rp.required_ratio) * 100) | round | int }} % plus vite sur la suite{% endif %}{% else %}{% if rp.target_time_s %}objectif hors de portée · {% endif %}arrivée à ton rythme {{ hhmm(rp.finish_clock_s) }}{% endif %} · recalé depuis {{ rp.anchor_name }} {{ hhmm(rp.anchor_clock_s) }}">
     <span><b>Recalée</b> <span class="tabular-nums {% if dm > 1 %}text-warn{% elif dm < -1 %}text-ok{% else %}text-gray-500{% endif %}">{{ '+' if dm > 0 }}{{ dm }} min</span> <span data-rp-mode class="text-gray-500">· {{ rp_mode(rp) }}</span></span>
     <button type="button" data-sim="clearPassage" class="pf-ibtn" title="Effacer le passage réel" aria-label="Effacer le passage réel">×</button>
 </div>
@@ -107,5 +107,5 @@
 {% set pin_warn = sections | selectattr('pin_clamped') | rejectattr('passed') | list if sections and sections[-1].objective_s is defined else [] %}
 {% if pin_warn %}<div data-pin-warnings class="pt-3 space-y-0.5 text-[13px] leading-snug text-danger">
 {% for s in pin_warn %}{% set clk = s.adjusted_clock_time_s %}
-<p>{% if s.end_checkpoint_index is none %}Arrivée : ton objectif ({{ fmt_time(s.objective_s) }}) est trop court après tes heures fixées · le plan arrive à {{ hhmm(clk) }}.{% else %}{{ s.end_name }} : {{ hhmm(s.pin_clock_s if (s.pin_clock_s is defined and s.pin_clock_s is not none) else start_offset_s + s.pin_target_s) }} est impossible à tenir depuis le point d'avant (arrêts compris) · le plan vise {{ hhmm(clk) }}.{% endif %}</p>
+<p>{% if s.end_checkpoint_index is none %}Arrivée : ton temps visé ({{ fmt_time(s.objective_s) }}) est trop court après tes heures fixées · le plan arrive à {{ hhmm(clk) }}.{% else %}{{ s.end_name }} : {{ hhmm(s.pin_clock_s if (s.pin_clock_s is defined and s.pin_clock_s is not none) else start_offset_s + s.pin_target_s) }} est impossible à tenir depuis le point d'avant (arrêts compris) · le plan vise {{ hhmm(clk) }}.{% endif %}</p>
 {% endfor %}</div>{% endif %}

@@ -1,11 +1,11 @@
-{#- Coaching › the start screen's « Ajouter une course »: the race « Mes courses » makes (services/plain_race), with the
+{#- Coaching › the start screen's « Nouvelle course »: the race « Mes courses » makes (services/plain_race), with the
     fields of partials/race_form.html: Trail or Route (a cycling plan's race is a cycling one, no question), a name, a
     date, a distance, the climb where it matters, and optionally a time aimed at. They open under the option once it is
     chosen (without JavaScript they always show); typing in them chooses it. `chosen.race`: what was typed (filled again
     after a refusal). The sport's own fields show by CSS (:has). -#}
 {% set nr = chosen.race or {} %}
 {% set kind = nr.race_type or race_type %}
-<label class="pf-coach-option pf-coach-option-new"><input type="radio" name="goal" value="new" id="coach-goal-new"{% if chosen.goal == "new" %} checked{% endif %}><span>{{ icon("plus", "w-5 h-5", "2.2") }}<b>Ajouter une course</b></span></label>
+<label class="pf-coach-option pf-coach-option-new"><input type="radio" name="goal" value="new" id="coach-goal-new"{% if chosen.goal == "new" %} checked{% endif %}><span>{{ icon("plus", "w-5 h-5", "2.2") }}<b>Nouvelle course</b></span></label>
 <div class="pf-coach-newrace pf-rf" id="coach-newrace" data-newrace>
     <fieldset class="pf-rf-sports"><legend class="sr-only">Type de course</legend>
         {% for key, label in race_types.items() %}<label class="pf-rf-sport"><input type="radio" name="race_type" value="{{ key }}"{% if kind == key %} checked{% endif %}><span><i aria-hidden="true">{{ icon("road" if key == "road" else "mountain", "w-6 h-6") }}</i>{{ label }}</span></label>{% endfor %}

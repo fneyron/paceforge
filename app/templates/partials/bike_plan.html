@@ -14,11 +14,11 @@
     <div class="pf-box p-5">
         <div class="flex flex-wrap items-start justify-between gap-4">
             <div class="min-w-0">
-                <p class="pf-tile-label">{% if obj %}Objectif{% else %}Temps estimé{% endif %}</p>
+                <p class="pf-tile-label">{% if obj %}Temps visé{% else %}Temps estimé{% endif %}</p>
                 <p class="text-4xl font-bold tabular-nums leading-none mt-1">{% if obj %}{{ dur(obj) }}{% else %}{{ (t // 3600)|int }}h{{ '%02d'|format(((t % 3600) // 60)|int) }}{% endif %}</p>
                 {% if obj %}
                 <p class="text-xs text-gray-500 mt-2">
-                    {% if required_power %}il faut tenir <b class="text-gray-900">≈ {{ required_power }} W</b>{% if ftp and ftp.estimated_ftp %} (IF {{ '%.2f'|format(required_power / ftp.estimated_ftp) }}){% endif %} · {% else %}<span class="text-amber-600">objectif hors de portée du modèle (60–600 W) · </span>{% endif %}
+                    {% if required_power %}il faut tenir <b class="text-gray-900">≈ {{ required_power }} W</b>{% if ftp and ftp.estimated_ftp %} (IF {{ '%.2f'|format(required_power / ftp.estimated_ftp) }}){% endif %} · {% else %}<span class="text-amber-600">temps visé hors de portée du modèle (60–600 W) · </span>{% endif %}
                     estimation <b class="text-gray-700">{{ dur(t) }}</b> à {{ params.target_power_watts }} W
                 </p>
                 <p class="text-xs text-gray-500 mt-1">
@@ -78,7 +78,7 @@
                 <label class="flex flex-col gap-1 text-[11px] font-medium text-gray-500">Heure de départ
                     <input type="time" name="start_time" step="60" value="{{ '%02d:%02d'|format(start_hour, start_minute) }}" class="h-9 px-3 rounded-lg border border-gray-200 text-sm font-normal text-gray-800 tabular-nums">
                 </label>
-                <label class="flex flex-col gap-1 text-[11px] font-medium text-gray-500" title="Temps visé : le plan te dit la puissance à tenir. Vide = estimation à la puissance cible.">Objectif
+                <label class="flex flex-col gap-1 text-[11px] font-medium text-gray-500" title="Temps visé : le plan te dit la puissance à tenir. Vide = estimation à la puissance cible.">Temps visé
                     <span class="flex items-center gap-1"><input type="number" name="target_h" value="{{ (obj // 3600)|int if obj else '' }}" min="0" max="99" placeholder="—" class="{{ input_cls }} w-14 font-semibold"><span class="text-xs text-gray-400 font-normal">h</span><input type="number" name="target_m" value="{{ ((obj % 3600) // 60)|int if obj else '' }}" min="0" max="59" placeholder="—" class="{{ input_cls }} w-14 font-semibold"><span class="text-xs text-gray-400 font-normal">min</span></span>
                 </label>
                 <label class="flex flex-col gap-1 text-[11px] font-medium text-gray-500" title="Arrêt moyen à chaque ravito typé (eau / complet) — décale les heures de passage.">Arrêt/ravito

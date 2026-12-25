@@ -802,7 +802,7 @@ async function sheet(page) {
         await page.goto(fresh + '/coaching', { waitUntil: 'networkidle' });
         await redrawn(page, () => page.locator('input[name="intent"][value="course"]').check({ force: true }));
         assert.equal(await page.locator('#coach-races').isVisible(), true, key);
-        assert.equal(await page.locator('#coach-goal-new').isChecked(), true, key + ': no race yet: « Ajouter une course », open');
+        assert.equal(await page.locator('#coach-goal-new').isChecked(), true, key + ': no race yet: « Nouvelle course », open');
         assert.equal(await page.locator('#coach-newrace').isVisible(), true, key);
         assert.equal(await page.getByRole('button', { name: 'Créer mon plan' }).isDisabled(), true, key + ': waits for the race');
         await page.locator('#race-name').fill('10 km du lac d’Annecy');
@@ -814,7 +814,7 @@ async function sheet(page) {
         assert.deepEqual(await page.locator('[data-days] input:checked').evaluateAll(all => all.map(i => i.value)), ['1', '6'], key);
         assert.deepEqual((await previewBars(page)).map(([day, kind]) => [day, kind]), [[1, 'hard'], [6, 'long']], key + ': a session with rhythm and a long run');
         assert.equal(await page.locator('.pf-coach-pv-lines').count(), 0, key + ': the rules of two days and « pour finir » are in « Comment ça marche »');
-        assert.equal(await page.locator('#coach-goal-new + span small').count(), 0, key + ': « Ajouter une course » alone');
+        assert.equal(await page.locator('#coach-goal-new + span small').count(), 0, key + ': « Nouvelle course » alone');
         assert.equal(await page.getByRole('button', { name: 'Créer mon plan' }).isDisabled(), false, key);
         const chips = await page.locator('.pf-coach-chip, .pf-coach-option, .pf-coach-intent, #coach-newrace .pf-input').evaluateAll(all => all.filter(el => el.getClientRects().length).map(el => {
           const r = el.getBoundingClientRect(); return [el.id || el.className, Math.round(r.width), Math.round(r.height)]; }));
