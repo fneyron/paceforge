@@ -29,6 +29,12 @@
     {% if oc.provider == 'garmin' and not oc.last_sync_ago %}<p class="pf-srow-msg" data-garmin-no-history>Garmin ne transmet que ce que ta montre synchronise à partir de maintenant, pas encore ton historique. Ouvre l’app Garmin Connect pour synchroniser ta montre ; pour retrouver tes anciennes sorties, relie aussi Strava.</p>{% endif %}
     {% if oc.missing %}<p class="pf-srow-msg">{{ oc.name }} ne partage pas tes {{ oc.missing|join(' ni tes ') }} : change-le dans les autorisations de {{ oc.name if oc.provider == 'garmin' else 'ton compte ' ~ oc.name }}.</p>{% endif %}
     {% if oc.last_error %}<p class="pf-srow-msg">Dernière synchro échouée : {{ oc.last_error }}</p>{% endif %}
+    {#- how many of the plan's sessions the platform holds, and what brings them to the watch (owner, 25 Dec 2026:
+        « Les séances de Stella elles sont envoyé auto maintenant ? ») -#}
+    {% if oc.sent %}
+    <p class="pf-srow-kv" data-watch-sent><span>Séances à venir envoyées</span><b>{{ oc.sent }}</b></p>
+    <p class="pf-srow-msg">{{ 'Synchronise ta montre avec Garmin Connect' if oc.provider == 'garmin' else 'Synchronise ton appareil avec l’app Wahoo' }} pour les y retrouver.</p>
+    {% endif %}
     {#- the plan's sessions on the watch (services/watch_targets): only while GARMIN_TRAINING_ENABLED is on, for an
         account with Coaching. No switch (owner, 9 Dec 2026: « fais-le automatiquement »): a link that grants
         WORKOUT_IMPORT sends, and nothing is shown; a link without it (every link made before 8 Dec 2026) offers

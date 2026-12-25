@@ -739,3 +739,68 @@ def test_the_migration_round_trips_on_the_single_head():
         run(mig.downgrade)
         assert "watch_workouts" not in sa.inspect(c).get_table_names()
         assert "workouts_on_at" not in {x["name"] for x in sa.inspect(c).get_columns("official_connections")}
+
+
+# ── the tour of 25 Dec 2026: one session never holds back the others, nothing fails in silence ──
+
+def _refusing(garmin, name: str):
+    original = garmin.handler
+
+    def handler(request):
+        if request.method in ("POST", "PUT") and "/training-api/workout" in str(request.url) \
+                and json.loads(request.content).get("workoutName") == name:
+            return httpx.Response(400, json={"message": "bad step"})
+        return original(request)
+    return httpx.MockTransport(handler)
+
+
+async def test_a_session_garmin_refuses_never_holds_back_the_others_and_is_said_once(db_session, garmin, caplog):
+    user, plan = await _athlete(db_session)
+    await _week(db_session, plan)
+    monkey = base._transport
+    wt._said.clear()
+    base._transport = _refusing(garmin, "Footing 30 min")
+    assert await _run(db_session, user) == {"garmin": "partial"}
+    assert len(garmin.calendar()) == 2 and "Footing 30 min" not in garmin.calendar().values()
+    assert await _run(db_session, user) == {"garmin": "partial"}
+    assert [r.levelname for r in caplog.records if "refused session" in r.message] == ["ERROR", "WARNING"]
+    base._transport = monkey
+    assert await _run(db_session, user) == {"garmin": "done"}
+    assert len(garmin.calendar()) == 3
+
+
+async def test_a_session_left_without_its_day_is_seen_by_the_hourly_look(db_session, garmin):
+    user, plan = await _athlete(db_session)
+    await _week(db_session, plan)
+    await _run(db_session, user)
+    rows = await co.sessions_of(db_session, plan)
+    assert not await wt.stale(db_session, user.id, rows, plan, TODAY)
+    (await _records(db_session, user))[0].schedule_id = None
+    await db_session.commit()
+    assert await wt.stale(db_session, user.id, rows, plan, TODAY)
+
+
+async def test_a_watch_that_fails_never_stops_the_next_one(db_session, garmin, monkeypatch):
+    user, _plan = await _athlete(db_session)
+    seen = []
+
+    async def target(db, user_id, provider, now=None):
+        seen.append(provider)
+        if provider == "garmin":
+            raise RuntimeError("x")
+        return "done"
+    monkeypatch.setattr(wt, "enabled", lambda provider="garmin": True)
+    monkeypatch.setattr(wt, "run_target", target)
+    assert await wt.run(db_session, user.id) == {"garmin": "failed", "wahoo": "done", "mywhoosh": "done"}
+
+
+async def test_the_garmin_row_says_how_many_sessions_garmin_holds(db_session, garmin, client, monkeypatch):
+    user, plan = await _athlete(db_session)
+    await _week(db_session, plan)
+    monkeypatch.setattr(wt, "_today", lambda: TODAY)
+    client._transport.app.dependency_overrides[get_current_user] = lambda: user
+    assert "data-watch-sent" not in (await client.get("/settings")).text
+    await _run(db_session, user)
+    page = (await client.get("/settings")).text
+    assert "<span>Séances à venir envoyées</span><b>3</b>" in page
+    assert "Synchronise ta montre avec Garmin Connect" in page
