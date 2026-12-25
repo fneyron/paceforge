@@ -27,6 +27,7 @@
     {% if sync_notes %}
     <p class="pf-health-sync-note" data-sync-note role="status"><span>{{ sync_notes|join(' ') }}</span><a href="/settings#connections">Détails</a></p>
     {% endif %}
+    {% if more_card is defined and more_card %}{% include "partials/health_more_card.html" %}{% endif %}
     {% if consent_card %}{% include "partials/health_consent_card.html" %}{% endif %}
 
     {% if page is none %}

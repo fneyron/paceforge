@@ -37,7 +37,7 @@ FOOT_SPEED_MAX, SPEED_MAX = 10.0, 30.0  # m/s, choix pratique: a faster peak is 
 FOOT = {"Run", "TrailRun", "VirtualRun", "Walk", "Hike"}
 PACE_RANGE = (125, 1800)  # s/km, choix pratique: from faster than any record above 800 m to a slow walk uphill
 # choix pratique: a daily value outside is a sensor's or an import's error, left out (by metric, in its stored unit)
-PLAUSIBLE = {"sleep": (30, 960), "nap": (1, 600), "hrv": (3, 300), "hr_night": (25, 140), "resp_night": (5, 40),
+PLAUSIBLE = {"sleep": (30, 960), "nap": (1, 600), "hrv": (3, 300), "hr_night": (25, 140), "resp_night": (5, 40), "skin_temp": (25, 42),
              "resp_day": (5, 60), "hr_day": (25, 200), "steps": (0, 200_000), "stress": (0, 100), "weight": (25, 300),
              "body_fat": (2, 70)}
 

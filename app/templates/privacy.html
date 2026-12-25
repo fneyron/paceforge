@@ -9,7 +9,7 @@
 <main id="main-content" tabindex="-1" class="pf-legal">
     {% include "partials/legal_back.html" %}
     <h1>Politique de confidentialité</h1>
-    <p class="pf-legal-date">Mise à jour le 22 décembre 2026</p>
+    <p class="pf-legal-date">Mise à jour le 25 décembre 2026</p>
 
     <section aria-labelledby="qui">
         <h2 id="qui">Qui est responsable</h2>
@@ -48,7 +48,7 @@
                 </tr>
                 {% for provider, name in (('oura', 'Oura'), ('whoop', 'WHOOP')) if provider in official_active %}
                 <tr>
-                    <th scope="row">Données {{ name }} (sommeil, VFC, {% if provider == 'oura' %}fréquence cardiaque de nuit, {% endif %}respiration, poids)</th>
+                    <th scope="row">Données {{ name }} (sommeil, VFC, {% if provider == 'oura' %}fréquence cardiaque de nuit, {% endif %}respiration, {% if provider == 'whoop' %}température de peau, {% endif %}poids)</th>
                     <td data-label="Données">Ce que {{ name }} transmet, lu chez {{ name }} avec ton autorisation (jamais ton mot de passe {{ name }})&nbsp;; elles servent à Santé, rien d’autre&nbsp;: ni vente, ni partage{% if coaching_active is defined and coaching_active() %} (sauf, si tu le décides, ton cardio et ta récupération montrés à une personne qui suit ton plan&nbsp;: voir Coaching){% endif %}, jamais envoyées à une IA</td>
                     <td data-label="Base légale">Ton consentement explicite (art.&nbsp;9.2.a RGPD)</td>
                     <td data-label="Durée">Tant que {{ name }} est connecté. Déconnecter {{ name }} ou retirer ton consentement les supprime aussitôt&nbsp;; un accès retiré chez {{ name }}, 30&nbsp;jours après la dernière réception.</td>

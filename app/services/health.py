@@ -38,6 +38,8 @@ longer yields for the days its parsers read, never a Garmin one):
                COROS: its « Sleep HR » line, which sits in the summary of the
                main sleep ("coros_sleep_summary", see docs/sante-v3-data-notes.md).
 - resp_night : overnight respiration (Garmin, Apple Santé or Health Connect); {method}.
+- skin_temp  : skin temperature of the night, °C (WHOOP: its recovery's skin_temp_celsius); {method}; only with
+               the consent that names it (health_consent.ADDED).
 - hr_day     : average heart rate of the day; {min, max} (a « watch worn » marker)
 - steps      : steps of the day; {kcal, exercise (min)} (same)
 - feel       : the former self-report (« ressenti », source "PaceForge"), no longer
@@ -74,14 +76,14 @@ from app.services.night_measurements import ASLEEP, WINDOW, series_source
 logger = logging.getLogger(__name__)
 
 # what a watch writes per day now (store_daily)
-NIGHT_METRICS = ("sleep", "nap", "hrv", "hr_night", "resp_night")
+NIGHT_METRICS = ("sleep", "nap", "hrv", "hr_night", "resp_night", "skin_temp")
 # brand values: no longer read nor written; stored rows stay until a later purge
 BRAND_METRICS = ("load", "recovery", "stress", "fitness", "hrv_norm", "body_battery", "sleep_score", "vo2max",
                  "rhr")
 DAILY_METRICS = NIGHT_METRICS + ("hr_day", "steps") + BRAND_METRICS
 # what Réglages lists, in this order (brand rows already stored included: « what is synced »)
 DAILY_LABELS = {"sleep": "Sommeil", "nap": "Siestes", "hrv": "VFC", "hr_night": "FC de nuit",
-                "resp_night": "Respiration", "hr_day": "FC du jour", "steps": "Pas",
+                "resp_night": "Respiration", "skin_temp": "Température de peau", "hr_day": "FC du jour", "steps": "Pas",
                 "load": "Charge", "recovery": "Récupération", "stress": "Stress", "fitness": "Niveau",
                 "hrv_norm": "Normale VFC", "body_battery": "Body Battery", "sleep_score": "Score de sommeil",
                 "vo2max": "VO2 max", "rhr": "FC au repos"}
@@ -388,6 +390,10 @@ async def store_daily(db: AsyncSession, user_id: int, rows: list[Daily], source:
     stored all the same: they are not written here)."""
     if not await _consented(db, user_id, "daily values", len(rows), source):
         return {"inserted": 0, "updated": 0, "deleted": 0, "stale_kept": 0, "by_metric": {}, "no_consent": True}
+    from app.services import health_consent
+
+    if any(r.metric in health_consent.ADDED for r in rows) and not await health_consent.allowed(db, user_id, added=True):
+        rows = [r for r in rows if r.metric not in health_consent.ADDED]
     await _one_writer(db, user_id, source)
     keyed = {(r.metric, r.day): r for r in rows}
     inserted = updated = deleted = kept = 0

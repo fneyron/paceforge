@@ -31,19 +31,20 @@ from app.models.health import HealthMetric
 from app.services.health_sources import WATCH_PRIORITY, family, phone_family, select_metrics
 from app.services.night_measurements import measurement_note, series_source
 
-LIMITS = {"sleep": (1, 16 * 60), "nap": (1, 600), "hrv": (5, 300), "hr_night": (25, 130), "resp_night": (4, 40)}
+LIMITS = {"sleep": (1, 16 * 60), "nap": (1, 600), "hrv": (5, 300), "hr_night": (25, 130), "resp_night": (4, 40),
+          "skin_temp": (25, 42)}
 WINDOW_SHARE = 0.7  # (H)
 REFERENCE_DAYS = 90  # (H)
 PAIR_DAYS = 180  # (H) the nights an offset is read on
 NEAR_DAYS = 30  # (H) the reference nights compared with a device never worn the same night: within 30 days of its own
 JUDGED_DAYS = 7  # nights.BASELINE_LAG: the week judged
 RHO = 0.3  # nights.TREND_RHO
-SERIES_METRIC = {"hrv": "hrv", "hr_night": "hr", "resp_night": "resp"}
-# per metric (ln units, bpm, breaths/min), all (H), sized on Dial 2025's biases and limits of agreement:
-TAU = {"hrv": 0.10, "hr_night": 1.5, "resp_night": 0.7}  # how far two devices usually are
-PAIR_SD = {"hrv": 0.12, "hr_night": 2.0, "resp_night": 0.5}  # the scatter of one night's difference between two devices
-NIGHT_SD = {"hrv": 0.12, "hr_night": 2.0, "resp_night": 0.5}  # an athlete's own night-to-night spread
-DRIFT = {"hrv": 0.10, "hr_night": 2.0, "resp_night": 0.5}  # how much an athlete may change between two periods
+SERIES_METRIC = {"hrv": "hrv", "hr_night": "hr", "resp_night": "resp", "skin_temp": "temp"}
+# per metric (ln units, bpm, breaths/min, °C), all (H), sized on Dial 2025's biases and limits of agreement:
+TAU = {"hrv": 0.10, "hr_night": 1.5, "resp_night": 0.7, "skin_temp": 1.0}  # how far two devices usually are
+PAIR_SD = {"hrv": 0.12, "hr_night": 2.0, "resp_night": 0.5, "skin_temp": 0.4}  # the scatter of one night's difference between two devices
+NIGHT_SD = {"hrv": 0.12, "hr_night": 2.0, "resp_night": 0.5, "skin_temp": 0.4}  # an athlete's own night-to-night spread
+DRIFT = {"hrv": 0.10, "hr_night": 2.0, "resp_night": 0.5, "skin_temp": 0.4}  # how much an athlete may change between two periods
 OUTLIER_SD = 3
 HRV_ERROR = {"Oura": 7.0, "WHOOP": 8.2, "Garmin": 10.5, "Polar": 16.3}  # MAPE, %, Dial 2025
 HRV_ERROR_OTHER = 10.5  # (H) a device it did not test
@@ -225,8 +226,8 @@ def _fuse_naps(day: date, naps: list, sleep: tuple | None) -> tuple[float, dict,
 
 
 def fuse(rows, until: date) -> dict[str, dict[date, tuple]]:
-    """{metric: {day: (value, details, source)}} of the nightly rows (sleep, nap, hrv, hr_night, resp_night), every
-    device merged. A metric on one series is returned as stored."""
+    """{metric: {day: (value, details, source)}} of the nightly rows (sleep, nap, hrv, hr_night, resp_night,
+    skin_temp), every device merged. A metric on one series is returned as stored."""
     rows = clean(rows)
     out: dict[str, dict[date, tuple]] = defaultdict(dict)
     for metric, name in SERIES_METRIC.items():

@@ -93,6 +93,20 @@ Code : `app/services/nights.py` (C2–C4), `sante_sleep.py` (C5), `sante_trainin
 - **Respiration (orange).** Moyenne des deux dernières nuits ≥ médiane + max(1 /min ; 2 σ̂) d'une
   référence complète **(H)**. Miller 2020 rapporte un écart nocturne typique de 0,5 /min.
 
+- **Température de peau.** Zone habituelle : médiane ± max(0,5 °C ; 2 σ̂), σ0 = 0,3 °C, référence complète **(H)**. Elle
+  ne lève aucune alerte et ne change pas l'indice : quand l'alerte FC de nuit est là et que la moyenne des deux nuits
+  dépasse la zone, la phrase l'ajoute. Raisons : la fièvre l'élève de 0,63 ± 1 °C au doigt (Smarr 2020, 50 personnes,
+  [PMC7736301](https://pmc.ncbi.nlm.nih.gov/articles/PMC7736301)) ; l'ajouter aux autres signaux améliore la détection du
+  COVID-19 (AUC 0,770 → 0,819, Mason 2022, [PMC8891385](https://pmc.ncbi.nlm.nih.gov/articles/PMC8891385)) ; mais la
+  chambre et le cycle la déplacent aussi. Même un bon modèle de nuit n'a que 4 à 10 % d'alertes suivies d'une infection
+  confirmée (470 soignants, [PMC11292157](https://pmc.ncbi.nlm.nih.gov/articles/PMC11292157/)) : jamais un diagnostic.
+- **Oxygène de nuit : non repris.** Au poignet, une montre testée contre un oxymètre a échoué (CCC 0,10, 22 adultes,
+  [PMC11723475](https://pmc.ncbi.nlm.nih.gov/articles/PMC11723475/)). WHOOP n'a pas été testé dans cette étude.
+- **Seuils par la respiration : en attente d'un capteur.** La fréquence respiratoire mesurée au nez et à la bouche
+  pendant un test par paliers à vélo place la FC du second seuil à −0,9 bpm (−5,5 à 3,7) et celle du premier à −6,6
+  (−24,9 à 11,7) (17 adultes, [PMC11282229](https://pmc.ncbi.nlm.nih.gov/articles/PMC11282229/)). Aucune source reliée
+  n'envoie la respiration à l'effort.
+
 ## C5 — Sommeil
 
 - **Repère N = 8 h pour tous.** Ce n’est pas une mesure du besoin personnel. Il n’est

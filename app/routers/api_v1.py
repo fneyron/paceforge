@@ -645,11 +645,13 @@ async def activity(activity_id: int, c: Caller = Depends(caller), db: AsyncSessi
 
 # what Santé reads, per metric: its unit and the factor from the stored value (minutes of sleep → seconds)
 HEALTH_METRICS = {"sleep": ("s", 60), "nap": ("s", 60), "hrv": ("ms", 1), "hr_night": ("bpm", 1),
-                  "resp_night": ("rpm", 1), "hr_day": ("bpm", 1), "steps": ("count", 1), "stress": ("score", 1),
+                  "resp_night": ("rpm", 1), "skin_temp": ("°C", 1), "hr_day": ("bpm", 1), "steps": ("count", 1),
+                  "stress": ("score", 1),
                   "weight": ("kg", 1)}
 PHONE_METRICS = {"weight": ("kg", 1), "body_fat": ("%", 1), "steps": ("count", 1), "hr_day": ("bpm", 1),
                  "resp_day": ("rpm", 1)}
-ORDER = ("sleep", "nap", "hrv", "hr_night", "resp_night", "hr_day", "resp_day", "steps", "stress", "weight", "body_fat")
+ORDER = ("sleep", "nap", "hrv", "hr_night", "resp_night", "skin_temp", "hr_day", "resp_day", "steps", "stress", "weight",
+         "body_fat")
 PHONES = {"ios": "Apple Santé", "android": "Health Connect"}
 CONSENT_REQUIRED = (f"Les données de santé demandent ton consentement{NBSP}: donne-le dans PaceForge "
                     "(Réglages › Données et confidentialité).")

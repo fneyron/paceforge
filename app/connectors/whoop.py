@@ -15,7 +15,8 @@ GET /v2/activity/sleep and /v2/recovery?start&end&limit(≤25)&nextToken → {re
 user_id, start, end (UTC), timezone_offset (« +hh:mm »), nap, score_state (SCORED, PENDING_SCORE, UNSCORABLE), score
 {stage_summary {total_in_bed_time_milli, total_awake_time_milli, total_light_sleep_time_milli,
 total_slow_wave_sleep_time_milli, total_rem_sleep_time_milli, …}, respiratory_rate, …}. A Recovery: sleep_id,
-score_state, score {hrv_rmssd_milli (RMSSD, ms), resting_heart_rate, recovery_score, user_calibrating, …}. GET
+score_state, score {hrv_rmssd_milli (RMSSD, ms), resting_heart_rate, recovery_score, user_calibrating, skin_temp_celsius and
+spo2_percentage (WHOOP 4.0 and later), …}. GET
 /v2/user/measurement/body → {height_meter, weight_kilogram, max_heart_rate}. The webhook (one URL per app, set in
 WHOOP's dashboard, model v2): POST {user_id, id (the sleep's uuid, also for a recovery), type (sleep.updated,
 sleep.deleted, recovery.updated, recovery.deleted, workout.…), trace_id}, signed: X-WHOOP-Signature, the base64
@@ -37,7 +38,8 @@ Mapping (source « WHOOP », details.via = VIA):
 - the night heart rate: the recovery's resting_heart_rate, WHOOP's own average over the sleep, weighted to its deep
   phases (Dial 2025: 1.4 bpm under the ECG's whole-night mean), under its method WHOOP_HR (owner, 24 Dec 2026: every
   device's data; its scale against another device's: services/night_fusion);
-NOT written: the recovery score, strain, sleep performance and the like (WHOOP's scores: its guidelines forbid renaming
+- the skin temperature: the recovery's skin_temp_celsius (method WHOOP_TEMP), with the consent that names it;
+NOT written: the blood oxygen (wrist readings failed against an oximeter: 22 adults, PMC11723475), the recovery score, strain, sleep performance and the like (WHOOP's scores: its guidelines forbid renaming
 them, PaceForge shows none).
 """
 import base64
@@ -69,6 +71,7 @@ REFRESH_MARGIN = timedelta(minutes=10)  # access tokens last about an hour (expi
 EXPIRED = "La connexion à WHOOP a expiré ou a été retirée : reconnecte-toi."
 WHOOP_RESP = "whoop_sleep"
 WHOOP_HR = "whoop_resting_hr"
+WHOOP_TEMP = "whoop_skin_temp"
 
 API_PATHS = {
     "profile": "/v2/user/profile/basic",
@@ -275,6 +278,9 @@ def night_rows(s: dict, recovery: dict | None) -> list[Daily]:
     rhr = _f(rec_score.get("resting_heart_rate")) if rec_score else None
     if rhr is not None and 25 <= rhr <= 130:
         out.append(Daily("hr_night", day, round(rhr, 1), {"method": WHOOP_HR, "tz": s["tz"], "via": VIA}))
+    temp = _f(rec_score.get("skin_temp_celsius")) if rec_score else None
+    if temp is not None and 25 <= temp <= 42:
+        out.append(Daily("skin_temp", day, round(temp, 2), {"method": WHOOP_TEMP, "via": VIA}))
     resp = _f(score.get("respiratory_rate")) if score else None
     if resp is not None and 4 <= resp <= 40:
         out.append(Daily("resp_night", day, round(resp, 1), {"method": WHOOP_RESP, "via": VIA}))
@@ -315,7 +321,7 @@ def nights(sleeps: list[dict], recoveries: list[dict]) -> list[Daily]:
     return rows
 
 
-NIGHT_METRICS = ("sleep", "nap", "hrv", "hr_night", "resp_night")
+NIGHT_METRICS = ("sleep", "nap", "hrv", "hr_night", "resp_night", "skin_temp")
 
 
 async def store_nights(db, conn, sleeps: list[dict], recoveries: list[dict], lo: date, hi: date) -> dict:
