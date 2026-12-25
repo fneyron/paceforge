@@ -199,6 +199,7 @@ async def ask_after_run(db: AsyncSession, user_id: int, now: datetime | None = N
         return 0
     tokens = (await db.scalars(select(PushToken).where(PushToken.user_id == user_id))).all()
     if not tokens:
+        logger.info("Push: no phone to ask user %d after a run", user_id)
         return 0
     plan = await co.get_plan(db, user_id)
     if plan is None:
