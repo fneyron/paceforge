@@ -44,7 +44,7 @@ def middle(node: dict) -> tuple[int, int]:
 
 def find(wanted: str, seconds: int = 90, scroll: bool = False) -> dict:
     """The first node that says `wanted` (a regular expression), in view above the app's tabs."""
-    begun, deadline = time.time(), time.time() + seconds
+    begun, deadline, woken = time.time(), time.time() + seconds, False
     while time.time() < deadline:
         seen = nodes()
         for words, node in seen:
@@ -52,7 +52,7 @@ def find(wanted: str, seconds: int = 90, scroll: bool = False) -> dict:
                 return node
         for words, node in seen:
             # Chrome's own offer (notifications), or another app of a slow emulator « isn't responding »: over the page
-            if words in ("No thanks", "Wait"):
+            if words in ("No thanks", "Wait", "Don’t allow"):
                 adb("shell", "input", "tap", *map(str, middle(node)))
         # Chrome's offer to translate the page (« French | English »): while it shows, the page's own words are not
         # in the dump, « AUTORISER » on screen is not found (25 Dec 2026). Its « Close » is the last one
@@ -64,6 +64,12 @@ def find(wanted: str, seconds: int = 90, scroll: bool = False) -> dict:
             if "prend trop de temps" in words:
                 shot("trop-long")
                 raise SystemExit(f"L’app a renoncé en attendant « {wanted} » : {words}")
+        # Chrome's sheet drawn, its page absent from the dump though on screen (25 Dec 2026, 20:36 UTC): a touch on the
+        # empty bottom of the page makes Chrome tell its content
+        if "Close tab" in said and not woken and time.time() - begun > 20:
+            woken = True
+            print(f"Fenêtre de Chrome sans contenu lu, en attendant « {wanted} » : un toucher en bas", flush=True)
+            adb("shell", "input", "tap", "540", "2050")
         if scroll and time.time() - begun > 15:  # loaded, so further down
             adb("shell", "input", "swipe", "500", "1500", "500", "900", "400")
         time.sleep(1)
@@ -133,6 +139,8 @@ def main() -> None:
     adb("install", "-r", sys.argv[1])
     # the home screen, slow on a runner, stops answering and comes back over the app: not needed here
     adb("shell", "pm", "disable-user", "--user", "0", "com.google.android.apps.nexuslauncher", check=False)
+    # the app's own question about notifications, which comes when it likes and swallows a touch: answered « no » beforehand
+    adb("shell", "pm", "set-permission-flags", APP, "android.permission.POST_NOTIFICATIONS", "user-set", "user-fixed", check=False)
     # Chrome's welcome screens are not the athlete's sign-in
     flags = "chrome --disable-fre --no-first-run --no-default-browser-check --disable-features=Translate"
     adb("shell", f"echo '{flags}' > /data/local/tmp/chrome-command-line")
