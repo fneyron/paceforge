@@ -291,6 +291,9 @@ def create_app() -> FastAPI:
     from app.routers import official_connectors
 
     app.include_router(auth.router)
+    from app.routers import signin  # without a password (docs/connexion-sans-mot-de-passe.md)
+
+    app.include_router(signin.router)
     app.include_router(dashboard.router)  # landing (/), activities, sync
     app.include_router(activity.router)   # activity detail (light: no AI analysis)
     app.include_router(simulator.router)

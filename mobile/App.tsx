@@ -12,7 +12,7 @@ import { KEYS, KeychainLocked, secure } from './src/secure';
 import { backgroundBlock, backgroundPending, blockBackgroundSync, cancelBackgroundSync, disableBackgroundSync, enableBackgroundSync,
   onBackgroundReport, resetBackgroundState, skipSent, syncExclusively } from './src/background';
 import type { Block } from './src/background-engine';
-import { agendaReturnUrl, agendaScheme, agendaSheetUrl, appShellScript, backScript, calendarFeedUrl, calendarOrigin, destinations, invitationUrl, isBridgeUrl, messagePageUrl, pageShownScript, prepareNavigationScript, presentationScript, refreshable, reloadable, reloadScript, sameScreen, screenUrl, senderUrl, sharedMessage, soft, Tab, tabAgainScript, tabForUrl, tabNavigationScript, tabs, withoutAnchor } from './src/navigation';
+import { agendaReturnUrl, agendaScheme, agendaSheetUrl, appShellScript, backScript, calendarFeedUrl, calendarOrigin, destinations, invitationUrl, isBridgeUrl, messagePageUrl, pageShownScript, prepareNavigationScript, presentationScript, refreshable, reloadable, reloadScript, sameScreen, screenUrl, senderUrl, sharedMessage, signInReturnUrl, signInScheme, signInSheetUrl, soft, Tab, tabAgainScript, tabForUrl, tabNavigationScript, tabs, withoutAnchor } from './src/navigation';
 import { ConnectionAction, Connections, Provider, providerNames, signInResult } from './src/connections';
 import { acknowledge, inlineConnectionsScript, inlineSessionScript, Pending, retryBridgeScript, takeReply } from './src/bridge';
 import { DeviceDetail, DevicesScreen } from './src/DevicesScreen';
@@ -928,6 +928,18 @@ function Companion() {
       openSettings(agendaReturnUrl(provider, outcome.type === 'success' ? outcome.url : null));
     } catch (e) { fail(e); } finally { signingIn.current = false; }
   }
+  /** Signing in without a password: the sheet, then the page finishes it (a form's answer would lead there too). The
+   * phone's own Google or Apple account is offered only by a sheet that shares the browser's cookies. */
+  async function signInWithoutPassword(method: string, link: string) {
+    try {
+      const outcome = await WebBrowser.openAuthSessionAsync(link, signInScheme,
+        { preferEphemeralSession: method === 'passkey' || method === 'ajouter' });
+      const next = signInReturnUrl(method, outcome.type === 'success' ? outcome.url : null);
+      if (!next) return;
+      if (method === 'ajouter') openSettings(next);
+      else web.current?.injectJavaScript(`location.href = ${JSON.stringify(ORIGIN + next)}; true;`);
+    } catch { setError('La connexion ne peut pas s’ouvrir. Réessaie dans un instant.'); }
+  }
   /** « Mon agenda » › « Calendrier de l’iPhone » (iPhone only): the page asks (connect, refresh, settings); the app
    * reads the phone's calendars and hands the page ONLY busy intervals, which it posts in its own session. A refusal
    * is sent as such: the source reads « À reconnecter » with the way to the settings, never a dead end. */
@@ -1208,6 +1220,9 @@ function Companion() {
             // « Mon agenda »'s Google Agenda or Outlook: its sign-in in the system's sheet (Google refuses a WebView).
             const agenda = agendaSheetUrl(request.url);
             if (agenda) { void signInAgenda(agenda.provider, agenda.url); return false; }
+            // Signing in without a password, or making a passkey: the same sheet.
+            const signingIn = signInSheetUrl(request.url);
+            if (signingIn) { void signInWithoutPassword(signingIn.method, signingIn.url); return false; }
             const path = new URL(request.url).pathname;
             if (path === '/auth/logout') leaveSession();
             // Réglages' Apple Santé row: its screen in the app (pairing, sync, disconnect)

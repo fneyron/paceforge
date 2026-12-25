@@ -37,7 +37,9 @@ os.environ.update({
     **official("WAHOO_CLOUD", "WAHOO_CLOUD_BASE_URL")})
 from app.config import settings  # noqa: E402
 from app.connectors import wahoo_cloud  # noqa: E402
-from app.services import coros, events, strava  # noqa: E402
+from app.services import app_signin, coros, events, strava  # noqa: E402
+from starlette.responses import HTMLResponse, RedirectResponse  # noqa: E402
+from starlette.routing import Route  # noqa: E402
 from tests.browser import coaching_preview as preview  # noqa: E402
 
 settings.BASE_URL = SITE
@@ -112,6 +114,25 @@ async def lifespan(app):
 
 
 site.router.lifespan_context = lifespan
+
+
+# No passkey on http nor on an emulator without an account: the sheet's page here is one link, its answer the real one
+# (services/app_signin), so the app's own way there and back is walked through.
+async def sheet(request):
+    return HTMLResponse("<meta name=viewport content='width=device-width'><h1>Fenêtre de connexion</h1>"
+                        "<p style='font-size:40px'><a id=go>ENTRER</a></p><script>"
+                        "go.href='/essai/entrer?lien='+encodeURIComponent(location.hash.slice(1))</script>")
+
+
+async def enter(request):
+    async with preview.preview.factory() as db:
+        athlete = await db.get(preview.User, site.state.coaching_ids["athlete"])
+        digest = app_signin.asked(request.query_params["lien"])
+        return RedirectResponse(app_signin.code(athlete, digest), status_code=303)
+
+
+site.router.routes.insert(0, Route("/mobile/signin/passkey", sheet))
+site.router.routes.insert(0, Route("/essai/entrer", enter))
 
 if __name__ == "__main__":
     import uvicorn

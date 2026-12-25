@@ -164,6 +164,7 @@
     <!-- Se déconnecter, supprimer le compte -->
     <section class="pf-set-group" aria-label="Session et compte">
         <div class="pf-set-card">
+            {% include "partials/_passkeys.html" %}
             {% if user.password_hash %}
             {% set pw_ok = password_ok is defined and password_ok %}{% set pw_error = password_error is defined and password_error %}
             <details class="pf-srow-d scroll-mt-20" id="password"{% if pw_ok or pw_error %} open{% endif %}>

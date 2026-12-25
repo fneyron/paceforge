@@ -17,6 +17,7 @@ pouvoir gérer les notifs ». Les choix sont dans Réglages › Notifications (`
 | C’est demain | la veille entre 18 h et 21 h, à ceux qui viennent | oui | non | Événements et partage |
 | Quelqu’un suit mon plan | tout de suite | oui | oui | Événements et partage |
 | Mon plan a été modifié par quelqu’un | 10 min après, au plus une fois par 12 h et par personne | oui | non | Événements et partage |
+| Message à tous | écrit par le propriétaire, envoyé à la main (voir plus bas) | oui | non | aucun, sauf à qui a tout coupé |
 | Connexion à refaire | quand le service refuse pour de bon, au plus une fois par 3 jours | oui | oui | toujours |
 
 Une chose est dite une seule fois : le mail ne part qu’à qui n’a aucun téléphone à prévenir (ou si l’envoi échoue).
@@ -41,6 +42,22 @@ de connexion.
 - Le téléphone redonne son jeton à chaque passage dans l’app (toutes les 20 min au plus) : une déconnexion ou un autre
   compte sur le même téléphone l’efface du serveur, et lui seul le sait (`tests/browser/push-token.cjs`).
 - Sans jeton d’envoi, l’app programme elle-même la séance du jour et le ressenti (`mobile/src/reminders.ts`).
+
+## Un message à tous
+
+Demande du propriétaire, 25 déc. 2026 : « non mais juste d’ici pour envoyer une notif à tout les users ». Aucun écran :
+`app/announce.py`, lancé dans le conteneur `app` (tâche planifiée Coolify, 255 caractères au plus) :
+
+    python -m app.announce compte                                 # combien de téléphones, rien n’est envoyé
+    python -m app.announce essai MAIL 'Titre' 'Texte' [PAGE]      # à ce seul compte, tout de suite
+    python -m app.announce tous 'Titre' 'Texte' [PAGE]            # à tous ceux qui ont un téléphone
+
+`tous` refuse un message (titre, texte, page) qui n’a pas été essayé avant, et le même message ne part jamais deux fois à
+la même personne : qui a reçu l’essai est laissé de côté. Il suit les règles ci-dessus : rien entre 22 h et 8 h, jamais par mail. PAGE vaut `/coaching`.
+
+Pour annoncer une nouvelle version, PAGE = `/mise-a-jour` : dans l’app, elle ouvre TestFlight (iPhone) ou Google Play
+(Android), et garde un bouton pour recommencer. Le jour où l’app est sur l’App Store, changer `STORES` dans
+`routers/notifications.py`. Vérifier d’abord qu’une version est bien proposée sur les deux.
 
 ## iPhone et Android
 

@@ -22,6 +22,7 @@ dependencies = [
     "bcrypt>=4.2",
     "sentry-sdk[fastapi]>=2.0",
     "anthropic>=2.16",
+    "webauthn>=3.0",
 ]
 
 [project.optional-dependencies]

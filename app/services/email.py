@@ -102,6 +102,14 @@ def send_password_changed_email(to: str) -> bool:
                  "Si c’est bien toi, tu n’as rien à faire.")
 
 
+def send_passkey_added_email(to: str, where: str) -> bool:
+    """A new way into the account: its owner knows, whoever added it."""
+    return _send(to, "Connexion sans mot de passe activée sur PaceForge", "Connexion sans mot de passe activée",
+                 f"Ton compte s’ouvre maintenant aussi avec une clé d’accès ({where}).",
+                 "Ce n’est pas moi", f"{settings.BASE_URL}/auth/forgot-password",
+                 "Si c’est bien toi, tu n’as rien à faire. Sinon, change ton mot de passe : les clés d’accès seront retirées.")
+
+
 def send_login_alert_email(to: str) -> bool:
     """The account's login cap was just reached (app.services.auth.ACCOUNT_LIMITS): its owner is told, once per
     window of the cap."""
