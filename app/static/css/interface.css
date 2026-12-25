@@ -906,16 +906,21 @@ a.pf-ring:active { background: rgb(var(--pf-soft)); }
 .pf-srow-body .pf-gc-tile { margin: 4px 0; }
 .pf-srow-body .pf-watch-sync { justify-self: stretch; }
 .pf-srow-body .pf-coros-notice { display: grid; gap: 6px; }
-.pf-srow-field { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; }
+/* a value to change: one frame for all of them, the same width, the value at its right edge, its unit inside (owner,
+   25 Dec 2026, on Profil's five rows each of a shape of its own: « uniformise ? »). A value only read has no frame */
+.pf-srow-field { margin-left: auto; display: inline-flex; align-items: center; gap: 5px; flex: none; width: 9.5rem; max-width: 55%; min-height: 44px; padding: 0 12px; border-radius: 14px; border: 1px solid rgb(var(--pf-gray-400)); background: rgb(var(--pf-surface)); }
+.pf-srow-field:focus-within { outline: 2px solid rgb(var(--pf-accent)); outline-offset: 1px; border-color: rgb(var(--pf-accent)); }
+.pf-srow .pf-srow-field .pf-input, .pf-srow .pf-srow-field .pf-input:focus, .pf-srow .pf-srow-field .pf-input:focus-visible { flex: 1; width: auto; min-width: 0; max-width: none; min-height: 42px; padding: 0; border: 0; border-radius: 0; outline: 0; background-color: transparent; text-align: right; }
+.pf-srow .pf-srow-field select.pf-input { padding-right: 22px; background-position: right 0 center; text-align-last: right; }
+.pf-srow-field input[type="date"]::-webkit-date-and-time-value { text-align: right; }
+.pf-srow-field input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
+.pf-srow-field input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.pf-srow-field .pf-srow-unit { min-width: 0; }
 .pf-srow-unit { min-width: 1.75rem; font-size: 0.875rem; color: rgb(var(--pf-gray-600)); }
 .pf-srow .pf-input { min-height: 40px; border-color: rgb(var(--pf-line)); }
 .pf-srow-fieldrow .pf-srow-label { flex-basis: 3.5rem; }   /* at 320 px « Source santé » takes two lines rather than its select a line of its own */
 .pf-srow-brand { display: flex; align-items: center; gap: 14px; }
 .pf-srow-brand p { font-size: 0.8125rem; line-height: 1.4; color: rgb(var(--pf-gray-600)); }
-.pf-srow .pf-set-num { width: 4.75rem; padding: 0 .625rem; text-align: right; }   /* « 186 » whole, the text at 200 % too */
-.pf-srow .pf-set-select { width: auto; max-width: 100%; min-width: 0; padding: 0 32px 0 12px; }   /* « Automatique » whole, on the label's line at 320 px */
-.pf-srow .pf-set-date { width: auto; min-width: 8.5rem; max-width: 100%; padding: 0 .625rem; }   /* its width while empty too: iOS draws nothing in it */
-.pf-srow .pf-set-name { width: 10rem; max-width: 100%; min-width: 0; padding: 0 .75rem; text-align: right; }
 #birth-date .pf-srow-label { flex-basis: 4.75rem; }   /* « naissance » whole at 320 px */
 .pf-set-confirm { width: 11rem; }
 .pf-srow-err { padding: 0 0 10px 38px; font-size: 0.875rem; color: rgb(var(--pf-danger)); background-image: none !important; }
