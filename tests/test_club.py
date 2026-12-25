@@ -54,8 +54,8 @@ async def test_a_club_timetable_is_drawn_then_the_plan_is_written_around_it(clie
 
 async def test_today_s_club_session_takes_the_day_even_from_a_session_edited_by_hand(client, db_session, athlete, talking, queued):  # noqa: F811
     today = (await co.clock(db_session, athlete)).today
-    row = co.add(db_session, talking, today, today, NOW, kind=cp.FOOTING, minutes=40,
-                 origin="athlete")
+    co.add(db_session, talking, today, today, NOW, kind=cp.FOOTING, minutes=40,
+           origin="athlete")
     await db_session.flush()
     reply = await _said(client, db_session, athlete, queued, (today, 60, True, ""))
     await client.post(f"{URL}/{reply.id}/appliquer", headers=HTMX)
