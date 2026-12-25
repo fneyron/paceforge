@@ -99,7 +99,7 @@ async def test_another_address_at_google_never_opens_an_account(site, db_session
 
 async def test_an_account_made_in_someone_s_name_is_taken_back(site, db_session):
     user = await account(db_session, email_verified=False)
-    db_session.add(Passkey(user_id=user.id, credential_id=b"x", public_key=b"y", name="?"))
+    db_session.add(Passkey(user_id=user.id, credential_id="x", public_key=b"y", name="?"))
     await db_session.commit()
     before = user.session_version or 0
     assert (await come_back(site)).status_code == 303
