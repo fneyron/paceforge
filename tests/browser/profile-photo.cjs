@@ -67,6 +67,16 @@ async function run(name) {
         if (!await row.evaluate(d => d.open)) await row.locator('summary').click();
         await page.fill('#pw-current', current);
         await page.fill('#pw-new', 'preview-password');
+        if (current === 'pas-le-bon') {  // the eye: what was typed can be read, then hidden again
+          const eye = row.locator('#pw-new + .pf-pw-eye');
+          await eye.click();
+          assert.equal(await page.getAttribute('#pw-new', 'type'), 'text', 'the eye shows what was typed');
+          const [field, box] = [await page.locator('#pw-new').boundingBox(), await eye.boundingBox()];
+          assert.ok(box.width >= 44 && box.height >= 44 && box.x + box.width <= field.x + field.width + 1, 'the eye, a full touch target inside its field');
+          await eye.click();
+          assert.equal(await page.getAttribute('#pw-new', 'type'), 'password');
+          await row.getByRole('button', { name: /Mot de passe oublié/ }).waitFor();
+        }
         if (current === 'pas-le-bon' && process.env.PF_SCREENSHOTS) await row.screenshot({ path: `${process.env.PF_SCREENSHOTS}/${name}-mot-de-passe.png` });
         await row.getByRole('button', { name: 'Changer' }).click();
         await row.getByText(said).waitFor();

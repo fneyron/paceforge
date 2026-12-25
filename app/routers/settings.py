@@ -4,7 +4,7 @@ import math
 from functools import partial
 from datetime import datetime, timezone
 
-from fastapi import APIRouter, BackgroundTasks, Depends, Form, Request
+from fastapi import APIRouter, BackgroundTasks, Depends, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, PlainTextResponse, RedirectResponse, StreamingResponse
 from sqlalchemy import delete, func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -271,6 +271,36 @@ async def change_password(
     if user.email:
         tasks.add_task(send_password_changed_email, user.email)
     logger.info("Password changed for user %d", user.id)
+    return RedirectResponse("/settings#password", status_code=303)
+
+
+@router.post("/settings/password/forgot")
+async def forgot_my_password(
+    request: Request,
+    tasks: BackgroundTasks,
+    csrf_token: str = Form(default=""),
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """« Mot de passe oublié ? » beside the current password: the reset link of the sign-in page (routers/auth), sent to
+    the account's own address without typing it again. Nothing changes until the link is followed."""
+    from datetime import datetime, timedelta, timezone
+
+    from app.services.auth import TOO_MANY, generate_token, hash_token, over_quota
+    from app.services.email import send_password_reset_email
+
+    check_csrf(request, csrf_token)
+    if not user.email or not user.password_hash:
+        raise HTTPException(404)
+    if await over_quota("password", user=user.id):
+        request.session["password_error"] = TOO_MANY
+        return RedirectResponse("/settings#password", status_code=303)
+    token = generate_token()
+    user.password_reset_token = hash_token(token)
+    user.password_reset_expires_at = datetime.now(timezone.utc) + timedelta(hours=1)
+    await db.commit()  # before the mail goes: the link is never dead on arrival
+    tasks.add_task(send_password_reset_email, user.email, token)
+    request.session["password_ok"] = f"Lien envoyé à {user.email}. Il est valable une heure."
     return RedirectResponse("/settings#password", status_code=303)
 
 

@@ -125,6 +125,12 @@ async def health_page(db: AsyncSession, user_id: int, today: date | None = None,
     return out
 
 
+def nights_worn(nights, today: date) -> dict:
+    """The nights a device measured, up to `today`: how many, and the last one's day (sante_first.nights_tip)."""
+    worn = [d for d, n in nights.items() if d <= today and (n.asleep or n.hr is not None or n.hrv is not None)]
+    return {"n": len(worn), "last": max(worn, default=None)}
+
+
 TEMP_DAYS = 30  # as the other nightly cards
 
 
@@ -298,6 +304,7 @@ def _compute(nights, sessions, today: date, until: date, r, samples, has_watch: 
                                         sante_charts.monotony([x for x in sessions if x.end_day <= until], load, until))
                             if i]
         out.update(_top(day, sessions, has_watch, out, until, load))
+        out["nights_worn"] = nights_worn(nights, today)
         out["synthesis"] = sante_context.synthesis(day, nights, until, efforts, sessions,
                                                    sl.deficit(nights, today, raced))
         # the race on the curves (owner, 2026-10-17: the card of signals gone): a dashed line on its days over 3
