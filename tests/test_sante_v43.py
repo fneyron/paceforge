@@ -303,7 +303,7 @@ async def test_a_strava_only_user(as_user: AsyncClient, db_session: AsyncSession
     assert page["state"] is None and page["line"] == td.NO_WATCH and "rows" not in page
     assert page["vfc"] is None and page["fc"] is None
     main = _coherent((await as_user.get("/sante")).text)
-    assert td.NO_WATCH in main and 'href="/settings#coros"' in main and "Les chiffres de chaque nuit" not in main
+    assert td.NO_WATCH in main and 'href="/settings#connections"' in main and "Les chiffres de chaque nuit" not in main
     act = _coherent((await as_user.get("/activities")).text)
     assert "Footing" in act and 'data-range="' not in act
 
@@ -363,7 +363,7 @@ async def test_a_brand_new_user(as_user: AsyncClient, db_session: AsyncSession, 
     """Nothing yet: Santé's connect panel, Activités' empty state (no « Semaines » title, the filter), the
     sources page; every filter and measure link works."""
     html = (await as_user.get("/sante")).text
-    assert "Tes premiers repères" in html and "pf-rings" not in html
+    assert "Bienvenue" in html and "pf-rings" not in html
     act = (await as_user.get("/activities")).text
     assert 'id="semaines"' not in act and 'aria-label="Filtrer les activités par sport"' in act
     assert "Aucune activité pour l" in act

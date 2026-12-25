@@ -59,7 +59,7 @@ def test_every_page_shows_it_at_88_px_and_nothing_alters_it():
             if "garmin-connect-tile.png" in line:
                 assert TILE_TAG.search(line), f"{path.name}: {line.strip()}"
                 tags.append(path.name)
-    assert {"official_connection.html", "sante.html", "connection.html", "mobile.html"} <= set(tags)
+    assert {"official_connection.html", "sante_first.html", "connection.html", "mobile.html"} <= set(tags)
     css = (ROOT / "app/static/css/interface.css").read_text()
     rules = re.findall(r"([^{}]*\.pf-gc-tile[^{}]*)\{([^}]*)\}", re.sub(r"/\*.*?\*/", "", css, flags=re.S))
     assert rules, "the tile's rule"
@@ -82,6 +82,7 @@ async def test_an_account_the_pilot_opens_garmin_to_sees_the_tile_and_the_full_n
     settings_page = (await client.get("/settings")).text
     block = settings_page.split('id="official-garmin"', 1)[1].split('id="official-', 1)[0]
     assert TILE_TAG.search(block) and "Connecter Garmin Connect" in block and "Garmin Connect™" in block
+    test_user.strava_access_token = None
     sante = (await client.get("/sante")).text
     assert TILE_TAG.search(sante) and "Connecter Garmin Connect</a>" in sante
     assert "Connecter Garmin</a>" not in sante and "Connecter Garmin ›" not in sante

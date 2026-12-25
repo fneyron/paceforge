@@ -20,6 +20,7 @@ from app.services import strava_state
 from app.services.activity_dedupe import SPORT_GROUPS, find_duplicate_ids, is_false_start
 from app.services.coaching import get_plan
 from app.services.model_stats import athlete_figures, load_model_stats, study_examples
+from app.services.sante_first import example_rings
 from app.services.strava import StravaService
 from app.services.strava_activities import adopt_zone, import_recent
 from app.services.timezones import athlete_zone, local_date, zone_of
@@ -75,7 +76,7 @@ async def landing(
     if user:  # signed in: the daily dashboard
         return RedirectResponse(url=HOME, status_code=302)
     return templates.TemplateResponse(
-        request, "login.html", context={"error": error, **_public_figures(), "rings": _example_rings(),
+        request, "login.html", context={"error": error, **_public_figures(), "rings": example_rings(),
                                         "account_deleted": account_deleted == "1"}  # Réglages' deletion lands here
     )
 
@@ -88,24 +89,12 @@ def _public_figures() -> dict:
             "studies": [s for s in study_examples() if plan or not s["plan"]]}
 
 
-def _example_rings() -> list[dict]:
-    """The marketing page's morning, as Santé draws it (an example, said so): Sommeil, Récupération, Entraînement."""
-    from app.services import viz
-
-    training = viz.ring("entrainement", .82, "82", "Entraînement", "comme d’habitude", unit="%",
-                        aria="Exemple : entraînement à 82 % de ta semaine habituelle")
-    return [viz.ring("sommeil", .96, "96", "Sommeil", "suffisant", unit="%", tone="sleep",
-                     aria="Exemple : sommeil à 96 % du repère de 8 heures"),
-            viz.ring("recup", .72, "72", "Récupération", "habituelle", unit="%", tone="ok",
-                     aria="Exemple : récupération 72 sur 100"), training]
-
-
 @router.get("/landing", response_class=HTMLResponse)
 async def landing_page(request: Request, error: str | None = None):
     """Page marketing, accessible même connecté."""
     return templates.TemplateResponse(
         request, "login.html",
-        context={"error": error, "force_public": True, **_public_figures(), "rings": _example_rings()},
+        context={"error": error, "force_public": True, **_public_figures(), "rings": example_rings()},
     )
 
 

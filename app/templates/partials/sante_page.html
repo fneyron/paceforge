@@ -30,7 +30,7 @@
 {% if t %}<a class="pf-today-line{{ ' is-done' if t.done }}" href="{{ t.href }}" data-today-line><span>{{ t.text }}</span>{% if t.done %}<span class="pf-today-check" aria-label="faite">✓</span>{% endif %}<span aria-hidden="true">›</span></a>{% endif %}
 {% set has_sleep_detail = s and s.state not in ("never", "old") %}
 
-{% if p.connect and not follower %}<p class="pf-state-links"><a class="pf-native-only" data-phone-connect href="paceforge://devices"><span>Connecter <span data-phone-health>Apple Santé</span> ›</span></a><span class="pf-browser-only"><a href="/settings#coros">Connecter COROS</a>{% if garmin_offered is defined and garmin_offered(user) %} <a href="/settings#official-garmin">Connecter Garmin Connect</a>{% endif %}</span></p>{% endif %}
+{% if p.connect and not follower %}<p class="pf-state-links"><a class="pf-native-only" data-phone-connect href="paceforge://devices"><span>Connecter <span data-phone-health>Apple Santé</span> ›</span></a><a class="pf-browser-only" href="/settings#connections">Relier ma montre ›</a></p>{% endif %}
 
 <div class="pf-health-panels">
 {#- 30 jours (owner, 2026-12-18: « un truc révolutionnaire… qui fusionne toutes les données, surtout visuel »): sleep,

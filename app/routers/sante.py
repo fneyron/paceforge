@@ -27,7 +27,7 @@ from app.models.lactate import LactateTest
 from app.models.user import User
 from app.routers.official_connectors import _queue_backfill
 from app.services import (block_response, coaching, coaching_today, coros, d_prime, fatigue_decay, health_consent, lactate,
-                          late_speed, runner_form)
+                          late_speed, runner_form, sante_first)
 from app.services.sante import health_page
 from app.services.watch_sync_status import sync_notice
 from app.services.viz import d_full
@@ -173,12 +173,15 @@ async def _health_context(db: AsyncSession, user: User, r: str | None = None) ->
     except Exception:
         logger.exception("Santé's decay card failed for user %d", user.id)
         decay = None
-    return {"user": user, "coros": status, "page": page, "auto_sync": auto_sync, "lactate_card": lactate_card,
+    # nothing yet: the example of the page over the way to link a source, or to wait for one just linked
+    first = await sante_first.first_view(db, user, status) if page and not page["has_data"] else None
+    waiting = bool(first and first["link"] == "arriving")
+    return {"user": user, "first": first, "sync_first": waiting, "plan_offered": bool(first and coaching_for(user)), "coros": status, "page": page, "auto_sync": auto_sync, "lactate_card": lactate_card,
             "today_session": today, "runner": runner, "late": late, "reserve": reserve, "decay": decay,
             "blocks": blocks,
             "consent_card": health_consent.texts() if consent_card else None,
             "more_card": health_consent.MORE if more_card else None,
-            "sync_v": version if auto_sync else None, "sync_n": 0}
+            "sync_v": version if auto_sync or waiting else None, "sync_n": 0}
 
 
 def _flags(conn, service) -> tuple[bool, str | None]:
@@ -331,6 +334,7 @@ _WATCHES = (("COROS", coros),)  # the former Garmin link is closed (4 Dec. 2026)
 STALE_AFTER = timedelta(hours=1)
 STALE_NIGHT = timedelta(minutes=30)  # last night still missing: it may have been uploaded since
 MAX_POLLS = 40  # 3 s apart: the page stops waiting after 2 min
+FIRST_POLLS = 60  # 10 s apart: the first data of a source just linked, awaited 10 min
 JUST_SYNCED = timedelta(minutes=3)
 
 
@@ -371,13 +375,15 @@ async def sante_sync_status(
     request: Request,
     v: str = "",
     n: int = 0,
+    first: bool = False,
     since: datetime | None = None,
     watches: str = "",
     user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
     """Polled, quietly, while the opening sync runs: the page reloads only when
-    the sync brought something new; it stops waiting after 2 min."""
+    the sync brought something new; it stops waiting after 2 min. `first`: no data yet, any source just linked
+    (Strava, a phone…): the page waits for its first data, 10 min at most, asking less often."""
     if request.headers.get("accept") == "application/json":
         pending, errors, warnings = [], [], []
         for name, service in _WATCHES:
@@ -402,11 +408,14 @@ async def sante_sync_status(
         return JSONResponse(state, headers={"Cache-Control": "no-store"})
     try:
         link = await link_state(db, user.id)
-        if link.get("syncing") and n < MAX_POLLS:
+        if link.get("syncing") and n < MAX_POLLS and not first:
             return templates.TemplateResponse(request, "partials/sante_sync.html", context={
                 "request": request, "auto_sync": True, "sync_v": v, "sync_n": n + 1})
         if v and await data_version(db, user.id) != v:
             return HTMLResponse("", headers={"HX-Refresh": "true"})
+        if first and v and n < FIRST_POLLS:
+            return templates.TemplateResponse(request, "partials/sante_sync.html", context={
+                "request": request, "sync_first": True, "sync_v": v, "sync_n": n + 1})
     except Exception:  # never leave the page waiting on an error
         logger.exception("Santé sync status failed for user %d", user.id)
     return templates.TemplateResponse(request, "partials/sante_sync.html", context={"request": request})

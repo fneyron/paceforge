@@ -1,0 +1,36 @@
+{#- Santé before any data (services/sante_first; owner, 2026-12-25): the morning it will show, an example and said so,
+    then the one thing to do. In the app, /mobile/devices opens the phone's health permission at once (mobile/App.tsx);
+    in a browser every service is one row of Réglages. A source linked: the same example, its data on their way. -#}
+{% import "partials/_viz.html" as viz %}
+{% import "partials/_guide_drawings.html" as g %}
+{% from "partials/_icons.html" import icon %}
+<div class="pf-first">
+    <section class="pf-first-day" aria-label="Exemple d’un matin dans Santé">
+        <span class="pf-first-tag">Exemple</span>
+        <div class="pf-dials">{% for r in first.rings %}{{ viz.viz_ring(r) }}{% endfor %}</div>
+    </section>
+    {% if first.link == "arriving" %}
+    <section class="pf-first-wait">
+        <p role="status"><span class="pf-first-dot" aria-hidden="true"></span><b>C’est relié, tes données arrivent</b></p>
+        <a class="pf-link" href="/settings#connections">Voir mes connexions</a>
+        {% include "partials/sante_sync.html" %}
+    </section>
+    {% else %}
+    {% if first.link %}<p class="pf-first-quiet" role="status">Relié, mais rien reçu pour l’instant</p>{% endif %}
+    <section class="pf-health-connect" aria-label="Relier une source">
+        <a href="/mobile/devices" class="pf-btn pf-btn-primary pf-native-only"><span>Connecter <span data-phone-health>Apple Santé</span></span></a>
+        <a href="/settings#connections" class="pf-btn pf-btn-secondary pf-native-only">Relier ma montre</a>
+        <a href="/settings#connections" class="pf-btn pf-btn-primary pf-browser-only">Relier ma montre</a>
+        {#- Garmin's brand guidelines: its app's full name and the Garmin Connect tile, unaltered, 88 px high -#}
+        {% if garmin_offered is defined and garmin_offered(user) %}<div class="pf-gc-connect pf-browser-only">
+            <img src="/static/img/garmin-connect-tile.png?v=1" width="88" height="88" alt="Garmin Connect" class="pf-gc-tile">
+            <a href="/settings#official-garmin" class="pf-btn pf-btn-primary pf-btn-sm">Connecter Garmin Connect</a>
+        </div>{% endif %}
+    </section>
+    {% endif %}
+    <ul class="pf-first-cards" aria-label="Ce que tu verras">
+        {% for key, name, when in first.cards %}<li>{{ g.drawing(key) }}<span><b>{{ name }}</b><small>{{ when }}</small></span></li>{% endfor %}
+    </ul>
+    {#- Coaching needs no watch: its plan is proposed at once -#}
+    {% if plan_offered %}<a class="pf-first-plan" href="/coaching">{{ icon("flag", "w-5 h-5") }}<span>Commencer par mon plan</span>{{ icon("chev-r", "pf-chev") }}</a>{% endif %}
+</div>

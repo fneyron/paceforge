@@ -24,6 +24,20 @@ jamais visitée ; « ce n’est pas normal que la navigation soit aussi peu user
 - **iPhone** : glisser depuis le bord gauche vaut le lien retour, et ferme une séance ouverte par-dessus la page.
 - **Android** : la touche retour vaut le lien retour ; sur un onglet, elle mène à Santé, puis hors de l’app.
 
+## Première ouverture
+
+Propriétaire, 25 déc. 2026 : « quand on se connecte pour la première fois santé est vide c’est un peu contre intuitif
+non ? ». Santé reste l’onglet d’arrivée : relier une source nourrit aussi Coaching (volume, zones).
+
+- **Sans donnée** (`services/sante_first.py`, `partials/sante_first.html`) : les trois anneaux d’un matin, marqués
+  « Exemple », un bouton pour relier une source, puis ce que chaque carte demande avant de parler. Dans l’app, le bouton
+  ouvre tout de suite l’autorisation de santé du téléphone (`/mobile/devices`, `mobile/App.tsx`).
+- **Source reliée, rien reçu** : le même exemple et « C’est relié, tes données arrivent ». La page demande toutes les
+  10 s, 10 min au plus, et se remplace seule dès la première donnée. Reliée
+  depuis plus d’un jour (ou import Strava terminé) sans rien envoyer : « Relié, mais rien reçu pour l’instant », et de
+  nouveau le bouton.
+- **Sans montre** : « Commencer par mon plan » mène à Coaching, qui propose un plan sans aucune donnée.
+
 ## Le code
 
 `app/static/js/back.js` garde pour chaque page celle d’où elle vient (`sessionStorage`, par onglet du navigateur et par
