@@ -70,10 +70,10 @@
                     only serve to go round the appointments: asked once there are some, or while a choice made holds
                     (owner, 24 Dec 2026: « éviter trop de réglage ») -#}
                 {% if a.calendars or a.moments|rejectattr(2)|list %}
-                <form class="pf-coach-moments" method="post" action="/coaching/agenda/moments">
+                <form class="pf-coach-moments" method="post" action="/coaching/agenda/moments" data-pf-save>
                     <p class="pf-coach-q" id="coach-moments-h">Quand peux-tu courir&nbsp;?</p>
                     <div class="pf-coach-chips is-three" role="group" aria-labelledby="coach-moments-h">
-                        {% for key, word, on in a.moments %}<label class="pf-coach-chip"><input type="checkbox" name="moments" value="{{ key }}"{% if on %} checked{% endif %} onchange="pfSend(this.form)"><span>{{ word }}</span></label>{% endfor %}
+                        {% for key, word, on in a.moments %}<label class="pf-coach-chip"><input type="checkbox" name="moments" value="{{ key }}"{% if on %} checked{% endif %}><span>{{ word }}</span></label>{% endfor %}
                     </div>
                     <noscript><button type="submit" class="pf-btn pf-btn-secondary pf-btn-sm">Enregistrer</button></noscript>
                 </form>
@@ -83,7 +83,7 @@
         {#- « Adapter à ma forme »: an explicit, separate choice (health data), off by default; offered only with the
             health consent and an index in Santé. Today's session may change at once. -#}
         {% if tools.form %}
-        <form method="post" action="/coaching/form" class="pf-srow-form" id="coach-form">
+        <form method="post" action="/coaching/form" data-pf-save class="pf-srow-form" id="coach-form">
             <button type="submit" name="value" value="{{ 'off' if tools.form.on else 'on' }}" id="coach-form-switch" class="pf-srow pf-srow-btn" role="switch" aria-checked="{{ 'true' if tools.form.on else 'false' }}">{{ ic('heart') }}<span class="pf-srow-label">Adapter à ma forme<small>Allège la séance quand ta récupération est basse.</small></span><span class="pf-switch" aria-hidden="true"></span></button>
         </form>
         {% endif %}
@@ -97,7 +97,7 @@
     <div class="pf-set-card">
         {#- the coming weeks' sessions as a plan in the athlete's COROS calendar (services/coros_watch): off until they turn it on -#}
         {% if coros_watch %}
-        <form method="post" action="/settings/coros/workouts" class="pf-srow-form" id="coros-seances">
+        <form method="post" action="/settings/coros/workouts"{% if not (coros_watch.stopped or coros_watch.other) %} data-pf-save{% endif %} class="pf-srow-form" id="coros-seances">
             <button type="submit" name="value" value="{{ 'off' if coros_watch.on else 'on' }}" class="pf-srow pf-srow-btn" role="switch" aria-checked="{{ 'true' if coros_watch.on else 'false' }}">{{ ic('watch') }}<span class="pf-srow-label">Envoyer mes séances sur ma montre<small>{% if coros_watch.stopped %}Arrêté : le plan « PaceForge » a été quitté ou modifié dans l’app de ta montre.{% elif coros_watch.other %}Un autre plan est en cours dans l’app de ta montre : arrête-le, elle n’en prend qu’un.{% else %}Les prochaines semaines. Synchronise ta montre pour les recevoir.{% endif %}</small></span><span class="pf-switch" aria-hidden="true"></span></button>
         </form>
         {% endif %}
@@ -133,14 +133,14 @@
                         <span><b>{{ c.name }}</b> suit ton plan</span>
                         <button type="submit" id="coach-revoke-{{ c.id }}" class="pf-coach-textbtn text-danger">Retirer l’accès</button>
                     </form>
-                    <form class="pf-coach-healthopt" method="post" action="/coaching/coaches/{{ c.id }}/droits">
+                    <form class="pf-coach-healthopt" method="post" action="/coaching/coaches/{{ c.id }}/droits" data-pf-save>
                         <button type="submit" name="value" value="{{ 'off' if c.edit else 'on' }}" id="coach-edit-{{ c.id }}" class="pf-coach-switch" role="switch" aria-checked="{{ 'true' if c.edit else 'false' }}" aria-describedby="coach-edit-said-{{ c.id }}">
                             <span><b>{{ (c.first or "Cette personne") }} peut modifier mon plan</b><small id="coach-edit-said-{{ c.id }}">Ajouter, modifier, déplacer ou supprimer des séances, et changer ton objectif, tes jours et ton volume. Éteint&nbsp;: {{ who }} voit seulement.</small></span>
                             <span class="pf-coach-switch-track" aria-hidden="true"><i></i></span>
                         </button>
                     </form>
                     {% if tools.health_consent %}
-                    <form class="pf-coach-healthopt" method="post" action="/coaching/coaches/{{ c.id }}/sante">
+                    <form class="pf-coach-healthopt" method="post" action="/coaching/coaches/{{ c.id }}/sante" data-pf-save>
                         <button type="submit" name="value" value="{{ 'off' if c.health else 'on' }}" id="coach-health-{{ c.id }}" class="pf-coach-switch" role="switch" aria-checked="{{ 'true' if c.health else 'false' }}" aria-describedby="coach-health-said-{{ c.id }}">
                             <span><b>Montrer aussi mon cardio et ma récupération à {{ who }}</b><small id="coach-health-said-{{ c.id }}">{{ (c.first or "Cette personne") }} verra aussi ton cardio, ta récupération, ta page Santé et la raison des ajustements. Tu peux l’arrêter à tout moment.</small></span>
                             <span class="pf-coach-switch-track" aria-hidden="true"><i></i></span>

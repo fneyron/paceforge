@@ -158,7 +158,10 @@ services:
       test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
       interval: 30s
       timeout: 10s
-      start_period: 15s
+      # the proxy sends nobody here before the first success: asked every second as it starts, not 5 s or more later,
+      # each deployment cuts the site for less time
+      start_period: 60s
+      start_interval: 1s
       retries: 3
     expose:
       - "8000"
@@ -225,6 +228,8 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD, the database password}
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U paceforge"]
+      start_period: 30s
+      start_interval: 1s  # the app waits for it at each deployment
       interval: 5s
       timeout: 5s
       retries: 5
@@ -273,6 +278,8 @@ services:
     command: redis-server --appendonly yes
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
+      start_period: 30s
+      start_interval: 1s  # the app waits for it at each deployment
       interval: 5s
       timeout: 5s
       retries: 5

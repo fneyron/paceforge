@@ -92,7 +92,20 @@ Pour écrire une page :
 - `pf:leave` avant de partir, `pf:tabchange` une fois la page en place.
 - Le jeton des formulaires vient de l’identifiant de session (`app/csrf.py`) : deux pages lues en même temps ont le même.
 
+### Un réglage répond au doigt
+
+Propriétaire, 25 déc. 2026, sur « Quand peux-tu courir ? » : « Quand je clique sur matin ça met trop de temps à
+charger ». Un réglage que sa page montre toute seule (pastille, liste, interrupteur) porte `data-pf-save` sur son
+formulaire (`app/static/js/quick-save.js`) : il change sous le doigt, part derrière, et la page n’est pas redessinée.
+
+- Plusieurs touches de suite : une demande à la fois, le dernier choix en dernier, aucun perdu.
+- La route répond `saved(request, url)` (`app/quick_save.py`) : 204 quand le choix est gardé. Toute autre réponse
+  (refus, session expirée) s’affiche en message, et la page relue montre ce qui est vrai.
+- Pas de `data-pf-save` si le reste de la page doit changer avec le choix : `pfSend(form)`.
+- Pendant une mise en ligne (502 à 504, une vingtaine de secondes), le choix et la page demandée sont renvoyés d’eux-mêmes
+  pendant 45 s ; la page affichée reste.
+
 Mesuré sur la préversion locale (processeur ralenti 4 fois, 120 ms de réseau) : onglet déjà vu 1,2 à 2,4 s avant,
 0,1 à 0,3 s après ; retour 0,6 s avant, 0,1 s après. Pas une mesure sur un vrai iPhone.
 
-Vérification : `tests/browser/one-document.cjs`, `tab-navigation.cjs`, `tab-navigation-cancel.cjs`.
+Vérification : `tests/browser/quick-save.cjs`, `one-document.cjs`, `tab-navigation.cjs`, `tab-navigation-cancel.cjs`.

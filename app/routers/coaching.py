@@ -28,6 +28,7 @@ from app.dependencies import get_current_user, get_db
 from app.models.coaching import CoachingPlan, CoachingSession
 from app.models.muscles import MuscleTest
 from app.models.user import User
+from app.quick_save import saved
 from app.services import club
 from app.services import coaching as co
 from app.services import coaching_accounts as accounts
@@ -1000,7 +1001,7 @@ async def coaching_stop(scope: Scope = Depends(own_scope), db: AsyncSession = De
 
 
 @router.post("/coaching/form")
-async def coaching_form(value: str = Form(default=""), scope: Scope = Depends(own_scope),
+async def coaching_form(request: Request, value: str = Form(default=""), scope: Scope = Depends(own_scope),
                         db: AsyncSession = Depends(get_db)):
     """« Adapter mes séances à ma forme »: the athlete's explicit switch, off by default. On: recorded with its
     moment; off: what the form had kept is cleared and the plan is its own again. The page is read again (today's
@@ -1015,7 +1016,9 @@ async def coaching_form(value: str = Form(default=""), scope: Scope = Depends(ow
     await co.sync(db, plan, scope.athlete)
     await db.commit()
     logger.info("Coaching: form option %s for user %d", "on" if plan.form_on_at else "off", scope.athlete.id)
-    return RedirectResponse(tool_url("forme"), status_code=303)
+    if (value == "on") != (plan.form_on_at is not None):  # not offered any more: the page says so
+        return RedirectResponse(tool_url("forme"), status_code=303)
+    return saved(request, tool_url("forme"))
 
 
 # ── the plan adjusted by an AI (services/plan_ai, docs/coaching.md › « L’ajustement par une IA ») ──────────
@@ -1169,7 +1172,7 @@ async def coaching_agenda_moments(request: Request, scope: Scope = Depends(own_s
     ag.set_moments(plan, (await request.form()).getlist("moments"))
     await co.sync(db, plan, scope.athlete)
     await db.commit()
-    return RedirectResponse(AGENDA, status_code=303)
+    return saved(request, AGENDA)
 
 
 @router.post("/coaching/agenda/{calendar_id}/remove")
@@ -1340,7 +1343,7 @@ async def coaching_share_health(coach_id: int, request: Request, value: str = Fo
                     "shows" if value == "on" else "no longer shows", coach_id)
     if error is not None:  # said on its row (answered 200: the app's shell replaces a 4xx document)
         return await _plan_page(request, db, scope.athlete, open_row="share", share_error=error)
-    return RedirectResponse(SHARE, status_code=303)
+    return saved(request, SHARE)
 
 
 @router.post("/coaching/coaches/{coach_id}/droits", response_class=HTMLResponse)
@@ -1355,7 +1358,7 @@ async def coaching_follower_rights(coach_id: int, request: Request, value: str =
     await db.commit()
     logger.info("Coaching: user %d lets follower %d %s", scope.athlete.id, coach_id,
                 "change their plan" if value == "on" else "only look at their plan")
-    return RedirectResponse(SHARE, status_code=303)
+    return saved(request, SHARE)
 
 
 @router.post("/coaching/feed/regenerate", response_class=HTMLResponse)

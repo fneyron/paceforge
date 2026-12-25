@@ -3,7 +3,7 @@
     back here. In the app, notifications.js says when the phone itself refuses them. Expects `notif` (settings_block). -#}
 {% from "partials/_settings_ui.html" import ic %}
 {% macro switch(key, icon, label) %}
-        <form method="post" action="/settings/notifications" class="pf-srow-form">
+        <form method="post" action="/settings/notifications" data-pf-save class="pf-srow-form">
             <input type="hidden" name="kind" value="{{ key }}">
             <button type="submit" name="value" value="{{ 'off' if notif.on[key] else 'on' }}" id="notif-{{ key }}" class="pf-srow pf-srow-btn" role="switch" aria-checked="{{ 'true' if notif.on[key] else 'false' }}">{{ ic(icon) }}<span class="pf-srow-label">{{ label }}</span><span class="pf-switch" aria-hidden="true"></span></button>
         </form>
@@ -14,10 +14,10 @@
     <div class="pf-set-card">
         <div class="pf-srow" id="notif-phone" hidden>{{ ic('phone') }}<span class="pf-srow-label">Coupées sur ce téléphone</span><button type="button" class="pf-btn pf-btn-primary pf-btn-sm" data-notif-ask>Activer</button></div>
         {% if coaching_on %}
-        <form method="post" action="/settings/notifications" class="pf-srow-form">
+        <form method="post" action="/settings/notifications" data-pf-save class="pf-srow-form">
             <input type="hidden" name="kind" value="matin">
             <div class="pf-srow pf-srow-fieldrow">{{ ic('calendar') }}<label for="notif-matin" class="pf-srow-label">Séance du jour</label>
-                <span class="pf-srow-field"><select id="notif-matin" name="value" class="pf-input pf-set-select tabular-nums" onchange="pfSend(this.form)">
+                <span class="pf-srow-field"><select id="notif-matin" name="value" class="pf-input pf-set-select tabular-nums">
                     {% for value, label in notif.hours %}<option value="{{ value }}"{% if notif.morning == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
                     <option value="off"{% if notif.morning == 'off' %} selected{% endif %}>Jamais</option>
                 </select></span>

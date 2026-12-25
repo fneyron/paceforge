@@ -18,6 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.crypto import decrypt_secret, encrypt_secret
 from app.dependencies import get_current_user, get_db
 from app.models.user import User
+from app.quick_save import saved
 from app.services import coros, coros_data, coros_watch, health_consent, problems
 from app.services.app_return import app_return, is_app_return, with_result
 
@@ -159,7 +160,7 @@ async def coros_callback(
 
 
 @router.post("/settings/coros/workouts")
-async def coros_workouts(value: str = Form(""), jour: str = Form(""), user: User = Depends(get_current_user),
+async def coros_workouts(request: Request, value: str = Form(""), jour: str = Form(""), user: User = Depends(get_current_user),
                          db: AsyncSession = Depends(get_db)):
     """« Envoyer mes séances sur ma montre » (services/coros_watch): the athlete's switch, off by default. On, the
     coming weeks' sessions leave at once. `jour`: turned on from a session in Coaching, back to its day."""
@@ -173,7 +174,7 @@ async def coros_workouts(value: str = Form(""), jour: str = Form(""), user: User
         back = f"/coaching?d={date.fromisoformat(jour).isoformat()}"
     except ValueError:
         back = tool_url("montre")
-    return RedirectResponse(back, status_code=303)
+    return saved(request, back)
 
 
 @router.post("/settings/coros/disconnect")

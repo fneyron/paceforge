@@ -422,11 +422,14 @@ async def test_the_moments_the_athlete_chose_hold_the_times(client, people, db_s
     placed = [r for r in await _rows(db_session, athlete) if r.slot_min is not None]
     assert placed and all(r.slot_min >= cs.WINDOWS["midi"][0] for r in placed), "never in the morning"
     fold = (await client.get("/coaching?refaire=1&outil=agenda")).text.split('id="agenda"')[1]
-    assert 'value="matin" onchange' in fold and 'value="midi" checked' in fold and 'value="soir" checked' in fold
+    assert 'value="matin">' in fold and 'value="midi" checked' in fold and 'value="soir" checked' in fold
     r = await client.post("/coaching/agenda/moments", data={"moments": ["matin"]})
     assert r.status_code == 303
     await db_session.refresh(plan)
     assert plan.moments == "matin"
+    # from the page itself, which shows the choice already (static/js/quick-save.js): kept, no page to draw again
+    r = await client.post("/coaching/agenda/moments", data={"moments": ["matin"]}, headers={"X-PF-Save": "1"})
+    assert r.status_code == 204 and not r.content
     assert all(r.slot_min < cs.WINDOWS["matin"][1] for r in await _rows(db_session, athlete) if r.slot_min is not None)
     await client.post("/coaching/agenda/moments", data={})
     await db_session.refresh(plan)

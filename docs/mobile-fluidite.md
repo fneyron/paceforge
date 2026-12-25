@@ -43,7 +43,8 @@ scénario : ces corrections serveur ne lui attribuent aucun gain artificiel.
 Les réponses des pages portent désormais `Server-Timing: app;dur=…`, pour
 distinguer la préparation serveur du réseau et du rendu dans Web Inspector.
 Il contient une durée seule, aucune mesure ni identité. Les réponses préparées
-en plus d’une seconde sont journalisées par nom de route, sans paramètres.
+en plus d’une seconde sont journalisées par nom de route, sans paramètres. Depuis le 25 déc. 2026, toutes les
+réponses le portent (sauf `/static`, `/health` et `/auth`), et chaque processus compile ses pages à son démarrage (`app/warm.py`).
 
 Les scénarios navigateur utilisent trois ans de données synthétiques :
 939 activités et 9 855 mesures. Ils couvrent les retours avant réception du GET,
