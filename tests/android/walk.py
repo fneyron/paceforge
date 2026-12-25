@@ -25,6 +25,11 @@ class MissingError(Exception):
     """What a step waited for never came."""
 
 
+class UnreadError(MissingError):
+    """Chrome's sheet shows its page (the picture has it), and uiautomator reads only the bar around it: the reader's
+    defect, not the app's (run of 25 Dec 2026, 20:50 UTC)."""
+
+
 def adb(*args: str, check: bool = True) -> str:
     return subprocess.run(["adb", *args], check=check, capture_output=True, text=True, errors="replace").stdout
 
@@ -111,7 +116,9 @@ def find(wanted: str, seconds: int = 90, scroll: bool = False) -> dict:
             swipe(*((0.62, 0.38) if turns % 24 < 9 else (0.38, 0.62)), 400)
         time.sleep(1)
     shot("introuvable")
-    raise MissingError(f"« {wanted} » introuvable. À l’écran : {[w for w, _ in nodes() if w][:40]}")
+    said = [words for words, _ in nodes() if words]
+    unread = "Close tab" in said and len(said) <= 6  # its close, its address, its lock, « Share », « More options »
+    raise (UnreadError if unread else MissingError)(f"« {wanted} » introuvable. À l’écran : {said[:40]}")
 
 
 def tap(wanted: str, **how) -> None:
@@ -399,6 +406,13 @@ def opened() -> None:
     find("Réglages", seconds=180)
 
 
+def again() -> None:
+    """The app from its start. Chrome too: a sheet left open came back in place of the next brand's."""
+    adb("shell", "am", "force-stop", APP)
+    adb("shell", "am", "force-stop", "com.android.chrome")
+    opened()
+
+
 def main() -> int:
     OUT.mkdir(exist_ok=True)
     adb("install", "-r", sys.argv[1])
@@ -415,13 +429,17 @@ def main() -> int:
     failed = 0
     for name, step in STEPS:
         try:
-            step()
+            try:
+                step()
+            except UnreadError as why:  # once more, from the app's opening
+                print(f"page de Chrome non lue, étape reprise : {name} : {why}", flush=True)
+                again()
+                step()
             print(f"ok     {name}", flush=True)
         except MissingError as why:
             failed += 1
             print(f"ÉCHEC  {name} : {why}", flush=True)
-            adb("shell", "am", "force-stop", APP)
-            opened()
+            again()
     return failed
 
 
