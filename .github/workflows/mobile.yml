@@ -232,8 +232,10 @@ jobs:
           profile: pixel_6
           disable-animations: true
           # Google's services update themselves in the first minutes and Android then ends the apps that use them, ours
-          # behind its sign-in sheet (25 Dec 2026): off, the walk is of the app and not of that
+          # behind its sign-in sheet (25 Dec 2026): off, the walk is of the app and not of that. A notification
+          # shown over the page takes the touches meant for « Réglages »: none
           script: |
+            adb shell settings put global heads_up_notifications_enabled 0
             adb shell pm disable-user --user 0 com.google.android.gms
             python tests/android/connect.py mobile/android/app/build/outputs/apk/release/app-release.apk
       - uses: actions/upload-artifact@v4
