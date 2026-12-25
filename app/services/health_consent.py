@@ -66,7 +66,7 @@ _NEXT_QUERY: dict[str, dict[str, tuple[str, ...]]] = {
     "/sante": {}, "/settings": {}, "/sante/lactate": {}, "/sante/muscles": {}, "/connections/coros": {}, "/connections/garmin": {},
     # the official connectors (app.connectors), while one is active
     "/connect/coros": {"next": ("devices", "app")}, "/connect/garmin": {"next": ("devices", "app")},
-    "/connect/polar": {}, "/connect/oura": {}, "/connect/whoop": {}, "/connect/withings": {},
+    **{f"/connect/{p}": {"next": ("devices", "app")} for p in ("polar", "oura", "whoop", "withings")},
 }
 _FRAGMENTS = ("coros", "garmin", "connections", "donnees", "nouveau-test", "official-coros", "official-garmin",
               "official-polar", "official-oura", "official-whoop", "official-withings")

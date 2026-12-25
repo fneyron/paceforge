@@ -17,7 +17,7 @@ shots = 0
 
 
 def adb(*args: str, check: bool = True) -> str:
-    return subprocess.run(["adb", *args], check=check, capture_output=True, text=True).stdout
+    return subprocess.run(["adb", *args], check=check, capture_output=True, text=True, errors="replace").stdout
 
 
 def shot(name: str) -> None:
@@ -111,5 +111,5 @@ if __name__ == "__main__":
     try:
         main()
     finally:  # what the phone says, the app's crashes first
-        print(adb("logcat", "-b", "crash", "-d", check=False)[-4000:], flush=True)
+        print(adb("logcat", "-b", "crash", "-d", check=False)[:4000], flush=True)
         (OUT / "logcat.txt").write_text(adb("logcat", "-d", check=False))

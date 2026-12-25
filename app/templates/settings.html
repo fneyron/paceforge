@@ -49,7 +49,7 @@
             {#- Apple Santé: unfolds in place like every other connection (owner, 21 Dec. 2026: « des fois ça déroule,
                 des fois ça ouvre une autre page »); /mobile/devices, where phones are revoked, is a link inside -#}
             <details id="apple-sante" class="pf-srow-d scroll-mt-20">
-                <summary class="pf-srow">{{ ic('phone') }}<span class="pf-srow-label">Apple Santé</span>{% if phones_linked %}<span class="pf-srow-state is-ok"><span class="pf-dot"></span>Connecté</span>{% else %}<span class="pf-srow-state is-none"><span class="pf-dot"></span>Non connecté</span>{% endif %}{{ chev() }}</summary>
+                <summary class="pf-srow">{{ ic('phone') }}<span class="pf-srow-label" data-phone-health>Apple Santé</span>{% if phones_linked %}<span class="pf-srow-state is-ok"><span class="pf-dot"></span>Connecté</span>{% else %}<span class="pf-srow-state is-none"><span class="pf-dot"></span>Non connecté</span>{% endif %}{{ chev() }}</summary>
                 <div class="pf-srow-body">
                 {% if phones_linked %}
                 <p class="pf-srow-kv"><span>Téléphone{{ 's' if phones_linked > 1 }} associé{{ 's' if phones_linked > 1 }}</span><b>{{ phones_linked }}</b></p>

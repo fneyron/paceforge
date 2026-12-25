@@ -100,6 +100,14 @@ async def test_the_consent_is_recorded_with_its_version(client, db_session, newc
     assert not health_consent.given(newcomer)
 
 
+@pytest.mark.parametrize("provider", ["coros", "garmin", "polar", "oura", "whoop", "withings"])
+def test_a_connection_started_in_the_app_comes_back_to_it_after_the_consent(provider):
+    """The first source of health data asks for the consent on its way: lost there, « next=app » left the app's sheet
+    open on the site's Réglages, the source linked (seen on the emulator, 25 Dec 2026)."""
+    assert safe_next(f"/connect/{provider}?next=app") == f"/connect/{provider}?next=app"
+    assert safe_next(f"/connect/{provider}?next=ailleurs") == f"/connect/{provider}"
+
+
 @pytest.mark.parametrize("target,leaves", [
     ("/connect/garmin?next=app", True), ("/connect/withings", True), ("/coros/connect?region=chine", True),
     ("/connections/garmin", False), ("/sante", False), ("/settings#donnees", False)])
