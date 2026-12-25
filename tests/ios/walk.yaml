@@ -38,5 +38,7 @@ name: Parcours iPhone
 - extendedWaitUntil: { visible: ".*Trail des Crêtes.*|.*Course test UX.*", timeout: 60000 }
 - takeScreenshot: 07-courses
 - openLink: "paceforge://devices"
+# the simulator asks before it hands a link to the app (« Open in “PaceForge”? »); a phone opens a notification's link at once
+- tapOn: { text: "Open|Ouvrir", optional: true }
 - extendedWaitUntil: { visible: "Prénom", timeout: 60000 }
 - takeScreenshot: 08-reglages-au-retour
