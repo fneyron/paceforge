@@ -444,9 +444,11 @@ def merge_events(page: dict, state: co.State) -> None:
     """An event the plan counts as the day's session is one thing: its session carries its name, its hour and the way to
     its page, and the event is not drawn a second time (owner, 25 Dec 2026: « C’est quoi la sortie 1h ? », above
     « Pouet », the same outing). A session of before, without the event's name, leaves the event as it was."""
-    holders = {(r.day.isoformat(), r.structure["event"]): r.id for r in state.rows
-               if r.status != co.CANCELLED and cp.is_event(r.structure) and r.structure.get("name")
-               and r.structure.get("event")}
+    holders: dict[tuple[str, int], int] = {}
+    for r in state.rows:
+        said = r.structure or {}
+        if r.status != co.CANCELLED and cp.is_event(said) and said.get("name") and said.get("event"):
+            holders[(r.day.isoformat(), said["event"])] = r.id
     held: dict[int, dict] = {}
     for iso, events in page["events"].items():
         for e in events:
