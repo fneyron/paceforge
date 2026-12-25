@@ -112,6 +112,9 @@ UNSAFE_METHODS = frozenset({"POST", "PUT", "PATCH", "DELETE"})
 EXEMPT_PATHS = frozenset({"/webhook/strava", "/api/mobile/exchange", "/mcp", "/mcp/2", "/oauth/register",
                           "/oauth/token"})
 # the official connectors' pushes (app.connectors): server to server, checked by their own credentials
+# Google and Apple post the person back from their own site: the token is bound to this browser by its nonce
+# (services/identities)
+EXEMPT_PATHS |= {"/auth/google/callback", "/auth/apple/callback"}
 EXEMPT_PREFIXES = ("/webhook/coros", "/webhook/garmin", "/webhook/wahoo", "/webhook/polar", "/webhook/withings")
 OWN_SITE = frozenset({"same-origin", "none"})
 

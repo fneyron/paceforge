@@ -14,6 +14,19 @@ clé d'accès avec Face ID). vas y met en place ». Le mot de passe reste, la cl
   téléphones et les clés d'API ; un changement de mot de passe dans Réglages les laisse.
 - Changer de domaine rend toutes les clés d'accès inutilisables : les comptes gardent leur mot de passe.
 
+## Apple et Google
+
+- « Continuer avec Apple / Google » sur les pages Connexion et Inscription, tant que les identifiants publics
+  `SIGNIN_APPLE_CLIENT_ID` (Services ID) et `SIGNIN_GOOGLE_CLIENT_ID` (client Web) sont posés. Google jamais sans Apple :
+  règle 4.8 de l'App Store.
+- Aucun secret : le fournisseur poste un jeton d'identité signé (`response_mode=form_post`) à `/auth/apple/callback` ou
+  `/auth/google/callback` ; signature, destinataire et nonce (cookie `pf_idp`, 15 min) suffisent. Aucun jeton d'accès
+  n'est gardé, il n'y a donc rien à révoquer chez Apple quand un compte est supprimé.
+- Compte déjà là avec la même adresse : relié, avec un mail, seulement si le fournisseur tient cette boîte (Apple, gmail.com,
+  Google Workspace) ; sinon le mot de passe est demandé. Un compte jamais confirmé perd son mot de passe et ses clés.
+- Compte nouveau : une page, prénom et date de naissance (15 ans, obligatoire). Pas de mot de passe ; « Mot de passe
+  oublié » permet d'en choisir un.
+
 ## Dans l'app
 
 La page de l'app est une WebView : ni clé d'accès, ni Google. La fenêtre de connexion du système s'ouvre à la place, sans
@@ -28,5 +41,5 @@ sait faire par `pf-native-signin` ; une version plus ancienne ne montre rien.
 
 ## Vérifier
 
-`tests/test_passkeys.py` ; `tests/browser/passkey.cjs` (ordinateur, Android, iPhone, et les pages dans les apps) ;
+`tests/test_passkeys.py`, `tests/test_identities.py` ; `tests/browser/passkey.cjs` (ordinateur, Android, iPhone, et les pages dans les apps) ;
 `tests/android/walk.py` (aller et retour dans la vraie app). Un vrai Face ID ne se teste que sur un iPhone.

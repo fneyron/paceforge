@@ -79,15 +79,17 @@ const native = signIn => `window.ReactNativeWebView = { postMessage() {} }; ${si
       await page.addInitScript(native(able));
       let asked = '';
       await page.route('**/mobile/signin/**', r => { asked = r.request().url(); return r.fulfill({ status: 204 }); });   // the page stays, as in the app
-      for (const [path, box, press] of [['/auth/login', '[data-passkey-login]', ''], ['/settings#passkeys', '#passkeys', 'Activer']]) {
+      for (const [path, box, press] of [['/auth/login', '[data-passkey-login]', ''], ['/settings#passkeys', '#passkeys', 'Activer'],
+        ['/auth/login', '[data-identity=apple]', ''], ['/auth/register', '[data-identity=google]', '']]) {
         await page.goto(base + path);
         const place = page.locator(box);
         if (!able) { assert.equal(await place.isVisible(), false, `${name}: an older app offers nothing`); continue; }
         await place.waitFor();
-        await shot(page, `${name}${press ? '-reglages' : '-connexion'}`);
-        await (press ? place.getByRole('button', { name: press }) : place.locator('button')).click();
+        await shot(page, `${name}${press ? '-reglages' : path.includes('register') ? '-inscription' : '-connexion'}`);
+        const identity = (box.match(/identity=(\w+)/) || [])[1];
+        await (identity ? place : press ? place.getByRole('button', { name: press }) : place.locator('button')).click();
         for (let i = 0; i < 50 && !asked; i++) await page.waitForTimeout(100);
-        assert.match(asked, press ? /\/mobile\/signin\/ajouter/ : /\/mobile\/signin\/passkey/, `${name}: the page leads the app to the sheet`); asked = '';
+        assert.match(asked, new RegExp('/mobile/signin/' + (identity || (press ? 'ajouter' : 'passkey'))), `${name}: the page leads the app to the sheet`); asked = '';
       }
       if (able) assert.deepEqual(errors.filter(e => !/Load request cancelled|access control/i.test(e)), []);
       await context.close();

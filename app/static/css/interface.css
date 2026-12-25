@@ -22,6 +22,10 @@ html { -webkit-text-size-adjust: 100%; }
    An installed app older than that keeps the password alone. */
 .pf-native:not(.pf-native-signin) .pf-passkey { display: none !important; }
 .pf-passkey [hidden] { display: none !important; }
+.pf-identities { display: grid; gap: 10px; margin-top: 10px; }
+.pf-identities .is-apple { background: #000; color: #fff; }
+.dark .pf-identities .is-apple { background: #fff; color: #000; }
+.pf-identities .is-google { background: #fff; color: #1f1f1f; box-shadow: inset 0 0 0 1px #747775; }
 .pf-or { display: flex; align-items: center; gap: 12px; margin: 16px 0; font-size: .8125rem; color: rgb(var(--pf-gray-500)); }
 .pf-or::before, .pf-or::after { content: ""; flex: 1; border-top: 1px solid rgb(var(--pf-line)); }
 /* .pf-native-calendar: the shell reads the iPhone's calendar itself (EventKit) for « Mon agenda »: its button, its

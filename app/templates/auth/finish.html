@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}Dernière étape — PaceForge{% endblock %}
+{% block head %}<meta name="robots" content="noindex">{% endblock %}
+{% block content_public %}
+<div class="pf-auth-page">
+<main id="main-content" tabindex="-1" class="pf-auth">
+    <div class="w-full max-w-sm">
+        <div class="text-center mb-8">
+            <span class="pf-logo pf-auth-logo">{% include "partials/_logo_mark.html" %}<span>PaceForge</span></span>
+            <h1 class="pf-h1 pf-auth-h1">Dernière étape</h1>
+        </div>
+        {% if error %}<div id="form-error" class="mb-4 pf-note !text-danger" role="alert">{{ error }}</div>{% endif %}
+        <form method="POST" action="/auth/finaliser" class="space-y-4">
+            <input type="hidden" name="person" value="{{ person }}">
+            <div>
+                <label for="firstname" class="pf-field-label">Prénom</label>
+                <input type="text" name="firstname" id="firstname" maxlength="100" value="{{ firstname or '' }}" autocomplete="given-name" class="pf-input">
+            </div>
+            <div>
+                <label for="birth_date" class="pf-field-label">Date de naissance</label>
+                <input type="date" name="birth_date" id="birth_date" required value="{{ birth_date or '' }}" max="{{ today().isoformat() }}" autocomplete="bday"{% if error %} aria-invalid="true" aria-describedby="form-error"{% endif %} class="pf-input">
+            </div>
+            <button type="submit" class="pf-btn pf-btn-primary pf-btn-block">Créer mon compte</button>
+            <p class="pf-field-help">En créant un compte, tu acceptes les <a href="/cgu">CGU</a> et confirmes avoir au moins 15&nbsp;ans. Tes données&nbsp;: <a href="/privacy">politique de confidentialité</a>.</p>
+        </form>
+    </div>
+</main>
+</div>
+{% endblock %}
