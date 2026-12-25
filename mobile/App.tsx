@@ -5,7 +5,7 @@ import * as Crypto from 'expo-crypto';
 import * as WebBrowser from 'expo-web-browser';
 import { WebView, WebViewMessageEvent } from 'react-native-webview';
 import { api, ApiError, authorized, Credentials, ORIGIN, rotateToken, rotationDue, trusted } from './src/api';
-import { authorizationNeeded, authorize, collect, collectSleep } from './src/health';
+import { authorizationNeeded, authorize, collect, collectSleep, missing } from './src/health';
 import { Pair } from './src/types';
 import { consentIssue, due, fullDue, reportText, syncIssue, SyncReport, syncHealth, Trigger } from './src/sync';
 import { KEYS, KeychainLocked, secure } from './src/secure';
@@ -839,8 +839,12 @@ function Companion() {
   }
   function connectHealth() {
     setDetail('health');
-    if (!pair || needsReconnect || (connections && connections.user_id !== pair.user_id)) void associate();
-    else sync(false, true);
+    // No account to confirm for a phone with nothing to read: said first, with the way to install it
+    void missing().catch(() => '').then(issue => {
+      if (issue) setError(issue);
+      else if (!pair || needsReconnect || (connections && connections.user_id !== pair.user_id)) void associate();
+      else sync(false, true);
+    });
   }
   /** The status of the connections, or one of a connection screen's actions (posted from the loaded document). */
   function refreshConnections(action?: ConnectionAction) {

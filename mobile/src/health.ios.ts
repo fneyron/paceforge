@@ -43,6 +43,8 @@ export const collectSleep = (progress: (s: string) => void, daysBack = 60, budge
 
 /** False on a locked phone: the HealthKit store is encrypted and every read fails. */
 export const protectedDataAvailable = (): Promise<boolean> => isProtectedDataAvailableAsync();
+/** Apple Santé comes with the iPhone: authorize() says it when an iPad has none. */
+export async function missing(): Promise<string> { return ''; }
 export async function hasBackgroundAccess(): Promise<boolean> { return isHealthDataAvailable(); }
 /** Foreground, after authorize(). Saved natively, the observers are registered again
  * during every launch, before JavaScript runs (no AppDelegate change). */

@@ -1,6 +1,7 @@
 import React, { useContext } from 'react';
-import { ActivityIndicator, Alert, Image, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, Image, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { ConnectionAction, connectionLabel, Connections, erasedOnDisconnect, Provider, providerNames, providers } from './connections';
+import { HEALTH_MISSING, HEALTH_STORE } from './health-read';
 import { Pair } from './types';
 import { reportText, SyncReport } from './sync';
 import { Button, darkStyles, DeviceTheme, useDeviceUI } from './device-ui';
@@ -45,6 +46,7 @@ export function DevicesScreen(p: Props) {
   const consent = !!pair && !mismatch && !!p.report?.consent;
   const healthState = mismatch ? 'Compte à confirmer' : !pair ? 'Non connecté' : consent ? 'Accord à donner' :
     p.report && !p.report.complete ? 'À actualiser' : 'Connecté';
+  const toInstall = detail === 'health' && !busy && (p.error === HEALTH_MISSING || !!p.report?.notices.includes(HEALTH_MISSING));
   return <ScrollView contentContainerStyle={ui.content}>
     {detail && <Link text="‹ Réglages" onPress={() => p.select(null)} disabled={busy} />}
     <Text accessibilityRole="header" style={ui.title}>{detail === 'health' ? healthName : isProvider(detail) ? providerNames[detail] : 'Réglages'}</Text>
@@ -68,6 +70,7 @@ export function DevicesScreen(p: Props) {
       <Text accessibilityLiveRegion="polite" style={ui.body}>{p.status || (p.report && reportText(p.report))}</Text> : null}
     {!busy && detail === 'health' && consent ? <Link text="Ouvrir Santé" onPress={p.openConsent} /> : null}
     {p.error ? <Text accessibilityRole="alert" style={ui.error} dataDetectorType="link">{p.error}</Text> : null}
+    {toInstall ? <Button text="Installer Health Connect" onPress={() => { void Linking.openURL(HEALTH_STORE).catch(() => {}); }} /> : null}
   </ScrollView>;
 }
 

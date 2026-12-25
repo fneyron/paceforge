@@ -3,6 +3,7 @@
 // while it was on screen. Kept on the phone until the server takes it. Never a measurement: these are the app's own
 // sentences, and the server drops figures and quoted text (app/services/problems.py).
 import type { Provider } from './connections';
+import { HEALTH_MISSING, HEALTH_UNSUPPORTED } from './health-read';
 
 export type Kind = 'plantage' | 'ecran' | 'script' | 'reseau' | 'connexion';
 export type Told = { kind: Kind; message: string; stack?: string; screen?: string; brand?: Provider | '' };
@@ -17,6 +18,7 @@ const MAX = 20, AGAIN_MS = 10 * 60000, ALONE_MS = 10 * 60000;
 /** A sentence that only says the network or a deploy is in the way: listed, never an alert. '' : not a problem. */
 export function kindOf(message: string): Kind | '' {
   if (/^Accepte le suivi/.test(message)) return '';  // a choice the athlete has not made, said in red
+  if ([HEALTH_MISSING, HEALTH_UNSUPPORTED].includes(message)) return '';  // not on this phone: the screen offers to install it
   if (/^Cet écran nécessite une connexion/.test(message)) return '';  // told with its cause where the page failed
   return /\(50[234]\)|^Connexion interrompue|^Network request failed/.test(message) ? 'reseau' : 'ecran';
 }

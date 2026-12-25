@@ -1,9 +1,9 @@
-import { initialize, requestPermission, getGrantedPermissions, aggregateRecord, readRecords, getChanges } from 'react-native-health-connect';
+import { getSdkStatus, initialize, requestPermission, getGrantedPermissions, aggregateRecord, readRecords, getChanges } from 'react-native-health-connect';
 import type { Permission, RecordType } from 'react-native-health-connect';
 import * as Crypto from 'expo-crypto';
 import { ChangePlan, Daily, HealthResult, NIGHTS_TOKEN, ReadBudget, SleepResult, Metric, labels, latestWeighIn, valid, windows } from './types';
 import { collectConnectNights } from './health-connect-nights';
-import { healthReader } from './health-read';
+import { healthMissing, healthReader, HealthUnavailable } from './health-read';
 import app from '../app.json';
 const records: Record<Metric, RecordType> = { weight: 'Weight', body_fat: 'BodyFat', steps: 'Steps', hr_day: 'HeartRate', resp_day: 'RespiratoryRate' };
 // The nights also read HeartRate and RespiratoryRate, already asked for the days.
@@ -15,9 +15,14 @@ const readTypes: RecordType[] = [...Object.values(records), ...nightTypes];
 export const backgroundTypes: readonly string[] = readTypes;
 // Background reads have a smaller Health Connect quota: once refused, stop until the next run.
 const quotaError = (e: unknown) => /quota|rate.?limit/i.test(e instanceof Error ? e.message : '');
-// Health Connect absent or too old: the message carries the store page (the alert makes it tappable).
-const STORE = 'https://play.google.com/store/apps/details?id=com.google.android.apps.healthdata';
-const unavailable = () => new Error(`Installe ou mets à jour Health Connect sur ce téléphone : ${STORE}`);
+/** Why Health Connect cannot be read on this phone, '' when it can. Asked first: without it, initialize() rejects
+ * with the system's own English (« Service not available »), it never answers false. */
+export async function missing(): Promise<string> { return healthMissing(await getSdkStatus()); }
+async function open(): Promise<void> {
+  const issue = await missing();
+  if (issue) throw new HealthUnavailable(issue);
+  await initialize();
+}
 type Read = ReturnType<typeof healthReader>;
 async function readable(read: Read) {
   const granted = await read(() => getGrantedPermissions());
@@ -25,7 +30,7 @@ async function readable(read: Read) {
 }
 /** `background` also asks READ_HEALTH_DATA_IN_BACKGROUND (automatic updates). */
 export async function authorize(background = false): Promise<void> {
-  if (!await initialize()) throw unavailable();
+  await open();
   const permissions = readTypes.map(recordType => ({ accessType: 'read', recordType } as Permission));
   await requestPermission(background ? [...permissions, { accessType: 'read', recordType: 'BackgroundAccessPermission' }] : permissions);
 }
@@ -34,7 +39,7 @@ export async function authorize(background = false): Promise<void> {
 export async function authorizationNeeded(manual = false): Promise<boolean> {
   if (!manual) return false;
   try {
-    if (!await initialize()) return false;
+    await open();
     const granted = await readable(healthReader(10000));
     return [...readTypes, 'BackgroundAccessPermission'].some(type => !granted.has(type));
   } catch { return false; }
@@ -42,13 +47,13 @@ export async function authorizationNeeded(manual = false): Promise<boolean> {
 /** No feature check in this library version: the grant itself is the answer. */
 export async function hasBackgroundAccess(): Promise<boolean> {
   try {
-    if (!await initialize()) return false;
+    await open();
     return (await readable(healthReader(10000))).has('BackgroundAccessPermission');
   } catch { return false; }
 }
 export async function collect(progress: (s: string) => void, daysBack = 30, budget: ReadBudget = {}, metrics?: Metric[]): Promise<HealthResult> {
   const read = healthReader(budget.total ?? 60000, budget.perRead);
-  if (!await read(() => initialize())) throw unavailable();
+  await read(open);
   const allowed = await readable(read);
   // An empty list: only the nights changed.
   const wanted = metrics ?? Object.keys(records) as Metric[];
@@ -110,7 +115,7 @@ export async function collect(progress: (s: string) => void, daysBack = 30, budg
 }
 export async function collectSleep(progress: (s: string) => void, daysBack = 60, budget: ReadBudget = {}): Promise<SleepResult> {
   const read = healthReader(budget.total ?? 90000, budget.perRead);
-  if (!await read(() => initialize())) throw unavailable();
+  await read(open);
   return collectConnectNights({ read, readRecords, allowed: await readable(read),
     digest: key => Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256, key) }, progress, daysBack);
 }
@@ -122,7 +127,7 @@ export async function changedMetrics(tokens: Record<string, string>, budget: Rea
   const next = { ...tokens }, changed = new Set<Metric>();
   let daysBack = 3, nights = false;
   try {
-    if (!await read(() => initialize())) return { daysBack: 0, tokens };
+    await read(open);
     const allowed = await readable(read);
     const groups: [string, RecordType[]][] = (Object.keys(records) as Metric[]).map(metric => [metric, [records[metric]]]);
     // The nights share one token; every changed run reads them (background-engine.ts).
@@ -150,6 +155,7 @@ export async function changedMetrics(tokens: Record<string, string>, budget: Rea
       }
     }
   } catch (e) {
+    if (e instanceof HealthUnavailable) return { daysBack: 0, tokens };
     if (quotaError(e)) return { daysBack: 0, tokens, quota: true };
     // Unknown state: read the short window of every category, keep the old tokens.
     return { daysBack: 3, tokens };

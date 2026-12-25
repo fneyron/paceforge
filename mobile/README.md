@@ -100,6 +100,12 @@ brassard ou de ceinture séparément. La lecture Bluetooth directe des versions
 1.0.0 (3) et (4), son SDK et ses permissions ont été retirés. Le pouls en direct
 n’est plus proposé. Les enregistrements des fournisseurs restent conservés.
 
+Avant Android 14, Health Connect est une application à part : sans elle, ou trop
+ancienne, `initialize()` échoue avec « Service not available ». L’app demande donc
+d’abord son état (`missing()`), le dit en une phrase et propose « Installer Health
+Connect » avant toute association ; ce n’est pas un problème de l’app et il ne
+remonte pas (docs/problemes.md).
+
 « Connecter Apple Santé / Health Connect » enchaîne confirmation du compte
 (PKCE, avec l’accord pour les données de santé s’il manque : la case de la page
 d’association), demande des permissions puis première lecture et envoi. Une association
