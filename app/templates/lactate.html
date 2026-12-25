@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% from "partials/_icons.html" import icon %}
+{% from "partials/_ask.html" import ask, detail %}
 {% block title %}Tests de seuil lactate — PaceForge{% endblock %}
 {% block content %}
 <div class="pf-health pf-sante4 pf-lactate">
@@ -70,11 +71,10 @@
                 </div>
                 <button type="button" class="pf-btn pf-btn-secondary pf-btn-sm" id="add-lactate-stage" hidden>Ajouter un palier</button>
                 <label>Contexte · facultatif<textarea class="pf-input" name="notes" rows="3" maxlength="1000" placeholder="Moment du prélèvement, récupération entre paliers, repas, température…">{{ values.notes }}</textarea></label>
-                {% if consent_text %}<div class="pf-lactate-consent">{% for paragraph in consent_text %}<p>{{ paragraph }}</p>{% endfor %}
-                {#- its error beside its box, tied to it as on the consent page -#}
+                {% if consent_text %}{% call ask("lactate-accord", consent_title, consent_kinds, consent_question, consent_note, plain=True) %}
                 {% if consent_error %}<p id="lactate-consent-error" class="pf-lactate-error" role="alert">{{ error }}</p>{% endif %}
-                <label class="pf-consent-check"><input type="checkbox" name="health_consent" value="1" required{% if consent_error %} aria-invalid="true" aria-describedby="lactate-consent-error"{% endif %}><span>{{ consent_label }}</span></label></div>{% endif %}
-                <div class="pf-lactate-actions"><button class="pf-btn pf-btn-primary">Enregistrer le test</button>{% if edit %}<a class="pf-link" href="/sante/lactate/{{ edit.id }}">Annuler</a>{% endif %}</div>
+                {{ detail(consent_text, "/privacy#sante") }}{% endcall %}{% endif %}
+                <div class="pf-lactate-actions">{% if consent_text %}<button name="health_consent" value="1" class="pf-btn pf-btn-primary">J’accepte et j’enregistre</button>{% else %}<button class="pf-btn pf-btn-primary">Enregistrer le test</button>{% endif %}{% if edit %}<a class="pf-link" href="/sante/lactate/{{ edit.id }}">Annuler</a>{% endif %}</div>
             </form>
         </div>
     </details>

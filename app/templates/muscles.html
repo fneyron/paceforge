@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% from "partials/_icons.html" import icon %}
 {% from "partials/_muscle_figures.html" import figure %}
+{% from "partials/_ask.html" import ask, detail %}
 {% block title %}Tests musculaires — PaceForge{% endblock %}
 {% block content %}
 <div class="pf-health pf-sante4 pf-lactate pf-muscles">
@@ -69,10 +70,10 @@
                 </fieldset>
                 {% endfor %}
                 <label>Contexte · facultatif<textarea class="pf-input" name="notes" rows="3" maxlength="1000" placeholder="Moment de la journée, fatigue, chaussures, douleur…">{{ values.notes }}</textarea></label>
-                {% if consent_text %}<div class="pf-lactate-consent">{% for paragraph in consent_text %}<p>{{ paragraph }}</p>{% endfor %}
+                {% if consent_text %}{% call ask("muscle-accord", consent_title, consent_kinds, consent_question, consent_note, plain=True) %}
                 {% if consent_error %}<p id="muscle-consent-error" class="pf-lactate-error" role="alert">{{ error }}</p>{% endif %}
-                <label class="pf-consent-check"><input type="checkbox" name="health_consent" value="1" required{% if consent_error %} aria-invalid="true" aria-describedby="muscle-consent-error"{% endif %}><span>{{ consent_label }}</span></label></div>{% endif %}
-                <div class="pf-lactate-actions"><button class="pf-btn pf-btn-primary">Enregistrer</button>{% if edit %}<a class="pf-link" href="/sante/muscles/{{ edit.id }}">Annuler</a>{% endif %}</div>
+                {{ detail(consent_text, "/privacy#sante") }}{% endcall %}{% endif %}
+                <div class="pf-lactate-actions">{% if consent_text %}<button name="health_consent" value="1" class="pf-btn pf-btn-primary">J’accepte et j’enregistre</button>{% else %}<button class="pf-btn pf-btn-primary">Enregistrer</button>{% endif %}{% if edit %}<a class="pf-link" href="/sante/muscles/{{ edit.id }}">Annuler</a>{% endif %}</div>
             </form>
         </div>
     </details>

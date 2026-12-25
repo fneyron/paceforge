@@ -89,10 +89,11 @@ def health_data(user: User | None) -> bool:
 # the consent in two sentences (owner, 6 Dec 2026: « trop d'informations … pour l'ia »): what is sent and to whom, for
 # what; that turning it off stops it. The rest (each field, the provider's retention, no training, Garmin) is behind
 # « Ce qui est envoyé, en détail › » (privacy.html › « IA »), right under it.
-SWITCH_TEXT_BASE = ("Si tu l’actives, ton plan, ton ressenti et tes séances faites (dont l’allure et la fréquence "
+# These sentences are the detail of the common card (partials/_ask.html); its question and pictograms (asked) say the same.
+SWITCH_TEXT_BASE = ("Si tu acceptes, ton plan, ton ressenti et tes séances faites (dont l’allure et la fréquence "
                     "cardiaque) sont envoyés à Anthropic, hors de l’Union européenne, pour ajuster tes séances à "
                     "venir. Le désactiver l’arrête aussitôt.")
-SWITCH_TEXT = ("Si tu l’actives, ton plan, ton ressenti, tes séances faites (dont l’allure et la fréquence cardiaque) "
+SWITCH_TEXT = ("Si tu acceptes, ton plan, ton ressenti, tes séances faites (dont l’allure et la fréquence cardiaque) "
                "et, avec ton accord aux données de santé, ta récupération du matin sont envoyés à Anthropic, hors de "
                "l’Union européenne, pour ajuster tes séances à venir. Le désactiver l’arrête aussitôt.")
 # PLAN_AI_GARMIN_DATA on: the sessions sent include those of the connected watches and services, Garmin named (its
@@ -106,6 +107,18 @@ def switch_text() -> str:
     """The consent's two sentences, true in each state of PLAN_AI_HEALTH_DATA and PLAN_AI_GARMIN_DATA."""
     text = SWITCH_TEXT if settings.PLAN_AI_HEALTH_DATA else SWITCH_TEXT_BASE
     return text.replace(SESSIONS, SESSIONS_GARMIN) if settings.PLAN_AI_GARMIN_DATA else text
+def asked() -> dict:
+    """The question put before turning it on, its pictograms (what is sent) and how to stop, in each state."""
+    kinds = [("calendar", "Ton plan"), ("run", "Tes séances"), ("heart", "Ton cardio et ton ressenti")]
+    if settings.PLAN_AI_HEALTH_DATA:
+        kinds.append(("moon", "Ta récupération du matin"))
+    if settings.PLAN_AI_GARMIN_DATA:
+        kinds.append(("watch", "Garmin et tes autres montres"))
+    return {"kinds": kinds, "note": "Tu peux l’arrêter ici à tout moment.",
+            "question": "Acceptes-tu que PaceForge envoie ces données à l’IA d’Anthropic, hors de l’Union européenne, "
+                        "pour ajuster tes séances à venir\u00a0?"}
+
+
 SWITCH_ON = "Activé le {day}."
 SWITCH_OFF = "Désactivé : ton plan est ajusté par ses règles seules."
 # « Comment mon plan est écrit » (services/coaching_method), one more line while the feature exists for the athlete
@@ -134,7 +147,7 @@ async def active(db: AsyncSession, user: User | None) -> bool:
 
 async def offer(db: AsyncSession, user: User) -> dict | None:
     """What « Modifier mon plan » shows of the switch: None (not offered: the feature off, not in the pilot, no Coaching), else
-    {title, text, on, since, off_text}."""
+    {title, text, on, since, off_text} and the question (asked)."""
     if not features.plan_ai_for(user):
         return None
     on = consented(user)
@@ -146,7 +159,7 @@ async def offer(db: AsyncSession, user: User) -> dict | None:
         at = at if at.tzinfo else at.replace(tzinfo=timezone.utc)
         since = SWITCH_ON.format(day=viz.d_long(at.astimezone(athlete_zone(user)).date()))
     text = switch_text()
-    return {"title": SWITCH_TITLE, "text": text, "on": on, "since": since, "off_text": SWITCH_OFF}
+    return {"title": SWITCH_TITLE, "text": text, "on": on, "since": since, "off_text": SWITCH_OFF, **asked()}
 
 
 async def set_consent(db: AsyncSession, user: User, on: bool, now: datetime | None = None) -> None:

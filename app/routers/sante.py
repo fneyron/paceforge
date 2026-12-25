@@ -187,7 +187,7 @@ async def _health_context(db: AsyncSession, user: User, r: str | None = None) ->
             "guide_own": guide,
             "blocks": blocks,
             "consent_card": health_consent.texts() if consent_card else None,
-            "more_card": health_consent.MORE if more_card else None,
+            "more_card": health_consent.more() if more_card else None,
             "sync_v": version if auto_sync or waiting else None, "sync_n": 0}
 
 
@@ -227,8 +227,8 @@ async def link_state(db: AsyncSession, user_id: int) -> dict:
 
 @router.get("/sante/consentement", response_class=HTMLResponse)
 async def health_consent_page(request: Request, next: str = "", user: User = Depends(get_current_user)):
-    """The consent to health data (GDPR art. 9.2.a), asked before a new health source starts: its text, a box to
-    tick, then back to `next` (one of the allowed targets only, services/health_consent.safe_next)."""
+    """The consent to health data (GDPR art. 9.2.a), asked before a new health source starts: its question, one
+    tap, then back to `next` (one of the allowed targets only, services/health_consent.safe_next)."""
     target = health_consent.safe_next(next)
     if health_consent.current(user):
         return RedirectResponse(target, status_code=303)
@@ -244,7 +244,7 @@ async def health_consent_give(
     user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    """The box ticked (or Santé's « J'accepte »): the consent is dated and versioned, then `next`. From Réglages, a
+    """« J'accepte »: the consent is dated and versioned, then `next`. From Réglages, a
     line there says so."""
     target = health_consent.safe_next(next)
     if accept == "0" and health_consent.given(user):  # « Non merci »: the previous consent stands
