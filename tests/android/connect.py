@@ -52,7 +52,7 @@ def find(wanted: str, seconds: int = 90, scroll: bool = False) -> dict:
                 return node
         for words, node in seen:
             # Chrome's own offer (notifications), or another app of a slow emulator « isn't responding »: over the page
-            if words in ("No thanks", "Wait", "Don’t allow"):
+            if words in ("No thanks", "Wait"):
                 adb("shell", "input", "tap", *map(str, middle(node)))
         # Chrome's offer to translate the page (« French | English »): while it shows, the page's own words are not
         # in the dump, « AUTORISER » on screen is not found (25 Dec 2026). Its « Close » is the last one
@@ -118,7 +118,7 @@ def without_password() -> None:
     code the app's page finishes the sign-in with (docs/connexion-sans-mot-de-passe.md)."""
     adb("shell", "am", "start", "-W", "-a", "android.intent.action.VIEW", "-d", "paceforge://devices", APP)
     tap(r"Sans mot de passe\b.*", scroll=True)
-    tap("Activer", scroll=True)
+    tap("Activer la connexion sans mot de passe", scroll=True)  # Notifications has its own « Activer »
     find("Se connecter sans mot de passe")
     shot("sans-mot-de-passe-fenetre")
     tap("Annuler")
@@ -138,8 +138,6 @@ def main() -> None:
     adb("install", "-r", sys.argv[1])
     # the home screen, slow on a runner, stops answering and comes back over the app: not needed here
     adb("shell", "pm", "disable-user", "--user", "0", "com.google.android.apps.nexuslauncher", check=False)
-    # the app's own question about notifications, which comes when it likes and swallows a touch: answered « no » beforehand
-    adb("shell", "pm", "set-permission-flags", APP, "android.permission.POST_NOTIFICATIONS", "user-set", "user-fixed", check=False)
     # Chrome's welcome screens are not the athlete's sign-in
     flags = ("chrome --disable-fre --no-first-run --no-default-browser-check --disable-features=Translate "
              "--force-renderer-accessibility")

@@ -11,7 +11,7 @@
         </form>
         {% endfor %}
         <p class="pf-note !text-danger" role="alert" data-passkey-error hidden></p>
-        <div class="pf-srow-actions" data-passkey-add hidden><button type="button" class="pf-btn {{ 'pf-btn-secondary' if passkeys else 'pf-btn-primary' }} pf-btn-sm">{{ 'Ajouter cet appareil' if passkeys else 'Activer' }}</button></div>
+        <div class="pf-srow-actions" data-passkey-add hidden><button type="button" class="pf-btn {{ 'pf-btn-secondary' if passkeys else 'pf-btn-primary' }} pf-btn-sm"{% if not passkeys %} aria-label="Activer la connexion sans mot de passe"{% endif %}>{{ 'Ajouter cet appareil' if passkeys else 'Activer' }}</button></div>
     </div>
 </details>
 <script src="/static/js/passkey.js?v={{ request.app.state.asset_v('js/passkey.js') }}"></script>
