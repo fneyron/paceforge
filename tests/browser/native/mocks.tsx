@@ -108,7 +108,8 @@ export const WebView=forwardRef((props:any,ref:any)=>{
    w.finishSoft=()=>{
     if(epoch!==(w.softEpoch||0))return;
     if(!w.softTabs)w.webMessage({type:'tab-navigation',nonce,url:target,status:'fallback'});
-    else {if(w.pushLoading!==undefined)w.androidPush(target,w.pushLoading);else{w.actual=target;setActual(target);}w.webMessage({type:'tab-navigation',nonce,url:target,status:'ready'});}
+    // w.keepAnchor: the same page drawn again where it is, its address keeping the anchor of its last form
+    else {if(w.keepAnchor){/* the address stays */}else if(w.pushLoading!==undefined)w.androidPush(target,w.pushLoading);else{w.actual=target;setActual(target);}w.webMessage({type:'tab-navigation',nonce,url:target,status:'ready'});}
    };
    w.softTasks=(w.softTasks||[]).concat([{nonce,target}]);
    if(w.commitSoftBeforeReady&&w.softTabs){

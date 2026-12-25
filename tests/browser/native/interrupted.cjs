@@ -7,11 +7,18 @@ const bundle=fs.readFileSync(process.env.NATIVE_PREVIEW_BUNDLE||'/tmp/paceforge-
 const notice=/prend trop de temps|Impossible de vérifier|interrompue/;
 (async()=>{
  const browser=await chromium.launch({headless:true});
- async function checking(){
+ async function checking(query=''){
   const p=await browser.newPage({viewport:{width:393,height:852}});await p.clock.install();
   await p.route('http://native.test/**',r=>r.fulfill({contentType:'text/html',body:'<html><body style="margin:0"><div id="app" style="height:100dvh;display:flex"></div><script src="/bundle.js"></script></body></html>'}));
   await p.route('**/bundle.js',r=>r.fulfill({contentType:'text/javascript',body:bundle}));
-  p.setDefaultTimeout(8000);  await p.goto('http://native.test/');await p.waitForFunction(()=>window.nonce);return p;
+  p.setDefaultTimeout(8000);  await p.goto('http://native.test/'+query);if(!query)await p.waitForFunction(()=>window.nonce);return p;
+ }
+ const none={coros:'disconnected',garmin:'disconnected',strava:'disconnected'};
+ // the state of the connections read, then the sheet asked for
+ async function linkAsked(p){
+  await p.waitForFunction(()=>window.connectionNonce);
+  await p.evaluate(p=>reply({type:'connections',name:'Athlete',providers:p}),none);
+  await p.waitForFunction(()=>scripts.at(-1).includes('provider=strava&action=link'));
  }
  const cases={
   // What Adrien saw on 25 Dec 2026 and nobody else knew: an error shown is told, with where it was
@@ -72,6 +79,42 @@ const notice=/prend trop de temps|Impossible de vérifier|interrompue/;
    const p=await checking();await p.clock.runFor(31000);
    await p.getByRole('button',{name:/prend trop de temps/}).waitFor({timeout:3000});
    assert.equal(await p.getByRole('tab',{name:'Coaching',exact:true}).isDisabled(),false);
+  },
+  // Réglages asked again after a form of its own (« Déconnecter »: /settings#official-wahoo): the page is drawn again where
+  // it is, and the app kept its loader over it for ever, on both phones (Android walk of 25 Dec 2026)
+  async 'Réglages again after a disconnection'(){
+   const p=await checking();await p.evaluate(()=>reply());await p.waitForFunction(()=>refreshes.length===1);
+   await p.evaluate(()=>{navigate('https://paceforge.fr/settings#official-wahoo');window.softTabs=true;window.keepAnchor=true;followLink('paceforge://devices');});
+   await p.waitForFunction(()=>window.connectionNonce);
+   await p.evaluate(p=>reply({type:'connections',name:'Athlete',providers:p}),none);
+   await p.waitForFunction(()=>(window.softTasks||[]).length===1);await p.clock.runFor(1000);
+   assert.equal(await p.getByLabel('Chargement de PaceForge').count(),0,'Réglages is there: no loader over it');
+  },
+  // « Connecter » while the page still reads its services (COROS: up to two minutes): the sheet opens at once
+  async 'Connecter during a refresh'(){
+   const p=await checking();await p.evaluate(()=>{window.holdCloud=true;return reply();});await p.waitForFunction(()=>refreshes.length===1);
+   await p.evaluate(()=>followLink('https://paceforge.fr/auth/strava'));
+   await linkAsked(p);
+  },
+  // « Connecter » while the account is checked: kept, opened by itself once that is over; and a sheet closed is told,
+  // else the server reports a connection « jamais terminée »
+  async 'Connecter during a check, sheet closed'(){
+   const p=await checking();await p.evaluate(()=>followLink('https://paceforge.fr/auth/strava'));
+   await p.evaluate(()=>reply());await p.waitForFunction(()=>collects===1);
+   await linkAsked(p);
+   await p.evaluate(p=>reply({type:'connections',name:'Athlete',providers:p,link:'https://paceforge.fr/mobile/oauth/strava#ticket'}),none);
+   await p.waitForFunction(()=>(window.authSessions||[]).length===1);
+   await p.waitForFunction(()=>problems.some(x=>x.kind==='annule'));
+   assert.deepEqual(await p.evaluate(()=>problems.filter(x=>x.kind==='annule')),[{kind:'annule',brand:'strava'}]);
+  },
+  // The account to confirm and the consent are read at one's own pace (« prend trop de temps », Android, 25 Dec 2026)
+  async 'account confirmed slowly'(){
+   const p=await checking('?unpaired=1');await p.waitForFunction(()=>window.followLink);await p.clock.runFor(200);
+   await p.evaluate(()=>{window.holdNavigation=true;followLink('https://paceforge.fr/mobile/devices');});
+   await p.waitForFunction(()=>source.includes('/mobile/connect?'));
+   await p.evaluate(()=>finishNavigation());await p.clock.runFor(180000);
+   assert.equal(await p.getByText(notice).count(),0,'reading the page is not a slow connection');
+   assert.ok(await p.evaluate(()=>actual.includes('/mobile/connect?')));
   },
   // Android 11 without Health Connect (25 Dec 2026): « Service not available » on its screen, and no way out
   async 'phone without Health Connect'(){
