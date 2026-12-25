@@ -70,7 +70,7 @@ async def morning(db: AsyncSession, plan: CoachingPlan, user: User, now: datetim
     if row is None:
         return 0
     return await push_ressenti.deliver(db, [t.token for t in tokens], TITLE, ct.announce(row) + extra,
-                                       f"/coaching?d={c.today.isoformat()}", ttl=int((LATE - since).total_seconds()))
+                                       ct.day_href(c.today), ttl=int((LATE - since).total_seconds()))
 
 
 def _night_seen(plan: CoachingPlan, today: date) -> bool:

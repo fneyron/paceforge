@@ -45,7 +45,7 @@ async def test_the_morning_sends_todays_session_once(client, people, db_session,
     assert await pm.morning(db_session, plan, athlete, _at(first.day, 7, 34)) == 1
     today = next(r for r in await _rows(db_session, athlete) if r.day == first.day and r.status == "planned")
     assert sent == [{"to": TOKEN, "title": "Séance du jour", "body": ct.announce(today),
-                     "data": {"url": pr.link(f"/coaching?d={first.day.isoformat()}")}, "sound": "default", "priority": "high",
+                     "data": {"url": pr.link(f"/coaching?d={first.day.isoformat()}#seance-du-jour")}, "sound": "default", "priority": "high",
                      "ttl": sent[0]["ttl"]}]
     assert 3 * 3600 < sent[0]["ttl"] < 4 * 3600, "a phone turned on at noon does not get the morning's session"
     assert await pm.morning(db_session, plan, athlete, _at(first.day, 7, 44)) == 0, "never twice the same morning"

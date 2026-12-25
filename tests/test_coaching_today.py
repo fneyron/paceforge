@@ -93,7 +93,7 @@ async def test_the_phone_reads_the_weeks_sessions(client, people, db_session, cl
     assert days and days == sorted(set(days))
     assert all(clock.day.isoformat() <= d < (clock.day + timedelta(days=7)).isoformat() for d in days)
     first = body["sessions"][0]
-    assert first["href"] == f"/coaching?d={first['day']}" and set(first) == {"day", "name", "href", "done", "felt"}
+    assert first["href"] == f"/coaching?d={first['day']}#seance-du-jour" and set(first) == {"day", "name", "href", "done", "felt"}
     assert first["done"] is False and first["felt"] is False
 
 

@@ -76,6 +76,14 @@ def _when(day: date, today: date) -> str:
     return WEEKDAYS[day.weekday()]
 
 
+def day_href(day: date) -> str:
+    """What « Séance du jour » opens (owner, 25 Dec 2026: its tap left him on the week's list): the day's one session,
+    or the day's panel when it holds several, a run and « Renforcement » (coaching-calendar.js reads « #seance-du-jour »).
+    Resolved by the page: the plan may have changed since the notification. The installed apps take this address
+    (mobile/src/reminders.ts › HREF: letters only after the #)."""
+    return f"/coaching?d={day.isoformat()}#seance-du-jour"
+
+
 def _href(row: CoachingSession) -> str:
     """The session itself (owner, 23 Dec 2026: « Quand je clique sur la séance du jour 44 min ça me renvoie pas sur la
     séance »): its run's page once done, else Coaching with that session open (coaching-calendar.js reads the anchor)."""
@@ -130,5 +138,5 @@ async def reminders(db: AsyncSession, user_id: int, today: date) -> list[dict]:
         kept = out.get(r.day)
         if kept is None or (kept.status == "done" and r.status == "planned"):
             out[r.day] = r
-    return [{"day": d.isoformat(), "name": _name(r), "href": f"/coaching?d={d.isoformat()}",
+    return [{"day": d.isoformat(), "name": _name(r), "href": day_href(d),
              "done": r.status == "done", "felt": r.ressenti is not None} for d, r in sorted(out.items())]
