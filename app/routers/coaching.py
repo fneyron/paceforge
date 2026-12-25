@@ -1431,6 +1431,8 @@ async def coaching_athlete_health(request: Request, scope: Scope = Depends(coach
     if page is not None and page.get("has_data"):
         page["trends"] = []  # the weight and the body composition: never shown to a follower
         page["explanations"] = sante_explain.build(page)
+        page["guide"] = {k: g for k, g in (page.get("guide") or {}).items()  # nor the skin temperature
+                         if k != "temperature" and not k.startswith("tendance-")}
     return sante_templates.TemplateResponse(request, "sante_follower.html", context={
         "user": scope.viewer, "scope": scope, "page": page, "follower": True,
         "athlete_name": scope.athlete.firstname or "la personne"})

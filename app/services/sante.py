@@ -41,6 +41,7 @@ from app.services import nights as nt
 from app.services import sante_charts
 from app.services import sante_load
 from app.services import sante_explain
+from app.services import sante_guide
 from app.services import sante_score as sc
 from app.services import sante_sleep as sl
 from app.services import sante_today as td
@@ -116,6 +117,11 @@ async def health_page(db: AsyncSession, user_id: int, today: date | None = None,
     out["trends"] = [t for t in (trends.get("weight"), trends.get("body_fat")) if t]
     out["explanations"] = sante_explain.build(out)
     out["verdict"] = verdict(out)
+    try:  # an explanation never takes the page down: without it, a chart keeps its drawing and its words
+        out["guide"] = sante_guide.build(out)
+    except Exception:
+        logger.exception("Santé's guide failed for user %d", user_id)
+        out["guide"] = {}
     return out
 
 
@@ -276,11 +282,14 @@ def _compute(nights, sessions, today: date, until: date, r, samples, has_watch: 
             out["sleep"]["hero"]["donut"] = sante_charts.donut(out["sleep"]["hero"].get("phases"))
         if out["sleep"].get("hero") and today != until:
             out["sleep"]["hero"]["label"] = viz.night_label(out["sleep"]["hero"]["day"]).capitalize()
+        out["sleep_min"], out["phase_usual"] = day["tst24"], sante_guide.phase_usual(nights, today)
         out["vfc"] = _night_card(nights, "hrv", today, day)
         out["fc"] = _night_card(nights, "hr", today, day)
         hrv_days = out["vfc"]["by_day"] if out["vfc"] else {}
-        out["orbit"] = sante_charts.orbit(nights, hrv_days, [x for x in sessions if x.end_day <= until], today)
-        out["insights"] = sante_charts.insights(nights, hrv_days, [x for x in sessions if x.end_day <= until], today)
+        trend = sante_charts.hrv_trend(out["vfc"])
+        out["orbit"] = sante_charts.orbit(nights, hrv_days, trend, [x for x in sessions if x.end_day <= until], today)
+        out["insights"] = sante_charts.insights(nights, hrv_days, trend, [x for x in sessions if x.end_day <= until],
+                                                  today)
         # one load for every view (sante_load): today's bounds, the nights' resting HR and the sessions' peak
         rest = nt.rest_hr(nights, until)
         load = st.loads(sessions, until, rest, peak, sex)

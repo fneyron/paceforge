@@ -49,7 +49,7 @@ def test_help_bubbles_sit_right_with_human_names_and_clear_the_tab_bar():
     _, html = _page()
     # Santé has no (i) on a card since 2026-12-24 (« Il y a des I partout »): one guide, a fold per card
     assert "pf-help-button" not in html and html.count('<dialog id="sante-guide"') == 1
-    names = re.findall(r'<details class="pf-guide-note" data-note="([^"]+)"><summary>', html)
+    names = re.findall(r'<section class="pf-guide-page" data-note="([^"]+)" hidden>', html)
     assert {"Sommeil", "Récupération", "VFC", "FC de nuit", "Charge cumulée", "Zones de FC"} <= set(names)
     assert len(names) == len(set(names))
     assert ":is(.pf-health-panel-heading, .pf-measurement-head, .pf-card-top) > :is(.pf-help, .pf-head-end) { margin-left: auto;" in CSS
