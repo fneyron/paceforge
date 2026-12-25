@@ -667,3 +667,10 @@ automatique, les connexions directes précèdent leurs copies Apple.
 
 Lactate : repris le 17 décembre 2026 (`../docs/lactate-seuils.md`) ; le panneau « Seuils lactate » de Santé
 s’affiche dans l’app comme sur le site. Aucune permission ajoutée.
+
+## Une connexion essayée sur un vrai Android
+
+Le banc de `tests/browser/native` joue les écrans dans un navigateur : il ne voit ni la WebView d’Android ni la fenêtre
+de connexion de Chrome. Le job `android-emulator` de `.github/workflows/mobile.yml` installe donc l’app sur un émulateur
+et relie Strava, puis Polar (avec l’accord santé), jusqu’au retour dans l’app (`tests/android`). Les pages des marques y
+sont remplacées par une page de test. Ses captures d’écran sont dans l’artefact `paceforge-android-emulator`.

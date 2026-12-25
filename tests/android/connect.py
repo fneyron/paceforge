@@ -1,0 +1,103 @@
+"""The Android app itself, on an emulator: a connection goes from its screen to the brand's page and back.
+
+What no bench shows (tests/browser/native runs the screens in a browser): the real WebView, which names only the site
+as a message's sender (no connection answered on Android until 25 Dec 2026), and Chrome's sign-in sheet.
+Needs tests.android.site running and an APK whose ORIGIN is that site. Run: python tests/android/connect.py app.apk
+"""
+import re
+import subprocess
+import sys
+import time
+import xml.etree.ElementTree as ET
+from pathlib import Path
+
+APP = "fr.paceforge.mobile"
+OUT = Path("android-shots")
+shots = 0
+
+
+def adb(*args: str, check: bool = True) -> str:
+    return subprocess.run(["adb", *args], check=check, capture_output=True, text=True).stdout
+
+
+def shot(name: str) -> None:
+    global shots
+    shots += 1
+    with open(OUT / f"{shots:02d}-{name}.png", "wb") as f:
+        subprocess.run(["adb", "exec-out", "screencap", "-p"], stdout=f, check=False)
+
+
+def nodes() -> list[tuple[str, dict]]:
+    """[(what a node says, its attributes)] of the screen; none while it moves."""
+    dump = adb("exec-out", "uiautomator", "dump", "/dev/tty", check=False)
+    try:
+        tree = ET.fromstring(dump[dump.index("<?xml"):dump.rindex(">") + 1])
+    except (ValueError, ET.ParseError):
+        return []
+    return [(n.get("text") or n.get("content-desc") or "", dict(n.attrib)) for n in tree.iter("node")]
+
+
+def middle(node: dict) -> tuple[int, int]:
+    x1, y1, x2, y2 = map(int, re.findall(r"\d+", node["bounds"]))
+    return (x1 + x2) // 2, (y1 + y2) // 2
+
+
+def find(wanted: str, seconds: int = 90, scroll: bool = False, checkbox: bool = False) -> dict:
+    """The first node that says `wanted` (a regular expression), or is an empty checkbox, in view."""
+    deadline = time.time() + seconds
+    while time.time() < deadline:
+        seen = nodes()
+        for words, node in seen:
+            hit = node.get("class", "").endswith("CheckBox") if checkbox else re.fullmatch(wanted, words.strip())
+            if hit and 100 < middle(node)[1] < 2150 and node["bounds"] != "[0,0][0,0]":
+                return node
+        for words, _ in seen:
+            if "prend trop de temps" in words:
+                shot("trop-long")
+                raise SystemExit(f"L’app a renoncé en attendant « {wanted} » : {words}")
+        if scroll:
+            adb("shell", "input", "swipe", "500", "1500", "500", "900", "400")
+        time.sleep(1)
+    shot("introuvable")
+    raise SystemExit(f"« {wanted} » introuvable. À l’écran : {[w for w, _ in nodes() if w][:40]}")
+
+
+def tap(wanted: str, **how) -> None:
+    x, y = middle(find(wanted, **how))
+    adb("shell", "input", "tap", str(x), str(y))
+
+
+def connect(name: str, consent: bool) -> None:
+    adb("shell", "am", "start", "-W", "-a", "android.intent.action.VIEW", "-d", "paceforge://devices", APP)
+    tap(rf"{name}\b.*", scroll=True)
+    find(f"Connecter {name}")
+    shot(f"{name}-ecran")
+    tap(f"Connecter {name}")
+    if consent:
+        tap("", checkbox=True, scroll=True)
+        shot(f"{name}-accord")
+    tap(f"Continuer avec {name}", scroll=True)
+    find("AUTORISER")
+    shot(f"{name}-marque")
+    tap("AUTORISER")
+    find("Connecté")
+    shot(f"{name}-connecte")
+    print(f"{name} : connecté", flush=True)
+
+
+def main() -> None:
+    OUT.mkdir(exist_ok=True)
+    adb("install", "-r", sys.argv[1])
+    # Chrome's welcome screens are not the athlete's sign-in
+    flags = "chrome --disable-fre --no-first-run --no-default-browser-check"
+    adb("shell", f"echo '{flags}' > /data/local/tmp/chrome-command-line")
+    adb("shell", "am", "set-debug-app", "--persistent", "com.android.chrome")
+    adb("shell", "am", "start", "-W", "-n", f"{APP}/.MainActivity")
+    find("Coaching", seconds=180)
+    shot("ouverture")
+    connect("Strava", consent=False)
+    connect("Polar", consent=True)
+
+
+if __name__ == "__main__":
+    main()
