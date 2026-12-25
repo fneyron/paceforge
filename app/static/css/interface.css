@@ -938,7 +938,14 @@ a.pf-ring:active { background: rgb(var(--pf-soft)); }
 .pf-set-save .pf-note { padding: 10px 14px; }
 .pf-set-flash { margin-bottom: 8px; }
 .pf-set-pw { display: grid; gap: 4px; width: 100%; max-width: 22rem; }
-.pf-set-pw .pf-input + .pf-field-label { margin-top: 10px; }
+.pf-set-pw .pf-pw + .pf-field-label { margin-top: 10px; }
+/* the eye: what is typed can be read before it is sent, so it is typed once (no second field to confirm) */
+.pf-pw { position: relative; display: block; }
+.pf-pw .pf-input { padding-right: 48px; }
+.pf-pw-eye { position: absolute; top: 0; right: 0; width: 48px; height: 100%; display: grid; place-items: center; border: 0; background: none; color: rgb(var(--pf-gray-500)); cursor: pointer; border-radius: 14px; }
+.pf-pw-eye[aria-pressed="true"] { color: rgb(var(--pf-accent)); }
+.pf-set-forgot { margin-top: 10px; }
+.pf-link-btn { padding: 6px 0; min-height: 32px; border: 0; background: none; font-size: 0.8125rem; color: rgb(var(--pf-gray-600)); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; text-align: left; }
 .pf-set-avatar { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: 50%; object-fit: cover; background: rgb(var(--pf-surface)); font-weight: 650; font-size: 1.0625rem; color: rgb(var(--pf-ink)); }
 .pf-srow-account { min-height: 64px; }
 .pf-srow-account .pf-srow-label small { overflow-wrap: anywhere; }
