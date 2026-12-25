@@ -392,3 +392,11 @@ async def test_the_chat_closes_with_a_cross(client, athlete, talking):  # noqa: 
     page = (await client.get(URL)).text
     assert page.count('class="pf-back pf-chat-close" href="/coaching" aria-label="Fermer la discussion"') == 1
     assert page.count('class="pf-back') == 1, "one way out, back.js's"
+
+
+async def test_the_chat_opens_over_the_page(client, db_session, athlete, talking):  # noqa: F811
+    """Closing it asks nothing of the server (owner, 25 Dec 2026): the button's pages carry the chat's own script."""
+    await db_session.refresh(athlete)
+    page = (await client.get("/coaching")).text
+    assert page.index("js/plan-chat.js") < page.index("js/chat-button.js") and "htmx" in page
+    assert (await client.get(URL)).text.count("js/plan-chat.js") == 1

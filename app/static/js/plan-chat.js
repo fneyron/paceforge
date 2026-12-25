@@ -1,10 +1,14 @@
 /* « Discuter de mon plan », a chat (templates/plan_chat.html): the message sent shows at once with the answer's three dots,
    the newest exchange stays in view, and the page keeps to what the phone's keyboard leaves free. Without this script the
-   form still posts and the page comes back with the answer on its way. */
-(function () {
+   form still posts and the page comes back with the answer on its way.
+   The same chat opens over the page it is asked from (chat-button.js), which calls pfPlanChat on what it fetched;
+   `signal` ends the listeners of a chat closed. */
+window.pfPlanChat = function (page, signal) {
   'use strict';
-  var page = document.querySelector('.pf-chat-page.is-on'), form = document.getElementById('chat-form');
-  if (!page || !form) return;
+  function on(target, name, act, options) { target.addEventListener(name, act, Object.assign({ signal: signal }, options)); }
+  closing(page, on);
+  var form = page.querySelector('#chat-form');
+  if (!form) return;   // the consent, not given yet
   var field = document.getElementById('chat-text'), button = document.getElementById('chat-send'), sent = '';
   var input = document.getElementById('chat-file'), joined = document.getElementById('chat-joined'), sending = false;
   var FILE_TEXT = 'Voici le planning de mon club. Adapte mon plan.', MAX = 4 * 1024 * 1024, EDGE = 1600;
@@ -29,8 +33,8 @@
     page.style.setProperty('--pf-chat-h', typing ? view.height + 'px' : '100dvh');
   }
   if (view) {
-    view.addEventListener('resize', function () { fit(); end(); });
-    view.addEventListener('scroll', fit);
+    on(view, 'resize', function () { fit(); end(); });
+    on(view, 'scroll', fit);
   }
 
   // ── the club's planning: a picture made small here, without its place (a canvas keeps none), or a PDF ──
@@ -92,8 +96,8 @@
     var file = e.clipboardData && e.clipboardData.files[0];
     if (file) { e.preventDefault(); join(file); }
   });
-  page.addEventListener('dragover', function (e) { e.preventDefault(); });
-  page.addEventListener('drop', function (e) {
+  on(page, 'dragover', function (e) { e.preventDefault(); });
+  on(page, 'drop', function (e) {
     if (e.dataTransfer && e.dataTransfer.files[0]) { e.preventDefault(); join(e.dataTransfer.files[0]); }
   });
 
@@ -123,7 +127,7 @@
   }
   function back(text) { if (text && !field.value.trim()) field.value = text; }
 
-  document.body.addEventListener('htmx:beforeRequest', function (e) {
+  on(document.body, 'htmx:beforeRequest', function (e) {
     var from = e.detail.elt;
     if (from !== form && !from.matches('.pf-chat-starters')) return;
     if (from === form && button.disabled) { e.preventDefault(); return; }
@@ -141,7 +145,8 @@
     if (file) joined.hidden = true;   // (kept until it has gone: a failure shows it again)
     ready();
   });
-  document.body.addEventListener('htmx:afterSwap', function () {
+  on(document.body, 'htmx:afterSwap', function (e) {
+    if (!page.contains(e.target)) return;   // (the plan under it, refreshed)
     back(chat().getAttribute('data-draft'));
     if (sending) {
       sending = false;
@@ -151,7 +156,7 @@
     end();
   });
   ['htmx:sendError', 'htmx:responseError', 'htmx:timeout'].forEach(function (name) {
-    document.body.addEventListener(name, function (e) {
+    on(document.body, name, function (e) {
       if (e.detail.elt !== form && !e.detail.elt.matches('.pf-chat-starters')) return;
       chat().querySelectorAll('.is-sending').forEach(function (li) { li.remove(); });
       if (sending) { sending = false; joined.hidden = false; }
@@ -171,53 +176,6 @@
   });
   // the button never takes the focus: the keyboard stays open
   button.addEventListener('pointerdown', function (e) { e.preventDefault(); });
-  var more = page.querySelector('.pf-chat-more');
-  document.addEventListener('click', function (e) { if (more.open && !more.contains(e.target)) more.open = false; });
-  document.addEventListener('keydown', function (e) {
-    if (e.key !== 'Escape' || e.isComposing) return;
-    if (more.open) { more.open = false; more.querySelector('summary').focus(); } else if (!field.value.trim() && !input.files.length) shut.click();
-  });
-
-  // ── closed by a slide down, from its head, or from the messages when they all fit (longer, they scroll) ──
-  var shut = page.querySelector('.pf-chat-close'), pull = null, still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  function rest() {
-    page.style.transition = still ? '' : 'transform .2s ease-out';
-    page.style.transform = '';
-    setTimeout(function () { page.style.transition = ''; }, 220);
-  }
-  page.addEventListener('touchstart', function (e) {
-    var box = chat(), t = e.touches[0];
-    var from = e.target.closest('.pf-chat-head') ? !e.target.closest('details[open]') : box.contains(e.target) && box.scrollHeight <= box.clientHeight + 1;
-    pull = from && e.touches.length === 1 && t.clientX > 24 ? { x: t.clientX, y: t.clientY, at: Date.now(), dy: 0 } : null;   // (the left edge is back.js's)
-  }, { passive: true });
-  page.addEventListener('touchmove', function (e) {
-    if (!pull) return;
-    var t = e.touches[0], dy = t.clientY - pull.y;
-    if (!pull.on) {
-      if (Math.abs(t.clientX - pull.x) > 10 && Math.abs(t.clientX - pull.x) > dy || dy < -6) { pull = null; return; }
-      if (dy > 0 && e.cancelable) e.preventDefault();   // (the app's pull to refresh)
-      if (dy < 8) return;
-      pull.on = true;
-      field.blur();
-    }
-    if (e.cancelable) e.preventDefault();
-    pull.dy = Math.max(0, dy);
-    page.style.transform = 'translateY(' + pull.dy + 'px)';
-  }, { passive: false });
-  ['touchend', 'touchcancel'].forEach(function (name) {
-    page.addEventListener(name, function (e) {
-      var p = pull;
-      pull = null;
-      if (!p || !p.on) return;
-      var fast = p.dy > 40 && p.dy / (Date.now() - p.at) > 0.5;
-      if (name === 'touchcancel' || !(fast || p.dy > 110)) { rest(); return; }
-      page.style.transition = still ? '' : 'transform .18s ease-in';
-      page.style.transform = 'translateY(100%)';
-      setTimeout(function () { shut.click(); setTimeout(rest, 4000); }, still ? 0 : 160);
-    });
-  });
-  window.addEventListener('pageshow', function (e) { if (e.persisted) rest(); });
-
   fit();
   ready();
   end();
@@ -225,4 +183,67 @@
     field.focus({ preventScroll: true });
     field.setSelectionRange(field.value.length, field.value.length);
   }
+
+  // closed by its cross, Escape or a slide down; its menu by a touch elsewhere
+  function closing(page, on) {
+    var more = page.querySelector('.pf-chat-more');
+    on(document, 'click', function (e) { if (more && more.open && !more.contains(e.target)) more.open = false; });
+    on(window, 'keydown', function (e) {
+      if (e.key !== 'Escape' || e.isComposing) return;
+      var over = !!page.closest('.pf-chat-over');
+      if (over && !page.contains(document.activeElement) && document.activeElement !== document.body) return;   // beside the plan, on a computer
+      if (over) e.stopPropagation();   // (an open session under it stays open)
+      var field = page.querySelector('#chat-text'), input = page.querySelector('#chat-file');
+      if (more && more.open) { more.open = false; more.querySelector('summary').focus(); }
+      else if (!field || (!field.value.trim() && !input.files.length)) shut.click();
+    }, { capture: true });
+
+    // ── closed by a slide down, from its head, or from the messages when they all fit (longer, they scroll) ──
+    var shut = page.querySelector('.pf-chat-close'), pull = null, top = null, still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    function rest() {
+      page.style.transition = still ? '' : 'transform .2s ease-out';
+      page.style.transform = '';
+      setTimeout(function () { page.style.transition = ''; }, 220);
+    }
+    on(page, 'touchstart', function (e) {
+      var box = page.querySelector('.pf-chat'), t = e.touches[0], head = e.target.closest('.pf-chat-head');
+      var list = box && box.contains(e.target);
+      var from = head ? !e.target.closest('details[open]') : list && box.scrollHeight <= box.clientHeight + 1;
+      top = list && box.scrollTop <= 0 ? t.clientY : null;
+      pull = from && e.touches.length === 1 && t.clientX > 24 ? { x: t.clientX, y: t.clientY, at: Date.now(), dy: 0 } : null;   // (the left edge is back.js's)
+    }, { passive: true });
+    on(page, 'touchmove', function (e) {
+      // nothing left to scroll up to: the page under the chat, or the app's pull to refresh, must not take the gesture
+      if (top !== null && e.touches[0].clientY > top && e.cancelable) e.preventDefault();
+      if (!pull) return;
+      var t = e.touches[0], dy = t.clientY - pull.y;
+      if (!pull.on) {
+        if (Math.abs(t.clientX - pull.x) > 10 && Math.abs(t.clientX - pull.x) > dy || dy < -6) { pull = null; return; }
+        if (dy > 0 && e.cancelable) e.preventDefault();   // (the app's pull to refresh)
+        if (dy < 8) return;
+        pull.on = true;
+        if (page.contains(document.activeElement)) document.activeElement.blur();
+      }
+      if (e.cancelable) e.preventDefault();
+      pull.dy = Math.max(0, dy);
+      page.style.transform = 'translateY(' + pull.dy + 'px)';
+    }, { passive: false });
+    ['touchend', 'touchcancel'].forEach(function (name) {
+      on(page, name, function (e) {
+        var p = pull;
+        pull = null;
+        if (!p || !p.on) return;
+        var fast = p.dy > 40 && p.dy / (Date.now() - p.at) > 0.5;
+        if (name === 'touchcancel' || !(fast || p.dy > 110)) { rest(); return; }
+        page.style.transition = still ? '' : 'transform .18s ease-in';
+        page.style.transform = 'translateY(100%)';
+        setTimeout(function () { shut.click(); setTimeout(rest, 4000); }, still ? 0 : 160);
+      });
+    });
+    on(window, 'pageshow', function (e) { if (e.persisted) rest(); });
+  }
+};
+(function () {
+  var page = document.querySelector('.pf-chat-page');
+  if (page) window.pfPlanChat(page, new AbortController().signal);
 })();
