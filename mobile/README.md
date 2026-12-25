@@ -631,8 +631,8 @@ avec la clé de test du projet généré, pour installation de test uniquement ;
 il ne remplace pas une signature Play Store. Il n'inclut pas de serveur Metro.
 L'artefact `paceforge-ios-simulator` contient l'application compressée, conservée
 dès que la compilation a réussi. Elle inclut son bundle JavaScript et ne
-nécessite pas Metro. Un simulateur iPhone avec la version d'iOS correspondant
-au SDK Xcode démarre pendant la compilation. Un contrôle distinct vérifie
+nécessite pas Metro. Un simulateur iPhone avec l'iOS 27 le plus récent de
+l'image démarre pendant la compilation. Un contrôle distinct vérifie
 ensuite que l'application reste en cours d'exécution après lancement.
 Ce contrôle est limité à douze minutes ;
 en cas d'échec, son journal est conservé et la compilation reste téléchargeable.

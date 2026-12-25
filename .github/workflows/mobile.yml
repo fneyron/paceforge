@@ -263,14 +263,19 @@ jobs:
       - run: npm ci
       - run: npx expo prebuild --platform ios --no-install
       - name: Prepare iPhone Simulator while native code builds
-        timeout-minutes: 4
+        timeout-minutes: 15
         run: |
-          runtime_id=$(xcrun simctl list runtimes --json | python3 -c '
-          import json, subprocess, sys
-          runtimes = json.load(sys.stdin)["runtimes"]
-          sdk = subprocess.check_output(["xcrun", "--sdk", "iphonesimulator", "--show-sdk-version"], text=True).strip()
-          print(next(r["identifier"] for r in runtimes if r["isAvailable"]
-                     and ".iOS-" in r["identifier"] and r["version"].split(".")[:2] == sdk.split(".")[:2]))')
+          xcrun simctl list runtimes
+          # The newest iOS of Xcode's major: the image can hold a newer Xcode than its simulators
+          newest() {
+            xcrun simctl list runtimes --json | python3 -c '
+          import json, os, sys
+          runtimes = [r for r in json.load(sys.stdin)["runtimes"] if r["isAvailable"] and ".iOS-" in r["identifier"]
+                      and r["version"].split(".")[0] == os.environ["XCODE_MIN"]]
+          print(max(runtimes, key=lambda r: [int(n) for n in r["version"].split(".")])["identifier"] if runtimes else "")'
+          }
+          runtime_id=$(newest)
+          if [ -z "$runtime_id" ]; then xcodebuild -downloadPlatform iOS; runtime_id=$(newest); fi
           simulator_id=$(xcrun simctl create PaceForgeCI com.apple.CoreSimulator.SimDeviceType.iPhone-16 "$runtime_id")
           echo "PF_SIMULATOR_ID=$simulator_id" >> "$GITHUB_ENV"
           xcrun simctl boot "$simulator_id"
