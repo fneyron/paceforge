@@ -5,6 +5,7 @@ os.environ.update(DEBUG='false',COROS_SYNC='false',ACTIVITY_ENV_FETCH='false',PE
 from contextlib import asynccontextmanager
 from datetime import datetime,timezone,timedelta
 from fastapi import Depends, Request
+from starlette.middleware.sessions import SessionMiddleware
 from sqlalchemy.ext.asyncio import create_async_engine,async_sessionmaker
 from app.services.health_consent import HEALTH_CONSENT_VERSION
 from app.main import create_app
@@ -62,6 +63,10 @@ async def lifespan(app):
     await engine.dispose()
     preview_db.cleanup()
 app=create_app();app.router.lifespan_context=lifespan
+# served over http: Safari's engine keeps no Secure cookie there (Chrome does, on localhost), and a message shown after a
+# redirect travels in the session
+for layer in app.user_middleware:
+    if layer.cls is SessionMiddleware: layer.kwargs['https_only']=False
 async def session():
     async with factory() as db:
         yield db
