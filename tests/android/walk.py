@@ -401,26 +401,6 @@ STEPS = [
     ("Accord de la discussion", chat)]
 
 
-def new_version() -> None:
-    Path("/tmp/ouvrir").touch()
-    tab("Santé"); time.sleep(4); tab("Coaching")
-    for _ in range(40):
-        front = adb("shell", "dumpsys activity activities | grep -E 'topResumedActivity|dat=https://play'")
-        if "chrome" in front or "vending" in front:
-            break
-        time.sleep(1)
-    print("DEVANT", front, flush=True)
-    time.sleep(6); shot("magasin")
-    back(); time.sleep(3)
-    find("Ouvrir Google Play"); shot("retour")
-    time.sleep(8); assert there("Ouvrir Google Play")
-    tap("Retour à mon plan"); time.sleep(6); shot("plan")
-    print("intents", adb("shell", "logcat -d | grep -i 'START u0' | tail -5"), flush=True)
-
-
-STEPS = [("Nouvelle version", new_version)]
-
-
 def opened() -> None:
     adb("shell", "am", "start", "-W", "-n", f"{APP}/.MainActivity")
     find("Réglages", seconds=180)

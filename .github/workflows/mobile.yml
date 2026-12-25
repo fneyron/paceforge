@@ -197,7 +197,7 @@ jobs:
       - name: Point the app at this runner's site
         run: |
           sed -i "s#^export const ORIGIN = .*#export const ORIGIN = 'http://10.0.2.2:8000';#" src/api.ts
-          sed -i "s#originWhitelist={\['https://\*'#originWhitelist={['http://*', 'https://*'#" App.tsx
+          sed -i "s#originWhitelist={\['https://\*'#originWhitelist={['http://*'#" App.tsx
           grep -q "'http://10.0.2.2:8000'" src/api.ts && grep -q "originWhitelist={\['http://\*'" App.tsx
           npx expo prebuild --platform android --no-install
           sed -i 's#<application #<application android:usesCleartextTraffic="true" #' android/app/src/main/AndroidManifest.xml
