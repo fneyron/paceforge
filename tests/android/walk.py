@@ -117,7 +117,9 @@ def find(wanted: str, seconds: int = 90, scroll: bool = False) -> dict:
         time.sleep(1)
     shot("introuvable")
     said = [words for words, _ in nodes() if words]
-    unread = "Close tab" in said and len(said) <= 6  # its close, its address, its lock, « Share », « More options »
+    # its close, its address, its lock, « Share », « More options » ; or the brand's page read wrongly, one link
+    # said twice and the other not at all while the picture shows both (run of 25 Dec 2026, 22:01 UTC)
+    unread = "Close tab" in said and (len(said) <= 6 or "Page de la marque" in said)
     raise (UnreadError if unread else MissingError)(f"« {wanted} » introuvable. À l’écran : {said[:40]}")
 
 
