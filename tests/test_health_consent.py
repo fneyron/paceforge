@@ -60,6 +60,7 @@ def _as(client: AsyncClient, user: User) -> AsyncClient:
 @pytest.mark.parametrize("raw, expected", [
     ("/coros/connect?region=europe", "/coros/connect?region=europe"),
     ("/coros/connect?next=app", "/coros/connect?next=app"),
+    ("/coros/connect?next=app&region=europe", "/coros/connect?next=app&region=europe"),
     ("/coros/connect?next=devices&region=chine", "/coros/connect?next=devices&region=chine"),
     ("/coros/connect?region=evil&next=https://evil.example", "/coros/connect"),
     ("/settings#donnees", "/settings#donnees"),

@@ -1,7 +1,8 @@
 {# "Connecter COROS" + the other regional servers (shared by Réglages and Santé) #}
 <div class="pf-coros-connect space-y-2">
     <a href="/coros/connect?region=monde" class="pf-btn pf-btn-primary pf-btn-sm">Connecter COROS</a>
-    <p class="text-[13px] text-gray-500">Page d'erreur chez COROS après ta connexion ? Ton compte est sur un autre serveur :
+    {#- (in the app these links opened the World server all the same: its choice is on its sign-in sheet, mobile.html) -#}
+    <p class="text-[13px] text-gray-500 pf-browser-only">Page d'erreur chez COROS après ta connexion ? Ton compte est sur un autre serveur :
         <a href="/coros/connect?region=europe" class="underline hover:text-gray-600">serveur Europe</a> ·
         <a href="/coros/connect?region=chine" class="underline hover:text-gray-600">serveur Chine</a> ·
         <a href="/coros/connect?region=monde" class="underline hover:text-gray-600">serveur Monde</a></p>

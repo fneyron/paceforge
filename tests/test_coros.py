@@ -670,6 +670,21 @@ async def test_a_connect_from_the_app_returns_to_it_with_its_outcome(as_user: As
         assert r.status_code == 303 and r.headers["location"] == f"paceforge://devices?connection=coros&result={result}"
 
 
+async def test_the_app_chooses_the_coros_server_on_its_sign_in_sheet(as_user: AsyncClient, fake, monkeypatch):
+    """The app opens its own screen for any COROS link of Réglages, so a region chosen there was lost."""
+    monkeypatch.setattr(coros, "schedule_sync", lambda user_id: None)
+    assert 'text-gray-500 pf-browser-only">Page d\'erreur chez COROS' in (await as_user.get("/settings")).text
+    assert 'href="/coros/connect?next=app&amp;region=europe"' in (await as_user.get("/mobile/oauth/coros/confirm")).text
+    asked = []
+    discover = coros.discover
+    monkeypatch.setattr(coros, "discover", lambda client, region=None: asked.append(region) or discover(client, region))
+    r = await as_user.get("/coros/connect?next=app&region=europe")
+    q = {k: v[0] for k, v in parse_qs(urlsplit(r.headers["location"]).query).items()}
+    fake.challenge = q["code_challenge"]
+    r = await as_user.get(f"/coros/callback?code=the-code&state={q['state']}")
+    assert asked == ["europe"] and r.headers["location"] == "paceforge://devices?connection=coros&result=ok"
+
+
 async def test_callback_rejects_a_wrong_state_or_a_refusal(as_user: AsyncClient, db_session: AsyncSession, fake):
     await _authorize(as_user, fake)
     r = await as_user.get("/coros/callback?code=the-code&state=forged")
