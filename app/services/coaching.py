@@ -1203,6 +1203,16 @@ def marked(row: CoachingSession) -> bool:
     return bool((row.structure or {}).get("why"))
 
 
+def _race_takes(row: CoachingSession, g, today: date) -> bool:
+    """A race found out after its day was written or emptied by hand (`g`: what the generator writes there): it is
+    still the race's day. Never over a session done, a pause, nor the race itself once a person took it off."""
+    def race(kind: str, structure: dict | None) -> bool:
+        return kind == cp.RACE or cp.is_event(structure) and bool((structure or {}).get("race"))
+    return (race(g.kind, g.structure) and not race(row.kind, row.structure) and not cp.is_held(row.structure)
+            and row.status in (PLANNED, CANCELLED) and (row.auto_day or row.day) >= today
+            and not replaceable(row, today) and not (row.structure or {}).get(PAUSED))
+
+
 async def apply(db: AsyncSession, plan: CoachingPlan, rows: list[CoachingSession], weeks: list[cp.Week], today: date,
           now: datetime) -> list[CoachingSession]:
     """The generated sessions from today on written over the replaceable rows, each found by the day the generator
@@ -1229,6 +1239,15 @@ async def apply(db: AsyncSession, plan: CoachingPlan, rows: list[CoachingSession
     out = list(rows)
     for day, g in generated.items():
         row = by_auto.get(day)
+        if row is not None and _race_takes(row, g, today):
+            if row.status == CANCELLED or row.day == day and row.origin == "auto" and not row.pinned:
+                row.status, row.origin, row.pinned, row.form, row.day = PLANNED, "auto", False, None, day
+                row.kind, row.minutes, row.structure = g.kind, g.minutes, g.structure
+                row.slot_min, row.slot_flag, row.slot_chosen = None, None, False
+                touch(row, now)
+                continue
+            row.auto_day = None  # what a person wrote there stays, beside the race
+            row = None
         if row is None:
             row = CoachingSession(plan_id=plan.id, user_id=plan.user_id, day=day, auto_day=day, kind=g.kind,
                                   minutes=g.minutes, structure=g.structure, status=PLANNED, origin="auto",
@@ -1804,6 +1823,22 @@ def edit(row: CoachingSession, now: datetime, *, kind: str, minutes, origin: str
         row.kind, row.minutes, row.structure, row.origin = kind, minutes, structure, origin
         touch(row, now)
     row.pinned = True  # saved without a change: kept as it is, and nobody changed it
+
+
+def change_sport(row: CoachingSession, plan: CoachingPlan, now: datetime, sport: str, *, kind: str, origin: str) -> None:
+    """A run made a ride, or the other way round: the same day and duration, the content of that sport (a pace goes, it
+    was the run's). The row stays the one the plan wrote, so that day is not filled again and « Séance d’origine »
+    puts it back."""
+    if row.kind == cp.RACE or cp.is_held(row.structure):
+        raise Invalid("Cette séance ne change pas de sport ici.")
+    if kind not in cp.EDITABLE:
+        raise Invalid("Type de séance inconnu.")
+    if row_sport(row, plan) == sport:
+        return
+    said = sport if sport == cp.BIKE or sport != plan_sport(plan) else None  # as `add`: a running plan's run says none
+    row.kind, row.structure, row.origin = kind, cp.default_structure(kind, row.minutes, said), origin
+    row.pinned = True
+    touch(row, now)
 
 
 def restorable(row: CoachingSession) -> bool:
