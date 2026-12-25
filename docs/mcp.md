@@ -40,7 +40,11 @@ et autorise. Claude lit alors son plan et y écrit des séances. Une séance éc
 | `update_profile`, `record_lactate_test`, `record_muscle_test` | FC maximale, puissance seuil ; poids et tests avec la case santé |
 | `sync_watch` | lire COROS tout de suite |
 
-60 changements par heure et par compte (`write_sessions` en compte un), 60 appels par minute, 2 000 par jour.
+200 changements par heure et par compte (`write_sessions` en compte un), 60 appels par minute, 2 000 par jour.
+
+**Quand la liste d’outils change** : Claude garde la liste lue une fois pour une adresse, parfois après une reconnexion
+(anthropics/claude-ai-mcp, tickets 137 et 1182 ; vu chez le propriétaire le 25 déc. 2026, 14 outils au lieu de 34). Remède :
+supprimer le connecteur et le remettre ; sinon `/mcp/2`, le même serveur sous une adresse que Claude n’a jamais lue.
 
 ## Tout ce que l’athlète peut régler
 

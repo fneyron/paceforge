@@ -66,7 +66,16 @@ PUBLIC = {"Cache-Control": "public, max-age=3600", "Access-Control-Allow-Origin"
 @router.get("/.well-known/oauth-protected-resource")
 @router.get("/.well-known/oauth-protected-resource/mcp")
 async def protected_resource():
-    return JSONResponse({"resource": mcp_url(), "authorization_servers": [issuer()], "resource_name": "PaceForge",
+    return _resource(mcp_url())
+
+
+@router.get("/.well-known/oauth-protected-resource/mcp/2")
+async def protected_resource_new():
+    return _resource(mcp_grants.new_url())
+
+
+def _resource(url: str) -> JSONResponse:
+    return JSONResponse({"resource": url, "authorization_servers": [issuer()], "resource_name": "PaceForge",
                          "bearer_methods_supported": ["header"], "scopes_supported": ["plan"]}, headers=PUBLIC)
 
 
@@ -149,7 +158,7 @@ async def authorize(request: Request, user: User | None = Depends(get_optional_u
     elif request.query_params.get("code_challenge_method") != "S256" \
             or not mcp_grants.CHALLENGE.fullmatch(q["code_challenge"]):
         refused = "invalid_request"
-    elif request.query_params.get("resource", mcp_url()).rstrip("/") not in (mcp_url(), issuer()):
+    elif not mcp_grants.is_ours(request.query_params.get("resource", mcp_url())):
         refused = "invalid_target"
     if refused:
         return RedirectResponse(_back(q["redirect_uri"], q["state"], error=refused), status_code=302, headers=NO_STORE)
@@ -209,7 +218,7 @@ async def token(request: Request, grant_type: str = Form(default=""), code: str 
                 resource: str = Form(default=""), db: AsyncSession = Depends(get_db)):
     if await _flooded(request):
         return _oauth_error("temporarily_unavailable", status=429)
-    if resource and resource.rstrip("/") not in (mcp_url(), issuer()):
+    if resource and not mcp_grants.is_ours(resource):
         return _oauth_error("invalid_target")
     try:
         if grant_type == "authorization_code":
@@ -239,32 +248,35 @@ def _error(rid: Any, code: int, message: str, status: int = 200, data: dict | No
                         headers={**NO_STORE, **(headers or {})})
 
 
-def _unauthorized(invalid: bool) -> JSONResponse:
-    pointer = f'Bearer resource_metadata="{issuer()}/.well-known/oauth-protected-resource/mcp", scope="plan"'
+def _unauthorized(request: Request, invalid: bool) -> JSONResponse:
+    path = "/mcp/2" if request.url.path.rstrip("/") == "/mcp/2" else "/mcp"
+    pointer = f'Bearer resource_metadata="{issuer()}/.well-known/oauth-protected-resource{path}", scope="plan"'
     return _error(None, -32000, "Sign in to PaceForge.", 401,
                   headers={"WWW-Authenticate": pointer + (', error="invalid_token"' if invalid else "")})
 
 
 @router.api_route("/mcp", methods=["GET", "DELETE"])
+@router.api_route("/mcp/2", methods=["GET", "DELETE"])
 async def no_stream():
     """No stream to open, no session to close."""
     return Response(status_code=405, headers={"Allow": "POST", **NO_STORE})
 
 
 @router.post("/mcp")
+@router.post("/mcp/2")
 async def mcp(request: Request, db: AsyncSession = Depends(get_db)):
     origin = request.headers.get("origin")
     if origin is not None and origin not in (*ORIGINS, issuer()):
         return _error(None, -32000, "Origin refused.", 403)
     scheme, _, raw = request.headers.get("authorization", "").partition(" ")
     if scheme.lower() != "bearer" or not raw:
-        return _unauthorized(False)
+        return _unauthorized(request, False)
     grant = await mcp_grants.by_access(db, raw.strip())
     user = await db.get(User, grant.user_id) if grant is not None else None
     if grant is None or user is None or (user.email and not user.email_verified):
         if await _flooded(request):
             return _error(None, -32000, "Too many requests.", 429, headers={"Retry-After": "600"})
-        return _unauthorized(True)
+        return _unauthorized(request, True)
     for limit in (minute_limit, day_limit):
         if (retry := await limit.over(user.id)) is not None:
             return _error(None, -32000, "Too many requests.", 429, headers={"Retry-After": str(retry)})
