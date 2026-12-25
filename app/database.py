@@ -9,6 +9,7 @@ from app.config import settings
 engine = create_async_engine(
     settings.DATABASE_URL,
     echo=settings.DEBUG,
+    hide_parameters=not settings.DEBUG,  # an error's text goes to the logs and the tracker: never an athlete's values
     pool_pre_ping=True,
     pool_size=settings.DB_POOL_SIZE,  # the connection budget: app.config
     max_overflow=settings.DB_MAX_OVERFLOW,
@@ -41,6 +42,7 @@ async def get_task_session() -> AsyncGenerator[AsyncSession, None]:
     task_engine = create_async_engine(
         settings.DATABASE_URL,
         echo=False,
+        hide_parameters=True,
         pool_pre_ping=True,
         pool_size=settings.DB_TASK_POOL_SIZE,
         max_overflow=settings.DB_TASK_MAX_OVERFLOW,

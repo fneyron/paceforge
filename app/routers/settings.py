@@ -119,10 +119,6 @@ async def _settings_context(request: Request, user: User, db: AsyncSession, **fl
     from app import features
 
     flags.setdefault("coaching_on", features.coaching_for(user))
-    # « Problèmes », the owner's row: how many this week (services/problems); None for everyone else
-    from app.services import problems
-
-    flags.setdefault("problems_open", await problems.open_count(db) if features.owner(user) else None)
 
     from app.services.heart_rate_reference import birth_date_bounds
 
