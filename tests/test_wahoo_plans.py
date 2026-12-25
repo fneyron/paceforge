@@ -15,7 +15,7 @@ from app.celery_app import celery_app  # noqa: F401 (its schedule read before a 
 from app.config import settings
 from app.connectors import base, wahoo_cloud, wahoo_plans
 from app.crypto import encrypt_secret
-from app.models import CoachingPlan, OfficialConnection, User, WatchWorkout
+from app.models import CoachingPlan, CoachingSession, OfficialConnection, User, WatchWorkout
 from app.services import coaching_plan as cp
 from app.services import health_consent
 from app.services import watch_targets as wt
@@ -222,3 +222,24 @@ async def test_the_pages_say_it_only_once_on(web, db_session, wahoo, monkeypatch
     assert "wahoo-workouts" not in (await client.get("/settings")).text
     page = (await client.get("/privacy")).text
     assert "sur la page de Wahoo, en lecture seule" in page and "à ton compte Wahoo les séances" not in page
+
+
+async def test_a_new_name_reaches_the_day_even_when_the_run_stopped_in_between(db_session, wahoo):
+    user, plan = await _athlete(db_session)
+    row = CoachingSession(plan_id=plan.id, user_id=user.id, day=TODAY, kind=cp.FOOTING, minutes=30, status="planned",
+                          structure=cp.default_structure(cp.FOOTING, 30))
+    db_session.add(row)
+    await db_session.commit()
+    assert await _run(db_session, user) == "done"
+    row.minutes, row.structure = 45, cp.default_structure(cp.FOOTING, 45)
+    await db_session.commit()
+
+    def stopped(request):
+        if request.method == "PUT" and "/v1/workouts/" in str(request.url):
+            return httpx.Response(503)
+        return wahoo.handler(request)
+    base._transport = httpx.MockTransport(stopped)
+    assert await _run(db_session, user) == "later"
+    base._transport = httpx.MockTransport(wahoo.handler)
+    assert await _run(db_session, user) == "done"
+    assert [w["minutes"] for w in wahoo.workouts.values()] == ["45"]

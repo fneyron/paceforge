@@ -293,6 +293,10 @@ plateforme serait une entrée de plus dans `TARGETS`).
   indisponible, quand le plan est refait ou arrêté, l’interrupteur éteint. Appels séquentiels (0,5 s d’écart) ; un
   429, un 5xx ou un délai dépassé arrête la tournée de l’athlète, reprise 10, 20, 30 min plus tard puis par la
   tournée horaire ; un 401 rafraîchit le jeton une fois (`base.access_token`) ; un 412 relit les permissions.
+- **Une séance refusée ne bloque pas les autres** (25 déc. 2026, toutes les marques) : un autre 4xx (`Rejected`) laisse
+  cette séance de côté, envoie la suite, et part une fois en mail d'alerte ; la tournée horaire réessaie. Une séance
+  créée sans avoir reçu son jour est vue par la tournée horaire. Une marque en panne n'arrête pas les suivantes.
+  Réglages › Garmin Connect et › Wahoo disent combien de séances à venir y sont, et de synchroniser la montre.
 - **Le lien retiré** (« Déconnecter », compte supprimé, consentement santé retiré, désinscription chez Garmin) : les
   séances à venir envoyées sont supprimées chez Garmin tant que le jeton marche (5 s au plus, jamais d’échec de
   l’action de l’athlète), puis oubliées. Une séance passée ou faite reste telle quelle dans Garmin Connect.

@@ -307,6 +307,10 @@ class Refused(base.ConnectorError):
     """412: the link does not grant WORKOUT_IMPORT (any more)."""
 
 
+class Rejected(base.ConnectorError):
+    """Another 4xx: this session is not taken as it is written; the others are."""
+
+
 class Gone(base.ConnectorError):
     """404 (or 403 on a read): the workout or schedule is no longer at Garmin."""
 
@@ -345,7 +349,7 @@ class Api:
                 raise Gone(str(r.status_code))
             if r.status_code >= 400:
                 logger.warning("Garmin Training API %s answered %d: %s", method, r.status_code, r.text[:200])
-                raise Stop(f"Garmin Connect a refusé la séance ({r.status_code}).")
+                raise Rejected(f"Garmin Connect a refusé la séance ({r.status_code}) : {r.text[:200]}")
             return r
         raise Stop("unreachable")  # pragma: no cover
 

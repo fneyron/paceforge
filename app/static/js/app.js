@@ -38,8 +38,13 @@
     // schedules « Séance du jour » in the morning and « C'était comment ? » in the evening (mobile/src/reminders.ts).
     // Inside the app only, on an athlete's page, at most every 20 min; nothing about health is read or sent.
     (function () {
-        if (!window.ReactNativeWebView || !/^\/(sante|coaching|activities|activity|simulator|settings)(\/|$)/.test(location.pathname)) return;
+        if (!window.ReactNativeWebView) return;
         var KEY = "pf-reminders-at";
+        if (!/^\/(sante|coaching|activities|activity|simulator|settings)(\/|$)/.test(location.pathname)) {
+            // the sign-in page, the landing after a sign-out: the next account's first page hands everything over at once
+            try { localStorage.removeItem(KEY); } catch (_) {}
+            return;
+        }
         function send(force) {
             var now = Date.now();
             try { if (!force && now - Number(localStorage.getItem(KEY) || 0) < 20 * 60 * 1000) return; } catch (_) {}
@@ -55,21 +60,19 @@
         send(false);
         document.addEventListener("pf:tabchange", function () { send(false); });
         // « C'était comment ? » by push as soon as a run is detected (owner, 2026-12-20; services/push_ressenti): the
-        // native app hands its push token here; it is sent once a day at most, and kept in the pf_push cookie so that
-        // a sign-out on this phone forgets it on the server
+        // native app hands its push token here, after each message above, and it is sent every time: only the server
+        // knows whether it still holds it (a sign-out, another account on this phone or Expo made it forget; kept back
+        // until the next day, it left a phone signed in again without « C'était comment ? », owner, 25 Dec 2026). The
+        // pf_push cookie: a sign-out on this phone forgets it on the server
         // A third argument « matin » (owner, 2026-12-21; services/push_matin): this build takes « Séance du jour » by
         // push too, as the plan reads it that morning, and no longer schedules it on the phone
         window.paceforgePush = function (token, platform, morning) {
             if (typeof token !== "string" || !/^Expo(nent)?PushToken\[[A-Za-z0-9_-]{10,120}\]$/.test(token)) return;
-            var PKEY = "pf-push-at", day = new Date().toISOString().slice(0, 10), m = morning === "matin";
-            var seen = token + "|" + day + (m ? "|matin" : "");
-            try { if (localStorage.getItem(PKEY) === seen) return; } catch (_) {}
             fetch("/coaching/push", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ token: token, platform: platform === "android" ? "android" : "ios", morning: m }) })
+                body: JSON.stringify({ token: token, platform: platform === "android" ? "android" : "ios", morning: morning === "matin" }) })
                 .then(function (r) {
                     if (!r.ok) return;
                     document.cookie = "pf_push=" + encodeURIComponent(token) + "; path=/; max-age=31536000; SameSite=Lax; Secure";
-                    try { localStorage.setItem(PKEY, seen); } catch (_) {}
                 })
                 .catch(function () {});
         };

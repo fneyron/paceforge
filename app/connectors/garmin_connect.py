@@ -39,6 +39,7 @@ Every health row: source « Garmin », the former link's label (Santé's watch p
 key on it), details["via"] = "garmin_connect_api". Without the consent to health data, a health push is dropped in the
 web request already (health.store_daily refuses it too); activities always come.
 """
+import bisect
 import logging
 import math
 import statistics
@@ -336,11 +337,28 @@ def activity_fields(a: dict) -> dict | None:
 HR_PLAUSIBLE = (40, 250)
 
 
+def _between(points: list[tuple[float, float]], a: float, b: float) -> float:
+    """How much a cumulative value ((time, value) in order) grows from a to b, read between two samples when none falls
+    there; 0 without growth."""
+    if not points:
+        return 0.0
+
+    def at(t: float) -> float:
+        i = bisect.bisect_right(points, t, key=lambda p: p[0])
+        if i == 0 or i == len(points):  # before the first sample, after the last one
+            return points[0 if i == 0 else -1][1]
+        (t0, v0), (t1, v1) = points[i - 1], points[i]
+        return v0 + (v1 - v0) * (t - t0) / (t1 - t0)
+
+    return max(0.0, at(b) - at(a))
+
+
 def detail_laps(item: dict) -> dict:
     """An activityDetails item reduced to what PaceForge keeps: {userId, activityId, summary (the session's own
     summary, an activity's fields), laps (Strava's shape), hr_max}. Each lap runs from its start time to the next
     one's (the last to the end): its timer time (or clock time), the mean and max of its heart-rate samples (40 to
-    250 bpm), its distance from the cumulative distance. A lap without a plausible average HR is left out."""
+    250 bpm), its distance from the cumulative distance — both read at the lap's own bounds, between two samples when
+    the watch records one every few seconds. A lap without a plausible average HR is left out."""
     given = item.get("summary")
     summary: dict = {**(given if isinstance(given, dict) else {}), "userId": item.get("userId")}
     if item.get("activityId") is not None and summary.get("activityId") is None:
@@ -364,13 +382,11 @@ def detail_laps(item: dict) -> dict:
             hr = [h for _, h, _, _ in inside if h is not None and HR_PLAUSIBLE[0] <= h <= HR_PLAUSIBLE[1]]
             if not hr:
                 continue
-            timer = [t for _, _, t, _ in inside if t is not None]
-            seconds = timer[-1] - timer[0] if len(timer) >= 2 else b - a
-            lap: dict = {"moving_time": round(seconds if seconds > 0 else b - a),
+            seconds = _between([(s[0], s[2]) for s in samples if s[2] is not None], a, b) or b - a
+            lap: dict = {"moving_time": round(seconds),
                          "average_heartrate": round(statistics.fmean(hr), 1), "max_heartrate": max(hr)}
-            dist = [d for _, _, _, d in inside if d is not None]
-            if len(dist) >= 2 and dist[-1] > dist[0]:
-                lap["distance"] = round(dist[-1] - dist[0], 1)
+            if metres := _between([(s[0], s[3]) for s in samples if s[3] is not None], a, b):
+                lap["distance"] = round(metres, 1)
             laps.append(lap)
     return {"userId": item.get("userId"), "activityId": item.get("activityId") or summary.get("activityId"),
             "summary": summary, "laps": laps, "hr_max": peak}
