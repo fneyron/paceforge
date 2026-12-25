@@ -64,14 +64,12 @@ const bundle=fs.readFileSync(process.env.NATIVE_PREVIEW_BUNDLE||'/tmp/paceforge-
   assert.equal(await asked.evaluate(()=>window.connectionNonce),undefined,'Réglages waits for the sync');
   await asked.evaluate(()=>releaseHealth());await asked.waitForFunction(()=>window.connectionNonce);
   await asked.close();
-  // Réglages tapped while the page refreshes behind: it waits for the end, and never shows a bare « Réessayer »
+  // Réglages tapped while the page refreshes behind (up to two minutes): opened at once, never a bare « Réessayer »
   const behind=await page();await behind.waitForFunction(()=>window.nonce);await behind.evaluate(()=>reply());
-  await behind.waitForFunction(()=>window.webMessage);
+  await behind.waitForFunction(()=>refreshes.length===1);
   await behind.evaluate(()=>{window.connectionNonce=undefined;webMessage({type:'refresh-state',active:true});});
-  await openSettings(behind);await behind.waitForTimeout(150);
+  await openSettings(behind);await behind.waitForFunction(()=>window.connectionNonce);
   assert.equal(await behind.getByRole('button',{name:'Réessayer',exact:true}).count(),0,'Réglages during a refresh behind: no bare retry');
-  assert.equal(await behind.evaluate(()=>window.connectionNonce),undefined,'Réglages waits for the refresh behind');
-  await behind.evaluate(()=>webMessage({type:'refresh-state',active:false}));await behind.waitForFunction(()=>window.connectionNonce);
   await behind.close();
   const superseded=await page();await superseded.waitForFunction(()=>window.nonce);
   await superseded.evaluate(()=>{window.holdHealth=true;void reply();});await superseded.waitForFunction(()=>window.releaseHealth);

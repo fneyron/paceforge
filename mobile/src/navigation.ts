@@ -76,6 +76,7 @@ export function sameScreen(left: string, right: string): boolean {
   a.searchParams.delete('app_nav'); b.searchParams.delete('app_nav');
   return a.href === b.href;
 }
+export function withoutAnchor(url: string): string { return url.split('#')[0]; }
 // The pages that take each other's place in one document (the site's static/js/tab-navigation.js, IN and OUT, the same
 // lists; owner, 25 Dec 2026: « Uniformise toute lapp pour que ce soit fluide »): the tabs, Réglages and what opens from
 // them. A consent, a sign-in, the chat's own page, a file or a page to print load a document of their own.

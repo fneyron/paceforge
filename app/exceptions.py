@@ -5,6 +5,7 @@ from fastapi import FastAPI, Request
 from fastapi.exception_handlers import http_exception_handler, request_validation_exception_handler
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
+from sqlalchemy import inspect
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.routing import Match
 from starlette.templating import Jinja2Templates
@@ -99,10 +100,13 @@ def _api_call(request: Request) -> bool:
 
 async def _viewer(request: Request):
     """The signed-in user, so that an error page keeps the app's layout (its tabs, no « Se connecter »): the one a
-    route's dependency already read (request.state.user), else this browser's session; None for a visitor or when
-    the session cannot be read (the page then falls back to the public layout)."""
+    route's dependency already read (request.state.user) while it can still be read, else this browser's session; None
+    for a visitor or when the session cannot be read (the page then falls back to the public layout)."""
     user = getattr(request.state, "user", None)
-    if user is not None:
+    # The refusal that led here rolled the route's session back and closed it: a row it emptied cannot be read any more
+    # (an event gone answered 500, 25 Dec 2026); read again below
+    row = inspect(user, raiseerr=False)
+    if user is not None and not (row and row.detached and row.expired_attributes):
         return user
     if "session" not in request.scope or not request.session.get("user_id"):
         return None

@@ -678,5 +678,6 @@ s’affiche dans l’app comme sur le site. Aucune permission ajoutée.
 
 Le banc de `tests/browser/native` joue les écrans dans un navigateur : il ne voit ni la WebView d’Android ni la fenêtre
 de connexion de Chrome. Le job `android-emulator` de `.github/workflows/mobile.yml` installe donc l’app sur un émulateur
-et relie Strava, puis Polar (avec l’accord santé), jusqu’au retour dans l’app (`tests/android`). Les pages des marques y
+et parcourt l’app (`tests/android/walk.py`) : chaque connexion jusqu’au retour dans l’app, un refus, une
+déconnexion, Health Connect, les onglets, une séance déplacée, les événements, les accords. Les pages des marques y
 sont remplacées par une page de test. Ses captures d’écran sont dans l’artefact `paceforge-android-emulator`.
