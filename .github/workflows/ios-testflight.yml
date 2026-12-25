@@ -88,6 +88,8 @@ jobs:
     # The current macOS image; the newest release Xcode on it is selected below.
     runs-on: macos-latest
     timeout-minutes: 90
+    outputs:
+      build: ${{ steps.build.outputs.number }}
     env:
       # The Xcode major this project builds with (Apple requires the iOS 26 SDK for App
       # Store uploads); a newer major is never picked silently.
@@ -133,6 +135,15 @@ jobs:
             --output "$RUNNER_TEMP/PaceForge.ipa"
       - name: Verify the exact archive before submission
         run: python3 ../scripts/verify-ios-release.py "$RUNNER_TEMP/PaceForge.ipa" app.json
+      - name: Read the build number EAS assigned
+        id: build
+        run: |
+          python3 - "$RUNNER_TEMP/PaceForge.ipa" >> "$GITHUB_OUTPUT" <<'PY'
+          import plistlib, re, sys, zipfile
+          with zipfile.ZipFile(sys.argv[1]) as ipa:
+              [name] = [n for n in ipa.namelist() if re.fullmatch(r'Payload/[^/]+\.app/Info\.plist', n)]
+              print('number=' + plistlib.loads(ipa.read(name))['CFBundleVersion'])
+          PY
       - name: Submit this archive to TestFlight
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
@@ -145,3 +156,12 @@ jobs:
       - name: Remove the local archive
         if: always()
         run: rm -f "$RUNNER_TEMP/PaceForge.ipa"
+
+  # Internal testers get every build by themselves; the external group « Proches » does not.
+  testers:
+    needs: publish
+    uses: ./.github/workflows/ios-testers.yml
+    with:
+      build: ${{ needs.publish.outputs.build }}
+    secrets:
+      EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
