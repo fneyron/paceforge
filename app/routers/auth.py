@@ -4,7 +4,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Form, HTTPException, Request
-from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from fastapi.templating import Jinja2Templates
 from sqlalchemy import delete, select, update
 from sqlalchemy.exc import IntegrityError
@@ -18,6 +18,7 @@ from app.connectors import active_providers
 from app.crypto import encrypt_secret
 from app.dependencies import get_current_user, get_db, get_optional_user, sign_in
 from app.models.mobile import MobileDevice
+from app.models.passkey import Passkey
 from app.models.user import User
 from app.services import api_tokens, mcp_grants, notifications, problems, sessions
 from app.services.app_return import app_return, is_app_return, with_result
@@ -297,7 +298,7 @@ async def login_page(request: Request, next: str = ""):
         "next": _next(next) or _next(request.session.get(_AFTER_LOGIN_KEY))})
 
 
-def _remember_browser(request: Request, response: RedirectResponse, user: User) -> RedirectResponse:
+def _remember_browser[R: Response](request: Request, response: R, user: User) -> R:
     """This browser has signed in to `user`'s account: the account's login cap spares it from now on (until the
     password is reset). Sent back to the auth routes only."""
     email = (user.email or "").strip().lower()
@@ -489,6 +490,7 @@ async def reset_password(
     # they sent stay (mobile_daily.device_id is set to NULL)
     await db.execute(delete(MobileDevice).where(MobileDevice.user_id == user.id))
     await api_tokens.revoke_all(db, user.id)  # and every API key: refused at once, new ones made in Réglages
+    await db.execute(delete(Passkey).where(Passkey.user_id == user.id))  # and every passkey: someone else's too
     await mcp_grants.disconnect(db, user.id)  # and every assistant linked: it asks again
     await db.commit()  # before the redirect: the request that follows it already checks the new session version
     # an account the per-account login cap holds can sign in again: whoever reset it holds its mailbox

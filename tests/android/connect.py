@@ -108,6 +108,26 @@ def connect(name: str, consent: bool) -> None:
     print(f"{name} : connecté", flush=True)
 
 
+def without_password() -> None:
+    """Réglages › « Sans mot de passe » opens the system's sheet and comes back; so does the sign-in page's button, whose
+    code the app's page finishes the sign-in with (docs/connexion-sans-mot-de-passe.md)."""
+    adb("shell", "am", "start", "-W", "-a", "android.intent.action.VIEW", "-d", "paceforge://devices", APP)
+    tap(r"Sans mot de passe\b.*", scroll=True)
+    tap("Activer", scroll=True)
+    find("Se connecter sans mot de passe")
+    shot("sans-mot-de-passe-fenetre")
+    tap("Annuler")
+    tap("Se déconnecter", scroll=True)
+    tap("Se connecter|Connexion", scroll=True)
+    find("Continuer avec ton empreinte", scroll=True)
+    shot("sans-mot-de-passe-connexion")
+    tap("Continuer avec ton empreinte", scroll=True)
+    tap("ENTRER")
+    find("Réglages")
+    shot("sans-mot-de-passe-entre")
+    print("Sans mot de passe : entré", flush=True)
+
+
 def main() -> None:
     OUT.mkdir(exist_ok=True)
     adb("install", "-r", sys.argv[1])
@@ -132,6 +152,7 @@ def main() -> None:
     shot("reglages")
     connect("Strava", consent=False)
     connect("Polar", consent=True)
+    without_password()
 
 
 if __name__ == "__main__":

@@ -19,7 +19,7 @@
             {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
             <div>
                 <label for="email" class="pf-field-label">Email</label>
-                <input type="email" name="email" id="email" required value="{{ email or '' }}"{% if not error %} autofocus{% endif %} autocomplete="email"{% if bad %} aria-invalid="true" aria-describedby="form-error"{% endif %}
+                <input type="email" name="email" id="email" required value="{{ email or '' }}"{% if not error %} autofocus{% endif %} autocomplete="username webauthn"{% if bad %} aria-invalid="true" aria-describedby="form-error"{% endif %}
                        class="pf-input">
             </div>
             <div>
@@ -32,6 +32,8 @@
                 Se connecter
             </button>
         </form>
+
+        {% include "partials/_passkey_login.html" %}
 
         <div class="mt-4 text-center">
             <a href="/auth/forgot-password" class="text-sm text-gray-400 hover:text-gray-600">Mot de passe oublié&#8239;?</a>

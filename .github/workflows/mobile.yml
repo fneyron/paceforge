@@ -146,10 +146,11 @@ jobs:
           export NODE_PATH="$RUNNER_TEMP/pf-browser/node_modules"
           node "$NODE_PATH/playwright/cli.js" install --with-deps chromium webkit
           mkdir -p page-shots
-          nohup python -m uvicorn tests.browser.preview_app:app --host 127.0.0.1 --port 8960 > page-shots/site.log 2>&1 &
+          BASE_URL=http://localhost:8960 nohup python -m uvicorn tests.browser.preview_app:app --host 127.0.0.1 --port 8960 > page-shots/site.log 2>&1 &
           curl --silent --fail --retry 30 --retry-connrefused --retry-delay 2 --output /dev/null http://127.0.0.1:8960/health
           PF_SCREENSHOTS=page-shots node tests/browser/profile-photo.cjs
           node tests/browser/problems.cjs
+          PF_SCREENSHOTS=page-shots node tests/browser/passkey.cjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:

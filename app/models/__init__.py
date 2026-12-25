@@ -20,6 +20,7 @@ from app.models.notification import Notification
 from app.models.nutrition import NutritionProduct
 from app.models.oauth_attempt import OAuthAttempt
 from app.models.official_connection import OfficialConnection, WatchWorkout
+from app.models.passkey import Passkey
 from app.models.plan_ai import PlanAdjustment, PlanAiCall, PlanMessage
 from app.models.problem import AppProblem, ConnectAttempt
 from app.models.push import PushToken
@@ -27,4 +28,4 @@ from app.models.route import Route, RouteCheckpoint
 from app.models.user import User
 
 __all__ = ["ApiToken", "LactateTest", "MuscleTest", "McpGrant", "MobileDaily", "MobileDevice", "OAuthAttempt", "User", "Activity", "Route", "RouteCheckpoint", "NutritionProduct", "HealthSample", "HealthMetric", "CorosConnection", "OAuthClient", "GarminConnection", "OfficialConnection", "CoachingPlan", "CoachingSession",
-           "CoachingLink", "CoachingInvite", "CoachingCalendar", "CoachingBusy", "PlanAiCall", "PlanAdjustment", "PlanMessage", "WatchWorkout", "Event", "EventMember", "PushToken", "Notification", "AppProblem", "ConnectAttempt"]
+           "CoachingLink", "CoachingInvite", "CoachingCalendar", "CoachingBusy", "PlanAiCall", "PlanAdjustment", "PlanMessage", "WatchWorkout", "Event", "EventMember", "PushToken", "Notification", "AppProblem", "ConnectAttempt", "Passkey"]

@@ -21,6 +21,7 @@ os.environ.update(
     POLAR_ACCESSLINK_API_BASE_URL="http://127.0.0.1:8001")
 import app.config  # noqa: E402, F401
 from app.services import strava  # noqa: E402
+from starlette.routing import Route  # noqa: E402
 from tests.browser import preview_app  # noqa: E402
 
 
@@ -66,6 +67,31 @@ async def lifespan(app):
 
 
 site.router.lifespan_context = lifespan
+
+
+# No passkey on http nor on an emulator without an account: the sheet's page here is one link, its answer the real one
+# (services/app_signin), so the app's own way there and back is walked through.
+async def sheet(request):
+    from starlette.responses import HTMLResponse
+
+    return HTMLResponse("<meta name=viewport content='width=device-width'><h1>Fenêtre de connexion</h1>"
+                        "<p style='font-size:40px'><a id=go>ENTRER</a></p><script>"
+                        "go.href='/essai/entrer?lien='+encodeURIComponent(location.hash.slice(1))</script>")
+
+
+async def enter(request):
+    from starlette.responses import RedirectResponse
+
+    from app.services import app_signin
+
+    async with preview_app.factory() as db:
+        athlete = await db.get(preview_app.User, site.state.user_id)
+        digest = app_signin.asked(request.query_params["lien"])
+        return RedirectResponse(app_signin.code(athlete, digest), status_code=303)
+
+
+site.router.routes.insert(0, Route("/mobile/signin/passkey", sheet))
+site.router.routes.insert(0, Route("/essai/entrer", enter))
 
 if __name__ == "__main__":
     import uvicorn

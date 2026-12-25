@@ -89,6 +89,7 @@ async def _settings_context(request: Request, user: User, db: AsyncSession, **fl
     flags.setdefault("api_tokens", await _api_rows(db, user))
     flags.setdefault("api_max", api_tokens.MAX_ACTIVE)
     flags.setdefault("assistants", await _assistant_rows(db, user))
+    flags.setdefault("passkeys", await _passkey_rows(db, user))
     flags.setdefault("mcp_url", mcp_grants.mcp_url())
     flags.setdefault("notif", await notifications.settings_block(db, user))
     flags.setdefault("csrf_token", csrf(request))
@@ -186,6 +187,16 @@ async def _api_rows(db: AsyncSession, user: User) -> list[dict]:
     zone = athlete_zone(user)
     return [{"id": t.id, "name": t.name, "prefix": t.prefix, "health": t.health, "created": _when(t.created_at, zone),
              "last_used": _when(t.last_used_at, zone, with_time=True)} for t in await api_tokens.active(db, user.id)]
+
+
+async def _passkey_rows(db: AsyncSession, user: User) -> list[dict]:
+    """Réglages › Sans mot de passe: the account's passkeys (routers.signin)."""
+    from app.services import passkeys, viz
+    from app.services.timezones import athlete_zone, local_date
+
+    zone = athlete_zone(user)
+    return [{"id": p.id, "name": p.name, "created": viz.d_full(local_date(p.created_at, zone))}
+            for p in await passkeys.of(db, user.id)]
 
 
 async def _assistant_rows(db: AsyncSession, user: User) -> list[dict]:

@@ -1,0 +1,17 @@
+{#- Réglages › « Sans mot de passe »: the passkeys of the account (routers/signin); the row alone in an app too old -#}
+<details class="pf-srow-d scroll-mt-20 pf-passkey" id="passkeys" data-passkey-settings{% if not passkeys %} hidden{% endif %}>
+    <summary class="pf-srow">{{ ic('face') }}<span class="pf-srow-label">Sans mot de passe</span><span class="pf-srow-state {{ 'is-ok' if passkeys else 'is-none' }}"><span class="pf-dot"></span>{{ 'Activé' if passkeys else 'Non activé' }}</span>{{ chev() }}</summary>
+    <div class="pf-srow-body">
+        {% if not passkeys %}<p class="pf-srow-msg">Ouvre ton compte avec <span data-passkey-word>ton visage, ton empreinte ou ton code</span>. Ton mot de passe marche toujours.</p>{% endif %}
+        {% for p in passkeys or [] %}
+        <form method="post" action="/settings/passkeys/{{ p.id }}/delete" class="pf-srow-actions">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <span><b>{{ p.name }}</b> · {{ p.created }}</span>
+            <button type="submit" class="pf-link" aria-label="Retirer {{ p.name }}">Retirer</button>
+        </form>
+        {% endfor %}
+        <p class="pf-note !text-danger" role="alert" data-passkey-error hidden></p>
+        <div class="pf-srow-actions" data-passkey-add hidden><button type="button" class="pf-btn {{ 'pf-btn-secondary' if passkeys else 'pf-btn-primary' }} pf-btn-sm">{{ 'Ajouter cet appareil' if passkeys else 'Activer' }}</button></div>
+    </div>
+</details>
+<script src="/static/js/passkey.js?v={{ request.app.state.asset_v('js/passkey.js') }}"></script>
