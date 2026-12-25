@@ -44,7 +44,7 @@ def middle(node: dict) -> tuple[int, int]:
 
 def find(wanted: str, seconds: int = 90, scroll: bool = False) -> dict:
     """The first node that says `wanted` (a regular expression), in view above the app's tabs."""
-    begun, deadline, woken = time.time(), time.time() + seconds, False
+    begun, deadline = time.time(), time.time() + seconds
     while time.time() < deadline:
         seen = nodes()
         for words, node in seen:
@@ -64,12 +64,11 @@ def find(wanted: str, seconds: int = 90, scroll: bool = False) -> dict:
             if "prend trop de temps" in words:
                 shot("trop-long")
                 raise SystemExit(f"L’app a renoncé en attendant « {wanted} » : {words}")
-        # Chrome's sheet drawn, its page absent from the dump though on screen (25 Dec 2026, 20:36 UTC): a touch on the
-        # empty bottom of the page makes Chrome tell its content
-        if "Close tab" in said and not woken and time.time() - begun > 20:
-            woken = True
-            print(f"Fenêtre de Chrome sans contenu lu, en attendant « {wanted} » : un toucher en bas", flush=True)
-            adb("shell", "input", "tap", "540", "2050")
+        # Chrome's sheet drawn, its page absent from the dump though on screen (25 Dec 2026, 20:36 and 21:02 UTC): each
+        # dump turns accessibility on, then off, and Chrome never finishes the page's tree under one a second. A pause
+        # lets it (mobile-next/mobilecli#415)
+        if "Close tab" in said:
+            time.sleep(6)
         if scroll and time.time() - begun > 15:  # loaded, so further down
             adb("shell", "input", "swipe", "500", "1500", "500", "900", "400")
         time.sleep(1)
@@ -142,7 +141,8 @@ def main() -> None:
     # the app's own question about notifications, which comes when it likes and swallows a touch: answered « no » beforehand
     adb("shell", "pm", "set-permission-flags", APP, "android.permission.POST_NOTIFICATIONS", "user-set", "user-fixed", check=False)
     # Chrome's welcome screens are not the athlete's sign-in
-    flags = "chrome --disable-fre --no-first-run --no-default-browser-check --disable-features=Translate"
+    flags = ("chrome --disable-fre --no-first-run --no-default-browser-check --disable-features=Translate "
+             "--force-renderer-accessibility")
     adb("shell", f"echo '{flags}' > /data/local/tmp/chrome-command-line")
     adb("shell", "am", "set-debug-app", "--persistent", "com.android.chrome")
     adb("shell", "pm", "grant", "com.android.chrome", "android.permission.POST_NOTIFICATIONS", check=False)
