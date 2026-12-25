@@ -114,6 +114,10 @@ class Refused(base.ConnectorError):
     """403: the link does not let PaceForge write (any more)."""
 
 
+class Rejected(base.ConnectorError):
+    """Another 4xx: this session is not taken as it is written; the others are."""
+
+
 class Gone(base.ConnectorError):
     """404 or 410: the plan or the workout is no longer at Wahoo."""
 
@@ -154,6 +158,8 @@ class Api:
             raise Gone(str(r.status_code))
         if r.status_code >= 400:
             logger.warning("Wahoo %s %s answered %d: %s", method, path, r.status_code, r.text[:200])
+            if r.status_code < 500 and r.status_code not in (408, 429):
+                raise Rejected(f"Wahoo a refusé la séance ({r.status_code}) : {r.text[:200]}")
             raise Stop(f"Wahoo répond {r.status_code}.")
         return r
 

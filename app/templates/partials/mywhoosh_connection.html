@@ -13,7 +13,7 @@
 <p class="pf-srow-msg pf-native-only">Depuis un navigateur, sur paceforge.fr › Réglages.</p>
 {% else %}
 {% if oc.missing %}<p class="pf-srow-msg">Intervals.icu n’autorise pas PaceForge à écrire dans ton calendrier&nbsp;: déconnecte, puis reconnecte en l’acceptant.</p>
-{% else %}<p class="pf-srow-kv"><span>Séances vélo à venir envoyées</span><b>{{ oc.sent }}</b></p>{% endif %}
+{% else %}<p class="pf-srow-kv"><span>Séances vélo à venir envoyées</span><b>{{ oc.sent or 0 }}</b></p>{% endif %}
 <p class="pf-srow-msg">Elles arrivent dans le calendrier de MyWhoosh si Intervals.icu y est relié, sur leur site&nbsp;: Profile › Connections.</p>
 <div class="pf-srow-actions">{{ whoosh_link }}</div>
 {% endif %}

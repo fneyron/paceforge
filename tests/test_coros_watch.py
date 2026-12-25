@@ -476,3 +476,16 @@ async def test_the_switch_says_what_the_athlete_must_do(client, db_session):
         conn.workouts_on_at, conn.workouts_plan = on, state
         await db_session.commit()
         assert said in (await client.get("/coaching?refaire=1&outil=montre")).text
+
+
+async def test_the_third_failed_try_in_a_row_is_told_to_the_owner(db_session, fake, caplog):
+    user, plan = await _athlete(db_session)
+    row = await _session(db_session, plan)
+    for i in range(4):
+        fake.lose = {"createTrainingPlan"}
+        fake.plans.clear()
+        await cw.run(db_session, NOW + i * cw.RETRY)
+        for x in (user, plan, row):
+            await db_session.refresh(x)
+    said = [r.levelname for r in caplog.records if "not sent (try" in r.getMessage()]
+    assert said == ["WARNING", "WARNING", "ERROR", "WARNING"]

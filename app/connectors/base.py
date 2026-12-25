@@ -448,9 +448,10 @@ async def status(db: AsyncSession, user_id: int, provider: str) -> dict:
         "missing": module(provider).missing_permissions(conn.scopes),
         "syncing": False,
     })
-    if provider == "mywhoosh":  # it brings nothing: how many of the plan's rides are there, still to come
-        from app.services import watch_targets
+    from app.services import watch_targets
 
+    if provider in watch_targets.TARGETS and watch_targets.enabled(provider) \
+            and watch_targets.TARGETS[provider].granted(conn.scopes):  # the plan's sessions held there, still to come
         out["sent"] = await watch_targets.coming(db, user_id, provider)
     return out
 

@@ -177,6 +177,10 @@ class Refused(base.ConnectorError):
     """Never raised (a 403 marks the link « à reconnecter »): services/watch_targets reads the name."""
 
 
+class Rejected(base.ConnectorError):
+    """Another 4xx: this session is not taken as it is written; the others are."""
+
+
 class Gone(base.ConnectorError):
     """The event is no longer at Intervals.icu."""
 
@@ -202,6 +206,8 @@ class Api:
             raise Gone("404")
         if r.status_code >= 400:
             logger.warning("Intervals.icu %s answered %d: %s", method, r.status_code, r.text[:200])
+            if r.status_code < 500 and r.status_code not in (408, 429):
+                raise Rejected(f"Intervals.icu a refusé la séance ({r.status_code}) : {r.text[:200]}")
             raise Stop(f"Intervals.icu répond {r.status_code}.")
         return r
 

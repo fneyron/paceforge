@@ -25,6 +25,8 @@ turned on, Garmin's permission granted; the hourly round checks every athlete wi
 reaches the watch within the hour) and the daily round sends each one's window again through the hashes (a new day
 enters it, a new maximum heart rate). Garmin's errors never fail the athlete's action: a 429, a 5xx, a timeout stop
 the run, tried again later; a 412 reads the permissions again; a 401 refreshes the token once (base.access_token).
+A session the platform refuses (`Rejected`, a 400 or a 422) never holds back the others: it is left, said once as an
+error (error_alerts mails it), tried again by the hourly round.
 """
 import asyncio
 import hashlib
@@ -47,6 +49,7 @@ DELAY_S = 60  # choix pratique: the task a minute after a change (several change
 RETRY_S = 10 * 60  # a run Garmin stopped (429, 5xx, timeout): tried again 10, 20, 30 min later…
 RETRIES = 3  # … then the hourly round
 CLAIM_TTL = timedelta(minutes=15)
+_said: set[tuple] = set()  # the refusals already said by this process: one alert each, not one an hour
 LET_GO_S = 5  # disconnecting: the sessions sent are deleted within 5 s at most, the rest stays at Garmin
 
 
@@ -105,7 +108,9 @@ async def stale(db: AsyncSession, user_id: int, rows, plan, today: date) -> bool
         return False
     for conn in conns:
         want = {r.id: source_hash(r) for r in eligible(rows, plan, today, TARGETS[conn.provider])}
-        have = {w.session_id: w.source_hash for w in await _records(db, user_id, conn.provider)}
+        # one without its day (the run stopped between the two calls) is not on the watch yet
+        have = {w.session_id: w.source_hash if w.schedule_id is not None else None
+                for w in await _records(db, user_id, conn.provider)}
         if have != want:
             return True
     return False
@@ -224,12 +229,18 @@ async def run(db: AsyncSession, user_id: int, now: datetime | None = None) -> di
     out = {}
     for provider in TARGETS:
         if enabled(provider):
-            out[provider] = await run_target(db, user_id, provider, now)
+            try:
+                out[provider] = await run_target(db, user_id, provider, now)
+            except Exception:  # never the other watches held back
+                await db.rollback()
+                logger.exception("Watch targets: the sending to %s failed for user %d", provider, user_id)
+                out[provider] = "failed"
     return out
 
 
 async def run_target(db: AsyncSession, user_id: int, provider: str, now: datetime | None = None) -> str:
     """One target: « done », « idle » (nothing to send or delete), « later » (Garmin stopped it: tried again),
+    « partial » (a session refused, the others sent),
     « busy » (another worker holds the link), « refused » (no permission), « reauth », « gone » (no link)."""
     from app.models.user import User
 
@@ -275,7 +286,7 @@ async def run_target(db: AsyncSession, user_id: int, provider: str, now: datetim
 async def _apply(db, conn, spec, records: list[WatchWorkout], want: dict, rows: dict, today: date) -> str:
     from app.services import coaching as co
 
-    calls = 0
+    calls, refused = 0, False
     gone = [w for w in records if w.session_id not in want]
     have = {w.session_id: w for w in records if w.session_id in want}
     async with base.http_client() as client:
@@ -287,48 +298,20 @@ async def _apply(db, conn, spec, records: list[WatchWorkout], want: dict, rows: 
                     await db.delete(w)  # the past, or done: left as it is on the watch
                     await db.commit()
                     continue
-                await _delete(api, w)
+                try:
+                    await _delete(api, w)
+                except spec.Rejected as e:
+                    refused = _refusal(conn, w.session_id, w.payload_hash, e)
+                    continue
                 await db.delete(w)
                 await db.commit()
             for sid, (row, payload, digest, source) in sorted(want.items(), key=lambda x: (x[1][0].day, x[0])):
-                found = have.get(sid)
                 api.payload = payload  # what a schedule may repeat of its session (Wahoo's)
-                rewritten = False
-                now = datetime.now(timezone.utc)
-                if found is None:
-                    wid = await api.create(payload)
-                    w = WatchWorkout(user_id=conn.user_id, provider=conn.provider, session_id=sid, day=row.day,
-                                     workout_id=wid, schedule_id=None, payload_hash=digest, source_hash=source,
-                                     updated_at=now)
-                    db.add(w)
-                    await db.commit()  # the workout exists at Garmin: never made twice
-                else:
-                    w = found
-                    if w.payload_hash != digest:
-                        try:
-                            await api.update(w.workout_id, payload)
-                        except spec.Gone:  # deleted at Garmin meanwhile: made again, its old date let go
-                            if w.schedule_id is not None:
-                                try:
-                                    await api.unschedule(w.schedule_id)
-                                except spec.Gone:
-                                    pass
-                            w.workout_id, w.schedule_id = await api.create(payload), None
-                        w.payload_hash = digest
-                        rewritten = getattr(spec, "SCHEDULE_SAYS", False)
-                if w.schedule_id is None:
-                    w.schedule_id, w.day = await api.schedule(w.workout_id, row.day), row.day
-                elif w.day != row.day or rewritten:
-                    try:
-                        await api.reschedule(w.schedule_id, w.workout_id, row.day)
-                    except spec.Gone:
-                        w.schedule_id = await api.schedule(w.workout_id, row.day)
-                    w.day = row.day
-                if w.source_hash != source:
-                    w.source_hash = source
-                if db.is_modified(w):
-                    w.updated_at = now
-                await db.commit()
+                try:
+                    await _put(db, conn, api, have.get(sid), sid, row, payload, digest, source)
+                except spec.Rejected as e:
+                    await db.commit()
+                    refused = _refusal(conn, sid, digest, e)
             calls = api.calls
         except spec.Stop as e:
             await db.commit()
@@ -346,9 +329,58 @@ async def _apply(db, conn, spec, records: list[WatchWorkout], want: dict, rows: 
             await db.rollback()
             logger.info("Watch targets: %s link of user %d not usable (%s)", conn.provider, conn.user_id, e)
             return "reauth"
+    if refused:
+        return "partial"
     if calls:
         logger.info("Watch targets: %s in step for user %d (%d calls)", conn.provider, conn.user_id, calls)
     return "done" if calls else "idle"
+
+
+async def _put(db, conn, api, w: WatchWorkout | None, sid: int, row, payload: dict, digest: str, source: str) -> None:
+    """One session on its day at the provider: made, written again, moved, or nothing when it is already so."""
+    spec = TARGETS[conn.provider]
+    now = datetime.now(timezone.utc)
+    says = getattr(spec, "SCHEDULE_SAYS", False)
+    rewritten = False
+    if w is None:
+        w = WatchWorkout(user_id=conn.user_id, provider=conn.provider, session_id=sid, day=row.day,
+                         workout_id=await api.create(payload), schedule_id=None, payload_hash=digest,
+                         source_hash=source, updated_at=now)
+        db.add(w)
+        await db.commit()  # the workout exists at Garmin: never made twice
+    elif w.payload_hash != digest:
+        try:
+            await api.update(w.workout_id, payload)
+        except spec.Gone:  # deleted at Garmin meanwhile: made again, its old date let go
+            if w.schedule_id is not None:
+                try:
+                    await api.unschedule(w.schedule_id)
+                except spec.Gone:
+                    pass
+            w.workout_id, w.schedule_id = await api.create(payload), None
+        rewritten = says and w.schedule_id is not None
+        if not rewritten:  # else once its day repeats it too: a run stopped in between writes both again
+            w.payload_hash = digest
+    if w.schedule_id is None:
+        w.schedule_id, w.day = await api.schedule(w.workout_id, row.day), row.day
+    elif w.day != row.day or rewritten:
+        try:
+            await api.reschedule(w.schedule_id, w.workout_id, row.day)
+        except spec.Gone:
+            w.schedule_id = await api.schedule(w.workout_id, row.day)
+        w.day = row.day
+    w.payload_hash, w.source_hash = digest, source
+    if db.is_modified(w):
+        w.updated_at = now
+    await db.commit()
+
+
+def _refusal(conn, session_id: int | None, digest: str, e: Exception) -> bool:
+    key = (conn.provider, session_id, digest)
+    logger.log(logging.WARNING if key in _said else logging.ERROR,
+               "Watch targets: %s refused session %s of user %d: %s", conn.provider, session_id, conn.user_id, e)
+    _said.add(key)
+    return True
 
 
 async def _delete(api, w: WatchWorkout) -> None:

@@ -64,6 +64,7 @@ START_WITHIN = timedelta(days=14)  # COROS's: a plan starts within two weeks
 CLAIM_TTL = timedelta(minutes=10)
 LOOK_AGAIN = timedelta(hours=1)  # another plan in progress: still there?
 RETRY = timedelta(hours=1)  # after a failure
+ALERT_AFTER = 3  # choix pratique: tries failed in a row before the owner is told
 RUNNING, CYCLING, REST = 1, 2, 4  # sportType
 WARMUP, TRAINING, RECOVERY, COOLDOWN = 1, 2, 3, 4  # sectionType
 BY_TIME, OPEN = 2, 4  # targetType
@@ -346,7 +347,7 @@ async def _bring(db: AsyncSession, user: User, conn: CorosConnection, state: dic
                 if made is not None:
                     state["plans"].append(made)
                     wrote += len(made["days"])
-                await keep(gate=_gate(rows, today), failed_at=None)
+                await keep(gate=_gate(rows, today), failed_at=None, failures=0)
             finally:
                 await api.close()
     except (coros.CorosAuthError, coros.CorosKeyError, coros.McpUnauthorized) as e:
@@ -356,9 +357,13 @@ async def _bring(db: AsyncSession, user: User, conn: CorosConnection, state: dic
         await db.rollback()
         await db.refresh(conn)
         # looked again at the next try: a plan made whose answer was lost is found, one quit in the COROS app is seen
-        conn.workouts_plan = {**(conn.workouts_plan or {}), "failed_at": now.isoformat(), "looked_on": None}
+        kept = conn.workouts_plan or {}
+        failures = int(kept.get("failures") or 0) + 1
+        conn.workouts_plan = {**kept, "failed_at": now.isoformat(), "failures": failures, "looked_on": None}
         await db.commit()
-        logger.warning("COROS watch: the sessions of user %d not sent: %r", user_id, e)
+        # one try an hour: the third in a row is no passing outage, and is mailed once (error_alerts)
+        logger.log(logging.ERROR if failures == ALERT_AFTER else logging.WARNING,
+                   "COROS watch: the sessions of user %d not sent (try %d): %r", user_id, failures, e)
     return wrote
 
 
