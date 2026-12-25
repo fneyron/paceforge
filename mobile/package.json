@@ -39,7 +39,7 @@
     "ios": "expo run:ios",
     "web": "expo start --web",
     "typecheck": "tsc --noEmit",
-    "test": "tsx --test src/*.test.ts",
+    "test": "tsx --test src/*.test.ts scripts/*.test.mjs",
     "lint": "expo lint"
   },
   "private": true

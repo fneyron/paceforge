@@ -43,6 +43,20 @@ Un envoi terminé doit encore être traité par Apple. Vérifier la nouvelle ver
 [TestFlight](https://appstoreconnect.apple.com/apps/6821579538/testflight/ios) avant
 d'annoncer qu'elle est installable. Cet envoi ne publie pas l'app sur l'App Store public.
 
+## Les testeurs externes reçoivent chaque version
+
+Apple ne donne une nouvelle version d’elle-même qu’aux testeurs internes. Le groupe
+externe « Proches » ne reçoit que les versions qu’on lui ajoute : la fin du workflow
+(`ios-testers.yml`, `mobile/scripts/testflight-distribute.mjs`) attend le traitement
+d’Apple, ajoute la version au groupe et l’envoie en revue bêta. Les testeurs sont
+prévenus par TestFlight dès qu’Apple l’accepte : tout de suite en général quand la
+version (`1.1.0`) a déjà été acceptée, après une revue au premier envoi d’une nouvelle.
+
+Le script lit avec `EXPO_TOKEN` la clé App Store Connect avec laquelle EAS envoie déjà
+l’app ; elle reste en mémoire et n’est jamais affichée. Pour une version déjà sur
+TestFlight, lancer **Give an iPhone build to the external testers** depuis `main` avec
+son numéro.
+
 ## Synchronisation en arrière-plan : régénérer le profil une fois
 
 Depuis la synchronisation en arrière-plan, l'application signe avec
