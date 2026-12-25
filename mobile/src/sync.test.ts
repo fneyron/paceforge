@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ApiError, rejectedField } from './api';
+import { HEALTH_MISSING, HEALTH_UNSUPPORTED, healthMissing, HealthUnavailable } from './health-read';
 import { consentIssue, due, fullDue, reportText, syncIssue, syncHealth, SyncReport } from './sync';
 import type { Daily, HealthResult, SleepResult } from './types';
 import type { AppleNight } from './night-samples';
@@ -235,4 +236,20 @@ test('a night refused without the consent stops the queue: the following nights 
   assert.equal(report.consent, true); assert.equal(report.complete, false);
   assert.deepEqual(report.notices, ['Accepte.']);
   assert.equal(reportText(report), 'Accepte.');
+});
+
+test('a phone without Health Connect: its sentence alone, nothing read or sent', async () => {
+  const { deps, events } = fixture();
+  deps.daily = async () => { throw new HealthUnavailable(HEALTH_MISSING); };
+  const report = await syncHealth(deps);
+  assert.deepEqual(events, []);
+  assert.deepEqual(report.notices, [HEALTH_MISSING], 'no step prefix, no « nuits restent » line');
+  assert.equal(report.complete, false); assert.equal(report.pending, false);
+  assert.equal(syncIssue(report, 'Health Connect'), HEALTH_MISSING, 'the service named once');
+});
+
+test('what the phone says of Health Connect: there, to install or update, never', () => {
+  assert.equal(healthMissing(3), '');
+  assert.equal(healthMissing(2), HEALTH_MISSING);
+  assert.equal(healthMissing(1), HEALTH_UNSUPPORTED);
 });
