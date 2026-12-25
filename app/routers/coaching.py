@@ -280,6 +280,12 @@ async def _view(db: AsyncSession, scope: Scope, state: co.State, *, d: date | No
     from app.services import events as ev
 
     page["events"] = await ev.for_calendar(db, scope.athlete.id, day - timedelta(days=45), day + timedelta(days=45))
+    # … and on the whole road: a dot on their week's bar, and the next thing to come, said in one line
+    bars = page["strip"]["bars"] if page.get("strip") else []
+    today = state.clock.today
+    road = await ev.for_calendar(db, scope.athlete.id, date.fromisoformat(bars[0]["monday"]) if bars else today,
+                                 today + timedelta(days=ev.MAX_AHEAD_DAYS))  # past the plan's last week too
+    cs_.mark_events(page, state, road, link=not scope.coach)
     # the weekly session shown that day: its form, opened from the session itself (« Modifier »)
     for s in page["detail"]["sessions"]:
         if any(a["kind"] == "fixed" for a in s["actions"]):
@@ -731,11 +737,10 @@ async def _page(request: Request, db: AsyncSession, scope: Scope, d: str | None,
 
 
 async def _events(db: AsyncSession, user: User, today: date) -> dict:
-    """The line above the calendar (Coaching › Événements): the next ones the athlete comes to, and the
-    invitations not answered yet."""
+    """The card above the calendar (Coaching › Événements): the invitations not answered yet."""
     from app.services import events as ev
 
-    return {"next": await ev.next_ones(db, user.id, today), "pending": await ev.pending(db, user.id, today)}
+    return {"pending": await ev.pending(db, user.id, today)}
 
 
 class PushIn(BaseModel):

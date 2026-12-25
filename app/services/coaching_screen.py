@@ -440,6 +440,30 @@ def volume_line(state: co.State) -> str | None:
     return rp.fr(text) or text
 
 
+def mark_events(page: dict, state: co.State, road: dict[str, list[dict]], link: bool) -> None:
+    """The events of the plan's weeks, on what the page shows already (owner, 25 Dec 2026: « Comment voir facilement
+    les événements objectifs etc sans surcharger »): a dot on their week's bar, named in its bubble and its label; and
+    `upnext`, the nearest thing to come before the goal, an event or a race on the way, in one line."""
+    bars = {b["monday"]: b for b in (page.get("strip") or {}).get("bars", [])}
+    for iso, events in road.items():
+        bar = bars.get(cp.monday_of(date.fromisoformat(iso)).isoformat())
+        for e in events:
+            if bar is not None and e["title"] not in bar.setdefault("events", []):
+                bar["events"].append(e["title"])
+                bar["tip"] += f" · {e['title']}"
+                bar["aria"] += f", {e['kind_label'].lower()} {e['title']}"
+    today = state.clock.today
+    ahead = [(date.fromisoformat(iso), e["title"], f"/coaching/evenements/{e['id']}" if link else None, "event")
+             for iso, events in road.items() for e in events if date.fromisoformat(iso) >= today]
+    ahead += [(r.day, cp.race_name(r.structure) or "Course", None, "race") for r in state.rows
+              if r.kind != cp.RACE and cv.is_race(r.kind, r.structure) and r.status == co.PLANNED and r.day >= today]
+    day, title, href, kind = min(ahead, key=lambda a: a[0], default=(None, None, None, None))
+    page["upnext"] = None if day is None else {
+        "title": title, "kind": kind, "when": "aujourd’hui" if day == today else f"{JOURS[day.weekday()]} {day.day} {MOIS[day.month - 1]}",
+        "left": f"J-{(day - today).days}" if day > today else None,
+        "href": href or f"{page.get('base') or '/coaching'}?jour={day.isoformat()}"}
+
+
 def strip(state: co.State, shown: set[date], selected: date | None = None) -> dict | None:
     """Every week of the plan a bar as tall as its planned time (against the plan's biggest week), coloured by its
     phase; the current week marked « cette semaine »; the tallest and the current one labelled with their hours;

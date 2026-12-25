@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
-import { agendaReturnUrl, agendaScheme, agendaSheetUrl, appShellScript, backScript, calendarFeedUrl, calendarOrigin, destinations, isBridgeUrl, messagePageUrl, prepareNavigationScript, refreshable, reloadable, sameScreen, screenUrl, senderUrl, soft, tabAgainScript, tabForUrl, tabNavigationScript, tabs } from './navigation';
+import { agendaReturnUrl, agendaScheme, agendaSheetUrl, appShellScript, backScript, calendarFeedUrl, calendarOrigin, destinations, invitationUrl, isBridgeUrl, messagePageUrl, prepareNavigationScript, refreshable, reloadable, sameScreen, screenUrl, senderUrl, sharedMessage, soft, tabAgainScript, tabForUrl, tabNavigationScript, tabs } from './navigation';
 
 test('internal detail pages keep the right native tab; external URLs cannot change it', () => {
   assert.equal(tabForUrl('https://paceforge.fr/accueil'), 'health');
@@ -216,4 +216,18 @@ test('Android names the site alone as the sender of a message: the page says whi
   assert.equal(senderUrl(site, 'not json', shown), shown);
   assert.equal(senderUrl(site + '/sante', from(site + '/settings'), shown), site + '/sante', 'iOS names the page: unchanged');
   assert.equal(senderUrl('https://evil.example', from(site + '/settings'), shown), 'https://evil.example', 'another origin is never renamed');
+});
+
+test('an event\'s invitation opens in the app, and only an invitation of this site is shared', () => {
+  const token = 'ld3B8jrhBvPUWb4a1NBJ8UtA', url = `https://paceforge.fr/coaching/evenements/invitation/${token}`;
+  assert.equal(invitationUrl('paceforge://evenement/' + token), url);
+  for (const link of ['paceforge://evenement/', 'paceforge://evenement/court', `paceforge://evenement/${token}/x`, `paceforge://evenement/${token}?a=1`,
+    `paceforge://evenement/../../${token}`, `https://evil.test/evenement/${token}`]) assert.equal(invitationUrl(link), null, link);
+  const page = 'https://paceforge.fr/coaching/evenements/4', data = { type: 'share', text: 'Sortie, samedi. Tu viens ?', url };
+  assert.equal(sharedMessage(page, data), `Sortie, samedi. Tu viens ?\n${url}`);
+  assert.equal(sharedMessage('https://paceforge.fr', data), `Sortie, samedi. Tu viens ?\n${url}`, 'Android names the site alone');
+  assert.equal(sharedMessage('https://evil.test/', data), null);
+  for (const bad of [{ ...data, url: 'https://evil.test/' }, { ...data, url: 'https://paceforge.fr/settings' }, { ...data, url: url + '?x=1' }, { ...data, text: 'x'.repeat(401) }, { ...data, type: 'autre' }, null]) {
+    assert.equal(sharedMessage(page, bad), null);
+  }
 });

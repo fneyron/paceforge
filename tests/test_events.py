@@ -207,7 +207,14 @@ async def test_the_coaching_page_shows_the_events(client, db_session, monkeypatc
     page = await coach_as(client, me).get(f"/coaching?jour={day.isoformat()}")
     assert page.status_code == 200
     assert 'class="pf-cal-event is-sortie' in page.text and "Footing du club" in page.text
-    assert 'id="coach-events-all"' in page.text and 'href="/coaching/evenements/' in page.text
+    # on the road too: a dot on its week's bar, named in the bar's label, and one line under it (owner, 25 Dec 2026:
+    # « Comment voir facilement les événements objectifs etc sans surcharger »); the card is for invitations only
+    assert 'id="coach-events-all"' not in page.text and 'href="/coaching/evenements/' in page.text
+    up = re.search(r'<a class="pf-cal-upnext is-event" id="coach-upnext" href="/coaching/evenements/\d+">.*?</a>', page.text, re.S)[0]
+    assert "Footing du club" in up and "J-2" in up
+    bars = re.findall(r'<a class="pf-cal-bar[^>]*aria-label="([^"]*)"[^>]*>(.*?)</a>', page.text, re.S)
+    assert [("Footing du club" in label, "<u " in inner) for label, inner in bars].count((True, True)) == 1
+    assert all(("Footing du club" in label) == ("<u " in inner) for label, inner in bars)
 
 
 def test_migration_roundtrip(tmp_path):
@@ -268,3 +275,46 @@ async def test_coachings_plus_fills_in_the_day_open(client, db_session):
     for odd in ("2020-01-01", "demain"):
         page, _ = await _as(client, org, f"/coaching/evenements/nouveau?jour={odd}")
         assert page.status_code == 200 and 'name="starts_on" required value=""' in page.text
+
+
+async def test_several_people_invited_at_once_and_a_full_event_by_its_link(client, db_session):
+    """Owner, 25 Dec 2026: « Fait une passe sur la gestion des événements comment on invite des gens ». People picked
+    together, all or none; « Complet » by the link says so (it answered a server error) and lists nobody."""
+    from app.models.notification import Notification
+
+    org, a, b, c = (User(email=f"{n}@x.fr", email_verified=True, firstname=n.title(), lastname="Martin")
+                    for n in ("org", "ana", "bob", "cyr"))
+    db_session.add_all([org, a, b, c])
+    await db_session.flush()
+    db_session.add_all([CoachingLink(athlete_id=org.id, coach_id=a.id), CoachingLink(athlete_id=b.id, coach_id=org.id)])
+    now = datetime.now(timezone.utc)
+    day = now.date() + timedelta(days=6)
+    event = await ev.create(db_session, org, ev.parse(form(starts_on=day.isoformat(), capacity="2"), now.date()), now)
+    await db_session.commit()
+    ids, url, token_url = [a.id, b.id, c.id], f"/coaching/evenements/{event.id}", event.invite_token
+    page, token = await _as(client, org, url)
+    assert page.text.index('id="inviter"') < page.text.index('id="membres"')
+    assert 'data-share-text="Sortie longue, ' in page.text and "Tu viens ?" in page.text
+    for bad in ([], [ids[0], ids[2]]):  # nobody; one of them not known
+        r = await client.post(url + "/inviter", data={"csrf_token": token, "user_id": [str(i) for i in bad]})
+        assert r.status_code == 400
+    assert await ev.member_of(db_session, event.id, ids[0]) is None
+    r = await client.post(url + "/inviter", data={"csrf_token": token, "user_id": [str(i) for i in ids[:2]]})
+    assert r.status_code == 303 and r.headers["location"] == f"{url}?invites=2"
+    assert "2 invitations envoyées." in (await client.get(r.headers["location"])).text
+    told = (await db_session.scalars(select(Notification).order_by(Notification.user_id))).all()
+    assert [(n.user_id, n.key, n.mail) for n in told] == [(i, f"invitation:{event.id}", True) for i in ids[:2]]
+
+    _, token = await _as(client, a, url)
+    assert (await client.post(url + "/reponse", data={"csrf_token": token, "answer": "oui"})).status_code == 303
+    link = f"/coaching/evenements/invitation/{token_url}"
+    _, token = await _as(client, c, link)
+    full = await client.post(link, data={"csrf_token": token, "answer": "oui"})
+    assert full.status_code == 400 and "Complet" in full.text and "Sortie longue" in full.text
+    assert await ev.member_of(db_session, event.id, ids[2]) is None
+    assert (await client.post(link, data={"csrf_token": token, "answer": "peutetre"})).status_code == 303
+
+    client.cookies.clear()
+    out = (await client.get(link)).text  # what a message shows of the link, and the app's own way in
+    assert re.search(r'og:title" content="Sortie longue · ', out) and "Parking" not in out
+    assert f'href="paceforge://evenement/{token_url}" hidden' in out

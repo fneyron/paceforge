@@ -34,6 +34,14 @@ const bundle=fs.readFileSync(process.env.NATIVE_PREVIEW_BUNDLE||'/tmp/paceforge-
   await reading.getByRole('tab',{name:'Coaching',exact:true}).click();await reading.waitForFunction(()=>new URL(actual).pathname==='/coaching');
   await reading.evaluate(()=>releaseHealth());await reading.waitForFunction(()=>writes.some(u=>u.endsWith('/api/mobile/daily')));await reading.waitForTimeout(300);
   assert.ok(await reading.evaluate(()=>new URL(actual).pathname==='/coaching'),'sync completion restored an obsolete tab');await reading.close();
+  // an event: its link shared through the system's sheet, its invitation opened by the app's own address (docs/evenements.md)
+  const invited=await page();await invited.waitForFunction(()=>window.nonce);await invited.evaluate(()=>reply());await invited.waitForFunction(()=>collects===1);
+  const invitation='https://paceforge.fr/coaching/evenements/invitation/ld3B8jrhBvPUWb4a1NBJ8UtA';
+  await invited.evaluate(url=>{webMessage({type:'share',text:'Tu viens ?',url:'https://evil.test/'});webMessage({type:'share',text:'Tu viens ?',url});},invitation);
+  assert.deepEqual(await invited.evaluate(()=>shared),[{message:'Tu viens ?\n'+invitation}]);
+  await invited.evaluate(()=>appLink('paceforge://evenement/ld3B8jrhBvPUWb4a1NBJ8UtA'));
+  await invited.waitForFunction(url=>actual.split('?')[0]===url,invitation);
+  await invited.close();
   const cancelled=await page();await cancelled.waitForFunction(()=>window.nonce);
   await cancelled.evaluate(()=>{window.holdHealth=true;void reply();});await cancelled.waitForFunction(()=>window.releaseHealth);
   await cancelled.evaluate(()=>{followLink('https://paceforge.fr/auth/logout');navigate('https://paceforge.fr/auth/login');releaseHealth();});

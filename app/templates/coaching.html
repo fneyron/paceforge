@@ -52,12 +52,11 @@
         change the plan has « Modifier » on the plan's line, as on their own (partials/coaching_main.html) -#}
     {% if scope.readonly %}<p class="pf-cal-text" id="coach-readonly">{{ athlete_name }} te montre son plan : tu le vois, sans le modifier.</p>{% endif %}
 
-    {#- Coaching › Événements (docs/evenements.md), above the calendar (owner, 22 Dec 2026: at the bottom « on ne sais
-        même pas qu’il existe »): one line, only when something waits — an invitation to answer, else the next event.
-        Creating one: « + »; the whole list: « + » › « Mes événements » -#}
-    {% if events and (events.pending or events.next) %}
-    {% set e = none if events.pending else events.next[0] %}
-    <a class="pf-ev-next{{ ' is-pending' if events.pending }}" id="coach-events-all" href="/coaching/evenements{% if e %}/{{ e.event.id }}{% endif %}">{{ icon("flag", "w-5 h-5", "1.9") }}<span>{% if e %}<b>{{ e.event.title }}</b><small>{{ e.when }}{% if e.member.answer == "peutetre" %} · peut-être{% endif %}</small>{% else %}<b>{{ events.pending }} {{ "invitation" if events.pending == 1 else "invitations" }} à répondre</b><small>Mes événements</small>{% endif %}</span>{{ icon("chev-r", "pf-chev") }}</a>
+    {#- Coaching › Événements (docs/evenements.md): a card only when an invitation waits; what is to come is on the road
+        below, a dot on its week and one line (owner, 25 Dec 2026: « sans surcharger »). Creating one: « + »; the whole
+        list: « + » › « Mes événements » -#}
+    {% if events and events.pending %}
+    <a class="pf-ev-next is-pending" id="coach-events-all" href="/coaching/evenements">{{ icon("group", "w-5 h-5", "1.9") }}<span><b>{{ events.pending }} {{ "invitation" if events.pending == 1 else "invitations" }} à répondre</b><small>Mes événements</small></span>{{ icon("chev-r", "pf-chev") }}</a>
     {% endif %}
 
     {% include "partials/coaching_main.html" %}
