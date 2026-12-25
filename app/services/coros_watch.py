@@ -1,28 +1,35 @@
 """Coaching › « Envoyer mes séances sur ma montre » (owner, 22 Dec 2026: « et c'est envoyé à la montre ? »): the plan's
-sessions of the next WINDOW_DAYS days as structured workouts in the athlete's COROS calendar, through the link they
-already have (COROS's MCP server, app/services/coros).
+coming weeks as a training plan named « PaceForge » in the athlete's COROS calendar, through the link they already have
+(COROS's MCP server, app/services/coros).
 
-Why a week ahead (owner, 25 Dec 2026: « Les séances ne sont pas envoyé à la montre »): a watch takes COROS's calendar
+Why weeks ahead (owner, 25 Dec 2026: « Les séances ne sont pas envoyé à la montre »): a watch takes COROS's calendar
 only when it syncs with the COROS app on the phone. Until that day a session left on its own morning at 5:00: at COROS,
-but not on the watch of an athlete who had not opened the COROS app since. Sent ahead, any sync of the week brings it.
+but not on the watch of an athlete who had not opened the COROS app since. Sent ahead, any sync brings it.
 
-COROS lets PaceForge create a scheduled workout and rewrite it on its day, never move nor delete it. So a record
-(watch_workouts, provider « coros », workout_id = COROS's idInPlan) is a place on a day: a session that moves leaves its
-place, taken by the session that comes to that day, else rewritten as « Repos » (`BLANK`), and rewritten again when a
-session comes back. The same for a session cancelled and a plan stopped. Off, the switch sends nothing more and what was
-sent stays at COROS.
+Why a plan and not workouts put on their days (owner, the same day, « Oui, un plan PaceForge dans COROS »): COROS never
+lets PaceForge remove a workout alone on a day, but a plan's day can be cleared. A session that moves leaves its day.
+The price: a watch holds one COROS plan at a time, so another one in progress is said on the switch (`offer`).
+
+COROS's rules (its tools' own descriptions, tried for real on 25 Dec 2026): a plan is 4 to 16 natural weeks, ends on a
+Sunday, starts within 14 days, and its last week holds a workout; an update names the days it replaces, a rest entry
+clears one, a day with a workout done is kept. So the plan covers this week and the next three, is made longer each
+week, and another one follows it after 16. Without a session to put in the last week (a plan stopped, a race close),
+one line says it is the end (`END`).
 
 Who: an athlete with Coaching, a usable COROS link and the switch on in Coaching › « Modifier mon plan »
-(coros_connections.workouts_on_at, off by default: COROS's consent page never spoke of writing).
+(coros_connections.workouts_on_at, off by default: COROS's consent page never spoke of writing). Off, nothing more is
+sent and what was sent stays at COROS. A plan the athlete quit, deleted or rearranged in the COROS app can no longer be
+written: the switch goes off and says why, it is never made again behind their back.
 
-When (`run`, every ten minutes, beat: paceforge.coros_workouts): from FIRST_HOUR to LAST_HOUR on the athlete's clock.
-The first round of the day reads the plan as its page would, then sends; it also compares each payload again (a new
-maximum heart rate). A session on a day marked « Indispo » is sent like any other: the athlete may well run it (owner,
-23 Dec 2026). A session that changes is rewritten; one done is never touched.
+When (`run`, every ten minutes, beat: paceforge.coros_workouts): from FIRST_HOUR to LAST_HOUR on the athlete's clock,
+and only when the sessions changed (`_gate`: once a day at least, a new maximum heart rate). The first round of the day
+reads the plan as its page would. A session on a day marked « Indispo » is sent like any other: the athlete may well run
+it (owner, 23 Dec 2026). A day behind, or with a session done, is never touched.
 
-Never twice: the record is committed before the call, and the day's calendar is read before creating: a session of the
-same name already there is taken as sent. A workout the athlete deleted in the COROS app is not put back. A failure
-waits RETRY, and never touches the sync's state.
+What is remembered (coros_connections.workouts_plan): the plans still running (id, first day, weeks, the hash of each
+day sent). Never twice: one worker at a time (`claim`), and the plans at COROS are read before one is made, a
+« PaceForge » already there taken back (an answer lost, a link made again). A failure waits RETRY, and never touches the
+sync's state.
 
 The mapping (`course`) is Garmin's (connectors/garmin_training.steps: the same steps, the plan's own targets, nothing
 computed here), said COROS's way: durations in seconds, a pace range in s/km (threshold and « vite » efforts), else the
@@ -34,11 +41,11 @@ import json
 import logging
 import math
 import re
+from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 
 import httpx
-from sqlalchemy import delete, select
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy import delete, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.connectors import garmin_training as gt
@@ -51,10 +58,13 @@ logger = logging.getLogger(__name__)
 
 PROVIDER = "coros"
 FIRST_HOUR, LAST_HOUR = 5, 22  # choix pratique: before an early run; past 22:00 today's session no longer matters
-WINDOW_DAYS = 7  # today included; what COROS's own partners (V.O2) keep ahead
+PLAN_NAME = "PaceForge"  # how a plan of ours is found again at COROS
+MIN_WEEKS, MAX_WEEKS = 4, 16  # COROS's
+START_WITHIN = timedelta(days=14)  # COROS's: a plan starts within two weeks
+CLAIM_TTL = timedelta(minutes=10)
+LOOK_AGAIN = timedelta(hours=1)  # another plan in progress: still there?
 RETRY = timedelta(hours=1)  # after a failure
-PENDING, LEFT = 0, -1  # workout_id: not known at COROS yet; no longer ours to change
-RUNNING, CYCLING = 1, 2  # sportType
+RUNNING, CYCLING, REST = 1, 2, 4  # sportType
 WARMUP, TRAINING, RECOVERY, COOLDOWN = 1, 2, 3, 4  # sectionType
 BY_TIME, OPEN = 2, 4  # targetType
 BY_HEART_RATE, BY_PACE = 1, 2  # intensityType
@@ -63,15 +73,17 @@ MAX_REPEATS = 20
 BPM, PACE_S = (30, 240), (120, 1499)  # what COROS accepts
 SHORTEST_COOLDOWN_S = 180  # choix pratique: the last recovery is taken off a cool-down that keeps 3 min at least
 
-# what a place without a session says: COROS has no way to remove it
-BLANK = {"sportType": RUNNING, "courseName": "Repos",
-         "courseDescription": "La séance prévue ce jour a été déplacée ou annulée dans PaceForge.",
-         "sections": [{"sectionType": TRAINING, "targetType": OPEN}]}
-BLANK_HASH = "blank"  # its source_hash
+CLEARED = {"sportType": REST, "courseName": "Repos", "courseDescription": "Pas de séance ce jour.", "sections": []}
+END = {"sportType": RUNNING, "courseName": "Fin du plan PaceForge",
+       "courseDescription": "Rien à faire ce jour. La suite s'écrit dans PaceForge.",
+       "sections": [{"sectionType": TRAINING, "targetType": OPEN}]}
+OVERVIEW = "Tes séances PaceForge. Elles suivent ton plan : change-les dans PaceForge, pas ici."
+UNKNOWN = "?"  # the hash of a day of a plan taken back: written again whatever it holds
 
-_ID = re.compile(r"idInPlan:\s*(\d+)")
-_EDITABLE = re.compile(r"^Editable via MCP:\s*yes", re.M | re.I)
-_NOT_THERE = "No standalone scheduled workout"
+_MADE = re.compile(r"^Plan ID:\s*(\d+)", re.M)
+_UPDATED = "updated successfully"
+_ENTRY = re.compile(r"^\d+\. (?P<name>.*?) \[[^\]]*\] \[[^\]]*\]\s*$", re.M)
+_DATES = re.compile(r"Dates:\s*(\d{4}-\d\d-\d\d) to (\d{4}-\d\d-\d\d)")
 
 
 # ── the mapping ─────────────────────────────────────────────────────────────
@@ -125,29 +137,30 @@ def course(row, *, reference: float | None, critical=None, goal=None) -> dict:
             "sections": sections}
 
 
-def digest(payload: dict) -> str:
+def digest(payload) -> str:
     return hashlib.sha256(json.dumps(payload, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
 
 
 # ── COROS's answers ─────────────────────────────────────────────────────────
 
-def id_of(text: str) -> int | None:
-    found = _ID.search(text or "")
-    return int(found[1]) if found else None
+@dataclass
+class Listed:
+    """A plan in progress as queryTrainingPlanLibrary tells it."""
+    id: str
+    name: str
+    start: date
+    end: date
+    ours: bool  # an execution PaceForge may write
 
 
-def ids_named(text: str, name: str) -> list[int]:
-    """The idInPlan of each workout called `name` in queryTrainingSchedule's text (its name on a line of its own, its
-    idInPlan a few lines below, a blank line between two workouts)."""
-    out, inside = [], False
-    for line in (x.strip() for x in (text or "").splitlines()):
-        if line == name:
-            inside = True
-        elif not line:
-            inside = False
-        elif inside and (found := _ID.match(line)):
-            out.append(int(found[1]))
-            inside = False
+def listed(text: str) -> list[Listed]:
+    found, out = list(_ENTRY.finditer(text or "")), []
+    for i, m in enumerate(found):
+        block = text[m.end():found[i + 1].start() if i + 1 < len(found) else len(text)]
+        ident, dates = re.search(r"Plan ID:\s*(\d+)", block), _DATES.search(block)
+        if ident and dates:
+            out.append(Listed(ident[1], m["name"].strip(), date.fromisoformat(dates[1]), date.fromisoformat(dates[2]),
+                              "Record role: execution" in block and bool(re.search(r"Editable via MCP:\s*yes", block))))
     return out
 
 
@@ -183,11 +196,6 @@ class _Api:
 
 # ── the sending ─────────────────────────────────────────────────────────────
 
-async def _records(db: AsyncSession, user_id: int) -> list[WatchWorkout]:
-    return list((await db.scalars(select(WatchWorkout).where(
-        WatchWorkout.user_id == user_id, WatchWorkout.provider == PROVIDER).order_by(WatchWorkout.id))).all())
-
-
 def _sendable(row) -> bool:
     from app.services import coaching as co
     from app.services import coaching_plan as cp
@@ -199,51 +207,66 @@ def _todays(rows, today: date) -> list:
     return [r for r in rows if r.day == today and _sendable(r)]
 
 
-def _coming(rows, today: date) -> list:
-    last = today + timedelta(days=WINDOW_DAYS - 1)
-    return sorted((r for r in rows if today <= r.day <= last and _sendable(r)), key=lambda r: (r.day, r.id))
+def _monday(d: date) -> date:
+    return d - timedelta(days=d.weekday())
 
 
-def _utc(moment: datetime) -> datetime:
-    return moment if moment.tzinfo else moment.replace(tzinfo=UTC)
+def _end(plan: dict) -> date:
+    return _monday(date.fromisoformat(plan["start"])) + timedelta(weeks=plan["weeks"], days=-1)
 
 
-def _due(record: WatchWorkout | None, source: str, now: datetime) -> bool:
-    if record is None:
-        return True
-    if record.workout_id == LEFT:
-        return False
-    if not record.payload_hash:  # a try that did not end
-        return now - _utc(record.updated_at) >= RETRY
-    return record.source_hash != source
+def _week(start: date, day: date) -> int:
+    """The plan's week a day is in, from 1."""
+    return (day - _monday(start)).days // 7 + 1
 
 
-class _Busy(Exception):
-    """Another worker is sending the same session."""
+def _phase(start: date, weeks: int) -> dict:
+    end = _monday(start) + timedelta(weeks=weeks, days=-1)
+    return {"periodization": [{"phaseType": 2, "startDate": _number(start), "endDate": _number(end),
+                               "durationWeeks": weeks}]}
 
 
-async def _places(db: AsyncSession, records: list[WatchWorkout], rows, today: date) -> tuple[dict, list]:
-    """The places still held, by session, and those a session left (moved, cancelled, its plan stopped) from today on.
-    One of no use any more (a day behind, never made, no longer ours) is forgotten."""
-    from app.services import coaching as co
+def _number(d: date) -> int:
+    return int(d.strftime("%Y%m%d"))
 
-    by_id = {r.id: r for r in rows}
-    held, free = {}, []
-    for w in records:
-        row = by_id.get(w.session_id) if w.session_id is not None else None
-        if row is not None and row.day == w.day and (_sendable(row) or row.status == co.DONE):
-            held[row.id] = w
-        elif w.day >= today and w.workout_id > 0:
-            w.session_id = None
-            free.append(w)
-        elif row is not None:
-            await db.delete(w)
-    await db.flush()  # the sessions let go before another place takes them (one place per session)
-    return held, free
+
+def _length(start: date, days, today: date, kept=()) -> tuple[int, bool]:
+    """(the plan's weeks, whether its last one lacks a workout). `days`: those with a session to come; `kept`: the
+    days behind that have one. Four weeks from this one, fewer when nothing fills the last."""
+    here = _week(start, max(today, start))
+    most = min(MAX_WEEKS, here + MIN_WEEKS - 1)
+    inside = [_week(start, d) for d in days if d >= start and _week(start, d) <= most]
+    weeks = max(MIN_WEEKS, here, max(inside, default=0))
+    return weeks, weeks not in {*inside, *(_week(start, d) for d in kept)}
+
+
+def _gate(rows, today: date) -> str:
+    """What decides that nothing changed since the last sending, without computing any target."""
+    return digest([today.isoformat(), sorted((r.day.isoformat(), r.id, watch_targets.source_hash(r))
+                                             for r in rows if r.day >= today)])
+
+
+async def claim(db: AsyncSession, conn_id: int, now: datetime) -> bool:
+    res = await db.execute(update(CorosConnection).where(
+        CorosConnection.id == conn_id, or_(CorosConnection.workouts_claimed_at.is_(None),
+                                           CorosConnection.workouts_claimed_at < now - CLAIM_TTL),
+    ).values(workouts_claimed_at=now).execution_options(synchronize_session=False))
+    await db.commit()
+    return getattr(res, "rowcount", 0) == 1
+
+
+async def release(db: AsyncSession, conn_id: int) -> None:
+    await db.execute(update(CorosConnection).where(CorosConnection.id == conn_id).values(
+        workouts_claimed_at=None).execution_options(synchronize_session=False))
+    await db.commit()
+
+
+def _since(text: str | None, now: datetime) -> timedelta:
+    return now - datetime.fromisoformat(text) if text else timedelta.max
 
 
 async def send(db: AsyncSession, user: User, now: datetime | None = None) -> int:
-    """One athlete's coming sessions brought in step at COROS; how many were created or rewritten. Commits."""
+    """One athlete's coming sessions brought in step at COROS; how many days were written. Commits."""
     from app import features
     from app.services import coaching as co
     from app.services import health_consent
@@ -256,113 +279,182 @@ async def send(db: AsyncSession, user: User, now: datetime | None = None) -> int
     c = await co.clock(db, user, now)
     if not FIRST_HOUR <= c.now.astimezone(c.zone).hour < LAST_HOUR:
         return 0
+    state = dict(conn.workouts_plan or {})
+    if state.get("failed_at") and _since(state["failed_at"], now) < RETRY:
+        return 0
     plan = await co.get_plan(db, user_id)
     rows = list(await co.sessions_of(db, plan)) if plan is not None else []
-    records = await _records(db, user_id)
-    seen = {w.id for w in records if _utc(w.updated_at).astimezone(c.zone).date() == c.today}
-    first = not seen
-    if plan is not None and first and _coming(rows, c.today):  # the day's first sending: the plan as its page reads it
-        await co.sync(db, plan, user, c.now)
-        await db.commit()
-        rows = list(await co.sessions_of(db, plan))
-        records = await _records(db, user_id)
-
-    held, free = await _places(db, records, rows, c.today)
-    chosen = _coming(rows, c.today)
-    due = [(r, held.get(r.id)) for r in chosen
-           if first or _due(held.get(r.id), watch_targets.source_hash(r), now)]
-    if first:  # said read today, whatever becomes of them; a try that did not end keeps its own hour
-        for w in held.values():
-            if w.payload_hash:
-                w.updated_at = now
-        due = [(r, w) for r, w in due if w is None or (w.workout_id != LEFT and (
-            w.payload_hash or _due(w, "", now)))]
-    await db.commit()
-    if not due and not any(_due(w, BLANK_HASH, now) for w in free):
+    look = state.get("looked_on") != c.today.isoformat() or (
+        bool(state.get("other")) and _since(state.get("looked_at"), now) >= LOOK_AGAIN)
+    if state.get("gate") == _gate(rows, c.today) and not look:
         return 0
-
-    goal = await co.goal_light(db, plan) if plan is not None else None
-    reference, critical = await watch_targets.targets_of(db, user) if due else (None, None)
-    work = []
-    for row, record in due:
-        if record is None:  # the place another session left on that day
-            record = next((w for w in free if w.day == row.day), None)
-            if record is not None:
-                free.remove(record)
-        work.append((record, row.day, row.id, watch_targets.source_hash(row),
-                     course(row, reference=reference, critical=critical, goal=goal)))
-    work += [(w, w.day, None, BLANK_HASH, BLANK) for w in free if _due(w, BLANK_HASH, now)]
-    sent = 0
-    async with coros.http_client() as client:
-        api = _Api(db, conn, client)
-        try:
-            for record, day, session_id, source, payload in work:
-                sent += await _put(db, api, user_id, record, day, session_id, source, payload, now)
-        except _Busy:
-            pass  # the other worker's round; the next one sees what is left
-        except (coros.CorosAuthError, coros.CorosKeyError, coros.McpUnauthorized) as e:
-            await db.rollback()  # the sync says « à reconnecter » when it meets it
-            logger.info("COROS watch: the link of user %d is not usable (%s)", user_id, e)
-        except (coros.CorosError, httpx.HTTPError) as e:
-            await db.rollback()  # the record stays « not ended »: tried again after RETRY, the others at the next round
-            logger.warning("COROS watch: a session of user %d not sent: %r", user_id, e)
-        finally:
-            await api.close()
-    return sent
-
-
-async def _put(db: AsyncSession, api: _Api, user_id: int, record: WatchWorkout | None, on: date, session_id: int | None,
-               source: str, payload: dict, now: datetime) -> int:
-    """One place filled, created or rewritten: 1, or 0 when there was nothing to do at COROS."""
-    said = digest(payload)
-    if record is None:
-        record = WatchWorkout(user_id=user_id, provider=PROVIDER, workout_id=PENDING, day=on, payload_hash="")
-        db.add(record)
-    same = record.workout_id > 0 and record.payload_hash == said
-    record.session_id, record.source_hash, record.updated_at = session_id, source, now
-    if not same:
-        record.payload_hash = ""
+    if not rows and not state.get("plans"):
+        return 0
+    conn_id = conn.id
+    if not await claim(db, conn_id, now):
+        return 0
     try:
-        await db.commit()  # before the call: a crash or another worker never sends it a second time blindly
-    except IntegrityError:
-        await db.rollback()
-        raise _Busy from None
-    if same:
-        return 0
+        await db.refresh(conn)
+        state = dict(conn.workouts_plan or {})
+        if plan is not None and rows and state.get("looked_on") != c.today.isoformat():
+            await co.sync(db, plan, user, c.now)  # the day's first sending: the plan as its page reads it
+            await db.commit()
+            rows = list(await co.sessions_of(db, plan))
+        return await _bring(db, user, conn, state, plan, rows, c.today, now, look)
+    finally:
+        await release(db, conn_id)
 
-    day, changed = on.strftime("%Y%m%d"), 1
-    if record.workout_id == PENDING:
-        listed = await api.call("queryTrainingSchedule", {"startDate": day, "endDate": day})
-        known = set((await db.scalars(select(WatchWorkout.workout_id).where(
-            WatchWorkout.user_id == user_id, WatchWorkout.provider == PROVIDER, WatchWorkout.day == on))).all())
-        there = [i for i in ids_named(listed, payload["courseName"]) if i not in known]
-        if there:
-            record.workout_id, changed = there[0], 0
-        else:
-            made = id_of(await api.call("createScheduledWorkout", {"date": day, "course": payload}))
-            if made is None:  # an answer without its id: the calendar is read at the next try
-                raise coros.CorosError("COROS n'a pas donné l'identifiant de la séance.")
-            record.workout_id = made
-    else:
-        place = {"date": day, "idInPlan": record.workout_id}
-        try:
-            detail = await api.call("queryScheduledWorkoutDetails", place)
-        except coros.ToolError as e:
-            if _NOT_THERE not in str(e):
-                raise
-            detail = ""  # deleted by the athlete in the COROS app
-        if _EDITABLE.search(detail):
-            answer = await api.call("updateScheduledWorkout", {**place, "course": payload})
-            record.workout_id = id_of(answer) or record.workout_id
-        else:
-            record.workout_id, changed = LEFT, 0
-    record.payload_hash = said
+
+async def _bring(db: AsyncSession, user: User, conn: CorosConnection, state: dict, plan, rows, today: date,
+                 now: datetime, look: bool) -> int:
+    user_id = user.id
+
+    async def keep(**changes) -> None:
+        state.update(changes)
+        conn.workouts_plan = {**state, "plans": [dict(p) for p in state.get("plans", [])]}  # a new object: seen changed
+        await db.commit()
+
+    state["plans"] = [dict(p) for p in state.get("plans", []) if _end(p) >= today]
+    wrote = 0
+    try:
+        days = await _days(db, user, plan, rows, today)
+        async with coros.http_client() as client:
+            api = _Api(db, conn, client)
+            try:
+                if look:
+                    there = listed(await api.call("queryTrainingPlanLibrary", {"statusList": [1]}))
+                    mine = {p["id"]: p for p in state["plans"]}
+                    if any(i not in {x.id for x in there if x.ours} for i in mine):
+                        return await _taken(db, conn, user_id)
+                    last = max((_end(p) for p in state["plans"]), default=today - timedelta(days=1))
+                    for x in there:
+                        if x.ours and x.name == PLAN_NAME and x.id not in mine and x.end > last:  # taken back
+                            state["plans"].append({"id": x.id, "start": x.start.isoformat(),
+                                                   "weeks": _week(x.start, x.end), "days": {
+                                d.isoformat(): UNKNOWN for d in _span(max(today, x.start), x.end)}})
+                            last = x.end
+                    await keep(other=any(x.id not in {p["id"] for p in state["plans"]} and x.start <= today + timedelta(weeks=MIN_WEEKS)
+                                         and x.end >= today for x in there),
+                               looked_on=today.isoformat(), looked_at=now.isoformat())
+                done = {r.day for r in rows if r.status == "done"}
+                for one in state["plans"]:
+                    n = await _update(api, one, days, done, today)
+                    wrote += n
+                    if n:
+                        await keep()
+                made = await _create(db, api, conn, state["plans"], days, today)
+                if made is not None:
+                    state["plans"].append(made)
+                    wrote += len(made["days"])
+                await keep(gate=_gate(rows, today), failed_at=None)
+            finally:
+                await api.close()
+    except (coros.CorosAuthError, coros.CorosKeyError, coros.McpUnauthorized) as e:
+        await db.rollback()  # the sync says « à reconnecter » when it meets it
+        logger.info("COROS watch: the link of user %d is not usable (%s)", user_id, e)
+    except (coros.CorosError, httpx.HTTPError) as e:
+        await db.rollback()
+        await db.refresh(conn)
+        # looked again at the next try: a plan made whose answer was lost is found, one quit in the COROS app is seen
+        conn.workouts_plan = {**(conn.workouts_plan or {}), "failed_at": now.isoformat(), "looked_on": None}
+        await db.commit()
+        logger.warning("COROS watch: the sessions of user %d not sent: %r", user_id, e)
+    return wrote
+
+
+def _span(first: date, last: date) -> list[date]:
+    return [first + timedelta(days=i) for i in range((last - first).days + 1)]
+
+
+async def _days(db: AsyncSession, user: User, plan, rows, today: date) -> dict[date, list[dict]]:
+    """{day: its courses} of every session still to come that a plan may hold."""
+    from app.services import coaching as co
+
+    most = today + START_WITHIN + timedelta(weeks=MIN_WEEKS)
+    chosen = sorted((r for r in rows if today <= r.day <= most and _sendable(r)), key=lambda r: (r.day, r.id))
+    if not chosen:
+        return {}
+    goal = await co.goal_light(db, plan)
+    reference, critical = await watch_targets.targets_of(db, user)
+    out: dict[date, list[dict]] = {}
+    for r in chosen:
+        out.setdefault(r.day, []).append(course(r, reference=reference, critical=critical, goal=goal))
+    return out
+
+
+async def _taken(db: AsyncSession, conn: CorosConnection, user_id: int) -> int:
+    """The plan quit, deleted or rearranged in the COROS app: COROS refuses to write it, the switch goes off."""
+    conn.workouts_on_at, conn.workouts_plan = None, {"stopped": True}
     await db.commit()
-    return changed
+    logger.info("COROS watch: the plan of user %d was changed in the COROS app, the sending is off", user_id)
+    return 0
+
+
+async def _update(api: _Api, one: dict, days: dict[date, list[dict]], done: set[date], today: date) -> int:
+    """A plan already at COROS brought in step, in one call; how many days were written."""
+    start, sent = date.fromisoformat(one["start"]), one["days"]
+    first = max(today, start)
+    past = [date.fromisoformat(d) for d in sent if date.fromisoformat(d) < first or date.fromisoformat(d) in done]
+    want = {d: c for d, c in days.items() if d >= first and d not in done}
+    weeks, bare = _length(start, want, today, past)
+    end = _monday(start) + timedelta(weeks=weeks, days=-1)
+    want = {d: c for d, c in want.items() if d <= end}
+    if bare and end not in done:
+        want[end] = [END]
+    changed = {d: c for d, c in want.items() if sent.get(d.isoformat()) != digest(c)}
+    gone = [d for d in map(date.fromisoformat, sent) if first <= d <= end and d not in want and d not in done]
+    if not changed and not gone and weeks == one["weeks"]:
+        return 0
+    courses = [{**c, "dayNo": (d - start).days} for d in sorted({*changed, *gone}) for c in changed.get(d, [CLEARED])]
+    arguments: dict = {"planInfo": {"planId": one["id"]}, "courseList": courses}
+    if weeks != one["weeks"]:
+        arguments["planInfo"]["totalWeeks"] = weeks
+        arguments["phaseInfo"] = _phase(start, weeks)
+    if not courses:
+        del arguments["courseList"]
+    answer = await api.call("updateTrainingPlan", arguments)
+    if _UPDATED not in answer:
+        raise coros.CorosError(f"COROS n'a pas pris les séances : {answer[:120]}")
+    one["weeks"] = weeks
+    one["days"] = {d: h for d, h in sent.items() if date.fromisoformat(d) <= end and date.fromisoformat(d) not in gone}
+    one["days"].update({d.isoformat(): digest(c) for d, c in changed.items()})
+    return len(changed) + len(gone)
+
+
+async def _create(db: AsyncSession, api: _Api, conn: CorosConnection, plans: list[dict],
+                  days: dict[date, list[dict]], today: date) -> dict | None:
+    """The first plan, or the one that follows a plan of 16 weeks, when there is a session to put in it."""
+    if plans:
+        last = max(plans, key=_end)
+        start = _end(last) + timedelta(days=1)
+        if last["weeks"] < MAX_WEEKS or start > today + START_WITHIN:
+            return None
+    else:
+        alone = await db.scalar(select(WatchWorkout.id).where(  # today's, sent alone on its day before 25 Dec 2026
+            WatchWorkout.user_id == conn.user_id, WatchWorkout.provider == PROVIDER, WatchWorkout.day == today,
+            WatchWorkout.workout_id > 0).limit(1))
+        start = today + timedelta(days=1) if alone is not None else today
+    weeks, bare = _length(start, days, today)
+    end = _monday(start) + timedelta(weeks=weeks, days=-1)
+    want = {d: c for d, c in days.items() if start <= d <= end}
+    if not want:
+        return None
+    if bare:
+        want[end] = [END]
+    answer = await api.call("createTrainingPlan", {
+        "planInfo": {"planName": PLAN_NAME, "planOverview": OVERVIEW, "planStartDate": _number(start),
+                     "totalWeeks": weeks},
+        "phaseInfo": _phase(start, weeks),
+        "courseList": [{**c, "dayNo": (d - start).days} for d in sorted(want) for c in want[d]]})
+    ident = _MADE.search(answer)
+    if ident is None:  # the plans are read before the next try
+        raise coros.CorosError(f"COROS n'a pas créé le plan : {answer[:120]}")
+    return {"id": ident[1], "start": start.isoformat(), "weeks": weeks,
+            "days": {d.isoformat(): digest(c) for d, c in want.items()}}
 
 
 async def run(db: AsyncSession, now: datetime | None = None) -> int:
-    """The round: every athlete with the switch on; a failure never stops the others. How many sessions were sent."""
+    """The round: every athlete with the switch on; a failure never stops the others. How many days were written."""
     ids = (await db.scalars(select(CorosConnection.user_id).where(
         CorosConnection.workouts_on_at.is_not(None), CorosConnection.needs_reauth.is_(False))
         .order_by(CorosConnection.user_id))).all()
@@ -377,7 +469,7 @@ async def run(db: AsyncSession, now: datetime | None = None) -> int:
             await db.rollback()
             logger.exception("COROS watch: the sending failed for user %d", user_id)
     # said each time: « nothing sent » alone does not tell a switch off from a day without a session
-    logger.info("COROS watch: %d athlete(s) with the switch on, %d read, %d session(s) sent", len(ids), had, sent)
+    logger.info("COROS watch: %d athlete(s) with the switch on, %d read, %d day(s) written", len(ids), had, sent)
     return sent
 
 
@@ -392,7 +484,9 @@ async def offer(db: AsyncSession, user: User) -> dict | None:
     conn = await coros.connection_for(db, user.id)
     if conn is None or conn.needs_reauth or not coros.tokens_readable(conn):
         return None
-    return {"on": conn.workouts_on_at is not None}
+    state = conn.workouts_plan or {}
+    on = conn.workouts_on_at is not None
+    return {"on": on, "other": on and bool(state.get("other")), "stopped": not on and bool(state.get("stopped"))}
 
 
 async def turn(db: AsyncSession, user: User, on: bool) -> bool:
@@ -401,6 +495,7 @@ async def turn(db: AsyncSession, user: User, on: bool) -> bool:
     if conn is None or on == (conn.workouts_on_at is not None):
         return False
     conn.workouts_on_at = datetime.now(UTC) if on else None
+    conn.workouts_plan = None  # on again: the plan still at COROS is found and taken back
     return on
 
 

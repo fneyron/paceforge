@@ -120,7 +120,7 @@ async def _retention() -> dict:
 
 @celery_app.task(name="paceforge.coros_workouts", ignore_result=True)
 def coros_workouts(user_id: int | None = None) -> int:
-    """The coming week's planned sessions on the COROS watches (services/coros_watch): every ten minutes, each athlete with the
+    """The coming weeks' planned sessions on the COROS watches (services/coros_watch): every ten minutes, each athlete with the
     switch on; one athlete right after they turn it on."""
     return asyncio.run(_workouts(user_id))
 

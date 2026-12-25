@@ -2,12 +2,11 @@
 against a fake COROS MCP server whose answers are the real ones (22 Dec 2026), never twice, the changes of the plan, the
 failures, the switch and what the pages say."""
 import json
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from types import SimpleNamespace as N
 
 import httpx
 import pytest
-from sqlalchemy import select
 
 from app.crypto import encrypt_secret
 from app.dependencies import get_current_user
@@ -24,14 +23,13 @@ MCP = "https://mcpeu.coros.com/mcp"
 
 
 class FakeCoros:
-    """The MCP server: a calendar, {idInPlan: course}, and the day of each (`days`; today's when not said)."""
+    """The MCP server: training plans, held to COROS's own rules, its answers the real ones (25 Dec 2026)."""
 
     def __init__(self):
         self.calls: list[tuple[str, dict]] = []
-        self.calendar: dict[int, dict] = {}
-        self.days: dict[int, str] = {}
-        self.next = 5
-        self.locked: set[int] = set()
+        self.plans: dict[str, dict] = {}  # {id: name, start, weeks, days {dayNo: [names]}, editable}
+        self.courses: dict[str, dict] = {}  # the last course written of each name
+        self.next = 482706607334146474
         self.lose: set[str] = set()  # tools that do their work, then time out
         self.fail: set[str] = set()  # tools in error
         self.token = "at-1"
@@ -59,33 +57,50 @@ class FakeCoros:
         return httpx.Response(200, json={"jsonrpc": "2.0", "id": msg["id"], "result": {
             "content": [{"type": "text", "text": json.dumps(text)}], "isError": error}})
 
-    def day_of(self, i: int) -> str:
-        return self.days.get(i, TODAY.strftime("%Y%m%d"))
-
     def names(self) -> dict[str, str]:
-        """What the athlete sees: {day: the workout's name}."""
-        return {self.day_of(i)[-2:]: c["courseName"] for i, c in self.calendar.items()}
+        """What the athlete sees: {MM-DD: the day's workouts}."""
+        return {f"{d:%m-%d}": " + ".join(names) for p in self.plans.values() for n, names in sorted(p["days"].items())
+                for d in [p["start"] + timedelta(days=n)]}
+
+    def write(self, plan: dict, args: dict) -> None:
+        days: dict[int, list[str]] = {}
+        for c in args.get("courseList") or []:
+            assert c["courseName"] and c["courseDescription"]
+            assert bool(c["sections"]) == (c["sportType"] != 4), "a rest entry only is empty"
+            days.setdefault(c["dayNo"], []).extend([] if c["sportType"] == 4 else [c["courseName"]])
+            self.courses[c["courseName"]] = c
+        weeks = args["planInfo"].get("totalWeeks", plan["weeks"])
+        if weeks != plan["weeks"]:
+            (phase,) = args["phaseInfo"]["periodization"]
+            assert phase["startDate"] == int(f"{plan['start']:%Y%m%d}") and phase["durationWeeks"] == weeks
+            assert date.fromisoformat(str(phase["endDate"])).weekday() == 6
+        assert 4 <= weeks <= 16
+        size = weeks * 7 - plan["start"].weekday()
+        assert all(0 <= n < size for n in days), "a day outside the plan"
+        merged = {n: names for n, names in {**plan["days"], **days}.items() if names and n < size}
+        assert any(n >= size - 7 for n in merged), "the final week must contain at least one workout"
+        plan.update(weeks=weeks, days=merged)
 
     def answer(self, name, args) -> tuple[str, bool]:
-        if name == "queryTrainingSchedule":
-            here = {i: c for i, c in self.calendar.items() if self.day_of(i) == args["startDate"]}
-            if not here:
-                return "No training schedule found.", False
-            return "Training Schedule\n========================\n\n2026-12-08\n" + "\n\n".join(
-                f"{c['courseName']}\nStandalone workout (scheduled from the workout library)\nidInPlan: {i}\n"
-                "Estimated Time: 1:10:00" for i, c in here.items()), False
-        if name == "createScheduledWorkout":
+        if name == "queryTrainingPlanLibrary":
+            return "Training Plan Library\n========================\nPlans on this page: 1\n\n" + "\n\n".join(
+                f"{i}. {p['name']} [In progress] [mcp]\n   Plan ID: {k}\n   Record role: execution\n"
+                f"   Editable via MCP: {'yes' if p['editable'] else 'no'}\n"
+                f"   Dates: {p['start']} to {cw._end({'start': str(p['start']), 'weeks': p['weeks']})}\n"
+                f"   Weeks: {p['weeks']}" for i, (k, p) in enumerate(self.plans.items(), 1)), False
+        info = args["planInfo"]
+        if name == "createTrainingPlan":
+            plan = {"name": info["planName"], "start": date.fromisoformat(str(info["planStartDate"])), "weeks": 0,
+                    "days": {}, "editable": True}
+            self.write(plan, args)
             self.next += 1
-            self.calendar[self.next], self.days[self.next] = args["course"], args["date"]
-            return f"Workout created on {args['date']}: {args['course']['courseName']} (Running).\nidInPlan: {self.next}", False
-        i = args["idInPlan"]
-        if i not in self.calendar or self.day_of(i) != args["date"]:
-            return f"COROS API error: No standalone scheduled workout with idInPlan {i} was found on {args['date']}.", True
-        if name == "queryScheduledWorkoutDetails":
-            return f"Scheduled Workout Detail\nidInPlan: {i}\nEditable via MCP: {'no' if i in self.locked else 'yes'}", False
-        assert name == "updateScheduledWorkout"
-        self.calendar[i] = args["course"]
-        return f"Scheduled workout updated successfully (full replacement).\nidInPlan: {i}", False
+            self.plans[str(self.next)] = plan
+            return f"Training plan saved and running.\nPlan ID: {self.next}\nStart Day: {plan['start']}", False
+        assert name == "updateTrainingPlan"
+        if not self.plans.get(info["planId"], {}).get("editable"):
+            return "Tool call anomalies detected. High risk of session context pollution.", False
+        self.write(self.plans[info["planId"]], args)
+        return "Training plan updated successfully.\nUpdated days (dayNo): 4", False
 
 
 @pytest.fixture
@@ -128,15 +143,14 @@ async def _session(db, plan, day=TODAY, kind=cp.FOOTING, minutes=70, structure=N
     return row
 
 
-async def _records(db, user) -> list[WatchWorkout]:
-    return list((await db.scalars(select(WatchWorkout).where(WatchWorkout.user_id == user.id)
-                                  .order_by(WatchWorkout.id).execution_options(populate_existing=True))).all())
+async def _state(db, user) -> dict:
+    conn = await coros.connection_for(db, user.id)
+    await db.refresh(conn)
+    return conn.workouts_plan or {}
 
 
-async def _held(db, row) -> bool:
-    """COROS holds the session as the plan has it now."""
-    w = await db.scalar(select(WatchWorkout).where(WatchWorkout.session_id == row.id))
-    return bool(w and w.workout_id > 0 and w.payload_hash and w.source_hash == watch_targets.source_hash(row))
+def _ahead(days: int):
+    return TODAY + timedelta(days=days)
 
 
 # ── the mapping ─────────────────────────────────────────────────────────────
@@ -185,27 +199,154 @@ def test_a_target_coros_would_refuse_is_left_out():
     assert "intensityType" not in cw._section(step)
 
 
-def test_the_calendar_is_read_by_name():
-    text = ("Training Schedule\n====\n\n2026-12-22\nFooting 1h10\nStandalone workout\nidInPlan: 6\n\n"
-            "Footing 1h\nStandalone workout\nidInPlan: 7")
-    assert cw.ids_named(text, "Footing 1h10") == [6] and cw.ids_named(text, "Footing 1h") == [7]
-    assert cw.ids_named(text, "Fartlek") == [] and cw.ids_named("No training schedule found.", "x") == []
+def test_the_plans_in_progress_are_read():
+    text = ("Training Plan Library\n====\nPlans on this page: 2\n\n1. PaceForge [In progress] [mcp]\n   Plan ID: 48\n"
+            "   Record role: execution\n   Editable via MCP: yes\n   Dates: 2026-12-26 to 2027-01-17\n   Weeks: 4\n\n"
+            "2. Bloc 2 : base (déc) [In progress] [mcp]\n   Plan ID: 49\n   Record role: execution\n"
+            "   Editable via MCP: no\n   Modification: unavailable.\n   Dates: 2026-12-28 to 2027-04-18\n")
+    one, two = cw.listed(text)
+    assert (one.id, one.name, one.ours, one.end.isoformat()) == ("48", "PaceForge", True, "2027-01-17")
+    assert (two.id, two.name, two.ours) == ("49", "Bloc 2 : base (déc)", False) and cw.listed("none") == []
 
 
 # ── the sending ─────────────────────────────────────────────────────────────
 
-async def test_the_next_seven_days_are_sent_once_and_nothing_else(db_session, fake):
+async def test_this_week_and_the_next_three_are_sent_once(db_session, fake):
+    user, plan = await _athlete(db_session)  # a Tuesday
+    for ahead, minutes in ((-1, 30), (0, 70), (1, 40), (26, 50), (27, 60)):
+        await _session(db_session, plan, day=_ahead(ahead), minutes=minutes)
+    assert await cw.run(db_session, NOW) == 3
+    assert fake.names() == {"12-08": "Footing 1h10", "12-09": "Footing 40 min", "01-03": "Footing 50 min"}
+    assert fake.tools() == ["queryTrainingPlanLibrary", "createTrainingPlan"]
+    (one,) = (await _state(db_session, user))["plans"]
+    assert (one["start"], one["weeks"], len(one["days"])) == ("2026-12-08", 4, 3)
+    n = len(fake.calls)
+    assert await cw.run(db_session, NOW + timedelta(hours=2)) == 0 and len(fake.calls) == n
+    await cw.run(db_session, NOW + timedelta(days=6))  # the next Monday: a week more
+    assert fake.names()["01-04"] == "Footing 1h00" and len(fake.plans) == 1
+    assert (await _state(db_session, user))["plans"][0]["weeks"] == 5
+
+
+async def test_a_session_moved_leaves_its_day(db_session, fake):
+    _user, plan = await _athlete(db_session)
+    row = await _session(db_session, plan, day=_ahead(1))
+    await _session(db_session, plan, day=_ahead(25), minutes=45)
+    await cw.run(db_session, NOW)
+    row.day = _ahead(2)
+    await db_session.commit()
+    assert await cw.run(db_session, NOW + timedelta(minutes=10)) == 2
+    assert fake.names() == {"12-10": "Footing 1h10", "01-02": "Footing 45 min"}
+    assert [c["dayNo"] for c in fake.calls[-1][1]["courseList"]] == [1, 2], "only the days that change"
+
+
+async def test_a_session_changed_and_a_second_one_the_same_day(db_session, fake):
+    _user, plan = await _athlete(db_session)
+    row = await _session(db_session, plan)
+    await cw.run(db_session, NOW)
+    row.minutes, row.structure = 40, cp.default_structure(cp.FOOTING, 40)
+    await _session(db_session, plan, minutes=20)
+    assert await cw.run(db_session, NOW + timedelta(minutes=10)) == 1
+    assert fake.names()["12-08"] == "Footing 40 min + Footing 20 min"
+
+
+async def test_a_new_maximum_reaches_the_sessions_the_next_day(db_session, fake, monkeypatch):
+    _user, plan = await _athlete(db_session)
+    await _session(db_session, plan, day=_ahead(2))
+    await _session(db_session, plan, day=_ahead(25))
+    await cw.run(db_session, NOW)
+
+    async def targets(db, user):
+        return 180, None
+    monkeypatch.setattr(watch_targets, "targets_of", targets)
+    assert await cw.run(db_session, NOW + timedelta(days=1)) == 2
+    assert fake.courses["Footing 1h10"]["sections"][0]["intensityValueEnd"] < 151
+
+
+async def test_a_plan_stopped_leaves_only_its_end(db_session, fake):
+    _user, plan = await _athlete(db_session)
+    for ahead in (1, 3, 25):
+        await _session(db_session, plan, day=_ahead(ahead))
+    await cw.run(db_session, NOW)
+    for r in await co.sessions_of(db_session, plan):
+        await db_session.delete(r)
+    await db_session.delete(plan)
+    await db_session.commit()
+    await cw.run(db_session, NOW + timedelta(minutes=10))
+    assert fake.names() == {"01-03": "Fin du plan PaceForge"}
+    n = len(fake.calls)
+    await cw.run(db_session, NOW + timedelta(minutes=20))
+    assert len(fake.calls) == n
+    await cw.run(db_session, NOW + timedelta(days=40))
+    assert len(fake.plans) == 1, "over: none made without a session"
+
+
+async def test_a_day_done_or_behind_is_never_written(db_session, fake):
+    _user, plan = await _athlete(db_session)
+    row = await _session(db_session, plan)
+    later = await _session(db_session, plan, day=_ahead(25))
+    await cw.run(db_session, NOW)
+    row.status = co.DONE
+    later.minutes = 50
+    later.structure = cp.default_structure(cp.FOOTING, 50)
+    await db_session.commit()
+    assert await cw.run(db_session, NOW + timedelta(hours=2)) == 1
+    assert [c["dayNo"] for c in fake.calls[-1][1]["courseList"]] == [25] and fake.names()["12-08"] == "Footing 1h10"
+
+
+async def test_after_sixteen_weeks_another_plan_follows(db_session, fake):
+    user, plan = await _athlete(db_session)
+    for ahead in range(0, 180, 3):
+        await _session(db_session, plan, day=_ahead(ahead))
+    for day in range(0, 130):
+        await cw.run(db_session, NOW + timedelta(days=day))
+    first, second = fake.plans.values()
+    assert first["weeks"] == 16 and second["start"] == cw._end({"start": str(first["start"]), "weeks": 16}) + timedelta(days=1)
+    assert [p["start"] for p in (await _state(db_session, user))["plans"]] == [second["start"].isoformat()]
+    whole = [d for p in fake.plans.values() for n in p["days"] for d in [p["start"] + timedelta(days=n)]]
+    assert len(whole) == len(set(whole)) and whole == [_ahead(x) for x in range(0, 180, 3)][:len(whole)]
+
+
+async def test_a_plan_quit_or_rearranged_in_the_coros_app_turns_the_sending_off(db_session, fake):
     user, plan = await _athlete(db_session)
     row = await _session(db_session, plan)
-    for ahead, minutes in ((-1, 30), (1, 40), (6, 50), (7, 60)):
-        await _session(db_session, plan, day=TODAY + timedelta(days=ahead), minutes=minutes)
-    assert await cw.run(db_session, NOW) == 3
-    assert fake.names() == {"08": "Footing 1h10", "09": "Footing 40 min", "14": "Footing 50 min"}
-    w = (await _records(db_session, user))[0]
-    assert (w.provider, w.session_id, w.workout_id, w.day) == ("coros", row.id, 6, TODAY) and w.payload_hash
-    before = len(fake.calls)
-    assert await cw.run(db_session, NOW + timedelta(hours=2)) == 0 and len(fake.calls) == before
-    assert await _held(db_session, row)
+    await cw.run(db_session, NOW)
+    next(iter(fake.plans.values()))["editable"] = False
+    row.minutes, row.structure = 40, cp.default_structure(cp.FOOTING, 40)
+    await db_session.commit()
+    await cw.run(db_session, NOW + timedelta(minutes=10))
+    await db_session.refresh(user)
+    await db_session.refresh(plan)
+    await db_session.refresh(row)
+    assert (await cw.offer(db_session, user))["on"] is True, "refused once: looked at before it is believed"
+    await cw.run(db_session, NOW + timedelta(minutes=10) + cw.RETRY)
+    assert await cw.offer(db_session, user) == {"on": False, "other": False, "stopped": True}
+    assert len(fake.plans) == 1
+    fake.plans.clear()
+    await cw.turn(db_session, user, True)
+    await db_session.commit()
+    assert await cw.run(db_session, NOW + timedelta(hours=3)) == 2 and len(fake.plans) == 1
+
+
+async def test_another_plan_in_progress_is_said_until_it_is_stopped(db_session, fake):
+    user, plan = await _athlete(db_session)
+    await _session(db_session, plan)
+    fake.plans["1"] = {"name": "Bloc 2", "start": _ahead(3), "weeks": 15, "days": {}, "editable": False}
+    await cw.run(db_session, NOW)
+    assert (await cw.offer(db_session, user))["other"] is True
+    del fake.plans["1"]
+    await cw.run(db_session, NOW + cw.LOOK_AGAIN)
+    assert await cw.offer(db_session, user) == {"on": True, "other": False, "stopped": False}
+
+
+async def test_a_session_sent_alone_today_is_not_doubled(db_session, fake):
+    user, plan = await _athlete(db_session)
+    row = await _session(db_session, plan)
+    await _session(db_session, plan, day=_ahead(1), minutes=40)
+    db_session.add(WatchWorkout(user_id=user.id, provider="coros", session_id=row.id, day=TODAY, workout_id=8,
+                                payload_hash="x", source_hash="x"))
+    await db_session.commit()
+    await cw.run(db_session, NOW)
+    assert set(fake.names()) == {"12-09", "01-03"}
 
 
 async def test_nothing_is_sent_when_it_should_not_be(db_session, fake):
@@ -220,7 +361,7 @@ async def test_nothing_is_sent_when_it_should_not_be(db_session, fake):
     assert await cw.run(db_session, NOW) == 0
     row.status, row.kind = co.PLANNED, cp.RACE
     await db_session.commit()
-    assert await cw.run(db_session, NOW) == 0 and fake.calls == []
+    assert await cw.run(db_session, NOW) == 0 and "createTrainingPlan" not in fake.tools()
 
 
 async def test_the_session_of_a_day_marked_unavailable_is_sent_too(db_session, fake):
@@ -228,7 +369,7 @@ async def test_the_session_of_a_day_marked_unavailable_is_sent_too(db_session, f
     _user, plan = await _athlete(db_session)
     plan.fixed = {"off": [TODAY.isoformat()]}
     await _session(db_session, plan)
-    assert await cw.run(db_session, NOW) == 1 and len(fake.calendar) == 1
+    assert await cw.run(db_session, NOW) == 2 and len(fake.plans) == 1
 
 
 async def test_today_s_session_proposes_the_sending_only_while_it_is_off(db_session, fake, monkeypatch):
@@ -251,172 +392,51 @@ async def test_today_s_session_proposes_the_sending_only_while_it_is_off(db_sess
     assert await cw.offered(db_session, user, rows, TODAY) == set()
 
 
-async def test_a_session_of_that_name_already_there_is_not_made_again(db_session, fake):
-    user, plan = await _athlete(db_session)
-    await _session(db_session, plan)
-    fake.calendar[3] = {"courseName": "Footing 1h10"}
-    assert await cw.run(db_session, NOW) == 0
-    assert list(fake.calendar) == [3] and (await _records(db_session, user))[0].workout_id == 3
-
-
-async def test_an_answer_lost_never_makes_a_second_one(db_session, fake):
+async def test_an_answer_lost_never_makes_a_second_plan(db_session, fake):
     user, plan = await _athlete(db_session)
     row = await _session(db_session, plan)
-    fake.lose = {"createScheduledWorkout"}
-    assert await cw.run(db_session, NOW) == 0 and len(fake.calendar) == 1
-    await db_session.refresh(user)
-    await db_session.refresh(row)
-    assert not await _held(db_session, row)
-    fake.lose = set()
-    n = len(fake.calls)
+    fake.lose = {"createTrainingPlan"}
+    assert await cw.run(db_session, NOW) == 0 and len(fake.plans) == 1
+    fake.lose, n = set(), len(fake.calls)
+    for x in (user, plan, row):
+        await db_session.refresh(x)
     assert await cw.run(db_session, NOW + timedelta(minutes=10)) == 0 and len(fake.calls) == n  # not before RETRY
     await cw.run(db_session, NOW + cw.RETRY)
-    assert len(fake.calendar) == 1 and (await _records(db_session, user))[0].workout_id == 6
-    assert await _held(db_session, row)
+    assert len(fake.plans) == 1 and fake.names() == {"12-08": "Footing 1h10", "01-03": "Fin du plan PaceForge"}
+    assert (await _state(db_session, user))["plans"][0]["id"] in fake.plans
 
 
-async def test_a_session_changed_that_day_is_rewritten_in_place(db_session, fake):
+async def test_one_worker_at_a_time(db_session, fake):
     user, plan = await _athlete(db_session)
-    row = await _session(db_session, plan)
-    await cw.run(db_session, NOW)
-    row.minutes, row.structure = 40, cp.default_structure(cp.FOOTING, 40)
-    await db_session.commit()
-    assert not await _held(db_session, row)
-    assert await cw.run(db_session, NOW + timedelta(minutes=10)) == 1
-    assert {i: c["courseName"] for i, c in fake.calendar.items()} == {6: "Footing 40 min"}
-
-
-async def test_the_next_day_adds_only_the_day_that_enters(db_session, fake):
-    _user, plan = await _athlete(db_session)
-    for ahead in range(8):
-        await _session(db_session, plan, day=TODAY + timedelta(days=ahead), minutes=40 + ahead)
-    assert await cw.run(db_session, NOW) == 7
-    fake.calls.clear()
-    assert await cw.run(db_session, NOW + timedelta(days=1)) == 1
-    assert fake.tools() == ["queryTrainingSchedule", "createScheduledWorkout"] and len(fake.calendar) == 8
-
-
-async def test_a_new_maximum_reaches_the_sessions_already_sent_the_next_day(db_session, fake, monkeypatch):
-    _user, plan = await _athlete(db_session)
-    await _session(db_session, plan, day=TODAY + timedelta(days=2))
-    await cw.run(db_session, NOW)
-
-    async def targets(db, user):
-        return 180, None
-    monkeypatch.setattr(watch_targets, "targets_of", targets)
-    assert await cw.run(db_session, NOW + timedelta(days=1)) == 1
-    assert fake.calendar[6]["sections"][0]["intensityValueEnd"] < 151
-
-
-async def test_a_session_moved_gives_its_place_to_the_one_that_comes(db_session, fake):
-    user, plan = await _athlete(db_session)
-    first = await _session(db_session, plan)
-    await cw.run(db_session, NOW)
-    first.day = TODAY + timedelta(days=1)
-    second = await _session(db_session, plan, minutes=45)
-    assert await cw.run(db_session, NOW + timedelta(minutes=10)) == 2
-    assert fake.names() == {"08": "Footing 45 min", "09": "Footing 1h10"} and len(fake.calendar) == 2
-    assert [w.session_id for w in await _records(db_session, user)] == [second.id, first.id]
-
-
-async def test_two_sessions_swapped_are_rewritten_where_they_are(db_session, fake):
-    _user, plan = await _athlete(db_session)
-    a = await _session(db_session, plan, day=TODAY + timedelta(days=1))
-    b = await _session(db_session, plan, day=TODAY + timedelta(days=3), minutes=45)
-    await cw.run(db_session, NOW)
-    a.day, b.day = b.day, a.day
-    await db_session.commit()
-    assert await cw.run(db_session, NOW + timedelta(minutes=10)) == 2
-    assert fake.names() == {"09": "Footing 45 min", "11": "Footing 1h10"} and len(fake.calendar) == 2
-
-
-async def test_a_day_left_empty_says_rest_until_a_session_comes_back(db_session, fake):
-    user, plan = await _athlete(db_session)
-    row = await _session(db_session, plan, day=TODAY + timedelta(days=1))
-    await cw.run(db_session, NOW)
-    row.day = TODAY + timedelta(days=2)
-    await db_session.commit()
-    assert await cw.run(db_session, NOW + timedelta(minutes=10)) == 2
-    assert fake.names() == {"09": "Repos", "10": "Footing 1h10"}
-    n = len(fake.calls)
-    assert await cw.run(db_session, NOW + timedelta(minutes=20)) == 0 and len(fake.calls) == n, "said once"
-    row.day = TODAY + timedelta(days=1)
-    await db_session.commit()
-    assert await cw.run(db_session, NOW + timedelta(minutes=30)) == 2
-    assert fake.names() == {"09": "Footing 1h10", "10": "Repos"} and len(fake.calendar) == 2
-    assert len(await _records(db_session, user)) == 2
-
-
-async def test_a_plan_stopped_leaves_no_session_ahead(db_session, fake):
-    _user, plan = await _athlete(db_session)
-    row = await _session(db_session, plan, day=TODAY + timedelta(days=1))
-    await cw.run(db_session, NOW)
-    w = await db_session.scalar(select(WatchWorkout))
-    w.session_id = None  # the foreign key's SET NULL
-    await db_session.delete(row)
-    await db_session.delete(plan)
-    await db_session.commit()
-    assert await cw.run(db_session, NOW + timedelta(minutes=10)) == 1 and fake.names() == {"09": "Repos"}
-
-
-async def test_a_session_done_keeps_what_was_sent(db_session, fake):
-    _user, plan = await _athlete(db_session)
-    row = await _session(db_session, plan)
-    await cw.run(db_session, NOW)
-    row.status = co.DONE
-    await db_session.commit()
-    n = len(fake.calls)
-    assert await cw.run(db_session, NOW + timedelta(hours=2)) == 0 and len(fake.calls) == n
-
-
-async def test_one_session_refused_leaves_the_others_to_the_next_round(db_session, fake):
-    user, plan = await _athlete(db_session)
-    for ahead in range(3):
-        await _session(db_session, plan, day=TODAY + timedelta(days=ahead), minutes=40 + ahead)
-    fake.fail = {"createScheduledWorkout"}
-    assert await cw.run(db_session, NOW) == 0
-    fake.fail = set()
-    await db_session.refresh(user)
-    await db_session.refresh(plan)
-    for r in await co.sessions_of(db_session, plan):
-        await db_session.refresh(r)
-    assert await cw.run(db_session, NOW + timedelta(minutes=10)) == 2
-    assert await cw.run(db_session, NOW + cw.RETRY) == 1 and len(fake.calendar) == 3
-
-
-@pytest.mark.parametrize("gone", [True, False])
-async def test_a_workout_deleted_or_locked_at_coros_is_left_alone(db_session, fake, gone):
-    user, plan = await _athlete(db_session)
-    row = await _session(db_session, plan)
-    await cw.run(db_session, NOW)
-    fake.calendar.clear() if gone else fake.locked.add(6)
-    row.minutes, row.structure = 40, cp.default_structure(cp.FOOTING, 40)
-    await db_session.commit()
-    kept = dict(fake.calendar)
-    assert await cw.run(db_session, NOW + timedelta(minutes=10)) == 0 and fake.calendar == kept
-    n = len(fake.calls)
-    await cw.run(db_session, NOW + timedelta(hours=3))
-    assert len(fake.calls) == n and not await _held(db_session, row)
+    await _session(db_session, plan)
+    conn = await coros.connection_for(db_session, user.id)
+    assert await cw.claim(db_session, conn.id, NOW) and not await cw.claim(db_session, conn.id, NOW)
+    assert await cw.run(db_session, NOW) == 0 and fake.calls == []
+    await cw.release(db_session, conn.id)
+    assert await cw.run(db_session, NOW) == 2
 
 
 async def test_a_refused_token_is_refreshed_once(db_session, fake):
     _user, plan = await _athlete(db_session)
     await _session(db_session, plan)
     fake.token = "at-2"
-    assert await cw.run(db_session, NOW) == 1 and len(fake.calendar) == 1
+    assert await cw.run(db_session, NOW) == 2 and len(fake.plans) == 1
 
 
 async def test_a_failure_leaves_the_sync_s_state_alone(db_session, fake):
     user, plan = await _athlete(db_session)
     await _session(db_session, plan)
-    fake.fail = {"createScheduledWorkout"}
+    fake.fail = {"createTrainingPlan"}
     assert await cw.run(db_session, NOW) == 0
     await db_session.refresh(user)
     conn = await coros.connection_for(db_session, user.id)
     await db_session.refresh(conn)
     assert conn.last_error is None and conn.needs_reauth is False
     fake.fail = set()
-    assert await cw.run(db_session, NOW + cw.RETRY) == 1
+    await db_session.refresh(plan)
+    for x in await co.sessions_of(db_session, plan):
+        await db_session.refresh(x)
+    assert await cw.run(db_session, NOW + cw.RETRY) == 2
 
 
 # ── the switch, the pages ───────────────────────────────────────────────────
@@ -429,14 +449,14 @@ async def test_the_switch_in_reglages(client, db_session, fake, monkeypatch):
     async with httpx.AsyncClient(transport=client._transport, base_url="https://test") as web:
         r = await web.post("/settings/coros/workouts", data={"value": "on"})
         assert r.status_code == 303 and r.headers["location"] == "/coaching?refaire=1&outil=montre#coros-seances"
-        assert queued == [user.id] and (await cw.offer(db_session, user)) == {"on": True}
+        assert queued == [user.id] and (await cw.offer(db_session, user))["on"] is True
         await web.post("/settings/coros/workouts", data={"value": "on"})
         assert queued == [user.id]
         r = await web.post("/settings/coros/workouts", data={"value": "on", "jour": "2026-12-10"})
         assert r.headers["location"] == "/coaching?d=2026-12-10"
         r = await web.post("/settings/coros/workouts", data={"value": "off", "jour": "//evil.example"})
         assert r.headers["location"] == "/coaching?refaire=1&outil=montre#coros-seances"
-        assert (await cw.offer(db_session, user)) == {"on": False}
+        assert (await cw.offer(db_session, user))["on"] is False
 
 
 async def test_disconnecting_forgets_what_was_sent(db_session, fake):
@@ -444,4 +464,15 @@ async def test_disconnecting_forgets_what_was_sent(db_session, fake):
     await _session(db_session, plan)
     await cw.run(db_session, NOW)
     await coros.disconnect(db_session, await coros.connection_for(db_session, user.id))
-    assert await _records(db_session, user) == [] and await cw.offer(db_session, user) is None
+    assert await cw.offer(db_session, user) is None
+
+
+async def test_the_switch_says_what_the_athlete_must_do(client, db_session):
+    user, plan = await _athlete(db_session)
+    client._transport.app.dependency_overrides[get_current_user] = lambda: user
+    conn = await coros.connection_for(db_session, user.id)
+    for on, state, said in ((NOW, None, "Synchronise ta montre"), (NOW, {"other": True}, "Un autre plan est en cours"),
+                            (None, {"stopped": True}, "Arrêté : le plan")):
+        conn.workouts_on_at, conn.workouts_plan = on, state
+        await db_session.commit()
+        assert said in (await client.get("/coaching?refaire=1&outil=montre")).text
