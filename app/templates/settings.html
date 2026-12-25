@@ -56,7 +56,10 @@
                 <p class="pf-srow-kv"><span>Dernières données reçues</span><b>{{ phones_last_sync or 'aucune' }}</b></p>
                 <div class="pf-srow-actions"><a href="/mobile/devices" class="pf-btn pf-btn-secondary pf-btn-sm">Gérer mes téléphones</a></div>
                 {% else %}
-                <p class="pf-srow-msg">Installe l’app PaceForge sur ton iPhone et connecte-toi : elle envoie ton poids, ton sommeil et ta fréquence cardiaque depuis Apple Santé.</p>
+                {#- in the app: its button, as on every other row (it said to install the app one was in) -#}
+                <p class="pf-srow-msg pf-native-only">Sommeil, VFC, fréquence cardiaque, respiration, poids, masse grasse et pas.</p>
+                <div class="pf-srow-actions pf-native-only"><a href="/mobile/devices" class="pf-btn pf-btn-primary pf-btn-sm"><span>Connecter <span data-phone-health>Apple Santé</span></span></a></div>
+                <p class="pf-srow-msg pf-browser-only">Installe l’app PaceForge sur ton iPhone et connecte-toi : elle envoie ton poids, ton sommeil et ta fréquence cardiaque depuis Apple Santé.</p>
                 {% endif %}
                 </div>
             </details>

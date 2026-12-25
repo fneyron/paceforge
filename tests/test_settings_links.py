@@ -448,7 +448,9 @@ async def test_a_linked_phone_shows_on_its_row_and_no_source_is_chosen(as_user: 
     from app.models.mobile import MobileDevice
 
     row = (await as_user.get("/settings")).text.split('id="apple-sante"')[1].split("</details>")[0]
-    assert "Non connecté" in row and "/mobile/devices" not in row
+    assert "Non connecté" in row and '<p class="pf-srow-msg pf-browser-only">Installe l’app' in row
+    # in the app, its own button (25 Dec 2026: the row told the app's user to install the app)
+    assert 'pf-srow-actions pf-native-only"><a href="/mobile/devices"' in row
     db_session.add(MobileDevice(user_id=test_user.id, platform="ios", token_hash="t" * 64,
                                 expires_at=datetime.now(timezone.utc)))
     await db_session.flush()

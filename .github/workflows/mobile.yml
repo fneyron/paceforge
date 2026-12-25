@@ -125,13 +125,14 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
-  # The app itself on an Android emulator: Strava, then a source of health data (its consent first), connected from
-  # the app's screen to the brand's page and back (tests/android). Against a site of this runner, never paceforge.fr.
+  # The app itself on an Android emulator: every connection (the health consent before the first that needs it) from
+  # its screen to the brand's page and back, then Coaching, events and the agreements (tests/android).
+  # Against a site of this runner, never paceforge.fr.
   android-emulator:
     if: github.event_name != 'workflow_dispatch' || inputs.platform != 'ios'
     needs: check
     runs-on: ubuntu-latest
-    timeout-minutes: 50
+    timeout-minutes: 70
     services:
       redis:
         image: redis:7-alpine
@@ -180,7 +181,7 @@ jobs:
         run: |
           nohup python -m tests.android.site > site.log 2>&1 &
           curl --silent --fail --retry 30 --retry-connrefused --retry-delay 2 --output /dev/null http://127.0.0.1:8000/health
-      - name: Connect Strava and Polar in the app
+      - name: Walk through the app
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
@@ -188,7 +189,7 @@ jobs:
           arch: x86_64
           profile: pixel_6
           disable-animations: true
-          script: python tests/android/connect.py mobile/android/app/build/outputs/apk/release/app-release.apk
+          script: python tests/android/walk.py mobile/android/app/build/outputs/apk/release/app-release.apk
       - uses: actions/upload-artifact@v4
         if: always()
         with:

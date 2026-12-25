@@ -1,0 +1,341 @@
+"""The Android app itself, on an emulator: every connection, from its screen to the brand's page and back, then the
+screens an athlete uses (tabs, a session moved, events, the agreements).
+
+What no bench shows (tests/browser/native runs the screens in a browser): the real WebView, which names only the site
+as a message's sender (no connection answered on Android until 25 Dec 2026), and Chrome's sign-in sheet.
+Needs tests.android.site running and an APK whose ORIGIN is that site. Run: python tests/android/walk.py app.apk
+A step that fails is said, with its picture, and the next ones run all the same; the run fails at the end.
+"""
+import re
+import subprocess
+import sys
+import time
+import xml.etree.ElementTree as ET
+from pathlib import Path
+
+APP = "fr.paceforge.mobile"
+OUT = Path("android-shots")
+TABS = 2150  # below: the app's own tabs
+shots = 0
+
+
+class MissingError(Exception):
+    """What a step waited for never came."""
+
+
+def adb(*args: str, check: bool = True) -> str:
+    return subprocess.run(["adb", *args], check=check, capture_output=True, text=True, errors="replace").stdout
+
+
+def shot(name: str) -> None:
+    global shots
+    shots += 1
+    with open(OUT / f"{shots:02d}-{name}.png", "wb") as f:
+        subprocess.run(["adb", "exec-out", "screencap", "-p"], stdout=f, check=False)
+
+
+def nodes() -> list[tuple[str, dict]]:
+    """[(what a node says, its attributes)] of the screen; none while it moves."""
+    dump = adb("exec-out", "uiautomator", "dump", "/dev/tty", check=False)
+    try:
+        tree = ET.fromstring(dump[dump.index("<?xml"):dump.rindex(">") + 1])
+    except (ValueError, ET.ParseError):
+        return []
+    return [(n.get("text") or n.get("content-desc") or "", dict(n.attrib)) for n in tree.iter("node")]
+
+
+def middle(node: dict) -> tuple[int, int]:
+    x1, y1, x2, y2 = map(int, re.findall(r"\d+", node["bounds"]))
+    return (x1 + x2) // 2, (y1 + y2) // 2
+
+
+def find(wanted: str, seconds: int = 90, scroll: bool = False) -> dict:
+    """The first node that says `wanted` (a regular expression), in view above the app's tabs."""
+    begun, deadline, turns = time.time(), time.time() + seconds, 0
+    while time.time() < deadline:
+        seen = nodes()
+        for words, node in seen:
+            if re.fullmatch(wanted, words.strip()) and 100 < middle(node)[1] < TABS and node["bounds"] != "[0,0][0,0]":
+                return node
+        for words, node in seen:
+            # Chrome's own offer (notifications), or another app of a slow emulator « isn't responding »: over the page
+            if words in ("No thanks", "Wait"):
+                adb("shell", "input", "tap", *map(str, middle(node)))
+            if "prend trop de temps" in words:
+                shot("trop-long")
+                raise MissingError(f"L’app a renoncé en attendant « {wanted} » : {words}")
+        if scroll and time.time() - begun > 10:  # loaded, so further down, then back up
+            turns += 1
+            ends = ("1500", "900") if turns % 24 < 9 else ("900", "1500")
+            adb("shell", "input", "swipe", "500", ends[0], "500", ends[1], "400")
+        time.sleep(1)
+    shot("introuvable")
+    raise MissingError(f"« {wanted} » introuvable. À l’écran : {[w for w, _ in nodes() if w][:40]}")
+
+
+def tap(wanted: str, **how) -> None:
+    find(wanted, **how)
+    time.sleep(2)  # the page settles: fonts, a banner, the end of a scroll
+    x, y = middle(find(wanted, **how))
+    adb("shell", "input", "tap", str(x), str(y))
+
+
+def there(wanted: str) -> bool:
+    return any(re.fullmatch(wanted, words.strip()) for words, _ in nodes())
+
+
+def back() -> None:
+    adb("shell", "input", "keyevent", "BACK")
+    time.sleep(2)
+
+
+def link(where: str) -> None:
+    adb("shell", "am", "start", "-W", "-a", "android.intent.action.VIEW", "-d", f"paceforge://{where}", APP)
+
+
+def tab(name: str) -> None:
+    """One of the app's own tabs, at the foot of the screen."""
+    for _ in range(30):
+        for words, node in nodes():
+            if words.strip() == name and middle(node)[1] >= TABS - 50:
+                adb("shell", "input", "tap", *map(str, middle(node)))
+                return
+        time.sleep(1)
+    raise MissingError(f"onglet « {name} »")
+
+
+def write(field: str, words: str) -> None:
+    tap(field, scroll=True)
+    adb("shell", "input", "text", words.replace(" ", "%s"))
+    time.sleep(1)
+    adb("shell", "input", "keyevent", "111")  # Escape: the keyboard away, the page stays
+    time.sleep(1)
+
+
+# ── the connections ──
+
+def sheet(name: str, consent: bool = False) -> None:
+    """From Réglages to the brand's own page, in Chrome's sheet."""
+    link("devices")
+    tap(rf"{name}\b.*", scroll=True)  # its row of Réglages, which unfolds
+    find(f"Connecter {name}", scroll=True)
+    shot(f"{name}-ecran")
+    tap(f"Connecter {name}", scroll=True)
+    if consent:
+        find("J.accepte", scroll=True)  # the one card of every agreement (partials/_ask.html): one tap, no box
+        shot(f"{name}-accord")
+        tap("J.accepte", scroll=True)
+    else:
+        tap(f"Continuer avec {name}", scroll=True)
+    find("AUTORISER")
+    shot(f"{name}-marque")
+
+
+def connect(name: str, consent: bool = False) -> None:
+    sheet(name, consent)
+    tap("AUTORISER")
+    find("Connecté")
+    shot(f"{name}-connecte")
+
+
+def refused() -> None:
+    """The athlete says no on the brand's page, then disconnects a linked brand."""
+    sheet("Strava")
+    tap("REFUSER")
+    find("Connexion annulée.")
+    shot("Strava-refus")
+
+
+def disconnected() -> None:
+    link("devices")
+    tap(r"Wahoo\b.*", scroll=True)
+    tap("Déconnecter", scroll=True)
+    time.sleep(3)
+    shot("Wahoo-deconnecter")
+    tap("Déconnecter|DÉCONNECTER")
+    find(r"Wahoo déconnecté\..*", scroll=True)
+    shot("Wahoo-deconnecte")
+
+
+def health_connect() -> None:
+    """Android's own health store: the account confirmed, Android's permission screens, the reading (nothing in it)."""
+    link("devices")
+    tap(r"Health Connect\b.*", scroll=True)
+    tap("Connecter Health Connect", scroll=True)
+    tap("Continuer avec ce compte", scroll=True)
+    end = time.time() + 150
+    while time.time() < end and not there("Synchroniser"):
+        for words, node in nodes():
+            if words in ("Get started", "Allow all", "Allow", "Always allow") and node.get("enabled") == "true":
+                shot("Health-Connect-android")
+                adb("shell", "input", "tap", *map(str, middle(node)))
+                time.sleep(2)
+                if words == "Allow all":
+                    continue
+                break
+        time.sleep(2)
+    find("Synchroniser")
+    time.sleep(10)
+    shot("Health-Connect-connecte")
+    find("Connecté|À actualiser")
+
+
+# ── the screens ──
+
+def tabs() -> None:
+    for name, seen in (("Santé", "Santé"), ("Courses", ".*Trail des Crêtes.*"), ("Coaching", "Coaching")):
+        tab(name)
+        find(seen)
+        time.sleep(4)
+        shot(f"onglet-{name}")
+
+
+DAY = r"(lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche) \d+ \w+"
+
+
+def day(plan: str) -> str:
+    """The first day of the calendar that says `plan`, by its date."""
+    link("coaching")
+    find("Mois")
+    for _ in range(12):
+        for words, node in nodes():
+            m = re.fullmatch(rf"({DAY}), {plan}", words.strip())
+            if m and 100 < middle(node)[1] < TABS:
+                return m[1]
+        adb("shell", "input", "swipe", "500", "1500", "500", "1100", "500")
+        time.sleep(2)
+    raise MissingError(f"un jour « {plan} »")
+
+
+def moved_by_hand() -> None:
+    """A session held, dragged to a free day, then « Annuler »."""
+    was, free = day("footing prévue.*"), day("repos")
+    time.sleep(2)
+    a, b = middle(find(f"{was}, .*")), middle(find(f"{free}, .*"))
+    adb("shell", "input", "draganddrop", *map(str, (*a, *b)), "1500")
+    find(f"{free}, footing prévue.*", seconds=30)
+    shot("seance-glissee")
+    tap("Annuler")
+    find(f"{free}, repos", seconds=30)
+    shot("seance-annulee")
+
+
+def moved_by_button() -> None:
+    """« Reporter » or « Déplacer » of an open session, then a day touched."""
+    was = day("sortie longue prévue.*")
+    tap(f"{was}, .*")
+    tap("Déplacer|Reporter", scroll=True)
+    find("Choisis un jour.*|Où placer.*")
+    shot("seance-ou")
+    to = next(re.fullmatch(rf"Déplacer au ({DAY}), repos", w.strip()) for w, _ in nodes()
+              if re.fullmatch(rf"Déplacer au ({DAY}), repos", w.strip()))[1]
+    tap(f"Déplacer au {to}, repos")
+    find(f"{to}, sortie longue prévue.*", seconds=30)
+    shot("seance-deplacee")
+
+
+def invited() -> None:
+    """The coach's invitation answered: one block in the calendar, under the event's name."""
+    link("coaching")
+    tap(r"1 invitation à répondre.*|Mes événements")
+    tap(r".*Pouet.*")
+    find("Tu viens \\?")
+    shot("invitation")
+    tap("Je viens")
+    find("Ta réponse")
+    shot("invitation-acceptee")
+    link("coaching")
+    tap("Semaine suivante")
+    find(rf"{DAY}, Pouet prévue.*", scroll=True)
+    time.sleep(3)
+    shot("evenement-un-seul-bloc")
+    names = [w for w, node in nodes() if re.fullmatch(rf"{DAY}, .*Pouet.*", w.strip())]
+    if len(names) != 1 or names[0].count("Pouet") != 1:
+        raise MissingError(f"un seul bloc « Pouet » : {names}")
+
+
+def event_made() -> None:
+    """An event made on the phone (Android's own date picker), its link shared, someone invited."""
+    link("coaching")
+    tap("Mes événements|.*invitation.*")
+    tap("Nouvel événement")
+    write("Nom.*|Ex. Sortie longue du samedi", "Sortie Android")
+    tap("Jour.*", scroll=True)
+    time.sleep(3)
+    shot("evenement-date")
+    tap("SET|Set|OK|DÉFINIR|Définir")
+    write("Lieu de rendez-vous.*|Ex. Parking du lac, Annecy", "Parking")
+    shot("evenement-rempli")
+    tap("Créer l.événement", scroll=True)
+    tap("Envoyer le lien", scroll=True)
+    time.sleep(5)
+    shot("evenement-partage")
+    find(r"(?s).*Tu viens.*invitation/.*|.*invitation/.*", seconds=30)
+    back()
+    tap("Florent", scroll=True)
+    tap("Inviter", scroll=True)
+    find("Invitation envoyée.*", scroll=True)
+    shot("evenement-invite")
+
+
+def chat() -> None:
+    """« Discuter de mon plan »: its agreement, then a question answered."""
+    link("coaching")
+    tap("Discuter")
+    find("J.accepte", scroll=True)
+    shot("discussion-accord")
+    tap("J.accepte", scroll=True)
+    tap(".*chargée.*", scroll=True)
+    find("Un peu : elle dépasse.*", scroll=True)
+    shot("discussion-reponse")
+
+
+STEPS = [
+    ("Strava refusé", refused), ("Strava", lambda: connect("Strava")),
+    ("COROS et l’accord santé", lambda: connect("COROS", consent=True)),
+    *((name, lambda name=name: connect(name)) for name in (
+        "Garmin Connect", "Wahoo", "Polar", "Oura", "WHOOP", "Withings")),
+    ("Wahoo déconnecté", disconnected), ("Health Connect", health_connect),
+    ("Onglets", tabs), ("Séance glissée puis remise", moved_by_hand),
+    ("Séance déplacée par le bouton", moved_by_button),
+    ("Invitation acceptée, un seul bloc", invited), ("Événement créé, partagé, invité", event_made),
+    ("Accord de la discussion", chat)]
+
+
+def opened() -> None:
+    adb("shell", "am", "start", "-W", "-n", f"{APP}/.MainActivity")
+    find("Réglages", seconds=180)
+
+
+def main() -> int:
+    OUT.mkdir(exist_ok=True)
+    adb("install", "-r", sys.argv[1])
+    # the home screen, slow on a runner, stops answering and comes back over the app: not needed here
+    adb("shell", "pm", "disable-user", "--user", "0", "com.google.android.apps.nexuslauncher", check=False)
+    # Chrome's welcome screens are not the athlete's sign-in
+    flags = "chrome --disable-fre --no-first-run --no-default-browser-check"
+    adb("shell", f"echo '{flags}' > /data/local/tmp/chrome-command-line")
+    adb("shell", "am", "set-debug-app", "--persistent", "com.android.chrome")
+    adb("shell", "pm", "grant", "com.android.chrome", "android.permission.POST_NOTIFICATIONS", check=False)
+    opened()
+    shot("ouverture")
+    failed = 0
+    for name, step in STEPS:
+        try:
+            step()
+            print(f"ok     {name}", flush=True)
+        except MissingError as why:
+            failed += 1
+            print(f"ÉCHEC  {name} : {why}", flush=True)
+            adb("shell", "am", "force-stop", APP)
+            opened()
+    return failed
+
+
+if __name__ == "__main__":
+    try:
+        failures = main()
+    finally:  # what the phone says, the app's crashes first
+        print(adb("logcat", "-b", "crash", "-d", check=False)[:4000], flush=True)
+        (OUT / "logcat.txt").write_text(adb("logcat", "-d", check=False))
+    sys.exit(1 if failures else 0)
