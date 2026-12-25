@@ -11,6 +11,11 @@ on:
   workflow_call:
   pull_request:
     paths: ['mobile/**', 'tests/android/**', 'tests/ios/**', '.github/workflows/mobile.yml']
+# A newer push to a pull request takes the place of the checks still running for the one before
+concurrency:
+  group: mobile-checks-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   check:
     runs-on: ubuntu-latest
