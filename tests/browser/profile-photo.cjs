@@ -22,7 +22,10 @@ async function run(name) {
   const browser = await playwright[engine].launch();
   for (const loads of [true, false]) {
     const context = await browser.newContext(options), page = await context.newPage(), errors = [];
-    page.on('pageerror', e => errors.push(e.message));
+    // WebKit writes « Fetch API cannot load … due to access control checks » in its console when a page is left while a
+    // tab is read ahead (tab-navigation.js catches that request's refusal): Playwright hands that line over as a page
+    // error, though no script failed and no page hears it (one run in three in CI, 25 Dec 2026)
+    page.on('pageerror', e => { if (!/ due to access control checks\.$/.test(e.message)) errors.push(e.message); });
     await page.route(PHOTO, route => loads ? route.fulfill({ contentType: 'image/svg+xml', body: svg }) : route.fulfill({ status: 404 }));
     // the preview's athlete has no photo: the one a linked Strava gives, put where the page puts it
     await page.route(url => url.origin === base && /^\/(sante|coaching|simulator|activities|settings)$/.test(url.pathname), async route => {
