@@ -34,6 +34,15 @@ def shot(name: str) -> None:
         subprocess.run(["adb", "exec-out", "screencap", "-p"], stdout=f, check=False)
 
 
+def aside(seen: list[tuple[str, dict]]) -> None:
+    """What the phone lays over the page, answered as a tester would: notifications yes, Chrome's own offer no."""
+    ours = any(words.startswith("Allow PaceForge to send you notifications") for words, _ in seen)
+    for words, node in seen:
+        # « Wait »: another app of a slow emulator « isn't responding »
+        if words in ("No thanks", "Wait") or (ours and words == "Allow"):
+            adb("shell", "input", "tap", *map(str, middle(node)))
+
+
 def nodes() -> list[tuple[str, dict]]:
     """[(what a node says, its attributes)] of the screen; none while it moves."""
     dump = adb("exec-out", "uiautomator", "dump", "/dev/tty", check=False)
@@ -57,10 +66,8 @@ def find(wanted: str, seconds: int = 90, scroll: bool = False) -> dict:
         for words, node in seen:
             if re.fullmatch(wanted, words.strip()) and 100 < middle(node)[1] < TABS and node["bounds"] != "[0,0][0,0]":
                 return node
-        for words, node in seen:
-            # Chrome's own offer (notifications), or another app of a slow emulator « isn't responding »: over the page
-            if words in ("No thanks", "Wait"):
-                adb("shell", "input", "tap", *map(str, middle(node)))
+        aside(seen)
+        for words, _ in seen:
             if "prend trop de temps" in words:
                 shot("trop-long")
                 raise MissingError(f"L’app a renoncé en attendant « {wanted} » : {words}")
@@ -96,7 +103,9 @@ def link(where: str) -> None:
 def tab(name: str) -> None:
     """One of the app's own tabs, at the foot of the screen."""
     for _ in range(30):
-        for words, node in nodes():
+        seen = nodes()
+        aside(seen)
+        for words, node in seen:
             if words.strip() == name and middle(node)[1] >= TABS - 50:
                 adb("shell", "input", "tap", *map(str, middle(node)))
                 return
