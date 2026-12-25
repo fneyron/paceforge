@@ -63,7 +63,10 @@ button:disabled, button[data-load-more][aria-disabled="true"] { cursor: wait; op
 .pf-ibtn:hover { background: rgb(var(--pf-soft)); color: rgb(var(--pf-ink)); }
 .pf-logout-form { display: contents; } /* the logout button is a form (a POST): the form itself takes no room */
 .pf-avatar { width: 34px; height: 34px; border-radius: 50%; background: rgb(var(--pf-soft)); color: rgb(var(--pf-gray-700)); font-weight: 600; font-size: 0.875rem; display: inline-flex; align-items: center; justify-content: center; overflow: hidden; margin-left: 4px; flex: none; }
-.pf-avatar img { width: 100%; height: 100%; object-fit: cover; }
+/* a photo over the initial it replaces (partials/_avatar.html) */
+.pf-photo { position: relative; display: inline-flex; align-items: center; justify-content: center; flex: none; overflow: hidden; border-radius: 50%; }
+.pf-photo img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.pf-top-photo { width: 100%; height: 100%; }
 .pf-main { min-width: 0; }
 .pf-page { padding-top: 24px; padding-bottom: 48px; }
 /* fixed, like the chat's button above it: a sticky bar is held by the page's end, so where Safari shows room past that end
@@ -866,6 +869,7 @@ a.pf-ring:active { background: rgb(var(--pf-soft)); }
 .pf-native .pf-set-card.pf-native-only { flex-direction: column; }
 .pf-set-card > * + * { background-image: linear-gradient(rgb(var(--pf-line)), rgb(var(--pf-line))); background-repeat: no-repeat; background-size: calc(100% - 38px) 1px; background-position: right top; }
 .pf-set-card > .pf-srow-note { background-image: none; }   /* the switch's own words, under it, one block with it */
+.pf-set-card > .pf-logout-form { display: block; }   /* a box again, for its line */
 .pf-srow { display: flex; flex-wrap: wrap; align-items: center; column-gap: 10px; row-gap: 6px; width: 100%; min-height: 56px; padding: 8px 0; color: rgb(var(--pf-ink)); text-decoration: none; font-size: 0.9375rem; line-height: 1.3; text-align: left; -webkit-tap-highlight-color: transparent; }
 .pf-srow-btn { border: 0; background: none; cursor: pointer; font: inherit; font-size: 0.9375rem; }
 .pf-srow-ic { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 8px; background: rgb(var(--pf-accent-soft)); color: rgb(var(--pf-accent-strong)); }
@@ -911,6 +915,7 @@ a.pf-ring:active { background: rgb(var(--pf-soft)); }
 .pf-srow .pf-set-num { width: 4.75rem; padding: 0 .625rem; text-align: right; }   /* « 186 » whole, the text at 200 % too */
 .pf-srow .pf-set-select { width: auto; max-width: 100%; min-width: 0; padding: 0 32px 0 12px; }   /* « Automatique » whole, on the label's line at 320 px */
 .pf-srow .pf-set-date { width: auto; min-width: 8.5rem; max-width: 100%; padding: 0 .625rem; }   /* its width while empty too: iOS draws nothing in it */
+.pf-srow .pf-set-name { width: 10rem; max-width: 100%; min-width: 0; padding: 0 .75rem; text-align: right; }
 #birth-date .pf-srow-label { flex-basis: 4.75rem; }   /* « naissance » whole at 320 px */
 .pf-set-confirm { width: 11rem; }
 .pf-srow-err { padding: 0 0 10px 38px; font-size: 0.875rem; color: rgb(var(--pf-danger)); background-image: none !important; }
@@ -927,6 +932,8 @@ a.pf-ring:active { background: rgb(var(--pf-soft)); }
 .pf-set-save .pf-btn { min-height: 44px; }
 .pf-set-save .pf-note { padding: 10px 14px; }
 .pf-set-flash { margin-bottom: 8px; }
+.pf-set-pw { display: grid; gap: 4px; width: 100%; max-width: 22rem; }
+.pf-set-pw .pf-input + .pf-field-label { margin-top: 10px; }
 .pf-set-avatar { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: 50%; object-fit: cover; background: rgb(var(--pf-surface)); font-weight: 650; font-size: 1.0625rem; color: rgb(var(--pf-ink)); }
 .pf-srow-account { min-height: 64px; }
 .pf-srow-account .pf-srow-label small { overflow-wrap: anywhere; }
@@ -3249,7 +3256,8 @@ body:has(.pf-cal-page.is-moving, .pf-coach.is-dragging, .pf-cal-undo) .pf-chatfa
    One line of 44 px on every tab: the title at a normal size, then the page's buttons and Réglages. The title of a page
    opened from a tab takes the same size. Browsers keep the large titles under their top bar. */
 .pf-app-settings { display: none; }
-.pf-native-compact .pf-app-settings { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 44px; height: 44px; margin-right: -10px; border-radius: 999px; color: rgb(var(--pf-gray-600)); }
+.pf-native-compact .pf-app-settings { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 44px; height: 44px; margin-right: -5px; border-radius: 999px; text-decoration: none; }
+.pf-app-photo { width: 34px; height: 34px; background: rgb(var(--pf-soft)); color: rgb(var(--pf-gray-700)); font-weight: 600; font-size: 0.875rem; }
 .pf-app-settings:active { background: rgb(var(--pf-soft)); }
 .pf-app-settings:focus-visible { outline: 3px solid rgb(var(--pf-accent)); outline-offset: -3px; }
 .pf-native .pf-page { padding-top: 4px; }

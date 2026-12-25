@@ -125,6 +125,38 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
+  # The site's pages as a computer, an Android phone and an iPhone (WebKit, Safari's engine) draw them.
+  pages:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: requirements-dev.lock
+      - run: pip install -r requirements-dev.lock
+      - name: Check the pages on the three
+        run: |
+          npm install --prefix "$RUNNER_TEMP/pf-browser" playwright@1.64.0
+          export NODE_PATH="$RUNNER_TEMP/pf-browser/node_modules"
+          node "$NODE_PATH/playwright/cli.js" install --with-deps chromium webkit
+          mkdir -p page-shots
+          nohup python -m uvicorn tests.browser.preview_app:app --host 127.0.0.1 --port 8960 > page-shots/site.log 2>&1 &
+          curl --silent --fail --retry 30 --retry-connrefused --retry-delay 2 --output /dev/null http://127.0.0.1:8960/health
+          PF_SCREENSHOTS=page-shots node tests/browser/profile-photo.cjs
+          node tests/browser/problems.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: paceforge-pages
+          path: page-shots
+          if-no-files-found: ignore
+          retention-days: 7
   # The app itself on an Android emulator: Strava, then a source of health data (its consent first), connected from
   # the app's screen to the brand's page and back (tests/android). Against a site of this runner, never paceforge.fr.
   android-emulator:

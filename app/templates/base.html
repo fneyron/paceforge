@@ -100,9 +100,7 @@
             </nav>
             <div class="pf-top-right">
                 {#- « Se déconnecter » is in Réglages, nowhere else (owner, 23 Dec 2026) -#}
-                <a href="/settings" class="pf-avatar" aria-label="Réglages">
-                    {% if user.profile_picture_url %}<img src="{{ user.profile_picture_url }}" alt="" loading="lazy" decoding="async">{% else %}{{ (user.firstname or 'A')[0] | upper }}{% endif %}
-                </a>
+                {% from "partials/_avatar.html" import avatar %}<a href="/settings" class="pf-avatar" aria-label="Réglages">{{ avatar(user, "pf-top-photo") }}</a>
             </div>
         </div>
     </header>

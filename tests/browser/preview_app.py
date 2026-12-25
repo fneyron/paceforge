@@ -5,6 +5,7 @@ os.environ.update(DEBUG='false',COROS_SYNC='false',ACTIVITY_ENV_FETCH='false',PE
 from contextlib import asynccontextmanager
 from datetime import datetime,timezone,timedelta
 from fastapi import Depends, Request
+from starlette.middleware.sessions import SessionMiddleware
 from sqlalchemy.ext.asyncio import create_async_engine,async_sessionmaker
 from app.services.health_consent import HEALTH_CONSENT_VERSION
 from app.main import create_app
@@ -14,6 +15,7 @@ from app.models.user import User
 from app.models.activity import Activity
 from app.models.health import HealthMetric
 from app.models.route import Route, RouteCheckpoint
+from app.services.auth import hash_password
 from app.services.health import HRV_METHOD
 from tests.test_race_plan_services import CPS, _course
 
@@ -27,7 +29,7 @@ async def lifespan(app):
     async with factory() as db:
         # an athlete who agreed to the health data text (the consent card is tested in tests/test_health_consent)
         # a confirmed email: Réglages › Accès API makes keys for such accounts only (tests/browser/api-settings.cjs)
-        user=User(firstname='Camille',email='camille@example.org',email_verified=True,health_consent_at=datetime.now(timezone.utc),health_consent_version=HEALTH_CONSENT_VERSION);db.add(user);await db.flush();app.state.user_id=user.id
+        user=User(firstname='Camille',email='camille@example.org',email_verified=True,password_hash=hash_password('preview-password'),health_consent_at=datetime.now(timezone.utc),health_consent_version=HEALTH_CONSENT_VERSION);db.add(user);await db.flush();app.state.user_id=user.id
         now=datetime.now(timezone.utc)
         course = _course()
         route = Route(user_id=user.id, name='Course test UX', course_json=course.model_dump(),
@@ -61,6 +63,10 @@ async def lifespan(app):
     await engine.dispose()
     preview_db.cleanup()
 app=create_app();app.router.lifespan_context=lifespan
+# served over http: Safari's engine keeps no Secure cookie there (Chrome does, on localhost), and a message shown after a
+# redirect travels in the session
+for layer in app.user_middleware:
+    if layer.cls is SessionMiddleware: layer.kwargs['https_only']=False
 async def session():
     async with factory() as db:
         yield db

@@ -132,6 +132,17 @@ class User(Base):
     activities = relationship("Activity", back_populates="user", lazy="noload")
 
     @property
+    def photo_url(self) -> str | None:
+        """The photo to show. Strava gives a path of its own site (« avatar/athlete/large.png ») to an athlete without one."""
+        url = self.profile_picture_url or ""
+        return url if url.startswith("https://") else None
+
+    @property
+    def initial(self) -> str:
+        """The letter shown without a photo: the first name's, else the email's."""
+        return ((self.firstname or "").strip() or self.email or "?")[0].upper()
+
+    @property
     def strava_client_secret(self) -> str | None:
         if not self.strava_client_secret_encrypted:
             return None

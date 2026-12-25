@@ -4,7 +4,7 @@ import math
 from functools import partial
 from datetime import datetime, timezone
 
-from fastapi import APIRouter, Depends, Form, Request
+from fastapi import APIRouter, BackgroundTasks, Depends, Form, Request
 from fastapi.responses import HTMLResponse, PlainTextResponse, RedirectResponse, StreamingResponse
 from sqlalchemy import delete, func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -229,8 +229,49 @@ async def settings_page(
         api_ok=request.session.pop("api_ok", None),
         api_error=request.session.pop("api_error", None),
         mcp_ok=request.session.pop("mcp_ok", None),
+        password_ok=request.session.pop("password_ok", None),
+        password_error=request.session.pop("password_error", None),
     )
     return templates.TemplateResponse(request, "settings.html", context=ctx)
+
+
+@router.post("/settings/password")
+async def change_password(
+    request: Request,
+    tasks: BackgroundTasks,
+    current: str = Form(default=""),
+    password: str = Form(default=""),
+    csrf_token: str = Form(default=""),
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """« Mot de passe » (owner, 25 Dec. 2026): the current one, then the new one. This session goes on, the account's
+    others are signed out. Unlike a reset by mail (routers/auth), the phones paired, the API keys and the assistants
+    stay: whoever knows the password sees them in Réglages and takes them back there."""
+    from app.services.auth import TOO_MANY, hash_password_async, over_quota, verify_password_async
+    from app.services.email import send_password_changed_email
+
+    check_csrf(request, csrf_token)
+    error = None
+    if await over_quota("password", user=user.id):
+        error = TOO_MANY
+    elif not user.password_hash or not await verify_password_async(current, user.password_hash):
+        error = "Mot de passe actuel incorrect."
+    elif not 8 <= len(password) <= 1024:
+        error = "Le nouveau mot de passe doit contenir entre 8 et 1 024 caractères."
+    if error:
+        request.session["password_error"] = error
+        return RedirectResponse("/settings#password", status_code=303)
+    user.password_hash = await hash_password_async(password)
+    user.password_reset_token = user.password_reset_expires_at = None  # a link asked for before changes nothing now
+    user.session_version = (user.session_version or 0) + 1
+    await db.commit()  # before the redirect: the request that follows it already checks the new session version
+    request.session["session_version"] = user.session_version
+    request.session["password_ok"] = "Mot de passe changé. Tes autres appareils devront se reconnecter."
+    if user.email:
+        tasks.add_task(send_password_changed_email, user.email)
+    logger.info("Password changed for user %d", user.id)
+    return RedirectResponse("/settings#password", status_code=303)
 
 
 # ── Accès API: personal keys (routers.api_v1), made and revoked here ──
@@ -350,6 +391,9 @@ async def save_settings(
     if birth_date and not valid_birth_date(born, datetime.now(timezone.utc).date()):
         ctx = await _settings_context(request, user, db, birth_date_bad=True)
         return templates.TemplateResponse(request, "settings.html", context=ctx, status_code=422)
+    first = form.get("firstname")
+    if isinstance(first, str):  # a page kept from before the field: the name stays
+        user.firstname = first.strip()[:100] or None
     if max_hr_submitted:
         user.max_heart_rate = int(max_hr) if max_hr is not None else None
     if sex is not None:
@@ -368,8 +412,9 @@ async def save_settings(
     # Without the FTP field (cycling off) the form doesn't send it: keep the saved value.
     if cycling_enabled():
         ftp = _to_float(ftp_watts)
-        ftp_bad = bool(ftp) and not (50 <= ftp <= 600)
-        user.ftp_watts = ftp if ftp and 50 <= ftp <= 600 else None
+        ftp_bad = bool(ftp_watts.strip()) and (ftp is None or not 50 <= ftp <= 600)
+        if not ftp_bad:  # « FTP non enregistrée »: the saved one stays
+            user.ftp_watts = ftp
     await db.flush()
     logger.info("Settings updated for user %d", user.id)
 

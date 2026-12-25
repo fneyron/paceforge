@@ -54,6 +54,13 @@ def find(wanted: str, seconds: int = 90, scroll: bool = False) -> dict:
             # Chrome's own offer (notifications), or another app of a slow emulator « isn't responding »: over the page
             if words in ("No thanks", "Wait"):
                 adb("shell", "input", "tap", *map(str, middle(node)))
+        # Chrome's offer to translate the page (« French | English »): while it shows, the page's own words are not
+        # in the dump, « AUTORISER » on screen is not found (25 Dec 2026). Its « Close » is the last one
+        said = [words for words, _ in seen]
+        if "French" in said and "English" in said:
+            closes = [node for words, node in seen if words == "Close"]
+            if closes:
+                adb("shell", "input", "tap", *map(str, middle(closes[-1])))
             if "prend trop de temps" in words:
                 shot("trop-long")
                 raise SystemExit(f"L’app a renoncé en attendant « {wanted} » : {words}")
@@ -62,6 +69,16 @@ def find(wanted: str, seconds: int = 90, scroll: bool = False) -> dict:
         time.sleep(1)
     shot("introuvable")
     raise SystemExit(f"« {wanted} » introuvable. À l’écran : {[w for w, _ in nodes() if w][:40]}")
+
+
+def wait(seconds: int) -> list[tuple[str, dict]]:
+    """The screen once it says « Prénom », else as it is after `seconds`."""
+    deadline = time.time() + seconds
+    while True:
+        seen = nodes()
+        if any(words == "Prénom" for words, _ in seen) or time.time() > deadline:
+            return seen
+        time.sleep(1)
 
 
 def tap(wanted: str, **how) -> None:
@@ -97,13 +114,22 @@ def main() -> None:
     # the home screen, slow on a runner, stops answering and comes back over the app: not needed here
     adb("shell", "pm", "disable-user", "--user", "0", "com.google.android.apps.nexuslauncher", check=False)
     # Chrome's welcome screens are not the athlete's sign-in
-    flags = "chrome --disable-fre --no-first-run --no-default-browser-check"
+    flags = "chrome --disable-fre --no-first-run --no-default-browser-check --disable-features=Translate"
     adb("shell", f"echo '{flags}' > /data/local/tmp/chrome-command-line")
     adb("shell", "am", "set-debug-app", "--persistent", "com.android.chrome")
     adb("shell", "pm", "grant", "com.android.chrome", "android.permission.POST_NOTIFICATIONS", check=False)
     adb("shell", "am", "start", "-W", "-n", f"{APP}/.MainActivity")
     find("Réglages", seconds=180)
     shot("ouverture")
+    tap("Réglages")  # the photo, or the initial, at the top of the tab
+    # in the seconds after the app opens, a first touch has opened nothing (run of 25 Dec 2026, 19:18 UTC: cause not
+    # found, in the app itself and older than the photo): said in the log, then touched again as a person would
+    if not any(words == "Prénom" for words, _ in wait(25)):
+        shot("reglages-premier-toucher-perdu")
+        print("Réglages : le premier toucher n’a rien ouvert, second toucher", flush=True)
+        tap("Réglages")
+    find("Prénom")
+    shot("reglages")
     connect("Strava", consent=False)
     connect("Polar", consent=True)
 
