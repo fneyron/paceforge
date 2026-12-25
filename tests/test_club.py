@@ -60,7 +60,7 @@ async def test_today_s_club_session_takes_the_day_even_from_a_session_edited_by_
     reply = await _said(client, db_session, athlete, queued, (today, 60, True, ""))
     await client.post(f"{URL}/{reply.id}/appliquer", headers=HTMX)
     there = [r for r in await _rows(db_session, athlete) if r.day == today and r.status == co.PLANNED]
-    assert [cp.is_club(r.structure) for r in there] == [True] and there[0].id != row.id
+    assert [cp.is_club(r.structure) for r in there] == [True] and there[0] is not row  # SQLite may give its id again
 
     # « Retirer »: the day goes back to the plan; no follower, no other session
     page = (await _as(client, athlete).get(f"/coaching?jour={today}")).text

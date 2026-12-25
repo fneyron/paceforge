@@ -220,9 +220,19 @@
     a.href = href; a.hidden = true;
     document.body.appendChild(a); a.click(); a.remove();
   }
+  // « Séance du jour » tapped (#seance-du-jour; owner, 25 Dec 2026): the day's one session opens; a day that holds several (a run
+  // and « Renforcement ») opens its panel, where each is one tap away. A wide screen shows them beside the calendar.
+  function openDay() {
+    history.replaceState(history.state, '', location.pathname + location.search);
+    if (!PHONE.matches || !menu) return;
+    var all = menu.querySelectorAll('.pf-coach-menu-list [data-psession], .pf-coach-menu-list a[href]');
+    if (all.length !== 1) { if (all.length) dayPanel(); return; }
+    if (all[0].dataset.psession) show(articleOf(all[0].dataset.psession), true); else goTo(all[0].href);
+  }
   // the address names one session: « #seance-12 » (Santé's line of the day) opens it, « #ressenti » (a notification)
-  // the one to rate — on its run's page once done
+  // the one to rate — on its run's page once done; « #seance-du-jour », what the day holds
   function rateFromNotification() {
+    if (location.hash === '#seance-du-jour') { openDay(); return; }
     var one = /^#seance-(\d+)$/.exec(location.hash);
     if (one) {
       history.replaceState(history.state, '', location.pathname + location.search);
