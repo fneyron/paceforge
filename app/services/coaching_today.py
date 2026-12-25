@@ -92,10 +92,12 @@ def _href(row: CoachingSession) -> str:
     return f"/coaching?d={row.day.isoformat()}#seance-{row.id}"
 
 
-async def today_session(db: AsyncSession, user_id: int, today: date) -> Today | None:
+async def today_row(db: AsyncSession, user_id: int, today: date) -> tuple[CoachingSession | None, bool]:
+    """(the session `today_session` names, whether it is today's): the one of today still to do (else the done one,
+    else the missed one), else the next one planned within AHEAD_DAYS; (None, False) without a plan or a session."""
     plan = await db.scalar(select(CoachingPlan.id).where(CoachingPlan.user_id == user_id))
     if plan is None:
-        return None
+        return None, False
     rows = (await db.scalars(
         select(CoachingSession)
         .where(CoachingSession.plan_id == plan, CoachingSession.day >= today,
@@ -104,18 +106,23 @@ async def today_session(db: AsyncSession, user_id: int, today: date) -> Today | 
         .order_by(CoachingSession.day, CoachingSession.id))).all()
     todays = [r for r in rows if r.day == today]
     if todays:
-        row = min(todays, key=lambda r: RANK[r.status])  # the one still to do, else the done one, else the missed one
-        name = _name(row)
+        return min(todays, key=lambda r: RANK[r.status]), True
+    return next((r for r in rows if r.day > today and r.status == "planned"), None), False
+
+
+async def today_session(db: AsyncSession, user_id: int, today: date) -> Today | None:
+    row, is_today = await today_row(db, user_id, today)
+    if row is None:
+        return None
+    name = _name(row)
+    if is_today:
         done, missed = row.status == "done", row.status == "missed"
         return Today(day=today.isoformat(), rest=False, done=done, missed=missed, name=name, when="aujourd'hui",
                      text=f"Aujourd'hui : {name}" + (" · pas faite" if missed else ""),
                      href=_href(row))
-    nxt = next((r for r in rows if r.day > today and r.status == "planned"), None)
-    if nxt is None:
-        return None
-    name, when = _name(nxt), _when(nxt.day, today)
-    return Today(day=nxt.day.isoformat(), rest=True, done=False, missed=False, name=name, when=when,
-                 text=f"Repos aujourd'hui · {when} : {name}", href=_href(nxt))
+    when = _when(row.day, today)
+    return Today(day=row.day.isoformat(), rest=True, done=False, missed=False, name=name, when=when,
+                 text=f"Repos aujourd'hui · {when} : {name}", href=_href(row))
 
 
 REMINDER_DAYS = 7  # the phone schedules a week of reminders at a time (mobile/src/reminders.ts)

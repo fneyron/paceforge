@@ -101,6 +101,9 @@ x-env: &env
   # those accounts; « off », the feature does not exist. No « * » default here: Coolify stores a default once.
   COACHING_BETA_USERS: ${COACHING_BETA_USERS:-}
   PERSONAL_API_VISIBLE: ${PERSONAL_API_VISIBLE:-false}
+  # « Continuer avec Apple / Google »: public client ids (docs/connexion-sans-mot-de-passe.md)
+  SIGNIN_APPLE_CLIENT_ID: ${SIGNIN_APPLE_CLIENT_ID:-}
+  SIGNIN_GOOGLE_CLIENT_ID: ${SIGNIN_GOOGLE_CLIENT_ID:-1051860880636-158ms9tv3fpuh2afptubb46ippruefq3.apps.googleusercontent.com}
   # Coaching › « Mon agenda »: Google Agenda and Outlook by OAuth, off until configured (docs/official-connectors.md)
   GOOGLE_CALENDAR_ENABLED: ${GOOGLE_CALENDAR_ENABLED:-false}
   GOOGLE_CALENDAR_CLIENT_ID: ${GOOGLE_CALENDAR_CLIENT_ID:-}

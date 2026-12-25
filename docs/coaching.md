@@ -1188,7 +1188,7 @@ c'était une sortie tranquille sert à quoi vu qu'on met déjà le ressenti ? »
 sur l'activité non ? On ne peut pas tout avoir sur la même page et uniformiser ? ».
 
 **Une séance faite avec une sortie n’a qu’une page : celle de l’activité** (`/activity/{id}`), d’où qu’on vienne —
-la semaine, le mois, la carte du jour, la ligne « Aujourd’hui » de Santé, la notification du ressenti. Les chiffres, la
+la semaine, le mois, la carte du jour, la tuile « Séance du jour » de Santé, la notification du ressenti. Les chiffres, la
 carte et les graphiques y étaient déjà ; une carte en haut (`partials/activity_session.html`,
 `coaching_screen.activity_card`) y ajoute ce que le plan en sait : la séance, ce qui était prévu et l’écart, ce que le
 plan a changé, le ressenti, la note, le mot du coach. Chaque bouton répond sur place (`activite` dans le formulaire).

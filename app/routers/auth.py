@@ -20,7 +20,7 @@ from app.dependencies import get_current_user, get_db, get_optional_user, sign_i
 from app.models.mobile import MobileDevice
 from app.models.passkey import Passkey
 from app.models.user import User
-from app.services import api_tokens, mcp_grants, notifications, problems, sessions
+from app.services import api_tokens, identities, mcp_grants, notifications, problems, sessions
 from app.services.app_return import app_return, is_app_return, with_result
 from app.services.auth import (
     ACCOUNT,
@@ -64,6 +64,7 @@ templates.env.globals["google_site_verification"] = GOOGLE_SITE_VERIFICATION  # 
 templates.env.globals["official_connectors_active"] = active_providers
 # and the Coaching (beta) row only while Coaching is on (partials/coaching_privacy.html)
 templates.env.globals["coaching_active"] = coaching_enabled
+templates.env.globals["identities_offered"] = identities.offered  # « Continuer avec Apple / Google »
 # the plan adjusted by an AI exists (features.plan_ai_enabled): the COROS notice and /privacy say so, never before
 templates.env.globals["plan_ai_active"] = plan_ai_enabled
 # … and whether its recovery state (health data) is sent: the « IA » section says exactly what goes, in each state
@@ -430,7 +431,7 @@ async def forgot_password(
     user = result.scalar_one_or_none()
 
     email_task = None
-    if user and user.password_hash:
+    if user:  # one opened with Google or Apple may choose a password too: the mail proves the address
         token = generate_token()
         user.password_reset_token = hash_token(token)  # the email gets the token, the table its hash
         user.password_reset_expires_at = datetime.now(timezone.utc) + timedelta(hours=1)
