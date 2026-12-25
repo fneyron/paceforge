@@ -102,6 +102,7 @@ QUOTAS = {  # action: (window in seconds, {scope: allowed in the window})
     "export": (60 * 60, {"user": 60}),  # plan exports: GPX, TCX, CSV
     # Strava's events all come from its few egress addresses: a ceiling on the flood only, never on its traffic
     "webhook": (10 * 60, {"ip": 3000}),
+    "password": (60 * 60, {"user": 10}),  # Réglages › Mot de passe: each a guess at the current one
     "resend": (60, {"user": 1}),  # verification emails: one a minute per account
     "data_export": (60 * 60, {"user": 3}),  # the account's data downloaded (Réglages): every row read again
     # the email telling an account's owner its login cap was reached: once per window of that cap, per account

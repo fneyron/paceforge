@@ -1,5 +1,5 @@
 // The athlete's photo at the top (owner, 25 Dec 2026): in the app the way to Réglages on every tab, in a browser the
-// top bar's. Its initial when the photo does not load. Then Réglages: the first name saved, the phone's health to connect.
+// top bar's. Its initial when the photo does not load. Then Réglages: the first name saved, the password changed, the phone's health to connect.
 // Start: python -m uvicorn tests.browser.preview_app:app --host 127.0.0.1 --port 8960
 // Run with Playwright installed: node tests/browser/profile-photo.cjs
 // On a computer, an Android phone and an iPhone (WebKit; PF_BROWSERS=ordinateur,android without it).
@@ -61,6 +61,18 @@ async function run(name) {
     await save.click();
     await page.getByText('Réglages enregistrés.').waitFor();
     assert.equal(await page.inputValue('#firstname'), 'Camille');
+    if (loads) {  // « Mot de passe »: refused, then changed (to itself: the next run signs in with it too)
+      const row = page.locator('#password');
+      for (const [current, said] of [['pas-le-bon', 'Mot de passe actuel incorrect.'], ['preview-password', 'Mot de passe changé.']]) {
+        if (!await row.evaluate(d => d.open)) await row.locator('summary').click();
+        await page.fill('#pw-current', current);
+        await page.fill('#pw-new', 'preview-password');
+        if (current === 'pas-le-bon' && process.env.PF_SCREENSHOTS) await row.screenshot({ path: `${process.env.PF_SCREENSHOTS}/${name}-mot-de-passe.png` });
+        await row.getByRole('button', { name: 'Changer' }).click();
+        await row.getByText(said).waitFor();
+      }
+      assert.equal(await page.locator('#pw-current').count(), 0, 'done: no form left');
+    }
     assert.deepEqual(errors, []);
     await context.close();
   }

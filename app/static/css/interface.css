@@ -926,6 +926,8 @@ a.pf-ring:active { background: rgb(var(--pf-soft)); }
 .pf-set-save .pf-btn { min-height: 44px; }
 .pf-set-save .pf-note { padding: 10px 14px; }
 .pf-set-flash { margin-bottom: 8px; }
+.pf-set-pw { display: grid; gap: 4px; width: 100%; max-width: 22rem; }
+.pf-set-pw .pf-input + .pf-field-label { margin-top: 10px; }
 .pf-set-avatar { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: 50%; object-fit: cover; background: rgb(var(--pf-surface)); font-weight: 650; font-size: 1.0625rem; color: rgb(var(--pf-ink)); }
 .pf-srow-account { min-height: 64px; }
 .pf-srow-account .pf-srow-label small { overflow-wrap: anywhere; }

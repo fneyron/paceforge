@@ -14,6 +14,7 @@ from app.models.user import User
 from app.models.activity import Activity
 from app.models.health import HealthMetric
 from app.models.route import Route, RouteCheckpoint
+from app.services.auth import hash_password
 from app.services.health import HRV_METHOD
 from tests.test_race_plan_services import CPS, _course
 
@@ -27,7 +28,7 @@ async def lifespan(app):
     async with factory() as db:
         # an athlete who agreed to the health data text (the consent card is tested in tests/test_health_consent)
         # a confirmed email: Réglages › Accès API makes keys for such accounts only (tests/browser/api-settings.cjs)
-        user=User(firstname='Camille',email='camille@example.org',email_verified=True,health_consent_at=datetime.now(timezone.utc),health_consent_version=HEALTH_CONSENT_VERSION);db.add(user);await db.flush();app.state.user_id=user.id
+        user=User(firstname='Camille',email='camille@example.org',email_verified=True,password_hash=hash_password('preview-password'),health_consent_at=datetime.now(timezone.utc),health_consent_version=HEALTH_CONSENT_VERSION);db.add(user);await db.flush();app.state.user_id=user.id
         now=datetime.now(timezone.utc)
         course = _course()
         route = Route(user_id=user.id, name='Course test UX', course_json=course.model_dump(),

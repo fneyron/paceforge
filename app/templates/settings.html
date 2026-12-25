@@ -173,6 +173,29 @@
     <!-- Se déconnecter, supprimer le compte -->
     <section class="pf-set-group" aria-label="Session et compte">
         <div class="pf-set-card">
+            {% if user.password_hash %}
+            {% set pw_ok = password_ok is defined and password_ok %}{% set pw_error = password_error is defined and password_error %}
+            <details class="pf-srow-d scroll-mt-20" id="password"{% if pw_ok or pw_error %} open{% endif %}>
+                <summary class="pf-srow">{{ ic('key') }}<span class="pf-srow-label">Mot de passe</span>{{ chev() }}</summary>
+                <div class="pf-srow-body">
+                    {% if pw_ok %}<p class="pf-note !text-ok" role="status">{{ pw_ok }}</p>{% endif %}
+                    {% if pw_error %}<p class="pf-note !text-danger" role="alert" id="password-error">{{ pw_error }}</p>{% endif %}
+                    {% if not pw_ok %}
+                    <form method="post" action="/settings/password" class="pf-set-pw">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                        {#- for the phone's password manager: which account this one is -#}
+                        <input type="text" value="{{ user.email or '' }}" autocomplete="username" readonly hidden>
+                        <label for="pw-current" class="pf-field-label">Mot de passe actuel</label>
+                        <input type="password" id="pw-current" name="current" required maxlength="1024" autocomplete="current-password"{% if pw_error %} aria-describedby="password-error"{% endif %} class="pf-input">
+                        <label for="pw-new" class="pf-field-label">Nouveau mot de passe</label>
+                        <input type="password" id="pw-new" name="password" required minlength="8" maxlength="1024" autocomplete="new-password" aria-describedby="pw-help" class="pf-input">
+                        <p id="pw-help" class="pf-field-help">8 caractères minimum.</p>
+                        <div class="pf-srow-actions"><button type="submit" class="pf-btn pf-btn-primary pf-btn-sm">Changer</button></div>
+                    </form>
+                    {% endif %}
+                </div>
+            </details>
+            {% endif %}
             <form method="post" action="/auth/logout" class="pf-logout-form"><button type="submit" class="pf-srow pf-srow-btn">{{ ic('logout') }}<span class="pf-srow-label">Se déconnecter</span></button></form>
             <details class="pf-srow-d pf-set-danger"{% if delete_error is defined and delete_error %} open{% endif %}>
                 <summary class="pf-srow">{{ ic('trash') }}<span class="pf-srow-label">Supprimer mon compte</span>{{ chev() }}</summary>
