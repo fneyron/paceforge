@@ -54,6 +54,13 @@ def find(wanted: str, seconds: int = 90, scroll: bool = False) -> dict:
             # Chrome's own offer (notifications), or another app of a slow emulator « isn't responding »: over the page
             if words in ("No thanks", "Wait"):
                 adb("shell", "input", "tap", *map(str, middle(node)))
+        # Chrome's offer to translate the page (« French | English »): while it shows, the page's own words are not
+        # in the dump, « AUTORISER » on screen is not found (25 Dec 2026). Its « Close » is the last one
+        said = [words for words, _ in seen]
+        if "French" in said and "English" in said:
+            closes = [node for words, node in seen if words == "Close"]
+            if closes:
+                adb("shell", "input", "tap", *map(str, middle(closes[-1])))
             if "prend trop de temps" in words:
                 shot("trop-long")
                 raise SystemExit(f"L’app a renoncé en attendant « {wanted} » : {words}")
@@ -97,7 +104,7 @@ def main() -> None:
     # the home screen, slow on a runner, stops answering and comes back over the app: not needed here
     adb("shell", "pm", "disable-user", "--user", "0", "com.google.android.apps.nexuslauncher", check=False)
     # Chrome's welcome screens are not the athlete's sign-in
-    flags = "chrome --disable-fre --no-first-run --no-default-browser-check"
+    flags = "chrome --disable-fre --no-first-run --no-default-browser-check --disable-features=Translate"
     adb("shell", f"echo '{flags}' > /data/local/tmp/chrome-command-line")
     adb("shell", "am", "set-debug-app", "--persistent", "com.android.chrome")
     adb("shell", "pm", "grant", "com.android.chrome", "android.permission.POST_NOTIFICATIONS", check=False)
