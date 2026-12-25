@@ -270,6 +270,42 @@ async def test_the_evening_before_once_to_who_comes(db_session, out):
     assert row.user_id == ann.id and row.body.startswith("C’est demain à 9") and not row.mail
 
 
+async def test_an_invitation_without_an_answer_is_said_once_more(db_session, out):
+    ann, bob, cat, dan = [await _user(db_session, n) for n in ("Ann", "Bob", "Cat", "Dan")]
+    event = await _event(db_session, ann, bob, cat, day=date(2026, 12, 27), answers=[None, "non"])
+    evening = datetime(2026, 12, 24, 17, 5, tzinfo=UTC)
+    assert await nt.event_eves(db_session, evening) == 0, "invited the same day: no reminder"
+    for m, _ in await ev.members(db_session, event.id):
+        m.created_at = NOON - timedelta(days=2)
+    db_session.add(EventMember(event_id=event.id, user_id=dan.id, role=ev.PARTICIPANT, created_at=NOON))
+    await db_session.flush()
+    assert await nt.event_eves(db_session, evening) == 1
+    assert await nt.event_eves(db_session, evening + timedelta(minutes=10)) == 0
+    row = (await _rows_of(db_session))[0]
+    assert row.user_id == bob.id and row.mail and row.body.startswith("C’est dans 3 jours : dimanche 27 décembre")
+
+
+async def test_off_the_list_nothing_more_is_told_and_a_new_invitation_is(db_session, out):
+    ann, bob = await _user(db_session, "Ann"), await _user(db_session, "Bob")
+    event = await _event(db_session, ann, bob)
+    await nt.event_invited(db_session, event, ann, bob, NOON)
+    await nt.event_left(db_session, event.id, bob.id)
+    assert await _rows_of(db_session) == [], "taken off before it was told"
+    await nt.event_invited(db_session, event, ann, bob, NOON)
+    await nt.send_due(db_session, NOON)
+    await nt.event_left(db_session, event.id, bob.id)
+    await nt.event_invited(db_session, event, ann, bob, NOON + timedelta(hours=1))
+    assert await nt.send_due(db_session, NOON + timedelta(hours=1)) == 1 and len(out.mails) == 2
+
+
+async def test_an_event_deleted_leaves_no_way_to_its_page(db_session, out):
+    ann, bob = await _user(db_session, "Ann"), await _user(db_session, "Bob")
+    event = await _event(db_session, ann, bob)
+    await nt.event_invited(db_session, event, ann, bob, NOON)
+    await nt.event_cancelled(db_session, event, ann, NOON, erased=True)
+    assert [r.path for r in await _rows_of(db_session)] == ["/coaching/evenements"]
+
+
 async def test_the_events_pages_tell(client, people, db_session):
     """Through the routes: invite, answer, edit, cancel, delete."""
     from tests.test_events import _as as at
