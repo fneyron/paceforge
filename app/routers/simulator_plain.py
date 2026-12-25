@@ -30,9 +30,9 @@ logger = logging.getLogger(__name__)
 router = APIRouter(tags=["simulator"])
 
 
-def form_context(today, route: Route | None = None) -> dict:
+def form_context(today, route: Route | None = None, sport: str = pr.ROAD) -> dict:
     """What partials/race_form.html draws."""
-    return {"v": pr.form_values(route), "sports": pr.SPORTS, "road_km": pr.ROAD_KM, "tri_formats": pr.TRI_FORMATS,
+    return {"v": pr.form_values(route, sport), "sports": pr.SPORTS, "road_km": pr.ROAD_KM, "tri_formats": pr.TRI_FORMATS,
             "tri_other": pr.OTHER,
             "day_min": None if route else today.isoformat(),
             "day_max": (today + timedelta(days=pr.AHEAD_DAYS)).isoformat()}

@@ -149,7 +149,7 @@ async def simulator_page(
     return templates.TemplateResponse(
         request,
         "simulator.html",
-        context={"user": user, "saved_routes": saved_routes, "form": form_context(today)},
+        context={"user": user, "saved_routes": saved_routes, "form": form_context(today, sport=await plain_race.usual_sport(db, user.id))},
     )
 
 
