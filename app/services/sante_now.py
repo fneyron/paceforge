@@ -15,6 +15,7 @@ from datetime import date
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.models.route import Route
 from app.services import coaching_screen as cs
 from app.services import coaching_today
 from app.services import coaching_view as cv
@@ -38,8 +39,11 @@ async def _session(db: AsyncSession, user_id: int, today: date) -> dict | None:
 
 
 async def _race(db: AsyncSession, user_id: int, today: date) -> dict | None:
-    ahead = [(rp.race_day(r), r) for r in await rp.load_races(db, user_id, today)]
-    ahead = [(d, r) for d, r in ahead if d is not None and d >= today]
+    ahead: list[tuple[date, Route]] = []
+    for r in await rp.load_races(db, user_id, today):
+        d = rp.race_day(r)
+        if d is not None and d >= today:
+            ahead.append((d, r))
     if not ahead:
         return None
     day, route = min(ahead, key=lambda x: (x[0], x[1].id))
