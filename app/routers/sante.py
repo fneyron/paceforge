@@ -25,6 +25,7 @@ from app.features import coaching_for, plan_ai_enabled
 from app.dependencies import get_current_user, get_db
 from app.models.lactate import LactateTest
 from app.models.user import User
+from app.routers.official_connectors import _queue_backfill
 from app.services import (block_response, coaching, coaching_today, coros, d_prime, fatigue_decay, health_consent, lactate,
                           late_speed, runner_form)
 from app.services.sante import health_page
@@ -123,6 +124,8 @@ async def _health_context(db: AsyncSession, user: User, r: str | None = None) ->
     auto_sync = _sync_stale(user.id, ((coros, status),), STALE_NIGHT if night_missing else STALE_AFTER)
     # the consent to health data not given yet (an account from before it was asked): asked above the rings
     consent_card = not health_consent.given(user) and await health_consent.holds_health_data(db, user.id)
+    # what the current text adds (the skin temperature), asked once of an athlete whose device sends it
+    more_card = not consent_card and await health_consent.asks_more(db, user)
     # the latest lactate test's two thresholds (its own page, /sante/lactate): the athlete's page only
     last = await db.scalar(select(LactateTest).where(LactateTest.user_id == user.id)
                            .order_by(LactateTest.tested_on.desc(), LactateTest.id.desc()).limit(1))
@@ -174,6 +177,7 @@ async def _health_context(db: AsyncSession, user: User, r: str | None = None) ->
             "today_session": today, "runner": runner, "late": late, "reserve": reserve, "decay": decay,
             "blocks": blocks,
             "consent_card": health_consent.texts() if consent_card else None,
+            "more_card": health_consent.MORE if more_card else None,
             "sync_v": version if auto_sync else None, "sync_n": 0}
 
 
@@ -216,7 +220,7 @@ async def health_consent_page(request: Request, next: str = "", user: User = Dep
     """The consent to health data (GDPR art. 9.2.a), asked before a new health source starts: its text, a box to
     tick, then back to `next` (one of the allowed targets only, services/health_consent.safe_next)."""
     target = health_consent.safe_next(next)
-    if health_consent.given(user):
+    if health_consent.current(user):
         return RedirectResponse(target, status_code=303)
     return templates.TemplateResponse(request, "health_consent.html", context={
         "user": user, "next": target, "not_now": health_consent.not_now_url(target), **health_consent.texts()})
@@ -233,12 +237,20 @@ async def health_consent_give(
     """The box ticked (or Santé's « J'accepte »): the consent is dated and versioned, then `next`. From Réglages, a
     line there says so."""
     target = health_consent.safe_next(next)
+    if accept == "0" and health_consent.given(user):  # « Non merci »: the previous consent stands
+        health_consent.decline_added(user)
+        await db.commit()
+        return RedirectResponse(target, status_code=303)
     if accept != "1":
         return templates.TemplateResponse(request, "health_consent.html", status_code=400, context={
             "user": user, "next": target, "not_now": health_consent.not_now_url(target),
             "error": health_consent.MISSING, **health_consent.texts()})
+    added = health_consent.given(user) and not health_consent.current(user)
     health_consent.record(user)
     await db.commit()  # before the redirect: the next request (a COROS connect) reads it
+    if added:  # the nights already read are read again, for the measure just accepted
+        for provider, conn_id in await health_consent.added_links(db, user.id):
+            _queue_backfill(provider, conn_id)
     logger.info("Health data consent given by user %d", user.id)
     if target == "/settings#donnees":  # Réglages' « Donner mon accord »: said there, as a withdrawal is
         request.session["health_ok"] = "Consentement enregistré."

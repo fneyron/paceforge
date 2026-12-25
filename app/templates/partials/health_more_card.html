@@ -1,0 +1,11 @@
+{#- Santé, above the rings: one more measure of a source already linked, asked once (health_consent.asks_more). Refusing
+    it keeps everything else as it is. -#}
+<section class="pf-consent-card" aria-labelledby="more-card-title">
+    <p id="more-card-title">{{ more_card }}</p>
+    <form method="post" action="/sante/consentement" class="pf-consent-actions">
+        <input type="hidden" name="next" value="/sante">
+        <button type="submit" name="accept" value="1" class="pf-btn pf-btn-primary pf-btn-sm">J’accepte</button>
+        <button type="submit" name="accept" value="0" class="pf-btn pf-btn-secondary pf-btn-sm">Non merci</button>
+    </form>
+    <p class="pf-consent-links"><a class="pf-link" href="/sante/consentement?next=%2Fsante">Ce qui est enregistré</a></p>
+</section>

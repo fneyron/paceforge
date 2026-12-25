@@ -14,6 +14,8 @@ ILL = ("Ta FC de nuit est nettement plus haute que d'habitude. Ça arrive avant 
        "grosse journée.")
 # the alert's sentence when the breathing rate is up too (nights.illness_alert's resp_up)
 ILL_RESP = "Ta respiration aussi est plus rapide que d'habitude."
+# and when the skin is warmer too (temp_up): it adds to the alert, it never raises one
+ILL_TEMP = "Ta peau aussi est plus chaude que d'habitude."
 NO_WATCH = "Connecte ta montre pour voir tes signaux nocturnes."
 # Missing data cannot tell us whether the watch recorded a night or has yet to send it.
 NO_NIGHT = "Pas de score ce matin : il manque des données de nuit."
@@ -32,6 +34,8 @@ def state(score: dict, day: dict | None = None) -> dict | None:
     text = ILL if key == "ill" else None
     if text and day and (day.get("alert") or {}).get("resp_up"):
         text = f"{text} {ILL_RESP}"
+    if text and day and (day.get("alert") or {}).get("temp_up"):
+        text = f"{text} {ILL_TEMP}"
     if reasons and reasons[0]["key"] == "ill":
         reasons[0] = {**reasons[0], "text": text}
     word = WORDS[tone]
