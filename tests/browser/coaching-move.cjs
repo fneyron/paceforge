@@ -46,8 +46,10 @@ async function finger(context, page) {
   };
 }
 
-async function phone(browser) {
-  const t = await open(browser, 'iphone', { viewport: { width: 393, height: 760 }, isMobile: true, hasTouch: true, userAgent: IPHONE }), { page, view } = t;
+const ANDROID = 'Mozilla/5.0 (Linux; Android 15; Pixel 8 Build/AP4A; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/143.0.0.0 Mobile Safari/537.36';
+
+async function phone(browser, name, size, userAgent) {
+  const t = await open(browser, name, { viewport: size, isMobile: true, hasTouch: true, userAgent }), { page, view } = t;
   const hand = await finger(t.context, page);
   const before = await t.days(), today = await page.locator('#coach-main').getAttribute('data-today');
   const block = page.locator(`${view} [data-day="${today}"] [data-move]`), id = await block.getAttribute('data-open');
@@ -96,6 +98,11 @@ async function phone(browser) {
   await page.evaluate(() => scrollTo(0, 0));
   await hand.down(await t.middle(block)); await page.waitForTimeout(330);
   await t.answered(async () => { await hand.to(await t.middle(next)); await page.waitForTimeout(500); });
+  await page.waitForTimeout(1300);   // the finger stays on the button: one hold, one week
+  assert.deepEqual(Object.keys(await t.days()), there, 'one week only');
+  await hand.to(await t.middle(page.locator(`${view} button.is-target:has([data-trade])`).first())); await page.waitForTimeout(260);
+  assert.match(await page.locator('.pf-cal-ghost .pf-cal-gives').innerText(), /→ \S+ \d+/, 'the session there says where it goes');
+  await t.shot('4b-echange-autre-semaine');
   const cell = page.locator(`${view} button.is-target`).nth(2), goes = await cell.getAttribute('value');
   await hand.to(await t.middle(cell)); await page.waitForTimeout(260);
   await t.shot('4-autre-semaine');
@@ -107,9 +114,9 @@ async function phone(browser) {
   // the finger at the foot of the screen: the page follows, to the last day
   await page.evaluate(() => scrollTo(0, 0));
   await hand.down(await t.middle(block)); await page.waitForTimeout(330);
-  await hand.to({ x: 200, y: 740 }); await page.waitForTimeout(1200);
+  await hand.to({ x: 200, y: size.height - 20 }); await page.waitForTimeout(1200);
   const last = await page.locator(`${view} .pf-cal-day`).last().boundingBox();
-  assert.ok(last.y + last.height <= 761, 'Sunday comes in sight');
+  assert.ok(last.y + last.height <= size.height + 1, 'Sunday comes in sight');
   await hand.to({ x: 2, y: 400 }, 3); await hand.up(); await page.waitForTimeout(500);
   // « Déplacer »: the same days, one tap
   await page.evaluate(() => scrollTo(0, 0));
@@ -176,5 +183,6 @@ async function desktop(browser) {
 
 (async () => {
   const browser = await chromium.launch();
-  try { await phone(browser); console.log('phone ok'); await desktop(browser); console.log('desktop ok'); } finally { await browser.close(); }
+  try { await phone(browser, 'iphone', { width: 393, height: 760 }, IPHONE); console.log('iphone ok');
+    await phone(browser, 'android', { width: 412, height: 780 }, ANDROID); console.log('android ok'); await desktop(browser); console.log('desktop ok'); } finally { await browser.close(); }
 })().catch(e => { console.error(e); process.exit(1); });

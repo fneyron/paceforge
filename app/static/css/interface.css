@@ -2707,6 +2707,7 @@ html[data-pf-pointer] .pf-cal-weeklink:focus-visible { outline: none; }
 .pf-cal-ghost > .pf-cal-item.is-done { background: rgb(var(--cs)); color: rgb(var(--pf-coach-on)); }
 .pf-cal-ghost:not(.is-landing) > .pf-cal-item { transform: scale(1.03); }
 .pf-cal-ghost.is-small > .pf-cal-item { padding: 8px 14px; border-radius: 999px; font-size: 0.875rem; font-weight: 700; white-space: nowrap; }
+.pf-cal-gives { position: absolute; left: 8px; bottom: calc(100% + 6px); padding: 5px 10px; border-radius: 10px; background: rgb(var(--pf-ink)); color: rgb(var(--pf-bg)); font-size: 0.8125rem; font-weight: 650; white-space: nowrap; }
 .pf-cal-item.is-lifted { border: 1.5px dashed rgb(var(--c)); background: color-mix(in srgb, rgb(var(--c)) 10%, transparent); }
 .pf-cal-item.is-lifted > * { visibility: hidden; }
 .pf-cal-item.is-lifted.is-missed { border-color: rgb(var(--pf-gray-400)); }

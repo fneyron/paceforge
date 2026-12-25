@@ -1890,7 +1890,7 @@ les routes et les tables gardent « coach » pour le rôle : la personne qui sui
   souris soulève une séance après 5 px, un doigt après 250 ms sans bouger. **Ce qui se voit avant de lâcher est ce qui
   se passe** : le bloc lui-même reste sous le doigt, sa place est en pointillés sur le jour visé, et la séance qui y
   était va tout de suite au jour laissé. Près d’un bord, la page défile. Tenue 0,5 s sur « Semaine suivante » (en haut
-  de l’écran ; ‹ › à la souris), la semaine tourne sans lâcher : la page de « Déplacer » arrive et ses jours font foi.
+  de l’écran ; ‹ › à la souris), la semaine tourne sans lâcher (une seule par appui : la main quitte le bouton avant la suivante) : la page de « Déplacer » arrive et ses jours font foi.
   Lâchée ailleurs, Échap, ou sans réseau : elle revient à son jour. Le serveur dit tout (`coaching_view.drops`,
   `data-trade`). Une sortie hors plan posée sur une séance de sa semaine : « C’est ma séance de … ».
 - **« Annuler »** après un déplacement (7 s à l’écran) : les séances reviennent exactement comme avant, épingle comprise

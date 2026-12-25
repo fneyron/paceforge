@@ -383,6 +383,12 @@
         drag.held.after(goes);
         hidden.push(drag.held);
         added.push(goes);
+      } else {   // the day left is in another week: said on the block in hand, never under it
+        var line = document.createElement('span');
+        line.className = 'pf-cal-gives';
+        line.textContent = other.querySelector('.pf-cal-word').textContent.trim() + ' → ' + drag.left;
+        drag.ghost.appendChild(line);
+        added.push(line);
       }
     } else {
       items.prepend(slot);
@@ -426,6 +432,7 @@
     drag.over = null;
     drag.turning = true;
     drag.turned = true;
+    drag.spent = true;   // one hold, one week: the hand leaves the button before the next
     page().classList.add('is-loading');
     ask('GET', url.pathname + url.search);
   }
@@ -459,7 +466,8 @@
     dock.setAttribute('aria-hidden', 'true');
     root.appendChild(dock);
     drag = { id: p.id, type: p.type, cell: p.cell, block: p.block, held: p.block, drops: drops, over: null, ghost: ghost, dock: dock, small: small,
-      x: p.x, y: p.y, x0: p.x0, y0: p.y0, from: page().dataset.at, zones: [] };
+      x: p.x, y: p.y, x0: p.x0, y0: p.y0, from: page().dataset.at, zones: [],
+      left: p.cell.querySelector('.pf-cal-date').textContent.trim().replace(/\s+/g, ' ') };
     swipe = null;
     root.classList.add('is-dragging');
     p.block.classList.add('is-lifted');
@@ -482,9 +490,10 @@
       var r = z.el.getBoundingClientRect();
       return x >= r.left && x <= r.right && y >= r.top - 4 && y <= r.bottom + 4;
     }) || null;
+    if (!flip) drag.spent = false;
     if (flip !== drag.flip) {
       if (drag.flip) drag.flip.el.classList.remove('is-flipping');
-      if (flip) flip.el.classList.add('is-flipping');
+      if (flip && !drag.spent) flip.el.classList.add('is-flipping');
       drag.flip = flip;
       drag.since = Date.now();
     }
@@ -499,7 +508,7 @@
   // near the top or the foot of the screen the page scrolls by itself, as far as the days go
   function roll() {
     if (!drag || drag.sent) return;
-    if (drag.flip && !drag.turning && Date.now() - drag.since > FLIP) turn();
+    if (drag.flip && !drag.turning && !drag.spent && Date.now() - drag.since > FLIP) turn();
     else if (!drag.turning && !drag.flip && drag.places.length) {
       var bar = document.querySelector('.pf-tabbar'), foot = bar && bar.getClientRects().length ? bar.getBoundingClientRect().top : innerHeight;
       var head = drag.dock.childElementCount ? drag.dock.getBoundingClientRect().bottom : 60, step = 0;
