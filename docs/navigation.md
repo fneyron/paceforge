@@ -19,6 +19,8 @@ jamais visitée ; « ce n’est pas normal que la navigation soit aussi peu user
 - **Un jour touché dans Coaching** ouvre un panneau au bas de l’écran, pas une page (docs/coaching.md › « Les écrans ») ;
   le retour le ferme avant tout autre retour.
 - **L’en-tête du site** : trois onglets et Réglages. Thème sombre et déconnexion sont dans Réglages seulement.
+- **La photo de profil ouvre Réglages**, en haut à droite, dans l’app (chaque onglet) comme sur le site (`partials/_avatar.html`,
+  propriétaire, 25 décembre 2026). C’est celle de Strava ; sans photo, ou si elle ne se charge plus, l’initiale du prénom.
 - **L’onglet actif, touché de nouveau** : le haut de la page, puis l’état de départ (Coaching : aujourd’hui) ; depuis
   une page ouverte dans l’onglet, retour à l’onglet.
 - **iPhone** : glisser depuis le bord gauche vaut le lien retour, et ferme une séance ouverte par-dessus la page.

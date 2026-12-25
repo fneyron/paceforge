@@ -1,0 +1,5 @@
+{#- the athlete's photo (their Strava profile's) over their initial, which shows without a photo and when the photo does not
+    load (Strava drops the file of a photo that was changed). Decorative: the link or the name beside it says who -#}
+{% macro avatar(user, class) -%}
+<span class="pf-photo {{ class }}" aria-hidden="true">{{ user.initial }}{% if user.photo_url %}<img src="{{ user.photo_url }}" alt="" decoding="async" onerror="this.remove()">{% endif %}</span>
+{%- endmacro %}

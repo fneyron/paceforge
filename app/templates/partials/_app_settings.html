@@ -1,3 +1,4 @@
 {#- Réglages, at the end of a tab's title line, in the app that has no header of its own (.pf-native-compact,
-    mobile/src/navigation.ts); an older app keeps its « Réglages », a browser its top bar -#}
-{% from "partials/_icons.html" import icon %}<a class="pf-app-settings" href="paceforge://devices" aria-label="Réglages">{{ icon("gear", "w-6 h-6", "1.7") }}</a>
+    mobile/src/navigation.ts); an older app keeps its « Réglages », a browser its top bar. The athlete's photo, as in the
+    browser's bar (owner, 25 Dec 2026: « La photo de profil elle serait bien affiché en haut de lappli non ? ») -#}
+{% from "partials/_avatar.html" import avatar %}<a class="pf-app-settings" href="paceforge://devices" aria-label="Réglages">{{ avatar(user, "pf-app-photo") }}</a>

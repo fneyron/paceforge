@@ -1,0 +1,72 @@
+// The athlete's photo at the top (owner, 25 Dec 2026): in the app the way to Réglages on every tab, in a browser the
+// top bar's. Its initial when the photo does not load. Then Réglages: the first name saved, the phone's health to connect.
+// Start: python -m uvicorn tests.browser.preview_app:app --host 127.0.0.1 --port 8960
+// Run with Playwright installed: node tests/browser/profile-photo.cjs
+// On a computer, an Android phone and an iPhone (WebKit; PF_BROWSERS=ordinateur,android without it).
+// PF_SCREENSHOTS: a folder for one picture of Santé and one of Réglages each.
+const playwright = require('playwright');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const base = process.env.PF_PREVIEW_URL || 'http://127.0.0.1:8960';
+const { devices } = playwright;
+const PLACES = { ordinateur: ['chromium', { viewport: { width: 1280, height: 900 } }], android: ['chromium', devices['Pixel 7']],
+  iphone: ['webkit', devices['iPhone 15']] };
+const shell = /export const appShellScript = `([^`]+)`;/.exec(
+  fs.readFileSync(path.resolve(__dirname, '../../mobile/src/navigation.ts'), 'utf8'))[1]
+  .split('${JSON.stringify(ORIGIN)}').join(JSON.stringify(base));
+const PHOTO = 'https://photo.example/photo.svg';
+const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect width="10" height="10" fill="#78aad2"/><circle cx="5" cy="4" r="2" fill="#e1b496"/><circle cx="5" cy="10" r="4" fill="#d24632"/></svg>';
+async function run(name) {
+  const [engine, options] = PLACES[name], app = name !== 'ordinateur';
+  const browser = await playwright[engine].launch();
+  for (const loads of [true, false]) {
+    const context = await browser.newContext(options), page = await context.newPage(), errors = [];
+    page.on('pageerror', e => errors.push(e.message));
+    await page.route(PHOTO, route => loads ? route.fulfill({ contentType: 'image/svg+xml', body: svg }) : route.fulfill({ status: 404 }));
+    // the preview's athlete has no photo: the one a linked Strava gives, put where the page puts it
+    await page.route(url => url.origin === base && /^\/(sante|coaching|simulator|activities|settings)$/.test(url.pathname), async route => {
+      const answer = await route.fetch(), html = await answer.text();
+      await route.fulfill({ response: answer, body: html.replace(/(<span class="pf-photo [^>]*>[^<]*)(<\/span>)/g,
+        `$1<img src="${PHOTO}" alt="" onerror="this.remove()">$2`) });
+    });
+    if (app) await page.addInitScript({ content: `window.ReactNativeWebView = { postMessage() {} };
+      (function () { var go = function () { ${shell} }; if (document.documentElement) go(); else new MutationObserver(function (_, o) {
+        if (document.documentElement) { o.disconnect(); go(); } }).observe(document, { childList: true }); })();` });
+    const at = app ? '.pf-app-settings' : '.pf-top .pf-avatar';
+    for (const tab of ['/sante', '/coaching', '/simulator', '/activities']) {
+      await page.goto(base + tab, { waitUntil: 'networkidle' });
+      const entry = page.locator(at);
+      assert.equal(await entry.count(), 1, `${tab}: one way to Réglages`);
+      assert.ok(await entry.isVisible(), tab);
+      assert.equal(await entry.getAttribute('aria-label'), 'Réglages');
+      const box = await entry.boundingBox();
+      assert.ok(box.x + box.width <= page.viewportSize().width && box.y < 60, `${tab}: at the top, whole`);
+      if (app) assert.ok(box.width >= 44 && box.height >= 44, `${tab}: a finger's size`);
+      assert.equal(await entry.locator('img').count(), loads ? 1 : 0, tab);
+      if (loads) assert.ok(await entry.locator('img').evaluate(i => i.naturalWidth > 0), `${tab}: the photo is drawn`);
+      else assert.equal((await entry.innerText()).trim(), 'C');
+      if (loads && tab === '/sante' && process.env.PF_SCREENSHOTS) await page.screenshot({ path: `${process.env.PF_SCREENSHOTS}/${name}-sante.png` });
+    }
+    await page.goto(base + '/settings', { waitUntil: 'networkidle' });
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, 'nothing wider than the screen');
+    if (loads && process.env.PF_SCREENSHOTS) await page.screenshot({ path: `${process.env.PF_SCREENSHOTS}/${name}-reglages.png`, fullPage: true });
+    await page.locator('#apple-sante > summary').click();
+    assert.equal(await page.locator('#apple-sante a[href="/mobile/devices"]').isVisible(), app, 'the app connects from the row');
+    assert.equal(await page.locator('#apple-sante').getByText('Installe l’app').isVisible(), !app);
+    const save = page.locator('[data-profile-save]');
+    assert.equal(await save.isVisible(), false);
+    await page.fill('#firstname', 'Camille');
+    assert.ok(await save.isVisible());
+    await save.click();
+    await page.getByText('Réglages enregistrés.').waitFor();
+    assert.equal(await page.inputValue('#firstname'), 'Camille');
+    assert.deepEqual(errors, []);
+    await context.close();
+  }
+  await browser.close();
+  console.log(`the photo and the profile (${name}): ok`);
+}
+(async () => {
+  for (const name of (process.env.PF_BROWSERS || 'ordinateur,android,iphone').split(',')) await run(name);
+})().catch(e => { console.error(e); process.exit(1); });

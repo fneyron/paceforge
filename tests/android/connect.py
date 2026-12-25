@@ -104,6 +104,9 @@ def main() -> None:
     adb("shell", "am", "start", "-W", "-n", f"{APP}/.MainActivity")
     find("Réglages", seconds=180)
     shot("ouverture")
+    tap("Réglages")  # the photo, or the initial, at the top of the tab
+    find("Prénom")
+    shot("reglages")
     connect("Strava", consent=False)
     connect("Polar", consent=True)
 

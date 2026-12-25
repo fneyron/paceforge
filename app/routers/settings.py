@@ -336,6 +336,9 @@ async def save_settings(
     if birth_date and not valid_birth_date(born, datetime.now(timezone.utc).date()):
         ctx = await _settings_context(request, user, db, birth_date_bad=True)
         return templates.TemplateResponse(request, "settings.html", context=ctx, status_code=422)
+    first = form.get("firstname")
+    if isinstance(first, str):  # a page kept from before the field: the name stays
+        user.firstname = first.strip()[:100] or None
     if max_hr_submitted:
         user.max_heart_rate = int(max_hr) if max_hr is not None else None
     if sex is not None:
@@ -354,8 +357,9 @@ async def save_settings(
     # Without the FTP field (cycling off) the form doesn't send it: keep the saved value.
     if cycling_enabled():
         ftp = _to_float(ftp_watts)
-        ftp_bad = bool(ftp) and not (50 <= ftp <= 600)
-        user.ftp_watts = ftp if ftp and 50 <= ftp <= 600 else None
+        ftp_bad = bool(ftp_watts.strip()) and (ftp is None or not 50 <= ftp <= 600)
+        if not ftp_bad:  # « FTP non enregistrée »: the saved one stays
+            user.ftp_watts = ftp
     await db.flush()
     logger.info("Settings updated for user %d", user.id)
 
