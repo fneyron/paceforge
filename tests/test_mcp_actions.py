@@ -347,3 +347,60 @@ async def test_the_watch_is_read_on_demand(client, athlete, db_session, monkeypa
                                    {"pace": {"threshold": 216, "until": "2020-01-01"}}])
 def test_a_correction_that_does_not_read_changes_nothing(fixed):
     assert plan_pace.corrected(None, fixed, date(2026, 12, 25)) is None
+
+
+async def test_a_run_of_the_plan_becomes_a_ride_and_comes_back(client, athlete, db_session, same_today):  # noqa: F811
+    token = await _token(client, athlete)
+    await _plan(client, db_session, athlete)
+    rows = await _live(db_session, athlete, same_today + timedelta(days=1), same_today + timedelta(days=8))
+    row = next(r for r in rows if r.kind not in (cp.QUALITY, cp.HILLS))
+    row_id, day, was = row.id, row.day, (row.kind, row.minutes)
+    out = await _ok(client, token, "update_session", session_id=row_id, sport="cycling", kind="easy", minutes=90)
+    assert (out["session"]["sport"], out["session"]["planned_minutes"]) == ("cycling", 90)
+    await _ok(client, token, "get_training_plan")
+    now, = await _live(db_session, athlete, day, day)  # the plan does not write its run beside it
+    assert (now.id, now.kind, cp.is_bike(now.structure)) == (row_id, cp.FOOTING, True)
+    out = await _ok(client, token, "update_session", session_id=row_id, sport="running")
+    assert out["session"]["sport"] == "running" and out["session"]["planned_minutes"] == 90
+    await _ok(client, token, "update_session", session_id=row_id, sport="cycling")
+    await _ok(client, token, "restore_plan_sessions", **{"from": day.isoformat(), "to": day.isoformat()})
+    now, = await _live(db_session, athlete, day, day)
+    assert (now.kind, now.minutes, cp.is_bike(now.structure)) == (*was, False)
+
+
+@pytest.mark.parametrize("aimed", [False, True])
+@pytest.mark.parametrize("before", ["written", "deleted"])
+async def test_a_plan_written_by_hand_meets_its_race_and_its_volume(client, athlete, db_session, same_today,  # noqa: F811
+                                                                    before, aimed):
+    """Weeks written by hand up to a race made afterwards: the race takes its day, and a new volume rewrites none."""
+    token = await _token(client, athlete)
+    await _plan(client, db_session, athlete)
+    goal = await _ok(client, token, "create_race", name="Grand trail", sport="trail", distance_km=99,
+                     elevation_gain_m=6900, date=(same_today + timedelta(days=155)).isoformat())
+    days = ["tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"]
+    await _ok(client, token, "update_plan", goal="race", race_id=goal["race"]["id"], available_weekdays=days,
+              long_session_weekday="saturday", starting_weekly_minutes=420, peak_weekly_minutes=1500)
+    sunday = same_today + timedelta(days=30 + (6 - (same_today + timedelta(days=30)).weekday()))
+    first = sunday - timedelta(days=13)
+    mine = [{"date": (first + timedelta(days=i)).isoformat(), "kind": "recovery" if i % 7 == 6 else "easy",
+             "minutes": 20 if i % 7 == 6 else 55} for i in range(14) if i % 7]
+    await _ok(client, token, "write_sessions", sessions=mine, replace_from=first.isoformat(),
+              replace_to=sunday.isoformat())
+    if before == "deleted":
+        row, = await _live(db_session, athlete, sunday, sunday)
+        await _ok(client, token, "delete_session", session_id=row.id)
+    kept = [(r.day, r.kind, r.minutes) for r in await _live(db_session, athlete, first, sunday - timedelta(days=1))]
+    assert len(kept) == 11
+    out = await _ok(client, token, "update_plan", peak_weekly_minutes=540)
+    assert out["settings"]["peak_weekly_minutes"] == 540
+    await _ok(client, token, "create_race", name="Course du printemps", sport="trail", distance_km=30,
+              elevation_gain_m=1500, date=sunday.isoformat(), aim_the_plan_at_it=aimed)
+    await _ok(client, token, "get_training_plan")
+    assert [(r.day, r.kind, r.minutes) for r in
+            await _live(db_session, athlete, first, sunday - timedelta(days=1))] == kept
+    there = await _live(db_session, athlete, sunday, sunday)
+    race = [r for r in there if r.kind == cp.RACE or cp.is_event(r.structure)]
+    assert len(race) == 1 and (race[0].kind == cp.RACE) is aimed
+    assert [r.minutes for r in there if r not in race] == ([20] if before == "written" else [])  # theirs is not lost
+    await _ok(client, token, "get_training_plan")
+    assert len(await _live(db_session, athlete, sunday, sunday)) == len(there)

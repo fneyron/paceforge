@@ -281,6 +281,9 @@ async def update_session(db: AsyncSession, c: Caller, args: dict) -> dict:
     if row.status != co.PLANNED:
         raise ToolError("Only a session still to do can be changed.")
     kind = _one_of(args, "kind", KINDS) if args.get("kind") is not None else row.kind
+    if args.get("sport") is not None:
+        co.change_sport(row, state.plan, state.clock.now, str(_one_of(args, "sport", SPORTS)), kind=kind,
+                        origin="athlete")
     if args.get("blocks"):
         co.edit_built(row, state.clock.now, _built(args, kind, None), origin="athlete")
     else:
@@ -719,8 +722,11 @@ TOOLS: dict[str, tuple] = {
                  "The plan's own by default"}, **_CONTENT}, ("date", "kind")), _write(False, False)),
     "update_session": (
         update_session, "Modifier une séance",
-        "Change a session still to do: its kind, its duration, or its whole content with blocks. The plan then leaves "
-        "it as written.", _schema({**_ID, "kind": _KIND, **_CONTENT}, ("session_id",)), _write(True, True)),
+        "Change a session still to do: its kind, its duration, its sport (a run done by bike instead), or its whole "
+        "content with blocks. The plan then leaves it as written.",
+        _schema({**_ID, "kind": _KIND, "sport": {"type": "string", "enum": list(SPORTS), "description":
+                 "Only to change it: the session becomes a steady one, or the kind's own, in that sport"},
+                 **_CONTENT}, ("session_id",)), _write(True, True)),
     "move_session": (
         move_session, "Déplacer une séance",
         "Move a session still to do to another day, today or later. A session already planned on that day takes the "
