@@ -43,8 +43,8 @@ def middle(node: dict) -> tuple[int, int]:
 
 
 def find(wanted: str, seconds: int = 90, scroll: bool = False, checkbox: bool = False) -> dict:
-    """The first node that says `wanted` (a regular expression), or is an empty checkbox, in view."""
-    deadline = time.time() + seconds
+    """The first node that says `wanted` (a regular expression), or is a checkbox, in view above the app's tabs."""
+    begun, deadline = time.time(), time.time() + seconds
     while time.time() < deadline:
         seen = nodes()
         for words, node in seen:
@@ -55,7 +55,7 @@ def find(wanted: str, seconds: int = 90, scroll: bool = False, checkbox: bool = 
             if "prend trop de temps" in words:
                 shot("trop-long")
                 raise SystemExit(f"L’app a renoncé en attendant « {wanted} » : {words}")
-        if scroll:
+        if scroll and time.time() - begun > 15:  # loaded, so further down
             adb("shell", "input", "swipe", "500", "1500", "500", "900", "400")
         time.sleep(1)
     shot("introuvable")
@@ -63,13 +63,15 @@ def find(wanted: str, seconds: int = 90, scroll: bool = False, checkbox: bool = 
 
 
 def tap(wanted: str, **how) -> None:
+    find(wanted, **how)
+    time.sleep(2)  # the page settles: fonts, a banner, the end of a scroll
     x, y = middle(find(wanted, **how))
     adb("shell", "input", "tap", str(x), str(y))
 
 
 def connect(name: str, consent: bool) -> None:
     adb("shell", "am", "start", "-W", "-a", "android.intent.action.VIEW", "-d", "paceforge://devices", APP)
-    tap(rf"{name}\b.*", scroll=True)
+    tap(rf"{name}\b.*", scroll=True)  # its row of Réglages, which unfolds
     find(f"Connecter {name}")
     shot(f"{name}-ecran")
     tap(f"Connecter {name}")
@@ -93,7 +95,7 @@ def main() -> None:
     adb("shell", f"echo '{flags}' > /data/local/tmp/chrome-command-line")
     adb("shell", "am", "set-debug-app", "--persistent", "com.android.chrome")
     adb("shell", "am", "start", "-W", "-n", f"{APP}/.MainActivity")
-    find("Coaching", seconds=180)
+    find("Réglages", seconds=180)
     shot("ouverture")
     connect("Strava", consent=False)
     connect("Polar", consent=True)
