@@ -210,15 +210,18 @@ async def test_a_404_raised_by_a_route_reads_the_user_again(savepoint_engine, mo
     from app import dependencies
     from app.main import create_app
 
-    sessions = async_sessionmaker(savepoint_engine, expire_on_commit=False)
-    monkeypatch.setattr(dependencies, "async_session_factory", sessions)
-    async with sessions() as db:
-        db.add(User(email="gone@x.fr", email_verified=True, password_hash=hash_password("motdepasse1"), firstname="Zoé"))
-        await db.commit()
-    async with AsyncClient(transport=ASGITransport(app=create_app()), base_url="https://test") as c:
-        r = await c.post("/auth/login", data={"email": "gone@x.fr", "password": "motdepasse1"})
-        assert r.status_code == 302
-        r = await c.get("/coaching/evenements/99999", headers={"Accept": "text/html"})
+    async with savepoint_engine.connect() as connection:  # one outer transaction, undone: PostgreSQL's database is shared
+        undone = await connection.begin()
+        sessions = async_sessionmaker(connection, expire_on_commit=False, join_transaction_mode="create_savepoint")
+        monkeypatch.setattr(dependencies, "async_session_factory", sessions)
+        async with sessions() as db:
+            db.add(User(email="gone@x.fr", email_verified=True, password_hash=hash_password("motdepasse1")))
+            await db.commit()
+        async with AsyncClient(transport=ASGITransport(app=create_app()), base_url="https://test") as c:
+            r = await c.post("/auth/login", data={"email": "gone@x.fr", "password": "motdepasse1"})
+            assert r.status_code == 302
+            r = await c.get("/coaching/evenements/99999", headers={"Accept": "text/html"})
+        await undone.rollback()
     assert r.status_code == 404 and 'class="pf-tabbar"' in r.text and "Page non trouvée" in r.text
 
 
