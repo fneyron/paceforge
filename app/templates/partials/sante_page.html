@@ -23,8 +23,11 @@
     the curves, an older bilan's date in the heading (« Dernier bilan ») -#}
 {#- one sentence under the rings (owner, 2026-12-18): the state's word, then what it read (sante.verdict) -#}
 {% if p.verdict and p.verdict.tone != "ok" %}<p class="pf-verdict is-{{ p.verdict.tone }}"><b>{{ p.verdict.word }}.</b>{% if p.verdict.text %} {{ p.verdict.text }}{% endif %}</p>{% endif %}
+{#- the first nights still missing: how to get them, in place of the line that says there is no score yet -#}
+{% set tip = nights_tip if nights_tip is defined and not follower else none %}
+{% if tip %}{% include "partials/sante_nights.html" %}{% endif %}
 {#- no night this morning: the two empty rings already say it, the sentence is for a screen reader -#}
-{% if not p.state %}<p class="pf-state-line{{ ' sr-only' if 'manque des données de nuit' in (p.line or '') }}">{{ p.line }}</p>{% endif %}
+{% if not p.state %}<p class="pf-state-line{{ ' sr-only' if tip or 'manque des données de nuit' in (p.line or '') }}">{{ p.line }}</p>{% endif %}
 {#- today's planned session, one tap to Coaching at that day (owner, 2026-12-20); the athlete's own page only -#}
 {% set t = today_session if today_session is defined and not follower else none %}
 {% if t %}<a class="pf-today-line{{ ' is-done' if t.done }}" href="{{ t.href }}" data-today-line><span>{{ t.text }}</span>{% if t.done %}<span class="pf-today-check" aria-label="faite">✓</span>{% endif %}<span aria-hidden="true">›</span></a>{% endif %}

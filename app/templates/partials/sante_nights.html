@@ -1,0 +1,12 @@
+{#- « Garde ta montre la nuit » (owner, 2026-12-25): sleep, VFC and night HR are only measured asleep. On the welcome
+    page, then on Santé while the first nights are missing, one box per night (services/sante_first.nights_tip): gone
+    once Récupération speaks, never a reminder. `tip`: {n, of}, or None on the welcome page. -#}
+{% from "partials/_icons.html" import icon %}
+<section class="pf-nights" data-nights-tip aria-label="Tes premières nuits">
+    <span class="pf-nights-pic">{{ icon("watch-night", "w-8 h-8", "1.6") }}</span>
+    <div class="pf-nights-words">
+        <p><b>Garde ta montre la nuit</b></p>
+        <p class="pf-nights-why">Sommeil et récupération se mesurent quand tu dors</p>
+        {% if tip %}<div class="pf-nights-count"><span class="pf-blocks-need" aria-hidden="true">{% for i in range(tip.of) %}<i{% if i < tip.n %} class="is-on"{% endif %}></i>{% endfor %}</span><small>{{ tip.n }} nuit{{ "s" if tip.n > 1 }} sur {{ tip.of }}</small></div>{% endif %}
+    </div>
+</section>
