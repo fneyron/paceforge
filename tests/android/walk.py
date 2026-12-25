@@ -15,6 +15,8 @@ from pathlib import Path
 
 APP = "fr.paceforge.mobile"
 OUT = Path("android-shots")
+# the phone's own, read by measure(): another Android version, another screen
+WIDE, HIGH, DENSITY = 1080, 2400, 420
 TABS = 2110  # below: the app's own tabs
 shots = 0
 
@@ -25,6 +27,32 @@ class MissingError(Exception):
 
 def adb(*args: str, check: bool = True) -> str:
     return subprocess.run(["adb", *args], check=check, capture_output=True, text=True, errors="replace").stdout
+
+
+def px(dp: int) -> int:
+    return dp * DENSITY // 160
+
+
+def swipe(start: float, end: float, ms: int) -> None:
+    """Up or down the middle of the screen, from one share of its height to another."""
+    x = str(WIDE // 2)
+    adb("shell", "input", "swipe", x, str(int(HIGH * start)), x, str(int(HIGH * end)), str(ms))
+
+
+def measure() -> None:
+    """The screen, and where the app's tabs begin (three buttons or a gesture bar under them), once the app shows."""
+    global WIDE, HIGH, DENSITY, TABS
+    WIDE, HIGH = map(int, re.findall(r"(\d+)x(\d+)", adb("shell", "wm", "size"))[-1])
+    DENSITY = int(re.findall(r"\d+", adb("shell", "wm", "density"))[-1])
+    for _ in range(30):
+        tops = [int(re.findall(r"\d+", node["bounds"])[1]) for words, node in nodes()
+                if words.strip() == "Coaching" and middle(node)[1] > HIGH * 0.8]
+        if tops:
+            TABS = min(tops) - px(40)  # the label's top: its drawing is above
+            print(f"écran {WIDE}x{HIGH}, onglets sous {TABS}", flush=True)
+            return
+        time.sleep(1)
+    raise SystemExit("onglets de l’app introuvables")
 
 
 def shot(name: str) -> None:
@@ -70,7 +98,7 @@ def find(wanted: str, seconds: int = 90, scroll: bool = False) -> dict:
     while time.time() < deadline:
         seen = nodes()
         said = [node for words, node in seen if re.fullmatch(wanted, words.strip())
-                and 100 < middle(node)[1] < TABS and node["bounds"] != "[0,0][0,0]"]
+                and px(38) < middle(node)[1] < TABS and node["bounds"] != "[0,0][0,0]"]
         if said:
             return next((node for node in said if node.get("clickable") == "true"), said[0])
         aside(seen)
@@ -80,8 +108,7 @@ def find(wanted: str, seconds: int = 90, scroll: bool = False) -> dict:
                 raise MissingError(f"L’app a renoncé en attendant « {wanted} » : {words}")
         if scroll and time.time() - begun > 10:  # loaded, so further down, then back up
             turns += 1
-            ends = ("1500", "900") if turns % 24 < 9 else ("900", "1500")
-            adb("shell", "input", "swipe", "500", ends[0], "500", ends[1], "400")
+            swipe(*((0.62, 0.38) if turns % 24 < 9 else (0.38, 0.62)), 400)
         time.sleep(1)
     shot("introuvable")
     raise MissingError(f"« {wanted} » introuvable. À l’écran : {[w for w, _ in nodes() if w][:40]}")
@@ -113,7 +140,7 @@ def tab(name: str) -> None:
         seen = nodes()
         aside(seen)
         for words, node in seen:
-            if words.strip() == name and middle(node)[1] >= TABS - 50:
+            if words.strip() == name and middle(node)[1] >= TABS:
                 adb("shell", "input", "tap", *map(str, middle(node)))
                 return
         time.sleep(1)
@@ -147,12 +174,12 @@ def unfold(name: str, inside: str) -> None:
             shot(f"{name}-ecran")
             adb("shell", "input", "tap", *map(str, middle(held)))
             return
-        if at > TABS - 400:  # what it holds would open under the tabs: higher first
-            adb("shell", "input", "swipe", "500", "1500", "500", "900", "500")
-        elif below - at < 220:  # the next row right under it: folded
+        if at > TABS - px(150):  # what it holds would open under the tabs: higher first
+            swipe(0.62, 0.38, 500)
+        elif below - at < px(84):  # the next row right under it: folded
             tap(rf"{name}\b.* (Non c|C)onnecté")
         else:
-            adb("shell", "input", "swipe", "500", "1500", "500", "1150", "500")
+            swipe(0.62, 0.48, 500)
         time.sleep(2)
     shot("introuvable")
     raise MissingError(f"« {inside} » sous « {name} »")
@@ -211,11 +238,22 @@ def disconnected() -> None:
     tap("Déconnecter|DÉCONNECTER|OK")  # the app's own question, or Android's
     find("Wahoo Non connecté", scroll=True)
     shot("Wahoo-deconnecte")
+    link("devices")  # Réglages again: its loader stayed over it for ever (25 Dec 2026)
+    time.sleep(3)
+    find("Prénom", scroll=True)
+    shot("reglages-apres-deconnexion")
 
 
 def health_connect() -> None:
     """Android's own health store: the account confirmed, Android's permission screens, the reading (nothing in it)."""
     unfold("Health Connect", "Connecter Health Connect")
+    if int(adb("shell", "getprop", "ro.build.version.sdk")) < 34 and \
+            "healthdata" not in adb("shell", "pm", "list", "packages", "com.google.android.apps.healthdata"):
+        # before Android 14 it is an app of its own, absent here: said, with the way to install it
+        find("Health Connect n.est pas installé.*")
+        find("Installer Health Connect")
+        shot("Health-Connect-absent")
+        return
     tap("Continuer avec ce compte", scroll=True)
     end = time.time() + 150
     while time.time() < end and not there("Synchroniser"):
@@ -253,9 +291,9 @@ def day(plan: str) -> str:
     for _ in range(12):
         for words, node in nodes():
             m = re.fullmatch(rf"({DAY}), {plan}", words.strip())
-            if m and 100 < middle(node)[1] < TABS:
+            if m and px(38) < middle(node)[1] < TABS:
                 return m[1]
-        adb("shell", "input", "swipe", "500", "1500", "500", "1100", "500")
+        swipe(0.62, 0.46, 500)
         time.sleep(2)
     raise MissingError(f"un jour « {plan} »")
 
@@ -372,6 +410,7 @@ def main() -> int:
     adb("shell", "am", "set-debug-app", "--persistent", "com.android.chrome")
     adb("shell", "pm", "grant", "com.android.chrome", "android.permission.POST_NOTIFICATIONS", check=False)
     opened()
+    measure()
     shot("ouverture")
     failed = 0
     for name, step in STEPS:
