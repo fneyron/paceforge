@@ -1,25 +1,22 @@
-"""Reports of what went wrong on a screen (services/problems), and the owner's page that lists them."""
+"""Reports of what went wrong on a screen (services/problems)."""
 import json
 import logging
 from datetime import datetime, timedelta, timezone
 from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Request
-from fastapi.responses import HTMLResponse, Response
+from fastapi import APIRouter, Depends, Request
+from fastapi.responses import Response
 from pydantic import BaseModel, Field, ValidationError
 from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
-from starlette.templating import Jinja2Templates
 
-from app import features
-from app.dependencies import get_current_user, get_db, get_optional_user
+from app.dependencies import get_db, get_optional_user
 from app.models.mobile import MobileDevice
 from app.models.user import User
 from app.services import problems
 from app.services.auth import client_ip, over_quota
 
 logger = logging.getLogger(__name__)
-templates = Jinja2Templates(directory="app/templates")
 router = APIRouter(tags=["problems"])
 MAX_BYTES = 8 * 1024
 
@@ -86,11 +83,3 @@ async def report(request: Request, user: User | None = Depends(get_optional_user
     await problems.record(db, user_id=user_id, kind=said.kind, message=said.message, screen=said.screen, brand=brand,
                           detail=said.stack, at=at, client=client)
     return done
-
-
-@router.get("/settings/problemes", response_class=HTMLResponse, include_in_schema=False)
-async def page(request: Request, user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
-    if not features.owner(user):
-        raise HTTPException(404)
-    return templates.TemplateResponse(request, "problems.html", context={
-        "user": user, "steps": problems.STEP_WORDS, **await problems.listing(db)}, headers={"Cache-Control": "no-store"})

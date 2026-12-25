@@ -330,7 +330,7 @@ def create_app() -> FastAPI:
     from app.routers import events  # Coaching › Événements (docs/evenements.md)
 
     app.include_router(events.router)
-    app.include_router(problems.router)  # what went wrong on a screen, and the owner's page (docs/problemes.md)
+    app.include_router(problems.router)  # what went wrong on a screen (docs/problemes.md)
     app.include_router(notifications.router)  # « Ne plus recevoir ces mails », from a mail
 
     # Browsers ask for /favicon.ico at the root, whatever the page links to

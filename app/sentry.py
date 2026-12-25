@@ -1,4 +1,5 @@
-"""Optional error reporting (Sentry). Nothing is imported, let alone sent, while SENTRY_DSN is empty.
+"""Error reporting to the owner's own Bugsink (it speaks Sentry's protocol, hence the SDK and the variable's name;
+docs/problemes.md). Nothing is imported, let alone sent, while SENTRY_DSN is empty.
 
 What an event carries: the exception and its stack trace (file, function, line, the source lines around it), the
 logger line, the route (path without its query) and the request's method and headers. Never: a request body
@@ -6,8 +7,8 @@ logger line, the route (path without its query) and the request's method and hea
 (include_local_variables=False: they held tokens, passwords and athletes' data), the query string, cookies, the
 Authorization and Referer headers, user ids or addresses (send_default_pii=False). before_send drops whatever an
 integration still attached of these, and masks the secret-bearing query values (?token=, ?code=…) and the API keys
-(pf_…) left in a breadcrumb (its message and its data), a message or an error's message (app.log_redaction). No performance tracing. The integrations
-are named rather than auto-enabled, so no breadcrumb records the query strings of outgoing requests (Strava's can
+(pf_…) left in a breadcrumb (its message and its data), a message or an error's message (app.log_redaction), and
+every e-mail address. No performance tracing, no session. The integrations are named rather than auto-enabled, so no breadcrumb records the query strings of outgoing requests (Strava's can
 carry a token).
 
 One initialisation per process, whichever module asks first: the web app imports app.celery_app to queue a
@@ -15,19 +16,27 @@ task and a worker imports the app's modules, and a second sentry_sdk.init would 
 missing the first caller's integrations. All three are given every time, each inert where its framework is
 not running."""
 import logging
+import re
+from datetime import datetime
 from typing import Any
 
 from app.config import settings
-from app.log_redaction import redact
+from app.log_redaction import redact as redact_secrets
 
 logger = logging.getLogger(__name__)
 
 _initialised = False
+EMAIL = re.compile(r"[\w.+-]+@[\w-]+(\.[\w-]+)+")
 
 # request fields an event never carries (the body, the query, the cookies), and headers it never carries (the
 # Referer is the previous page's full URL: its query may hold a token, an OAuth code)
 DROPPED_REQUEST_FIELDS = ("data", "query_string", "cookies")
 DROPPED_HEADERS = frozenset({"cookie", "authorization", "x-forwarded-for", "x-real-ip", "forwarded", "referer"})
+
+
+def redact(text: str) -> str:
+    """The text without its secrets (app.log_redaction) nor any e-mail address."""
+    return EMAIL.sub("***@***", redact_secrets(text))
 
 
 def _redacted(value: Any, query: bool = False) -> Any:
@@ -103,7 +112,35 @@ def init_sentry() -> bool:
         before_send=_scrub,
         integrations=[StarletteIntegration(), FastApiIntegration(), CeleryIntegration()],
         auto_enabling_integrations=False,
+        auto_session_tracking=False,  # Bugsink keeps errors only
+        send_client_reports=False,
     )
     _initialised = True
-    logger.info("Sentry reporting on")
+    logger.info("Error reporting on")
     return True
+
+
+def on() -> bool:
+    """Whether errors go to the tracker."""
+    return _initialised
+
+
+def tell(*, title: str, message: str, level: str, group: list[str], where: str, frames: list[dict], tags: dict[str, str],
+         user_id: int | None, at: datetime | None) -> None:
+    """What an app or a page reported (services/problems), as an event of its own: `title` and `message` name the
+    issue, `group` says which reports are the same one. Of the account, its number only."""
+    import sentry_sdk
+    from sentry_sdk.scope import Scope, use_isolation_scope, use_scope
+
+    error: dict[str, Any] = {"type": title, "value": message}
+    if frames:
+        error["stacktrace"] = {"frames": frames}
+    event: dict[str, Any] = {"level": level, "platform": "javascript" if frames else "other", "transaction": where,
+                             "exception": {"values": [error]}, "fingerprint": group, "tags": tags}
+    if user_id is not None:
+        event["user"] = {"id": str(user_id)}
+    if at is not None:
+        event["timestamp"] = at.isoformat()
+    # nothing of the request that carried it: its address, its browser and its trail are not the problem's
+    with use_isolation_scope(Scope()), use_scope(Scope()):
+        sentry_sdk.capture_event(event)

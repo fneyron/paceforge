@@ -127,17 +127,14 @@ plus de quelques minutes.
 
 ## Alertes
 
-- **E-mail** (le premier filet, sans service tiers) : `ALERT_EMAIL` dans Coolify (en production :
-  contact@paceforge.fr, depuis le 20 déc. 2026). Chaque erreur de l’app et des workers (niveau ERROR) part par le
-  SMTP de l’app, une fois par heure au plus par type d’erreur, 24 par jour au plus et par processus ; le mail
-  compte celles retenues entre deux. Secrets et adresses e-mail masqués (`app/error_alerts.py`).
-- **Problèmes vécus par les utilisateurs** (apps iPhone et Android, site) : même `ALERT_EMAIL`, 12 mails par jour au
-  plus à part des précédents, et la page `/settings/problemes`, ouverte aux seuls comptes dont le numéro est dans
-  `OWNER_USERS` (Coolify ; vide = personne). Ce qui est signalé : `docs/problemes.md`.
-- **Sentry** (les erreurs de l’app et des workers) : créer un projet, copier son DSN dans la variable
-  `SENTRY_DSN` de Coolify, redéployer. Sans DSN rien n’est chargé. Pas de traces de performance ni de données
-  personnelles : ni corps de requête, ni variables locales, ni chaîne de requête, ni cookies
-  (`app/sentry.py`) ; `release` est l’empreinte du build, celle de `/health`.
+- **Bugsink** (`https://bugsink.dataik.com`, projet « paceforge ») reçoit les erreurs du site, des workers et des apps
+  iPhone et Android, et écrit au propriétaire à chaque erreur nouvelle ou revenue. Branché par `SENTRY_DSN` dans
+  Coolify (le DSN se lit dans les réglages du projet Bugsink), puis redéployer. Pas de traces de performance ni de
+  données personnelles : ni corps de requête, ni variables locales, ni chaîne de requête, ni cookies, ni valeurs SQL
+  (`app/sentry.py`) ; `release` est l’empreinte du build, celle de `/health`. Détails : `docs/problemes.md`.
+- **E-mail** (le filet de secours) : si `SENTRY_DSN` est vide, chaque erreur (niveau ERROR) part par le SMTP de l’app à
+  `ALERT_EMAIL`, une fois par heure au plus par type, 24 par jour au plus et par processus ; 12 de plus pour les
+  problèmes vécus dans les apps. Secrets et adresses e-mail masqués (`app/error_alerts.py`).
 - **Disponibilité** : un moniteur externe (Better Stack, UptimeRobot, Uptime Kuma…) sur
   `https://paceforge.fr/health?deep=1` toutes les 1 à 5 min, attendu : HTTP 200 et `"status":"ok"`. Cette
   route interroge la base (`SELECT 1`) et Redis (`PING`) avec 2 s de délai et répond 503 avec le drapeau en
