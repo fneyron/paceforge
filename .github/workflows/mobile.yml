@@ -226,7 +226,11 @@ jobs:
           arch: x86_64
           profile: pixel_6
           disable-animations: true
-          script: python tests/android/connect.py mobile/android/app/build/outputs/apk/release/app-release.apk
+          # Google's services update themselves in the first minutes and Android then ends the apps that use them, ours
+          # behind its sign-in sheet (25 Dec 2026): off, the walk is of the app and not of that
+          script: |
+            adb shell pm disable-user --user 0 com.google.android.gms
+            python tests/android/connect.py mobile/android/app/build/outputs/apk/release/app-release.apk
       - uses: actions/upload-artifact@v4
         if: always()
         with:
