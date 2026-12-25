@@ -17,7 +17,7 @@
         <form method="post" action="/settings/notifications" class="pf-srow-form">
             <input type="hidden" name="kind" value="matin">
             <div class="pf-srow pf-srow-fieldrow">{{ ic('calendar') }}<label for="notif-matin" class="pf-srow-label">Séance du jour</label>
-                <span class="pf-srow-field"><select id="notif-matin" name="value" class="pf-input pf-set-select tabular-nums" onchange="this.form.submit()">
+                <span class="pf-srow-field"><select id="notif-matin" name="value" class="pf-input pf-set-select tabular-nums" onchange="pfSend(this.form)">
                     {% for value, label in notif.hours %}<option value="{{ value }}"{% if notif.morning == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
                     <option value="off"{% if notif.morning == 'off' %} selected{% endif %}>Jamais</option>
                 </select></span>

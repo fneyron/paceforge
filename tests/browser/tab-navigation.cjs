@@ -28,6 +28,8 @@ async function go(page, path) {
   assert.equal(await page.evaluate(url => window.paceforgeTabs.navigate(url), base + path), true);
   await page.waitForURL(base + path);
 }
+// a page read a few seconds ago is shown without being asked again: a minute goes by
+async function later(page) { await page.evaluate(() => { const now = Date.now; Date.now = () => now() + 60000; }); }
 async function sameDocument(page) {
   assert.equal(await page.evaluate(() => document === window.originalDocument), true, 'Tab change reloaded the document');
   assert.equal(await page.locator('#main-content').count(), 1);
@@ -59,7 +61,7 @@ async function sameDocument(page) {
     // One existing tab remains immediately readable while the next one is requested.
     await page.evaluate(() => {
       document.querySelector('#main-content').dataset.cachedMarker = 'health-visited';
-      document.querySelector('#comprendre-indicateurs').open = true;
+      document.querySelector('[data-note="Sommeil"]').open = true;
       scrollTo({ top: 650, behavior: 'instant' });
     });
     await page.waitForTimeout(100);
@@ -85,16 +87,17 @@ async function sameDocument(page) {
       waiting.resolve(); await release.promise;
       await route.fulfill({ response, body });
     });
+    await later(page);
     const cacheStarted = Date.now();
     await go(page, '/sante');
     results.visited_health_visible_ms = Date.now() - cacheStarted;
     await waiting.promise;
     assert.equal(await page.locator('#main-content').getAttribute('data-cached-marker'), 'health-visited', 'Visited page waited for the delayed GET');
-    assert.equal(await page.locator('#comprendre-indicateurs').evaluate(el => el.open), true);
+    assert.equal(await page.locator('[data-note="Sommeil"]').evaluate(el => el.open), true);
     assert.ok(Math.abs((await page.evaluate(() => scrollY)) - savedY) < 4, 'Tab return lost the scroll position');
     release.resolve();
     await page.waitForFunction(() => document.querySelector('#main-content')?.dataset.serverSeq === '2');
-    assert.equal(await page.locator('#comprendre-indicateurs').evaluate(el => el.open), true, 'Late revalidation closed an open fold');
+    assert.equal(await page.locator('[data-note="Sommeil"]').evaluate(el => el.open), true, 'Late revalidation closed an open fold');
     await page.unroute('**/sante');
     await go(page, rememberedActivities);
     assert.equal(await page.locator('#main-content').getAttribute('data-measure-marker'), 'distance-visited', 'The cached page was lost');
@@ -120,6 +123,7 @@ async function sameDocument(page) {
       staleWaiting.resolve(); await staleRelease.promise;
       await route.fulfill({ response, body }).catch(() => {});
     });
+    await later(page);
     await go(page, '/sante');
     await staleWaiting.promise;
     await go(page, '/activities?sport=bike&m=distance');
@@ -145,7 +149,7 @@ async function sameDocument(page) {
     await page.unroute('**/sante');
     await sameDocument(page);
 
-    assert.equal(await page.evaluate(() => window.paceforgeTabs.navigate('/simulator')), false);
+    assert.equal(await page.evaluate(() => window.paceforgeTabs.navigate('/simulator')), false, 'An app installed before loads a document outside the two reading pages');
     assert.equal(await page.evaluate(() => window.paceforgeTabs.navigate('https://example.com/sante')), false);
     assert.equal(await page.locator('#main-content').getAttribute('data-account'), originalAccount);
     assert.deepEqual(errors, []);
@@ -190,6 +194,7 @@ async function sameDocument(page) {
       if (route.request().isNavigationRequest()) return route.fulfill({ response });
       return route.fulfill({ response, body: (await response.text()).replace(/data-account="\d+"/, 'data-account="999"') });
     });
+    await later(accountPage);
     await accountPage.evaluate(() => { window.paceforgeTabs.navigate('/sante'); });
     await accountPage.waitForFunction(() => !window.testDocumentMarker, null, { timeout: 10000 });
     // The reloaded preview returns the original account, never the foreign fetched fragment.

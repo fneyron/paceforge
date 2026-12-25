@@ -9,7 +9,7 @@ test('inline identity uses the same account check without navigating; query-only
   const task: Pending = { kind: 'check', nonce: 'a'.repeat(64), url: ORIGIN + '/mobile/session', pageUrl: ORIGIN + '/sante?r=14', consent: false };
   const pending = { current: task as Pending | null };
   const data = { type: 'session', nonce: task.nonce, user_id: 1, transport: 'inline' };
-  for (const url of ['https://example.org/sante', ORIGIN + '/settings', ORIGIN + '/mobile/session']) {
+  for (const url of ['https://example.org/sante', ORIGIN + '/auth/login', ORIGIN + '/mobile/session']) {
     assert.equal(takeReply(pending, JSON.stringify(data), url), null);
   }
   for (const bad of [{ ...data, transport: undefined }, { ...data, nonce: 'old' }, { ...data, user_id: null }]) {
@@ -17,6 +17,8 @@ test('inline identity uses the same account check without navigating; query-only
   }
   assert.equal(takeReply(pending, JSON.stringify(data), ORIGIN + '/sante?r=90#sommeil')?.kind, 'check');
   assert.equal(pending.current, null);
+  // another page took its place in the same document while the server answered (navigation.soft)
+  assert.equal(takeReply({ current: task }, JSON.stringify(data), ORIGIN + '/coaching')?.kind, 'check');
 });
 
 test('inline session script reports expired login, transport failures and malformed replies without trusting them', async () => {
@@ -66,7 +68,7 @@ test('inline connections keep the current document and require its path, transpo
   const data = { type: 'connections', nonce: task.nonce, user_id: 1, name: 'Athlete',
     providers: { coros: 'connected', garmin: 'disconnected', strava: 'attention' }, transport: 'inline' };
   const pending = { current: task as Pending | null };
-  for (const url of ['https://other.test/activity/42', ORIGIN + '/activity/43', ORIGIN + '/mobile/connections']) {
+  for (const url of ['https://other.test/activity/42', ORIGIN + '/coaching/agenda/google', ORIGIN + '/mobile/connections']) {
     assert.equal(takeReply(pending, JSON.stringify(data), url), null);
   }
   for (const bad of [{ ...data, transport: undefined }, { ...data, nonce: 'old' }, { ...data, providers: {} }]) {

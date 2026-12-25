@@ -1,5 +1,8 @@
 # Défilement et actualisation — audit du 12 octobre 2026
 
+> Depuis le 25 décembre 2026, toutes les pages se remplacent sans recharger le document, et plus seulement Santé et
+> Activités : `docs/navigation.md` › « Sans rechargement ».
+
 ## Chargements — mesures et corrections du 15 octobre 2026
 
 Les visites répétées de Santé et d’Activités ne recréent plus tout le document.

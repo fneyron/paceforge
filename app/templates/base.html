@@ -41,6 +41,32 @@
         // The device's own setting, nothing to choose here (Apple HIG « Dark Mode »; owner, 24 Dec 2026)
         if (matchMedia('(prefers-color-scheme: dark)').matches) document.documentElement.classList.add('dark');
     </script>
+    {% if user is defined and user %}<script>
+        // What a page's own scripts listen to on the document belongs to that page (static/js/tab-navigation.js puts one
+        // page in place of another without a reload): asleep while it is away, awake when it is back. `lib`: the files
+        // every page shares, run once.
+        (function () {
+            var P = EventTarget.prototype, add = P.addEventListener, remove = P.removeEventListener;
+            function fresh() { return { on: true, list: [] }; }
+            var all = window.pfScope = { now: fresh(), fresh: fresh, lib: /\/vendor\/|\/js\/(pf-viz|sante-charts|gpx-result|elevation_profile|plan-chat|chat-button)\.js/,
+                page: function (node) { return node.closest('#main-content, #page-scripts'); },
+                suspend: function (s) { s.on = false; s.list.forEach(function (l) { remove.apply(l[0], l.slice(1)); }); },
+                resume: function (s) { s.on = true; s.list.forEach(function (l) { add.apply(l[0], l.slice(1)); }); },
+                wrap: function (target) {
+                    target.addEventListener = function (type, fn, options) {
+                        var from = document.currentScript, again = from && from.pfScope;
+                        var scope = again || (from && all.page(from) && !all.lib.test(from.src || '') ? all.now : null);
+                        if (!scope) { add.call(target, type, fn, options); return; }
+                        if (again && (type === 'DOMContentLoaded' || (type === 'load' && target === window))) {   // long gone: at once
+                            setTimeout(function () { if (scope.on) fn.call(target, new Event(type)); }, 0); return;
+                        }
+                        scope.list.push([target, type, fn, options]);
+                        if (scope.on) add.call(target, type, fn, options);
+                    };
+                } };
+            all.wrap(window); all.wrap(document);
+        })();
+    </script>{% endif %}
     {# htmx and the icons for the app's pages only: the public ones (landing, méthode, privacy, sign-in, errors,
        /setup) use neither, and app.js checks for them #}
     {% if user is defined and user %}
@@ -52,6 +78,7 @@
 </head>
 <body class="min-h-full bg-canvas text-ink antialiased{% if user is defined and user %} pf-app{% endif %}">
     {% if user is defined and user %}
+    <script>window.pfScope.wrap(document.body);</script>
     <a href="#main-content" class="pf-skip-link">Aller au contenu</a>
     {#- The order: Santé, Coaching, Courses, the app's native bar too (mobile/src/navigation.ts). The activities are
         in Coaching (owner, 23 Dec 2026: « Garde juste coaching pour voir les activités »): /activities, its « Liste », and
@@ -122,8 +149,8 @@
     {% if user is defined and user and request.url.path in ['/sante', '/activities'] %}
     <script defer src="/static/js/pf-viz.js?v={{ request.app.state.asset_v('js/pf-viz.js') }}"></script>
     <script defer src="/static/js/sante-charts.js?v={{ request.app.state.asset_v('js/sante-charts.js') }}" data-echarts="/static/vendor/echarts-6.1.0-pf.min.js?v={{ request.app.state.asset_v('vendor/echarts-6.1.0-pf.min.js') }}"></script>
-    <script defer src="/static/js/tab-navigation.js?v={{ request.app.state.asset_v('js/tab-navigation.js') }}"></script>
     {% endif %}
-    {% block scripts %}{% endblock %}
+    {% if user is defined and user %}<script defer src="/static/js/tab-navigation.js?v={{ request.app.state.asset_v('js/tab-navigation.js') }}"></script>{% endif %}
+    <div id="page-scripts">{% block scripts %}{% endblock %}</div>
 </body>
 </html>

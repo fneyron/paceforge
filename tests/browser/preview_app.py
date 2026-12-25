@@ -66,6 +66,7 @@ async def session():
         yield db
         await db.commit()
 async def user(request: Request, db=Depends(get_db)):
+    request.session["sid"] = "preview"  # as sign_in: the form token is made from it (app.csrf)
     request.state.user = await db.get(User,app.state.user_id)  # as get_current_user: a 404 keeps the app layout
     return request.state.user
 app.dependency_overrides[get_db]=session;app.dependency_overrides[get_current_user]=user

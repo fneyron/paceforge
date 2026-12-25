@@ -38,7 +38,7 @@
     // schedules « Séance du jour » in the morning and « C'était comment ? » in the evening (mobile/src/reminders.ts).
     // Inside the app only, on an athlete's page, at most every 20 min; nothing about health is read or sent.
     (function () {
-        if (!window.ReactNativeWebView || !/^\/(sante|coaching|activities|simulator|settings)(\/|$)/.test(location.pathname)) return;
+        if (!window.ReactNativeWebView || !/^\/(sante|coaching|activities|activity|simulator|settings)(\/|$)/.test(location.pathname)) return;
         var KEY = "pf-reminders-at";
         function send(force) {
             var now = Date.now();
@@ -53,6 +53,7 @@
                 .catch(function () {});
         }
         send(false);
+        document.addEventListener("pf:tabchange", function () { send(false); });
         // « C'était comment ? » by push as soon as a run is detected (owner, 2026-12-20; services/push_ressenti): the
         // native app hands its push token here; it is sent once a day at most, and kept in the pf_push cookie so that
         // a sign-out on this phone forgets it on the server

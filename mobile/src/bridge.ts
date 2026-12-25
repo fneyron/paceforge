@@ -1,4 +1,5 @@
 import { trusted } from './api';
+import { soft } from './navigation';
 import { ConnectionAction, Connections, readActionReply, readConnections } from './connections';
 
 export type Pending =
@@ -13,6 +14,9 @@ type Reply =
   | { kind: 'connections'; task: Extract<Pending, { kind: 'connections' }>; snapshot: Connections;
       result: string | null; link: string | null };
 
+// The page that asked, or another that took its place in the same document meanwhile: the nonce binds the answer.
+const sameDocument = (url: string, asked: string) => trusted(url) &&
+  (new URL(url).pathname === new URL(asked).pathname || (soft(url) && soft(asked)));
 // Consume before any async work: retries cannot exchange a code or upload twice.
 export function takeReply(pending: { current: Pending | null }, raw: string, url: string): Reply | null {
   const task = pending.current;
@@ -22,7 +26,7 @@ export function takeReply(pending: { current: Pending | null }, raw: string, url
   if (!data || typeof data !== 'object') return null;
   let reply: Reply | null = null;
   if (task.kind === 'connections') {
-    const inline = task.pageUrl && trusted(url) && new URL(url).pathname === new URL(task.pageUrl).pathname && data.transport === 'inline';
+    const inline = task.pageUrl && sameDocument(url, task.pageUrl) && data.transport === 'inline';
     const routed = !task.pageUrl && !task.action && trusted(url, '/mobile/connections');
     if (inline || routed) {
       const snapshot = readConnections(data, task.url, task.nonce);
@@ -36,7 +40,7 @@ export function takeReply(pending: { current: Pending | null }, raw: string, url
     data.challenge === task.challenge && typeof data.code === 'string' && /^[A-Za-z0-9_-]{43,128}$/.test(data.code)) {
     reply = { kind: 'pair', task, code: data.code };
   } else if (task.kind === 'check' && data.nonce === task.nonce) {
-    const inline = task.pageUrl && trusted(url) && new URL(url).pathname === new URL(task.pageUrl).pathname && data.transport === 'inline';
+    const inline = task.pageUrl && sameDocument(url, task.pageUrl) && data.transport === 'inline';
     const routed = !task.pageUrl && trusted(url, '/mobile/session');
     if ((inline || routed) && data.type === 'session' && Number.isSafeInteger(data.user_id)) {
       reply = { kind: 'check', task, userId: data.user_id };

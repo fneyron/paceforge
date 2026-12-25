@@ -187,7 +187,7 @@
        an app older than 24 Dec 2026 does not answer, and the row stays hidden */
     var phone = document.getElementById('notif-phone');
     if (phone && window.ReactNativeWebView) {
-        var ask = function (action) { window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'notifications', action: action })); };
+        var ask = function (action) { window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'notifications', action: action, page_url: location.href })); };
         window.paceforgeNotifications = function (state) { phone.hidden = state === 'granted'; };
         phone.querySelector('[data-notif-ask]').addEventListener('click', function () { ask('activer'); });
         ask('etat');

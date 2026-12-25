@@ -111,7 +111,7 @@ document.addEventListener("submit", function (event) {
     var msg = form.getAttribute && form.getAttribute("data-confirm");
     if (!msg || form.dataset.confirmed) return;
     event.preventDefault();
-    var go = function () { form.dataset.confirmed = "1"; form.submit(); };
+    var go = function () { form.dataset.confirmed = "1"; pfSend(form); };
     if (window.pfConfirm) pfConfirm(msg, go, form.getAttribute("data-confirm-ok"));
     else if (confirm(msg)) go();
 });

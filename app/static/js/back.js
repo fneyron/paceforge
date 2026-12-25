@@ -59,26 +59,32 @@
     write(s);
   }
 
-  // ── arriving ──
-  var store = read(), here = screen(location.href), main = document.getElementById('main-content');
-  var account = main && main.dataset.account;
-  if (account && store.account !== account) store = { account: account, from: {}, leave: store.account ? null : store.leave };
-  var last = store.leave, nav = performance.getEntriesByType && performance.getEntriesByType('navigation')[0];
-  store.leave = null;
-  // the app opening a tab where it was left (app_nav) is no link followed; Réglages is, though the app opens it
-  var opened = !new URL(location.href).searchParams.has('app_nav') || (last && last.app && here === '/settings');
-  if (last && opened && Date.now() - last.at < LEAVE_MS && !(nav && nav.type !== 'navigate') && !isTab(here)) {
-    var left = screen(last.url), origin = last.submit ? store.from[left] : { url: last.url, label: last.label };
-    if (origin && left !== here && screen(origin.url) !== here && !before(store, left, here)) {
-      delete store.from[here];   // the latest last: the oldest are dropped first
-      store.from[here] = origin;
+  // ── arriving ── (`again`: back on a page of this document, or the same one drawn again: no link followed)
+  var here;
+  function arrive(again) {
+    var store = read(), main = document.getElementById('main-content');
+    here = screen(location.href);
+    var account = main && main.dataset.account;
+    if (account && store.account !== account) store = { account: account, from: {}, leave: store.account ? null : store.leave };
+    var last = store.leave;
+    store.leave = null;
+    // the app opening a tab where it was left (app_nav) is no link followed; Réglages is, though the app opens it
+    var opened = !new URL(location.href).searchParams.has('app_nav') || (last && last.app && here === '/settings');
+    if (last && opened && Date.now() - last.at < LEAVE_MS && !again && !isTab(here)) {
+      var left = screen(last.url), origin = last.submit ? store.from[left] : { url: last.url, label: last.label };
+      if (origin && left !== here && screen(origin.url) !== here && !before(store, left, here)) {
+        delete store.from[here];   // the latest last: the oldest are dropped first
+        store.from[here] = origin;
+      }
     }
+    write(store);
   }
+  var nav = performance.getEntriesByType && performance.getEntriesByType('navigation')[0];
+  arrive(!!nav && nav.type !== 'navigate');
   try {
     window.paceforgeReturning = sessionStorage.getItem(KEY + '-to') === clean(location.href);
     sessionStorage.removeItem(KEY + '-to');
   } catch (_) { /* private mode */ }
-  write(store);
 
   function paint() {
     var origin = read().from[here];
@@ -98,8 +104,13 @@
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', paint, { once: true }); else paint();
   document.addEventListener('pf:refreshed', paint);
 
+  // another page took this one's place in the same document (tab-navigation.js)
+  window.paceforgeArrived = function (again) { leaving = false; arrive(again); paint(); tell(); };
+  function show(href) { if (window.paceforgeTabs) window.paceforgeTabs.go(href); else location.href = href; }
+
   // ── going back ──
   function travel(href) {
+    if (window.paceforgeTabs && window.paceforgeTabs.travel(href)) return;
     var to = clean(href), left = false;
     function plain() { if (!left) location.href = to; }
     window.addEventListener('pagehide', function () { left = true; }, { once: true });
@@ -183,10 +194,10 @@
     if (open) { open.click(); return true; }
     if (screen(location.href) === path) {
       if (scrollY > 8) top();
-      else if (clean(location.href) !== path) location.href = path;
+      else if (clean(location.href) !== path) show(path);
       return true;
     }
-    go(function () { location.href = path; });
+    go(function () { show(path); });
     return true;
   };
 

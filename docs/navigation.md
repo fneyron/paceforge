@@ -39,3 +39,32 @@ L’app (`mobile/App.tsx`) appelle `paceforgeTabAgain` et `paceforgeBack`, et ca
 quand la page dit avoir son retour (message `page-back`).
 
 Vérification : `tests/browser/back.cjs`.
+
+## Sans rechargement
+
+Propriétaire, 25 déc. 2026 : « Uniformise toute l’app pour que ce soit fluide ». Une fois connecté, tout le site tient
+dans un seul document (`app/static/js/tab-navigation.js`) : un lien, un onglet, le retour ou un formulaire remplacent
+`#main-content`, et `#page-scripts` avec lui.
+
+- **La page affichée reste jusqu’à la suivante.** Un fin trait en haut après 120 ms d’attente ; jamais d’écran vide.
+- **Une page quittée reste vivante** (huit au plus, en mémoire seulement) : elle revient telle quelle, puis le serveur est
+  relu en silence si elle a plus de 15 s, et la page n’est redessinée que si quelque chose a changé.
+- **Une modification**, où qu’elle soit faite, périme toutes les pages gardées : elles sont relues avant d’être montrées.
+- **Les autres onglets** sont lus d’avance, une fois la page au repos.
+- **Documents entiers** : connexion, consentement santé, page de discussion, exports, impression (`OUT`), et tout ce qui
+  n’est pas dans `IN`. `mobile/src/navigation.ts` (`soft`) tient les mêmes listes ; un test les compare.
+- **Une app installée avant** (sans `paceforgeNativeSoft`) garde ses chargements, sauf entre Santé et Activités.
+
+Pour écrire une page :
+
+- Son script est relancé à chaque affichage neuf. Un écouteur posé sur `window`, `document` ou `body` par une page est
+  retiré quand elle part et remis quand elle revient (`pfScope`, `base.html`) ; rien à faire de plus.
+- Un formulaire envoyé par un script : `pfSend(form)`, jamais `form.submit()`. Relire la page :
+  `paceforgeTabs.reload()`, jamais `location.reload()`.
+- `pf:leave` avant de partir, `pf:tabchange` une fois la page en place.
+- Le jeton des formulaires vient de l’identifiant de session (`app/csrf.py`) : deux pages lues en même temps ont le même.
+
+Mesuré sur la préversion locale (processeur ralenti 4 fois, 120 ms de réseau) : onglet déjà vu 1,2 à 2,4 s avant,
+0,1 à 0,3 s après ; retour 0,6 s avant, 0,1 s après. Pas une mesure sur un vrai iPhone.
+
+Vérification : `tests/browser/one-document.cjs`, `tab-navigation.cjs`, `tab-navigation-cancel.cjs`.

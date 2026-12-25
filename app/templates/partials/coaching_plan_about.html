@@ -32,7 +32,7 @@
             <summary class="pf-srow">{{ ic('stop') }}<span class="pf-srow-label">Arrêter le coaching</span>{{ chev() }}</summary>
             <div class="pf-srow-body">
                 <p class="pf-srow-msg">Ton plan et tes séances sont supprimés ; les personnes qui le suivent n’y ont plus accès.</p>
-                <form method="post" action="/coaching/stop" class="pf-srow-actions" onsubmit="event.preventDefault(); var f = this; var msg = 'Arrêter le coaching ? Ton plan et tes séances seront supprimés.'; if (window.pfConfirm) { pfConfirm(msg, function () { f.submit(); }, 'Arrêter'); } else if (confirm(msg)) { f.submit(); }">
+                <form method="post" action="/coaching/stop" class="pf-srow-actions" onsubmit="event.preventDefault(); var f = this; var msg = 'Arrêter le coaching ? Ton plan et tes séances seront supprimés.'; if (window.pfConfirm) { pfConfirm(msg, function () { pfSend(f); }, 'Arrêter'); } else if (confirm(msg)) { pfSend(f); }">
                     <button type="submit" class="pf-btn pf-btn-sm bg-danger text-white" id="coach-stop">Arrêter le coaching</button>
                 </form>
             </div>

@@ -2,7 +2,7 @@
    touchmove interception, nested scroller, or document reload during reading. */
 (function () {
   'use strict';
-  if (!['/sante', '/activities'].includes(location.pathname)) return;
+  if (window.paceforgeRefresh) return;
   var running = null, touched = false, movedAt = 0, toast, hideTimer;
   window.addEventListener('touchstart', function () { touched = true; }, { passive: true });
   function released(event) { touched = !!event?.touches?.length; movedAt = Date.now(); }
@@ -123,11 +123,12 @@
     // Already opened older weeks stay a cached snapshot, with their pagination.
     if (retained && old.querySelector('#load-more') && next.querySelector('#load-more')) next.querySelector('#load-more').replaceWith(old.querySelector('#load-more').cloneNode(true));
   }
+  async function still() { while (touched || Date.now() - movedAt < 180) await pause(100); }
   async function applyDocument(doc, href, valid) {
     var next = doc.getElementById('main-content');
     if (!next) throw new Error('Reconnecte-toi dans Réglages pour actualiser.');
     // Never swap under a moving finger or during momentum scrolling.
-    while (touched || Date.now() - movedAt < 180) await pause(100);
+    await still();
     if (href !== location.href || (valid && !valid())) return;
     var old = document.getElementById('main-content');
     if (old.dataset.account !== next.dataset.account) throw new Error('Le compte a changé. Ouvre Réglages puis reviens sur cette page.');
@@ -146,6 +147,7 @@
     window.PFViz?.dispose(old);
     // Let HTMX clean up its old pollers/listeners before the detached DOM goes.
     if (window.htmx) window.htmx.remove(old); else old.remove();
+    old.removeAttribute('id');
     var nav = document.querySelector('.pf-tabbar');
     document.body.insertBefore(next, nav || null);
     window.paceforgeConfigurePage?.();
@@ -203,8 +205,8 @@
     if (existingIssue && window.paceforgeNativeRefresh >= 2) status(existingIssue.dataset.syncIssue, true, false);
     else if (window.paceforgeNativeRefresh >= 2) clearStatus();
   }
-  window.paceforgeRefresh = { refresh: refresh, applyDocument: applyDocument, loaded: loaded };
-  loaded();
+  window.paceforgeRefresh = { refresh: refresh, applyDocument: applyDocument, still: still, loaded: loaded };
+  if (['/sante', '/activities'].includes(location.pathname)) loaded();
   document.addEventListener('htmx:beforeOnLoad', function (event) {
     var detail = event.detail;
     if (detail?.elt?.id === 'sante-sync' && detail.xhr.getResponseHeader('HX-Refresh') === 'true') {

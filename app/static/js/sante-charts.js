@@ -671,8 +671,13 @@
     planted.forEach(function (rs) { rs.forEach(function (r) { r.remove(); }); });
     return function () { viz.forEach(function (el) { el.__pfCol = null; }); };
   }
+  // the classes a colour may depend on (the theme): not the marks other pages leave on the document
+  function look() {
+    return (document.documentElement.className + "|" + document.body.className)
+      .replace(/(^|[\s|])pf-(cal-js|help-js|sheet-open|sliding|chat-open)(?=[\s|]|$)/g, "$1").replace(/\s+/g, " ").trim();
+  }
   function stale(el) {
-    var key = el.getAttribute("data-ec") + "|" + el.getAttribute("data-ec-data") + "|" + document.documentElement.className + "|" + document.body.className;
+    var key = el.getAttribute("data-ec") + "|" + el.getAttribute("data-ec-data") + "|" + look();
     var chart = window.echarts && window.echarts.getInstanceByDom(el);
     return !(chart && el.__pfEcKey === key && el.querySelector("svg, canvas"));
   }
@@ -680,7 +685,7 @@
   function draw(el, ec) {
     var kind = el.getAttribute("data-ec"), raw = el.getAttribute("data-ec-data");
     if (!build[kind] || !raw) return;
-    var key = kind + "|" + raw + "|" + document.documentElement.className + "|" + document.body.className;
+    var key = kind + "|" + raw + "|" + look();
     var chart = ec.getInstanceByDom(el);
     if (chart && el.__pfEcKey === key && el.querySelector("svg, canvas")) return;
     if (chart) chart.dispose();
@@ -699,7 +704,7 @@
     }
     if (charts.indexOf(chart) < 0) charts.push(chart);
     if (window.ResizeObserver && !el.__pfEcRo) {
-      el.__pfEcRo = new ResizeObserver(function () { var c = ec.getInstanceByDom(el); if (c) c.resize(); });
+      el.__pfEcRo = new ResizeObserver(function () { var c = ec.getInstanceByDom(el); if (c && el.clientWidth && (c.getWidth() !== el.clientWidth || c.getHeight() !== el.clientHeight)) c.resize(); });   // a page shown again: the same size, nothing to draw
       el.__pfEcRo.observe(el);
     }
   }
@@ -868,7 +873,8 @@
 
   function scan() {
     var boxes = document.querySelectorAll("[data-ec]");
-    charts = charts.filter(function (c) { if (c.isDisposed() || !document.contains(c.getDom())) { if (!c.isDisposed()) c.dispose(); return false; } return true; });
+    // (a page left but kept, tab-navigation.js, keeps its charts too)
+    charts = charts.filter(function (c) { if (c.isDisposed() || (!document.contains(c.getDom()) && !c.getDom().closest("#main-content"))) { if (!c.isDisposed()) c.dispose(); return false; } return true; });
     if (!boxes.length) return;
     var mine = ++run;
     load().then(function (ec) {
