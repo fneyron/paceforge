@@ -71,6 +71,16 @@ def find(wanted: str, seconds: int = 90, scroll: bool = False) -> dict:
     raise SystemExit(f"« {wanted} » introuvable. À l’écran : {[w for w, _ in nodes() if w][:40]}")
 
 
+def wait(seconds: int) -> list[tuple[str, dict]]:
+    """The screen once it says « Prénom », else as it is after `seconds`."""
+    deadline = time.time() + seconds
+    while True:
+        seen = nodes()
+        if any(words == "Prénom" for words, _ in seen) or time.time() > deadline:
+            return seen
+        time.sleep(1)
+
+
 def tap(wanted: str, **how) -> None:
     find(wanted, **how)
     time.sleep(2)  # the page settles: fonts, a banner, the end of a scroll
@@ -112,6 +122,12 @@ def main() -> None:
     find("Réglages", seconds=180)
     shot("ouverture")
     tap("Réglages")  # the photo, or the initial, at the top of the tab
+    # in the seconds after the app opens, a first touch has opened nothing (run of 25 Dec 2026, 19:18 UTC: cause not
+    # found, in the app itself and older than the photo): said in the log, then touched again as a person would
+    if not any(words == "Prénom" for words, _ in wait(25)):
+        shot("reglages-premier-toucher-perdu")
+        print("Réglages : le premier toucher n’a rien ouvert, second toucher", flush=True)
+        tap("Réglages")
     find("Prénom")
     shot("reglages")
     connect("Strava", consent=False)
