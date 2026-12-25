@@ -5,7 +5,9 @@
 (function () {
   'use strict';
   var agent = navigator.userAgent, native = !!window.ReactNativeWebView;
-  var able = native ? !!window.paceforgeNativeSignIn : !!(window.PublicKeyCredential && navigator.credentials && window.isSecureContext);
+  // in the app, always: one too old for the sheet hides it all (interface.css, .pf-native-signin). Its flag is not read
+  // here: on Android it can come after this script
+  var able = native || !!(window.PublicKeyCredential && navigator.credentials && window.isSecureContext);
   var word = /iPhone|iPad/.test(agent) ? 'Face ID ou Touch ID' : /Macintosh/.test(agent) ? 'Touch ID' :
     /Android/.test(agent) ? 'ton empreinte' : /Windows/.test(agent) ? 'Windows Hello' : '';
   var LOST = 'Connexion au serveur impossible. Réessaie.';

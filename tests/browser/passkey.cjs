@@ -15,8 +15,9 @@ async function device(context, page) {
     hasResidentKey: true, hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: false } });
   return on => cdp.send('WebAuthn.setAutomaticPresenceSimulation', { authenticatorId, enabled: on });
 }
-const native = signIn => `window.ReactNativeWebView = { postMessage() {} }; ${signIn ? `window.paceforgeNativeSignIn = 1;
-  addEventListener('DOMContentLoaded', () => document.documentElement.classList.add('pf-native-signin'));` : ''}`;
+// what the app says of itself comes after the page's own scripts: Android's WebView, on the emulator (25 Dec 2026)
+const native = signIn => `window.ReactNativeWebView = { postMessage() {} }; ${signIn ? `addEventListener('load', () => {
+  window.paceforgeNativeSignIn = 1; document.documentElement.classList.add('pf-native-signin'); });` : ''}`;
 
 (async () => {
   const chrome = await chromium.launch();
