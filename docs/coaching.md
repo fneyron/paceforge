@@ -1657,6 +1657,12 @@ une heure dans Redis (« quel groupe ? » doit pouvoir y revenir), jamais en bas
 « pdf ». Les anciennes versions de l’app iPhone ne proposent que « Fichiers » : sans `NSCameraUsageDescription`, iOS ferme l’app
 quand on touche « Prendre une photo » (`paceforgeNativeCamera`).
 
+**N’importe quelle photo** (propriétaire, 25 décembre 2026 : « pourquoi quand on joint une photo tu dis automatiquement que c’est
+le planning du club ? »). Un fichier envoyé sans un mot partait avec « Voici le planning de mon club. Adapte mon plan. », écrit par
+l’app à la place de l’athlète. Plus rien n’est écrit pour lui : son message montre seulement « Photo » ou « PDF », et l’IA lit
+« [fichier envoyé sans un mot] » (`FILE_ALONE`). Elle dit d’abord ce que l’image montre, et ne propose des séances club que si des
+séances collectives y sont écrites ou s’il le dit. Les anciens messages gardés 30 jours sont lus de la même façon (`OLD_FILE_TEXT`).
+
 **Ce qui part.** Le dossier de l’ajustement au plus étroit (`plan_ai.dossier(narrow=True)`) : aucune donnée de Santé et rien
 de Garmin, même quand `PLAN_AI_HEALTH_DATA` et `PLAN_AI_GARMIN_DATA` sont allumés ; plus les séances de renforcement à venir
 (placées sans les matins de récupération basse), les séances club à venir, la pause, les règles de ce plan, et les 12 messages d’avant au plus.

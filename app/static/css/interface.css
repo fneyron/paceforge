@@ -3398,6 +3398,7 @@ select:is(.pf-input, .pf-coach-select):focus-visible { border-radius: 14px; }
 .pf-chat-joined > b::after { content: "Envoyé à l’IA, effacé après une heure"; display: block; font-size: 0.8125rem; font-weight: 400; color: rgb(var(--pf-gray-600)); }
 .pf-chat-form .pf-chat-joined > button { width: 44px; height: 44px; margin-left: auto; background: rgb(var(--pf-soft)); color: rgb(var(--pf-ink)); }
 .pf-chat-file { display: flex; align-items: center; justify-content: flex-end; gap: 6px; margin: 0 4px 4px; font-size: 0.8125rem; font-weight: 600; color: rgb(var(--pf-gray-600)); }
+.pf-chat-file:last-child { margin: 0; padding: 10px 14px; border-radius: 18px 18px 5px 18px; background: rgb(var(--pf-accent-strong)); color: rgb(var(--pf-surface)); font-size: 1rem; }  /* sent without a word */
 .pf-chat-foot { margin: 8px 0 0; font-size: 0.8125rem; }
 .pf-chat-about { flex: none; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; position: relative; justify-content: flex-start; align-items: center; margin: 0; padding: 6px 0 4px; }
 .pf-chat-about > button { flex: none; white-space: nowrap; }
