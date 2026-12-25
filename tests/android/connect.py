@@ -93,7 +93,8 @@ def connect(name: str, consent: bool) -> None:
 def main() -> None:
     OUT.mkdir(exist_ok=True)
     adb("install", "-r", sys.argv[1])
-    adb("shell", "settings", "put", "global", "hide_error_dialogs", "1")
+    # the home screen, slow on a runner, stops answering and comes back over the app: not needed here
+    adb("shell", "pm", "disable-user", "--user", "0", "com.google.android.apps.nexuslauncher", check=False)
     # Chrome's welcome screens are not the athlete's sign-in
     flags = "chrome --disable-fre --no-first-run --no-default-browser-check"
     adb("shell", f"echo '{flags}' > /data/local/tmp/chrome-command-line")
@@ -107,4 +108,8 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    finally:  # what the phone says, the app's crashes first
+        print(adb("logcat", "-b", "crash", "-d", check=False)[-4000:], flush=True)
+        (OUT / "logcat.txt").write_text(adb("logcat", "-d", check=False))
