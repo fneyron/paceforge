@@ -206,7 +206,8 @@ async def test_the_coaching_page_shows_the_events(client, db_session, monkeypatc
                     datetime.now(timezone.utc))
     page = await coach_as(client, me).get(f"/coaching?jour={day.isoformat()}")
     assert page.status_code == 200
-    assert 'class="pf-cal-event is-sortie' in page.text and "Footing du club" in page.text
+    # the plan counts it: one block, the session under the event's name (owner, 25 Dec 2026: « C’est quoi la sortie 1h ? »)
+    assert 'class="pf-cal-event' not in page.text and re.search(r'is-event"[^>]*>\s*<span class="pf-cal-line"><b class="pf-cal-word">Footing du club', page.text)
     # on the road too: a dot on its week's bar, named in the bar's label, and one line under it (owner, 25 Dec 2026:
     # « Comment voir facilement les événements objectifs etc sans surcharger »); the card is for invitations only
     assert 'id="coach-events-all"' not in page.text and 'href="/coaching/evenements/' in page.text

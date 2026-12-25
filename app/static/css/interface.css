@@ -2440,6 +2440,8 @@ html[data-coach-vue="mois"] .pf-cal-page:not([data-vue]) :is(.pf-cal-week-view, 
 .pf-cal-item.is-long { --c: var(--pf-coach-long); --cs: var(--pf-coach-long); }
 .pf-cal-item.is-hard { --c: var(--pf-coach-hard); --cs: var(--pf-coach-hard-solid); }
 .pf-cal-item.is-race { --c: var(--pf-coach-race); --cs: var(--pf-coach-race); }
+/* an event counted as the day's session: one block, in the events' colour, never the event drawn again under it */
+.pf-cal-item.is-event { --c: var(--pf-event); --cs: var(--pf-event); }
 .pf-cal-item.is-extra { --c: var(--pf-gray-500); --cs: var(--pf-gray-500); }
 .pf-cal-item.is-done { border-color: rgb(var(--cs)); background: rgb(var(--cs)); color: rgb(var(--pf-coach-on)); }
 .pf-cal-item.is-missed { border-style: dashed; border-color: rgb(var(--pf-gray-400)); background: none; color: rgb(var(--pf-gray-600)); }
@@ -2527,6 +2529,7 @@ html[data-pf-pointer] .pf-cal-weeklink:focus-visible { outline: none; }
 .pf-cal-session.is-long { --c: var(--pf-coach-long); }
 .pf-cal-session.is-hard { --c: var(--pf-coach-hard); }
 .pf-cal-session.is-race { --c: var(--pf-coach-race); }
+.pf-cal-session.is-event { --c: var(--pf-event); }
 .pf-cal-session.is-extra { --c: var(--pf-gray-500); }
 .pf-cal-stitle { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin: 0; padding-left: 10px; border-left: 4px solid rgb(var(--c)); font-family: var(--pf-font-display); font-size: 1.0625rem; font-weight: 650; color: rgb(var(--pf-ink)); }
 .pf-cal-status { font-family: var(--pf-font-text); font-size: 0.875rem; font-weight: 600; color: rgb(var(--pf-gray-700)); }

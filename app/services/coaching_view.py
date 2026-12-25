@@ -86,7 +86,7 @@ def short_title(kind: str, structure: dict | None) -> str:
         return cp.title(kind, structure).split()[0]
     if is_race(kind, structure):
         return KIND_SHORT[cp.RACE]
-    if cp.is_event(structure) and kind != cp.LONG:
+    if cp.is_event(structure) and (kind != cp.LONG or (structure or {}).get("name")):
         return cp.title(kind, structure)
     return (KIND_SHORT_BIKE if cp.is_bike(structure) else KIND_SHORT).get(kind, kind)
 
@@ -788,7 +788,7 @@ def _session(row, state: co.State, reference, runs_by_id: dict, coach: bool, nam
         "can_move": co.movable(row, today), "move_word": "Reporter" if row.status == co.MISSED else "Déplacer",
         "can_edit": planned and row.kind != cp.RACE and not cp.is_event(row.structure) and (coach or row.day >= today),
         "race_href": None if coach else f"/simulator/routes/{state.goal.route_id}" if row.kind == cp.RACE
-        and state.goal.route_id else f"/simulator/routes/{row.structure['route']}" if cp.race_name(row.structure)
+        and state.goal.route_id else f"/simulator/routes/{row.structure['route']}" if (row.structure or {}).get("route")
         else None,
         # a race on the way: the light days it takes before and after, drawn
         "around": (row.structure or {}).get("autour") if cp.is_event(row.structure) else None,
