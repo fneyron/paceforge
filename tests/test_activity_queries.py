@@ -145,8 +145,8 @@ async def test_detail_keeps_metrics_splits_and_owned_comparisons_without_bulk_pa
     db_session.add(other)
     await db_session.flush()
     when = datetime.now(UTC) - timedelta(days=1)
-    activity = _activity(test_user.id, when, name="Detail with splits", average_heartrate=143,
-                         splits_metric=[{"distance": 1000, "moving_time": 300, "average_heartrate": 142}] * 2)
+    activity = _activity(test_user.id, when, name="Detail with its laps", average_heartrate=143,
+                         laps=[{"distance": 1000, "moving_time": 300, "average_heartrate": 142}] * 2)
     private = _activity(other.id, when, name="Private activity")
     db_session.add_all([activity, private])
     routes = []
@@ -165,7 +165,7 @@ async def test_detail_keeps_metrics_splits_and_owned_comparisons_without_bulk_pa
     response = await client.get(f"/activity/{activity.id}")
     assert response.status_code == 200
     html = response.text
-    assert "Detail with splits" in html and "143" in html and "142" in html
+    assert "Detail with its laps" in html and "143" in html and "142" in html
     expected = sorted(routes, key=lambda r: abs(r.total_distance_km - 10))[:5]
     links = [f'/simulator/routes/{r.id}?compare={activity.id}' for r in expected]
     assert all(link in html for link in links)
@@ -174,7 +174,8 @@ async def test_detail_keeps_metrics_splits_and_owned_comparisons_without_bulk_pa
     assert "Private route" not in html and "Bike route" not in html
     for query in queries:
         projection = query.partition("FROM")[0]
-        assert not any(f"activities.{field}" in projection for field in ("raw_data", "streams_data", "best_efforts"))
+        assert not any(f"activities.{field}" in projection for field in ("raw_data", "streams_data", "best_efforts",
+                                                                              "splits_metric"))
         assert not any(f"routes.{field}" in projection for field in
                        ("course_json", "weather_json", "live_json", "result_json"))
         assert "FROM analyses" not in query

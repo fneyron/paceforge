@@ -45,6 +45,8 @@ async function lapsPage(browser, fixture, width, scale, dark) {
       document.documentElement.classList.toggle('pf-large-text', scale >= 1.4);
       document.documentElement.classList.toggle('dark', dark);
     }, { scale, dark });
+    // its figures, folded under the drawing: opened, as a reader would
+    await page.locator('.pf-laps-chart + details').evaluate(el => { el.open = true; });
     await page.waitForTimeout(150);
     const fig = page.locator('.pf-laps-chart figure[data-viz]');
     await fig.scrollIntoViewIfNeeded();
@@ -63,7 +65,7 @@ async function lapsPage(browser, fixture, width, scale, dark) {
   }, i);
   // the club track session: warm-up, 2 × (8 × 300 m), cool-down
   let fig = await open(fixture.laps.track);
-  const card = await page.locator('#laps-rows').evaluate(rows => rows.closest('.rounded-xl').querySelector('.pf-laps-chart') !== null);
+  const card = await page.locator('#laps-rows').evaluate(rows => rows.closest('.pf-box').querySelector('.pf-laps-chart') !== null);
   assert.ok(card, key + ': the chart sits in the laps card');
   const figBox = await fig.boundingBox(), tableBox = await page.locator('#laps-rows').boundingBox();
   assert.ok(figBox.y + figBox.height <= tableBox.y, key + ': the chart is above the table');

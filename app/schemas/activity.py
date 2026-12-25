@@ -43,30 +43,17 @@ class ActivitySummary(BaseModel):
     @computed_field
     @property
     def duration_formatted(self) -> str:
-        hours, remainder = divmod(self.moving_time, 3600)
-        minutes, seconds = divmod(remainder, 60)
-        if hours:
-            return f"{hours}h{minutes:02d}'{seconds:02d}\""
-        return f"{minutes}'{seconds:02d}\""
+        from app.services.session_result import clock
+
+        return clock(self.moving_time)
 
     @computed_field
     @property
     def pace_formatted(self) -> str | None:
-        if not self.average_speed or self.average_speed == 0:
-            return None
-        if self.sport_group == "bike":  # every bike sport (gravel, VTT, e-bike…): a speed, not a pace
-            from app.services.viz import fr_num
+        from app.services.session_result import pace
 
-            return f"{fr_num(self.average_speed * 3.6, 1)} km/h"  # « 22,1 km/h »: the decimal comma
-        if self.sport_type in ("Swim",):
-            pace_per_100m = 100 / self.average_speed
-            mins = int(pace_per_100m // 60)
-            secs = int(pace_per_100m % 60)
-            return f"{mins}:{secs:02d}/100m"
-        pace_per_km = 1000 / self.average_speed
-        mins = int(pace_per_km // 60)
-        secs = int(pace_per_km % 60)
-        return f"{mins}:{secs:02d}/km"
+        p = pace(self.average_speed, self.sport_type)
+        return None if p is None else p[0] + ("" if p[1].startswith("/") else " ") + p[1]
 
 
 class ActivityDetail(ActivitySummary):
@@ -80,5 +67,4 @@ class ActivityDetail(ActivitySummary):
     suffer_score: int | None = None
     calories: float | None = None
     laps: list[dict[str, Any]] | None = None
-    splits_metric: list[dict[str, Any]] | None = None
     best_efforts: list[dict[str, Any]] | None = None

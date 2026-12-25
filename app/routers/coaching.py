@@ -204,10 +204,10 @@ async def _names(db: AsyncSession, scope: Scope) -> dict:
             "follower": followers[0].firstname or None if len(followers) == 1 else None}
 
 
-async def _coros(db: AsyncSession, scope: Scope, state: co.State) -> dict | None:
+async def _coros(db: AsyncSession, scope: Scope, state: co.State, page: dict) -> dict | None:
     """The COROS contract on the athlete's own page, and on a follower's the athlete shows their heart rate and
     recovery to (never another follower's: no health word reaches it): whether Santé's nights come from COROS (the
-    form's line then says where it was read), and which runs of the plan came from it."""
+    form's line then says where it was read), which runs of the plan came from it, and whether the week shown draws one."""
     if not scope.sees_health:
         return None
     from sqlalchemy import select
@@ -219,7 +219,9 @@ async def _coros(db: AsyncSession, scope: Scope, state: co.State) -> dict | None
     ids = {r.activity_id for r in state.rows if r.activity_id is not None}
     from_coros = set((await db.execute(select(Activity.id).where(
         Activity.id.in_(sorted(ids)), Activity.coros_activity_id.is_not(None)))).scalars()) if ids else set()
-    return {"nights": used["nights"], "runs": from_coros}
+    week = {c["iso"] for c in page["week"]["days"]}
+    return {"nights": used["nights"], "runs": from_coros,
+            "week": any(run.id in from_coros for run in state.runs if run.day.isoformat() in week)}
 
 
 def _month(value: str | None) -> date | None:
@@ -341,7 +343,7 @@ async def _main(request: Request, db: AsyncSession, scope: Scope, state: co.Stat
     adjustment undone); `undo`: a session just moved, and what « Annuler » sends back."""
     p = await _view(db, scope, state, d=d, w=w, m=m, vue=vue, move=move)
     return templates.TemplateResponse(request, "partials/coaching_main.html", status_code=status_code, context={
-        "p": p, "scope": scope, "error": error, "note": note, "undo": undo, "coros": await _coros(db, scope, state),
+        "p": p, "scope": scope, "error": error, "note": note, "undo": undo, "coros": await _coros(db, scope, state, p),
         "swapped": True})
 
 
@@ -733,7 +735,7 @@ async def _page(request: Request, db: AsyncSession, scope: Scope, d: str | None,
         "user": scope.viewer, "scope": scope, "p": p, "followed": followed,
         "own_plan": not scope.coach or await co.get_plan(db, scope.viewer.id) is not None,
         "athlete_name": scope.athlete.firstname or "Athlète", "error": None,
-        "coros": await _coros(db, scope, state),
+        "coros": await _coros(db, scope, state, p),
         "events": None if scope.coach else await _events(db, scope.viewer, state.clock.today)})
 
 
