@@ -570,39 +570,32 @@
     });
   }
 
-  // Santé's guide: the (i) beside the page's title opens its list, the one beside a chart's name (or its line in the
-  // list) that chart's page. A native dialog, one history entry a level: the phone's back gesture, its arrow, Escape
-  // and a press outside it leave it the same way, and the page under it never changes
-  var left = false;   // closed by a change of tab: its history entries are the new page's past
+  // Santé's guide: the (i) beside a chart's name opens that chart's page. A native dialog with its own history entry:
+  // the phone's back gesture, its arrow, Escape and a press outside it leave it the same way, and the page under it
+  // never changes
+  var left = false;   // closed by a change of tab: its history entry is the new page's past
   function guideOf() { return document.getElementById("sante-guide"); }
   function guideState() { return (history.state && history.state.pfGuide) || null; }
   function showGuide(box, only) {
-    var page = null, list = box.querySelector(".pf-guide-list");
-    if (!list.hidden && box.open) list.setAttribute("data-top", box.scrollTop);
     box.querySelectorAll("[data-note]").forEach(function (n) {
-      n.hidden = !(only && n.getAttribute("data-note") === only);
-      if (!n.hidden) page = n;
+      n.hidden = n.getAttribute("data-note") !== only;
       n.querySelectorAll("details[open]").forEach(function (d) { d.open = false; });
     });
-    list.hidden = !!page;
-    box.setAttribute("aria-label", page ? only : "Lire mes graphiques");
-    if (!box.open) { list.removeAttribute("data-top"); box.showModal(); }
+    box.setAttribute("aria-label", only);
+    if (!box.open) box.showModal();
     box.focus({ preventScroll: true });   // the page itself, not its arrow
-    box.scrollTop = page ? 0 : +list.getAttribute("data-top") || 0;
+    box.scrollTop = 0;
   }
   function openGuide(box, only) {
-    var at = box.open ? guideState() : null;
     left = false;   // a page kept out of the document never heard its own close
     showGuide(box, only);
-    history.pushState(Object.assign({}, history.state, { pfGuide: { only: only || "", depth: at ? at.depth + 1 : 1 } }), "", location.href);
+    history.pushState(Object.assign({}, history.state, { pfGuide: only }), "", location.href);
   }
   document.addEventListener("click", function (e) {
     var open = e.target.closest("[data-guide-open]"), box = guideOf();
     if (!box || !box.showModal) return;
     if (open) { if (!box.open) openGuide(box, open.getAttribute("data-guide-only")); return; }
     if (e.target.closest("dialog") !== box) return;
-    var item = e.target.closest("[data-guide-page]");
-    if (item) { openGuide(box, item.getAttribute("data-guide-page")); return; }
     if (e.target.closest("[data-guide-close]")) { if (guideState()) history.back(); else box.close(); return; }
     if (e.target === box) {
       var r = box.getBoundingClientRect();
@@ -610,14 +603,12 @@
     }
   });
   window.addEventListener("popstate", function () {
-    var box = guideOf(), at = guideState();
-    if (!box || !box.open) return;
-    if (at) showGuide(box, at.only); else box.close();
+    var box = guideOf();
+    if (box && box.open && !guideState()) box.close();
   });
-  // closed at once (Escape, a press outside): its history entries go with it
+  // closed at once (Escape, a press outside): its history entry goes with it
   document.addEventListener("close", function (e) {
-    var at = guideState();
-    if (e.target === guideOf() && at && !left) history.go(-at.depth);
+    if (e.target === guideOf() && guideState() && !left) history.back();
     left = false;
   }, true);
   // another tab while it is open: closed before its page is kept, or it would come back drawn inside the page

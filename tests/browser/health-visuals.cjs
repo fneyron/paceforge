@@ -38,13 +38,7 @@ const required = ['#sommeil-detail [data-range-panel]:not([hidden]) figure',
           stroke('.pf-ring-entrainement .pf-ring-arc') === rgb('--pf-tone-race'), stroke('#vfc .pf-viz-line') === rgb('--pf-tone-race'),
           getComputedStyle(document.body).backgroundColor === rgb('--pf-bg')];
       }), [true, true, true, true, true], `${label}: the rings, the night line and the page wear Coaching's tokens`);
-      // one (i) for the page (owner, 2026-12-24): its guide opens and closes
-      assert.equal(await page.locator('.pf-help').count(), 0, `${label}: no (i) on a card`);
-      await page.locator('.pf-guide-open').click();
-      assert.ok(await page.locator('#sante-guide').isVisible(), `${label}: the guide opens`);
-      await page.locator('[data-guide-close]').click();
-      assert.ok(!await page.locator('#sante-guide').isVisible(), `${label}: the guide closes`);
-      // the (i) beside a chart's name opens its page (owner, 2026-12-25), the page's (i) their list. Every one at every
+      // the (i) beside a chart's name opens its page, none beside the page's title (owner, 2026-12-25). Every one at every
       // phone width: at 402px words were once cut by the edge (the owner's iPhone)
       const guide = page.locator('#sante-guide'), size = page.viewportSize();
       const names = await page.locator('.pf-guide-info').evaluateAll(ns => ns.map(n => n.dataset.guideOnly));
@@ -64,11 +58,10 @@ const required = ['#sommeil-detail [data-range-panel]:not([hidden]) figure',
         }
       }
       await page.setViewportSize(size);
-      await page.locator('.pf-guide-open').click();
-      await page.locator('.pf-guide-item').nth(2).click();
-      assert.ok(!await guide.locator('.pf-guide-list').isVisible(), `${label}: a line of the list opens its page`);
+      await page.locator('.pf-guide-info').nth(2).click();
       await page.goBack();
-      assert.ok(await guide.locator('.pf-guide-list').isVisible(), `${label}: back lands on the list`);
+      await guide.waitFor({ state: 'hidden' });
+      await page.locator('.pf-guide-info').nth(2).click();
       await page.keyboard.press('Escape');
       await guide.waitFor({ state: 'hidden' });
       await page.waitForFunction(() => !(history.state && history.state.pfGuide));
