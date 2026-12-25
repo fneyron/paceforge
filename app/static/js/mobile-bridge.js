@@ -13,6 +13,7 @@
         if (acknowledged) return;
         if (++attempts > 60) {
             stop();
+            window.paceforgeProblem?.({ kind: 'ecran', message: 'Le retour à l’application a été interrompu (' + message.type + ')' });
             document.getElementById('bridge-status').textContent = 'Le retour à l’application a été interrompu. Réessaie ou ouvre les connexions.';
             document.getElementById('bridge-retry').hidden = false;
             return;

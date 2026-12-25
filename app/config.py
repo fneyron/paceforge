@@ -59,6 +59,9 @@ class Settings(BaseSettings):
     # Error alerts by e-mail (app/error_alerts.py): every new error of the app and the workers, once an hour at most
     # per kind, to this address; nothing while empty (owner, 2026-12-20: « brancher les alertes d'erreur »)
     ALERT_EMAIL: str = ""
+    # Réglages › « Problèmes » (services/problems): the accounts that see what went wrong for everyone, by their
+    # number (comma-separated); nobody while empty
+    OWNER_USERS: str = ""
 
     # Official connectors (app/connectors, docs/official-connectors.md). Each one is active only when it is enabled
     # AND its client id and secret are set: until then its routes answer 404, nothing is scheduled, no page shows it

@@ -130,6 +130,8 @@ QUOTAS = {  # action: (window in seconds, {scope: allowed in the window})
     "event_link": (10 * 60, {"ip": 120}),
     "coaching_agenda_phone": (60 * 60, {"user": 60}),
     "coaching_agenda_fetch": (60 * 60, {"user": 30}),
+    # what went wrong on a screen, told by the page or the app (routers.problems)
+    "problem": (60 * 60, {"user": 60, "ip": 300}),
 }
 RETRY_AFTER = "3600"
 

@@ -34,6 +34,8 @@
     <link rel="stylesheet" href="/static/css/tailwind.css?v={{ request.app.state.asset_v('css/tailwind.css') if request is defined and request else 0 }}">
     <link rel="stylesheet" href="/static/css/theme.css?v={{ request.app.state.asset_v('css/theme.css') if request is defined and request else 0 }}">
     <link rel="stylesheet" href="/static/css/interface.css?v={{ request.app.state.asset_v('css/interface.css') if request is defined and request else 0 }}">
+    {#- first of all: what goes wrong afterwards is told by itself (docs/problemes.md) -#}
+    <script src="/static/js/problems.js?v={{ request.app.state.asset_v('js/problems.js') if request is defined and request else 0 }}"></script>
     <script>
         // Native builds own the header; keep only one bar, including older app builds.
         if (window.ReactNativeWebView) document.documentElement.classList.add('pf-native');

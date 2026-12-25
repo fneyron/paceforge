@@ -121,6 +121,26 @@ async def _viewer(request: Request):
         await sessions.aclose()
 
 
+async def _keep_problem(request: Request) -> None:
+    """The athlete saw the error page: on the owner's list (services/problems; the mail left with the ERROR above).
+    3 s at most, and never a second failure: the database may be what failed."""
+    import asyncio
+
+    from app.dependencies import get_db
+    from app.services import problems
+
+    try:
+        user_id = request.session.get("user_id") if "session" in request.scope else None
+        route = getattr(request.scope.get("route"), "path", request.url.path)
+        async with asyncio.timeout(3):
+            async for db in request.app.dependency_overrides.get(get_db, get_db)():
+                await problems.record(db, user_id=user_id, kind="serveur", alert=False, screen=route,
+                                      message=f"Erreur du serveur (500) sur {request.method}",
+                                      client=problems.client_of(request.headers.get("user-agent")))
+    except Exception:
+        logger.warning("The error page's problem could not be kept", exc_info=True)
+
+
 async def _not_found_page(request: Request, message: str | None = None) -> HTMLResponse:
     context = {"user": await _viewer(request)}
     if message:
@@ -206,6 +226,7 @@ def register_exception_handlers(app: FastAPI) -> None:
     @app.exception_handler(500)
     async def server_error_handler(request: Request, _exc: Exception) -> HTMLResponse | JSONResponse:
         logger.exception("Internal server error")
+        await _keep_problem(request)
         if _api_v1(request):
             return api_error(500, "Erreur du serveur. Réessaie dans un instant.", "server_error")
         return templates.TemplateResponse(

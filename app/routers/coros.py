@@ -18,7 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.crypto import decrypt_secret, encrypt_secret
 from app.dependencies import get_current_user, get_db
 from app.models.user import User
-from app.services import coros, coros_data, coros_watch, health_consent
+from app.services import coros, coros_data, coros_watch, health_consent, problems
 from app.services.app_return import app_return, is_app_return, with_result
 
 logger = logging.getLogger(__name__)
@@ -54,7 +54,9 @@ async def coros_connect(
     """Discover COROS's OAuth setup, make sure PaceForge is registered there,
     then send the athlete to the COROS login. Without the consent to health
     data (COROS sends nights, HRV, heart rate), it is asked first."""
+    agent = request.headers.get("user-agent")
     if not health_consent.given(user):
+        await problems.finished(db, user.id, "coros", connected=False)  # the consent comes first: not left on the way
         here = request.url.path + (f"?{request.url.query}" if request.url.query else "")
         return RedirectResponse(url=health_consent.consent_url(here), status_code=303)
     retried = bool(request.session.pop("coros_retry", False))
@@ -73,7 +75,9 @@ async def coros_connect(
             client_id = await coros.client_id_for(db, client, disc, redirect)
     except (coros.CorosError, httpx.HTTPError, ValueError, KeyError, IndexError):
         logger.exception("COROS connect failed for user %d", user.id)
+        await problems.failed(db, user.id, "coros", "COROS ne répond pas", agent, alert=False)  # mailed just above
         return _back(request, error="COROS ne répond pas pour l'instant. Réessaie dans quelques minutes.")
+    await problems.began(db, user.id, "coros", problems.PROVIDER, agent)
     await db.commit()  # the registered client is shared: keep it even if the athlete gives up
 
     verifier, challenge = coros.pkce_pair()
@@ -106,11 +110,17 @@ async def coros_callback(
     db: AsyncSession = Depends(get_db),
 ):
     pending = request.session.pop(_PENDING, None)
+
+    async def lost(why: str, *, mailed: bool = False) -> None:  # `mailed`: an ERROR of its own says it already
+        await problems.failed(db, user.id, "coros", why, request.headers.get("user-agent"), alert=not mailed)
+
     if not pending or not state or not secrets.compare_digest(str(state), str(pending.get("state"))):
+        await lost("Retour sans demande en cours : expirée, ou ouverte dans un autre navigateur")
         return _back(request, error="La connexion à COROS a expiré. Réessaie.")
     try:
         pending = {**pending, "verifier": decrypt_secret(str(pending.get("verifier")).encode(), ttl=_PENDING_TTL_S)}
     except InvalidToken:  # older than 10 minutes (or unreadable)
+        await lost("Retour trop tardif : la demande a expiré")
         return _back(request, error="La connexion à COROS a expiré. Réessaie.")
     if error:
         logger.info("COROS authorization error for user %d: %s", user.id, error)
@@ -119,9 +129,12 @@ async def coros_callback(
             if retry:
                 return retry
         if error == "access_denied":
+            await problems.finished(db, user.id, "coros", connected=False)
             return _back(request, error="Connexion à COROS annulée.", result="cancelled")
+        await lost(f"COROS a refusé : {error[:60]}")
         return _back(request, error="COROS a refusé la connexion. Réessaie.")
     if not code:
+        await lost("COROS n’a pas renvoyé d’autorisation")
         return _back(request, error="COROS n'a pas renvoyé d'autorisation. Réessaie.")
 
     try:
@@ -132,10 +145,13 @@ async def coros_callback(
             retry = await _retry_with_new_client(request, db, pending)
             if retry:
                 return retry
+        await lost(f"COROS a refusé l’échange du code : {e.code}")
         return _back(request, error="La connexion à COROS a échoué. Réessaie.")
     except (coros.CorosError, httpx.HTTPError):
         logger.exception("COROS code exchange failed for user %d", user.id)
+        await lost("COROS ne répond pas, ou pas comme prévu", mailed=True)
         return _back(request, error="COROS ne répond pas pour l'instant. Réessaie dans quelques minutes.")
+    await problems.finished(db, user.id, "coros", connected=True)
     await db.commit()  # the background sync reads the link from its own session
     coros.schedule_sync(user.id)
     return _back(request, ok="COROS connecté. Tes 60 derniers jours arrivent : compte une minute.")
