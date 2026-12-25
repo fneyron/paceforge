@@ -8,6 +8,7 @@ edit) and once a day for every plan (app.tasks.coaching). Nothing hooks into the
 matched the next time the plan is read (the page, the coach's page) or at the daily round at the latest.
 """
 import hashlib
+import json
 import logging
 import secrets
 from dataclasses import dataclass, field, replace
@@ -15,11 +16,13 @@ from datetime import date, datetime, timedelta, timezone, tzinfo
 from types import SimpleNamespace
 from typing import Any
 
+from cryptography.fernet import InvalidToken
 from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import load_only
 
 from app import features
+from app.crypto import decrypt_secret, encrypt_secret
 from app.models.coaching import CoachingInvite, CoachingLink, CoachingPlan, CoachingSession
 from app.models.route import Route
 from app.models.user import User
@@ -1972,6 +1975,46 @@ def move(rows: list[CoachingSession], row: CoachingSession, target: date, today:
     touch(row, now)
 
 
+MOVE_KEPT = ("day", "pinned", "origin", "status", "manual", "slot_min", "slot_chosen", "slot_flag")
+
+
+def before_move(rows: list[CoachingSession]) -> dict[int, dict]:
+    """What a move may change on each session, read before it (`moved_back` puts it back)."""
+    return {r.id: {f: getattr(r, f) for f in MOVE_KEPT} for r in rows}
+
+
+def moved(rows: list[CoachingSession], before: dict[int, dict], row: CoachingSession, now: datetime) -> str | None:
+    """« Annuler » after a move: the session moved and the one it traded its day with, as they were, sealed (nothing
+    is stored; the page sends it back). None when nothing moved, or when the session is done since: put on the day of
+    a run no session took, it is that run's."""
+    if row.id not in before or row.status != PLANNED or before[row.id]["day"] == row.day:
+        return None
+    traded = [r for r in rows if r is not row and r.id in before and r.status == PLANNED
+              and before[r.id]["day"] == row.day and r.day == before[row.id]["day"]]
+    kept = [{"id": r.id, "seq": r.seq, **before[r.id], "day": before[r.id]["day"].isoformat()} for r in (row, *traded)]
+    return encrypt_secret(json.dumps({"move": row.plan_id, "at": int(now.timestamp()), "rows": kept})).decode()
+
+
+def moved_back(rows: list[CoachingSession], plan_id: int, token: str, now: datetime) -> CoachingSession:
+    """« Annuler »: each session back to its day, exactly as it was — refused once one of them changed again."""
+    try:
+        said = json.loads(decrypt_secret(token.encode(), ttl=UNDO_S))
+    except (InvalidToken, ValueError):
+        said = {}
+    by_id = {r.id: r for r in rows}
+    kept = said.get("rows") or []
+    if said.get("move") != plan_id or not kept or any(
+            k["id"] not in by_id or by_id[k["id"]].seq != k["seq"] or by_id[k["id"]].status != PLANNED for k in kept):
+        raise Invalid("Ce déplacement ne s’annule plus.")
+    for k in kept:
+        row = by_id[k["id"]]
+        for f in MOVE_KEPT:
+            setattr(row, f, date.fromisoformat(k[f]) if f == "day" else k[f])
+        touch(row, now)
+    return by_id[kept[0]["id"]]
+
+
+UNDO_S = 600  # a page left open: « Annuler » is no longer taken after ten minutes
 DEBRIEF_DAYS = 7  # (H) a session done waits for its ressenti for a week; older ones are no longer asked
 
 

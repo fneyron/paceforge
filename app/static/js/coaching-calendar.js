@@ -267,6 +267,11 @@
     if (at && history.replaceState && at !== location.pathname + location.search) history.replaceState(history.state, '', at);
   }
   document.addEventListener('htmx:afterSettle', function () {
+    if (drag && page()) {
+      if (drag.sent) tidy();
+      else if (drag.turning) { mark(); turned(); return; }
+    }
+    if (page()) arrived();
     // « Déplacer » tapped in the open session: it closes, the days to choose from are in the calendar under it (owner,
     // 23 Dec 2026: « Quand je clique sur déplacer ça plante »: the calendar waited, hidden by the session)
     if (sheet && document.getElementById('coach-moving')) {
@@ -291,7 +296,10 @@
     var moving = document.getElementById('coach-moving');
     if (moving && !moving.dataset.seen) {
       moving.dataset.seen = '1';
-      moving.scrollIntoView({ block: 'nearest' });
+      // the days that take it in sight, above the dock
+      var takes = viewOf().querySelector('.is-target'), whole = !takes || takes === viewOf().querySelector('.pf-cal-day');
+      if (PHONE.matches) (whole ? viewOf() : takes).scrollIntoView({ block: 'start' });
+      else if (takes) takes.scrollIntoView({ block: 'center' });
       if (!document.activeElement || document.activeElement === document.body) moving.focus({ preventScroll: true });
       return;
     }
@@ -304,9 +312,19 @@
   mark();
 
   // ── by hand: a session held, then dropped on another day ──
+  // What is seen while it is held is what the drop does: the block itself is under the finger, its place waits in
+  // dotted lines on the day pointed at, and a session already there goes at once to the day left.
   var press = null, drag = null, quietUntil = 0, swipe = null;
+  var EDGE = 80, FLIP = 500, CALM = matchMedia('(prefers-reduced-motion: reduce)');
   function words(s) { return s ? s.split(' ') : []; }
   function cellOf(el) { return el && el.closest ? el.closest('a.pf-cal-day[data-day]') : null; }
+  function viewOf() { return page().querySelector('[data-view="' + shown() + '"].pf-cal-view'); }
+  function glide(el, from, ms, done) {   // an element already at its new place comes from where it was
+    if (!el.animate || CALM.matches) { if (done) done(); return; }
+    var to = el.getBoundingClientRect(), move = el.animate([{ transform: 'translate(' + (from.left - to.left) + 'px,' + (from.top - to.top) + 'px)' }, { transform: 'none' }], { duration: ms, easing: 'cubic-bezier(.2,.8,.3,1)' });
+    if (done) move.onfinish = move.oncancel = done;
+  }
+  function buzz() { try { if (navigator.vibrate) navigator.vibrate(10); } catch (_) { /* not here */ } }
   function dropsOf(block, home) {
     var drops = new Map(), view = home.closest('.pf-cal-view');
     view.querySelectorAll('a.pf-cal-day[data-day]').forEach(function (cell) {
@@ -320,53 +338,265 @@
     });
     return drops;
   }
+  // another week brought while the session is held: the page « Déplacer » shows, its days are the server's
+  function dropsThere() {
+    var drops = new Map();
+    viewOf().querySelectorAll('button.pf-cal-day.is-target').forEach(function (cell) {
+      drops.set(cell, { url: drag.block.dataset.move, to: cell.value, warn: cell.classList.contains('is-warn') });
+    });
+    return drops;
+  }
+  // where each day is, once: the days stay put for the hand while their sessions trade places under it
+  function measure() {
+    drag.places = [];
+    viewOf().querySelectorAll('.pf-cal-day').forEach(function (cell) {
+      var r = cell.getBoundingClientRect();
+      drag.places.push({ cell: cell, left: r.left - 3, right: r.right + 3, top: r.top + scrollY - 3, bottom: r.bottom + scrollY + 3 });
+      if (cell !== drag.cell && !drag.drops.has(cell)) cell.classList.add('is-nodrop');
+    });
+    drag.drops.forEach(function (d, cell) { cell.classList.add('is-drop'); if (d.warn) cell.classList.add('is-drop-warn'); });
+  }
+  function slotOf() {
+    var slot = drag.block.cloneNode(true);
+    ['data-move', 'data-to', 'data-warn', 'data-trade', 'data-open'].forEach(function (a) { slot.removeAttribute(a); });
+    slot.classList.add('is-lifted');
+    return slot;
+  }
+  function unshow() {
+    if (!drag.shown) return;
+    drag.shown.added.forEach(function (el) { el.remove(); });
+    drag.shown.hidden.forEach(function (el) { el.classList.remove('is-away'); });
+    drag.shown = null;
+  }
+  function preview(cell) {
+    unshow();
+    if (!cell || cell === drag.cell || drag.block.dataset.run) return;
+    var added = [], hidden = [], items = cell.querySelector('.pf-cal-items'), slot = slotOf();
+    var other = drag.block.classList.contains('is-missed') ? null : items.querySelector('[data-trade]');
+    if (other) {
+      var from = other.getBoundingClientRect();
+      other.before(slot);
+      hidden.push(other);
+      if (drag.held && drag.held.isConnected) {   // the day left is in sight: the other session goes there
+        var goes = other.cloneNode(true);
+        goes.removeAttribute('data-trade');
+        drag.held.after(goes);
+        hidden.push(drag.held);
+        added.push(goes);
+      }
+    } else {
+      items.prepend(slot);
+      items.querySelectorAll('.pf-cal-rest').forEach(function (el) { hidden.push(el); });
+    }
+    added.push(slot);
+    hidden.forEach(function (el) { el.classList.add('is-away'); });
+    drag.shown = { added: added, hidden: hidden, slot: slot };
+    if (goes) glide(goes, from, 200);
+  }
+  // the weeks around, at the top of the screen under a finger (the days still to come are below), ‹ › themselves under a mouse: held there, the
+  // calendar turns
+  function flips() {
+    var dock = drag.dock, view = shown(), navs = root.querySelector('.pf-cal-navs[data-for="' + view + '"]');
+    drag.flip = null;
+    drag.zones = [];
+    dock.textContent = '';
+    if (!navs || drag.block.dataset.run) return;
+    ['prev', 'next'].forEach(function (step) {
+      var link = navs.querySelector('a[data-step="' + step + '"]');
+      // before today's week, nothing takes a session
+      if (!link || (step === 'prev' && !navs.querySelector('.pf-coach-todaybtn'))) return;
+      var el = link;
+      if (drag.type === 'touch') {
+        el = document.createElement('span');
+        el.innerHTML = link.innerHTML;
+        el.insertAdjacentText(step === 'prev' ? 'beforeend' : 'afterbegin', link.getAttribute('aria-label'));
+        dock.appendChild(el);
+      }
+      drag.zones.push({ el: el, url: link.getAttribute('hx-get') });
+    });
+  }
+  function ask(verb, url, values) {
+    var said = window.htmx.ajax(verb, url, { source: root, target: '#coach-main', swap: 'outerHTML', values: values || {} });
+    if (said && said.catch) said.catch(function () { /* the events below put the session back */ });
+  }
+  function turn() {
+    var id = (drag.block.dataset.open || '').slice(1), url = new URL(drag.flip.url, location.href);
+    url.searchParams.set('move', id);
+    unshow();
+    drag.over = null;
+    drag.turning = true;
+    drag.turned = true;
+    page().classList.add('is-loading');
+    ask('GET', url.pathname + url.search);
+  }
+  function turned() {   // the week asked is here, the session still held
+    drag.turning = false;
+    drag.held = viewOf().querySelector('.pf-cal-item.is-lifted');
+    drag.cell = drag.held && drag.held.closest('.pf-cal-day');
+    drag.drops = dropsThere();
+    measure();
+    flips();
+    follow(drag.x, drag.y);
+  }
   function lift() {
     var p = press;
     press = null;
     clearTimeout(p.timer);
     var drops = dropsOf(p.block, p.cell);
     if (!drops.size) return false;
-    var ghost = p.block.cloneNode(true), r = p.block.getBoundingClientRect();
-    ['data-move', 'data-to', 'data-warn', 'data-run'].forEach(function (a) { ghost.removeAttribute(a); });
-    ghost.classList.add('pf-cal-ghost');
-    ghost.style.width = r.width + 'px';
+    var r = p.block.getBoundingClientRect(), copy = p.block.cloneNode(true), ghost = document.createElement('div');
+    ['data-move', 'data-to', 'data-warn', 'data-run', 'data-trade', 'data-open'].forEach(function (a) { copy.removeAttribute(a); });
+    // one missed is planned again where it is put
+    if (copy.classList.contains('is-missed')) { copy.classList.remove('is-missed'); copy.classList.add('is-planned'); }
+    var small = p.cell.closest('.pf-cal-month') && PHONE.matches;
+    ghost.className = 'pf-cal-ghost ' + (small ? 'is-small' : p.cell.closest('.pf-cal-month') ? 'pf-cal-month' : 'pf-cal-week');
+    if (small && p.block.dataset.what) copy.textContent = p.block.dataset.what;   // a mark of a few px says nothing under a finger
+    ghost.appendChild(copy);
+    if (!small) { ghost.style.width = r.width + 'px'; ghost.style.left = r.left + 'px'; ghost.style.top = r.top + 'px'; }
     root.appendChild(ghost);
-    drag = { id: p.id, type: p.type, cell: p.cell, block: p.block, drops: drops, over: null, ghost: ghost };
+    var dock = document.createElement('div');
+    dock.className = 'pf-cal-dock pf-cal-flips is-hand';
+    dock.setAttribute('aria-hidden', 'true');
+    root.appendChild(dock);
+    drag = { id: p.id, type: p.type, cell: p.cell, block: p.block, held: p.block, drops: drops, over: null, ghost: ghost, dock: dock, small: small,
+      x: p.x, y: p.y, x0: p.x0, y0: p.y0, from: page().dataset.at, zones: [] };
     swipe = null;
+    root.classList.add('is-dragging');
     p.block.classList.add('is-lifted');
-    drops.forEach(function (d, cell) { cell.classList.add('is-drop'); if (d.warn) cell.classList.add('is-drop-warn'); });
-    try { p.cell.setPointerCapture(p.id); } catch (_) { /* gone */ }
+    measure();
+    flips();
+    buzz();
+    if (p.type !== 'touch') try { p.cell.setPointerCapture(p.id); } catch (_) { /* gone */ }
     follow(p.x, p.y);
+    requestAnimationFrame(roll);
     return true;
   }
   function follow(x, y) {
-    var under = document.elementFromPoint(x, y), cell = cellOf(under);
-    var over = cell && drag.drops.has(cell) ? cell : null;
-    if (over !== drag.over) {
-      if (drag.over) drag.over.classList.remove('is-over');
-      if (over) over.classList.add('is-over');
-      drag.over = over;
-    }
     var g = drag.ghost;
-    g.style.transform = 'translate(' + Math.round(Math.max(6, Math.min(innerWidth - g.offsetWidth - 6, x - g.offsetWidth / 2))) + 'px,' +
-      Math.round(Math.max(6, y - g.offsetHeight - (drag.type === 'touch' ? 30 : 12))) + 'px) rotate(-2deg)';
+    drag.x = x; drag.y = y;
+    if (drag.small) g.style.transform = 'translate(' + Math.round(Math.max(6, Math.min(innerWidth - g.offsetWidth - 6, x - g.offsetWidth / 2))) + 'px,' + Math.round(Math.max(6, y - g.offsetHeight - 34)) + 'px)';
+    else g.style.transform = 'translate(' + Math.round(x - drag.x0) + 'px,' + Math.round(y - drag.y0) + 'px)';
+    if (drag.turning) return;
+    var far = Math.max(Math.abs(x - drag.x0), Math.abs(y - drag.y0)) > 24;   // picked up right there is not held there
+    var flip = far && drag.zones.find(function (z) {
+      var r = z.el.getBoundingClientRect();
+      return x >= r.left && x <= r.right && y >= r.top - 4 && y <= r.bottom + 4;
+    }) || null;
+    if (flip !== drag.flip) {
+      if (drag.flip) drag.flip.el.classList.remove('is-flipping');
+      if (flip) flip.el.classList.add('is-flipping');
+      drag.flip = flip;
+      drag.since = Date.now();
+    }
+    var at = flip ? null : drag.places.find(function (p) { return x >= p.left && x <= p.right && y + scrollY >= p.top && y + scrollY <= p.bottom; });
+    var over = at && drag.drops.has(at.cell) ? at.cell : null;
+    if (over === drag.over) return;
+    if (drag.over) drag.over.classList.remove('is-over');
+    if (over) { over.classList.add('is-over'); buzz(); }
+    drag.over = over;
+    preview(over);
+  }
+  // near the top or the foot of the screen the page scrolls by itself, as far as the days go
+  function roll() {
+    if (!drag || drag.sent) return;
+    if (drag.flip && !drag.turning && Date.now() - drag.since > FLIP) turn();
+    else if (!drag.turning && !drag.flip && drag.places.length) {
+      var bar = document.querySelector('.pf-tabbar'), foot = bar && bar.getClientRects().length ? bar.getBoundingClientRect().top : innerHeight;
+      var head = drag.dock.childElementCount ? drag.dock.getBoundingClientRect().bottom : 60, step = 0;
+      var first = drag.places[0].top - scrollY, last = drag.places[drag.places.length - 1].bottom - scrollY;
+      // only once the hand goes that way: a session picked up near an edge stays where it is
+      if (drag.y > drag.y0 + 10 && drag.y > foot - EDGE && last > foot - 8) step = Math.min(12, (drag.y - foot + EDGE) / 6, last - foot + 8);
+      else if (drag.y < drag.y0 - 10 && drag.y < head + EDGE && first < head + 8) step = -Math.min(12, (head + EDGE - drag.y) / 6, head + 8 - first);
+      if (Math.abs(step) >= 1) { scrollBy(0, step); follow(drag.x, drag.y); }
+    }
+    requestAnimationFrame(roll);
+  }
+  // the hand is empty: the page as it was, or as the answer drew it
+  function tidy() {
+    var d = drag;
+    if (!d) return;
+    unshow();
+    drag = null;
+    d.ghost.remove();
+    d.dock.remove();
+    d.zones.forEach(function (z) { z.el.classList.remove('is-flipping'); });
+    d.block.classList.remove('is-lifted');
+    d.places.forEach(function (p) { p.cell.classList.remove('is-drop', 'is-drop-warn', 'is-over', 'is-nodrop'); });
+    root.classList.remove('is-dragging');
+  }
+  function land(place, done) {   // the block goes to its place, wherever the hand let it go
+    var g = drag.ghost, was = g.getBoundingClientRect(), to = place && place.isConnected && !drag.small && place.getBoundingClientRect();
+    if (!to || !to.width) { g.style.opacity = '0'; if (done) done(); return; }
+    g.classList.add('is-landing');
+    g.style.left = to.left + 'px'; g.style.top = to.top + 'px'; g.style.width = to.width + 'px'; g.style.transform = 'none';
+    glide(g, was, 180, done);
   }
   function finish(cancel) {
     var d = drag;
-    drag = null;
-    if (!d) return;
-    d.ghost.remove();
-    d.block.classList.remove('is-lifted');
-    d.drops.forEach(function (_, cell) { cell.classList.remove('is-drop', 'is-drop-warn', 'is-over'); });
+    if (!d || d.sent) return;
     quietUntil = Date.now() + 500;  // the click that ends a drag opens no day
-    if (cancel || !d.over || !window.htmx) return;
-    var t = d.drops.get(d.over), p = page();
+    d.sent = true;
+    var t = !cancel && !d.turning && d.over && window.htmx ? d.drops.get(d.over) : null;
+    if (!t) {
+      unshow();
+      if (d.turned && window.htmx) {   // let go in another week: back to the one it came from
+        d.ghost.style.opacity = '0';
+        var at = d.from.split('?'), kept = new URLSearchParams(at[1] || '');
+        if (!kept.has('jour')) kept.set('jour', page().dataset.today);
+        ask('GET', at[0] + '/calendar?' + kept);
+      } else land(d.held, function () { if (drag === d) tidy(); });
+      return;
+    }
+    land(d.shown && d.shown.slot);
     var keep = {};
-    p.querySelectorAll('.pf-cal-detail form input[type=hidden]').forEach(function (i) { if (['w', 'm', 'vue'].indexOf(i.name) >= 0) keep[i.name] = i.value; });
+    page().querySelectorAll('.pf-cal-detail form input[type=hidden], .pf-cal > form input[type=hidden]').forEach(function (i) { if (['w', 'm', 'vue'].indexOf(i.name) >= 0) keep[i.name] = i.value; });
     keep.to = t.to;
     keep.back = t.to;
-    window.htmx.ajax('POST', t.url, { source: d.over, target: '#coach-main', swap: 'outerHTML', values: keep });
+    ask('POST', t.url, keep);
   }
+  // no answer: the session goes back to its day
+  ['htmx:responseError', 'htmx:sendError', 'htmx:timeout'].forEach(function (name) {
+    document.addEventListener(name, function () {
+      if (!drag || !(drag.sent || drag.turning)) return;
+      if (drag.turning) { drag.turning = false; drag.sent = true; }
+      tidy();
+    });
+  });
+  // a session just moved: its block marked a moment, the line that says where it went gone after a few seconds
+  function arrived() {
+    var line = document.getElementById('coach-undo');
+    if (!line || line.dataset.seen) return;
+    line.dataset.seen = '1';
+    var block = viewOf().querySelector('[data-open="' + line.dataset.moved + '"]');
+    if (block) {
+      var r = block.getBoundingClientRect();
+      if (r.top < 60 || r.bottom > innerHeight - 90) block.scrollIntoView({ block: 'center', behavior: CALM.matches ? 'auto' : 'smooth' });
+      block.classList.add('is-landed');
+    }
+    (function leave() {
+      setTimeout(function () { if (line.matches(':hover, :focus-within')) leave(); else line.remove(); }, 7000);
+    })();
+  }
+  // a finger keeps its own element for the whole gesture, even once another week took its place in the page: its
+  // moves are read there (the page's own listeners would no longer hear them)
+  function hold(el) {
+    function move(event) {
+      if (!drag || drag.type !== 'touch') return;
+      if (event.cancelable) event.preventDefault();
+      if (!drag.sent) follow(event.touches[0].clientX, event.touches[0].clientY);
+    }
+    function end(event) {
+      el.removeEventListener('touchmove', move); el.removeEventListener('touchend', end); el.removeEventListener('touchcancel', end);
+      if (!drag || drag.type !== 'touch') return;
+      if (event.cancelable) event.preventDefault();
+      finish(event.type === 'touchcancel');
+    }
+    el.addEventListener('touchmove', move, { passive: false });
+    el.addEventListener('touchend', end);
+    el.addEventListener('touchcancel', end);
+  }
+  // Android's long press would open the link's own menu and take the finger
+  root.addEventListener('contextmenu', function (event) { if (drag || (press && press.type === 'touch')) event.preventDefault(); });
   root.addEventListener('pointerdown', function (event) {
     if (event.button > 0 || drag) return;
     var cell = cellOf(event.target);
@@ -379,10 +609,16 @@
     var block = event.target.closest('[data-move], [data-run]');
     if (!block || !cell.contains(block)) return;
     press = { id: event.pointerId, type: event.pointerType, cell: cell, block: block, x: event.clientX, y: event.clientY, x0: event.clientX, y0: event.clientY };
-    if (event.pointerType === 'touch') press.timer = setTimeout(function () { if (press && lift()) swipe = null; }, HOLD);
+    if (event.pointerType === 'touch') {
+      hold(event.target);
+      press.timer = setTimeout(function () { if (press && lift()) swipe = null; }, HOLD);
+    }
   });
   root.addEventListener('pointermove', function (event) {
-    if (drag && event.pointerId === drag.id) { event.preventDefault(); follow(event.clientX, event.clientY); return; }
+    if (drag) {
+      if (event.pointerId === drag.id && drag.type !== 'touch' && !drag.sent) { event.preventDefault(); follow(event.clientX, event.clientY); }
+      return;
+    }
     if (!press || event.pointerId !== press.id) return;
     var dx = event.clientX - press.x0, dy = event.clientY - press.y0;
     press.x = event.clientX; press.y = event.clientY;
@@ -391,7 +627,7 @@
   });
   root.addEventListener('touchmove', function (event) { if (drag) event.preventDefault(); }, { passive: false });
   function up(event) {
-    if (drag && event.pointerId === drag.id) { finish(event.type === 'pointercancel'); return; }
+    if (drag) { if (event.pointerId === drag.id && drag.type !== 'touch') finish(event.type === 'pointercancel'); return; }
     if (press) { clearTimeout(press.timer); press = null; }
     if (swipe && event.type === 'pointerup') {
       var dx = event.clientX - swipe.x, dy = event.clientY - swipe.y;
