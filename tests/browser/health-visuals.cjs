@@ -44,15 +44,28 @@ const required = ['#sommeil-detail [data-range-panel]:not([hidden]) figure',
       assert.ok(await page.locator('#sante-guide').isVisible(), `${label}: the guide opens`);
       await page.locator('[data-guide-close]').click();
       assert.ok(!await page.locator('#sante-guide').isVisible(), `${label}: the guide closes`);
-      // a chart's name opens its own drawing alone, the (i) all of them (owner, 2026-12-24)
-      const name = page.locator('.pf-guide-name', { hasText: /^VFC$/ });
-      await name.click();
-      const shown = () => page.locator('#sante-guide [data-note]').evaluateAll(ns => ns.filter(n => n.checkVisibility()).map(n => n.dataset.note));
-      assert.deepEqual(await shown(), ['VFC'], `${label}: a chart's name opens its drawing alone`);
-      assert.equal(await page.evaluate(() => { const g = document.getElementById('sante-guide'); return g.scrollWidth > g.clientWidth + 1; }), false, `${label}: the guide never slides sideways`);
-      await page.keyboard.press('Escape');
+      // the (i) beside a chart's name opens its drawing alone (owner, 2026-12-25), the page's (i) all of them. At every
+      // phone width: at 402px the words once stayed on the drawing's line, cut by the edge (the owner's iPhone)
+      const guide = page.locator('#sante-guide'), size = page.viewportSize();
+      const inside = () => guide.evaluate(g => { const w = g.getBoundingClientRect(); return g.scrollWidth <= g.clientWidth + 1
+        && [...g.querySelectorAll('.pf-guide-one *')].every(n => { const r = n.getBoundingClientRect(); return !r.width || (r.left >= w.left && r.right <= w.right + 1); }); });
+      assert.equal(await page.locator('.pf-guide-info').count(), await page.locator('#sante-guide [data-note]').count(), `${label}: every drawing has its (i) beside a name`);
+      for (const w of [320, 360, 375, 393, 402, 430, 440]) {
+        await page.setViewportSize({ width: w, height: size.height });
+        await page.locator('.pf-guide-info[data-guide-only="VFC"]').click();
+        assert.equal(await guide.locator('h2').innerText(), 'VFC', `${label}, ${w}px: the sheet wears the chart's name`);
+        assert.equal(await guide.locator('[data-note]').evaluateAll(ns => ns.filter(n => n.checkVisibility()).length), 0, `${label}, ${w}px: its drawing alone`);
+        const [draw, words] = [await guide.locator('.pf-guide-one svg').boundingBox(), await guide.locator('.pf-guide-words').boundingBox()];
+        assert.ok(words.y >= draw.y + draw.height, `${label}, ${w}px: the words sit under the drawing`);
+        assert.ok(await inside(), `${label}, ${w}px: nothing is cut by the edge`);
+        await guide.getByText('En savoir plus').click();
+        assert.ok(await inside(), `${label}, ${w}px: nor in the long text`);
+        await page.keyboard.press('Escape');
+      }
+      await page.setViewportSize(size);
       await page.locator('.pf-guide-open').click();
-      assert.ok((await shown()).length > 5, `${label}: the (i) shows every drawing again`);
+      assert.equal(await guide.locator('h2').innerText(), 'Lire mes graphiques', `${label}: the page's (i) shows them all again`);
+      assert.ok(await guide.locator('[data-note]').evaluateAll(ns => ns.every(n => n.checkVisibility())), `${label}: every drawing is back`);
       await page.keyboard.press('Escape');
       // the manual feel is gone (2026-10-31): the fixture's stored answers show nowhere
       assert.equal(await page.locator('#ressenti, #ressenti-courbe, .pf-feel-chip, .pf-feel-dot').count(), 0, `${label}: no feel left on the page`);

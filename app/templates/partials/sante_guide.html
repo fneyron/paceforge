@@ -1,11 +1,12 @@
 {#- Santé's one guide (owner, 2026-12-24: « Il y a des I partout », then « Le I graphique c’est mieux qu’un pavé non ? »):
     the marks named on one sketch, then a small drawing per chart with a few words; its text waits under it, folded.
     `notes`: (key, title, text); a note without a title goes on under the one of its key. Opened by the (i) beside the
-    page's title (all of it) or by a chart's own name (that chart alone): pf-viz.js -#}
+    page's title (all of it) or by the small one beside a chart's name (that chart alone, in .pf-guide-one): pf-viz.js -#}
 {% import "partials/_guide_drawings.html" as gd %}
 {% macro row(key, title) %}<summary><span class="pf-guide-pic">{{ gd.drawing(key) }}</span><span class="pf-guide-say"><b>{{ title }}</b><span>{{ gd.WORDS.get(key, "") }}</span></span></summary>{% endmacro %}
-<dialog id="sante-guide" class="pf-guide" aria-labelledby="h-sante-guide">
+<dialog id="sante-guide" class="pf-guide" tabindex="-1" aria-labelledby="h-sante-guide">
     <div class="pf-guide-head"><h2 id="h-sante-guide" class="pf-h2">Lire mes graphiques</h2><button type="button" class="pf-guide-close" data-guide-close aria-label="Fermer"><span aria-hidden="true">×</span></button></div>
+    <div class="pf-guide-one"></div>
     {{ gd.legend() }}
     {% for key, title, text in notes if title %}
     <details class="pf-guide-note" data-note="{{ title }}">{{ row(key, title) }}<p id="help-{{ key }}">{{ text }}</p>{% for k, t, more in notes if k == key and not t %}<p>{{ more }}</p>{% endfor %}</details>
