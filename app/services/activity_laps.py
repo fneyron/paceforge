@@ -12,7 +12,7 @@ app/static/js/pf-viz.js moves the selection, like every other chart (viz.py's mo
 import json
 import math
 
-from app.services.viz import NBSP, NNBSP, W, X1, hm, hm_long
+from app.services.viz import NBSP, NNBSP, W, X1, fr_num, hm, hm_long
 
 H, TOP, BASE = 132, 20, 128  # viewBox height; the tallest bar's top (the unit's label above it); the bars' foot
 GAP = 2.0  # between two bars, narrower when the laps are many (never more than 30 % of the plot in gaps)
@@ -65,6 +65,13 @@ def auto_laps(laps, pieces: int = 1) -> bool:
     return False
 
 
+MILE_FROM = 1300.0  # m: the watch's own laps longer than this are miles, not kilometres
+
+
+def by_mile(rows: list[dict]) -> bool:
+    return bool(rows) and _n(rows[0].get("distance")) > MILE_FROM
+
+
 def _time(t: float) -> str:
     """The table's lap time: « 1'02" », « 65'00" »."""
     return f"{int(t // 60)}'{int(t % 60):02d}\""
@@ -72,12 +79,12 @@ def _time(t: float) -> str:
 
 def _pace(speed: float) -> str:
     """The table's pace: « 3:27/km » (seconds truncated, as the table prints them)."""
-    p = 1000 / speed
+    p = 1000 / speed + 1e-6  # 440 s stay 7:20, not 7:19 (the float just under)
     return f"{int(p // 60)}:{int(p % 60):02d}/km"
 
 
 def _pace_said(speed: float) -> str:
-    p = 1000 / speed
+    p = 1000 / speed + 1e-6  # 440 s stay 7:20, not 7:19 (the float just under)
     m, s = int(p // 60), int(p % 60)
     return f"{m} minute{'s' if m > 1 else ''} {s:02d} au kilomètre"
 
@@ -130,17 +137,23 @@ def _refs(lo: float, hi: float, y, kind: str) -> list[dict]:
     return out
 
 
-def lap_chart(laps, sport_group: str | None) -> dict | None:
+def lap_chart(laps, sport_group: str | None, km: tuple | None = None) -> dict | None:
     """The figure for viz_laps (see the module docstring), or None when no lap has a bar to draw. Readout per lap:
     [« Intervalle 12 · 1'02" · 300 m », « 3:27/km », « 172 bpm »] (only the parts it has: on a bike the power
     first, then the speed); resting readout: the count, the total time and the fastest lap. data.e holds each lap's
     left edge: pf-viz.js finds the bar under the finger by its edges (the bars' widths differ), data.rows the table
-    whose rows (data-i) follow the selection."""
-    rows = []
+    whose rows (data-i) follow the selection.
+
+    `km` = (distance, seconds) of the whole run: the rows are its kilometres (session_result.chart), not laps someone
+    pressed (owner, 25 Dec 2026: « Pourquoi ce n'est pas graphique comme Stella le résultat de séance »). The same
+    drawing, but each bar is called a kilometre, never an interval, none is told apart as an effort, and one line
+    marks the run's mean. The end of the run, shorter, sets neither the scale nor the fastest.
+    The totals are the run's own: a watch's kilometre laps add up a little short of it."""
+    rows, rows_in = [], [lap for lap in laps or [] if isinstance(lap, dict)]
     for lap in laps or []:
         lap = lap if isinstance(lap, dict) else {}
         rows.append({"t": _n(lap.get("moving_time")), "d": _n(lap.get("distance")),
-                     "w": _n(lap.get("average_watts")), "hr": _n(lap.get("average_heartrate"))})
+                     "w": 0.0 if km else _n(lap.get("average_watts")), "hr": _n(lap.get("average_heartrate"))})
     bike = sport_group == "bike"
     power = bike and any(r["w"] and r["t"] for r in rows)
     kind = "power" if power else "speed" if bike else "pace"
@@ -149,20 +162,24 @@ def lap_chart(laps, sport_group: str | None) -> dict | None:
     drawn = [r for r in rows if r["v"]]
     if not drawn:
         return None
-    vmax, vmin = max(r["v"] for r in drawn), min(r["v"] for r in drawn)
+    longest = max(r["d"] for r in drawn)
+    scale = [r for r in drawn if r["d"] >= longest * 0.9] if km else drawn  # a kilometre's end: 20 m say nothing
+    vmax, vmin = max(r["v"] for r in scale), min(r["v"] for r in scale)
     floor = min(vmin * FLOOR_SLOW, vmax * FLOOR_FAST)
     span = vmax - floor
 
     def y(v: float) -> float:
-        return round(BASE - (v - floor) / span * (BASE - TOP), 1)
+        return round(BASE - (min(max(v, floor), vmax) - floor) / span * (BASE - TOP), 1)
 
     seconds = sum(r["t"] for r in drawn)
     mean = (sum(r["w"] * r["t"] for r in drawn) if power else sum(r["d"] for r in drawn)) / seconds
 
     # repetitions (a lap 10 % faster than the session's mean, EFFORT): « intervalles »; laps of a steady run (a
     # watch's kilometre laps): « tours » — the word says what the bars are
-    reps = any(r["v"] >= mean * EFFORT for r in drawn)
+    reps = not km and any(r["v"] >= mean * EFFORT for r in drawn)
     one, many = ("Intervalle", "intervalles") if reps else ("Tour", "tours")
+    if km:
+        one, many = ("Mile", "miles") if by_mile(rows_in) else ("Kilomètre", "kilomètres")
     timed = [r for r in rows if r["t"]]
     total = sum(r["t"] for r in timed)
     gap = min(GAP, X1 * 0.3 / len(timed)) if len(timed) > 1 else 0.0
@@ -177,17 +194,18 @@ def lap_chart(laps, sport_group: str | None) -> dict | None:
             bw = max(w, MIN_W)
             top = min(y(r["v"]), BASE - MIN_H)
             bars.append({"i": i, "x": round(min(max(0.0, x + w / 2 - bw / 2), X1 - bw), 2), "w": round(bw, 2), "y": top,
-                         "h": round(BASE - top, 1), "effort": r["v"] >= mean * EFFORT})
+                         "h": round(BASE - top, 1), "effort": not km and r["v"] >= mean * EFFORT})
         if r["t"]:
             x += w + gap
             first = False
         # the readout: « Intervalle 12 · 1'02" · 300 m » over « 3:27/km » and « 172 bpm », only what the lap has
         head, spoken = [f"{one}{NBSP}{i + 1}"], []
-        if r["t"]:
+        if r["t"] and not km:  # a kilometre's time is its pace: said once
             head.append(_time(r["t"]))
             spoken.append(_time_said(r["t"]))
         if r["d"]:
-            head.append(_dist(r["d"]))
+            if not km or r["d"] < longest * 0.9:
+                head.append(_dist(r["d"]))
             spoken.append(_dist_said(r["d"]))
         speed = r["d"] / r["t"] if r["d"] and r["t"] else 0.0
         if power:
@@ -216,27 +234,38 @@ def lap_chart(laps, sport_group: str | None) -> dict | None:
         if rows[i]["t"]:
             break
         edges[i] = W * 10
-    best = max(range(len(rows)), key=lambda k: rows[k]["v"])
+    best = max((k for k, r in enumerate(rows) if any(r is s for s in scale)), key=lambda k: rows[k]["v"])
     fast = rows[best]["v"]
     best_txt = (f"{int(fast)}{NNBSP}W" if power else _kmh(fast) if bike else _pace(fast))
     best_said = (f"{int(fast)} watts" if power else _kmh(fast).replace(f"{NNBSP}km/h", " kilomètres-heure") if bike
                  else _pace_said(fast))
+    # a kilometre reads against the run's own mean (its « Allure », on the page beside it); a lap against round paces
+    refs = _refs(floor, vmax, y, kind)
+    if km:
+        own = km[0] / km[1] if km[0] and km[1] else mean
+        refs = [{"y": y(own), "label": (_kmh(own) if bike else _pace(own)).split("/km")[0].split(NNBSP)[0], "mean": True}]
     n = len(rows)
     word = "le plus fort" if power else "le plus rapide"
     rest = [f"{n} {many}{NBSP}· {hm(total / 60)}", best_txt.replace(NNBSP, NBSP), f"{word}{NBSP}: n°{NBSP}{best + 1}"]
+    if km:  # « 3,76 km · 26 min »: a run of 3,76 km has no « 4 kilomètres »
+        whole = km[0] or sum(r["d"] for r in rows)
+        total = km[1] or total
+        rest[0] = f"{fr_num(round(whole / 1000, 2))}{NNBSP}km{NBSP}· {hm(total / 60)}"  # as the page's « Distance »
     efforts = sum(1 for b in bars if b["effort"])
-    summary = (f"{many.capitalize()} : {n} tours en {hm_long(total / 60)}. {word.capitalize()} : le numéro {best + 1}, "
+    count = _dist_said(whole) if km else f"{n} tours"
+    summary = (f"{many.capitalize()} : {count} en {hm_long(total / 60)}. {word.capitalize()} : le numéro {best + 1}, "
                f"{best_said}." + (f" {efforts} tour{'s' if efforts > 1 else ''} nettement plus "
                                   f"{'fort' if power else 'rapide'}{'s' if efforts > 1 else ''} que la moyenne "
                                   "de la séance, en couleur." if efforts else "")
                + " Le tableau qui suit donne chaque tour.")
-    rest_said = (f"{n} {many} en {hm_long(total / 60)}. {word.capitalize()} : le numéro {best + 1}, {best_said}. "
-                 + ("Choisis un intervalle pour le lire." if reps else "Choisis un tour pour le lire."))
+    rest_said = (f"{count if km else f'{n} {many}'} en {hm_long(total / 60)}. {word.capitalize()} : le numéro {best + 1}, {best_said}. "
+                 + ("Choisis un intervalle pour le lire." if reps else f"Choisis un {one.lower()} pour le lire."))
     data = {"x": xs, "e": edges, "y": [], "r": reads, "a": said, "sel": n, "rest": rest, "restA": rest_said,
             "rows": "#laps-rows"}
     unit = {"pace": "/km", "speed": "km/h", "power": "W"}[kind]
-    return {"key": "intervalles", "title": many.capitalize(), "lap_word": one.lower(), "n": n, "W": W, "H": H, "X1": X1, "top": TOP, "base": BASE, "bars": bars,
-            "refs": _refs(floor, vmax, y, kind), "unit": unit, "kind": kind, "floor": floor, "mean": mean,
+    return {"key": "kilometres" if km else "intervalles", "title": many.capitalize(), "lap_word": one.lower(), "n": n,
+            "W": W, "H": H, "X1": X1, "top": TOP, "base": BASE, "bars": bars, "km": bool(km),
+            "refs": refs, "unit": unit, "kind": kind, "floor": floor, "mean": mean,
             "summary": summary, "rest": True, "read": rest, "aria_now": rest_said, "sel": n, "links": False,
             "link_now": None, "tone_now": "",
             "data": json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")}

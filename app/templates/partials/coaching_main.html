@@ -16,7 +16,7 @@
       comparison in one sentence, what the plan changed), « Ressenti » (#ressenti: five labelled levels), the actions
       as words, « Je ne suis pas disponible ce jour ».
     Every interactive element has an id: htmx puts the focus back on it after the swap. -#}
-{% import "partials/_viz.html" as vz %}
+{% import "partials/_session.html" as ses %}
 {% from "partials/_icons.html" import icon %}
 {% from "partials/_muscle_figures.html" import figure %}
 {% from "partials/_coach_visuals.html" import graph, days, racedays, shape as session_shape %}
@@ -42,6 +42,7 @@
     {% if it.ratio %}<span class="pf-cal-ratio" aria-hidden="true"><i></i></span>{% endif %}
     {% if full and it.event and it.event.time and it.status == "planned" %}<span class="pf-cal-state">{{ it.event.time }}</span>{% endif %}
     {% if it.planned or (it.note and it.note != "fait") %}<span class="pf-cal-state">{% if it.note and it.note != "fait" %}{{ it.note }}{% endif %}{% if it.planned %}{{ " · " if it.note and it.note != "fait" }}{{ it.planned }}{% endif %}</span>{% endif %}
+    {% if full and it.ask %}<span class="pf-cal-sopen-ask pf-cal-ask">Dis ton ressenti</span>{% endif %}
     {% if full and it.lines %}<span class="pf-cal-targets">{% if it.lines.lines|length == 1 %}<span>{{ it.lines.lines[0].targets|join(" · ") }}</span>{% else %}{% for l in it.lines.lines %}<span><b>{{ l.what }}</b>{% if l.dur %} · {{ l.dur }}{% endif %}{% for t in l.targets %} · {{ t }}{% endfor %}</span>{% endfor %}{% endif %}</span>{% endif %}
 </span>
 {%- endmacro %}
@@ -166,8 +167,8 @@
 {%- endmacro %}
 {% macro done_run(r) %}
 {% if gar.runs and r.id in gar.runs and gar.runs[r.id].line not in day_said.lines %}{% set day_said.lines = day_said.lines + [gar.runs[r.id].line] %}{{ data_src.line(gar.runs[r.id], "pf-cal-source") }}{% endif %}
-<dl class="pf-cal-facts">{% for f in r.facts %}<div><dt>{{ f.label }}</dt><dd>{{ f.value }}</dd></div>{% endfor %}</dl>
-{% if r.chart %}<div class="pf-cal-laps">{{ vz.viz_laps(r.chart) }}</div>{% endif %}
+{{ ses.graph(r.chart) }}
+{{ ses.figures(r.facts) }}
 {% if coros and r.id in coros.runs and "coros" not in day_said.lines %}{% set day_said.lines = day_said.lines + ["coros"] %}{{ coros_src.line() }}{% endif %}
 <p class="pf-cal-runname">{{ r.name }}</p>
 {% endmacro %}
@@ -186,10 +187,10 @@
 {#- a session done with a run, or a run outside the plan (the athlete's own page): one card, on every screen, that
     opens the run's page, where everything is (partials/activity_session.html). Owner, 23 Dec 2026: « Voir l’activité
     sert à quoi je suis déjà sur l’activité non ? On ne peut pas tout avoir sur la même page et uniformiser ? » -#}
-{% macro runcard(id, href, title, status, r, ask=false, rated=false) -%}
+{% macro runcard(id, href, title, status, line, r, ask=false, rated=false) -%}
 <a class="pf-cal-sopen is-link" id="{{ 'ressenti' if rated else 'coach-open-' ~ id }}" href="{{ href }}{{ '#ressenti' if ask }}">
     <span class="pf-cal-sopen-t" id="coach-{{ id }}">{{ title }}{% if status %} <span class="pf-cal-status">{{ status }}</span>{% endif %}</span>
-    <span class="pf-cal-sopen-l">{{ r.facts[:3]|map(attribute="value")|join(" · ") }}</span>
+    <span class="pf-cal-sopen-l">{{ line|join(" · ") }}</span>
     {% if ask %}<span class="pf-cal-sopen-ask">Dis ton ressenti</span>{% endif %}
     {{ icon("chev-r", "pf-chev") }}
 </a>
@@ -329,6 +330,7 @@
         <div class="pf-cal-view pf-cal-week-view" data-view="semaine" data-w="{{ wk.monday }}">
             <h2 class="pf-cal-title" id="coach-week-h"><span class="sr-only">Semaine du </span>{{ wk.title }}</h2>
             {{ data_src.line(gar.week, "pf-cal-source") }}
+            {% if coros and coros.week %}{{ coros_src.line(none, "pf-cal-source pf-cal-weeksource") }}{% endif %}
             {{ weekline(wk.head, "coach-weekline") }}
             <div class="pf-cal-week" role="group" aria-labelledby="coach-week-h" data-grid>
                 {% for c in wk.days %}{{ day(c, "w", true) }}{% endfor %}
@@ -360,9 +362,9 @@
     {#- ── the day chosen ── -#}
     {#- on a phone the day's sessions and events are not said again under the calendar (owner, 23 Dec 2026: « Pourquoi remettre la séance en
         dessous ? On la déjà en cliquant dessus »): a tap on the day opens them, the card keeps
-        what neither says; `data-bare`: a day with nothing of that shows no card at all -#}
-    {% set asks = dt.sessions|selectattr("status", "equalto", "done")|selectattr("ressenti", "none")|list|length > 0 and not scope.coach %}
-    {% set bare = not (asks or note or p.moving or dt.away or dt.went) %}
+        what neither says (the ressenti is asked on the session itself, in the week: owner, 25 Dec 2026, « On a encore les
+        données du jour en doublon »); `data-bare`: a day with nothing of that shows no card at all -#}
+    {% set bare = not (note or p.moving or dt.away or dt.went) %}
     <section class="pf-cal-detail" id="jour"{{ ' data-bare' if bare }} aria-labelledby="coach-day-h" tabindex="-1">
         {% if not dt.rate_id %}<span id="ressenti" class="pf-cal-anchor"></span>{% endif %}
         <h2 class="pf-cal-dtitle" id="coach-day-h">{{ dt.title }}</h2>
@@ -382,14 +384,12 @@
         {% for s in dt.sessions %}
         {% if s.href %}
         <article class="pf-cal-session is-{{ s.cls }} is-{{ s.status }} is-page" aria-labelledby="coach-s-{{ s.id }}" data-sid="s{{ s.id }}">
-            {{ runcard("s-" ~ s.id, s.href, s.title, s.status_line, s.done.run, s.ressenti is none, dt.rate_id == s.id) }}
+            {{ runcard("s-" ~ s.id, s.href, s.title, s.status_line, s.line, s.done.run, s.ask, dt.rate_id == s.id) }}
         </article>
         {% else %}
         {% set own_text = s.coach_comment if scope.coach else s.note %}
-        {% if s.done and s.done.run and s.done.run.facts %}{% set line = s.done.run.facts[:3]|map(attribute="value")|list %}
-        {% else %}{% set line = [s.planned.total, s.planned.distance]|select|list %}{% endif %}
         <article class="pf-cal-session is-{{ s.cls }} is-{{ s.status }}{{ ' is-event' if s.event and s.cls != 'race' }}" aria-labelledby="coach-s-{{ s.id }}" data-sid="s{{ s.id }}">
-            {{ opener("s" ~ s.id, s.title, s.status_line, line, s.status == "done" and s.ressenti is none and not scope.coach) }}
+            {{ opener("s" ~ s.id, s.title, s.status_line, s.line, s.ask) }}
             <div class="pf-cal-sbody" id="coach-sbody-s{{ s.id }}">
             {{ back() }}
             <h3 class="pf-cal-stitle" id="coach-s-{{ s.id }}">{{ s.title }}{% if s.status_line %} <span class="pf-cal-status">{{ s.status_line }}</span>{% endif %}</h3>
@@ -588,11 +588,11 @@
         {% for r in dt.extras %}
         {% if r.href %}
         <article class="pf-cal-session is-extra is-done is-page" aria-labelledby="coach-x-{{ r.id }}" data-sid="x{{ r.id }}">
-            {{ runcard("x-" ~ r.id, r.href, "Sortie hors plan", none, r) }}
+            {{ runcard("x-" ~ r.id, r.href, "Sortie hors plan", none, r.line, r) }}
         </article>
         {% else %}
         <article class="pf-cal-session is-extra is-done" aria-labelledby="coach-x-{{ r.id }}" data-sid="x{{ r.id }}">
-            {{ opener("x" ~ r.id, "Sortie hors plan", none, r.facts[:3]|map(attribute="value")|list if r.facts else []) }}
+            {{ opener("x" ~ r.id, "Sortie hors plan", none, r.line) }}
             <div class="pf-cal-sbody" id="coach-sbody-x{{ r.id }}">
             {{ back() }}
             <h3 class="pf-cal-stitle" id="coach-x-{{ r.id }}">Sortie hors plan</h3>

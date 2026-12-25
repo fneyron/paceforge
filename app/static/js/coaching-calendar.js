@@ -156,8 +156,12 @@
   });
   // ── the day's panel: « + »'s menu, opened on the day tapped ──
   var menu = document.getElementById('coach-addmenu'), sheetOf = menu && menu.querySelector('.pf-coach-menu'), watcher = null;
-  function dayPanel() {
+  // `bare`: a day of the week tapped — its sessions are on the screen, each one tap away: the panel holds what can be done
+  // with the day and does not list them again (owner, 25 Dec 2026: « On a encore les données du jour en doublon »); a
+  // screen reader still finds them there, and a day gone by, with nothing to do, keeps its list
+  function dayPanel(bare) {
     if (!menu) return;
+    menu.classList.toggle('is-bare', !!bare);
     menu.classList.add('is-day');
     menu.open = true;
     sheetOf.focus({ preventScroll: true });
@@ -306,7 +310,7 @@
     var pick = opened && PHONE.matches && wanted ? articleOf(wanted) : null;
     wanted = null;
     if (pick) { opened = false; openSession(pick); return; }
-    if (opened && PHONE.matches && !moving) dayPanel();
+    if (opened && PHONE.matches && !moving) dayPanel(shown() === 'semaine');
     opened = false;
   });
   mark();

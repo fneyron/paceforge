@@ -12,7 +12,7 @@
 {% set gar = p.garmin if p.garmin is defined and p.garmin else {} %}
 {#- the watch a run printed here comes from, as beside every run (docs/official-connectors.md) -#}
 {% macro source(id) %}{% if gar.runs and id in gar.runs %}{{ data_src.line(gar.runs[id], "pf-cal-source") }}{% elif coros and id in coros.runs %}{{ coros_src.line() }}{% endif %}{% endmacro %}
-{% macro row(title, line) %}<span><b>{{ title }}</b>{% if line %}<small>{{ line }}</small>{% endif %}</span>{{ icon("chev-r", "pf-chev") }}{% endmacro %}
+{% macro row(title, line, ask=false) %}<span><b>{{ title }}</b>{% if line %}<small>{{ line }}</small>{% endif %}{% if ask %}<span class="pf-cal-sopen-ask">Dis ton ressenti</span>{% endif %}</span>{{ icon("chev-r", "pf-chev") }}{% endmacro %}
 <div id="coach-menu-day"{% if swapped is defined and swapped %} hx-swap-oob="true"{% endif %}{% if p.moving %} data-moving{% endif %}>
     <div class="pf-coach-menu-top">
         <p class="pf-coach-menu-day" id="coach-menu-title"><span class="is-dayonly">{{ dt.title }}</span><span class="is-plusonly">{{ dt.title if dt.can_add else "Aujourd’hui" }}</span></p>
@@ -20,13 +20,13 @@
     </div>
     <div class="pf-coach-menu-list is-dayonly">
         {% for s in dt.sessions %}
-        {% set line = [s.planned.total] if not s.href else s.done.run.facts[:3]|map(attribute="value")|list %}{% set line = ([s.status_line] if s.status_line else []) + line|select|list %}
-        {% if s.href %}<a class="is-{{ s.cls }}" href="{{ s.href }}">{{ row(s.title, line|join(" · ")) }}</a>{{ source(s.done.run.id) }}
-        {% else %}<button type="button" class="is-{{ s.cls }}" data-psession="s{{ s.id }}">{{ row(s.title, line|join(" · ")) }}</button>{% endif %}
+        {% set line = ([s.status_line] if s.status_line else []) + s.line %}
+        {% if s.href %}<a class="is-{{ s.cls }}" href="{{ s.href }}{{ "#ressenti" if s.ask }}">{{ row(s.title, line|join(" · "), s.ask) }}</a>{{ source(s.done.run.id) }}
+        {% else %}<button type="button" class="is-{{ s.cls }}" data-psession="s{{ s.id }}">{{ row(s.title, line|join(" · "), s.ask) }}</button>{% endif %}
         {% endfor %}
         {% if dt.strength %}<button type="button" class="is-strength" data-psession="{{ dt.strength.id }}">{{ row(dt.strength.title, [dt.strength.status_line, dt.strength.dur]|select|join(" · ")) }}</button>{% endif %}
         {% for r in dt.extras %}
-        {% set line = (r.facts or [])[:3]|map(attribute="value")|join(" · ") %}
+        {% set line = r.line|join(" · ") %}
         {% if r.href %}<a class="is-extra" href="{{ r.href }}">{{ row("Sortie hors plan", line) }}</a>
         {% else %}<button type="button" class="is-extra" data-psession="x{{ r.id }}">{{ row("Sortie hors plan", line) }}</button>{% endif %}{{ source(r.id) }}
         {% endfor %}

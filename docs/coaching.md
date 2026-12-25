@@ -1193,6 +1193,12 @@ carte et les graphiques y étaient déjà ; une carte en haut (`partials/activit
 `coaching_screen.activity_card`) y ajoute ce que le plan en sait : la séance, ce qui était prévu et l’écart, ce que le
 plan a changé, le ressenti, la note, le mot du coach. Chaque bouton répond sur place (`activite` dans le formulaire).
 
+**Un seul module l’affiche** (propriétaire, 25 déc. 2026 : « il faut utiliser le dry un même module réutiliser ») :
+`services/session_result.py` écrit les chiffres (`facts`), la ligne courte (`brief`) et le dessin (`chart`) ;
+`partials/_session.html` les pose, sur la page de l’activité comme dans le bloc « Fait » vu par qui suit le plan. Le
+dessin montre les tours pressés (« Intervalles »), sinon les kilomètres **que la montre a coupés elle-même** (« Par
+kilomètre », la moyenne en repère) ; tour automatique éteint, aucun kilomètre n’est inventé.
+
 - **Retirés** : « Voir l’activité » (on y est), « Ce n’est pas cette séance » (détachait une sortie liée à la mauvaise
   séance), « Corriger : c’était une sortie tranquille / une séance intense » (changeait la lecture de la sortie, donc
   les jours suivants). Le ressenti les remplace : « Facile » compte la sortie
@@ -1701,7 +1707,8 @@ d’état qu’il faut expliquer est un défaut. Aucune règle du plan n’a cha
 **Ce qu’un toucher ouvre, sur un téléphone** (propriétaire, 23 déc. 2026 : « C’est quoi le mieux en ux ? […] faut peut
 être jour puis séance ? ») : la chose touchée. En semaine, une séance s’ouvre en plein écran, un événement ouvre sa page.
 La date, un jour vide ou un jour du mois (ses cases sont trop petites pour y viser une séance) ouvre **le panneau du
-jour**, qui monte du bas : les séances, sorties et événements du jour, puis « Une séance », « Un événement », « Je suis
+jour**, qui monte du bas : les séances, sorties et événements du jour (depuis le mois ; depuis la semaine, qui les montre déjà juste
+au‑dessus, seulement les actions : 25 déc. 2026, « On a encore les données du jour en doublon ? »), puis « Une séance », « Un événement », « Je suis
 indisponible ». Il se ferme par ×, en touchant le calendrier, en le tirant vers le bas, par Échap ou la touche retour ;
 ouvrir une séance le ferme d’abord. C’est le bloc de « + » (`partials/coaching_day_menu.html`), pas un second. Sources :
 un panneau pour une tâche courte liée à l’écran, un seul à la fois, un bouton de fermeture visible, une vraie page pour
@@ -1711,8 +1718,8 @@ ce qu’on lit longtemps ([NN/g](https://www.nngroup.com/articles/bottom-sheet/)
 [Runna](https://support.runna.com/en/articles/18483746-how-to-use-your-training-calendar).
 
 Sous le calendrier d’un téléphone, rien n’est redit (« Pourquoi remettre la séance en dessous ? », « Tu as remis les
-boutons en bas ») : seulement la séance faite dont le ressenti manque, un agenda plein, une séance partie ailleurs. Sur
-un écran large, le jour reste à côté du mois (sous la semaine), et « + » porte ses actions.
+boutons en bas », « encore les données du jour en doublon ? ») : seulement un agenda plein, une séance partie ailleurs. Une
+séance faite dont le ressenti manque le dit sur sa propre ligne de la semaine (« Dis ton ressenti »). Sur un écran large, le jour reste à côté du mois (sous la semaine), et « + » porte ses actions.
 
 1. **L’en-tête** : une ligne, « J‑54 · Trail des Crêtes · 5h00 » (le temps est le lien de la page de course ; sans
    course, le mot de l’intention), et « Options » (un bouton qui dit son nom).
@@ -1778,8 +1785,8 @@ un écran large, le jour reste à côté du mois (sous la semaine), et « + » p
      dit que son contenu est celui de l’athlète, à sa durée habituelle. Le créneau de l’agenda et « Autre créneau ».
    - **« Fait »** (depuis le 23 décembre 2026, sur la page de l’activité : « La page d’une séance faite » ; ici pour la
      personne qui suit le plan) : la sortie réelle — distance, temps, allure moyenne, cardio moyen (l’athlète seul), dénivelé (et le
-     dénivelé visé) —, le graphique de ses tours (celui de la page de l’activité ; aucun quand la montre les a coupés
-     toute seule à chaque kilomètre, `activity_laps.auto_laps` : personne n’a appuyé sur « lap »), le lien de l’activité ; puis la
+     dénivelé visé) —, son dessin et ses chiffres, exactement ceux de la page de l’activité (`services/session_result.py`,
+     `partials/_session.html` : le seul module qui affiche une séance faite), le lien de l’activité ; puis la
      comparaison en **une phrase** (« 19 min de moins que prévu. », « Durée prévue tenue. ») et ce que le plan a
      changé tout seul à cause d’elle (« Le plan l’a comptée comme une séance intense. », « Mercredi devient une récup. »,
      « Ton fartlek passe à vendredi. »). Le titre dit « Fait · 1h03 (prévu 1h35) » : « Fait autrement » n’existe plus.

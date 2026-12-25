@@ -145,7 +145,8 @@ async def test_activity_page_numbers_and_way_back(as_user, db_session, test_user
     trail = Activity(strava_activity_id=9902, user_id=test_user.id, sport_type="TrailRun", name="Crêtes",
                      start_date=datetime.now(timezone.utc) - timedelta(days=2), distance=21000, moving_time=9000,
                      elapsed_time=9200, total_elevation_gain=2100, average_speed=21000 / 9000, raw_data={},
-                     splits_metric=[{"distance": 1000, "moving_time": 400, "elevation_difference": d} for d in (3, -12, 0)])
+                     splits_metric=[{"distance": 1000, "moving_time": 400, "elevation_difference": 3}] * 3,
+                     laps=[{"distance": 1000, "moving_time": 400, "total_elevation_gain": d} for d in (1300, 12, 0)])
     ride = Activity(strava_activity_id=9903, user_id=test_user.id, sport_type="Ride", name="Vélo",
                     start_date=datetime.now(timezone.utc) - timedelta(days=3), distance=40000, moving_time=5400,
                     elapsed_time=5400, average_speed=40000 / 5400, raw_data={},
@@ -155,13 +156,13 @@ async def test_activity_page_numbers_and_way_back(as_user, db_session, test_user
     page = (await as_user.get(f"/activity/{strength.id}")).text
     assert ">Distance<" not in page  # no « 0,0 km » tile for a session without a distance
     page = (await as_user.get(f"/activity/{trail.id}")).text
-    tile = page.split(">D+<")[1].split("</div>")[0]
+    tile = page.split('<p class="pf-tile-label">D+<')[1].split("</div>")[0]
     assert "2 100" in tile and "text-red" not in tile  # grouped, in ink (red is an alert elsewhere)
     assert "Par kilomètre" in page and "Splits par" not in page
     splits = page.split("Par kilomètre")[1]
-    assert "+3 m" in splits and "−12 m" in splits and "text-red" not in splits and "text-blue" not in splits
+    assert f"1{viz.NNBSP}300 m" in splits and ">12 m" in splits.replace("\n", "").replace("  ", "") and "text-red" not in splits and "text-blue" not in splits
     page = (await as_user.get(f"/activity/{ride.id}")).text
-    assert "26,7 km/h" in page and "250 W" in page and "text-red" not in page.split("Intervalles")[1]
+    assert "26,7<small> km/h" in page and "250 W" in page and "text-red" not in page.split("Intervalles")[1]
     rows = (await as_user.get("/activities")).text
     assert ">+2 100<small" in rows and "+2 100 m" in rows  # desktop and phone rows, as the week heading
     # the way back: the list it was opened from (its filter kept, the app's marker dropped), else Activités
@@ -294,13 +295,11 @@ def test_inputs_tabs_and_segments_carry_more_than_hue():
 
 def test_current_places_and_large_text_hold_more_than_hue():
     """Re-audit 2026-10-31: the desktop tab is bold (its pill alone is 1.09:1); at 200 % text the sport filter no longer
-    clips the ring of « Tout », an activity's tiles go to one column rather than letting « 5:24/km » spill out."""
+    clips the ring of « Tout », an activity's figures take fewer columns rather than letting « 5:24/km » spill out."""
     assert '.pf-nav a[aria-current="page"] { color: rgb(var(--pf-ink)); background: rgb(var(--pf-soft)); font-weight: 700; }' in CSS
     assert ".pf-large-text .pf-filters { overflow: visible; border-radius: 24px; }" in CSS
-    assert ".pf-activity-metrics { grid-template-columns: repeat(auto-fit, minmax(max(8em, calc((100% - 0.75rem) / 2 - 1px)), 1fr)); }" in CSS
-    assert ".pf-activity-metrics p { overflow-wrap: anywhere; }" in CSS
-    detail = (ROOT / "app/templates/activity_detail.html").read_text(encoding="utf-8")
-    assert '<div class="pf-activity-metrics grid grid-cols-2 md:grid-cols-4 gap-3">' in detail
+    assert ".pf-result-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(max(5.5em, 28%), 1fr));" in CSS
+    assert ".pf-result-grid p { margin: 0; overflow-wrap: anywhere; }" in CSS
 
 
 def test_large_text_keeps_the_sleep_lanes_and_long_values_inside():

@@ -35,7 +35,7 @@ from app.services import coaching_plan as cp
 from app.services import coaching_runs as runs_
 from app.services import coaching_view as cv
 from app.services import race_prep as rp
-from app.services.sante_training import load_family
+from app.services import session_result
 from app.services import strength
 from app.services import viz
 from app.services.viz import JOURS, JOURS_L, MOIS, MOIS_L, NBSP, NNBSP, hm, hm_long
@@ -146,14 +146,6 @@ def month_days(first: date) -> list[date]:
     last = first.replace(day=_cal.monthrange(first.year, first.month)[1])
     start, end = cp.monday_of(first), cp.monday_of(last) + timedelta(days=6)
     return [start + timedelta(days=i) for i in range((end - start).days + 1)]
-
-
-def pace_of(speed: float | None) -> str | None:
-    """« 5:42 /km » from a speed in m/s."""
-    if not speed or speed <= 0:
-        return None
-    s = int(round(1000 / speed))
-    return f"{s // 60}:{s % 60:02d}{NNBSP}/km"
 
 
 # ── the mini-graphs: a session's structure planned, a run's laps done ──────
@@ -662,6 +654,11 @@ def _session_item(r, ctx: Ctx, *, full: bool, shown: list[date]) -> dict:
         item["graph"] = run_graph(run, laps) if run is not None else block_graph()
         item["href"] = activity_href(run, ctx)
         item["note"] = "fait"
+        # asked on the session itself, on a phone (owner, 25 Dec 2026: « On a encore les données du jour en doublon »:
+        # a card under the calendar said the session again to ask it); today's and yesterday's only
+        item["ask"] = not ctx.coach and r.ressenti is None and (ctx.today - r.day).days <= 1
+        if item["ask"] and item["href"]:
+            item["href"] += "#ressenti"
     else:
         item["dur"] = "" if r.kind == cp.RACE else short(r.minutes)
         item["graph"] = None if r.kind == cp.RACE else planned_graph(r.structure)
@@ -861,36 +858,24 @@ def compare(did: float, planned: float) -> str:
 
 
 def _done_block(run, ctx: Ctx, row=None) -> dict:
-    """« Fait »: the real run — distance, time, average pace, average heart rate (the athlete's page, and a follower's
-    the athlete shows it to), climb —, its laps drawn (activity_laps.lap_chart, the activity page's own chart; no
-    heart rate in it on another follower's page), the link to the activity (the athlete's)."""
-    facts = []
-    if run.km > 0:
-        facts.append({"label": "Distance", "value": f"{viz.fr_num(run.km, 1)}{NNBSP}km"})
-    facts.append({"label": "Durée", "value": hm(run.minutes)})
-    ride = load_family(run.sport) == "bike"  # a ride: its speed, not a pace (docs/coaching.md › « Le vélo »)
+    """« Fait »: the real run, said and drawn as on its own page (services/session_result) — its figures (the heart rate
+    on the athlete's page, and a follower's the athlete shows it to) and its chart, no heart rate in it for another
+    follower. `line`: the same in short, for a card that opens it; `rest`: without the time, said beside it."""
+    climb = cv.climb_of(row) if row is not None else None
     speed = run.speed or (run.km * 1000 / (run.minutes * 60) if run.km and run.minutes else None)
-    p = None if ride else pace_of(speed) if speed else None
-    if p:
-        facts.append({"label": "Allure moyenne", "value": p})
-    elif ride and speed:
-        facts.append({"label": "Vitesse moyenne", "value": f"{viz.fr_num(speed * 3.6, 1)}{NNBSP}km/h"})
-    if run.hr and ctx.sees:
-        facts.append({"label": "FC moyenne", "value": f"{int(round(run.hr))}{NNBSP}bpm"})
-    if run.dplus >= 1:
-        climb = cv.climb_of(row) if row is not None else None
-        facts.append({"label": "D+", "value": viz.dplus(run.dplus) + (f" (visé {viz.dplus(climb)})"
-                                                                              if climb else "")})
+    facts = session_result.facts(
+        run.sport, distance=run.km * 1000, seconds=run.minutes * 60, speed=speed, dplus=run.dplus,
+        dplus_aim=viz.dplus(climb) if climb else None, hr=run.hr if ctx.sees else None,
+        hr_max=run.hr_peak if ctx.sees else None)
     laps = ctx.laps.get(run.id)
     if not ctx.sees and isinstance(laps, list):
         laps = [{k: v for k, v in lap.items() if k != "average_heartrate"} for lap in laps if isinstance(lap, dict)]
-    # the watch's own kilometre laps are not the run's: no chart (activity_laps.auto_laps)
-    shown = (isinstance(laps, list) and len(laps) >= 2
-             and not activity_laps.auto_laps(laps, len(getattr(run, "pieces", ()) or (run.id,))))
-    chart = activity_laps.lap_chart(laps, "bike" if ride else "run") if shown else None
-    if chart is not None:
-        chart["data"] = chart["data"].replace('"rows":"#laps-rows"', '"rows":null')
+    chart = session_result.chart(laps, run.sport, pieces=len(getattr(run, "pieces", ()) or (run.id,)),
+                                 distance=run.km * 1000, seconds=run.minutes * 60)
+    if chart is not None and chart["figure"] is not None:  # no table here
+        chart["figure"]["data"] = chart["figure"]["data"].replace('"rows":"#laps-rows"', '"rows":null')
     return {"id": run.id, "name": run.name or "Sortie", "facts": facts, "chart": chart,
+            "line": session_result.brief(facts), "rest": session_result.brief(facts, said=True),
             "href": activity_href(run, ctx)}
 
 
@@ -990,7 +975,7 @@ def _detail_session(r, ctx: Ctx, base: str) -> dict:
     planned = plan_lines(r, critical=ctx.critical, ftp=ctx.ftp, reference=ctx.reference if ctx.sees else None,
                          goal=state.goal)
     picture = coaching_picture.of(r, planned, critical=ctx.critical, reference=ctx.reference if ctx.sees else None)
-    done = None
+    done: dict | None = None
     status_line = None
     was: dict[str, str | None] | None = None
     if r.status == co.DONE:
@@ -1018,8 +1003,7 @@ def _detail_session(r, ctx: Ctx, base: str) -> dict:
         else:
             status_line = f"Fait · {hm(did)}" + (f" (prévu {hm(r.minutes)})" if r.kind != cp.RACE and
                                                    abs(did - r.minutes) > max(SAME * r.minutes, 2) else "")
-        done = {"run": _done_block(run, ctx, r) if run is not None else None,
-                "manual": run is None,
+        done = {"run": None, "manual": run is None,
                 "compare": compare(did, co.planned_minutes(r)) if r.kind != cp.RACE and was is None else None}
     elif r.status == co.MISSED:
         status_line = "Pas faite"
@@ -1076,13 +1060,20 @@ def _detail_session(r, ctx: Ctx, base: str) -> dict:
             actions.append({"kind": "note", "label": ("Commenter" if coach else
                                                       ("Modifier ma note" if own else "Ajouter une note"))})
     aim = info["target"] or {}
+    # the short card that opens it, the same in the day's detail and in « + »'s panel: what became of it, its figures
+    block = _done_block(run, ctx, r) if run is not None and done else None
+    if block is not None:
+        done, line = {**(done or {}), "run": block}, block["rest"]
+    else:
+        line = [] if done else [x for x in (planned["total"], planned.get("distance")) if x]
+    ask = not coach and r.status == co.DONE and r.ressenti is None
     weekly = f"Chaque {JOURS_L[co.weekly_day(r)]}" if cp.is_weekly(r.structure) else None
     return {"id": r.id, "title": title, "weekly": weekly,
             "cls": "race" if cv.is_race(r.kind, r.structure) else cv.KIND_CLASS.get(r.kind, "easy"), "status": r.status,
             "around": info["around"] if r.status == co.PLANNED else None,
             "hr_missing": aim.get("missing"), "hr_href": aim.get("href"),
             "kind": r.kind, "minutes": r.minutes, "planned": planned, "picture": picture,
-            "status_line": status_line, "done": done, "was": was, "href": activity_href(run, ctx),
+            "status_line": status_line, "line": line, "ask": ask, "done": done, "was": was, "href": activity_href(run, ctx),
             "changed": changed, "fixes": fixes, "came": came, "slot": info["slot"], "can_slot": info["can_slot"],
             "suggest": info["suggest"], "form": info["form"], "race_href": info["race_href"],
             "note": r.note, "coach_comment": r.coach_comment, "comment_by": info["comment_by"],
