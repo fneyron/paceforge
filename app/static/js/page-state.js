@@ -99,7 +99,7 @@
         event.preventDefault();
         if (leaving) return;
         leaving = true;
-        window.paceforgeBeforeLeave().then(function () { remember(); location.href = next.href; })
+        window.paceforgeBeforeLeave().then(function () { remember(); if (window.paceforgeTabs) window.paceforgeTabs.go(next.href); else location.href = next.href; })
             .catch(function () { /* The plan shows its save error and retry action. */ })
             .finally(function () { leaving = false; });
     });

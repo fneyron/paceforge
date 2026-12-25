@@ -64,7 +64,7 @@
 
     {% if scope.coach %}
     <a class="pf-btn pf-btn-ghost pf-btn-sm pf-coach-follow" id="coach-follow-add" href="/coaching/athletes">Suivre un autre plan</a>
-    <form method="post" action="{{ scope.base }}/leave" class="pf-coach-leave" onsubmit="event.preventDefault(); var f = this; var msg = 'Ne plus suivre {{ athlete_name|e }} ? Tu ne verras plus son plan.'; if (window.pfConfirm) { pfConfirm(msg, function () { f.submit(); }, 'Ne plus suivre'); } else if (confirm(msg)) { f.submit(); }">
+    <form method="post" action="{{ scope.base }}/leave" class="pf-coach-leave" onsubmit="event.preventDefault(); var f = this; var msg = 'Ne plus suivre {{ athlete_name|e }} ? Tu ne verras plus son plan.'; if (window.pfConfirm) { pfConfirm(msg, function () { pfSend(f); }, 'Ne plus suivre'); } else if (confirm(msg)) { pfSend(f); }">
         <button type="submit" class="pf-btn pf-btn-ghost pf-btn-sm text-danger">Ne plus suivre {{ athlete_name }}</button>
     </form>
     {% endif %}

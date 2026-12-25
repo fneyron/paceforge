@@ -12,7 +12,7 @@ import { KEYS, KeychainLocked, secure } from './src/secure';
 import { backgroundBlock, backgroundPending, blockBackgroundSync, cancelBackgroundSync, disableBackgroundSync, enableBackgroundSync,
   onBackgroundReport, resetBackgroundState, skipSent, syncExclusively } from './src/background';
 import type { Block } from './src/background-engine';
-import { agendaReturnUrl, agendaScheme, agendaSheetUrl, appShellScript, backScript, calendarFeedUrl, calendarOrigin, destinations, isBridgeUrl, messagePageUrl, prepareNavigationScript, presentationScript, refreshable, reloadable, sameScreen, screenUrl, Tab, tabAgainScript, tabForUrl, tabNavigationScript, tabs } from './src/navigation';
+import { agendaReturnUrl, agendaScheme, agendaSheetUrl, appShellScript, backScript, calendarFeedUrl, calendarOrigin, destinations, isBridgeUrl, messagePageUrl, prepareNavigationScript, presentationScript, refreshable, reloadable, reloadScript, sameScreen, screenUrl, soft, Tab, tabAgainScript, tabForUrl, tabNavigationScript, tabs } from './src/navigation';
 import { ConnectionAction, Connections, Provider, providerNames, signInResult } from './src/connections';
 import { acknowledge, inlineConnectionsScript, inlineSessionScript, Pending, retryBridgeScript, takeReply } from './src/bridge';
 import { DeviceDetail, DevicesScreen } from './src/DevicesScreen';
@@ -270,7 +270,7 @@ function Companion() {
   function finish() { lock.current = false; pending.current = null; setBusy(false); if (watchdog.current) clearTimeout(watchdog.current); }
   function cancelSoftNavigation() {
     if (!softNavigation.current) {
-      if (documentReady.current && refreshable(documentUrl.current)) {
+      if (documentReady.current && soft(documentUrl.current)) {
         suppressReadingNavigation.current = true;
         web.current?.injectJavaScript('window.paceforgeTabs?.cancel?.(); true;');
       }
@@ -288,20 +288,22 @@ function Companion() {
     return true;
   }
   function loadScreen(destination: string) {
-    suppressReadingNavigation.current = !refreshable(destination);
+    suppressReadingNavigation.current = !soft(destination);
     if (!softNavigation.current && documentReady.current && sameScreen(destination, documentUrl.current)) return;
     // WKWebView's actual document may differ from its last React source prop.
     // A fresh URL guarantees a real navigation, even when returning to that prop.
     const target = new URL(screenUrl(destination));
     target.searchParams.set('app_nav', `${Date.now()}-${++navigationId.current}`);
-    if (documentReady.current && refreshable(documentUrl.current) && refreshable(target.href)) {
-      const nonce = random();
-      softNavigation.current = { nonce, target: target.href, from: documentUrl.current };
-      setLoadError('');
-      web.current?.injectJavaScript(tabNavigationScript(target.href, nonce));
-      return;
-    }
-    loadFullScreen(target.href);
+    if (!changeInPlace(target.href)) loadFullScreen(target.href);
+  }
+  /** The next page in the document already loaded: the page shown stays until it is there. */
+  function changeInPlace(target: string) {
+    if (!documentReady.current || !soft(documentUrl.current) || !soft(target)) return false;
+    const nonce = random();
+    softNavigation.current = { nonce, target, from: documentUrl.current };
+    setLoadError('');
+    web.current?.injectJavaScript(tabNavigationScript(target, nonce));
+    return true;
   }
   function loadFullScreen(target: string) {
     cancelledReadingContext.current = null; softNavigation.current = null;
@@ -430,10 +432,10 @@ function Companion() {
       refreshPage(true);
     }
   }
-  /** Coaching's refresh: its page reloads and reads the plan again (no phone or provider sync starts from there). */
+  /** Coaching's refresh: its page reads the plan again, in place (no phone or provider sync starts from there). */
   function reloadPage() {
     if (lock.current || cloudRefresh.current || !documentReady.current || !reloadable(documentUrl.current)) return;
-    web.current?.reload();
+    web.current?.injectJavaScript(reloadScript);
   }
   async function upload(account: Pair, consent = false, ask = false) {
     const epoch = accountEpoch.current;
@@ -507,7 +509,7 @@ function Companion() {
       let logical = documentUrl.current;
       if (cancelledSavePage) logical = cancelledSavePage;
       else if (data?.type === 'tab-navigation' && data.status === 'ready' && task && data.nonce === task.nonce) logical = task.target;
-      else if (data?.type === 'tab-location' && data.page_url === data.url && refreshable(data.url)) logical = data.url;
+      else if (data?.type === 'tab-location' && data.page_url === data.url && soft(data.url)) logical = data.url;
       const mapped = messagePageUrl(event.nativeEvent.url, logical, frameUrl.current, data);
       if (mapped !== event.nativeEvent.url) event = { ...event, nativeEvent: { ...event.nativeEvent, url: mapped } };
     } catch { /* Unrecognized payloads keep their original strict URL guards. */ }
@@ -528,13 +530,13 @@ function Companion() {
           // can acknowledge the actual pane; ordinary plan guards stay exact.
           const cancelled = navigation.cancelledReading;
           const cancelledPage = cancelled && [cancelled.from, cancelled.target].includes(data.page_url) &&
-            refreshable(transportUrl) && (sameScreen(transportUrl, frameUrl.current) || transportUrl === data.page_url)
+            soft(transportUrl) && (sameScreen(transportUrl, frameUrl.current) || transportUrl === data.page_url)
             ? data.page_url as string : null;
           // Ordinary links can also start a soft reading navigation without a
           // native task. This fresh save nonce binds its current logical page
           // to the original reading frame before an inline account check.
-          const readingPage = !cancelled && refreshable(navigation.from) && typeof data.page_url === 'string' &&
-            refreshable(data.page_url) && refreshable(transportUrl) &&
+          const readingPage = !cancelled && soft(navigation.from) && typeof data.page_url === 'string' &&
+            soft(data.page_url) && soft(transportUrl) &&
             (sameScreen(transportUrl, frameUrl.current) || transportUrl === data.page_url) ? data.page_url as string : null;
           if (cancelled ? !cancelledPage : !readingPage && event.nativeEvent.url !== navigation.from) return;
           const actualPage = cancelledPage || readingPage;
@@ -553,7 +555,7 @@ function Companion() {
           return;
         }
         if (data?.type === 'tab-location' && data.url === event.nativeEvent.url &&
-          refreshable(data.url) && !softNavigation.current && !pending.current) {
+          soft(data.url) && !softNavigation.current && !pending.current) {
           documentUrl.current = data.url; webLocation.current = data.url;
           const current = tabForUrl(data.url);
           if (current && current !== 'devices') tabLocations.current[current] = data.url;
@@ -573,7 +575,9 @@ function Companion() {
           softNavigation.current = null; documentReady.current = true;
           documentUrl.current = event.nativeEvent.url; webLocation.current = event.nativeEvent.url;
           const next = tabForUrl(event.nativeEvent.url);
-          if (next && next !== 'devices') { tabLocations.current[next] = event.nativeEvent.url; setTab(next); }
+          if (next && next !== 'devices') tabLocations.current[next] = event.nativeEvent.url;
+          if (next) { setTab(next); setShowWeb(next === 'devices'); }
+          setPagePath(new URL(event.nativeEvent.url).pathname); setPageLoading(false);
           setLoadError(''); onForeground(); return;
         }
         if (data?.type === 'page-back') {
@@ -604,7 +608,7 @@ function Companion() {
         if (phone) { void phoneCalendar(phone); return; }
       } catch { /* Other messages are validated by the account bridge below. */ }
     }
-    if (refreshable(event.nativeEvent.url)) {
+    if (soft(event.nativeEvent.url)) {
       try {
         const data = JSON.parse(event.nativeEvent.data);
         if (data?.type === 'refresh-state' && typeof data.active === 'boolean') {
@@ -817,7 +821,7 @@ function Companion() {
   const phoneSettingsReturn = useEffectEvent(() => {
     if (!phoneSettingsOpened.current) return;
     phoneSettingsOpened.current = false;
-    if (calendarPage(documentUrl.current)) web.current?.reload();
+    if (calendarPage(documentUrl.current)) web.current?.injectJavaScript(reloadScript);
   });
   async function disconnect() {
     if (!pair || !start()) return;
@@ -927,13 +931,17 @@ function Companion() {
     if (lock.current) return;
     afterSave(() => { setTab('devices'); setShowWeb(false); setDetail('health'); setError(''); setStatus(''); });
   }
-  /** A page of Réglages, loaded afresh each time (a connection's state may have changed on its screen): the same
-   * source twice would load nothing. */
+  /** A page of Réglages, read afresh each time (a connection's state may have changed on its screen): the same
+   * source twice would load nothing, a page kept would be the former one. */
   function openSettings(path = '/settings') {
     cancelSoftNavigation(); setTab('devices');
     const target = new URL(ORIGIN + path);
     target.searchParams.set('app_nav', `${Date.now()}-${++navigationId.current}`);
-    loadFullScreen(target.href); setShowWeb(true);
+    suppressReadingNavigation.current = false;
+    if (documentReady.current && soft(documentUrl.current)) web.current?.injectJavaScript('window.paceforgeTabs?.invalidate?.(); true;');
+    // the page of before stays covered until Réglages is there
+    if (changeInPlace(target.href)) setPageLoading(true); else loadFullScreen(target.href);
+    setShowWeb(true);
   }
   /** The consent to health data is given on Santé (its card, above the rings): the Santé tab, at /sante. */
   function openConsent() {
@@ -1002,7 +1010,9 @@ function Companion() {
         injectedJavaScriptBeforeContentLoaded={shellScript + textScaleScript} injectedJavaScript={shellScript + textScaleScript}
         originWhitelist={['https://*', 'paceforge://*', calendarOrigin]} mixedContentMode="never" allowFileAccess={false} setSupportMultipleWindows
         onMessage={message} onError={() => pageFailed('Cet écran nécessite une connexion. Tes données déjà enregistrées restent conservées. Réessaie lorsque le réseau revient.')}
-        onLoadStart={() => {
+        onLoadStart={event => {
+          // Android says a page that took another's place in the same document as a load begun and already over
+          if (event.nativeEvent.loading === false && documentReady.current && soft(event.nativeEvent.url) && soft(documentUrl.current)) return;
           dropInlineCheck();  // the script that asked goes with its page
           pageKnowsBack.current = false; setPageBack(false);
           frameLoading.current = true; cancelledReadingContext.current = null; softNavigation.current = null; setPageLoading(true); documentReady.current = false; pageLoadFailed.current = false; setLoadError('');
@@ -1010,7 +1020,7 @@ function Companion() {
           if (retryNavigation.current) { retryNavigation.current = null; setError(''); }
         }}
         onLoadEnd={event => {
-          if (suppressReadingNavigation.current && refreshable(event.nativeEvent.url)) return;
+          if (suppressReadingNavigation.current && soft(event.nativeEvent.url)) return;
           setPageLoading(false);
           try { setPagePath(new URL(event.nativeEvent.url).pathname); } catch { setPagePath(''); }
           if (frameLoading.current) { frameUrl.current = event.nativeEvent.url; frameLoading.current = false; }
@@ -1048,11 +1058,11 @@ function Companion() {
           if (trusted(request.url)) {
             // A real top-level request can intentionally leave Settings. A
             // delayed pushState callback cannot clear this cancellation guard.
-            if (request.isTopFrame !== false && refreshable(request.url)) suppressReadingNavigation.current = false;
+            if (request.isTopFrame !== false && soft(request.url)) suppressReadingNavigation.current = false;
             if (isBridgeUrl(request.url) && (!pending.current || (pending.current.kind !== 'pair' && pending.current.pageUrl))) return false;
-            if (request.navigationType === 'reload' && request.isTopFrame !== false && refreshable(request.url)) {
+            if (request.navigationType === 'reload' && request.isTopFrame !== false && (refreshable(request.url) || reloadable(request.url))) {
               if (recoveringProcess.current) recoveringProcess.current = false;
-              else { refresh(); return false; }
+              else { if (refreshable(request.url)) refresh(); else reloadPage(); return false; }
             }
             // « Mon agenda »'s Google Agenda or Outlook: its sign-in in the system's sheet (Google refuses a WebView).
             const agenda = agendaSheetUrl(request.url);
@@ -1083,12 +1093,13 @@ function Companion() {
         }}
         onNavigationStateChange={nav => {
           canGoBack.current = nav.canGoBack;
-          if (!trusted(nav.url) || (suppressReadingNavigation.current && refreshable(nav.url))) return;
+          if (!trusted(nav.url) || (suppressReadingNavigation.current && soft(nav.url))) return;
           documentUrl.current = nav.url;
           if (nav.loading) {
             documentReady.current = false; cloudRefresh.current = false; setPageRefreshing(false);
           }
           const path = new URL(nav.url).pathname;
+          if (!nav.loading) setPagePath(path);
           if (path === '/auth/logout') leaveSession(); else logoutSeen.current = false;
           if (path === '/sante/consentement') consentSeen.current = true;
           if (pending.current && (path.startsWith('/auth/') || path === '/')) {

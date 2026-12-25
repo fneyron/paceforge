@@ -327,7 +327,7 @@ def test_danger_buttons_keep_their_contrast_in_the_dark():
 
 def test_tab_changes_move_the_focus_and_say_loading():
     js = (ROOT / "app/static/js/tab-navigation.js").read_text(encoding="utf-8")
-    assert "next.focus({ preventScroll: true })" in js and "'Chargement…'" in js and "aria-label', 'Chargement'" not in js
+    assert "e.main.focus({ preventScroll: true })" in js and "'Chargement…'" in js and "aria-label', 'Chargement'" not in js
     assert "#main-content:focus { outline: none; }" in CSS
 
 

@@ -1,7 +1,8 @@
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
-import { agendaReturnUrl, agendaScheme, agendaSheetUrl, appShellScript, backScript, calendarFeedUrl, calendarOrigin, destinations, isBridgeUrl, messagePageUrl, prepareNavigationScript, refreshable, reloadable, sameScreen, screenUrl, tabAgainScript, tabForUrl, tabNavigationScript, tabs } from './navigation';
+import { agendaReturnUrl, agendaScheme, agendaSheetUrl, appShellScript, backScript, calendarFeedUrl, calendarOrigin, destinations, isBridgeUrl, messagePageUrl, prepareNavigationScript, refreshable, reloadable, sameScreen, screenUrl, soft, tabAgainScript, tabForUrl, tabNavigationScript, tabs } from './navigation';
 
 test('internal detail pages keep the right native tab; external URLs cannot change it', () => {
   assert.equal(tabForUrl('https://paceforge.fr/accueil'), 'health');
@@ -129,6 +130,20 @@ test('logical reading URLs remain bound to the original trusted frame after hist
   assert.equal(messagePageUrl('https://evil.test/sante', logical, frame, { page_url: logical }), 'https://evil.test/sante');
   assert.equal(messagePageUrl(frame, 'https://paceforge.fr/mobile/session', frame, { page_url: 'https://paceforge.fr/mobile/session' }), frame);
   assert.equal(messagePageUrl(frame, logical, 'https://paceforge.fr/settings', { page_url: logical }), frame);
+});
+
+test('the pages that change in place are the ones of the site\'s own list; the others load a document', () => {
+  for (const path of ['/sante', '/sante/lactate/nouveau', '/activities?q=trail', '/activity/12', '/coaching?jour=2026-12-25', '/coaching?refaire=1',
+    '/coaching/evenements/3', '/simulator', '/simulator/routes/4', '/settings#agenda']) assert.equal(soft('https://paceforge.fr' + path), true, path);
+  for (const path of ['/', '/auth/login', '/mobile/session', '/mobile/connections', '/sante/consentement', '/coaching/discussion', '/coaching/cal/abc.ics',
+    '/coaching/agenda/google', '/simulator/routes/4/print', '/settings/export', '/activity/12/export', '/connections/strava']) assert.equal(soft('https://paceforge.fr' + path), false, path);
+  assert.equal(soft('https://evil.test/sante'), false);
+  const site = readFileSync(new URL('../../app/static/js/tab-navigation.js', import.meta.url), 'utf8'), app = readFileSync(new URL('./navigation.ts', import.meta.url), 'utf8');
+  for (const name of ['IN', 'OUT']) {
+    const list = new RegExp(`var ${name} = (/.+/);`).exec(site)![1];
+    assert.ok(app.includes(list + '.test(path)'), `${name}: the app and the site keep the same list`);
+  }
+  assert.match(appShellScript, /paceforgeNativeSoft = 1/);
 });
 
 test('an older web Tabs object safely falls back and still acknowledges the save barrier', async () => {

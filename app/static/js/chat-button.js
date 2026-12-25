@@ -37,9 +37,10 @@
     button.setAttribute('href', art ? '/coaching/discussion?seance=' + art.dataset.sid.slice(1) : plain);
   }
   ['pointerdown', 'focus', 'click'].forEach(function (name) { button.addEventListener(name, aim, true); });
-  // Santé and the activities' list replace one another without a new page (tab-navigation.js): never on Santé
+  // another page in place of this one (tab-navigation.js shows or hides the button, and gives it that page's address)
+  document.addEventListener('pf:leave', function () { if (over) { pushed = false; close(); } });
   document.addEventListener('pf:tabchange', function () {
-    button.hidden = !/^\/(coaching|activit|simulator)/.test(location.pathname);
+    plain = button.getAttribute('href');
     button.classList.remove('is-aside');
   });
   // a session opened or closed: the button is there, whatever the page behind it did

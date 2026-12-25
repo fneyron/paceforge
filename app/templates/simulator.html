@@ -164,12 +164,12 @@ function renameRoute(routeId) {
     var body = new URLSearchParams(); body.append('name', name);
     fetch('/api/simulator/routes/' + routeId, { method: 'PATCH', body: body })
         .then(function (r) { return r.json(); })
-        .then(function (data) { if (data.name) location.reload(); });
+        .then(function (data) { if (data.name) window.paceforgeTabs ? paceforgeTabs.reload() : location.reload(); });
 }
 function deleteRoute(routeId, btn) {
     if (!confirm('Supprimer cette course ?')) return;
     fetch('/api/simulator/routes/' + routeId, { method: 'DELETE' })
-        .then(function (r) { if (!r.ok) return; var c = document.getElementById('route-card-' + routeId); if (c) c.remove(); else location.reload(); });
+        .then(function (r) { if (!r.ok) return; var c = document.getElementById('route-card-' + routeId); if (c) c.remove(); else if (window.paceforgeTabs) paceforgeTabs.reload(); else location.reload(); });
 }
 document.addEventListener('pointerdown', function (ev) { document.querySelectorAll('.pf-rowmenu[open]').forEach(function (d) { if (!d.contains(ev.target)) d.removeAttribute('open'); }); });
 </script>

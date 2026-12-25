@@ -130,6 +130,8 @@ export const WebView=forwardRef((props:any,ref:any)=>{
  w.reply=(overrides:any={})=>{const actual=w.actual,url=new URL(actual),inline=!url.pathname.startsWith('/mobile/');return current.current.onMessage({nativeEvent:{url:w.staleFrame?w.frameURL:actual,data:JSON.stringify({type:'session',page_url:actual,nonce:inline?w.nonce:url.searchParams.get('nonce'),transport:inline?'inline':undefined,user_id:1,...overrides})}})};
  w.navigate=(url:string)=>commit(url);
  w.softWebNavigate=(url:string)=>{w.actual=url;setActual(url);w.oldHistory=()=>{current.current.onLoadEnd({nativeEvent:{url}});current.current.onNavigationStateChange({url,loading:false});};};
+ // A page that took another's place in the document, as react-native-webview tells it on Android (doUpdateVisitedHistory)
+ w.androidPush=(url:string)=>{w.actual=url;setActual(url);current.current.onLoadStart?.({nativeEvent:{url,loading:false}});current.current.onNavigationStateChange({url,loading:false});};
  w.fullNavigate=(url:string)=>{if(current.current.onShouldStartLoadWithRequest({url,navigationType:'other',isTopFrame:true})===false)return;current.current.onLoadStart?.({nativeEvent:{url}});commit(url);};
  // As react-native-webview 13.16.1 (WebViewShared.tsx): a URL whose origin is outside originWhitelist never reaches
  // the app's handler and is not loaded (the library asks the system about it itself; recorded in `unlisted`).

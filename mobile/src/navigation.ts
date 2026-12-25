@@ -21,10 +21,10 @@ export function tabNavigationScript(destination: string, nonce: string): string 
   })(); true;`;
 }
 // WKWebView may report the frame's original full-load request URL after a
-// history change. Only this same trusted reading frame can carry its current
-// logical URL; routed pairing, plan and authentication guards remain exact.
+// history change. Only this same trusted frame, on a page that changes in place,
+// can carry its current logical URL; routed pairing and authentication guards remain exact.
 export function messagePageUrl(transport: string, logical: string, frame: string, data: { page_url?: unknown }): string {
-  return refreshable(transport) && refreshable(logical) && sameScreen(transport, frame) && data?.page_url === logical
+  return soft(transport) && soft(logical) && sameScreen(transport, frame) && data?.page_url === logical
     ? logical : transport;
 }
 // The pages know their own way back and what a second touch on the active tab does (the site's static/js/back.js). An
@@ -56,6 +56,17 @@ export function sameScreen(left: string, right: string): boolean {
   a.searchParams.delete('app_nav'); b.searchParams.delete('app_nav');
   return a.href === b.href;
 }
+// The pages that take each other's place in one document (the site's static/js/tab-navigation.js, IN and OUT, the same
+// lists; owner, 25 Dec 2026: « Uniformise toute lapp pour que ce soit fluide »): the tabs, Réglages and what opens from
+// them. A consent, a sign-in, the chat's own page, a file or a page to print load a document of their own.
+export function soft(url: string): boolean {
+  if (!trusted(url)) return false;
+  const path = new URL(url).pathname;
+  return /^\/(sante|activities|coaching|simulator|settings)(\/|$)|^\/activity\/\d+$/.test(path) &&
+    !/^\/sante\/consentement|^\/coaching\/(cal|agenda|discussion)(\/|$)|\/print$|^\/settings\/export/.test(path);
+}
+// The page read again where it is, without a new document (an older page: its address again).
+export const reloadScript = `if (typeof window.paceforgeTabs?.reload === 'function') window.paceforgeTabs.reload(); else { const u = new URL(location.href); u.searchParams.set('app_nav', Date.now()); location.replace(u.href); } true;`;
 export function refreshable(url: string): boolean {
   if (!trusted(url)) return false;
   const path = new URL(url).pathname;
@@ -122,6 +133,9 @@ export function tabForUrl(url: string): Tab | null {
 export const appShellScript = `
   if (location.origin === ${JSON.stringify(ORIGIN)}) {
     window.paceforgeNativeRefresh = 2;
+    // Every page that can takes the place of the one before in the same document (soft): an older shell knows it for
+    // Santé and the activities only, and waits for a document elsewhere.
+    window.paceforgeNativeSoft = 1;
     document.documentElement.classList.add('pf-native-refresh');
     // This shell has the native Coaching tab and hands the calendar's webcal:// link to the system: the pages hide
     // the entry card and « ‹ Activités » an older shell needs, and show « S’abonner au calendrier » (interface.css).

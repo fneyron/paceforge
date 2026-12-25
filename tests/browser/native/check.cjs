@@ -204,11 +204,21 @@ const bundle=fs.readFileSync(process.env.NATIVE_PREVIEW_BUNDLE||'/tmp/paceforge-
   await soft.evaluate(()=>reply({type:'connections',name:'Athlete',providers:{coros:'connected',garmin:'disconnected',strava:'disconnected'}}));
   // the account check ran inline, in the original WK frame (no navigation); then Réglages is the site's own page
   await soft.waitForFunction(()=>new URL(actual).pathname==='/settings');
-  assert.equal(await soft.evaluate(()=>navigations.length),softLoads+1,'Réglages: one full load of /settings');
+  assert.equal(await soft.evaluate(()=>navigations.length),softLoads,'Réglages: its page in the same document');
+  assert.equal(await soft.getByLabel('Chargement de PaceForge',{exact:true}).count(),0,'Réglages shown once there');
   await soft.getByRole('tab',{name:'Coaching',exact:true}).click();
   await soft.waitForFunction(()=>new URL(actual).pathname==='/activities');
   await soft.getByRole('tab',{name:'Courses',exact:true}).click();
   await soft.waitForFunction(()=>new URL(actual).pathname==='/simulator');
+  assert.equal(await soft.evaluate(()=>navigations.length),softLoads,'every tab changes in the same document');
+  // the page changes by itself (a link): its tab lights; Android tells it as a load begun and over, never hidden
+  await soft.evaluate(()=>{androidPush('https://paceforge.fr/activity/7');});
+  await soft.waitForFunction(()=>[...document.querySelectorAll('[role=tab]')].some(t=>t.innerText.includes('Coaching')&&getComputedStyle(t.lastElementChild).fontWeight==='700'));
+  assert.equal(await soft.getByLabel('Chargement de PaceForge',{exact:true}).count(),0,'a page changed in place must stay shown');
+  // Coaching pulled down: read again in place, never a new document
+  await soft.evaluate(()=>{androidPush('https://paceforge.fr/coaching');});
+  assert.equal(await soft.evaluate(()=>pull()),false,'the pull on Coaching reads the page again in place');
+  assert.equal(await soft.evaluate(()=>scripts.at(-1).includes('paceforgeTabs.reload()')),true);
   await soft.close();
   const interruptedSoft=await page(true);
   await listSeen(interruptedSoft);
@@ -533,9 +543,10 @@ const bundle=fs.readFileSync(process.env.NATIVE_PREVIEW_BUNDLE||'/tmp/paceforge-
   await coaching.waitForFunction(()=>new URL(actual).pathname==='/coaching');
   assert.equal(await selectedTab(coaching),'Coaching');
   assert.equal(await coaching.evaluate(()=>navigations.filter(u=>new URL(u).pathname==='/coaching').length),1,'Coaching must load as a document');
-  assert.equal(await coaching.evaluate(()=>(window.softTasks||[]).length),0,'Coaching must not use the reading tabs soft navigation');
+  assert.equal(await coaching.evaluate(()=>(window.softTasks||[]).length),1,'Coaching is asked in place first; a page that cannot falls back to a document');
   await coaching.waitForFunction(()=>pullEnabled===true);
-  assert.equal(await coaching.evaluate(()=>pull()),true,'a pull on Coaching reloads its page');
+  assert.equal(await coaching.evaluate(()=>pull()),false,'a pull on Coaching reads its page again in place');
+  assert.equal(await coaching.evaluate(()=>scripts.at(-1).includes('paceforgeTabs.reload()')),true);
   await coaching.waitForTimeout(100);
   assert.deepEqual(await coaching.evaluate(()=>[collects,refreshes.length]),[1,1],'a pull on Coaching starts no phone or provider sync');
   const coachingLoads=await coaching.evaluate(()=>navigations.length);
