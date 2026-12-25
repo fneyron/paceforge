@@ -1,24 +1,20 @@
 {% extends "base.html" %}
+{% from "partials/_ask.html" import ask, detail %}
 
 {% block chat_button %}{% endblock %}
 {% block title %}Données de santé — PaceForge{% endblock title %}
 
 {% block content %}
 <div class="pf-consent">
-    <h1 class="pf-h1">{{ consent_title }}</h1>
-    {% for paragraph in consent_text %}<p class="pf-lead">{{ paragraph }}</p>{% endfor %}
-    <p class="pf-lead"><a class="pf-link" href="/privacy#sante">Le détail dans la politique de confidentialité</a></p>
+    <h1 class="pf-h1 pf-h1-sub">{{ consent_title }}</h1>
     {% if error %}<p id="consent-error" class="pf-note !text-danger" role="alert">{{ error }}</p>{% endif %}
-    <form method="post" action="/sante/consentement" class="pf-consent-form">
+    {% call ask("sante-accord", None, consent_kinds, consent_question, consent_note) %}
+    <form method="post" action="/sante/consentement" class="pf-ask-actions">
         <input type="hidden" name="next" value="{{ next }}">
-        <label class="pf-consent-check">
-            <input type="checkbox" name="accept" value="1" aria-required="true"{% if error %} aria-invalid="true" aria-describedby="consent-error"{% endif %}>
-            <span>{{ consent_label }}</span>
-        </label>
-        <div class="pf-consent-actions">
-            <button type="submit" class="pf-btn pf-btn-primary">Continuer</button>
-            <a class="pf-link" href="{{ not_now or '/sante' }}">Pas maintenant</a>
-        </div>
+        <button type="submit" name="accept" value="1" class="pf-btn pf-btn-primary">J’accepte</button>
+        <a class="pf-btn pf-btn-secondary" href="{{ not_now or '/sante' }}">Pas maintenant</a>
     </form>
+    {{ detail(consent_text, "/privacy#sante") }}
+    {% endcall %}
 </div>
 {% endblock content %}

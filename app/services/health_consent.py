@@ -31,7 +31,10 @@ DECLINED = PREVIOUS_VERSION + "-no"  # the previous text accepted, what this one
 ACCEPTED = (HEALTH_CONSENT_VERSION, PREVIOUS_VERSION, DECLINED)
 ADDED = frozenset({"skin_temp"})  # the metrics only the current text names
 ADDED_PROVIDERS = ("whoop",)  # the linked sources that send them
-MORE = "Ton bracelet mesure aussi la température de ta peau la nuit. L’ajouter à Santé ?"
+# asked on the common card (partials/_ask.html)
+MORE_KINDS = (("thermometer", "Température de peau la nuit"),)
+MORE = ("Ton bracelet mesure aussi la température de ta peau la nuit. Acceptes-tu que PaceForge l’ajoute à tes données de "
+        "santé\u00a0?")
 
 NBSP = "\u00a0"
 TITLE = "Tes données de santé"
@@ -53,8 +56,15 @@ TEXT = (
     f"Tu peux retirer ton accord à tout moment dans Réglages{NBSP}: tes sources sont déconnectées, tes téléphones "
     f"dissociés et ces données effacées. Restent {KEPT}.",
 )
-LABEL = "J’accepte que PaceForge traite mes données de santé pour ce suivi."
-MISSING = "Coche la case pour continuer."
+# The first screen, on every page that asks (partials/_ask.html): DATA by family as pictograms, one question whose
+# « J’accepte » is the consent, how to take it back; TEXT folded under it. The same meaning as TEXT: a change of either
+# that says more is a new version.
+KINDS = (("moon", "Sommeil"), ("heart", "Cœur et stress"), ("lungs", "Respiration"), ("thermometer", "Température"),
+         ("run", "Activité du jour"), ("scale", "Poids"), ("dumbbell", "Tests"))
+QUESTION = (f"Acceptes-tu que PaceForge enregistre ces données de santé pour Santé et la préparation de tes "
+            f"courses{NBSP}?")
+NOTE = "Ni vendues, ni partagées. Tu peux retirer ton accord à tout moment dans Réglages."
+MISSING = "Touche «\u00a0J’accepte\u00a0» pour continuer."
 # a phone's push refused without the consent (403): the app keeps its measurements and sends them again later
 PHONE_REFUSED = {"detail": "Accepte le suivi de tes données de santé dans PaceForge pour envoyer tes mesures.",
                  "code": "health_consent_required"}
@@ -79,8 +89,14 @@ _STARTS = tuple(p for p in _SOURCES if p == "/coros/connect" or p.startswith("/c
 
 
 def texts() -> dict:
-    """What a page shows of the consent: its title, its paragraphs, the box's label, its error."""
-    return {"consent_title": TITLE, "consent_text": TEXT, "consent_label": LABEL, "consent_missing": MISSING}
+    """What a page shows of the consent: its title, its question, its detail, its error."""
+    return {"consent_title": TITLE, "consent_kinds": KINDS, "consent_question": QUESTION, "consent_note": NOTE,
+            "consent_text": TEXT, "consent_missing": MISSING}
+
+
+def more() -> dict:
+    """What Santé's card shows of ADDED (asks_more)."""
+    return {"title": "Une nouvelle mesure", "kinds": MORE_KINDS, "question": MORE, "text": TEXT}
 
 
 def given(user: User | None) -> bool:

@@ -54,6 +54,20 @@ quand la page dit avoir son retour (message `page-back`).
 
 Vérification : `tests/browser/back.cjs`.
 
+## Demander un accord
+
+Propriétaire, 25 déc. 2026 : « il y a plein d’accords de données […] sans que ce soit uniformisé », « simplifie ». Une seule
+carte, `partials/_ask.html` (style dans `theme.css`, que les pages du téléphone chargent aussi) : des pictogrammes, une
+question, « J’accepte » à côté de la sortie, « Le détail » replié. Un toucher suffit, jamais de case à cocher avant.
+
+- **La question nomme** qui traite, quoi et pour quoi ; vers une IA, à qui et hors de l’Union européenne. Le détail complète, il ne
+  porte jamais seul une de ces informations (lignes directrices 05/2020 du CEPD, § 69 et exemple 13).
+- **Un accord par usage** (§ 44, 60) : la santé, l’ajustement par une IA, la discussion, un assistant. Chacun une seule fois, au
+  premier besoin. Les données de santé partagées avec un assistant restent une case facultative, jamais cochée d’avance.
+- **La sortie dit ce qu’elle fait** : « Pas maintenant » ; « Non merci » quand la question ne revient pas ; « Refuser et
+  effacer » quand des données sont déjà là.
+- Changer la forme ne change pas `HEALTH_CONSENT_VERSION` ; en dire plus, si.
+
 ## Sans rechargement
 
 Propriétaire, 25 déc. 2026 : « Uniformise toute l’app pour que ce soit fluide ». Une fois connecté, tout le site tient

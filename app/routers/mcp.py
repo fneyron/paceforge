@@ -181,7 +181,7 @@ async def resume(request: Request, _user: User = Depends(get_current_user)):
 async def decide(request: Request, asked: str = Form(default=""), answer: str = Form(default=""),
                  health: str | None = Form(default=None), csrf_token: str = Form(default=""),
                  user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
-    """« Autoriser » or « Refuser »: back to the assistant, with a one-time code or its refusal."""
+    """« J'accepte » or « Pas maintenant »: back to the assistant, with a one-time code or its refusal."""
     check_csrf(request, csrf_token)
     try:
         q = _signer().loads(asked, max_age=CONSENT_AGE_S)

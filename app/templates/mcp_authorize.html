@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {#- The consent page an assistant (Claude) sends the athlete to (routers/mcp, docs/mcp.md): who asks, what it will read
     and write, the health data as a separate box, never ticked beforehand. `dead`: a request that does not hold. -#}
+{% from "partials/_ask.html" import ask, detail %}
 {% block chat_button %}{% endblock %}
 {% block title %}Relier un assistant — PaceForge{% endblock %}
 {% block head %}<meta name="robots" content="noindex">{% endblock %}
@@ -14,14 +15,11 @@
     <h1 class="pf-h1">Relier {{ name }} à PaceForge&nbsp;?</h1>
     <p class="pf-ev-lead">Compte&nbsp;: {{ user.email or user.firstname }}. Réponse envoyée à <b>{{ host }}</b>.</p>
     {% if local %}<p class="pf-coach-error" role="note">Un programme de cet ordinateur fait la demande. Accepte seulement si tu viens de la lancer toi-même.</p>{% endif %}
-    <p>{{ name }} pourra&nbsp;:</p>
-    <ul class="list-disc pl-4 space-y-0.5">
-        <li>lire ton plan, tes séances et tes notes&nbsp;;</li>
-        <li>lire les activités de ta montre COROS ou Polar (jamais celles de Garmin, Wahoo ou Strava), ta FC maximale et tes allures de référence, et tes courses avec leurs prévisions&nbsp;;</li>
-        <li>ajouter, modifier et déplacer des séances, et supprimer celles que tu as ajoutées.</li>
-    </ul>
     {% if not coaching %}<p class="text-sm text-gray-500">Coaching n’est pas ouvert sur ton compte&nbsp;: seules tes activités seront lisibles.</p>{% endif %}
-    <form method="post" action="/oauth/authorize" class="space-y-4">
+    {% call ask("assistant-accord", None, (("calendar", "Ton plan et tes notes"), ("run", "Tes activités"), ("flag", "Tes courses"), ("pencil", "Modifier tes séances")),
+                "Acceptes-tu que " ~ name ~ " lise ces données et modifie tes séances ?",
+                "Elles partent vers une IA : celle de l’éditeur de l’assistant (Anthropic pour Claude, hors de l’Union européenne). Tu peux le déconnecter à tout moment dans Réglages › Connexions.") %}
+    <form method="post" action="/oauth/authorize">
         <input type="hidden" name="csrf_token" value="{{ csrf }}">
         <input type="hidden" name="asked" value="{{ asked }}">
         {% if health %}
@@ -30,13 +28,21 @@
             <span>Partager aussi mes données de santé<span class="block text-xs text-gray-500 mt-1">Sommeil, VFC, FC de nuit, poids et autres mesures de COROS, WHOOP, Withings, Polar et de ton téléphone (jamais Garmin ni Oura), et ta forme du jour. Facultatif.</span></span>
         </label>
         {% endif %}
-        <p class="text-sm text-gray-500">Autoriser, c’est accepter que ces données partent vers une IA&nbsp;: celle de l’éditeur de l’assistant (Anthropic pour Claude, hors de l’Union européenne), selon les conditions de ton compte chez lui. Désactives-y l’entraînement des modèles sur tes conversations. Tu peux le déconnecter à tout moment dans Réglages › Connexions.</p>
-        <p class="text-sm"><a class="pf-link" href="/privacy#assistants">En savoir plus</a></p>
-        <div class="pf-ev-actions">
-            <button type="submit" name="answer" value="oui" class="pf-btn pf-btn-primary">Autoriser</button>
-            <button type="submit" name="answer" value="non" class="pf-btn pf-btn-secondary">Refuser</button>
+        <div class="pf-ask-actions">
+            <button type="submit" name="answer" value="oui" class="pf-btn pf-btn-primary">J’accepte</button>
+            <button type="submit" name="answer" value="non" class="pf-btn pf-btn-secondary">Pas maintenant</button>
         </div>
     </form>
+    {% call detail((), "/privacy#assistants") %}
+    <p>{{ name }} pourra&nbsp;:</p>
+    <ul>
+        <li>lire ton plan, tes séances et tes notes&nbsp;;</li>
+        <li>lire les activités de ta montre COROS ou Polar (jamais celles de Garmin, Wahoo ou Strava), ta FC maximale et tes allures de référence, et tes courses avec leurs prévisions&nbsp;;</li>
+        <li>ajouter, modifier et déplacer des séances, et supprimer celles que tu as ajoutées.</li>
+    </ul>
+    <p>Tes données suivent les conditions de ton compte chez l’éditeur de l’assistant. Désactives-y l’entraînement des modèles sur tes conversations.</p>
+    {% endcall %}
+    {% endcall %}
     {% endif %}
 </div>
 {% endmacro %}

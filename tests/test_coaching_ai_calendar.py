@@ -100,9 +100,8 @@ async def test_the_options_and_the_method_name_it_only_while_it_exists(client, d
     # « Modifier mon plan »: its switch among the plan's rows, and its line in the method
     page = (await _as(client, athlete).get("/coaching?refaire=1")).text
     group = page.split('id="entrainement"')[1].split('id="partage-plans"')[0]
-    switch = re.search(r'<form method="post" action="/settings/plan-ai" class="pf-srow-form" id="plan-ia">.*?</form>',
-                       group, re.S).group(0)
-    assert "Ajustement par une IA" in switch and 'aria-checked="false"' in switch, "off by default"
+    switch = re.search(r'<details class="pf-srow-d" id="plan-ia">.*?</details>', group, re.S).group(0)
+    assert "Ajustement par une IA" in switch and "Désactivé" in switch, "off by default"
     assert rp.fr(plan_ai.METHOD_LINE) in (await client.get("/coaching?refaire=1")).text
     athlete.plan_ai_consent_at = NOW
     assert 'role="switch" aria-checked="true"' in (await client.get("/coaching?refaire=1")).text.split('id="plan-ia"')[1]
