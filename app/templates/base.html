@@ -152,6 +152,7 @@
     <script defer src="/static/js/pf-viz.js?v={{ request.app.state.asset_v('js/pf-viz.js') }}"></script>
     <script defer src="/static/js/sante-charts.js?v={{ request.app.state.asset_v('js/sante-charts.js') }}" data-echarts="/static/vendor/echarts-6.1.0-pf.min.js?v={{ request.app.state.asset_v('vendor/echarts-6.1.0-pf.min.js') }}"></script>
     {% endif %}
+    {% if user is defined and user %}<script defer src="/static/js/quick-save.js?v={{ request.app.state.asset_v('js/quick-save.js') }}"></script>{% endif %}
     {% if user is defined and user %}<script defer src="/static/js/tab-navigation.js?v={{ request.app.state.asset_v('js/tab-navigation.js') }}"></script>{% endif %}
     <div id="page-scripts">{% block scripts %}{% endblock %}</div>
 </body>

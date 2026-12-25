@@ -22,6 +22,7 @@ from app.middleware.body_limit import BodySizeLimitMiddleware
 from app.middleware.security import CrossSiteRequestMiddleware, SecurityHeadersMiddleware
 from app.error_alerts import install as install_error_alerts
 from app.sentry import init_sentry
+from app import warm
 from app.services import plan_chat
 from app.services.auth import QUOTAS, client_ip, over_quota
 
@@ -48,11 +49,8 @@ class PageTimingMiddleware:
         self.app = app
 
     async def __call__(self, scope, receive, send):
-        path = scope.get("path", "")
-        if scope["type"] != "http" or not (
-            path in {"/sante", "/activities", "/simulator"}
-            or path.startswith(("/activity/", "/simulator/routes/"))
-        ):
+        # never of a sign-in: how long it took must not help to tell a known address from another
+        if scope["type"] != "http" or scope.get("path", "").startswith(("/static/", "/health", "/auth/")):
             return await self.app(scope, receive, send)
         started = perf_counter()
 
@@ -229,6 +227,7 @@ async def lifespan(app: FastAPI):  # noqa: ARG001
     check_secrets()  # configuration only: stored data never stops the start
     scan = asyncio.get_running_loop().create_task(_scan_once_per_deploy())  # in the background: no delay
     pilot = asyncio.get_running_loop().create_task(_resolve_connector_pilot())
+    warm.start()  # the templates compiled and the services imported before the first pages, in a thread
     logger.info("PaceForge starting up")
     yield
     scan.cancel()

@@ -24,7 +24,7 @@
   var OUT = /^\/sante\/consentement|^\/coaching\/(cal|agenda|discussion)(\/|$)|\/print$|^\/settings\/export/;
   // what a form may post in place: its answer is one of these pages (never a sign-in, an account closed, a data erased)
   var POST = /^\/coaching\/(?!discussion)|^\/sante\/(lactate|muscles)(\/|$)|^\/settings(\/(notifications|plan-ai|coros\/workouts))?$/;
-  var KEEP = 8, SHOWN_MS = 30 * 60000, QUIET_MS = 15000, AHEAD_MS = 5 * 60000, BAR_MS = 120, MAX_CHARS = 2000000;
+  var KEEP = 8, SHOWN_MS = 30 * 60000, QUIET_MS = 15000, AHEAD_MS = 5 * 60000, BAR_MS = 120, DEPLOY_MS = 45000, MAX_CHARS = 2000000;
   var kept = new Map(), generation = 0, revision = 0, day = new Date().toDateString();
   var controller = null, bar = null, barTimer = null, early = null, touched = false, lastRead = Date.now();
   // the page shown: its address, the HTML it came from, the bars around it, its scripts still running
@@ -255,11 +255,17 @@
   async function get(target, ticket, how) {
     var observed = revision, answer;
     controller = new AbortController(); var active = controller;
-    var timeout = setTimeout(function () { active.abort(); }, 20000);
+    var timeout = setTimeout(function () { active.abort(); }, 20000), began = Date.now();
     try {
       var ready = early && early.key === canonical(target) && early.revision === revision && Date.now() - early.at < 10000 ? early.answer : null;
       early = null;
       answer = (ready && await ready) || await ask(target, null, active.signal);
+      // the site between two versions (some 20 s without an answer at each one): the page shown stays, the bar runs
+      while ([502, 503, 504].includes(answer.response.status) && Date.now() - began < DEPLOY_MS && ticket === generation) {
+        clearTimeout(timeout);
+        await new Promise(function (next) { setTimeout(next, 1500); });
+        if (ticket === generation) answer = await ask(target, null, active.signal);
+      }
       if (ticket !== generation) return null;
       if (observed !== revision) return get(target, ticket, how);
       var doc = check(answer, target, ticket, how);
@@ -368,7 +374,9 @@
     if (!eligible(href) || !eligible(mounted)) { location.href = href; return; }
     void navigate(href);
   }
-  function reload() { invalidate(); void navigate(location.href, undefined, false); }
+  // a setting kept behind the page, which shows it already (quick-save.js): the other pages are read again
+  function saved() { invalidate(); changed = true; ahead(); }
+  function reload() { invalidate(); void navigate(location.href, undefined, false).then(function (here) { if (!here) location.reload(); }); }
 
   // ── the other tabs, read while nothing else happens ──
   var idle = null;
@@ -426,12 +434,15 @@
     var data = new URLSearchParams(new FormData(form)), ticket = ++generation, shown = mounted;
     if (submitter && submitter.name) data.append(submitter.name, submitter.value);
     controller?.abort(); progress(true);
+    // a switch moves under the finger; the page drawn again after it has the last word
+    var flip = submitter && submitter.getAttribute('role') === 'switch' ? submitter.getAttribute('aria-checked') : null;
+    if (flip) submitter.setAttribute('aria-checked', String(flip !== 'true'));
     try {
       var answer = await ask(form.getAttribute('action') || location.href, { method: 'POST', body: data });
       invalidate();
       if (ticket !== generation) return;
       var response = answer.response, to = response.url;
-      if (!response.redirected && response.status >= 500) { progress(false); window.pfToast('Impossible d’enregistrer. Réessaie.'); return; }
+      if (!response.redirected && response.status >= 500) { progress(false); if (flip) submitter.setAttribute('aria-checked', flip); window.pfToast('Impossible d’enregistrer. Réessaie.'); return; }
       var doc = new DOMParser().parseFromString(answer.text, 'text/html'), next = doc.getElementById('main-content');
       if (!next || next.dataset.account !== account || next.dataset.build !== build || (response.redirected && !eligible(to))) {
         hardNavigation(response.redirected ? to : shown, 'push'); return;
@@ -451,6 +462,7 @@
     } catch (_) {
       // sent or not, nobody knows: never sent twice; the page is read again
       invalidate();
+      if (flip) submitter.setAttribute('aria-checked', flip);
       if (ticket === generation) { progress(false); window.pfToast('Connexion interrompue. Vérifie, puis réessaie.'); }
     } finally { delete form.dataset.pfSending; }
   }
@@ -492,7 +504,7 @@
   ['input', 'change'].forEach(function (n) { document.addEventListener(n, function (event) { if (event.isTrusted) touched = true; }, true); });
 
   window.paceforgeTabs = { navigate: navigate, clear: clear, cancel: cancel, beforeLeave: beforeLeave, invalidate: invalidate, rememberLocation: rememberLocation,
-    travel: travel, go: go, reload: reload, eligible: eligible, epoch: function () { return generation; } };
+    travel: travel, go: go, reload: reload, saved: saved, eligible: eligible, epoch: function () { return generation; } };
   window.addEventListener('hashchange', rememberLocation);
   // before the page's own listeners: a page left must not write its address over the one gone to
   window.addEventListener('popstate', function (event) {

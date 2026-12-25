@@ -18,6 +18,7 @@ from app.features import cycling_enabled, plan_ai_enabled
 from app.models.activity import Activity
 from app.models.official_connection import OfficialConnection
 from app.models.user import User
+from app.quick_save import saved
 from app.services import api_tokens
 from app.services import coros as coros_service
 from app.services import garmin as garmin_service
@@ -525,13 +526,13 @@ async def withdraw_health_consent(
 
 
 @router.post("/settings/notifications")
-async def notification_choice(kind: str = Form(default=""), value: str = Form(default=""),
+async def notification_choice(request: Request, kind: str = Form(default=""), value: str = Form(default=""),
                               user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
     """Réglages › Notifications: one choice (services/notifications.choose)."""
     if not notifications.choose(user, kind, value):
         return HTMLResponse("", status_code=422)
     await db.commit()
-    return RedirectResponse("/settings#notifications", status_code=303)
+    return saved(request, "/settings#notifications")
 
 
 @router.post("/settings/plan-ai")
