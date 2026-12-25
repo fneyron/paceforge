@@ -40,6 +40,10 @@
         {% if tools.paces %}
         <form method="post" action="/coaching/allures/auto" class="pf-srow" id="allures">{{ ic('activity') }}<span class="pf-srow-label">Allure au seuil&nbsp;: {{ tools.paces.pace }}/km<small>Corrigée jusqu’au {{ tools.paces.until }}</small></span><button type="submit" class="pf-btn pf-btn-secondary pf-btn-sm" id="coach-pace-auto" aria-label="Revenir aux allures calculées par PaceForge">Annuler</button></form>
         {% endif %}
+        {#- the lighter weeks, when their rhythm was chosen through a linked assistant: same row, same way back -#}
+        {% if tools.light %}
+        <form method="post" action="/coaching/semaines-legeres/auto" class="pf-srow" id="semaines-legeres">{{ ic('days') }}<span class="pf-srow-label">Semaine légère toutes les 4 semaines<small>Prochaine&nbsp;: semaine du {{ tools.light }}</small></span><button type="submit" class="pf-btn pf-btn-secondary pf-btn-sm" id="coach-light-auto" aria-label="Revenir au rythme calculé par PaceForge">Annuler</button></form>
+        {% endif %}
         {#- « Éviter mes rendez-vous »: direct connections only (owner, 24 Nov 2026: « on ne va pas rentrer d'URL à la
             main »). Google Agenda and Outlook by OAuth (in the app, the system's sign-in sheet: coaching-agenda.js;
             an older app hides them); the iPhone's calendar read on the phone (.pf-native-calendar). The addresses

@@ -1,22 +1,23 @@
 # Problèmes rencontrés par les utilisateurs
 
 Demande du propriétaire, 25 décembre 2026 : « Il faut remonter automatiquement les erreurs », « Car je n’ai aucune
-idée des problèmes », « Ça ne devrait pas rester inaperçu ». Rien n’est demandé à l’utilisateur.
+idée des problèmes », « Ça ne devrait pas rester inaperçu ». Rien n’est demandé à l’utilisateur, et rien ne lui est
+montré : « CA NE DOIT PAS etre visible des user », « il faut juste mettre sur bugsink non ? » (même jour).
 
 ## Ce qui remonte
 
-| Quoi | D’où | Mail |
+| Quoi | D’où | Niveau dans Bugsink |
 |---|---|---|
-| L’app s’est fermée toute seule (erreur JavaScript de l’app) | app, au démarrage suivant | oui |
-| Message d’erreur affiché dans l’app | app, tous ceux de `App.tsx` | oui |
-| Connexion à une marque refusée ou ratée | serveur, au retour de la marque | oui |
-| Connexion jamais terminée : 15 min sans nouvelle | serveur, `tasks/problems.py`, toutes les 10 min | oui |
-| Page en erreur (500) | serveur, `exceptions.py` | l’alerte du serveur, déjà en place |
-| Bouton ou page qui ne répond plus (erreur JavaScript, fichier non chargé) | pages, `static/js/problems.js` | oui |
-| Serveur injoignable, demande refusée | pages | non, page seulement |
+| L’app s’est fermée toute seule (erreur JavaScript de l’app) | app, au démarrage suivant | fatal |
+| Message d’erreur affiché dans l’app | app, tous ceux de `App.tsx` | erreur |
+| Connexion à une marque refusée ou ratée | serveur, au retour de la marque | erreur |
+| Connexion jamais terminée : 15 min sans nouvelle | serveur, `tasks/problems.py`, toutes les 10 min | erreur |
+| Page en erreur (500) | serveur, `exceptions.py` | erreur, avec la trace Python |
+| Bouton ou page qui ne répond plus (erreur JavaScript, fichier non chargé) | pages, `static/js/problems.js` | erreur |
+| Serveur injoignable, demande refusée | pages | avertissement |
 
 Une connexion se suit en quatre pas : bouton touché, fenêtre demandée, fenêtre ouverte, page de la marque ouverte.
-Une fenêtre refermée par l’utilisateur est dite par l’app (`annule`) : ce n’est pas une panne, aucun mail.
+Une fenêtre refermée par l’utilisateur est dite par l’app (`annule`) : ce n’est pas une panne, rien ne part.
 Le pas atteint dit où elle s’est arrêtée. Une connexion réussie range les échecs d’avant dans « Réglés depuis ».
 
 Les apps déjà installées envoient ce que voient les pages du site et le serveur. Les messages propres à l’app et ses
@@ -27,10 +28,15 @@ et dans App Store Connect (TestFlight › Plantages).
 
 ## Où ça arrive
 
-- **Mail** à `ALERT_EMAIL`, par `app/error_alerts.py` : une fois par heure au plus pour un même problème, 12 par jour
-  au plus et par processus. Un visiteur sans compte n’envoie jamais de mail (n’importe qui peut écrire à la route).
-- **Page** Réglages › « Problèmes rencontrés » (`/settings/problemes`) : 30 jours, pour les comptes dont le numéro
-  est dans `OWNER_USERS` (Coolify). Les autres reçoivent une 404.
+- **Bugsink**, celui du propriétaire (`https://bugsink.dataik.com`, projet « paceforge »), par `app/sentry.py` et la
+  variable `SENTRY_DSN` de Coolify. Les apps et les pages n’y parlent pas : elles envoient à `/api/problems`, et le
+  serveur nettoie puis transmet. Aucune clé ni adresse de suivi n’est donc dans les apps.
+- **Un problème = une fiche**, quels que soient le compte et le téléphone. Étiquettes : appareil, version, système,
+  marque ; le compte par son numéro seulement. Les coupures de réseau font une seule fiche. Un visiteur sans compte est
+  transmis une fois, une fiche par type (n’importe qui peut écrire à la route).
+- **Mail** : Bugsink écrit à chaque fiche nouvelle, ou revenue après avoir été marquée réglée. Les mails de l’app
+  (`ALERT_EMAIL`, `app/error_alerts.py`) ne servent que sans `SENTRY_DSN`.
+- La table `app_problems` garde la trace 90 jours pour l’export et la suppression du compte. Aucune page ne la montre.
 
 ## Ce qui n’est jamais gardé
 

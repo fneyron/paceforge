@@ -630,6 +630,14 @@ def _paces_set(plan: CoachingPlan, today: date) -> dict | None:
     return {"pace": f"{now[0] // 60}:{now[0] % 60:02d}", "until": d_long(now[1]).split(" ", 1)[1]} if now else None
 
 
+def _light_set(plan: CoachingPlan, today: date) -> str | None:
+    """The Monday of the next lighter week, when its rhythm was chosen."""
+    from app.services.viz import d_long
+
+    day = co.next_light_week(plan, today)
+    return d_long(day).split(" ", 1)[1] if day else None
+
+
 async def _tools(db: AsyncSession, scope: Scope, plan: CoachingPlan, code: str | None = None,
                  runs: list | None = None, state: co.State | None = None) -> dict:
     # the form option: offered only with the health consent and an index in Santé (a switch, nothing else)
@@ -648,6 +656,7 @@ async def _tools(db: AsyncSession, scope: Scope, plan: CoachingPlan, code: str |
     return {"feed": feed_urls(plan), "coaches": coaches, "health_consent": consent, "code": code,
             "form": offer, "agenda": await _agenda(db, plan, c),
             "paces": _paces_set(plan, c.today), "ai": ai,
+            "light": _light_set(plan, c.today),
             "availability": coaching_method.availability(state) if state else None,
             # « Mes séances sur ma montre » (services/watch_targets): its state and the way to its switch in Réglages,
             # only while it exists for this athlete (a Garmin link, the feature on); never a follower's
@@ -985,6 +994,18 @@ async def coaching_paces_auto(scope: Scope = Depends(own_scope), db: AsyncSessio
     plan_pace.put(plan, None)
     await db.commit()
     watch_targets.queue(scope.athlete.id)  # the same sessions, other targets
+    return RedirectResponse(tool_url("options"), status_code=303)
+
+
+@router.post("/coaching/semaines-legeres/auto")
+async def coaching_light_auto(scope: Scope = Depends(own_scope), db: AsyncSession = Depends(get_db)):
+    """« Annuler » on the lighter weeks chosen: every fourth week from the plan's start again."""
+    plan = await co.get_plan(db, scope.athlete.id)
+    if plan is None:
+        raise HTTPException(status_code=404)
+    co.set_light_week(plan, None)
+    await co.sync(db, plan, scope.athlete)
+    await db.commit()
     return RedirectResponse(tool_url("options"), status_code=303)
 
 

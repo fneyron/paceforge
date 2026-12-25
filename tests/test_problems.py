@@ -114,11 +114,9 @@ async def test_a_connection_left_on_the_way_is_found_and_solved_by_the_next_one(
     assert (kept.kind, kept.step, kept.source) == ("inacheve", problems.PROVIDER, "android"), "the app that began it"
     assert "page de la marque ouverte" in _alerts(caplog)[0].getMessage()
     assert await db_session.scalar(select(ConnectAttempt)) is None
-    assert await problems.open_count(db_session) == 1
     await problems.finished(db_session, uid, "garmin", connected=True)
-    assert await problems.open_count(db_session) == 0
     await db_session.refresh(kept)
-    assert [p["name"] for p in (await problems.listing(db_session))["solved"]] == ["Test R."]
+    assert kept.solved_at is not None
 
 
 async def test_a_brands_refusal_is_kept(me, db_session, test_user, monkeypatch):
@@ -148,19 +146,63 @@ async def test_the_error_page_is_on_the_list(client, db_session):
     assert row.kind == "serveur" and "(500)" in row.message and "3" not in row.screen
 
 
-async def test_the_page_is_the_owners_alone(me, db_session, test_user, monkeypatch):
+@pytest.fixture
+def tracker(monkeypatch):
+    """The real SDK with a transport that keeps what would leave for Bugsink."""
+    import sentry_sdk
+    from sentry_sdk.transport import Transport
+
+    from app import sentry
+
+    sent = []
+
+    class Kept(Transport):
+        def capture_envelope(self, envelope):
+            sent.append(envelope.get_event())
+
+    real = sentry_sdk.init
+    monkeypatch.setattr(sentry_sdk, "init", lambda **k: real(**k, transport=Kept))
+    monkeypatch.setattr(settings, "SENTRY_DSN", "https://0123456789abcdef0123456789abcdef@127.0.0.1:1/1")
+    monkeypatch.setattr(sentry, "_initialised", False)
+    assert sentry.init_sentry() and sentry.on()
+    yield sent
+    sentry_sdk.get_client().close(timeout=0)
+    sentry_sdk.get_global_scope().set_client(None)
+
+
+async def test_a_problem_goes_to_the_tracker_grouped_and_without_the_person(me, test_user, tracker, caplog):
+    at = datetime.now(timezone.utc) - timedelta(hours=5)
+    body = {"kind": "plantage", "version": "1.1.0 (5)", "screen": "/sante", "at": at.isoformat(),
+            "message": "hrv is 54 for me@x.fr", "stack": "draw@index.bundle:1:20\nopen@index.bundle:2:30"}
+    await me.post("/api/problems", json={**body, "app": "android", "device": "Android 15"},
+                  headers={"user-agent": "secret-agent"})
+    await me.post("/api/problems", json={**body, "app": "iphone", "device": "iOS 18.5"})
+    one, two = tracker
+    assert one["fingerprint"] == two["fingerprint"], "one issue, whatever the phone"
+    (error,) = one["exception"]["values"]
+    assert (error["type"], error["value"]) == ("L’app s’est fermée toute seule", "hrv is # for [e-mail]")
+    assert [f["function"] for f in error["stacktrace"]["frames"]] == ["open", "draw"], "the innermost last"
+    assert one["tags"] == {"appareil": "Android", "version": "1.1.0 (5)", "système": "Android 15"}
+    assert (one["user"], one["level"], one["transaction"]) == ({"id": str(test_user.id)}, "fatal", "/sante")
+    assert str(one["timestamp"])[:13] == at.isoformat()[:13], "when it happened, not when sent"
+    assert "secret-agent" not in str(one) and "request" not in one and not one.get("breadcrumbs", {}).get("values")
+    assert not _alerts(caplog), "Bugsink mails, not the app"
+
+
+async def test_the_tracker_hears_a_visitor_once_and_a_cut_network_as_one_issue(client, me, tracker):
+    for screen in ("/sante", "/coaching"):
+        await me.post("/api/problems", json={"kind": "reseau", "message": "Serveur injoignable (502)", "screen": screen})
+    client._transport.app.dependency_overrides[get_optional_user] = lambda: None
+    for _ in range(2):
+        await client.post("/api/problems", json={"kind": "script", "message": "boom"})
+    assert [e["fingerprint"] for e in tracker] == [["reseau"], ["reseau"], ["visiteur", "script"]]
+    assert "user" not in tracker[2]
+
+
+async def test_no_page_shows_the_problems(me, db_session, test_user):
+    await problems.record(db_session, user_id=test_user.id, kind="ecran", message="x")
     assert (await me.get("/settings/problemes")).status_code == 404
-    monkeypatch.setattr(settings, "OWNER_USERS", str(test_user.id + 1))
-    assert (await me.get("/settings/problemes")).status_code == 404, "another account's"
-    monkeypatch.setattr(settings, "OWNER_USERS", f"{test_user.id + 1}, {test_user.id}")
-    assert "Rien à signaler" in (await me.get("/settings/problemes")).text
-    await problems.record(db_session, user_id=test_user.id, kind="inacheve", brand="garmin", step=2, message="x",
-                          client=problems.client_of(ANDROID))
-    html = (await me.get("/settings/problemes")).text
-    assert "Garmin : connexion jamais terminée" in html and "Test R." in html and "Pixel 7" in html
-    assert "/settings/problemes" in (await me.get("/settings")).text
-    monkeypatch.setattr(settings, "OWNER_USERS", "")
-    assert "/settings/problemes" not in (await me.get("/settings")).text
+    assert "Problèmes" not in (await me.get("/settings")).text
 
 
 def test_the_apps_budget_never_uses_up_the_servers():

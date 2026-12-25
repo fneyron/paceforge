@@ -116,6 +116,16 @@ const notice=/prend trop de temps|Impossible de vérifier|interrompue/;
    assert.equal(await p.getByText(notice).count(),0,'reading the page is not a slow connection');
    assert.ok(await p.evaluate(()=>actual.includes('/mobile/connect?')));
   },
+  // Android 11 without Health Connect (25 Dec 2026): « Service not available » on its screen, and no way out
+  async 'phone without Health Connect'(){
+   const p=await checking(),sentence='Health Connect n’est pas installé ou pas à jour sur ce téléphone.';
+   await p.evaluate(s=>{window.healthMissing=s;return reply();},sentence);
+   await p.getByRole('button',{name:sentence+' Ouvrir les connexions.',exact:true}).click();
+   await p.getByRole('button',{name:'Installer Health Connect',exact:true}).click();
+   assert.deepEqual(await p.evaluate(()=>window.opened),['https://play.google.com/store/apps/details?id=com.google.android.apps.healthdata']);
+   assert.deepEqual(await p.evaluate(()=>problems.map(x=>x.kind+' '+x.message)),[],'a state of the phone, not a problem of the app');
+   assert.ok(!await p.evaluate(()=>writes.some(u=>/\/api\/mobile\/(daily|nights)/.test(u))),'nothing sent');
+  },
  };
  let failed=0;
  await Promise.all(Object.entries(cases).map(async([name,run])=>{

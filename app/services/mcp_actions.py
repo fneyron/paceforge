@@ -87,6 +87,7 @@ def settings_of(plan: CoachingPlan, today: date) -> dict:
         "weekly_sessions": [{"weekday": tools.WEEKDAYS[f.day], "minutes": f.minutes, "name": f.name,
                              "written_by_the_plan": f.written} for f in co.fixed_of(plan)],
         "strength_sessions": not strength.is_off(plan), "adapted_to_recovery": plan.form_on_at is not None,
+        "light_week_every_4_weeks": (co.next_light_week(plan, today) or "auto"),
         "days_off": sorted(d.isoformat() for d in co.off_days(plan) if d >= today)}
     if pause:
         out["pause"] = {"from": pause[0].isoformat(), "resume_on": (pause[1] + timedelta(days=1)).isoformat()}
@@ -321,11 +322,18 @@ async def update_plan(db: AsyncSession, c: Caller, args: dict) -> dict:
     await _counted(db, c)
     plan = await co.get_plan(db, c.user.id)
     made = plan is None
-    if plan is not None and set(args) <= AVAILABILITY:  # the days alone: the progress of the plan stays
+    args = dict(args)
+    light = args.pop("light_week", None)
+    chosen = None if light in (None, "auto") else _day({"light_week": light}, "light_week")
+    if plan is not None and not args:  # the rhythm alone: nothing starts again
+        pass
+    elif plan is not None and set(args) <= AVAILABILITY:  # the days alone: the progress of the plan stays
         days, long_day, limit = _available(args, plan)
         await co.set_availability(db, plan, await co.clock(db, c.user), days, long_day, limit)
     else:
         plan = await _remake(db, c, plan, args)
+    if light is not None:
+        co.set_light_week(plan, chosen)
     return await _settled(db, c, plan, "plan created" if made else "plan updated")
 
 
@@ -563,6 +571,38 @@ async def write_sessions(db: AsyncSession, c: Caller, args: dict) -> dict:
     return out
 
 
+async def change_sessions(db: AsyncSession, c: Caller, args: dict) -> dict:
+    """The same change on every session of a span that the filters keep: all or none."""
+    first, last = _day(args, "from"), _day(args, "to")
+    if not 0 <= (last - first).days <= 366:
+        raise ToolError("from, to: in order, a year at most.")
+    drop = _flag(args, "delete", False)
+    change = {k: args[k] for k in ("sport", "kind", "minutes", "intensity") if args.get(k) is not None}
+    if drop == bool(change):
+        raise ToolError("Say what changes (sport, kind, minutes, intensity), or delete true, not both.")
+    weekday = _weekday(args, "only_weekday") if args.get("only_weekday") is not None else None
+    kind = _one_of(args, "only_kind", tools.KINDS) if args.get("only_kind") is not None else None
+    sport = _one_of(args, "only_sport", tools.SPORTS) if args.get("only_sport") is not None else None
+    state = await tools._writing(db, c)
+    plan, today = state.plan, state.clock.today
+    rows = [r for r in state.rows if first <= r.day <= last and _clearable(r, today)
+            and (weekday is None or r.day.weekday() == weekday) and (kind is None or r.kind == kind)
+            and (sport is None or co.row_sport(r, plan) == sport)]
+    if not rows:
+        raise ToolError("No session still to do matches: read the plan with get_training_plan.")
+    days = sorted({r.day for r in rows})
+    for row in rows:
+        if drop:
+            await co.remove(db, row, today, state.clock.now)
+            continue
+        try:
+            tools._changed(state, row, change)
+        except (ToolError, co.Invalid) as e:
+            raise ToolError(f"{row.day.isoformat()}: {e} Nothing was changed.") from None
+    return await _settled(db, c, plan, "sessions deleted" if drop else "sessions changed", changed=len(rows),
+                          dates=[d.isoformat() for d in days])
+
+
 async def restore_plan_sessions(db: AsyncSession, c: Caller, args: dict) -> dict:
     """« Séance d'origine » on a whole span: what a person wrote or removed there goes, the plan writes it again."""
     first, last = _day(args, "from"), _day(args, "to")
@@ -749,6 +789,16 @@ ACTIONS: dict[str, tuple] = {
         "first. restore_plan_sessions undoes it.",
         _schema({"sessions": {"type": "array", "maxItems": BATCH_MAX, "items": SESSION},
                  "replace_from": _DATE, "replace_to": _DATE}, ("sessions",)), _write(True, False)),
+    "change_sessions": (
+        change_sessions, "Changer plusieurs séances d’un coup",
+        "The same change to every session still to do between two days, filtered by weekday, kind or sport: delete "
+        "them, or set their sport, kind, duration or intensity. One call makes every Sunday a ride, or takes the "
+        "recovery runs off. Races, events, club and weekly sessions stay.",
+        _schema({"from": _DATE, "to": _DATE, "only_weekday": _WEEKDAY, "only_kind": tools._KIND,
+                 "only_sport": {"type": "string", "enum": list(tools.SPORTS)},
+                 "delete": {"type": "boolean"}, "sport": {"type": "string", "enum": list(tools.SPORTS)},
+                 "kind": tools._KIND, "minutes": tools._CONTENT["minutes"],
+                 "intensity": tools._CONTENT["intensity"]}, ("from", "to")), _write(True, True)),
     "restore_plan_sessions": (
         restore_plan_sessions, "Remettre les séances du plan",
         "Give days back to the plan: what the athlete or an assistant wrote, changed or removed there goes, and "
@@ -766,9 +816,10 @@ ACTIONS: dict[str, tuple] = {
     "update_plan": (
         update_plan, "Régler le plan",
         "Make the training plan, or change its settings: the goal and its race, the weekdays available, the long "
-        "session's day, the most a weekday session may last, the starting and peak weekly volumes. The sessions to "
+        "session's day, the most a weekday session may last, the starting and peak weekly volumes, which weeks are "
+        "lighter. Set the plan first (this, create_race, set_weekly_session), then touch up its sessions. Those to "
         "come are written again; those done, or written by the athlete or an assistant, stay. Changing anything but "
-        "the availability starts the progression again from this week. Give only what changes; a new plan needs goal, "
+        "the availability or the light weeks starts the progression again from this week. Give only what changes; a new plan needs goal, "
         "available_weekdays and starting_weekly_minutes. The answer gives the weeks as planned: when their minutes stay "
         "under the volume asked (each session grows gently from what was run lately), write them with write_sessions.",
         _schema({"goal": {"type": "string", "enum": list(GOALS)}, **_RACE_ID,
@@ -782,7 +833,10 @@ ACTIONS: dict[str, tuple] = {
                                              "maximum": cp.BASE_RANGE[1],
                                              "description": "What the athlete really does now, not what they aim at"},
                  "peak_weekly_minutes": {"type": "integer", "description":
-                                         "The biggest weeks; 0 for PaceForge's own, scaled to the race"}}),
+                                         "The biggest weeks; 0 for PaceForge's own, scaled to the race"},
+                 "light_week": {"type": "string", "description":
+                                "YYYY-MM-DD, a day of a lighter week: every 4th week from it is lighter. « auto »: "
+                                "PaceForge's own rhythm"}}),
         _write(True, True)),
     "delete_plan": (
         delete_plan, "Arrêter le coaching",

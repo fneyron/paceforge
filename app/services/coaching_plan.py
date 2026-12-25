@@ -406,6 +406,9 @@ class Inputs:
     doses: tuple[date, ...] = ()
     # the athlete's pauses, (first day, last day), apart from one another and in order; none: nothing changes
     pauses: tuple[tuple[date, date], ...] = ()
+    # the Monday of a lighter week the athlete chose: one every LIGHT_EVERY weeks from it, before and after; None: the
+    # 4th week of each block, counted from the plan's start
+    light: date | None = None
 
 
 @dataclass(frozen=True)
@@ -841,9 +844,12 @@ def week_targets(inp: Inputs, until: date) -> dict[date, dict]:
             shift += 1
         rel = k - anchor
         planned, capped = None, False
-        light = rel % LIGHT_EVERY == LIGHT_EVERY - 1 and not hold
+        # where this week stands in its block, 0 to 3: counted from the start, or set by the lighter week chosen
+        ahead = 0 if inp.light is None else LIGHT_EVERY - 1 - (inp.light - (m - timedelta(weeks=rel))).days // 7 % LIGHT_EVERY
+        spot = rel + ahead
+        light = spot % LIGHT_EVERY == LIGHT_EVERY - 1 and not hold
         # loading weeks behind it (a lighter week: 75 % of the last loading week, which the next one builds on)
-        steps = max(0, rel - rel // LIGHT_EVERY - shift - (1 if light else 0))
+        steps = max(0, rel - spot // LIGHT_EVERY - shift - (1 if light else 0))
         if hold:
             steps = max(0, rel - shift)
             volume = base * (1 + FORME_GROWTH) ** steps if base >= FORME_FLOOR else min(
@@ -880,7 +886,7 @@ def week_targets(inp: Inputs, until: date) -> dict[date, dict]:
         if reason == REALISE and not capped:
             reason = None
         out[m] = {"target": round5(volume), "light": light, "reason": reason if reason in REASONS else None,
-                  "easy": easy, "planned": round5(planned), "capped": capped, "rel": rel}
+                  "easy": easy, "planned": round5(planned), "capped": capped, "rel": spot}
         k, m = k + 1, m + timedelta(weeks=1)
     return out
 

@@ -1,4 +1,5 @@
 import { ApiError, CONSENT_REQUIRED } from './api';
+import { HEALTH_MISSING, HEALTH_UNSUPPORTED, HealthUnavailable } from './health-read';
 import type { HealthResult, SleepResult } from './types';
 
 export type WeightReceipt = { value: number; measured_at: string };
@@ -85,6 +86,8 @@ export async function syncHealth(d: Dependencies): Promise<SyncReport> {
     report.reconnect = e instanceof ApiError && e.status === 401;
     // The missing consent is a state, not a failed step: its sentence alone, once.
     if (e instanceof ApiError && e.consentRequired) { report.consent = true; report.notices.unshift(e.message); return; }
+    // The phone has no health store to read: a state too, and nothing « stays to sync »
+    if (e instanceof HealthUnavailable) { report.notices.unshift(e.message); return; }
     report.notices.unshift(`${stage} : ${e instanceof Error ? e.message : 'Synchronisation interrompue. Réessaie.'}`);
   };
   const confirm = (r: Receipt) => {
@@ -121,7 +124,7 @@ export async function syncHealth(d: Dependencies): Promise<SyncReport> {
   } catch (e) {
     failed(e, dailyStage); await save();
     // Authentication/transport failures cannot be repaired by reading 60 nights.
-    if (!report.consent) report.notices.push('Les nuits restent à synchroniser.');
+    if (!report.consent && !(e instanceof HealthUnavailable)) report.notices.push('Les nuits restent à synchroniser.');
     report.pending = false;
     await save(); return report;
   }
@@ -172,5 +175,6 @@ export function syncIssue(r: SyncReport, service: string): string {
   if (r.complete) return '';
   if (r.reconnect) return 'Reconnecte le téléphone dans Réglages.';
   if (r.consent) return consentIssue(r);
+  if ([HEALTH_MISSING, HEALTH_UNSUPPORTED].includes(r.notices[0])) return r.notices[0];
   return `${service} · ${r.notices[0] || 'Synchronisation interrompue. Réessaie.'}`;
 }

@@ -519,7 +519,7 @@ def inputs(plan: CoachingPlan, goal: cp.Goal, recent: tuple[tuple[date, int], ..
                      dict(plan.adaptations or {}), recent, intent=plan.intent if plan.intent in cp.INTENTS else None,
                      level=plan.level if plan.intent in cp.INTENTS else None, fixed=fixed_of(plan),
                      peak=plan.peak_minutes, weekday=plan.weekday_minutes, sport=plan_sport(plan), doses=doses_of(plan),
-                     occasions=occasions, pauses=pauses_of(plan))
+                     occasions=occasions, pauses=pauses_of(plan), light=light_week(plan))
 
 
 def own_rows(plan: CoachingPlan, rows: list) -> list:
@@ -626,7 +626,31 @@ def fixed_state(fixed: tuple[cp.Fixed, ...], plan: CoachingPlan | None = None) -
     corrected = (plan.fixed or {}).get("pace") if plan is not None else None
     if corrected:
         out["pace"] = corrected  # … and the threshold pace they corrected (services/plan_pace)
+    light = light_week(plan) if plan is not None else None
+    if light:
+        out["light"] = light.isoformat()  # … and the lighter week they chose (`set_light_week`)
     return out or None
+
+
+def light_week(plan: CoachingPlan) -> date | None:
+    """The Monday of a lighter week the athlete chose (one every four weeks from it); None: the plan's own."""
+    try:
+        return cp.monday_of(date.fromisoformat((plan.fixed or {}).get("light") or ""))
+    except (TypeError, ValueError):
+        return None
+
+
+def set_light_week(plan: CoachingPlan, day: date | None) -> None:
+    rest = {k: v for k, v in (plan.fixed or {}).items() if k != "light"}
+    if day is not None:
+        rest["light"] = cp.monday_of(day).isoformat()
+    plan.fixed = rest or None
+
+
+def next_light_week(plan: CoachingPlan, today: date) -> date | None:
+    """The next one after this week, by the rhythm chosen."""
+    chosen, monday = light_week(plan), cp.monday_of(today) + timedelta(weeks=1)
+    return None if chosen is None else monday + timedelta(weeks=(chosen - monday).days // 7 % cp.LIGHT_EVERY)
 
 
 def declined_days(plan: CoachingPlan) -> list[int]:

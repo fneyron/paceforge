@@ -1,6 +1,7 @@
 // Exercise the actual App component; WebView and HealthKit themselves are mocks.
 import React,{forwardRef,useEffect,useImperativeHandle,useRef,useState} from 'react';
 import {View} from './native-web';
+import {HealthUnavailable} from '../../../mobile/src/health-read';
 const w=window as any;
 w.writes=[];w.scripts=[];w.collects=0;w.navigations=[];w.refreshes=[];w.registered=[];w.tasks={};w.healthWatchers=[];
 // ?locked=1: the keychain is unreadable (iOS background launch on a locked phone) until unlock().
@@ -28,6 +29,8 @@ export const getRandomBytes=(n:number)=>crypto.getRandomValues(new Uint8Array(n)
 export const CryptoDigestAlgorithm={SHA256:'SHA256'};
 export const digestStringAsync=async()=> 'a'.repeat(64);
 export const openAuthSessionAsync=async(url:string)=>{w.authSessions=[...(w.authSessions||[]),url];return w.authResult||{type:'cancel'};};export const authorize=async()=>{};export const authorizationNeeded=async()=>false;
+// Android without Health Connect (w.healthMissing, the app's sentence)
+export const missing=async()=>w.healthMissing||'';
 // Background sync: task registration and HealthKit change subscriptions are recorded.
 export const BackgroundTaskStatus={Restricted:1,Available:2};export const BackgroundTaskResult={Success:1,Failed:2};
 export const defineTask=(name:string,run:any)=>{w.tasks[name]=run;};
@@ -41,7 +44,7 @@ export const enableHealthBackground=async()=>{w.registered.push(['healthkit']);}
 export const disableHealthBackground=async()=>{w.registered.push(['healthkit off']);};
 export const watchHealthChanges=(change:()=>void)=>{w.healthWatchers.push(change);w.healthChange=()=>w.healthWatchers.at(-1)();return()=>{};};
 export const changedMetrics=async(tokens:any)=>({daysBack:3,tokens});
-export const collect=async()=>{w.collects++;if(w.holdHealth)await new Promise(resolve=>{w.releaseHealth=resolve});// a weighing of yesterday: the engine keeps its digests 60 days back (background-engine HASH_DAYS), a fixed date
+export const collect=async()=>{w.collects++;if(w.healthMissing)throw new HealthUnavailable(w.healthMissing);if(w.holdHealth)await new Promise(resolve=>{w.releaseHealth=resolve});// a weighing of yesterday: the engine keeps its digests 60 days back (background-engine HASH_DAYS), a fixed date
 // would fall out of that window as the calendar moves on
 const day=new Date(Date.now()-86400000).toISOString().slice(0,10);
 return{days:w.emptyHealth?[]:[{date:day,metric:'weight',value:64,unit:'kg',sources:['Fixture'],measured_at:`${day}T08:00:00Z`}],complete:true,notices:[]}};

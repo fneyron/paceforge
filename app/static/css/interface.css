@@ -3736,28 +3736,6 @@ body:has(.pf-chatfab:not([hidden])) :is(.pf-page, .pf-cal-session.is-open > .pf-
 .pf-plainrace-edit > summary { padding-left: 16px; padding-right: 16px; }
 /* ── end of the races without a GPX ─────────────────────────────────────────────────────────────────────── */
 
-/* Réglages › « Problèmes rencontrés », the owner's (templates/problems.html): the tone on the row's drawing */
-.pf-prob > .pf-srow { padding: 12px 0; }
-.pf-prob.is-bad .pf-srow-ic { background: rgb(var(--pf-danger-soft)); color: rgb(var(--pf-danger)); }
-.pf-prob.is-warn .pf-srow-ic { background: rgb(var(--pf-warn-soft)); color: rgb(var(--pf-warn)); }
-.pf-prob.is-ok .pf-srow-ic { background: rgb(var(--pf-ok-soft)); color: rgb(var(--pf-ok)); }
-.pf-prob.is-muted .pf-srow-ic { background: rgb(var(--pf-line)); color: rgb(var(--pf-gray-600)); }
-.pf-prob-n { font-size: 0.875rem; font-weight: 600; font-variant-numeric: tabular-nums; color: rgb(var(--pf-gray-600)); }
-.pf-prob-n + .pf-srow-chev { margin-left: 0; }
-.pf-prob-people { display: flex; flex-wrap: wrap; gap: 12px 20px; margin: 20px 0 24px; padding: 0 3px; list-style: none; }
-.pf-prob-people li { display: grid; justify-items: center; gap: 2px; min-width: 4.5rem; font-size: 0.875rem; }
-.pf-prob-people small { font-size: 0.8125rem; color: rgb(var(--pf-gray-600)); }
-.pf-prob-face { display: flex; align-items: center; justify-content: center; width: 48px; height: 48px; margin-bottom: 4px; border-radius: 50%; background: rgb(var(--pf-soft)); font-size: 1.125rem; font-weight: 700; box-shadow: 0 0 0 3px rgb(var(--pf-state-alert)); }
-.pf-prob-people .is-warn .pf-prob-face { box-shadow: 0 0 0 3px rgb(var(--pf-state-warn)); }
-.pf-prob-way { display: flex; justify-self: stretch; margin: 4px 0 0; padding: 0; list-style: none; }
-.pf-prob-way li { position: relative; flex: 1 1 0; padding: 20px 4px 0 0; font-size: 0.75rem; line-height: 1.3; color: rgb(var(--pf-gray-600)); }
-.pf-prob-way li::before { content: ""; position: absolute; top: 4px; left: 0; z-index: 1; width: 12px; height: 12px; border-radius: 50%; background: rgb(var(--pf-line)); }
-.pf-prob-way li:not(:last-child)::after { content: ""; position: absolute; top: 9px; left: 0; right: 0; height: 2px; background: rgb(var(--pf-line)); }
-.pf-prob-way .is-done::before, .pf-prob-way .is-done:not(.is-last)::after { background: rgb(var(--pf-state-ok)); }
-.pf-prob-way .is-last { font-weight: 600; color: rgb(var(--pf-ink)); }
-.pf-prob-way .is-last::before { background: rgb(var(--pf-state-warn)); }
-.pf-prob-code { justify-self: stretch; margin: 0; overflow-x: auto; font-size: 0.75rem; line-height: 1.5; color: rgb(var(--pf-gray-600)); }
-
 /* ── Santé at a glance (owner, 2026-12-24: « Il y a des I partout beaucoup de texte rends ça plus visuel stp ») ──
    One (i) for the page, one line over each chart (name, value), the usual range named and numbered in the drawing. */
 .pf-sante4 .pf-viz-read2.has-heading { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; margin: 0 0 4px; min-height: 30px; }

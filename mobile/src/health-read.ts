@@ -5,6 +5,15 @@ export class HealthReadTimeout extends Error {
 export class HealthAuthorizationRequired extends Error {}
 export class HealthDataLocked extends Error {}
 
+// Health Connect is an app of its own before Android 14: a phone may not have it, or an old one. A state of the
+// phone, not a failed read: its sentence alone, and the store one tap away (DevicesScreen).
+export const HEALTH_MISSING = 'Health Connect n’est pas installé ou pas à jour sur ce téléphone.';
+export const HEALTH_UNSUPPORTED = 'Health Connect n’existe pas pour ce téléphone.';
+export const HEALTH_STORE = 'https://play.google.com/store/apps/details?id=com.google.android.apps.healthdata';
+export class HealthUnavailable extends Error {}
+/** The library's status (1: never on this phone, 2: to install or update, 3: there); '' when it can be read. */
+export const healthMissing = (status: number) => status === 3 ? '' : status === 2 ? HEALTH_MISSING : HEALTH_UNSUPPORTED;
+
 // Nitro can expose an NSError as properties or just its description. Only a
 // specific HealthKit refusal identifies a locked store; arbitrary JS/native
 // failures (including processing errors) do not establish that the phone locks.

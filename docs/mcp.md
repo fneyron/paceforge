@@ -29,9 +29,10 @@ et autorise. Claude lit alors son plan et y écrit des séances. Une séance éc
 | `add_session`, `update_session`, `move_session` | par les fonctions de Coaching (`services/coaching`), mêmes règles et mêmes refus ; intensité et allure comme dans « Modifier » ; `update_session` change aussi le sport (la récup du dimanche faite à vélo) |
 | `delete_session` | une séance encore à faire ; celle du plan n’est pas réécrite ce jour-là |
 | `write_sessions` | jusqu’à 60 séances en un appel, tout ou rien ; avec une période, elles remplacent ce que le plan y avait encore à faire |
+| `change_sessions` | le même changement (supprimer, sport, type, durée, intensité) sur toutes les séances d’une période, d’un jour de la semaine |
 | `restore_plan_sessions` | rend une période au plan : ses propres séances reviennent |
 | `record_session` | faite, pas faite, ressenti, note |
-| `update_plan` | créer ou régler le plan : objectif et course, jours, sortie longue, limite en semaine, volume de départ et de pic |
+| `update_plan` | créer ou régler le plan : objectif et course, jours, sortie longue, limite en semaine, volume de départ et de pic, semaines légères |
 | `pause_plan`, `resume_plan`, `set_days_off` | pause, jours indisponibles |
 | `set_weekly_session`, `add_club_session`, `set_strength`, `set_recovery_adaptation` | séance de chaque semaine, séance club, renforcement, « Adapter à ma forme » |
 | `set_training_paces` | l’allure au seuil corrigée jusqu’à une date (plus bas) |
@@ -40,7 +41,11 @@ et autorise. Claude lit alors son plan et y écrit des séances. Une séance éc
 | `update_profile`, `record_lactate_test`, `record_muscle_test` | FC maximale, puissance seuil ; poids et tests avec la case santé |
 | `sync_watch` | lire COROS tout de suite |
 
-60 changements par heure et par compte (`write_sessions` en compte un), 60 appels par minute, 2 000 par jour.
+200 changements par heure et par compte (`write_sessions` en compte un), 60 appels par minute, 2 000 par jour.
+
+**Quand la liste d’outils change** : Claude garde la liste lue une fois pour une adresse, parfois après une reconnexion
+(anthropics/claude-ai-mcp, tickets 137 et 1182 ; vu chez le propriétaire le 25 déc. 2026, 14 outils au lieu de 34). Remède :
+supprimer le connecteur et le remettre ; sinon `/mcp/2`, le même serveur sous une adresse que Claude n’a jamais lue.
 
 ## Tout ce que l’athlète peut régler
 
@@ -49,7 +54,11 @@ l’allure de son plan : « Donne toute les capacités au mcp ». `app/services/
 
 - **Aucune règle à part** : chaque outil passe par la fonction du bouton de l’app, avec ses refus. La réponse redit les
   réglages obtenus et les semaines à venir (phase, semaine légère, minutes prévues).
-- **Les semaines légères et la semaine type** ne sont pas des réglages : Claude les écrit avec `write_sessions`. La
+- **Régler d’abord, retoucher ensuite** (25 déc. 2026 : 120 changements un par un pour réécrire un plan) : courses,
+  `update_plan`, deux `set_weekly_session`, puis `change_sessions` (« le dimanche à vélo »).
+- **Les semaines légères** : une sur quatre, comptée depuis le début du plan, ou depuis la semaine choisie
+  (`coaching_plans.fixed["light"]`, `co.set_light_week`). « Modifier mon plan » la dit et l’annule.
+- **La semaine type** n’est pas un réglage : Claude l’écrit avec `write_sessions`. La
   première séance d’un jour prend la place de celle du plan (« Séance d’origine » marche encore), les autres partent. Les
   courses, les événements, les séances club et la séance de chaque semaine au contenu libre restent.
 - **Une course créée après coup** prend son jour, même si une séance y avait été écrite ou supprimée à la main
