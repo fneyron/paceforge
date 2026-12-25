@@ -266,7 +266,7 @@ async def failed(db: AsyncSession, user_id: int, brand: str, message: str, user_
 async def sweep(db: AsyncSession) -> int:
     """The attempts left on the way become problems; the old problems go. How many were left. Stopped at our own page
     (« Continuer avec Garmin »), shown and left without a touch: the athlete's choice, not a failure. The apps before
-    1.1.0 (14) do not say that their sheet was closed (five false alerts, 25 Dec 2026)."""
+    1.1.0 (14) do not say that their sheet was closed (four false alerts, 25 Dec 2026)."""
     limit = _now() - LEFT_AFTER
     rows = (await db.scalars(select(ConnectAttempt).where(ConnectAttempt.updated_at < limit)
                              .with_for_update(skip_locked=True))).all()
