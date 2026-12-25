@@ -1652,7 +1652,13 @@ courses n’est ajouté au dossier. L’objectif et le temps prévu sont ceux de
 
 **La fermer** (propriétaire, le même jour : « la fenêtre de chat il faut pouvoir la fermer facilement »). Une croix en haut à
 droite, un glissement vers le bas depuis l’en-tête (ou depuis les messages tant qu’ils tiennent à l’écran), Échap sur ordinateur
-quand le champ est vide. Les trois suivent le même lien `.pf-back` : la page d’où l’on vient, comme on l’a laissée.
+quand le champ est vide.
+
+**Par-dessus la page** (propriétaire, 25 décembre 2026 : « quand je réduis le chat ça recharge la page coaching […] ce n’est pas
+fluide »). Le bouton n’ouvre plus une page : la discussion se pose sur celle où l’on est, qui reste chargée dessous
+(`static/js/chat-button.js` ; tout l’écran sur téléphone, une fenêtre à côté du plan sur ordinateur). La fermer ne demande rien au
+serveur. « Appliquer » redessine le calendrier dessous pendant que la discussion est encore ouverte. L’adresse
+`/coaching/discussion` reste une page entière : nouvel onglet, sans JavaScript, réponse refusée.
 
 **Le planning du club en photo ou en PDF** (le même jour : « il faut pouvoir uploader les séances de son club aussi »).
 `services/chat_files.py` : une photo est réduite par la page (1 600 px, JPEG) et perd ses métadonnées, dans la page puis sur le

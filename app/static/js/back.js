@@ -165,19 +165,21 @@
   });
 
   function top() { scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' }); }
-  function shown() {  // the way back on screen: an open session's « Retour » first, then the page's
+  function chat() { return document.querySelector('.pf-chat-over .pf-chat-close'); }   // the chat over the page (chat-button.js)
+  function shown() {  // the way back on screen: the chat's cross, then an open session's « Retour », then the page's
+    if (chat()) return chat();
     var all = Array.prototype.slice.call(document.querySelectorAll('.pf-cal-session.is-open [data-sclose], a.pf-back:not([data-sclose])'));
     return all.filter(function (a) { return !a.matches('.pf-old-shell-only') && a.getClientRects().length; })[0] || null;
   }
   window.paceforgeBack = function () {
-    var a = document.querySelector('.pf-coach-addmenu[open] [data-pclose]') || shown();   // the day's panel first
+    var a = chat() || document.querySelector('.pf-coach-addmenu[open] [data-pclose]') || shown();   // the day's panel first
     if (a) a.click();
     return !!a;
   };
   // the active tab touched again: its page from the top, then its first state (Coaching: today); a page opened from
   // it: back to the tab
   window.paceforgeTabAgain = function (path) {
-    var open = document.querySelector('.pf-coach-addmenu[open] [data-pclose], .pf-cal-session.is-open [data-sclose]');
+    var open = chat() || document.querySelector('.pf-coach-addmenu[open] [data-pclose], .pf-cal-session.is-open [data-sclose]');
     if (open) { open.click(); return true; }
     if (screen(location.href) === path) {
       if (scrollY > 8) top();
@@ -212,7 +214,7 @@
       if (!slide.el) {
         if (Math.abs(dy) > 10 && Math.abs(dy) > dx) { slide = null; return; }   // a scroll
         if (dx < 8) return;
-        slide.el = slide.link.closest('.pf-cal-sbody') || document.getElementById('main-content') || document.body;
+        slide.el = slide.link.closest('.pf-cal-sbody, .pf-chat-over > .pf-chat-page') || document.getElementById('main-content') || document.body;
         root.classList.add('pf-sliding');
         slide.el.style.boxShadow = '-8px 0 24px rgb(0 0 0 / .12)';
       }
@@ -231,7 +233,7 @@
       setTimeout(function () {
         s.link.click();
         // a session closed in place: its panel is ready to open again; a page that stayed (a save failed) comes back
-        setTimeout(function () { if (slide === s) rest(); }, s.link.matches('[data-sclose]') ? 60 : 4000);
+        setTimeout(function () { if (slide === s) rest(); }, s.link.matches('[data-sclose], .pf-chat-over *') ? 60 : 4000);
       }, still ? 0 : 150);
     };
     document.addEventListener('touchend', end, { passive: true });
