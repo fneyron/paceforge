@@ -1,0 +1,15 @@
+{#- A session done, drawn one way everywhere (services/session_result.py; owner, 25 Dec 2026: « un même module réutiliser »):
+    `graph` its laps or its kilometres, `figures` its figures in one grid. The run's page puts each in a card, the day a
+    follower opens puts them in the session's own block. -#}
+{% import "partials/_viz.html" as vz %}
+{% macro figures(facts) -%}
+<div class="pf-result-grid">
+    {% for f in facts %}<div>
+        <p class="pf-tile-label">{{ f.label }}</p>
+        <p class="pf-result-v">{{ f.value }}{% if f.unit %}<small>{{ "" if f.unit[0] == "/" else " " }}{{ f.unit }}</small>{% endif %}{% if f.note %}<small class="pf-result-note">{{ f.note }}</small>{% endif %}</p>
+    </div>{% endfor %}
+</div>
+{%- endmacro %}
+{% macro graph(c) -%}
+{% if c and c.figure %}<div class="pf-laps-chart">{{ vz.viz_laps(c.figure) }}</div>{% endif %}
+{%- endmacro %}

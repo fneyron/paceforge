@@ -179,12 +179,12 @@ async def test_a_done_session_says_planned_and_done_with_its_laps_and_five_label
     assert "Raccourcie · 40 min sur 55 min prévues (73\u00a0%)" in detail
     # the card opens the run's page, the one page of a session done (owner, 23 Dec 2026): planned, done, ressenti, laps
     assert f'id="ressenti" href="/activity/{tue.activity_id}#ressenti"' in detail and "data-feel" not in detail
-    assert f'data-href="/activity/{tue.activity_id}"' in cell
+    assert f'data-href="/activity/{tue.activity_id}#ressenti"' in cell and "Dis ton ressenti" in cell
     page = (await client.get(f"/activity/{tue.activity_id}")).text
     detail = page.split('id="seance"')[1].split("</section>")[0]
     assert re.search(r"<b>Prévu</b> 55.min", detail), detail[:900]
     assert "15 min de moins que prévu." in detail
-    assert page.index('id="seance"') < page.index("Distance</p>") < page.index('data-viz-key="intervalles"')
+    assert page.index('id="seance"') < page.index('data-viz-key="intervalles"') < page.index("Distance</p>")
     # the ressenti: five buttons, each with its word; #ressenti on it (no sentence saying what it is for: removed on
     # 8 Dec 2026, owner: texte inutile)
     assert "Ton ressenti ajuste les semaines suivantes." not in detail and 'id="ressenti"' in detail

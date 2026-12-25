@@ -210,9 +210,11 @@ async def test_the_page_draws_the_laps_above_their_table_and_only_with_it(as_use
     assert card.index('data-viz-key="intervalles"') < card.index('<tbody id="laps-rows"')
     assert card.count('class="pf-lap-row hover:bg-gray-50/50" data-i="') == 33
     assert 'data-i="32"' in card.split('<tbody id="laps-rows"')[1]
-    for a in (steady, bare):
-        page = (await as_user.get(f"/activity/{a.id}")).text
-        assert "Intervalles <span" not in page and "intervalles" not in page and "pf-viz.js" not in page
+    page = (await as_user.get(f"/activity/{steady.id}")).text  # the same drawing, of kilometres nobody calls intervals
+    assert 'data-viz-key="kilometres"' in page and "Par kilomètre</h3>" in page and "pf-viz.js" in page
+    assert "Intervalles <span" not in page and page.count('class="pf-lap-row') == 10
+    page = (await as_user.get(f"/activity/{bare.id}")).text
+    assert "data-viz-key" not in page and "pf-viz.js" not in page and "Par kilomètre" not in page
     page = (await as_user.get(f"/activity/{odd.id}")).text
     assert "Intervalles <span" in page and 'data-viz-key="intervalles"' not in page and "pf-viz.js" not in page
 
@@ -276,3 +278,40 @@ async def test_the_page_hides_auto_laps_whatever_their_count_and_keeps_real_ones
     await db_session.flush()
     assert "Intervalles <span" not in (await as_user.get(f"/activity/{a.id}")).text
     assert "Intervalles <span" in (await as_user.get(f"/activity/{b.id}")).text  # as many laps as kilometres
+
+
+def test_a_run_nobody_cut_is_drawn_by_the_watch_s_own_kilometres():
+    """Owner, 25 Dec 2026: « Pourquoi ce n'est pas graphique comme Stella le résultat de séance », then « garde l'auto lap
+    s'il est activé » and « ne le met pas s'il est désactivé »."""
+    from app.services import session_result as sr
+
+    laps = [{"distance": 1000, "moving_time": 440, "average_heartrate": 102},
+            {"distance": 1002, "moving_time": 420, "average_heartrate": 104},
+            {"distance": 998, "moving_time": 415, "average_heartrate": 101}, {"distance": 20, "moving_time": 2}]
+    c = sr.chart(laps, "Run", distance=3020, seconds=1290)
+    fig, d = c["figure"], data(c["figure"])
+    assert c["title"] == "Par kilomètre" and c["km"] and fig["lap_word"] == "kilomètre"
+    assert not any(b["effort"] for b in fig["bars"]) and min(b["y"] for b in fig["bars"]) >= al.TOP
+    assert d["r"][0] == [f"Kilomètre{NBSP}1", "7:20/km", f"102{NNBSP}bpm"]
+    assert d["rest"][0].startswith("3,02") and d["rest"][2].endswith("3")  # the last 20 m are never the fastest
+    assert [r["label"] for r in fig["refs"]] == ["7:07"]  # one line: the run's own mean, its « Allure »
+    assert sr.chart([{"distance": 1609, "moving_time": 500}] * 3, "Run")["title"] == "Par mile"
+    assert sr.chart(laps_fixture.track_session(), "Run")["title"] == "Intervalles"
+    # auto-lap off (one lap for the whole run), no lap, nothing to measure: no kilometre is made up
+    assert sr.chart([{"distance": 3020, "moving_time": 1290}], "Run") is None
+    assert sr.chart(None, "Run") is None and sr.chart(None, "WeightTraining") is None
+
+
+def test_a_session_s_figures_are_written_once():
+    from app.services import session_result as sr
+
+    f = sr.facts("Run", distance=3760, seconds=1591, speed=3760 / 1591, dplus=2, hr=102, hr_max=157, cadence=82,
+                 watts=177, calories=231)
+    assert [(x["value"], x["unit"]) for x in f] == [
+        ("3,76", "km"), ("26'31\"", ""), ("7:03", "/km"), ("2", "m"), ("102", "bpm"), ("157", "bpm"),
+        ("164", "pas/min"), ("177", "W"), ("231", "kcal")]
+    assert sr.brief(f) == [f"3,76{NNBSP}km", "26'31\"", "7:03/km"]
+    assert sr.brief(f, said=True) == [f"3,76{NNBSP}km", "7:03/km"]
+    assert [x["label"] for x in sr.facts("WeightTraining", distance=0, seconds=1800)] == ["Durée"]
+    ride = sr.facts("Ride", distance=30000, seconds=3600, speed=30000 / 3600, cadence=88)
+    assert ride[2]["value"].startswith("30") and (ride[3]["value"], ride[3]["unit"]) == ("88", "tr/min")

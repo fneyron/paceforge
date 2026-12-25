@@ -181,7 +181,7 @@ source : un écran qui mêle COROS et Garmin dit les deux.
 |---|---|
 | Activités, sous le titre (si une séance de la liste vient de Garmin) | « Données fournies par Garmin » |
 | Activités, chaque séance Garmin de la liste  | « mer 02/12 · Garmin Forerunner 965 » |
-| Une activité : sous la date, et dans le pli « Intervalles » au-dessus du graphique des tours | « Données fournies par Garmin Forerunner 965 » (« … par Garmin » sans modèle) |
+| Une activité : sous la date, et dans la carte du dessin (« Intervalles », « Par kilomètre »), au-dessus de lui | « Données fournies par Garmin Forerunner 965 » (« … par Garmin » sans modèle) |
 | Santé, sous « Aujourd’hui » (au-dessus des cadrans) | « Données fournies par Garmin » (les mesures ne nomment pas d’appareil) ; la ligne de pied de page ne la répète pas quand Garmin est la seule marque |
 | Santé, sous l’en-tête de Sommeil, et de Corps s’il contient une pesée Garmin (pas pour un poids tapé dans Réglages) | « Données fournies par Garmin » |
 | Santé, sous l’en-tête de Récupération, Entraînement (charge), Forme, et de Zones de FC si elles viennent des sorties | « Calculé à partir de données d’appareils Garmin » |

@@ -108,4 +108,4 @@ async def test_the_activity_pages_print_the_decimal_comma(as_user, db_session, t
     await db_session.flush()
     assert ">12,35<small" in (await as_user.get("/activities")).text
     detail = (await as_user.get(f"/activity/{act.id}")).text
-    assert "12,35 <span" in detail and ">1,2 km<" in detail
+    assert "12,35<small> km" in detail and ">1,2 km<" in detail

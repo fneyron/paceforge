@@ -1,4 +1,4 @@
-"""Activity detail page — light version (laps drawn and listed, splits).
+"""Activity detail page — light version (laps drawn and listed).
 
 The AI-analysis flow that used to live here is gone; this page must never
 promise it. What it does offer: a bridge to the simulator
@@ -22,8 +22,7 @@ from app.models.route import Route
 from app.models.user import User
 from app.schemas.activity import ActivityDetail
 from app.services.activity_dedupe import sport_group
-from app.services import coros_data, garmin_data
-from app.services.activity_laps import auto_laps, lap_chart
+from app.services import coros_data, garmin_data, session_result
 from app.services.coaching_plan import RESSENTI
 from app.services.viz import d_short, fr_int, fr_num
 
@@ -87,10 +86,14 @@ async def activity_detail(
         candidates.sort(key=lambda r: abs(r.total_distance_km - dist_km))
         compare_routes = candidates[:_COMPARE_MAX]
 
-    # « Intervalles » (the table and its chart): more than two laps, unless the watch cut them by itself at each
-    # kilometre (activity_laps.auto_laps; then « Par kilomètre » says it)
-    laps = detail.laps or []
-    show_laps = len(laps) > 2 and not auto_laps(laps)
+    # the result drawn, then its figures: the module Coaching reads too (services/session_result)
+    outcome = {
+        "chart": session_result.chart(detail.laps, detail.sport_type, distance=detail.distance,
+                                      seconds=detail.moving_time),
+        "facts": session_result.facts(
+            detail.sport_type, distance=detail.distance, seconds=detail.moving_time, speed=detail.average_speed,
+            dplus=detail.total_elevation_gain, hr=detail.average_heartrate, hr_max=detail.max_heartrate,
+            cadence=detail.average_cadence, watts=detail.average_watts, calories=detail.calories)}
 
     garmin_source = ((await garmin_data.sources_of(db, [activity_id])).get(activity_id)
                      if activity.garmin_activity_id is not None else None)
@@ -112,9 +115,7 @@ async def activity_detail(
             "user": user,
             "activity": detail,
             "compare_routes": compare_routes,
-            "show_laps": show_laps,
-            # the laps as bars above their table, shown with it
-            "laps_chart": lap_chart(detail.laps, detail.sport_group) if show_laps else None,
+            "result": outcome,
             "back": _back(request, session),
             "seance": session,
             "ressenti": list(enumerate(RESSENTI, start=1)),
