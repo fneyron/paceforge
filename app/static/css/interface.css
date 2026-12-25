@@ -18,6 +18,12 @@ html { -webkit-text-size-adjust: 100%; }
 /* .pf-native-agenda: the shell opens « Connecter Google Agenda / Outlook » in the system's sign-in sheet (Google
    refuses a WebView). An installed app older than that keeps « Mon agenda » as it was: the address to paste. */
 .pf-native:not(.pf-native-agenda) [data-agenda-connect], .pf-native:not(.pf-native-agenda) .pf-coach-connect-note { display: none !important; }
+/* .pf-native-signin: the shell opens the sign-in without a password in the system's sheet (a WebView has no passkey).
+   An installed app older than that keeps the password alone. */
+.pf-native:not(.pf-native-signin) .pf-passkey { display: none !important; }
+.pf-passkey [hidden] { display: none !important; }
+.pf-or { display: flex; align-items: center; gap: 12px; margin: 16px 0; font-size: .8125rem; color: rgb(var(--pf-gray-500)); }
+.pf-or::before, .pf-or::after { content: ""; flex: 1; border-top: 1px solid rgb(var(--pf-line)); }
 /* .pf-native-calendar: the shell reads the iPhone's calendar itself (EventKit) for « Mon agenda »: its button, its
    « Ouvrir les réglages » and the note only then; everywhere else one quiet line says iCloud is linked from the app. */
 html:not(.pf-native-calendar) .pf-phone-calendar, html:not(.pf-native-calendar) .pf-coach-connect-note.is-phone-only { display: none !important; }
