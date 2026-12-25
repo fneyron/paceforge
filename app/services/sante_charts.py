@@ -135,7 +135,7 @@ def orbit(nights, hrv_days: dict, trend: dict, sessions, today: date) -> dict | 
         tst = nt.night_value(nights, d, "tst24") if d in nights else None
         v, band = hrv_days.get(d, (None, None))
         m = minutes.get(d, 0.0)
-        sleep.append(round(tst / 60, 2) if tst else None)
+        sleep.append(round(tst / 60, 4) if tst else None)
         hrv.append(round(v, 1) if v is not None else None)
         mean.append(trend["mean"].get(d))
         lo.append(round(band[0], 1) if band else None)

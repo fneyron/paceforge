@@ -31,7 +31,7 @@ def test_a_night_signal_wears_the_status_of_its_card(key, status, tone):
 def test_one_night_out_of_the_range_never_concludes():
     g = sg.build({"vfc": _card("vfc", mean=70, night=55, lo=60, hi=80, status="in")})["vfc"]
     night = next(r for r in g["rows"] if r["name"] == "Cette nuit")
-    assert night["tone"] == "warn" and "ne suffit pas" in night["text"]
+    assert night["tone"] is None and "ne suffit pas" in night["text"]
     assert g["scale"]["lo"] < g["scale"]["at"] < g["scale"]["hi"]  # the week's mean, not the night, on the line
 
 
