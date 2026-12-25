@@ -16,6 +16,7 @@ idée des problèmes », « Ça ne devrait pas rester inaperçu ». Rien n’est
 | Serveur injoignable, demande refusée | pages | non, page seulement |
 
 Une connexion se suit en quatre pas : bouton touché, fenêtre demandée, fenêtre ouverte, page de la marque ouverte.
+Une fenêtre refermée par l’utilisateur est dite par l’app (`annule`) : ce n’est pas une panne, aucun mail.
 Le pas atteint dit où elle s’est arrêtée. Une connexion réussie range les échecs d’avant dans « Réglés depuis ».
 
 Les apps déjà installées envoient ce que voient les pages du site et le serveur. Les messages propres à l’app et ses

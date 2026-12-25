@@ -1018,7 +1018,7 @@ function Companion() {
 
   // The page's Réglages icon tapped during a sync (a few seconds after opening): it opens once the sync is over
   const openAskedSettings = useEffectEvent(() => { if (settingsAsked) openTab('devices'); });
-  useEffect(() => { if (settingsAsked && !busy && !leaving && !pageRefreshing && ready) openAskedSettings(); }, [settingsAsked, busy, leaving, pageRefreshing, ready]);
+  useEffect(() => { if (settingsAsked && !busy && !leaving && ready) openAskedSettings(); }, [settingsAsked, busy, leaving, ready]);
 
   function openTab(next: Tab) {
     setSettingsAsked(false); setConnectAsked(null);
@@ -1198,9 +1198,10 @@ function Companion() {
           }
           // « Plans hors connexion » is gone: a page cached before its links left opens nothing
           if (request.url.startsWith('paceforge://offline')) return false;
-          // while the page refreshes behind (or the app is not ready yet), reading the connections cannot start: Réglages
-          // opened then showed only « Réessayer » (owner's capture, 25 Dec 2026). Remembered, opened once that is over
-          if (request.url === 'paceforge://devices') { if (busy || leaving || pageRefreshing || !ready) setSettingsAsked(true); else openTab('devices'); return false; }
+          // before the app is ready, reading the connections cannot start: Réglages opened then showed only « Réessayer »
+          // (owner's capture, 25 Dec 2026). Remembered, opened once that is over. A refresh behind (up to two minutes)
+          // no longer holds it (start's overRefresh)
+          if (request.url === 'paceforge://devices') { if (busy || leaving || !ready) setSettingsAsked(true); else openTab('devices'); return false; }
           if (request.url === 'paceforge://health') { openHealth(); return false; }
           // Coaching › « S’abonner au calendrier »: the system's calendar app takes the feed and offers the subscription.
           const feed = calendarFeedUrl(request.url);
