@@ -280,6 +280,12 @@ async def update_session(db: AsyncSession, c: Caller, args: dict) -> dict:
     row = _find(state, args)
     if row.status != co.PLANNED:
         raise ToolError("Only a session still to do can be changed.")
+    _changed(state, row, args)
+    return await _written(db, c, state, row, "updated")
+
+
+def _changed(state: co.State, row: CoachingSession, args: dict) -> None:
+    """« Modifier » on one session: only what is given."""
     kind = _one_of(args, "kind", KINDS) if args.get("kind") is not None else row.kind
     if args.get("sport") is not None:
         co.change_sport(row, state.plan, state.clock.now, str(_one_of(args, "sport", SPORTS)), kind=kind,
@@ -292,7 +298,6 @@ async def update_session(db: AsyncSession, c: Caller, args: dict) -> dict:
             raise ToolError(f"minutes: from {co.MINUTES_RANGE[0]} to {co.MINUTES_RANGE[1]}.")
         level, pace = _aim(args, kind, cp.is_bike(row.structure))
         co.edit(row, state.clock.now, kind=kind, minutes=minutes, origin="athlete", level=level, pace=pace)
-    return await _written(db, c, state, row, "updated")
 
 
 async def move_session(db: AsyncSession, c: Caller, args: dict) -> dict:

@@ -404,3 +404,58 @@ async def test_a_plan_written_by_hand_meets_its_race_and_its_volume(client, athl
     assert [r.minutes for r in there if r not in race] == ([20] if before == "written" else [])  # theirs is not lost
     await _ok(client, token, "get_training_plan")
     assert len(await _live(db_session, athlete, sunday, sunday)) == len(there)
+
+
+async def test_a_plan_is_set_in_a_handful_of_calls(client, athlete, db_session, same_today):  # noqa: F811
+    """What took 120 changes one by one (owner, 25 Dec 2026): races, two weekly sessions, Sunday by bike, light weeks."""
+    token = await _token(client, athlete)
+    race = await _ok(client, token, "create_race", name="Grand trail", sport="trail", distance_km=99,
+                     elevation_gain_m=6900, date=(same_today + timedelta(days=155)).isoformat())
+    days = ["tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"]
+    monday = cp.monday_of(same_today)
+    await _ok(client, token, "update_plan", goal="race", race_id=race["race"]["id"], available_weekdays=days,
+              long_session_weekday="saturday", starting_weekly_minutes=420, peak_weekly_minutes=540)
+    for weekday in ("wednesday", "friday"):
+        await _ok(client, token, "set_weekly_session", weekday=weekday, minutes=60)
+    for ahead in range(4):  # any week of the four
+        chosen = monday + timedelta(weeks=4 + ahead)
+        out = await _ok(client, token, "update_plan", light_week=(chosen + timedelta(days=2)).isoformat())
+        light = [date.fromisoformat(w["monday"]) for w in out["weeks"] if w["light_week"]]
+        assert chosen in light and all((d - chosen).days % 28 == 0 for d in light) and len(light) >= 3
+        assert (date.fromisoformat(out["settings"]["light_week_every_4_weeks"]) - chosen).days % 28 == 0
+        minutes = {w["monday"]: w["planned_minutes"] for w in out["weeks"]}
+        assert minutes[chosen.isoformat()] < minutes[(chosen - timedelta(weeks=1)).isoformat()]
+    first, last = same_today + timedelta(days=1), same_today + timedelta(days=100)
+    out = await _ok(client, token, "change_sessions", **{"from": first.isoformat(), "to": last.isoformat()},
+                    only_weekday="sunday", sport="cycling", kind="easy", minutes=90)
+    rows = await _live(db_session, athlete, first, last)
+    sundays = [r for r in rows if r.day.weekday() == 6]
+    assert out["changed"] == len(sundays) >= 13
+    assert all(cp.is_bike(r.structure) and r.minutes == 90 for r in sundays)
+    assert not any(cp.is_bike(r.structure) for r in rows if r.day.weekday() != 6)
+    # the page says the rhythm chosen and gives the plan's own back; the rides stay
+    login(client, athlete)
+    assert "coach-light-auto" in (await client.get("/coaching?refaire=1")).text
+    assert (await client.post("/coaching/semaines-legeres/auto")).status_code == 303
+    assert "coach-light-auto" not in (await client.get("/coaching?refaire=1")).text
+    client.cookies.clear()
+    out = await _ok(client, token, "change_sessions", **{"from": first.isoformat(), "to": last.isoformat()},
+                    only_sport="cycling", delete=True)
+    assert out["changed"] == len(sundays)
+    assert not any(r.day.weekday() == 6 for r in await _live(db_session, athlete, first, last))
+    span = {"from": first.isoformat(), "to": last.isoformat()}
+    for bad in (span, {**span, "delete": True, "minutes": 40}, {**span, "only_sport": "cycling", "minutes": 40},
+                {**span, "minutes": 5}):
+        await _no(client, db_session, athlete, token, "change_sessions", **bad)
+
+
+def test_the_light_week_chosen_moves_the_rhythm_not_the_progression():
+    start = date(2026, 12, 21)
+    inp = cp.Inputs((1, 2, 3, 4, 5, 6), 5, 420, start, peak=540)
+    until = start + timedelta(weeks=16)
+    own = cp.week_targets(inp, until)
+    same = cp.week_targets(cp.replace(inp, light=start + timedelta(weeks=3)), until)
+    assert same == own  # the plan's own rhythm, said
+    moved = cp.week_targets(cp.replace(inp, light=start + timedelta(weeks=4)), until)
+    assert [i for i, m in enumerate(sorted(moved)) if moved[m]["light"]] == [0, 4, 8, 12, 16]
+    assert cp.blocks(cp.replace(inp, light=start + timedelta(weeks=4)), until)[0][0] == start + timedelta(weeks=1)
