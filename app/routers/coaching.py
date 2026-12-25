@@ -459,7 +459,7 @@ RACE_FIELDS = ("race_type", "race_name", "race_date", "race_km", "race_climb", "
 
 
 def _race_fields(values) -> dict:
-    """What « Ajouter une course » typed, as the form sends it (kept to fill the form again)."""
+    """What « Nouvelle course » typed, as the form sends it (kept to fill the form again)."""
     return {k: str(values.get(k) or "").strip()[:80] for k in RACE_FIELDS}
 
 
@@ -563,7 +563,7 @@ async def _onboarding(request: Request, db: AsyncSession, user: User, *, plan: C
                         fields=chosen["race"], plan=plan, intent=chosen["intent"],
                         peak=chosen["peak"], sport=chosen["sport"], weekday=chosen["weekday"])
     options = [{"id": str(r.id), "name": r.name, "when": d_short(day), "j": rp.j_label(-(day - c.today).days),
-                "sport": co.route_sport(r)}
+                "sport": co.route_sport(r), "kind": r.sport_type, "km": fr_num(r.total_distance_km or 0, 1).removesuffix(",0")}
                for r, day in ((r, rp.race_day(r)) for r in races) if day is not None]
     follower = scope if scope is not None and scope.coach else None
     if follower:  # « Modifier le plan de <Prénom> »: the lines about the athlete, never to them

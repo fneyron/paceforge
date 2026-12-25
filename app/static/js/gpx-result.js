@@ -699,7 +699,7 @@ function initPlan(root) {
         };
         p.querySelector('[data-add-km]').addEventListener('input', function () {
             var c = predictClockAt(parseFloat(this.value)), e = p.querySelector('[data-add-eta]');
-            e.textContent = c === null ? '' : 'Passage prévu vers ' + fmtClock(c) + (hasRealTarget() ? ' avec ton objectif' : ' d\'après la prédiction') + '.';
+            e.textContent = c === null ? '' : 'Passage prévu vers ' + fmtClock(c) + (hasRealTarget() ? ' avec ton temps visé' : ' d\'après la prédiction') + '.';
         });
         showSheet(sh);
         setTimeout(function () { try { p.querySelector('[data-add-name]').focus(); } catch (e) {} }, 50);
@@ -825,7 +825,7 @@ function initPlan(root) {
         var ts = currentTargetS() || predictedTotalS;
         sliderMin = Math.min(sliderMin, Math.floor(ts / 300) * 300); sliderMax = Math.max(sliderMax, Math.ceil(ts / 300) * 300);
         sl.value = Math.round((ts - sliderMin) / (sliderMax - sliderMin) * 100);
-        sl.title = 'Objectif ' + fmtHM(ts) + ' · glisse : toutes les heures se recalculent';
+        sl.title = 'Temps visé ' + fmtHM(ts) + ' · glisse : toutes les heures se recalculent';
         if (est) {
             var p = Math.max(0, Math.min(1, (predictedTotalS - sliderMin) / (sliderMax - sliderMin)));
             est.style.left = 'calc(9px + ' + (p * 100).toFixed(2) + '% - ' + (p * 18).toFixed(1) + 'px)';
@@ -1124,8 +1124,8 @@ function initPlan(root) {
         var real = hasRealTarget(), pins = (!real && planData && planData.pins > 0 && planData.plan_total_s) ? planData.pins : 0;
         var total = real ? currentTargetS() : pins ? planData.plan_total_s : predictedTotalS;
         var t = document.getElementById('hero-num'); if (t) t.textContent = fmtHM(total);
-        var lab = document.getElementById('hero-label'); if (lab) lab.textContent = real ? 'Objectif' : pins ? 'Avec tes heures fixées' : 'Estimation';
-        var hb = document.getElementById('hero-time'); if (hb) hb.setAttribute('aria-label', real ? 'Modifier l\'objectif : ' + fmtHM(total) : 'Fixer un objectif (' + (pins ? 'avec tes heures fixées' : 'estimation') + ' ' + fmtHM(total) + ')');
+        var lab = document.getElementById('hero-label'); if (lab) lab.textContent = real ? 'Temps visé' : pins ? 'Avec tes heures fixées' : 'Estimation';
+        var hb = document.getElementById('hero-time'); if (hb) hb.setAttribute('aria-label', real ? 'Modifier le temps visé : ' + fmtHM(total) : 'Fixer un temps visé (' + (pins ? 'avec tes heures fixées' : 'estimation') + ' ' + fmtHM(total) + ')');
         var rs = document.getElementById('obj-reset');
         if (rs) { if (!real && rs.contains(document.activeElement)) { try { document.getElementById('target-h').focus({ preventScroll: true }); } catch (e) {} } rs.classList.toggle('hidden', !real); }
         var eb = document.querySelector('#obj-est-line b'); if (eb) eb.textContent = fmtHM(predictedTotalS);  // the same estimate as the tick and the reset
@@ -1149,7 +1149,7 @@ function initPlan(root) {
     }
     // ── « REVENIR AUX ESTIMATIONS »: what he set in place of an estimate, read as the server reads it
     // (simulator.own_values), the same words (simulator.reset_sentence), put back in one request ──
-    var OWN_LABELS = [['objective', 'Objectif'], ['pins', 'heures fixées'], ['stops', 'arrêts'], ['scenarios', 'plans de rechange'], ['hr_cap', 'plafond cardio']], OWN_PLURAL = { pins: 1, stops: 1, scenarios: 1 };
+    var OWN_LABELS = [['objective', 'Temps visé'], ['pins', 'heures fixées'], ['stops', 'arrêts'], ['scenarios', 'plans de rechange'], ['hr_cap', 'plafond cardio']], OWN_PLURAL = { pins: 1, stops: 1, scenarios: 1 };
     function fieldVal(sel) { var el = root.querySelector(sel); return el ? String(el.value || '') : ''; }
     function ownValues() {
         var set = function (v) { return v !== null && v !== undefined; };
@@ -1277,7 +1277,7 @@ function initPlan(root) {
     // the passage times as plain text, for the crew (share sheet on the phone, clipboard elsewhere)
     function planText() {
         var name = (raceName || '').trim() || 'Ma course', lines = [];
-        lines.push(name + ' · ' + (hasRealTarget() ? 'objectif ' + fmtHM(currentTargetS()) : 'estimation ' + fmtHM(predictedTotalS)));
+        lines.push(name + ' · ' + (hasRealTarget() ? 'temps visé ' + fmtHM(currentTargetS()) : 'estimation ' + fmtHM(predictedTotalS)));
         lines.push('Départ ' + (raceDate ? dayLabel(0, true) + ' ' : '') + startVal);
         var lastDay = 0, eff = effScn();
         document.querySelectorAll('#plan-table [data-row]').forEach(function (r) {

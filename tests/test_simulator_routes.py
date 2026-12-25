@@ -312,7 +312,7 @@ async def test_bike_plan_page_objective_checkpoints_and_exports(as_user: AsyncCl
         "race_date": "2026-10-02", "start_time": "08:30", "wind_mode": "none", "target_h": 1, "target_m": 20, "stop_minutes": 2,
     })
     assert r.status_code == 200, r.text
-    assert "Objectif" in r.text and "il faut tenir" in r.text and "08:30" in r.text
+    assert "Temps visé" in r.text and "il faut tenir" in r.text and "08:30" in r.text
     # checkpoints: add, type, delete
     r = await as_user.post(f"/api/simulator/routes/{route_id}/checkpoints", data={"name": "Sommet", "distance_km": 12.5})
     assert r.status_code == 200 and "Sommet" in r.text
@@ -325,7 +325,7 @@ async def test_bike_plan_page_objective_checkpoints_and_exports(as_user: AsyncCl
     r = await as_user.get(f"/api/simulator/routes/{route_id}/pace-export?format=tcx")
     assert r.status_code == 200 and "<CoursePoint>" in r.text
     r = await as_user.get(f"/simulator/routes/{route_id}/print")
-    assert r.status_code == 200 and "Objectif 1h20" in r.text and "Pilotage" not in r.text
+    assert r.status_code == 200 and "Temps visé 1h20" in r.text and "Pilotage" not in r.text
 
 
 @pytest.mark.asyncio

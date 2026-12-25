@@ -86,7 +86,7 @@ async def test_the_plan_runs_on_the_race_pages_estimate_then_on_its_objective(cl
     page = (await client.get("/coaching")).text
     line = _goal_line(page)
     assert f'<a class="pf-coach-goal-time" href="/simulator/routes/{route.id}"><span class="sr-only">Estimation </span>{hm(estimate / 60)}</a>' in line
-    assert page.count("Estimation") == 1 and "Objectif" not in line, "said once, in the header"
+    assert page.count("Estimation") == 1 and "Temps visé" not in line, "said once, in the header"
     race = next(r for r in await _rows(db_session, athlete) if r.kind == cp.RACE)
     assert race.minutes == round(estimate / 60)
     state = await co.sync(db_session, plan, athlete)
@@ -96,13 +96,13 @@ async def test_the_plan_runs_on_the_race_pages_estimate_then_on_its_objective(cl
     route.target_time_s, route.params_json = target, {"target_v": simulator.TARGET_VERSION}
     await db_session.flush()
     page = (await client.get("/coaching")).text
-    assert f'><span class="sr-only">Objectif </span>{hm(target / 60)}</a>' in _goal_line(page) and "Estimation" not in _goal_line(page)
+    assert f'><span class="sr-only">Temps visé </span>{hm(target / 60)}</a>' in _goal_line(page) and "Estimation" not in _goal_line(page)
     await db_session.refresh(race)
     assert race.minutes == target // 60, "the race's own session follows"
     state = await co.sync(db_session, plan, athlete)
     assert state.goal.time_kind == co.OBJECTIVE and cp.ceiling(state.goal, 100) == cp.round5(150 + 0.7 * cp.rule_minutes(state.goal))
     # a coach reads the same words, without the link to a page that is not theirs
-    assert cv.header(state, coach=True)["time"] == {"label": hm(target / 60), "word": "Objectif", "href": None}
+    assert cv.header(state, coach=True)["time"] == {"label": hm(target / 60), "word": "Temps visé", "href": None}
 
 
 async def test_without_a_prediction_the_plan_falls_back_to_the_saved_time_or_the_rough_guess(client, people,
@@ -114,10 +114,10 @@ async def test_without_a_prediction_the_plan_falls_back_to_the_saved_time_or_the
     await _plan(client, db_session, athlete, goal=str(bare.id))
     rough = round(3600 * (bare.total_distance_km + bare.total_elevation_gain / 100) / 7 / 60)
     line = _goal_line((await client.get("/coaching")).text)
-    assert f'<span class="sr-only">Environ </span>{hm(rough)}' in line and "Estimation" not in line and "Objectif" not in line
+    assert f'<span class="sr-only">Environ </span>{hm(rough)}' in line and "Estimation" not in line and "Temps visé" not in line
     bare.target_time_s = 5 * 3600
     await db_session.flush()
-    assert '<span class="sr-only">Objectif </span>5h00' in _goal_line((await client.get("/coaching")).text)
+    assert '<span class="sr-only">Temps visé </span>5h00' in _goal_line((await client.get("/coaching")).text)
     # the simulator fails: the page still answers, on the fallback
     full = await _race(db_session, athlete, clock.day + timedelta(days=90), name="Autre")
 
