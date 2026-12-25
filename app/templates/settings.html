@@ -187,11 +187,16 @@
                         {#- for the phone's password manager: which account this one is -#}
                         <input type="text" value="{{ user.email or '' }}" autocomplete="username" readonly hidden>
                         <label for="pw-current" class="pf-field-label">Mot de passe actuel</label>
-                        <input type="password" id="pw-current" name="current" required maxlength="1024" autocomplete="current-password"{% if pw_error %} aria-describedby="password-error"{% endif %} class="pf-input">
+                        <span class="pf-pw"><input type="password" id="pw-current" name="current" required maxlength="1024" autocomplete="current-password"{% if pw_error %} aria-describedby="password-error"{% endif %} class="pf-input"><button type="button" class="pf-pw-eye" aria-label="Afficher le mot de passe" aria-pressed="false" onclick="var i=this.previousElementSibling,s=i.type==='password';i.type=s?'text':'password';this.setAttribute('aria-pressed',s);this.setAttribute('aria-label',s?'Masquer le mot de passe':'Afficher le mot de passe')">{{ icon('eye', 'w-5 h-5') }}</button></span>
                         <label for="pw-new" class="pf-field-label">Nouveau mot de passe</label>
-                        <input type="password" id="pw-new" name="password" required minlength="8" maxlength="1024" autocomplete="new-password" aria-describedby="pw-help" class="pf-input">
+                        <span class="pf-pw"><input type="password" id="pw-new" name="password" required minlength="8" maxlength="1024" autocomplete="new-password" aria-describedby="pw-help" class="pf-input"><button type="button" class="pf-pw-eye" aria-label="Afficher le mot de passe" aria-pressed="false" onclick="var i=this.previousElementSibling,s=i.type==='password';i.type=s?'text':'password';this.setAttribute('aria-pressed',s);this.setAttribute('aria-label',s?'Masquer le mot de passe':'Afficher le mot de passe')">{{ icon('eye', 'w-5 h-5') }}</button></span>
                         <p id="pw-help" class="pf-field-help">8 caractères minimum.</p>
                         <div class="pf-srow-actions"><button type="submit" class="pf-btn pf-btn-primary pf-btn-sm">Changer</button></div>
+                    </form>
+                    {#- the sign-in page's reset link, to the account's own address: nothing to type -#}
+                    <form method="post" action="/settings/password/forgot" class="pf-set-forgot">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                        <button type="submit" class="pf-link-btn">Mot de passe oublié&#8239;? Recevoir un lien par mail</button>
                     </form>
                     {% endif %}
                 </div>
