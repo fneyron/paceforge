@@ -285,7 +285,8 @@ jobs:
           simulator_id=$(xcrun simctl create PaceForgeCI ${found#* } ${found%% *})
           echo "PF_SIMULATOR_ID=$simulator_id" >> "$GITHUB_ENV"
           xcrun simctl boot "$simulator_id"
-          open -a Simulator --args -CurrentDeviceUDID "$simulator_id"
+          # by its path: this image's launch services do not know the app by name
+          open "$(xcode-select -p)/Applications/Simulator.app" --args -CurrentDeviceUDID "$simulator_id"
       - name: Install native iOS dependencies
         run: pod install --project-directory=ios
       - name: Compile native iOS release for Apple Silicon Simulator
