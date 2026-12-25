@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
-import { agendaReturnUrl, agendaScheme, agendaSheetUrl, appShellScript, backScript, calendarFeedUrl, calendarOrigin, destinations, invitationUrl, isBridgeUrl, messagePageUrl, prepareNavigationScript, refreshable, reloadable, sameScreen, screenUrl, senderUrl, sharedMessage, soft, tabAgainScript, tabForUrl, tabNavigationScript, tabs } from './navigation';
+import { agendaReturnUrl, agendaScheme, agendaSheetUrl, appShellScript, backScript, calendarFeedUrl, calendarOrigin, destinations, invitationUrl, isBridgeUrl, messagePageUrl, pageShownScript, prepareNavigationScript, refreshable, reloadable, sameScreen, screenUrl, senderUrl, sharedMessage, soft, tabAgainScript, tabForUrl, tabNavigationScript, tabs } from './navigation';
 
 test('internal detail pages keep the right native tab; external URLs cannot change it', () => {
   assert.equal(tabForUrl('https://paceforge.fr/accueil'), 'health');
@@ -119,6 +119,21 @@ test('soft tab navigation includes a separate nonce and an explicit fallback for
   assert.match(script, /status:'fallback'/);
   assert.match(script, /nonce:"tab-nonce"/);
   assert.doesNotMatch(script, /navigation-ready/);
+});
+
+test('a document says it is shown once complete: at once when it is, else at its load', () => {
+  const messages: { type: string; nonce: string; page_url: string }[] = [];
+  let load: (() => void) | undefined;
+  const document = { readyState: 'complete' }, location = { href: 'https://paceforge.fr/settings' };
+  const window = { ReactNativeWebView: { postMessage: (raw: string) => messages.push(JSON.parse(raw)) },
+    addEventListener: (_: string, listener: () => void) => { load = listener; } };
+  vm.runInNewContext(pageShownScript('one'), { window, document, location, JSON });
+  assert.deepEqual(messages, [{ type: 'page-shown', nonce: 'one', page_url: location.href }]);
+  document.readyState = 'interactive';
+  vm.runInNewContext(pageShownScript('two'), { window, document, location, JSON });
+  assert.equal(messages.length, 1);
+  load?.();
+  assert.equal(messages[1].nonce, 'two');
 });
 
 test('logical reading URLs remain bound to the original trusted frame after history changes', () => {

@@ -12,7 +12,7 @@ import { KEYS, KeychainLocked, secure } from './src/secure';
 import { backgroundBlock, backgroundPending, blockBackgroundSync, cancelBackgroundSync, disableBackgroundSync, enableBackgroundSync,
   onBackgroundReport, resetBackgroundState, skipSent, syncExclusively } from './src/background';
 import type { Block } from './src/background-engine';
-import { agendaReturnUrl, agendaScheme, agendaSheetUrl, appShellScript, backScript, calendarFeedUrl, calendarOrigin, destinations, invitationUrl, isBridgeUrl, messagePageUrl, prepareNavigationScript, presentationScript, refreshable, reloadable, reloadScript, sameScreen, screenUrl, senderUrl, sharedMessage, soft, Tab, tabAgainScript, tabForUrl, tabNavigationScript, tabs } from './src/navigation';
+import { agendaReturnUrl, agendaScheme, agendaSheetUrl, appShellScript, backScript, calendarFeedUrl, calendarOrigin, destinations, invitationUrl, isBridgeUrl, messagePageUrl, pageShownScript, prepareNavigationScript, presentationScript, refreshable, reloadable, reloadScript, sameScreen, screenUrl, senderUrl, sharedMessage, soft, Tab, tabAgainScript, tabForUrl, tabNavigationScript, tabs } from './src/navigation';
 import { ConnectionAction, Connections, Provider, providerNames, signInResult } from './src/connections';
 import { acknowledge, inlineConnectionsScript, inlineSessionScript, Pending, retryBridgeScript, takeReply } from './src/bridge';
 import { DeviceDetail, DevicesScreen } from './src/DevicesScreen';
@@ -44,6 +44,7 @@ function Companion() {
   const nextNavigation = useRef<{ nonce: string; from: string; go: () => void; timer: ReturnType<typeof setTimeout>; cancelledReading?: { from: string; target: string } } | null>(null);
   const retryNavigation = useRef<(() => void) | null>(null);
   const tabLocations = useRef<Record<string, string>>({});
+  const shownAsked = useRef<string | null>(null);
   const softNavigation = useRef<{ nonce: string; target: string; from: string } | null>(null);
   const suppressReadingNavigation = useRef(false);
   const cancelledReadingContext = useRef<{ from: string; target: string } | null>(null);
@@ -524,6 +525,75 @@ function Companion() {
       }
     }
   }
+  /** A document is there: loaded whole, or changed in place where Android had said a load began. */
+  function pageLoaded(loaded: string) {
+    if (suppressReadingNavigation.current && soft(loaded)) return;
+    setPageLoading(false);
+    try { setPagePath(new URL(loaded).pathname); } catch { setPagePath(''); }
+    if (frameLoading.current) { frameUrl.current = loaded; frameLoading.current = false; }
+    if (pageLoadFailed.current) return;
+    if (!isBridgeUrl(loaded) && trusted(loaded)) {
+      accountAsked.current = { nonce: random(), url: loaded };
+      web.current?.injectJavaScript(accountScript(accountAsked.current.nonce));
+    }
+    if (isBridgeUrl(loaded)) {
+      documentUrl.current = loaded; documentReady.current = false; setBridgeDocument(true);
+      if (pending.current) web.current?.injectJavaScript(retryBridgeScript);
+      else recoverBridge();
+      return;
+    }
+    documentReady.current = true;
+    // the document now shown, whatever it is (Réglages' /settings included): a tab's soft change or a « same
+    // screen » check must never read a page this one replaced
+    if (trusted(loaded)) documentUrl.current = loaded;
+    if (refreshable(loaded)) {
+      documentUrl.current = loaded; setBridgeDocument(false); recoveringBridge.current = false;
+      documentReady.current = true;
+      if (!lock.current || inlineSync.current) webLocation.current = loaded;
+      if (deferredRefresh.current !== null) { const sources = deferredRefresh.current; deferredRefresh.current = null; refreshPage(sources); }
+      else onForeground();
+    }
+  }
+  function pageMoved(nav: { url: string; loading: boolean; canGoBack: boolean }) {
+    canGoBack.current = nav.canGoBack;
+    if (!trusted(nav.url) || (suppressReadingNavigation.current && soft(nav.url))) return;
+    documentUrl.current = nav.url;
+    if (nav.loading) {
+      documentReady.current = false; cloudRefresh.current = false; setPageRefreshing(false);
+    }
+    const path = new URL(nav.url).pathname;
+    if (!nav.loading) setPagePath(path);
+    if (path === '/auth/logout') leaveSession(); else logoutSeen.current = false;
+    if (path === '/sante/consentement') consentSeen.current = true;
+    if (pending.current && (path.startsWith('/auth/') || path === '/')) {
+      setShowWeb(true); if (watchdog.current) clearTimeout(watchdog.current);
+    }
+    if (!nav.loading && pending.current && !(pending.current.kind !== 'pair' && pending.current.pageUrl) && (path === '/accueil' || path === '/sante' || path === '/activities')) {
+      setUrl(pending.current.url + "#resume-" + Date.now()); guard();
+    }
+    // Bridge completion can arrive before the final navigation event.
+    // Those hidden pages must never turn into a visible device detail.
+    if (isBridgeUrl(nav.url)) {
+      documents.current = 0; lastDocument.current = nav.url;
+      documentReady.current = false; setBridgeDocument(true);
+      if (pending.current) guard();
+      if (pending.current?.kind === 'check') setShowWeb(false);
+      if (!nav.loading) recoverBridge();
+      return;
+    }
+    if (!nav.loading) { setBridgeDocument(false); recoveringBridge.current = false; }
+    // Every history entry is reported here: full loads, the reading tabs' pushState
+    // navigations and hash changes, and the entries gone back to (not a reload).
+    if (!nav.loading && nav.url !== lastDocument.current) { documents.current++; lastDocument.current = nav.url; }
+    if (!nav.loading && !pending.current && (!lock.current || inlineSync.current) && webVisible) {
+      webLocation.current = nav.url;
+      const next = tabForUrl(nav.url);
+      if (next) {
+        if (next !== 'devices') tabLocations.current[next] = nav.url;
+        setTab(next); setShowWeb(next === 'devices');
+      } else if (path.startsWith('/auth/')) tabLocations.current = {};
+    }
+  }
   async function message(event: WebViewMessageEvent) {
     const transportUrl = senderUrl(event.nativeEvent.url, event.nativeEvent.data, documentUrl.current);
     if (transportUrl !== event.nativeEvent.url) event = { ...event, nativeEvent: { ...event.nativeEvent, url: transportUrl } };
@@ -588,6 +658,11 @@ function Companion() {
           const current = tabForUrl(data.url);
           if (current && current !== 'devices') tabLocations.current[current] = data.url;
           return;
+        }
+        if (data?.type === 'page-shown') {
+          if (!shownAsked.current || data.nonce !== shownAsked.current || !soft(data.page_url)) return;
+          shownAsked.current = null;
+          pageLoaded(data.page_url); pageMoved({ url: data.page_url, loading: false, canGoBack: canGoBack.current }); return;
         }
         if (data?.type === 'tab-navigation') {
           const task = softNavigation.current;
@@ -1056,35 +1131,13 @@ function Companion() {
           frameLoading.current = true; cancelledReadingContext.current = null; softNavigation.current = null; setPageLoading(true); documentReady.current = false; pageLoadFailed.current = false; setLoadError('');
           if (nextNavigation.current) { clearTimeout(nextNavigation.current.timer); nextNavigation.current = null; setLeaving(false); }
           if (retryNavigation.current) { retryNavigation.current = null; setError(''); }
-        }}
-        onLoadEnd={event => {
-          if (suppressReadingNavigation.current && soft(event.nativeEvent.url)) return;
-          setPageLoading(false);
-          try { setPagePath(new URL(event.nativeEvent.url).pathname); } catch { setPagePath(''); }
-          if (frameLoading.current) { frameUrl.current = event.nativeEvent.url; frameLoading.current = false; }
-          if (pageLoadFailed.current) return;
-          if (!isBridgeUrl(event.nativeEvent.url) && trusted(event.nativeEvent.url)) {
-            accountAsked.current = { nonce: random(), url: event.nativeEvent.url };
-            web.current?.injectJavaScript(accountScript(accountAsked.current.nonce));
-          }
-          if (isBridgeUrl(event.nativeEvent.url)) {
-            documentUrl.current = event.nativeEvent.url; documentReady.current = false; setBridgeDocument(true);
-            if (pending.current) web.current?.injectJavaScript(retryBridgeScript);
-            else recoverBridge();
-            return;
-          }
-          documentReady.current = true;
-          // the document now shown, whatever it is (Réglages' /settings included): a tab's soft change or a « same
-          // screen » check must never read a page this one replaced
-          if (trusted(event.nativeEvent.url)) documentUrl.current = event.nativeEvent.url;
-          if (refreshable(event.nativeEvent.url)) {
-            documentUrl.current = event.nativeEvent.url; setBridgeDocument(false); recoveringBridge.current = false;
-            documentReady.current = true;
-            if (!lock.current || inlineSync.current) webLocation.current = event.nativeEvent.url;
-            if (deferredRefresh.current !== null) { const sources = deferredRefresh.current; deferredRefresh.current = null; refreshPage(sources); }
-            else onForeground();
+          // Android says a page changed in place as a load begun, often with no end to come: the document itself says
+          // whether it is there. Without it Réglages could stay on its loader for ever.
+          if (Platform.OS === 'android' && soft(event.nativeEvent.url)) {
+            shownAsked.current = random(); web.current?.injectJavaScript(pageShownScript(shownAsked.current));
           }
         }}
+        onLoadEnd={event => { shownAsked.current = null; pageLoaded(event.nativeEvent.url); }}
         onContentProcessDidTerminate={() => {
           // iOS often ends the page of an app put away: the page comes back, and its check is asked again
           dropInlineCheck();
@@ -1129,46 +1182,7 @@ function Companion() {
           if (request.url.startsWith('https://')) Linking.openURL(request.url).catch(() => setError('Impossible d’ouvrir ce lien.'));
           return false;
         }}
-        onNavigationStateChange={nav => {
-          canGoBack.current = nav.canGoBack;
-          if (!trusted(nav.url) || (suppressReadingNavigation.current && soft(nav.url))) return;
-          documentUrl.current = nav.url;
-          if (nav.loading) {
-            documentReady.current = false; cloudRefresh.current = false; setPageRefreshing(false);
-          }
-          const path = new URL(nav.url).pathname;
-          if (!nav.loading) setPagePath(path);
-          if (path === '/auth/logout') leaveSession(); else logoutSeen.current = false;
-          if (path === '/sante/consentement') consentSeen.current = true;
-          if (pending.current && (path.startsWith('/auth/') || path === '/')) {
-            setShowWeb(true); if (watchdog.current) clearTimeout(watchdog.current);
-          }
-          if (!nav.loading && pending.current && !(pending.current.kind !== 'pair' && pending.current.pageUrl) && (path === '/accueil' || path === '/sante' || path === '/activities')) {
-            setUrl(pending.current.url + "#resume-" + Date.now()); guard();
-          }
-          // Bridge completion can arrive before the final navigation event.
-          // Those hidden pages must never turn into a visible device detail.
-          if (isBridgeUrl(nav.url)) {
-            documents.current = 0; lastDocument.current = nav.url;
-            documentReady.current = false; setBridgeDocument(true);
-            if (pending.current) guard();
-            if (pending.current?.kind === 'check') setShowWeb(false);
-            if (!nav.loading) recoverBridge();
-            return;
-          }
-          if (!nav.loading) { setBridgeDocument(false); recoveringBridge.current = false; }
-          // Every history entry is reported here: full loads, the reading tabs' pushState
-          // navigations and hash changes, and the entries gone back to (not a reload).
-          if (!nav.loading && nav.url !== lastDocument.current) { documents.current++; lastDocument.current = nav.url; }
-          if (!nav.loading && !pending.current && (!lock.current || inlineSync.current) && webVisible) {
-            webLocation.current = nav.url;
-            const next = tabForUrl(nav.url);
-            if (next) {
-              if (next !== 'devices') tabLocations.current[next] = nav.url;
-              setTab(next); setShowWeb(next === 'devices');
-            } else if (path.startsWith('/auth/')) tabLocations.current = {};
-          }
-        }}
+        onNavigationStateChange={pageMoved}
       />}
     </View>
     </View>

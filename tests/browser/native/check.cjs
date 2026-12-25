@@ -9,7 +9,7 @@ const bundle=fs.readFileSync(process.env.NATIVE_PREVIEW_BUNDLE||'/tmp/paceforge-
 (async()=>{
  const browser=await chromium.launch({headless:true});
  try{
-  async function page(unpaired=false){const p=await browser.newPage({viewport:{width:393,height:852}});await p.route('http://native.test/**',r=>r.fulfill({contentType:'text/html',body:'<html><body style="margin:0"><div id="app" style="height:100dvh;display:flex"></div><script src="/bundle.js"></script></body></html>'}));await p.route('**/bundle.js',r=>r.fulfill({contentType:'text/javascript',body:bundle}));await p.goto('http://native.test/?'+(unpaired?'unpaired=1&':'')+(process.env.NATIVE_SENDER==='origin'?'android=1':''));await p.waitForFunction(()=>window.actual);return p;}
+  async function page(unpaired=false,os=''){const p=await browser.newPage({viewport:{width:393,height:852}});await p.route('http://native.test/**',r=>r.fulfill({contentType:'text/html',body:'<html><body style="margin:0"><div id="app" style="height:100dvh;display:flex"></div><script src="/bundle.js"></script></body></html>'}));await p.route('**/bundle.js',r=>r.fulfill({contentType:'text/javascript',body:bundle}));await p.goto('http://native.test/?'+(unpaired?'unpaired=1&':'')+(process.env.NATIVE_SENDER==='origin'||os?'android=1&':'')+(os?'os='+os:''));await p.waitForFunction(()=>window.actual);return p;}
   const p=await page();await p.waitForFunction(()=>window.nonce);
   assert.equal(await p.evaluate(()=>collects),0,'health read before identity verified');
   assert.equal(await p.locator('[data-testid="mock-webview"]').count(),1);
@@ -229,6 +229,31 @@ const bundle=fs.readFileSync(process.env.NATIVE_PREVIEW_BUNDLE||'/tmp/paceforge-
   assert.equal(await soft.evaluate(()=>pull()),false,'the pull on Coaching reads the page again in place');
   assert.equal(await soft.evaluate(()=>scripts.at(-1).includes('paceforgeTabs.reload()')),true);
   await soft.close();
+  // Android tells a page changed in place as a load begun, « loading » while anything is, and never its end: Réglages
+  // and the tabs are shown all the same (25 Dec 2026: Réglages stayed on its loader after paceforge://devices)
+  const pushed=await page(true,'android');
+  await listSeen(pushed);
+  await pushed.evaluate(()=>{window.softTabs=true;window.pushLoading=true;});
+  const pushedLoads=await pushed.evaluate(()=>navigations.length);
+  await openSettings(pushed);
+  await pushed.waitForFunction(()=>window.connectionNonce);
+  await pushed.evaluate(()=>reply({type:'connections',name:'Athlete',providers:{coros:'connected',garmin:'disconnected',strava:'disconnected'}}));
+  await pushed.waitForFunction(()=>new URL(actual).pathname==='/settings');
+  await pushed.getByLabel(/^Chargement/).first().waitFor({state:'detached',timeout:5000});
+  assert.equal(await pushed.getByTestId('mock-webview').isVisible(),true,'Réglages shown');
+  await pushed.getByRole('tab',{name:'Courses',exact:true}).click();
+  await pushed.waitForFunction(()=>new URL(actual).pathname==='/simulator');
+  await pushed.getByLabel(/^Chargement/).first().waitFor({state:'detached',timeout:5000});
+  assert.equal(await pushed.evaluate(()=>navigations.length),pushedLoads,'in the same document');
+  // a link of the page itself; an answer that is not this start's changes nothing
+  await pushed.evaluate(()=>{window.holdShown=true;androidPush('https://paceforge.fr/activity/7',true);});
+  await pushed.getByLabel('Chargement de PaceForge',{exact:true}).waitFor({timeout:5000});
+  await pushed.evaluate(()=>webMessage({type:'page-shown',nonce:'wrong'}));
+  await pushed.waitForTimeout(80);
+  assert.equal(await pushed.getByLabel('Chargement de PaceForge',{exact:true}).count(),1);
+  await pushed.evaluate(()=>pageShown());
+  await pushed.getByLabel('Chargement de PaceForge',{exact:true}).waitFor({state:'detached',timeout:5000});
+  await pushed.close();
   const interruptedSoft=await page(true);
   await listSeen(interruptedSoft);
   await interruptedSoft.evaluate(()=>{window.softTabs=true;window.staleFrame=true;window.holdSoft=true;});
