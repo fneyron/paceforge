@@ -8,7 +8,15 @@ name: Publish Android to Google Play
 # Google requires the very first bundle of an app to be uploaded by hand in Play
 # Console: take it from this run's artifact. PLAY_SERVICE_ACCOUNT_JSON then lets this
 # workflow upload by itself.
+# Every push to main that changes the app also builds a bundle and, once Play access is
+# configured, publishes it to the internal testers at once (owner, 2026-12-25: « pareil
+# pour android il faut automatiquement proposer la dernière »). Production stays manual.
 on:
+  push:
+    branches: [main]
+    paths:
+      - 'mobile/**'
+      - '.github/workflows/android-play.yml'
   workflow_dispatch:
     inputs:
       track:
@@ -136,5 +144,5 @@ jobs:
           serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
           packageName: fr.paceforge.mobile
           releaseFiles: ${{ runner.temp }}/PaceForge.aab
-          track: ${{ inputs.track }}
-          status: ${{ inputs.status }}
+          track: ${{ inputs.track || 'internal' }}
+          status: ${{ inputs.status || 'completed' }}
