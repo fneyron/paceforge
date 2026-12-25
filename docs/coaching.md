@@ -2073,15 +2073,20 @@ prend le lien (Android sans application de calendrier qui s’y abonne), l’app
 Une app plus ancienne n’affiche pas « Calendrier Apple » : Google Agenda, Outlook et « Copier l’adresse » restent
 (Réglages iOS › Calendrier › Comptes › Ajouter un calendrier avec abonnement).
 
-**La séance du jour sur la montre COROS** (propriétaire, 22 déc. 2026 ; `services/coros_watch.py`). Réglages ›
+**Les séances sur la montre COROS** (propriétaire, 22 et 25 déc. 2026 ; `services/coros_watch.py`). Réglages ›
 Entraînement › « Envoyer mes séances sur ma montre », éteint par défaut, proposé avec un plan et un lien COROS. Toutes les dix
-minutes (`paceforge.coros_workouts`), de 5 h à 22 h à l’heure de l’athlète, la séance prévue aujourd’hui part dans son
-calendrier COROS : ses blocs en durée, l’allure cible des efforts au seuil et « vite », sinon la fréquence cardiaque
-cible, les mêmes que « Prévu » (la correspondance de Garmin, `garmin_training.steps`). Aujourd’hui seulement : le serveur
-MCP de COROS sait créer et réécrire une séance sur son jour, ni la déplacer ni la supprimer, et un plan qui bouge
-laisserait des séances fausses. Modifiée dans la journée, elle est réécrite ; déplacée, elle cède sa place à celle qui la
-remplace, sinon elle reste. Jamais deux fois : la ligne `watch_workouts` (`coros`) est écrite avant l’appel et le
-calendrier du jour relu avant toute création. Une séance supprimée dans l’app COROS n’est pas remise. Une course n’est
+minutes (`paceforge.coros_workouts`), de 5 h à 22 h à l’heure de l’athlète, les séances prévues de cette semaine et des
+trois suivantes sont tenues à jour dans son calendrier COROS, en un plan nommé « PaceForge » : leurs blocs en durée,
+l’allure cible des efforts au seuil et « vite », sinon la fréquence cardiaque cible, les mêmes que « Prévu » (la
+correspondance de Garmin, `garmin_training.steps`). Des semaines d’avance et non le matin même (25 déc., « Les séances
+ne sont pas envoyé à la montre ») : la montre ne prend le calendrier COROS qu’en se synchronisant avec l’app COROS du
+téléphone, une séance partie à 5 h pouvait donc ne pas y être à l’heure de la sortie. Un plan et non des séances posées
+une à une : le serveur MCP de COROS ne supprime pas une séance seule, mais vide un jour d’un plan ; une séance déplacée
+quitte donc son ancien jour. Le plan dure 4 à 16 semaines (règle de COROS), s’allonge chaque semaine, puis un autre le
+suit ; sa dernière semaine doit garder une séance, sinon une ligne « Fin du plan PaceForge » y est écrite. La montre ne
+prend qu’un plan à la fois : un autre plan en cours est dit sous l’interrupteur. Un plan quitté ou modifié dans l’app
+COROS n’est plus modifiable : l’envoi s’éteint et le dit, rien n’est recréé tout seul. Jamais deux fois : un seul
+ouvrier à la fois, et les plans de COROS sont relus avant toute création. Un jour passé ou fait n’est jamais touché. Une course n’est
 pas envoyée. Une séance restée sur un jour « Indispo » part aussi (23 déc.). L’envoi
 allumé, rien n’est dit sur les séances (propriétaire, 23 déc., de « Part sur ta COROS le matin même » : « pas utile ») ;
 éteint, le détail de celle du jour propose « Envoyer mes séances sur ma montre », sans nom de marque.

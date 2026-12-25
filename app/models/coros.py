@@ -71,6 +71,10 @@ class CorosConnection(Base):
     )
     # « Envoyer mes séances sur ma montre » (services/coros_watch): when the athlete turned it on, NULL while it is off
     workouts_on_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # the training plans it keeps at COROS (services/coros_watch: their id, first day, weeks and each day's hash), and the
+    # worker that is writing them
+    workouts_plan: Mapped[dict | None] = mapped_column(JSONType, nullable=True)
+    workouts_claimed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
     # COROS's own estimate of the runner (coros_parse.parse_fitness: threshold pace and heart rate, race times), and the
     # day it was read; it goes with the link and with the consent to health data

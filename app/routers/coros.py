@@ -161,8 +161,8 @@ async def coros_callback(
 @router.post("/settings/coros/workouts")
 async def coros_workouts(value: str = Form(""), jour: str = Form(""), user: User = Depends(get_current_user),
                          db: AsyncSession = Depends(get_db)):
-    """« Envoyer mes séances sur ma montre » (services/coros_watch): the athlete's switch, off by default. On, today's
-    session leaves at once. `jour`: turned on from a session in Coaching, back to its day."""
+    """« Envoyer mes séances sur ma montre » (services/coros_watch): the athlete's switch, off by default. On, the
+    coming weeks' sessions leave at once. `jour`: turned on from a session in Coaching, back to its day."""
     from app.routers.coaching import tool_url
 
     started = await coros_watch.turn(db, user, value == "on")

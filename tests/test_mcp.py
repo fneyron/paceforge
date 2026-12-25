@@ -605,7 +605,7 @@ async def test_the_context_says_what_a_session_needs(client, athlete, db_session
     assert got["sessions"] and all("intensity" in s for s in got["sessions"]
                                    if s["status"] == "planned" and s["kind"] != "race")
     assert "did not share" in got["recovery"]["missing"]
-    told = json.dumps(got)
+    told = re.sub(r'"\w*id": \d+', "", json.dumps(got))  # a row's id may hold any digits (PostgreSQL's sequences go on)
     assert "Nom Strava" not in told and "9999" not in told and "222" not in told and '"time_s": 77' not in told
     # COROS's own estimate, read with its sync: the paces and the heart rate at the threshold are deduced from it
     link = CorosConnection(user_id=athlete.id, issuer="i", client_id="c", access_token_encrypted=b"x",
