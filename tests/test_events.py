@@ -207,7 +207,14 @@ async def test_the_coaching_page_shows_the_events(client, db_session, monkeypatc
     page = await coach_as(client, me).get(f"/coaching?jour={day.isoformat()}")
     assert page.status_code == 200
     assert 'class="pf-cal-event is-sortie' in page.text and "Footing du club" in page.text
-    assert 'id="coach-events-all"' in page.text and 'href="/coaching/evenements/' in page.text
+    # on the road too: a dot on its week's bar, named in the bar's label, and one line under it (owner, 25 Dec 2026:
+    # « Comment voir facilement les événements objectifs etc sans surcharger »); the card is for invitations only
+    assert 'id="coach-events-all"' not in page.text and 'href="/coaching/evenements/' in page.text
+    up = re.search(r'<a class="pf-cal-upnext is-event" id="coach-upnext" href="/coaching/evenements/\d+">.*?</a>', page.text, re.S)[0]
+    assert "Footing du club" in up and "J-2" in up
+    bars = re.findall(r'<a class="pf-cal-bar[^>]*aria-label="([^"]*)"[^>]*>(.*?)</a>', page.text, re.S)
+    assert [("Footing du club" in label, "<u " in inner) for label, inner in bars].count((True, True)) == 1
+    assert all(("Footing du club" in label) == ("<u " in inner) for label, inner in bars)
 
 
 def test_migration_roundtrip(tmp_path):

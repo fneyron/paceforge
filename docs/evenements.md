@@ -26,9 +26,12 @@ faire ».
   quelqu’un ou supprime l’événement pour tout le monde.
 - **Calendrier Coaching** : les événements où la personne vient (« Peut-être » plus pâle) apparaissent dans leurs
   jours, un stage sur chacun de ses jours ; le jour choisi en donne la ligne avec un lien vers l’événement. Une
-  personne qui suit le plan voit le type, le nom et l’heure, sans lien. Au-dessus du calendrier, une ligne
-  donne les invitations à répondre, sinon le prochain événement ; rien quand il n’y a ni l’un ni l’autre (22 déc.
-  2026 : la section du bas passait inaperçue). « + », et le panneau du jour sur un téléphone,
+  personne qui suit le plan voit le type, le nom et l’heure, sans lien. Au-dessus du calendrier, une carte
+  seulement quand une invitation attend. Le reste se voit sur la frise des semaines (25 déc. 2026 : « Comment voir
+  facilement les événements objectifs etc sans surcharger ») : un point sur la semaine d’un événement, un drapeau sur
+  celle d’une course de préparation et dans la barre de l’objectif ; toucher la barre ouvre la semaine. Sous la frise,
+  une ligne : la prochaine chose avant l’objectif, événement ou course (`coaching_screen.mark_events`). Une seule
+  couleur pour les événements, sur la frise, cette ligne et le calendrier. « + », et le panneau du jour sur un téléphone,
   proposent « Un événement » à la date choisie (23 déc. 2026). Le formulaire ne montre que type, nom, jour, heure et
   lieu ; distance, D+, allure, places, parcours et infos sont dans « Plus de détails ».
 

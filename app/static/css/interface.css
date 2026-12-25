@@ -2336,6 +2336,20 @@ form:has(input[name="sport"][value="velo"]:checked) .pf-coach-newrace.pf-rf:has(
 .pf-cal-bar b { position: absolute; left: 1.5px; right: 1.5px; bottom: 0; height: calc(var(--d) * 1%); border-radius: 3px 3px 1px 1px; background: rgb(var(--p)); pointer-events: none; }
 /* a race on the way (docs/coaching.md › « Les courses de préparation »): a small flag on its week's bar */
 .pf-cal-bar em { position: absolute; left: 50%; bottom: min(calc(var(--h) * 1% - 2px), calc(100% - 9px)); width: 9px; height: 12px; margin-left: -3px; background: rgb(var(--pf-coach-race)); clip-path: polygon(0 0, 100% 28%, 20% 56%, 20% 100%, 0 100%); pointer-events: none; }
+/* an event (docs/evenements.md): a dot at the same place, beside the flag when the week has both */
+.pf-cal-bar u { position: absolute; left: 50%; bottom: min(calc(var(--h) * 1% - 5px), calc(100% - 9px)); width: 10px; height: 10px; margin-left: -7px; box-sizing: content-box; border: 2px solid rgb(var(--pf-bg)); border-radius: 50%; background: rgb(var(--pf-event)); pointer-events: none; }
+.pf-cal-bar em + u { margin-left: -13px; }
+/* the goal: a flag inside its own bar */
+.pf-cal-bar.is-race i::after { content: ""; position: absolute; left: 50%; top: 7px; width: 10px; height: 14px; margin-left: -4px; background: rgb(var(--pf-bg)); clip-path: polygon(0 0, 100% 28%, 20% 56%, 20% 100%, 0 100%); }
+/* an event has one colour everywhere: the road, the line under it, the calendar */
+:root { --pf-event: 201 42 116; }
+.dark { --pf-event: 244 114 168; }
+.pf-cal-legend .is-event i { border-radius: 50%; background: rgb(var(--pf-event)); }
+.pf-cal-upnext { display: flex; align-items: center; gap: 8px; min-height: 44px; margin-top: 2px; color: rgb(var(--pf-ink)); font-size: 0.875rem; text-decoration: none; }
+.pf-cal-upnext > i { flex: none; width: 10px; height: 10px; border-radius: 50%; background: rgb(var(--pf-event)); }
+.pf-cal-upnext b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 650; }
+.pf-cal-upnext span { flex: none; color: rgb(var(--pf-gray-600)); }
+.pf-cal-upnext .pf-chev { margin-left: auto; }
 /* the keyboard's ring hugs the bar (owner, 19 Dec 2026: a frame as tall as the strip stood over the bar after a click —
    the link's own ring, drawn again when the swap put the focus back): none after a tap or a click */
 .pf-cal-bar:focus-visible { outline: none; }
@@ -3197,12 +3211,10 @@ body:has(.pf-cal-page.is-moving, .pf-coach.is-dragging, .pf-cal-undo) .pf-chatfa
 .pf-ev-next.is-pending { border-color: rgb(var(--pf-accent)); background: rgb(var(--pf-accent-soft)); }
 .pf-ev-pending { color: rgb(var(--pf-danger)); }
 /* on the Coaching calendar: the event in its day's cell, and its line in the day chosen */
-.pf-cal-event { --c: var(--pf-tone-long); display: flex; gap: 4px; align-items: baseline; min-width: 0; padding: 3px 6px 4px; border-radius: 8px; border: 1.5px dashed rgb(var(--c)); background: color-mix(in srgb, rgb(var(--c)) 12%, rgb(var(--pf-surface))); font-size: 0.6875rem; line-height: 1.2; }
+.pf-cal-event { --c: var(--pf-event); display: flex; gap: 4px; align-items: baseline; min-width: 0; padding: 3px 6px 4px; border-radius: 8px; border: 1.5px dashed rgb(var(--c)); background: color-mix(in srgb, rgb(var(--c)) 12%, rgb(var(--pf-surface))); font-size: 0.6875rem; line-height: 1.2; }
 .pf-cal-event b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 650; }
-.pf-cal-event.is-stage, .pf-cal-evline.is-stage { --c: var(--pf-tone-easy); }
-.pf-cal-event.is-course, .pf-cal-evline.is-course { --c: var(--pf-tone-race); }
 .pf-cal-event.is-maybe { opacity: .65; }
-.pf-cal-evline { --c: var(--pf-tone-long); display: flex; align-items: center; gap: 6px; margin: 8px 0; padding: 10px 12px; border-radius: 14px; border: 1.5px dashed rgb(var(--c)); color: rgb(var(--pf-ink)); text-decoration: none; font-size: 0.9375rem; }
+.pf-cal-evline { --c: var(--pf-event); display: flex; align-items: center; gap: 6px; margin: 8px 0; padding: 10px 12px; border-radius: 14px; border: 1.5px dashed rgb(var(--c)); color: rgb(var(--pf-ink)); text-decoration: none; font-size: 0.9375rem; }
 .pf-cal-evline .pf-chev { margin-left: auto; }
 
 /* One look across the pages (owner, 20 Dec. 2026: « de sérieux problèmes d'uniformité »). Two title sizes only: a tab's
