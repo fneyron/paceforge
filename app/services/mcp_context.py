@@ -79,7 +79,10 @@ def raw_laps(row) -> list | None:
 
 def laps_of(raw: Any, sport: str | None, most: int = LAPS_MAX) -> dict:
     """{"laps": …} in the units of the activities, and whether the watch cut them by itself at each kilometre."""
-    from app.services.activity_laps import auto_laps
+    from app.services.activity_laps import auto_laps, own_laps
+
+    if sport in FOOT:
+        raw = own_laps(raw)
 
     out = []
     for lap in raw if isinstance(raw, list) else []:

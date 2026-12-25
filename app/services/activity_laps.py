@@ -37,6 +37,9 @@ AUTO_TOL = 0.02
 # …or up to this much short (m): the laps of the official Garmin link stored before 25 Dec 2026 ran from their first
 # sample to their last one, so each lacks the metres to the next sample (garmin_connect.detail_laps).
 AUTO_SHORT = 80.0
+# A lap the watch cut at its kilometre goes on in the next one when both are run alike. Choix pratique: within 12 %
+# (a 1000 m repetition and the jog after it differ by much more).
+SAME_PACE = 1.12
 
 
 def _n(v) -> float:
@@ -63,6 +66,54 @@ def auto_laps(laps, pieces: int = 1) -> bool:
                 and cut[:-1].count(False) <= pieces - 1):
             return True
     return False
+
+
+def _joined(a: dict, b: dict) -> dict:
+    """Two laps as one: times, distance and climb added, the means weighted by time, the maxima kept."""
+    ta, tb = _n(a.get("moving_time")), _n(b.get("moving_time"))
+    out = {**a, "moving_time": round(ta + tb), "distance": round(_n(a.get("distance")) + _n(b.get("distance")), 1)}
+    for key in ("elapsed_time", "total_elevation_gain", "average_heartrate", "average_watts", "average_cadence",
+                "max_heartrate", "max_speed", "average_speed"):
+        va, vb = _n(a.get(key)), _n(b.get(key))
+        if key == "average_speed":
+            value = out["distance"] / (ta + tb)
+        elif key.startswith("max_"):
+            value = max(va, vb)
+        elif key.startswith("average_"):  # a lap without the measure does not lower it
+            value = (va * ta + vb * tb) / (ta + tb) if va and vb else va or vb
+        else:
+            value = va + vb
+        if key in a or key in b:
+            out[key] = round(value, 2)
+    return out
+
+
+def own_laps(laps, pieces: int = 1):
+    """The athlete's laps, or the session's, without the cuts the watch's auto-lap adds inside them (owner, 25 Dec 2026:
+    « s’il y a l’auto lap configuré c’est normal mais il ne faut pas que ça rajoute des laps dans les laps »): a 2.6 km
+    warm-up recorded 1000 + 1000 + 600 is one lap. A kilometre (or mile) lap joins the next one run at the same pace
+    (SAME_PACE); a lap longer than that step says the auto-lap was off, and nothing is joined. On foot only (a ride's
+    laps are read by their power). Laps that are all automatic are returned as they are (auto_laps)."""
+    if not isinstance(laps, list) or len(laps) < 2 or auto_laps(laps, pieces):
+        return laps
+    dists = [_n(lap.get("distance")) if isinstance(lap, dict) else 0.0 for lap in laps]
+    step = next((s for s in AUTO_STEPS if max(dists) <= s * (1 + AUTO_TOL)), None)
+    if step is None:
+        return laps
+    out = [laps[0]]
+    for k in range(1, len(laps)):
+        before, lap = laps[k - 1], laps[k]
+        going = False
+        if dists[k] and dists[k - 1] >= step - AUTO_SHORT:
+            ta, tb = _n(before.get("moving_time")), _n(lap.get("moving_time"))
+            if ta and tb:
+                va, vb = dists[k - 1] / ta, dists[k] / tb
+                going = max(va, vb) <= SAME_PACE * min(va, vb)
+        if going:
+            out[-1] = _joined(out[-1], lap)
+        else:
+            out.append(lap)
+    return out
 
 
 def _time(t: float) -> str:

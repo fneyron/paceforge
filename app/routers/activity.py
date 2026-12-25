@@ -23,7 +23,7 @@ from app.models.user import User
 from app.schemas.activity import ActivityDetail
 from app.services.activity_dedupe import sport_group
 from app.services import coros_data, garmin_data
-from app.services.activity_laps import auto_laps, lap_chart
+from app.services.activity_laps import auto_laps, lap_chart, own_laps
 from app.services.coaching_plan import RESSENTI
 from app.services.viz import d_short, fr_int, fr_num
 
@@ -89,6 +89,8 @@ async def activity_detail(
 
     # « Intervalles » (the table and its chart): more than two laps, unless the watch cut them by itself at each
     # kilometre (activity_laps.auto_laps; then « Par kilomètre » says it)
+    if detail.sport_group != "bike":  # the auto-lap's cuts inside a session's own laps joined again
+        detail.laps = own_laps(detail.laps)
     laps = detail.laps or []
     show_laps = len(laps) > 2 and not auto_laps(laps)
 

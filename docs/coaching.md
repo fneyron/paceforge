@@ -1202,7 +1202,8 @@ plan a changé, le ressenti, la note, le mot du coach. Chaque bouton répond sur
 - **Prévu** est la séance d’avant, jamais la durée de la sortie : « Prévu Fartlek · 45 min » quand la sortie l’a
   remplacée, « Rien ce jour-là » sans séance.
 - **Pas de kilomètres dans les petits dessins du calendrier** : une sortie que la montre a coupée seule à chaque
-  kilomètre est un bloc uni (`activity_laps.auto_laps`), comme sur sa page.
+  kilomètre est un bloc uni (`activity_laps.auto_laps`), comme sur sa page. Dans une séance, un tour que l’auto-lap a
+  coupé au kilomètre est recollé (`activity_laps.own_laps`, 25 déc. 2026) : 1000 + 1000 + 600 m d’échauffement = un tour.
 - La fiche de Coaching reste pour une séance prévue, manquée ou cochée sans montre, et pour la personne qui suit le plan.
 - Si le plan ne se lit pas, la page de l’activité s’affiche sans la carte.
 

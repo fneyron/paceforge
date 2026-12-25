@@ -250,9 +250,17 @@ async def _laps(db: AsyncSession, ids: list[int]) -> dict[int, list]:
 
 
 async def _outing_laps(db: AsyncSession, state: co.State, ids: list[int]) -> dict[int, list]:
-    """`_laps`, an outing recorded in pieces (coaching.outings) drawn with its pieces' laps one after the other."""
+    """`_laps`, an outing recorded in pieces (coaching.outings) drawn with its pieces' laps one after the other, and a
+    run's laps without the cuts of the watch's auto-lap inside them (activity_laps.own_laps)."""
+    from app.services.activity_laps import own_laps
+    from app.services.sante_training import load_family
+
     shown = [run for run in state.runs if run.id in set(ids)]
-    return co.joined_laps(await _laps(db, co.piece_ids(shown)), shown)
+    laps = co.joined_laps(await _laps(db, co.piece_ids(shown)), shown)
+    for run in shown:
+        if run.id in laps and load_family(run.sport) != "bike":
+            laps[run.id] = own_laps(laps[run.id], len(getattr(run, "pieces", ()) or (run.id,)))
+    return laps
 
 
 async def _view(db: AsyncSession, scope: Scope, state: co.State, *, d: date | None, w: date | None,

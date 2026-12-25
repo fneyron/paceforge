@@ -266,6 +266,41 @@ def test_a_garmin_watch_s_kilometre_laps_stored_a_little_short_are_still_its_own
     assert not al.auto_laps(laps(900, 900, 900)) and not al.auto_laps(laps(1500, 1500, 1500))
 
 
+def _laps(*rows):
+    return [{"distance": d, "moving_time": t, "average_heartrate": hr} for d, t, hr in rows]
+
+
+# auto-lap on: a 2.6 km warm-up, 3 × 1200 m with 400 m jogs, a 1.5 km cool-down
+AUTO_IN_SESSION = _laps((1000, 360, 130), (995, 355, 136), (600, 215, 140),
+                        *[(1000, 240, 168), (200, 48, 174), (400, 160, 150)] * 3, (1000, 370, 140), (500, 185, 136))
+
+
+def test_the_auto_lap_adds_no_lap_inside_the_session_s_laps():
+    """Owner, 25 Dec 2026: « s'il y a l'auto lap configuré c'est normal mais il ne faut pas que ça rajoute des laps dans
+    les laps »."""
+    own = al.own_laps(AUTO_IN_SESSION)
+    assert [x["distance"] for x in own] == [2595, *[1200, 400] * 3, 1500]
+    assert own[0]["moving_time"] == 930 and own[0]["average_heartrate"] == pytest.approx(134.6, abs=.1)
+    assert own[1]["moving_time"] == 288 and own[1]["average_heartrate"] == 169
+    assert sum(x["moving_time"] for x in own) == sum(x["moving_time"] for x in AUTO_IN_SESSION)
+    # 1000 m repetitions and their jogs stay apart; a lap over a kilometre: the auto-lap was off
+    reps = _laps(*[(1000, 230, 170), (400, 160, 145)] * 4)
+    assert al.own_laps(reps) == reps
+    off = _laps((2000, 720, 130), (1000, 300, 150), (500, 150, 150))
+    assert al.own_laps(off) == off and al.own_laps(laps_fixture.track_session()) == laps_fixture.track_session()
+    auto = _laps((1000, 300, 140), (1000, 300, 140), (500, 150, 140))
+    assert al.own_laps(auto) == auto and al.own_laps(None) is None and al.own_laps([{"distance": 5}, "x"]) == [
+        {"distance": 5}, "x"]
+
+
+async def test_the_page_lists_the_session_s_laps_not_the_auto_lap_s(as_user, db_session, test_user):
+    act = _activity(test_user, 9971, AUTO_IN_SESSION, 8895, 3400)
+    db_session.add(act)
+    await db_session.flush()
+    page = (await as_user.get(f"/activity/{act.id}")).text
+    assert page.count('class="pf-lap-row') == 8 and 'data-viz-key="intervalles"' in page
+
+
 async def test_the_page_hides_auto_laps_whatever_their_count_and_keeps_real_ones(as_user, db_session, test_user):
     auto = [{"distance": 1000, "moving_time": 282 + 14 * (i % 8)} for i in range(8)] + [
         {"distance": 499.11, "moving_time": 173}]  # nine laps for 8.5 km
