@@ -135,8 +135,8 @@ def tell(*, title: str, message: str, level: str, group: list[str], where: str, 
     error: dict[str, Any] = {"type": title, "value": message}
     if frames:
         error["stacktrace"] = {"frames": frames}
-    event: dict[str, Any] = {"level": level, "platform": "javascript" if frames else "other", "transaction": where,
-                             "exception": {"values": [error]}, "fingerprint": group, "tags": tags}
+    event: Any = {"level": level, "platform": "javascript" if frames else "other", "transaction": where,
+                  "exception": {"values": [error]}, "fingerprint": group, "tags": tags}
     if user_id is not None:
         event["user"] = {"id": str(user_id)}
     if at is not None:
