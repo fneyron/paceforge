@@ -809,8 +809,7 @@
   }
 
   function scan() {
-    // a closed card (« Pour aller plus loin ») has no size: its charts are drawn when it opens
-    var boxes = [].filter.call(document.querySelectorAll("[data-ec]"), function (el) { return !el.closest("details:not([open])"); });
+    var boxes = document.querySelectorAll("[data-ec]");
     // (a page left but kept, tab-navigation.js, keeps its charts too)
     charts = charts.filter(function (c) { if (c.isDisposed() || (!document.contains(c.getDom()) && !c.getDom().closest("#main-content"))) { if (!c.isDisposed()) c.dispose(); return false; } return true; });
     if (!boxes.length) return;
@@ -833,9 +832,6 @@
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", all); else all();
   document.addEventListener("pf:tabchange", all);
   document.addEventListener("pf:tabupdated", all);
-  document.addEventListener("toggle", function (e) {
-    if (e.target.open && e.target.querySelector && e.target.querySelector("[data-ec]")) all();
-  }, true);
   // the app's refresh (refresh.js applyDocument: opening the app, pulling down) puts a new page in, its boxes empty:
   // without this, « 30 jours » stayed blank on the owner's iPhone, under its legend (2026-12-22, « Pas les graphs »)
   document.addEventListener("pf:refreshed", all);

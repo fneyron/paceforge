@@ -79,15 +79,10 @@ def test_the_guide_draws_every_chart_and_keeps_its_words_few():
         assert re.search(r"<(path|rect|circle) ", svg), key
 
 
-def test_what_changes_no_decision_waits_folded_at_the_foot_of_the_page():
-    """« Est ce que tout les indicateurs sont utile ? », then « ça fait scientifique peut être utile ? » (owner,
-    2026-12-25): nothing removed, folded; the sleep's regularity sits with the sleep."""
+def test_every_card_of_the_page_stays_in_view_at_its_place():
+    """Folded for a few hours, then « Remet les cartes pour aller plus loin » (owner, 2026-12-25)."""
     page = (ROOT / "app/templates/partials/sante_page.html").read_text()
-    fold = page[page.index('<details id="plus-loin" class="pf-health-panel">'):]
-    fold = fold[:fold.index("</details>")]
-    assert 'id="apres-effort"' in fold and 'id="reserve-d-prime"' in fold and "ch.insight(i, more=true)" in fold
-    assert page.index('id="sommeil"') < page.index('"equalto", "regularity"') < page.index('id="recuperation"')
-    # the lactate card must not take the name of the charts' macros, read again below it
-    assert not re.search(r"{% set ch =", page)
-    # drawn when it opens: a closed card has no size
-    assert '!el.closest("details:not([open])")' in (ROOT / "app/static/js/sante-charts.js").read_text()
+    assert "plus-loin" not in page and "<details" not in page
+    at = [page.index(k) for k in ('id="orbite"', "ch.insight(i)", 'id="sommeil"', 'id="recuperation"', 'id="apres-effort"',
+                                  'id="entrainement"', 'id="reserve-d-prime"')]
+    assert at == sorted(at)

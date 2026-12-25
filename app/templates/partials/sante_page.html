@@ -40,8 +40,7 @@
     <header class="pf-health-panel-heading"><h2 id="h-orbite" class="pf-health-panel-title">30 jours</h2>{% set _ = notes.append(('orbite', '30 jours', 'Un jour par colonne, aujourd’hui à droite. Les barres claires : le sommeil de la nuit (en pointillé, 8 h). La courbe : ta VFC en moyenne sur 7 nuits, la même que dans Récupération, orange quand elle passe sous ta zone. Les points gris : chaque nuit seule, qui varie trop pour conclure (Plews 2013). En bas, le temps d’entraînement du jour. Les chiffres dessous comparent tes propres nuits entre elles, sur 90 jours : une tendance, pas une cause. Une grosse journée d’entraînement abaisse en moyenne la VFC de la nuit suivante (Plews 2013) ; sommeil et VFC évoluent souvent ensemble (Sammito 2024).')) %}</header>
     <div class="pf-panel-body">
         {{ ch.orbit(p.orbit) }}
-        {% set found = p.insights|default([])|selectattr("key", "in", ["load", "sleep"])|list %}
-        {% if found %}<ul class="pf-insights">{% for i in found %}{{ ch.insight(i) }}{% endfor %}</ul>{% endif %}
+        {% if p.insights %}<ul class="pf-insights">{% for i in p.insights %}{{ ch.insight(i) }}{% endfor %}</ul>{% endif %}
     </div>
 </section>
 {% endif %}
@@ -81,10 +80,6 @@
                 </div>
                 {% endfor %}
         </div>
-        {#- the sleep's regularity with the sleep, not under « 30 jours » (owner, 2026-12-25: « Est ce que tout les
-            indicateurs sont utile ? ») -#}
-        {% set reg = p.insights|default([])|selectattr("key", "equalto", "regularity")|list %}
-        {% if reg %}<ul class="pf-insights">{{ ch.insight(reg[0]) }}</ul>{% endif %}
     {% endif %}
     </div>
 </section>
@@ -122,6 +117,15 @@
         {% set _ = notes.append(('temperature', 'Température de peau', 'Température de ta peau pendant la nuit, comparée à tes propres nuits. Une chambre chaude, l’alcool, le cycle menstruel ou un début de maladie peuvent la faire monter : ce n’est pas ta température corporelle, elle ne dit pas la cause. Seule, elle ne change pas ton indice ; elle confirme une FC de nuit nettement plus haute (Mason 2022 ; Smarr 2020).')) %}
         {{ viz.viz_night_card(c.chart, "Température de peau", central_details=True, quiet=True, group="jours", heading="Température de peau", heading_id="h-temperature", flag=c.flag) }}
     </article>
+    {% endif %}
+    {#- Récupération après l'effort (owner, 2026-12-21): how long a load shows in the athlete's own nights
+        (services/fatigue_decay, docs/recuperation-apres-effort.md); the athlete's own page only -#}
+    {% if decay is defined and decay and decay.ready and not follower %}
+        <section id="apres-effort" class="pf-card pf-runner" aria-labelledby="h-apres-effort">
+            <div class="pf-measurement-head"><h3 id="h-apres-effort" class="pf-card-h">Après l’effort</h3>{% set _ = notes.append(('apres-effort', 'Après l’effort', 'Le temps que ta charge d’entraînement met à s’effacer de ta VFC de nuit, calculé sur tes 12 derniers mois et sur toi seul. Il ne s’affiche que s’il prédit des nuits que le calcul n’a pas vues (Marchal 2025 ; Imbach 2022). La zone montre l’incertitude. La VFC ne dit rien des muscles ni des tendons : ce n’est pas un feu vert.')) %}</div>
+            <p class="pf-runner-head is-late"><b>{{ decay.days }} jour{{ 's' if decay.days > 1 }}</b><span>pour effacer 80 % d’une charge</span></p>
+            {{ ch.ec("decay", decay.chart, "Part d’une charge encore visible dans ta VFC, jour après jour", 140) }}
+        </section>
     {% endif %}
     </div>
 </section>
@@ -184,6 +188,16 @@
                 {{ ch.ec("late", ls.chart, "Vitesse tenue en fin de sortie longue, en % de la vitesse critique, une valeur par sortie", 140) }}
             </section>
     {% endif %}
+    {#- Réserve D′ (owner, 2026-12-22): how much of the reserve above critical speed the last hard run emptied
+        (services/d_prime, docs/reserve-d-prime.md); with Forme de coureur, the athlete's own page only -#}
+    {% set rv = reserve if rf and reserve is defined and reserve and reserve.ready else none %}{% if rv %}
+            <section id="reserve-d-prime" class="pf-card pf-runner" aria-labelledby="h-reserve-d-prime">
+                <div class="pf-measurement-head"><h3 id="h-reserve-d-prime" class="pf-card-h">Réserve au-dessus de ta vitesse critique</h3>{% set _ = notes.append(('reserve-d-prime', 'Réserve au-dessus de ta vitesse critique', 'Au-dessus de ta vitesse critique, tu dépenses une réserve limitée, D′ (pour toi environ ' ~ rv.d0 ~ ' m) ; en dessous, elle revient. La courbe la suit seconde après seconde sur ta dernière sortie dure sur terrain plat (modèle de Skiba 2015, validé en course à pied par Vassallo 2020). À 0 %, le modèle dit que l’effort ne pouvait plus être tenu.')) %}</div>
+                <p class="pf-runner-head is-late"><b>{{ rv.lowest }} %</b><span>au plus bas · {{ rv.day }}</span></p>
+                {{ ch.ec("reserve", rv.chart, "Réserve D′ restante en %, minute par minute de la sortie", 140) }}
+                {% set _ = notes.append(('reserve-d-prime', none, 'Sortie du ' ~ rv.day ~ ', ' ~ rv.km ~ ' km' ~ (' · ' ~ rv.dips ~ ' effort' ~ ('s' if rv.dips > 1 else '') if rv.dips else '') ~ '. ' ~ rv.verdict)) %}
+            </section>
+    {% endif %}
     </div>
 </section>
 
@@ -211,55 +225,21 @@
 <section id="seuils" class="pf-health-panel" aria-labelledby="h-seuils">
     <header class="pf-health-panel-heading"><h2 id="h-seuils" class="pf-health-panel-title"><a href="/coaching/tests">Seuils lactate</a></h2></header>
     <div class="pf-panel-body">
-        {% if lt and lt.lt1 %}{% set lc = lactate_card.chart %}
+        {% if lt and lt.lt1 %}{% set ch = lactate_card.chart %}
         <div class="pf-lactate-mini">
             <dl class="pf-lactate-levels">
                 <div><dt>S1</dt><dd>{{ lt.lt1.label }}{% if lt.lt1.hr %}<small>{{ lt.lt1.hr }} bpm</small>{% endif %}</dd></div>
                 <div><dt>S2</dt><dd>{{ lt.lt2.label }}{% if lt.lt2.hr %}<small>{{ lt.lt2.hr }} bpm</small>{% endif %}</dd></div>
             </dl>
-            {% if lc %}<svg class="pf-lactate-spark" viewBox="{{ ((lc.curves[0].points|selectattr('intensity', 'gt', 0)|map(attribute='x')|min) - 10)|round(1) }} 10 {{ (314 - (lc.curves[0].points|selectattr('intensity', 'gt', 0)|map(attribute='x')|min))|round(1) }} 152" preserveAspectRatio="none" width="150" height="82" role="img" aria-label="Courbe du lactate du test du {{ lactate_card.test.tested_on|d_full }}, S1 et S2 marqués">
-                {% for m in lc.marks %}<line x1="{{ m.x }}" x2="{{ m.x }}" y1="20" y2="158" class="pf-lactate-mark"/>{% endfor %}
-                {% for curve in lc.curves if not curve.previous %}{% set pts = curve.points|selectattr('intensity', 'gt', 0)|list %}<polyline points="{% for pt in pts %}{{ pt.x }},{{ pt.y }} {% endfor %}" class="pf-spark-line"/>{% for pt in pts %}<circle cx="{{ pt.x }}" cy="{{ pt.y }}" r="5" class="pf-lactate-dot"/>{% endfor %}{% endfor %}
+            {% if ch %}<svg class="pf-lactate-spark" viewBox="{{ ((ch.curves[0].points|selectattr('intensity', 'gt', 0)|map(attribute='x')|min) - 10)|round(1) }} 10 {{ (314 - (ch.curves[0].points|selectattr('intensity', 'gt', 0)|map(attribute='x')|min))|round(1) }} 152" preserveAspectRatio="none" width="150" height="82" role="img" aria-label="Courbe du lactate du test du {{ lactate_card.test.tested_on|d_full }}, S1 et S2 marqués">
+                {% for m in ch.marks %}<line x1="{{ m.x }}" x2="{{ m.x }}" y1="20" y2="158" class="pf-lactate-mark"/>{% endfor %}
+                {% for curve in ch.curves if not curve.previous %}{% set pts = curve.points|selectattr('intensity', 'gt', 0)|list %}<polyline points="{% for pt in pts %}{{ pt.x }},{{ pt.y }} {% endfor %}" class="pf-spark-line"/>{% for pt in pts %}<circle cx="{{ pt.x }}" cy="{{ pt.y }}" r="5" class="pf-lactate-dot"/>{% endfor %}{% endfor %}
             </svg>{% endif %}
         </div>
         <p class="pf-viz-cap">{{ lt.unit }} · test du {{ lactate_card.test.tested_on|d_full }}</p>
         {% endif %}
     </div>
 </section>
-{% endif %}
-{#- Pour aller plus loin (owner, 2026-12-25: « Est ce que tout les indicateurs sont utile ? », then « ça fait
-    scientifique peut être utile ? »): what changes no decision of the day, closed at first; its charts are drawn when
-    it opens (sante-charts.js) -#}
-{% set deep = p.insights|default([])|selectattr("key", "in", ["usual", "stability", "monotony"])|list %}
-{% set has_decay = decay is defined and decay and decay.ready and not follower %}
-{% set rv = reserve if rf and reserve is defined and reserve and reserve.ready else none %}
-{% if deep or has_decay or rv %}
-<details id="plus-loin" class="pf-health-panel">
-    <summary>Pour aller plus loin</summary>
-    <div class="pf-panel-body">
-    {{ garmin_for(g, "nights", true) }}
-    {% if deep %}<ul class="pf-insights">{% for i in deep %}{{ ch.insight(i, more=true) }}{% endfor %}</ul>{% endif %}
-    {#- Récupération après l'effort (owner, 2026-12-21): how long a load shows in the athlete's own nights
-        (services/fatigue_decay, docs/recuperation-apres-effort.md); the athlete's own page only -#}
-    {% if has_decay %}
-        <section id="apres-effort" class="pf-card pf-runner" aria-labelledby="h-apres-effort">
-            <div class="pf-measurement-head"><h3 id="h-apres-effort" class="pf-card-h">Après l’effort</h3>{% set _ = notes.append(('apres-effort', 'Après l’effort', 'Le temps que ta charge d’entraînement met à s’effacer de ta VFC de nuit, calculé sur tes 12 derniers mois et sur toi seul. Il ne s’affiche que s’il prédit des nuits que le calcul n’a pas vues (Marchal 2025 ; Imbach 2022). La zone montre l’incertitude. La VFC ne dit rien des muscles ni des tendons : ce n’est pas un feu vert.')) %}</div>
-            <p class="pf-runner-head is-late"><b>{{ decay.days }} jour{{ 's' if decay.days > 1 }}</b><span>pour effacer 80 % d’une charge</span></p>
-            {{ ch.ec("decay", decay.chart, "Part d’une charge encore visible dans ta VFC, jour après jour", 140) }}
-        </section>
-    {% endif %}
-    {#- Réserve D′ (owner, 2026-12-22): how much of the reserve above critical speed the last hard run emptied
-        (services/d_prime, docs/reserve-d-prime.md); with Forme de coureur, the athlete's own page only -#}
-    {% if rv %}
-            <section id="reserve-d-prime" class="pf-card pf-runner" aria-labelledby="h-reserve-d-prime">
-                <div class="pf-measurement-head"><h3 id="h-reserve-d-prime" class="pf-card-h">Réserve au-dessus de ta vitesse critique</h3>{% set _ = notes.append(('reserve-d-prime', 'Réserve au-dessus de ta vitesse critique', 'Au-dessus de ta vitesse critique, tu dépenses une réserve limitée, D′ (pour toi environ ' ~ rv.d0 ~ ' m) ; en dessous, elle revient. La courbe la suit seconde après seconde sur ta dernière sortie dure sur terrain plat (modèle de Skiba 2015, validé en course à pied par Vassallo 2020). À 0 %, le modèle dit que l’effort ne pouvait plus être tenu.')) %}</div>
-                <p class="pf-runner-head is-late"><b>{{ rv.lowest }} %</b><span>au plus bas · {{ rv.day }}</span></p>
-                {{ ch.ec("reserve", rv.chart, "Réserve D′ restante en %, minute par minute de la sortie", 140) }}
-                {% set _ = notes.append(('reserve-d-prime', none, 'Sortie du ' ~ rv.day ~ ', ' ~ rv.km ~ ' km' ~ (' · ' ~ rv.dips ~ ' effort' ~ ('s' if rv.dips > 1 else '') if rv.dips else '') ~ '. ' ~ rv.verdict)) %}
-            </section>
-    {% endif %}
-    </div>
-</details>
 {% endif %}
 </div>
 {#- one small line at the foot naming every brand the measures came from (owner, 2026-12-18: « garde en petit alors et
