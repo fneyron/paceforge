@@ -73,20 +73,64 @@
 
   function axisText(t) { return { color: t.muted, fontSize: 10, fontFamily: t.font }; }
 
+  function split(vals, groups) {   // a line broken where its series (its watch) changes: one series per run
+    if (!groups) return [vals];
+    var out = [], cur = null, arr = null;
+    vals.forEach(function (v, k) {
+      if (arr === null || groups[k] !== cur) {
+        if (arr) out.push(arr);
+        arr = vals.map(function () { return null; }); cur = groups[k];
+      }
+      arr[k] = v;
+    });
+    if (arr) out.push(arr);
+    return out;
+  }
+
+  // the VFC and FC line's colours, one rule for every chart that draws it: the state's green, orange where the mean
+  // leaves the usual band on the side that matters
+  function verdict(d, t) {
+    function out(k) {
+      var v = d.mean[k];
+      return v != null && (d.bad === "below" ? d.lo[k] != null && v < d.lo[k] : d.bad === "above" && d.hi[k] != null && v > d.hi[k]);
+    }
+    function tint(m) {
+      var ks = []; m.forEach(function (v, k) { if (v != null) ks.push(k); });
+      var a = ks[0], z = ks[ks.length - 1], stops = [], was = out(a);
+      if (z === a) return was ? t.warn : t.ok;
+      stops.push({ offset: 0, color: was ? t.warn : t.ok });
+      for (var k = a + 1; k <= z; k++) if (out(k) !== was) {
+        var x = (k - 0.5 - a) / (z - a);
+        stops.push({ offset: x, color: was ? t.warn : t.ok }); was = !was;
+        stops.push({ offset: x, color: was ? t.warn : t.ok });
+      }
+      stops.push({ offset: 1, color: was ? t.warn : t.ok });
+      return stops.some(function (q) { return q.color !== stops[0].color; })
+        ? { type: "linear", x: 0, y: 0, x2: 1, y2: 0, colorStops: stops } : stops[0].color;
+    }
+    return { out: out, tint: tint };
+  }
+
   var build = {
     // 30 jours on one time line (owner, 2026-12-19: « met un meilleur graph »): lengths on a common baseline read
-    // better than on a circle (Cleveland & McGill 1984). The night's sleep as bars (left, hours), its VFC against
-    // the usual band on top of them (right, ms), the day's training in a strip below; one touch reads the three
+    // better than on a circle (Cleveland & McGill 1984). The night's sleep as bars (left, hours), the VFC
+    // card's line against the usual band on top of them (right, ms), the day's training in a strip below; one touch
+    // reads the three
     combo: function (d, t) {
       var n = d.labels.length;
       var vals = d.hrv.concat(d.lo, d.hi).filter(function (v) { return v != null; });
       var lo = Math.floor(Math.min.apply(null, vals) / 5) * 5 - 5, hi = Math.ceil(Math.max.apply(null, vals) / 5) * 5 + 5;
-      var dots = d.hrv.map(function (v, k) {
-        if (v == null) return null;
-        var out = d.side[k] === "below" || d.side[k] === "above";
-        return { value: v, itemStyle: { color: out ? t.warn : t.ok, borderColor: t.surface, borderWidth: 2 },
-                 symbolSize: k === n - 1 ? 12 : 8 };
-      });
+      var rule = verdict(d, t), judged = d.lo.some(function (v) { return v != null; });
+      var line = function (data, style) {
+        return { type: "line", xAxisIndex: 0, yAxisIndex: 1, data: data, symbol: "none", silent: true, smooth: 0.3, z: 5,
+                 tooltip: { show: false }, lineStyle: style };
+      };
+      // the VFC card's own line (7 nights), in its colours: a night alone is a grey dot, never good or bad
+      var means = split(d.mean, d.mgroups).map(function (m) { return line(m, { color: judged ? rule.tint(m) : t.ink, width: 3 }); })
+        .concat(d.bridges.map(function (r) { return line(r, { color: t.muted, width: 1.5, type: [2, 5] }); }));
+      if (d.mean[n - 1] != null) means.push({ type: "scatter", xAxisIndex: 0, yAxisIndex: 1, data: [[n - 1, d.mean[n - 1]]],
+        symbolSize: 12, silent: true, z: 7, tooltip: { show: false },
+        itemStyle: { color: !judged ? t.ink : rule.out(n - 1) ? t.warn : t.ok, borderColor: t.surface, borderWidth: 2 } });
       var band = d.lo.map(function (v, k) { return v == null || d.hi[k] == null ? null : d.hi[k] - v; });
       var lmax = Math.max(60, Math.max.apply(null, d.load));
       var cat = function (k, labels) {
@@ -112,7 +156,8 @@
             var k = ps[0].dataIndex, s = d.side[k];
             var word = s === "in" ? "habituelle" : s === "below" ? "sous l’habituel" : s === "above" ? "au-dessus de l’habituel" : "";
             return "<b>" + d.labels[k] + "</b><br>Sommeil : " + (d.sleep_hm[k] || "—") +
-              "<br>VFC : " + (d.hrv[k] == null ? "—" : Math.round(d.hrv[k]) + " ms" + (word ? " · " + word : "")) +
+              "<br>VFC : " + (d.hrv[k] == null ? "—" : Math.round(d.hrv[k]) + " ms") +
+              "<br>VFC sur 7 nuits : " + (d.mean[k] == null ? "—" : Math.round(d.mean[k]) + " ms" + (word ? " · " + word : "")) +
               "<br>Entraînement : " + (d.load_hm[k] || "repos");
           }
         }),
@@ -126,88 +171,10 @@
             lineStyle: { opacity: 0 }, tooltip: { show: false }, z: 2 },
           { type: "line", xAxisIndex: 0, yAxisIndex: 1, data: band, stack: "band", symbol: "none", silent: true,
             lineStyle: { opacity: 0 }, areaStyle: { color: t.c("--pf-state-ok", 0.16) }, tooltip: { show: false }, z: 2 },
-          { type: "line", xAxisIndex: 0, yAxisIndex: 1, data: dots, connectNulls: true, showSymbol: true,
-            showAllSymbol: true, symbol: "circle", lineStyle: { color: t.ink, width: 1.6 }, z: 4 },
+          { type: "scatter", xAxisIndex: 0, yAxisIndex: 1, data: d.hrv, symbolSize: 5, z: 6, itemStyle: { color: t.muted } },
           { type: "bar", xAxisIndex: 1, yAxisIndex: 2, data: d.load, barWidth: "64%",
             itemStyle: { color: t.race, borderRadius: [2, 2, 0, 0] } }
-        ]
-      });
-    },
-
-    // 30 jours en cercle (owner, 2026-12-19: « le premier radar plutôt »): one slice per day, today at the top,
-    // the nights' sleep inside, their VFC against the usual band in the middle, the day's training outside
-    ring: function (d, t) {
-      var n = d.labels.length, x = d.ticks.slice();
-      var vals = d.hrv.concat(d.lo, d.hi).filter(function (v) { return v != null; });
-      var lo = Math.floor(Math.min.apply(null, vals) / 5) * 5 - 5, hi = Math.ceil(Math.max.apply(null, vals) / 5) * 5 + 5;
-      var smax = Math.max(10, Math.ceil(Math.max.apply(null, d.sleep.map(function (v) { return v || 0; }))));
-      // training on a square-root scale: a 5-hour day stays a long bar without flattening the 40-minute ones
-      var lmax = Math.sqrt(Math.max(60, Math.max.apply(null, d.load)));
-      var step = 360 / n;
-      var polars = [["14%", "46%"], ["50%", "72%"], ["76%", "98%"]].map(function (r) {
-        return { center: ["50%", "50%"], radius: r };
-      });
-      var angles = polars.map(function (_, k) {
-        return { polarIndex: k, type: "category", data: x, startAngle: 90 - step / 2, clockwise: true, boundaryGap: true,
-                 axisLine: { show: false }, axisTick: { show: false }, splitLine: { show: false },
-                 axisLabel: { show: false }, axisPointer: { type: "shadow" } };
-      });
-      var radii = [
-        { polarIndex: 0, min: 0, max: smax },
-        { polarIndex: 1, min: lo, max: hi },
-        { polarIndex: 2, min: 0, max: lmax }
-      ].map(function (r) {
-        return Object.assign(r, { axisLine: { show: false }, axisTick: { show: false }, axisLabel: { show: false },
-                                  splitLine: { show: false } });
-      });
-      var bandBase = d.lo;
-      var band = d.lo.map(function (v, k) { return v == null || d.hi[k] == null ? null : d.hi[k] - v; });
-      var dots = d.hrv.map(function (v, k) {
-        if (v == null) return [null, k];
-        var out = d.side[k] === "below" || d.side[k] === "above";
-        return { value: [v, k], itemStyle: { color: out ? t.warn : t.ok, borderColor: t.surface, borderWidth: 1.5 },
-                 symbolSize: k === n - 1 ? 11 : 7 };
-      });
-      var ring = function (k, r, dash) {
-        var a = []; for (var i = 0; i < n; i++) a.push(r);
-        return { type: "line", coordinateSystem: "polar", polarIndex: k, data: a, symbol: "none", silent: true,
-                 smooth: true, lineStyle: { color: dash || t.line, width: 1, type: dash ? "dashed" : "solid" },
-                 tooltip: { show: false }, z: 1 };
-      };
-      var last = d.labels[n - 1];
-      return Object.assign(base(t), {
-        polar: polars, angleAxis: angles, radiusAxis: radii,
-        axisPointer: { link: [{ angleAxisIndex: "all" }] },
-        tooltip: Object.assign(base(t).tooltip, {
-          trigger: "axis",
-          formatter: function (ps) {
-            var k = ps[0].dataIndex, s = d.side[k];
-            var word = s === "in" ? "habituelle" : s === "below" ? "sous l’habituel" : s === "above" ? "au-dessus de l’habituel" : "";
-            return "<b>" + d.labels[k] + "</b><br>Sommeil : " + (d.sleep_hm[k] || "—") +
-              "<br>VFC : " + (d.hrv[k] == null ? "—" : Math.round(d.hrv[k]) + " ms" + (word ? " · " + word : "")) +
-              "<br>Entraînement : " + (d.load_hm[k] || "repos");
-          }
-        }),
-        graphic: [{ type: "text", left: "center", top: "middle",
-                    style: { text: "30 j", fill: t.muted, font: "600 11px " + t.font, textAlign: "center" } },
-                  { type: "text", left: "center", top: 0,
-                    style: { text: "▼ " + last, fill: t.ink, font: "600 10px " + t.font, textAlign: "center" } }],
-        series: polars.map(function (p) {  // each ring's track, so a short bar still reads as part of a circle
-          return { type: "pie", radius: p.radius, center: p.center, silent: true, z: 0, label: { show: false },
-                   data: [{ value: 1, itemStyle: { color: t.c("--pf-gray-600", 0.06) } }], tooltip: { show: false },
-                   animation: false };
-        }).concat([
-          ring(0, 8, t.c("--pf-tone-long", 0.7)),
-          { type: "bar", coordinateSystem: "polar", polarIndex: 0, data: d.sleep, barWidth: "70%",
-            itemStyle: { color: t.sleep, borderRadius: 2 } },
-          { type: "bar", coordinateSystem: "polar", polarIndex: 1, data: bandBase, stack: "band", barWidth: "100%",
-            barGap: "-100%", itemStyle: { color: "transparent" }, silent: true, tooltip: { show: false } },
-          { type: "bar", coordinateSystem: "polar", polarIndex: 1, data: band, stack: "band", barWidth: "100%",
-            itemStyle: { color: t.c("--pf-accent", 0.14) }, silent: true, tooltip: { show: false } },
-          { type: "scatter", coordinateSystem: "polar", polarIndex: 1, data: dots, symbol: "circle", z: 5 },
-          { type: "bar", coordinateSystem: "polar", polarIndex: 2, data: d.load.map(function (m) { return m ? Math.sqrt(m) : null; }), barWidth: "42%",
-            itemStyle: { color: t.race, borderRadius: 3 } }
-        ])
+        ].concat(means)
       });
     },
 
@@ -294,19 +261,6 @@
           opt.yAxis.splitLine.showMinLine = false; opt.yAxis.splitLine.showMaxLine = false;
         }
       }
-      function split(vals, groups) {   // a line broken where its series (its watch) changes: one series per run
-        if (!groups) return [vals];
-        var out = [], cur = null, arr = null;
-        vals.forEach(function (v, k) {
-          if (arr === null || groups[k] !== cur) {
-            if (arr) out.push(arr);
-            arr = vals.map(function () { return null; }); cur = groups[k];
-          }
-          arr[k] = v;
-        });
-        if (arr) out.push(arr);
-        return out;
-      }
       function band(lo, hi, fill, edge, dashed, z, groups) {
         if (groups) {   // never one band across a change of watch: one band per run, as the server draws it
           var los = split(lo, groups), his = split(hi, groups);
@@ -356,25 +310,8 @@
         // the mean in the state's green within the usual band, orange where it leaves it on the side that matters:
         // read at a glance, without a sentence (owner, 2026-12-24)
         var judged = d.lo.some(function (v) { return v != null; });
-        function out(k) {
-          var v = d.mean[k];
-          return v != null && (d.bad === "below" ? d.lo[k] != null && v < d.lo[k] : d.bad === "above" && d.hi[k] != null && v > d.hi[k]);
-        }
-        function tint(m) {
-          var ks = []; m.forEach(function (v, k) { if (v != null) ks.push(k); });
-          if (!judged) return ink;
-          var a = ks[0], z = ks[ks.length - 1], stops = [], was = out(a);
-          if (z === a) return was ? t.warn : t.ok;
-          stops.push({ offset: 0, color: was ? t.warn : t.ok });
-          for (var k = a + 1; k <= z; k++) if (out(k) !== was) {
-            var x = (k - 0.5 - a) / (z - a);
-            stops.push({ offset: x, color: was ? t.warn : t.ok }); was = !was;
-            stops.push({ offset: x, color: was ? t.warn : t.ok });
-          }
-          stops.push({ offset: 1, color: was ? t.warn : t.ok });
-          return stops.some(function (q) { return q.color !== stops[0].color; })
-            ? { type: "linear", x: 0, y: 0, x2: 1, y2: 0, colorStops: stops } : stops[0].color;
-        }
+        var rule = verdict(d, t), out = rule.out;
+        function tint(m) { return judged ? rule.tint(m) : ink; }
         if (!d.joined) split(d.mean, d.mgroups).forEach(function (m) {
           var colour = tint(m);
           // a mean with no neighbour (its first day after a long gap) draws no segment: mark it with a dash

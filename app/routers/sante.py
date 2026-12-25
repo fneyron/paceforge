@@ -27,7 +27,7 @@ from app.models.lactate import LactateTest
 from app.models.user import User
 from app.routers.official_connectors import _queue_backfill
 from app.services import (block_response, coaching, coaching_today, coros, d_prime, fatigue_decay, health_consent, lactate,
-                          late_speed, runner_form, sante_first)
+                          late_speed, runner_form, sante_first, sante_guide)
 from app.services.sante import health_page
 from app.services.watch_sync_status import sync_notice
 from app.services.viz import d_full
@@ -173,11 +173,18 @@ async def _health_context(db: AsyncSession, user: User, r: str | None = None) ->
     except Exception:
         logger.exception("Santé's decay card failed for user %d", user.id)
         decay = None
+    # the explanations of these cards, with their own numbers
+    guide = (page or {}).get("guide") or {}
+    try:
+        guide = sante_guide.own(guide, runner=runner, late=late, reserve=reserve, decay=decay, blocks=blocks)
+    except Exception:
+        logger.exception("Santé's own guide failed for user %d", user.id)
     # nothing yet: the example of the page over the way to link a source, or to wait for one just linked
     first = await sante_first.first_view(db, user, status) if page and not page["has_data"] else None
     waiting = bool(first and first["link"] == "arriving")
     return {"user": user, "first": first, "sync_first": waiting, "plan_offered": bool(first and coaching_for(user)), "coros": status, "page": page, "auto_sync": auto_sync, "lactate_card": lactate_card,
             "today_session": today, "runner": runner, "late": late, "reserve": reserve, "decay": decay,
+            "guide_own": guide,
             "blocks": blocks,
             "consent_card": health_consent.texts() if consent_card else None,
             "more_card": health_consent.MORE if more_card else None,

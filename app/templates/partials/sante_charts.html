@@ -37,7 +37,7 @@
     against (owner, 2026-12-24: « plus visuel »); its whole sentence for a screen reader, its method in the guide -#}
 {% macro insight(i) %}
 {% set look = {"load": (["run", "heart"], "VFC après 1h15 d’effort"), "sleep": (["moon", "heart"], "VFC après 7h30 de nuit"),
-               "usual": (["heart"], "nuits habituelles"), "stability": (["heart"], "VFC, variation"),
+               "usual": (["heart"], "jours sans baisse"), "stability": (["heart"], "VFC, variation"),
                "regularity": (["moon"], "régularité"), "monotony": (["run"], "monotonie")}.get(i.key, (["heart"], i.text)) %}
 <li class="pf-insight is-{{ i.tone }}" data-insight="{{ i.key }}"><span class="sr-only">{{ i.big }} {{ i.text }}, {{ i.sub }}</span>
     <span class="pf-insight-icons" aria-hidden="true">{% for name in look[0] %}{{ icon(name, "w-5 h-5") }}{% if not loop.last %}<i>›</i>{% endif %}{% endfor %}</span>

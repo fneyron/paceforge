@@ -64,6 +64,8 @@ def _visible(html: str) -> str:
     tick labels are a scale, not a value), no tag, no aria attribute."""
     from html.parser import HTMLParser
 
+    html = re.sub(r"<dialog\b.*?</dialog>", "", html, flags=re.S)  # a closed dialog: seen once opened only
+
     class Visible(HTMLParser):
         def __init__(self):
             super().__init__()

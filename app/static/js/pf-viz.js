@@ -552,7 +552,7 @@
     if (sheetMQ.addEventListener) sheetMQ.addEventListener("change", mqChange); else if (sheetMQ.addListener) sheetMQ.addListener(mqChange);
   }
 
-  // a small (i) beside each chart's name opens its own drawing in the guide (owner, 2026-12-25: « met plutôt un
+  // a small (i) beside each chart's name opens its own page of the guide (owner, 2026-12-25: « met plutôt un
   // icône info à côté »). Its letter is drawn by the stylesheet, so the heading still reads as the name alone
   function infos() {
     var guide = document.getElementById("sante-guide");
@@ -570,48 +570,60 @@
     });
   }
 
-  // the guide whole, or one chart alone: its name as the title, its drawing, its few words, the long text folded
-  function showNote(box, only) {
-    var title = box.querySelector(".pf-guide-head h2"), one = box.querySelector(".pf-guide-one"), note = null;
-    if (!title.hasAttribute("data-all")) title.setAttribute("data-all", title.textContent);
+  // Santé's guide: the (i) beside the page's title opens its list, the one beside a chart's name (or its line in the
+  // list) that chart's page. A native dialog, one history entry a level: the phone's back gesture, its arrow, Escape
+  // and a press outside it leave it the same way, and the page under it never changes
+  var left = false;   // closed by a change of tab: its history entries are the new page's past
+  function guideOf() { return document.getElementById("sante-guide"); }
+  function guideState() { return (history.state && history.state.pfGuide) || null; }
+  function showGuide(box, only) {
+    var page = null, list = box.querySelector(".pf-guide-list");
+    if (!list.hidden && box.open) list.setAttribute("data-top", box.scrollTop);
     box.querySelectorAll("[data-note]").forEach(function (n) {
-      n.open = false;
-      if (only && n.getAttribute("data-note") === only) note = n;
+      n.hidden = !(only && n.getAttribute("data-note") === only);
+      if (!n.hidden) page = n;
+      n.querySelectorAll("details[open]").forEach(function (d) { d.open = false; });
     });
-    box.classList.toggle("is-one", !!note);
-    title.textContent = note ? only : title.getAttribute("data-all");
-    one.textContent = "";
-    if (!note) return;
-    var words = document.createElement("p"), more = document.createElement("details"), sum = document.createElement("summary");
-    words.className = "pf-guide-words"; words.textContent = note.querySelector(".pf-guide-say > span").textContent;
-    more.className = "pf-guide-note"; sum.textContent = "En savoir plus"; more.appendChild(sum);
-    Array.prototype.slice.call(note.children, 1).forEach(function (n) {
-      var c = n.cloneNode(true);
-      c.removeAttribute("id"); c.querySelectorAll("[id]").forEach(function (x) { x.removeAttribute("id"); });
-      more.appendChild(c);
-    });
-    one.appendChild(note.querySelector(".pf-guide-draw").cloneNode(true)); one.appendChild(words); one.appendChild(more);
+    list.hidden = !!page;
+    box.setAttribute("aria-label", page ? only : "Lire mes graphiques");
+    if (!box.open) { list.removeAttribute("data-top"); box.showModal(); }
+    box.focus({ preventScroll: true });   // the page itself, not its arrow
+    box.scrollTop = page ? 0 : +list.getAttribute("data-top") || 0;
   }
-
-  // Santé's one guide: the (i) beside the page's title opens it (a native dialog: Escape closes it, the focus goes
-  // back to the (i)); its × and a press outside it close it too
+  function openGuide(box, only) {
+    var at = box.open ? guideState() : null;
+    left = false;   // a page kept out of the document never heard its own close
+    showGuide(box, only);
+    history.pushState(Object.assign({}, history.state, { pfGuide: { only: only || "", depth: at ? at.depth + 1 : 1 } }), "", location.href);
+  }
   document.addEventListener("click", function (e) {
-    var open = e.target.closest("[data-guide-open]");
-    if (open) {
-      var box = document.getElementById(open.getAttribute("data-guide-open"));
-      if (box && box.showModal && !box.open) {
-        showNote(box, open.getAttribute("data-guide-only"));
-        box.showModal(); box.focus(); box.scrollTop = 0;   // the sheet takes the focus, not its ×
-      }
-      return;
+    var open = e.target.closest("[data-guide-open]"), box = guideOf();
+    if (!box || !box.showModal) return;
+    if (open) { if (!box.open) openGuide(box, open.getAttribute("data-guide-only")); return; }
+    if (e.target.closest("dialog") !== box) return;
+    var item = e.target.closest("[data-guide-page]");
+    if (item) { openGuide(box, item.getAttribute("data-guide-page")); return; }
+    if (e.target.closest("[data-guide-close]")) { if (guideState()) history.back(); else box.close(); return; }
+    if (e.target === box) {
+      var r = box.getBoundingClientRect();
+      if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) box.close();
     }
-    var guide = e.target.closest("dialog.pf-guide");
-    if (!guide) return;
-    if (e.target.closest("[data-guide-close]")) { guide.close(); return; }
-    if (e.target === guide) {
-      var r = guide.getBoundingClientRect();
-      if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) guide.close();
-    }
+  });
+  window.addEventListener("popstate", function () {
+    var box = guideOf(), at = guideState();
+    if (!box || !box.open) return;
+    if (at) showGuide(box, at.only); else box.close();
+  });
+  // closed at once (Escape, a press outside): its history entries go with it
+  document.addEventListener("close", function (e) {
+    var at = guideState();
+    if (e.target === guideOf() && at && !left) history.go(-at.depth);
+    left = false;
+  }, true);
+  // another tab while it is open: closed before its page is kept, or it would come back drawn inside the page
+  document.addEventListener("pf:leave", function () {
+    var box = guideOf();
+    if (box && box.open) { left = true; box.close(); }
   });
 
   // Escape dismisses a shown tip (WCAG 1.4.13) and leaves the focus on its button: the next focus shows it again

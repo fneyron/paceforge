@@ -98,36 +98,56 @@ def donut(phases: dict | None) -> dict | None:
 ORBIT_DAYS = 30
 
 
-def orbit(nights, hrv_days: dict, sessions, today: date) -> dict | None:
+def hrv_trend(card: dict | None) -> dict:
+    """What the VFC card draws, by day: {"mean": {day: 7-night mean}, "watch": {day: its series}, "bad": the side that
+    turns orange}. « 30 jours » draws the same line with the same colours: judged night by night there and over 7 nights
+    in the card, one VFC read good on one and bad on the other (owner, 2026-12-25)."""
+    if not card:
+        return {"mean": {}, "watch": {}, "bad": None}
+    ec, days = card["ec"], list(card["by_day"])
+    return {"mean": dict(zip(days, ec["mean"])), "watch": dict(zip(days, ec["mgroups"] or [None] * len(days))),
+            "bad": ec["bad"]}
+
+
+def _side(v: float | None, band) -> str | None:
+    if v is None:
+        return None
+    return "none" if not band else "below" if v < band[0] else "above" if v > band[1] else "in"
+
+
+def orbit(nights, hrv_days: dict, trend: dict, sessions, today: date) -> dict | None:
     """The 30 last days on one time line (owner, 2026-12-18: « un truc qui fusionne toutes les données »; 2026-12-19:
-    « met un meilleur graph »): the night's sleep (24 h, as the Sommeil ring, its 8 h reference), the night's VFC
-    against its usual band (the VFC card's, the one the state reads), the day's moving time. One touch reads the
+    « met un meilleur graph »): the night's sleep (24 h, as the Sommeil ring, its 8 h reference), the VFC's
+    7-night mean against its usual band (the VFC card's own line, band and colours: hrv_trend) with each night as a
+    dot that is never judged alone, the day's moving time. One touch reads the
     three for a day. Values only, no new score. `hrv_days`: {day: (value, band)}
-    from the VFC card. None without anything on 7 days."""
+    from the VFC card, `trend`: hrv_trend. `side` is where the mean stands. None without anything on 7 days."""
     minutes: dict[date, float] = {}
     for s in sessions:
         minutes[s.day] = minutes.get(s.day, 0.0) + s.minutes
     days = [today - timedelta(days=ORBIT_DAYS - 1 - i) for i in range(ORBIT_DAYS)]
-    sleep, hrv, lo, hi, side, load, filled = [], [], [], [], [], [], 0
+    sleep, hrv, mean, lo, hi, side, load, filled = [], [], [], [], [], [], [], 0
     for d in days:
         tst = nt.night_value(nights, d, "tst24") if d in nights else None
         v, band = hrv_days.get(d, (None, None))
         m = minutes.get(d, 0.0)
         sleep.append(round(tst / 60, 2) if tst else None)
         hrv.append(round(v, 1) if v is not None else None)
+        mean.append(trend["mean"].get(d))
         lo.append(round(band[0], 1) if band else None)
         hi.append(round(band[1], 1) if band else None)
-        side.append(None if v is None else "none" if not band else "in" if band[0] <= v <= band[1]
-                    else "below" if v < band[0] else "above")
+        side.append(_side(trend["mean"].get(d), band))
         load.append(round(m))
         filled += bool(tst or v is not None or m)
     if filled < 7:
         return None
+    watch = viz.carried([trend["watch"].get(d) for d in days], mean)
     ec = {"labels": [viz.d_short(d) for d in days], "ticks": [f"{d.day}/{d.month}" for d in days],
-          "sleep": sleep, "hrv": hrv, "lo": lo, "hi": hi, "side": side, "load": load,
+          "sleep": sleep, "hrv": hrv, "mean": mean, "lo": lo, "hi": hi, "side": side, "load": load,
+          "bad": trend["bad"], "mgroups": watch, "bridges": viz.mean_bridges(mean, watch),
           "sleep_hm": [viz.hm(round(h * 60)) if h else None for h in sleep],
           "load_hm": [viz.hm(m) if m else None for m in load]}
-    return {"ec": ec, "aria": f"Les {ORBIT_DAYS} derniers jours, jour par jour : le sommeil de chaque nuit, sa VFC face "
+    return {"ec": ec, "aria": f"Les {ORBIT_DAYS} derniers jours, jour par jour : le sommeil de chaque nuit, ta VFC sur 7 nuits face "
                               f"à tes valeurs habituelles et le temps d’entraînement du jour."}
 
 
@@ -147,12 +167,13 @@ def _pct(a: list[float], b: list[float]) -> int | None:
     return p if abs(p) >= MIN_GAP else None
 
 
-def insights(nights, hrv_days: dict, sessions, today: date) -> list[dict]:
+def insights(nights, hrv_days: dict, trend: dict, sessions, today: date) -> list[dict]:
     """What the athlete's own data says when its series are put side by side (owner, 2026-12-18: « on n'arrive pas
     à avoir de vraies informations à partir des données »), each a number and a few words, only from their own nights
     and never a cause: the night's VFC after a big training day against after a rest day (a hard day lowers the next
     night's RMSSD on average: Plews 2013, Stanley 2013); after a long night against a short one (sleep and HRV move
-    together: Sammito 2024); the share of the 30 last nights in the usual band. A comparison is said only with
+    together: Sammito 2024); the share of the 30 last days whose 7-night mean is
+    not low (the days the VFC card draws without orange). A comparison is said only with
     MIN_PAIRS nights in each group and a gap of MIN_GAP % at least (RMSSD only: an SDNN night is another measure)."""
     minutes: dict[date, float] = {}
     for s in sessions:
@@ -181,11 +202,12 @@ def insights(nights, hrv_days: dict, sessions, today: date) -> list[dict]:
     if p is not None:
         out.append({"key": "sleep", "big": f"{p:+d} %".replace("-", "−"), "text": "de VFC après 7h30+ de sommeil",
                     "sub": "face aux nuits sous 6h30", "tone": "sleep", "n": (len(long_), len(short))})
-    last = [(v, b) for d, (v, b) in hrv_days.items() if v is not None and b and today - d < timedelta(days=ORBIT_DAYS)]
-    if len(last) >= 7:
-        inside = sum(1 for v, b in last if b[0] <= v <= b[1])
-        out.append({"key": "usual", "big": f"{inside}/{len(last)}", "text": "nuits dans ta VFC habituelle",
-                    "sub": f"{ORBIT_DAYS} derniers jours", "tone": "hrv", "n": (inside, len(last))})
+    last = [side for d, (_, b) in hrv_days.items() if today - d < timedelta(days=ORBIT_DAYS)
+            and (side := _side(trend["mean"].get(d), b)) not in (None, "none")]
+    if len(last) >= 7 and trend["bad"]:
+        fine = len(last) - last.count("below")
+        out.append({"key": "usual", "big": f"{fine}/{len(last)}", "text": "jours sans baisse de VFC",
+                    "sub": f"moyenne sur 7 nuits, {ORBIT_DAYS} derniers jours", "tone": "hrv", "n": (fine, len(last))})
     return out
 
 

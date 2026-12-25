@@ -60,28 +60,33 @@ def _fused(monkeypatch, tst):
             sessions.append(_run(d, 90, sid=k))
         nights[d] = _N(54.0 if k % 3 == 0 else 60.0)
     hrv_days = {d: (n.hrv, (57.0, 63.0)) for d, n in nights.items()}
-    return nights, hrv_days, sessions
+    trend = {"mean": {d: 58.0 for d in nights}, "watch": {d: "COROS" for d in nights}, "bad": "below"}
+    return nights, hrv_days, trend, sessions
 
 
 def test_the_month_aligns_sleep_hrv_and_training_on_the_same_30_days_today_last(monkeypatch):
-    nights, hrv_days, sessions = _fused(monkeypatch, lambda d: 450)
-    ec = ch.orbit(nights, hrv_days, sessions, D)["ec"]
-    for key in ("labels", "ticks", "sleep", "hrv", "lo", "hi", "side", "load", "sleep_hm", "load_hm"):
+    nights, hrv_days, trend, sessions = _fused(monkeypatch, lambda d: 450)
+    ec = ch.orbit(nights, hrv_days, trend, sessions, D)["ec"]
+    for key in ("labels", "ticks", "sleep", "hrv", "mean", "lo", "hi", "side", "load", "sleep_hm", "load_hm"):
         assert len(ec[key]) == 30, key
     assert ec["ticks"][-1] == f"{D.day}/{D.month}" and ec["sleep"][-1] == 7.5 and ec["sleep_hm"][-1] == "7h30"
-    assert ec["side"][-1] == "below"  # the VFC card's band, the one the state reads
+    # the last night (54) is under the band, its week (58) is not: the VFC card's mean is what is judged
+    assert ec["hrv"][-1] == 54.0 and set(ec["side"]) == {"in"} and ec["bad"] == "below"
     assert sum(bool(m) for m in ec["load"]) == 10 and ec["load_hm"].count(None) == 20
-    assert ch.orbit({}, {}, [], D) is None
+    assert ch.orbit({}, {}, ch.hrv_trend(None), [], D) is None
 
 
 def test_insights_compare_the_athlete_s_own_nights_and_stay_quiet_under_a_small_gap(monkeypatch):
-    nights, hrv_days, sessions = _fused(monkeypatch, lambda d: 450 if (D - d).days % 2 else 360)
-    by = {i["key"]: i for i in ch.insights(nights, hrv_days, sessions, D)}
+    nights, hrv_days, trend, sessions = _fused(monkeypatch, lambda d: 450 if (D - d).days % 2 else 360)
+    by = {i["key"]: i for i in ch.insights(nights, hrv_days, trend, sessions, D)}
     assert by["load"]["big"] == "−10 %"  # after a 90-min day, against after a rest day
     assert "sleep" not in by  # sleep and HRV unrelated here: no number said
-    assert by["usual"]["big"] == "20/30"
-    nights, hrv_days, sessions = _fused(monkeypatch, lambda d: None)
-    assert "sleep" not in {i["key"] for i in ch.insights(nights, hrv_days, [], D)}
+    assert by["usual"]["big"] == "30/30"  # single low nights are not low days
+    low = {**trend, "mean": {d: 50.0 if (D - d).days < 10 else 70.0 for d in nights}}
+    by = {i["key"]: i for i in ch.insights(nights, hrv_days, low, sessions, D)}
+    assert by["usual"]["big"] == "20/30"  # above the band is fine, as the VFC card draws it
+    nights, hrv_days, trend, sessions = _fused(monkeypatch, lambda d: None)
+    assert "sleep" not in {i["key"] for i in ch.insights(nights, hrv_days, trend, [], D)}
 
 
 def test_the_charts_use_the_vendored_echarts_with_its_licence():
@@ -227,3 +232,21 @@ def test_the_charts_are_drawn_one_by_one_those_on_the_screen_first():
     scan = js[js.index("function scan()"):js.index("window.PFCharts")]
     assert "inOrder(boxes)" in scan and "setTimeout(next, 0)" in scan
     assert "mine !== run" in scan, "a later scan takes over from the one still drawing"
+
+
+def test_the_month_and_the_vfc_card_draw_one_line_with_one_colour_rule():
+    """« La vfc est bonne sur un graph mauvaise sur l’autre ? » (owner, 2026-12-25): the same mean, band and side."""
+    from app.services import nights as nt
+    from app.services import sante
+    nights = {}
+    for k in range(80):
+        d = D - timedelta(days=k)
+        n = nt.Night(day=d)
+        n.hrv, n.hr = (90.0 if k % 5 == 0 else 72.0 + k % 3), 45.0
+        n.hrv_source = n.hr_source = "COROS"
+        nights[d] = n
+    card = sante._night_card(nights, "hrv", D, sante._assess(nights, [], [], D))
+    ec = ch.orbit(nights, card["by_day"], ch.hrv_trend(card), [], D)["ec"]
+    for key in ("mean", "bad", "bridges"):
+        assert ec[key] == card["ec"][key], key
+    assert ec["hrv"][-1] == 90.0 and ec["side"][-1] != "below"
