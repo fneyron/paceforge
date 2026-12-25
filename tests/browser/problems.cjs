@@ -1,12 +1,17 @@
 // What goes wrong on a page is told by itself (static/js/problems.js, docs/problemes.md).
 // Start: python -m uvicorn tests.browser.preview_app:app --host 127.0.0.1 --port 8960
 // Run with Playwright installed: node tests/browser/problems.cjs
-const { chromium } = require('playwright');
+// On a computer, an Android phone and an iPhone (WebKit; PF_BROWSERS=ordinateur,android without it).
+const playwright = require('playwright');
 const assert = require('node:assert/strict');
 const base = process.env.PF_PREVIEW_URL || 'http://127.0.0.1:8960';
-(async () => {
-  const browser = await chromium.launch();
-  const page = await browser.newPage({ viewport: { width: 390, height: 844 } }), told = [];
+const { devices } = playwright;
+const PLACES = { ordinateur: ['chromium', { viewport: { width: 1280, height: 900 } }], android: ['chromium', devices['Pixel 7']],
+  iphone: ['webkit', devices['iPhone 15']] };
+async function run(name) {
+  const [engine, options] = PLACES[name];
+  const browser = await playwright[engine].launch();
+  const page = await browser.newPage(options), told = [];
   await page.route('**/api/problems', route => { told.push(route.request().postDataJSON()); return route.fulfill({ status: 204 }); });
   await page.route('**/mobile/connections?**', route => route.fulfill({ status: 400, body: '{}' }));
   await page.route('**/coupure', route => route.fulfill({ status: 502 }));
@@ -29,5 +34,8 @@ const base = process.env.PF_PREVIEW_URL || 'http://127.0.0.1:8960';
   const tap = await after(() => page.evaluate(() => { const a = document.createElement('a'); a.href = '/connect/garmin'; a.onclick = e => e.preventDefault(); document.body.append(a); a.click(); }));
   assert.deepEqual(tap, [{ kind: 'touche', brand: 'garmin' }]);
   await browser.close();
-  console.log('problems told by the page: ok');
+  console.log(`problems told by the page (${name}): ok`);
+}
+(async () => {
+  for (const name of (process.env.PF_BROWSERS || 'ordinateur,android,iphone').split(',')) await run(name);
 })().catch(e => { console.error(e); process.exit(1); });
