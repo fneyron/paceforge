@@ -187,6 +187,13 @@
     showSport();
     form.addEventListener("change", sync);
     form.addEventListener("input", sync);
+    // « 10 km », « Semi »…: the distance in one tap, and the week drawn again as if it had been typed
+    if (block) block.addEventListener("click", function (e) {
+        var quick = e.target.closest("[data-km]");
+        if (!quick) return;
+        form.elements.race_km.value = quick.getAttribute("data-km");
+        form.elements.race_km.dispatchEvent(new Event("change", { bubbles: true }));
+    });
     if (block && fresh) block.addEventListener("focusin", function () { if (!fresh.checked) { fresh.checked = true; sync(); } });
     sync();
     // the week drawn again (htmx): its description is said

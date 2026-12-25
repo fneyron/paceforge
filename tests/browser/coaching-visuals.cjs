@@ -807,7 +807,9 @@ async function sheet(page) {
         assert.equal(await page.getByRole('button', { name: 'Créer mon plan' }).isDisabled(), true, key + ': waits for the race');
         await page.locator('#race-name').fill('10 km du lac d’Annecy');
         await page.locator('#race-date').fill('2027-04-24');
-        await redrawn(page, async () => { await page.locator('#race-km').fill('10'); await page.locator('#race-km').blur(); });
+        await redrawn(page, () => page.locator('#coach-newrace .pf-rf-quick', { hasText: '10 km' }).click());
+        assert.equal(await page.locator('#race-km').inputValue(), '10', key + ': the distance in one tap');
+        assert.equal(await page.locator('#race-climb').isVisible(), false, key + ': no climb asked for a road race');
         await redrawn(page, () => page.locator('[data-days] input[value="3"]').uncheck({ force: true }));
         assert.deepEqual(await page.locator('[data-days] input:checked').evaluateAll(all => all.map(i => i.value)), ['1', '6'], key);
         assert.deepEqual((await previewBars(page)).map(([day, kind]) => [day, kind]), [[1, 'hard'], [6, 'long']], key + ': a session with rhythm and a long run');
@@ -825,7 +827,7 @@ async function sheet(page) {
           assert.match(await page.locator('.pf-coach-goal').innerText(), /10 km du lac d’Annecy/);
           assert.equal(await sighted(page.locator('.pf-coach-goal-time')), '55 min');
           assert.equal(await page.locator('.pf-coach-goal-time .sr-only').textContent(), 'Environ ', 'where the time comes from, spoken');
-          assert.equal(await page.locator('a.pf-coach-goal-time').count(), 0, 'no race page to link to');
+          assert.equal(await page.locator('a.pf-coach-goal-time').count(), 1, 'the race has its page, as in « Mes courses »');
           assert.equal(await page.locator('.pf-coach-level').count(), 0, 'no level line');
           await noOverflow(page, 'story plan');
           await shot(page, 'story-393-plan');
@@ -857,7 +859,7 @@ async function sheet(page) {
           await page.goto(fresh + '/coaching?vue=mois&m=2027-04', { waitUntil: 'networkidle' });
           await shot(page, 'story-393-april');
           await page.goto(fresh + '/coaching?refaire=1', { waitUntil: 'networkidle' });
-          assert.equal(await page.locator('input[name="goal"][value="race"]').isChecked(), true, 'its race, chosen again');
+          assert.match(await page.locator('input[name="goal"]:checked + span').innerText(), /10 km du lac d’Annecy/, 'its race, chosen again');
           await shot(page, 'story-393-redo');
         }
         assert.deepEqual(page.errors, [], key + ': browser errors');

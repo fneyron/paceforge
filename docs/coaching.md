@@ -83,7 +83,7 @@ suite ; l’athlète ajuste si elle veut.
 | Réponse | Ce qui est proposé | Comment elle se change |
 |---|---|---|
 | **Intention** | « Préparer une course » quand une course est à venir, sinon « Progresser » ; sur « Refaire le plan », l’intention du plan (voir « Les profils »). | Trois cartes, un toucher : « Garder la forme », « Progresser », « Préparer une course ». |
-| **Objectif** (pour « Préparer une course ») | La prochaine course à venir de l’athlète (un parcours à pied avec une date) ; sans course : « Progresser, sans course » (un bloc glissant de 12 semaines (H) qui se prolonge de lui-même). | Une carte par course, « Ajouter une course » (une course sans fichier GPX, voir plus bas), et « Progresser, sans course ». |
+| **Objectif** (pour « Préparer une course ») | La prochaine course à venir de l’athlète (un parcours à pied avec une date) ; sans course : « Progresser, sans course » (un bloc glissant de 12 semaines (H) qui se prolonge de lui-même). | Une carte par course, « Ajouter une course » (voir plus bas), et « Progresser, sans course ». |
 | **Jours disponibles** (de 2 à 6) | Les jours où l’athlète court vraiment (voir plus bas) ; sans habitude : mardi, jeudi, dimanche (H, `DEFAULT_DAYS` : à 2 h par semaine, chaque jour porte une séance). | Sept pastilles, **sous les barres de la semaine** : un toucher ajoute ou enlève un jour. |
 | **Jour de la sortie longue** | Le jour qui porte le plus souvent sa plus longue sortie de la semaine, s’il est parmi les jours proposés ; sinon dimanche, sinon le dernier jour proposé. | Une liste, qui ne propose que les jours choisis. |
 | **Volume de départ** | La médiane des minutes de course des 4 dernières semaines complètes (famille « course » de `sante_training.load_family` : route, trail, tapis ; semaines du lundi au dimanche à l’horloge de l’athlète), arrondie à 5 min. Sans historique : 2 h (H). | Une liste (de 1 h à 15 h) ; sans historique, cinq choix : 1 h, 2 h, 3 h, 4 h, 5 h et plus (H). |
@@ -200,33 +200,23 @@ qui porte un dénivelé à viser dit donc « descentes courues » ; dans les 5 j
 (`DESCENT_EASE_DAYS`, la durée de la perte de force), elle dit « descentes en souplesse ». Affiché après le
 dénivelé : « vise +600 m, descentes courues ». Un plan écrit avant reste tel quel jusqu’à sa régénération.
 
-**Une course sans fichier** (22 novembre 2026). Le propriétaire, pour sa compagne : « prépare aussi le plan pour
-stella qui veut s’entrainer deux jours par semaines … pour le 10km brook marathon annecy comme moi ». Elle n’a pas
-le tracé : l’écran de départ propose « Ajouter une course » — **un nom, une date, une distance en km, et, si elle
-veut, un temps visé** (heures et minutes) ; rien d’autre. Les champs s’ouvrent sous l’option une fois choisie
-(toujours visibles sans JavaScript) ; le bouton attend un nom, une date et une distance ; un refus répond 200, les
-champs remplis à nouveau. Une date passée, à plus de deux ans (une faute de frappe sur l’année), une distance hors
-de 1 à 400 km ou un temps visé de moins de 10 min sont refusés, chacun avec sa phrase.
+**Une course ajoutée depuis le plan** (22 novembre 2026, refait le 25 décembre 2026). Propriétaire : « on a mis une
+course en objectif et elle n’est pas dans course ça n’a pas de sens non ? ». Une course est **une seule chose** :
+« Ajouter une course », sur l’écran de départ, crée la même course que « Nouvelle course » sur « Mes courses »
+(une `Route` sans tracé, `services/plain_race` ; docs/page-de-course.md › « Une course sans GPX »), et le plan la vise.
 
-| Ce que la course a | Le temps sur lequel le plan se règle | L’en-tête dit |
-|---|---|---|
-| Un temps visé | Ce temps | « Objectif 52 min » |
-| Pas de temps visé | L’approximation de `race_prep.expected_s` — la même que pour un parcours sans prédiction : 11 km/h sur route (10 km : 55 min) | « Environ 55 min » |
-
-- **Aucun second estimateur** : c’est le repli qu’un parcours sans prédiction avait déjà (`coaching.custom_goal`
-  appelle `race_prep.expected_s`).
-- **Aucun dénivelé n’est connu** : une course sans fichier est une course sur route pour le plan, sans dénivelé à
-  viser.
-- **Partout comme un parcours** : l’en-tête (le nom, le compte à rebours, le temps, **sans lien** : il n’y a pas de
-  page de course), la séance « Course » le jour J (sans « Voir le plan de course »), le flux calendrier
-  (« Course 55 min », le nom dans la description), la page de la personne qui suit le plan et sa liste.
-- **Passée**, elle laisse le plan « Progresser, sans course » dès le lundi suivant, comme un parcours (ci-dessous) ;
-  ses champs sont vidés.
-- **Le tracé importé plus tard** : « Refaire le plan » propose la course sans fichier (cochée) et, à côté, le
-  parcours importé ; choisir le parcours vide les champs de la course sans fichier. La page du parcours propose
-  aussi « Préparer cette course avec Coaching ».
-- Stockée sur le plan (`coaching_plans.race_name`, `race_date`, `race_km`, `race_target_s`), elle sort dans l’export
-  (`coaching.json`) et part avec « Arrêter le coaching » ou le compte.
+- **Le même formulaire** : Trail ou Route (un plan vélo ne le demande pas : sa course est à vélo), nom, date, distance
+  (5 km, 10 km, semi, marathon en un toucher), D+ sauf sur route, et un temps visé facultatif. Les champs s’ouvrent
+  sous l’option une fois choisie (toujours visibles sans JavaScript) ; le bouton attend un nom, une date et une
+  distance ; un refus répond 200, les champs remplis à nouveau, et rien n’est créé. L’aperçu de la semaine n’écrit rien,
+  et ne passe en rouge que pour une vraie erreur, pas pour une course en cours de saisie.
+- **Le temps du plan** : le temps visé (« Objectif 52 min »), sinon l’approximation de `race_prep.expected_s`
+  (« Environ 55 min » : 11 km/h sur route). Aucun second estimateur. Le GPX ajouté sur la page de la course donne
+  ensuite l’estimation, sans refaire le plan.
+- Le même formulaire envoyé deux fois ne crée qu’une course (`coaching.keep_race`).
+- Les courses gardées avant sur le plan seul (`race_name`, `race_date`, `race_km`, `race_target_s`) sont passées dans
+  « Mes courses » par la migration `f8b0c2d4e6a7` ; ces colonnes restent, vides.
+- Changer d’objectif ou arrêter le coaching laisse la course dans « Mes courses ». La supprimer là la retire du plan :
 
 **La course supprimée, ou passée.** Quand la course du plan est supprimée (ou perd sa date), ou que son jour est
 derrière, le plan devient « Progresser, sans course » **à partir de la semaine suivante** : le lundi après la
@@ -271,7 +261,7 @@ dessous. Rien d’autre n’est demandé.
 |---|---|---|
 | **Garder la forme** | « On garde ton rythme : le même volume chaque semaine, et une séance un peu rythmée. » | Voir le tableau suivant. Aucune course. |
 | **Progresser** | « Ton volume monte peu à peu, une semaine sur quatre plus légère, avec une séance de qualité par semaine. » | Les règles du plan, avec **une** séance de qualité par semaine au plus. Aucune course. |
-| **Préparer une course** | « Le plan mène à ta course : il monte, puis s’allège les deux dernières semaines. » | La course choisie (un parcours, ou une course sans fichier). **Pour finir** quand elle n’a pas de temps visé, **pour performer** quand elle en a un : lu, jamais demandé (ci-dessous). |
+| **Préparer une course** | « Le plan mène à ta course : il monte, puis s’allège les deux dernières semaines. » | La course choisie (une course de « Mes courses », ou ajoutée ici). **Pour finir** quand elle n’a pas de temps visé, **pour performer** quand elle en a un : lu, jamais demandé (ci-dessous). |
 
 Par défaut : « Préparer une course » avec la prochaine course quand il y en a une, sinon « Progresser ». « Préparer
 une course » sans course ouvre directement « Ajouter une course ».
@@ -289,7 +279,7 @@ maintien portent sur de jeunes adultes qui venaient de s’entraîner fort, pas 
 | Ce qui ne change pas | La règle « une séance » (Frandsen 2025), les 20 % d’efforts durs au plus, le ressenti, la forme, jamais deux jours durs de suite. | — |
 
 **« Pour finir » ou « pour performer »** — `aim`. Une course est préparée « pour performer » quand elle a un temps
-visé (l’objectif de sa page, ou le temps donné avec une course sans fichier), « pour finir » sinon (l’estimation du
+visé (l’objectif de sa page), « pour finir » sinon (l’estimation du
 simulateur n’est pas un objectif). L’écran le dit sous la course : « Sans temps visé, une seule séance de qualité par
 semaine : le reste en aisance. » ou « Avec un temps visé : jusqu’à deux séances de qualité par semaine, à partir de
 5 jours et 4 h. »
@@ -2092,7 +2082,7 @@ et les jetons chiffrés des comptes connectés. Le calendrier de l’iPhone (24 
 migration : une source `provider = "iphone"` (la colonne est un texte), ses intervalles dans `coaching_busy`, son
 état « phone » quand le téléphone refuse l’accès ; rien d’autre n’est stocké (ni nom de calendrier, ni appareil).
 Migration `q8f9a0b1c2d3` :
-`coaching_plans.race_name`, `race_date`, `race_km`, `race_target_s` (une course sans fichier), dans l’export.
+`coaching_plans.race_name`, `race_date`, `race_km`, `race_target_s` : vides depuis le 25 décembre 2026 (« Une course ajoutée depuis le plan »).
 Migration `t5d6e7f8a9b0` : `coaching_plans.fixed` (les séances de chaque semaine, `weekly` : jour, durée, nom), dans l’export ; ses séances
 sont des lignes ordinaires de `coaching_sessions`. La lecture d’une sortie qui n’est pas la séance prévue (25
 novembre 2026) n’a demandé aucune migration : la lecture et l’état d’avant des séances qu’elle a changées dans
