@@ -2073,14 +2073,16 @@ prend le lien (Android sans application de calendrier qui s’y abonne), l’app
 Une app plus ancienne n’affiche pas « Calendrier Apple » : Google Agenda, Outlook et « Copier l’adresse » restent
 (Réglages iOS › Calendrier › Comptes › Ajouter un calendrier avec abonnement).
 
-**La séance du jour sur la montre COROS** (propriétaire, 22 déc. 2026 ; `services/coros_watch.py`). Réglages ›
+**Les séances sur la montre COROS** (propriétaire, 22 et 25 déc. 2026 ; `services/coros_watch.py`). Réglages ›
 Entraînement › « Envoyer mes séances sur ma montre », éteint par défaut, proposé avec un plan et un lien COROS. Toutes les dix
-minutes (`paceforge.coros_workouts`), de 5 h à 22 h à l’heure de l’athlète, la séance prévue aujourd’hui part dans son
-calendrier COROS : ses blocs en durée, l’allure cible des efforts au seuil et « vite », sinon la fréquence cardiaque
-cible, les mêmes que « Prévu » (la correspondance de Garmin, `garmin_training.steps`). Aujourd’hui seulement : le serveur
-MCP de COROS sait créer et réécrire une séance sur son jour, ni la déplacer ni la supprimer, et un plan qui bouge
-laisserait des séances fausses. Modifiée dans la journée, elle est réécrite ; déplacée, elle cède sa place à celle qui la
-remplace, sinon elle reste. Jamais deux fois : la ligne `watch_workouts` (`coros`) est écrite avant l’appel et le
+minutes (`paceforge.coros_workouts`), de 5 h à 22 h à l’heure de l’athlète, les séances prévues des 7 prochains jours
+partent dans son calendrier COROS : leurs blocs en durée, l’allure cible des efforts au seuil et « vite », sinon la
+fréquence cardiaque cible, les mêmes que « Prévu » (la correspondance de Garmin, `garmin_training.steps`). Une semaine
+d’avance et non le matin même (25 déc., « Les séances ne sont pas envoyé à la montre ») : la montre ne prend le
+calendrier COROS qu’en se synchronisant avec l’app COROS du téléphone, une séance partie à 5 h pouvait donc ne jamais y
+arriver avant la sortie. Le serveur MCP de COROS sait créer et réécrire une séance sur son jour, ni la déplacer ni la
+supprimer : modifiée, elle est réécrite ; déplacée ou annulée, sa place est prise par la séance qui arrive ce jour-là,
+sinon elle devient « Repos », et redevient une séance s’il en revient une. Jamais deux fois : la ligne `watch_workouts` (`coros`) est écrite avant l’appel et le
 calendrier du jour relu avant toute création. Une séance supprimée dans l’app COROS n’est pas remise. Une course n’est
 pas envoyée. Une séance restée sur un jour « Indispo » part aussi (23 déc.). L’envoi
 allumé, rien n’est dit sur les séances (propriétaire, 23 déc., de « Part sur ta COROS le matin même » : « pas utile ») ;

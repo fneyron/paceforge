@@ -115,8 +115,8 @@ La personne qui suit un plan ne lit aucune donnée de santé (« Séance adapté
   14.5 : adopter sous 30 jours un modèle d’attribution que COROS fournirait.
 - Art. 8.6 : le lien MCP lit le serveur MCP public de COROS, avec l’autorisation de l’athlète ; à confirmer avec
   COROS qu’il compte parmi les « approved methods » jusqu’à l’ouverture de la connexion officielle.
-- Depuis le 22 déc. 2026, le lien MCP écrit aussi, si l’athlète l’active dans Réglages : sa séance du jour dans son
-  calendrier COROS, rien d’autre (docs/coaching.md › « La séance du jour sur la montre COROS »).
+- Depuis le 22 déc. 2026, le lien MCP écrit aussi, si l’athlète l’active dans Réglages : ses séances des 7 prochains jours dans son
+  calendrier COROS, rien d’autre (docs/coaching.md › « Les séances sur la montre COROS »).
 - Art. 8.12 : la personne qui suit un plan voit le nom, la durée et la distance des sorties de l’athlète (jamais
   une donnée de santé) ; si ces sorties viennent de COROS, c’est une donnée COROS montrée à un autre utilisateur, à
   faire valider par COROS comme fonction collaborative ou à masquer.

@@ -90,10 +90,10 @@
 <section class="pf-set-group" id="partage-plans" aria-labelledby="set-partage">
     <h2 class="pf-set-gh" id="set-partage">Envoyer et partager</h2>
     <div class="pf-set-card">
-        {#- today's session in the athlete's COROS calendar (services/coros_watch): off until they turn it on -#}
+        {#- the next 7 days' sessions in the athlete's COROS calendar (services/coros_watch): off until they turn it on -#}
         {% if coros_watch %}
         <form method="post" action="/settings/coros/workouts" class="pf-srow-form" id="coros-seances">
-            <button type="submit" name="value" value="{{ 'off' if coros_watch.on else 'on' }}" class="pf-srow pf-srow-btn" role="switch" aria-checked="{{ 'true' if coros_watch.on else 'false' }}">{{ ic('watch') }}<span class="pf-srow-label">Envoyer mes séances sur ma montre<small>La séance du jour, chaque matin.</small></span><span class="pf-switch" aria-hidden="true"></span></button>
+            <button type="submit" name="value" value="{{ 'off' if coros_watch.on else 'on' }}" class="pf-srow pf-srow-btn" role="switch" aria-checked="{{ 'true' if coros_watch.on else 'false' }}">{{ ic('watch') }}<span class="pf-srow-label">Envoyer mes séances sur ma montre<small>Les 7 prochains jours. Synchronise ta montre pour les recevoir.</small></span><span class="pf-switch" aria-hidden="true"></span></button>
         </form>
         {% endif %}
         {#- the plan's sessions in another calendar app: one tap each, no address to type (owner, 24 Nov 2026). Apple's
