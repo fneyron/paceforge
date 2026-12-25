@@ -43,6 +43,7 @@ from app.services import coaching_view as cv
 from app.services import coros_watch
 from app.services import health_consent
 from app.services import notifications
+from app.services import problems
 from app.services import race_prep as rp
 from app.services import strength
 from app.services import watch_targets
@@ -1176,9 +1177,16 @@ async def coaching_agenda_connect(provider: str, request: Request, app: str | No
     await _agenda_plan(db, scope)
     verifier, challenge = base.pkce_pair()
     state = base.new_state()
+    await problems.began(db, scope.athlete.id, provider, problems.PROVIDER, request.headers.get("user-agent"))
     request.session[AGENDA_PENDING] = {"provider": provider, "state": base.seal(state),
                                        "verifier": base.seal(verifier), "app": app == "1"}
     return RedirectResponse(accounts.authorize_url(provider, state, challenge), status_code=302)
+
+
+# what the owner reads of an agenda's connection that failed (services/problems)
+AGENDA_SAID = {"expire": "Retour sans demande en cours : expirée, ou ouverte dans un autre navigateur",
+               "refus": "Le service a refusé la connexion", "organisation": "Compte d’une organisation qui l’interdit",
+               "panne": "Le service ne répond pas, ou pas comme prévu"}
 
 
 @router.get("/coaching/agenda/{provider}/callback")
@@ -1199,36 +1207,41 @@ async def coaching_agenda_callback(provider: str, request: Request, code: str | 
     app = pending.get("app") is True
     name = accounts.NAMES[provider]
 
-    def back(result: str) -> RedirectResponse:
+    async def back(result: str) -> RedirectResponse:
+        if result in ("ok", "annule"):
+            await problems.finished(db, scope.athlete.id, provider, connected=result == "ok")
+        else:
+            await problems.failed(db, scope.athlete.id, provider, AGENDA_SAID.get(result, "Connexion ratée"),
+                                  request.headers.get("user-agent"))
         return RedirectResponse(accounts.back_to(provider, result, app), status_code=303)
 
     if pending.get("provider") != provider or not base.state_matches(state, base.unseal(pending.get("state"))):
-        return back("expire")
+        return await back("expire")
     verifier = base.unseal(pending.get("verifier"))
     if not verifier:
-        return back("expire")
+        return await back("expire")
     if error:
         logger.info("Coaching: %s refused the agenda connection of user %d (%s)", name, scope.athlete.id,
                     str(error)[:40])
-        return back(accounts.refusal(str(error), error_description))
+        return await back(accounts.refusal(str(error), error_description))
     if not code:
-        return back("refus")
+        return await back("refus")
     await _agenda_plan(db, scope)
     try:
         async with base.http_client(timeout=accounts.TIMEOUT_S) as client:
             tokens = await accounts.exchange(client, provider, code, verifier)
     except base.TokenError as e:
         logger.warning("Coaching: %s code exchange failed for user %d (%s)", name, scope.athlete.id, e.code)
-        return back("refus")
+        return await back("refus")
     except (httpx.HTTPError, ValueError, KeyError) as e:
         logger.warning("Coaching: %s code exchange failed for user %d (%s)", name, scope.athlete.id,
                        type(e).__name__)
-        return back("panne")
+        return await back("panne")
     await ag.connect_account(db, scope.athlete.id, provider, tokens)
     await db.commit()  # the worker reads the tokens from its own session
     _queue_agenda(scope.athlete.id)
     logger.info("Coaching: %s connected to the agenda of user %d", name, scope.athlete.id)
-    return back("ok")
+    return await back("ok")
 
 
 @router.post("/coaching/agenda/{provider}/app")

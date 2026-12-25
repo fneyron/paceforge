@@ -131,6 +131,9 @@ plus de quelques minutes.
   contact@paceforge.fr, depuis le 20 déc. 2026). Chaque erreur de l’app et des workers (niveau ERROR) part par le
   SMTP de l’app, une fois par heure au plus par type d’erreur, 24 par jour au plus et par processus ; le mail
   compte celles retenues entre deux. Secrets et adresses e-mail masqués (`app/error_alerts.py`).
+- **Problèmes vécus par les utilisateurs** (apps iPhone et Android, site) : même `ALERT_EMAIL`, 12 mails par jour au
+  plus à part des précédents, et la page `/settings/problemes`, ouverte aux seuls comptes dont l’adresse est dans
+  `OWNER_EMAILS` (Coolify ; vide = personne). Ce qui est signalé : `docs/problemes.md`.
 - **Sentry** (les erreurs de l’app et des workers) : créer un projet, copier son DSN dans la variable
   `SENTRY_DSN` de Coolify, redéployer. Sans DSN rien n’est chargé. Pas de traces de performance ni de données
   personnelles : ni corps de requête, ni variables locales, ni chaîne de requête, ni cookies

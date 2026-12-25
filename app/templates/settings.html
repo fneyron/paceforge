@@ -159,6 +159,15 @@
         </div>
     </section>
 
+    {% if problems_open is defined and problems_open is not none %}
+    <!-- the owner alone: what went wrong for everyone (docs/problemes.md) -->
+    <section class="pf-set-group" aria-label="Problèmes rencontrés">
+        <div class="pf-set-card">
+            <a class="pf-srow" href="/settings/problemes">{{ ic('alert') }}<span class="pf-srow-label">Problèmes rencontrés</span><span class="pf-srow-state {{ 'is-bad' if problems_open else 'is-ok' }}"><span class="pf-dot"></span>{{ problems_open or 'Aucun' }}</span>{{ chev() }}</a>
+        </div>
+    </section>
+    {% endif %}
+
     <!-- Se déconnecter, supprimer le compte -->
     <section class="pf-set-group" aria-label="Session et compte">
         <div class="pf-set-card">

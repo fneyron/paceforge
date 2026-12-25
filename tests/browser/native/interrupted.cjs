@@ -14,6 +14,15 @@ const notice=/prend trop de temps|Impossible de vérifier|interrompue/;
   p.setDefaultTimeout(8000);  await p.goto('http://native.test/');await p.waitForFunction(()=>window.nonce);return p;
  }
  const cases={
+  // What Adrien saw on 25 Dec 2026 and nobody else knew: an error shown is told, with where it was
+  async 'a slow account check is told'(){
+   const p=await checking();
+   await p.clock.runFor(61000);
+   await p.getByText(notice).first().waitFor();
+   const told=await p.evaluate(()=>problems.filter(x=>x.kind==='ecran'));
+   assert.equal(told.length,1);assert.match(told[0].message,/prend trop de temps/);
+   assert.equal(told[0].version,'1.1.0 (99)');assert.ok(told[0].screen);
+  },
   // A link of the page (« Séance du jour ») opens Coaching: a full document, the asking script goes with the page
   async 'page left'(){
    const p=await checking(),first=await p.evaluate(()=>window.nonce);
