@@ -911,8 +911,6 @@ a.pf-ring:active { background: rgb(var(--pf-soft)); }
 .pf-srow-err { padding: 0 0 10px 38px; font-size: 0.875rem; color: rgb(var(--pf-danger)); background-image: none !important; }
 .pf-srow-note { padding: 0 0 12px 38px; font-size: 0.8125rem; line-height: 1.45; color: rgb(var(--pf-gray-600)); }
 .pf-srow-note b { color: rgb(var(--pf-ink)); }
-.pf-srow-more { display: inline-block; padding: 12px 0; line-height: 1.25rem; }   /* a 44 px target */
-.pf-srow-note:has(> .pf-srow-more) { padding-bottom: 2px; }
 .pf-set-save[hidden], .pf-srow-actions[hidden] { display: none; }
 /* « Mes disponibilités »: the seven days take the whole row, under its icon too */
 .pf-dispos { justify-items: stretch; padding-left: 0; }
@@ -1148,22 +1146,11 @@ a.pf-ring:active { background: rgb(var(--pf-soft)); }
 .pf-field-help a { color: rgb(var(--pf-accent)); text-decoration: underline; text-underline-offset: 2px; }
 .pf-auth .pf-field-help a { display: inline; min-height: 0; }
 .pf-ldeleted { margin-top: 16px; }
-/* the consent to health data: its page, Santé's card, the boxes of the lactate form and of Réglages */
-.pf-consent { max-width: 36rem; }
-.pf-consent .pf-lead { margin-top: 12px; line-height: 1.6; }
+/* the consent to health data: its page (the question itself: .pf-ask, theme.css), the boxes of Claude's page and Réglages */
+.pf-consent { max-width: 36rem; margin-inline: auto; }
 .pf-consent .pf-note { margin-top: 16px; }
-.pf-consent-form { margin-top: 20px; }
 .pf-consent-check { display: flex; gap: 12px; align-items: flex-start; font-size: 0.9375rem; line-height: 1.45; color: rgb(var(--pf-ink)); cursor: pointer; }
-.pf-lactate .pf-consent-check { display: flex; font-size: 0.9375rem; }
 .pf-consent-check input { width: 22px; height: 22px; margin-top: 0; flex: none; accent-color: rgb(var(--pf-accent)); }
-.pf-consent-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 12px 20px; margin-top: 20px; }
-/* Santé's card: white as the rings' card under it, one sentence, its answers, its links */
-.pf-consent-card { margin: 16px auto 0; max-width: 630px; padding: 16px 18px 12px; background: rgb(var(--pf-surface)); border-radius: 22px; box-shadow: 0 2px 12px rgb(var(--pf-ink) / .025); }
-.pf-consent-card > p:first-child { font-size: 0.9375rem; line-height: 1.5; color: rgb(var(--pf-ink)); }
-.pf-consent-card .pf-consent-actions { margin-top: 12px; gap: 10px; }
-.pf-consent-links { display: flex; flex-wrap: wrap; column-gap: 18px; margin-top: 4px; font-size: 0.8125rem; }
-@media (min-width: 760px) { .pf-consent-card { max-width: 560px; } }  /* the rings' width there */
-.pf-lactate-consent p { font-size: 0.8125rem; line-height: 1.5; color: rgb(var(--pf-gray-600)); margin-bottom: 10px; }
 /* Réglages: the erasing fold, a disclosure on every width (the phone's inline-flex link lost the marker) */
 .pf-consent-withdraw > summary { cursor: pointer; width: fit-content; list-style: none; display: inline-flex; align-items: center; gap: 8px; }
 .pf-consent-withdraw > summary::-webkit-details-marker { display: none; }
@@ -3399,8 +3386,6 @@ select:is(.pf-input, .pf-coach-select):focus-visible { border-radius: 14px; }
     .pf-chat-over > .pf-chat-page.is-on .pf-chat-head > .pf-h1 { font-size: 1.0625rem; }
 }
 .pf-chat-intro { margin: 0 0 14px; font-size: 1rem; line-height: 1.5; color: rgb(var(--pf-ink)); }
-.pf-chat-sent { margin: 0 0 18px; font-size: 0.875rem; line-height: 1.5; color: rgb(var(--pf-gray-600)); }
-.pf-chat-sent a { color: rgb(var(--pf-accent-strong)); font-weight: 600; }
 .pf-chat-log { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
 .pf-chat-msg { max-width: 88%; justify-self: start; }
 .pf-chat-msg.is-mine { justify-self: end; }

@@ -202,12 +202,12 @@ async def test_the_switch_is_off_by_default_says_what_is_sent_and_withdraws_in_o
                   "Le désactiver l’arrête aussitôt"):
         assert words in plan_ai.SWITCH_TEXT_BASE and words in page, words
     assert plan_ai.SWITCH_TEXT_BASE.count(". ") == 1 and plan_ai.SWITCH_TEXT.count(". ") == 1, "two sentences"
-    assert 'href="/privacy#ia">Ce qui est envoyé, en détail</a>' in page
-    said = page[page.index('id="plan-ia"'):page.index("</p>", page.index('id="plan-ia-text"'))]
+    said = page[page.index('id="plan-ia"'):page.index("</section>", page.index('id="plan-ia"'))]
+    assert 'href="/privacy#ia"' in said and plan_ai.asked()["question"] in said
     assert "récupération" not in said, "the health data gate is off by default: the sentence never says it"
-    # one switch, off: tapping it turns it on (the consent's words beside it, word for word)
-    assert '<input type="hidden" name="value" value="on">' in page and 'role="switch" aria-checked="false"' in page
-    assert '<span id="plan-ia-text">' + plan_ai.SWITCH_TEXT_BASE + "</span>" in page.replace("&#39;", "'")
+    # off: a row that unfolds the common question, « J'accepte » turns it on (the consent's words folded, word for word)
+    assert 'name="value" value="on" class="pf-btn pf-btn-primary pf-btn-sm">J’accepte</button>' in said
+    assert "<p>" + plan_ai.SWITCH_TEXT_BASE + "</p>" in said and 'role="switch"' not in said
     assert "coach" not in plan_ai.SWITCH_TEXT.lower()
     r = await client.post("/settings/plan-ai", data={"value": "on"})
     assert r.status_code == 303 and r.headers["location"] == "/coaching?refaire=1&outil=ia#plan-ia"
@@ -271,7 +271,7 @@ async def test_an_athlete_linked_to_garmin_turns_it_on_and_gets_adjustments_and_
     assert offer is not None and not offer["on"] and "blocked" not in offer
     page = (await _as(client, athlete).get("/coaching?refaire=1")).text
     block = page[page.index('id="plan-ia"'):page.index("</div>", page.index('id="plan-ia"'))]
-    assert 'role="switch" aria-checked="false"' in block and "Garmin" not in block
+    assert "Désactivé" in block and "Garmin" not in block
     r = await client.post("/settings/plan-ai", data={"value": "on"})
     assert r.status_code == 303 and athlete.plan_ai_consent_at is not None
     assert await plan_ai.active(db_session, athlete)

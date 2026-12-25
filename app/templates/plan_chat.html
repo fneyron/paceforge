@@ -4,6 +4,7 @@
     (partials/plan_chat.html, swapped in place), the field stays under them and is never swapped, so that the phone's
     keyboard stays open from one message to the next. -#}
 {% from "partials/_icons.html" import icon %}
+{% from "partials/_ask.html" import ask, detail %}
 {% block chat_button %}{% endblock %}
 {% block title %}{{ chat.TITLE }} — PaceForge{% endblock %}
 {% block content %}
@@ -41,8 +42,10 @@
     </form>
     {% else %}
     <p class="pf-chat-intro">{{ chat.CONSENT }}</p>
-    <p class="pf-chat-sent" id="chat-sent">{{ chat.CONSENT_SENT }} <a href="/privacy#ia">En détail</a></p>
-    <form method="post" action="/coaching/discussion/accord"><button type="submit" name="value" value="on" id="chat-on" class="pf-btn pf-btn-primary" aria-describedby="chat-sent">Activer</button></form>
+    {% call ask("chat-accord", None, chat.KINDS, chat.QUESTION, chat.NOTE) %}
+    <form method="post" action="/coaching/discussion/accord" class="pf-ask-actions"><button type="submit" name="value" value="on" id="chat-on" class="pf-btn pf-btn-primary">J’accepte</button><a class="pf-btn pf-btn-secondary" href="/coaching">Pas maintenant</a></form>
+    {{ detail([chat.CONSENT_SENT], "/privacy#ia") }}
+    {% endcall %}
     {% endif %}
 </div>
 {% endblock %}

@@ -55,7 +55,13 @@ MAX_TOKENS = 8000
 TITLE = "Discuter de mon plan"
 CONSENT = ("Pose tes questions sur ton plan, une IA te répond et peut te proposer des changements. Rien ne change sans "
            "ton accord.")
-CONSENT_SENT = ("Si tu l’actives, ton plan, ton ressenti, tes séances faites (dont l’allure et la fréquence cardiaque) "
+# the question of the common card (partials/_ask.html): the pictograms name what is sent, CONSENT_SENT is its detail
+KINDS = (("calendar", "Ton plan"), ("run", "Tes séances"), ("heart", "Ton cardio et ton ressenti"),
+         ("chat", "Ce que tu écris ou joins"))
+QUESTION = ("Acceptes-tu que PaceForge envoie ces données, y compris ce que tu écris sur ta santé, à l’IA d’Anthropic, "
+            "hors de l’Union européenne, pour te répondre\u00a0?")
+NOTE = "Tu peux tout effacer et l’arrêter à tout moment."
+CONSENT_SENT = ("Si tu acceptes, ton plan, ton ressenti, tes séances faites (dont l’allure et la fréquence cardiaque) "
                 "et ce que tu écris ou joins, y compris sur ta santé, sont envoyés à Anthropic, hors de l’Union européenne, "
                 "pour te répondre. Tu peux tout effacer et l’arrêter à tout moment.")
 STARTERS = (("chart", "Ma semaine est-elle trop chargée ?"), ("repeat", "J’ai raté ma séance, je fais quoi ?"),

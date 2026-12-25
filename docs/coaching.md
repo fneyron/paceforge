@@ -1810,10 +1810,10 @@ jamais à la personne qui suit). **La phrase de la semaine** nomme l’IA en pre
 automatiquement. », un lien qui ouvre le premier jour ajusté), puis, dans cet ordre, la lecture d’une sortie, un jour
 indisponible, l’agenda, l’allègement de la semaine, la semaine de course de la séance fixe : une phrase au plus.
 Les options ont une ligne « Ajustement par une IA » et son état réel (« Activé » / « Désactivé »), qui mène à
-l’interrupteur de Réglages ; « Comment ça marche » en a la phrase. Dans Réglages, le consentement tient en deux
-phrases — ce qui est envoyé (le plan, le ressenti, les séances faites dont l’allure et la fréquence cardiaque), à qui
+son accord, puis à son interrupteur ; « Comment ça marche » en a la phrase. Le consentement (carte commune, `partials/_ask.html`,
+depuis le 25 décembre 2026) tient en une question et des pictogrammes, son détail en deux phrases — ce qui est envoyé (le plan, le ressenti, les séances faites dont l’allure et la fréquence cardiaque), à qui
 (Anthropic, hors de l’Union européenne), pour quoi, et que le désactiver l’arrête aussitôt — ; le reste est derrière
-« Ce qui est envoyé, en détail › » (la section « IA » de la politique de confidentialité).
+« Politique de confidentialité » (la section « IA » de la politique de confidentialité).
 
 **La clé sous la grille** dit les couleurs (« Facile », « Qualité », « Sortie longue », « Course ») et « entouré :
 prévu · plein : fait » ; ce qu’une case dit dans son propre mot (« pas faite », « hors plan », « Indispo »,

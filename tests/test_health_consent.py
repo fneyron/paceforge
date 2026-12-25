@@ -82,8 +82,11 @@ async def test_the_consent_is_recorded_with_its_version(client, db_session, newc
     async with _as(client, newcomer) as c:
         page = await c.get("/sante/consentement", params={"next": "/coros/connect?region=europe"})
         assert page.status_code == 200
-        box = re.search(r'<input type="checkbox" name="accept"[^>]*>', page.text)[0]
-        assert "checked" not in box and 'aria-required="true"' in box  # never ticked; not invalid before any action
+        # one tap agrees (owner, 25 Dec 2026: « simplifie »): the question, « J'accepte », the way out, the detail folded
+        assert 'type="checkbox"' not in page.text and health_consent.QUESTION in page.text
+        assert re.search(r'<button type="submit" name="accept" value="1"[^>]*>J’accepte</button>', page.text)
+        assert all(f"</svg>{word}</li>" in page.text for _, word in health_consent.KINDS)
+        assert page.text.index("pf-ask-more") < page.text.index(health_consent.TEXT[0])
         assert health_consent.TEXT[0] in page.text and 'value="/coros/connect?region=europe"' in page.text
         refused = await c.post("/sante/consentement", data={"next": "/sante"})
         assert refused.status_code == 400 and 'role="alert"' in refused.text
@@ -143,7 +146,7 @@ async def test_the_app_sheet_asks_on_its_confirmation_page(client, newcomer):
     async with _as(client, newcomer) as c:
         page = (await c.get("/mobile/oauth/coros/confirm")).text
         assert 'action="/sante/consentement"' in page and 'value="/coros/connect?next=app"' in page
-        assert 'name="accept"' in page and "Continuer avec COROS" in page
+        assert 'name="accept"' in page and "J’accepte</button>" in page and "Pas maintenant" in page
         strava_page = (await c.get("/mobile/oauth/strava/confirm")).text
         assert "/sante/consentement" not in strava_page  # Strava brings activities only
 
@@ -172,14 +175,12 @@ async def test_a_lactate_test_needs_the_box(client, db_session, newcomer):
     assert 'name="health_consent"' in page.text
     csrf = re.search(r'name="csrf_token" value="([^"]+)"', page.text)[1]
     f = {**fields(), "csrf_token": csrf}
-    assert "aria-invalid" not in re.search(r'<input type="checkbox" name="health_consent"[^>]*>', page.text)[0]
+    assert '<button name="health_consent" value="1" class="pf-btn pf-btn-primary">J’accepte et j’enregistre</button>' in page.text
     refused = await client.post("/sante/lactate", data=f)
     assert refused.status_code == 400 and health_consent.MISSING in refused.text
     assert 'value="Lactate Pro 2"' in refused.text  # what was typed stays
-    # the error beside the box, tied to it (as on the consent page)
+    # the error beside the question
     assert f'<p id="lactate-consent-error" class="pf-lactate-error" role="alert">{health_consent.MISSING}</p>' in refused.text
-    box = re.search(r'<input type="checkbox" name="health_consent"[^>]*>', refused.text)[0]
-    assert 'aria-invalid="true"' in box and 'aria-describedby="lactate-consent-error"' in box
     assert refused.text.count(health_consent.MISSING) == 1
     assert await db_session.scalar(select(func.count(LactateTest.id))) == 0
     saved = await client.post("/sante/lactate", data={**f, "health_consent": "1"})
@@ -196,9 +197,9 @@ async def test_the_sante_card_asks_the_accounts_holding_health_data(client, db_s
         await db_session.flush()
         page = (await c.get("/sante")).text
         assert "consent-card-title" in page and "J’accepte" in page
-        card = page[page.index('class="pf-consent-card"'):page.index("</section>", page.index("pf-consent-card"))]
+        card = page[page.index('id="consent-card"'):page.index("</section>", page.index('id="consent-card"'))]
         assert 'action="/settings/health-consent/withdraw"' in card and "Refuser et effacer" in card
-        assert ERASE_CONFIRM in card and 'href="/sante/consentement?next=%2Fsante">Ce qui est enregistré' in card
+        assert ERASE_CONFIRM in card and health_consent.TEXT[0] in card
         assert 'class="pf-panel' not in card  # white, as the rings' card
         assert page.index("consent-card-title") < page.find('class="pf-dials') or 'class="pf-dials' not in page
         r = await c.post("/sante/consentement", data={"next": "/sante", "accept": "1"})
@@ -346,7 +347,7 @@ async def test_not_now_goes_back_where_the_consent_was_asked(client, newcomer):
                             ("/coros/connect?region=europe", "/settings#connections"),
                             ("/settings#garmin", "/settings#connections")):
             page = (await c.get("/sante/consentement", params={"next": asked})).text
-            assert f'<a class="pf-link" href="{back}">Pas maintenant</a>' in page, asked
+            assert f'<a class="pf-btn pf-btn-secondary" href="{back}">Pas maintenant</a>' in page, asked
 
 
 async def test_giving_the_consent_from_reglages_is_said_there(client, newcomer, no_commit):

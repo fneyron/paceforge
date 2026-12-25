@@ -1,0 +1,23 @@
+{#- Every agreement PaceForge asks for (health, the AI, an assistant), one look (owner, 25 Dec 2026: « plein d'accords de
+    données […] sans que ce soit uniformisé »; docs/navigation.md › « Demander un accord »): what it is about as pictograms, one question,
+    « J'accepte » beside the way out, the detail folded. One tap agrees: no box to tick first. Its look is in theme.css,
+    which the phone's standalone pages (mobile.html) load too.
+    `ask`: `kinds` = ((icon, word), …); the caller holds the buttons, then `detail`. `plain`: inside a card or a form,
+    without a card of its own; `title` None: the page or the row says it already. -#}
+{% from "partials/_icons.html" import icon %}
+{% macro ask(id, title, kinds, question, note=None, plain=False) %}
+<section class="pf-ask{{ ' is-plain' if plain }}" id="{{ id }}" {% if title %}aria-labelledby="{{ id }}-title"{% else %}aria-label="Ton accord"{% endif %}>
+    {% if title %}<h2 class="pf-ask-title" id="{{ id }}-title">{{ title }}</h2>{% endif %}
+    <ul class="pf-ask-kinds">{% for i, word in kinds %}<li>{{ icon(i, "w-5 h-5", "2") }}{{ word }}</li>{% endfor %}</ul>
+    <p class="pf-ask-q">{{ question }}</p>
+    {% if note %}<p class="pf-ask-note">{{ note }}</p>{% endif %}
+    {{ caller() }}
+</section>
+{% endmacro %}
+{% macro detail(paragraphs, href=None) %}
+<details class="pf-ask-more"><summary>Le détail</summary>
+    {% for p in paragraphs %}<p>{{ p }}</p>{% endfor %}
+    {{ caller() if caller }}
+    {% if href %}<p><a href="{{ href }}">Politique de confidentialité</a></p>{% endif %}
+</details>
+{% endmacro %}
