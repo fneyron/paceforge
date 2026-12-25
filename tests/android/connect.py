@@ -42,14 +42,13 @@ def middle(node: dict) -> tuple[int, int]:
     return (x1 + x2) // 2, (y1 + y2) // 2
 
 
-def find(wanted: str, seconds: int = 90, scroll: bool = False, checkbox: bool = False) -> dict:
-    """The first node that says `wanted` (a regular expression), or is a checkbox, in view above the app's tabs."""
+def find(wanted: str, seconds: int = 90, scroll: bool = False) -> dict:
+    """The first node that says `wanted` (a regular expression), in view above the app's tabs."""
     begun, deadline = time.time(), time.time() + seconds
     while time.time() < deadline:
         seen = nodes()
         for words, node in seen:
-            hit = node.get("class", "").endswith("CheckBox") if checkbox else re.fullmatch(wanted, words.strip())
-            if hit and 100 < middle(node)[1] < 2150 and node["bounds"] != "[0,0][0,0]":
+            if re.fullmatch(wanted, words.strip()) and 100 < middle(node)[1] < 2150 and node["bounds"] != "[0,0][0,0]":
                 return node
         for words, node in seen:
             # Chrome's own offer (notifications), or another app of a slow emulator « isn't responding »: over the page
@@ -79,9 +78,11 @@ def connect(name: str, consent: bool) -> None:
     shot(f"{name}-ecran")
     tap(f"Connecter {name}")
     if consent:
-        tap("", checkbox=True, scroll=True)
+        find("J.accepte", scroll=True)  # the one card of every agreement (partials/_ask.html): one tap, no box
         shot(f"{name}-accord")
-    tap(f"Continuer avec {name}", scroll=True)
+        tap("J.accepte", scroll=True)
+    else:
+        tap(f"Continuer avec {name}", scroll=True)
     find("AUTORISER")
     shot(f"{name}-marque")
     tap("AUTORISER")
