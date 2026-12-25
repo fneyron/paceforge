@@ -399,6 +399,18 @@ STEPS = [
     ("Séance déplacée par le bouton", moved_by_button),
     ("Invitation acceptée, un seul bloc", invited), ("Événement créé, partagé, invité", event_made),
     ("Accord de la discussion", chat)]
+# The site's own pages, as read through the phone's WebView. Android 11's emulator image keeps the WebView of 2020 (83),
+# which a real phone replaced long ago through the Play Store, and its screen reader says these pages another way:
+# there the app's own steps run (connections, Health Connect absent), these are said « non essayé » (25 Dec 2026)
+PAGES = {"Onglets", "Séance glissée puis remise", "Séance déplacée par le bouton",
+         "Invitation acceptée, un seul bloc", "Événement créé, partagé, invité"}
+
+
+def webview() -> int:
+    """The major version of the phone's WebView; 0 when the phone does not say."""
+    said = adb("shell", "dumpsys", "webviewupdate", check=False)
+    m = re.search(r"Current WebView package[^\n]*?(\d+)\.\d+\.\d+", said)
+    return int(m[1]) if m else 0
 
 
 def opened() -> None:
@@ -426,8 +438,11 @@ def main() -> int:
     opened()
     measure()
     shot("ouverture")
-    failed = 0
+    failed, old = 0, 0 < webview() < 100
     for name, step in STEPS:
+        if old and name in PAGES:
+            print(f"non essayé  {name} : WebView {webview()} de l’image, qu’aucun téléphone n’a plus", flush=True)
+            continue
         try:
             try:
                 step()
