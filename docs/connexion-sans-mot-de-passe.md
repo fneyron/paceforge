@@ -29,4 +29,4 @@ sait faire par `pf-native-signin` ; une version plus ancienne ne montre rien.
 ## Vérifier
 
 `tests/test_passkeys.py` ; `tests/browser/passkey.cjs` (ordinateur, Android, iPhone, et les pages dans les apps) ;
-`tests/android/connect.py` (aller et retour dans la vraie app). Un vrai Face ID ne se teste que sur un iPhone.
+`tests/android/walk.py` (aller et retour dans la vraie app). Un vrai Face ID ne se teste que sur un iPhone.

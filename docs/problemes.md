@@ -17,6 +17,7 @@ montré : « CA NE DOIT PAS etre visible des user », « il faut juste mettre su
 | Serveur injoignable, demande refusée | pages | avertissement |
 
 Une connexion se suit en quatre pas : bouton touché, fenêtre demandée, fenêtre ouverte, page de la marque ouverte.
+Une fenêtre refermée par l’utilisateur est dite par l’app (`annule`) : ce n’est pas une panne, rien ne part.
 Le pas atteint dit où elle s’est arrêtée. Une connexion réussie range les échecs d’avant dans « Réglés depuis ».
 
 Les apps déjà installées envoient ce que voient les pages du site et le serveur. Les messages propres à l’app et ses

@@ -352,6 +352,9 @@
       if (e && e.state) next.state = e.state;
       if (e) { forget(e); kept.delete(key); }
       var to = canonical(got.url) === key ? target : got.url;
+      // the app opens this same page again (Réglages): without the anchor its last form left (« #official-wahoo »), which
+      // the app took for another page, its loader over Réglages for ever (25 Dec 2026)
+      if (nonce && key === canonical(mounted) && url(mounted).hash !== url(target).hash) history.replaceState(history.state, '', target);
       if (key === canonical(mounted)) renew(next);
       else mount(next, to, how === 'none' && to !== target ? 'replace' : how);
       notify(nonce, target, 'ready');

@@ -7,11 +7,14 @@ from html import unescape
 from pathlib import Path
 
 import pytest
+from httpx import ASGITransport, AsyncClient
 
 from app.dependencies import get_current_user
 from app.models.activity import Activity
+from app.models.user import User
 from app.services import race_prep as rp
 from app.services import sante, sante_score, sante_sleep, viz
+from app.services.auth import hash_password
 from tests.test_race_prep import S, data, route, steady
 from tests.test_sante_score import D, _nights, _rich, _session
 from tests.test_settings_links import _logged_in
@@ -197,6 +200,29 @@ async def test_a_signed_in_404_keeps_the_app_layout_in_french(client, db_session
             assert "not found" not in text.lower()
     r = await client.get("/nulle-part")  # a visitor: the public layout
     assert r.status_code == 404 and 'class="pf-tabbar' not in r.text
+
+
+async def test_a_404_raised_by_a_route_reads_the_user_again(savepoint_engine, monkeypatch):
+    """The site's own get_db: the refusal rolls its session back and closes it, the user's row is emptied with it (the
+    page of an event gone answered 500, 25 Dec 2026)."""
+    from sqlalchemy.ext.asyncio import async_sessionmaker
+
+    from app import dependencies
+    from app.main import create_app
+
+    async with savepoint_engine.connect() as connection:  # one outer transaction, undone: PostgreSQL's database is shared
+        undone = await connection.begin()
+        sessions = async_sessionmaker(connection, expire_on_commit=False, join_transaction_mode="create_savepoint")
+        monkeypatch.setattr(dependencies, "async_session_factory", sessions)
+        async with sessions() as db:
+            db.add(User(email="gone@x.fr", email_verified=True, password_hash=hash_password("motdepasse1")))
+            await db.commit()
+        async with AsyncClient(transport=ASGITransport(app=create_app()), base_url="https://test") as c:
+            r = await c.post("/auth/login", data={"email": "gone@x.fr", "password": "motdepasse1"})
+            assert r.status_code == 302
+            r = await c.get("/coaching/evenements/99999", headers={"Accept": "text/html"})
+        await undone.rollback()
+    assert r.status_code == 404 and 'class="pf-tabbar"' in r.text and "Page non trouvée" in r.text
 
 
 # ── Réglages ────────────────────────────────────────────────────────────────

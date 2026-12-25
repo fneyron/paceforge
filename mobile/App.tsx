@@ -12,7 +12,7 @@ import { KEYS, KeychainLocked, secure } from './src/secure';
 import { backgroundBlock, backgroundPending, blockBackgroundSync, cancelBackgroundSync, disableBackgroundSync, enableBackgroundSync,
   onBackgroundReport, resetBackgroundState, skipSent, syncExclusively } from './src/background';
 import type { Block } from './src/background-engine';
-import { agendaReturnUrl, agendaScheme, agendaSheetUrl, appShellScript, backScript, calendarFeedUrl, calendarOrigin, destinations, invitationUrl, isBridgeUrl, messagePageUrl, pageShownScript, prepareNavigationScript, presentationScript, refreshable, reloadable, reloadScript, sameScreen, screenUrl, senderUrl, sharedMessage, signInReturnUrl, signInScheme, signInSheetUrl, soft, Tab, tabAgainScript, tabForUrl, tabNavigationScript, tabs } from './src/navigation';
+import { agendaReturnUrl, agendaScheme, agendaSheetUrl, appShellScript, backScript, calendarFeedUrl, calendarOrigin, destinations, invitationUrl, isBridgeUrl, messagePageUrl, pageShownScript, prepareNavigationScript, presentationScript, refreshable, reloadable, reloadScript, sameScreen, screenUrl, senderUrl, sharedMessage, signInReturnUrl, signInScheme, signInSheetUrl, soft, Tab, tabAgainScript, tabForUrl, tabNavigationScript, tabs, withoutAnchor } from './src/navigation';
 import { ConnectionAction, Connections, Provider, providerNames, signInResult } from './src/connections';
 import { acknowledge, inlineConnectionsScript, inlineSessionScript, Pending, retryBridgeScript, takeReply } from './src/bridge';
 import { DeviceDetail, DevicesScreen } from './src/DevicesScreen';
@@ -45,6 +45,7 @@ function Companion() {
   const retryNavigation = useRef<(() => void) | null>(null);
   const tabLocations = useRef<Record<string, string>>({});
   const shownAsked = useRef<string | null>(null);
+  const endedUrl = useRef<string | null>(null);  // the document whose end was just said (onLoadEnd), until its navigation event
   const softNavigation = useRef<{ nonce: string; target: string; from: string } | null>(null);
   const suppressReadingNavigation = useRef(false);
   const cancelledReadingContext = useRef<{ from: string; target: string } | null>(null);
@@ -70,6 +71,7 @@ function Companion() {
   const [detail, setDetail] = useState<DeviceDetail>(null);
   const [pagePath, setPagePath] = useState('');
   const [settingsAsked, setSettingsAsked] = useState(false);
+  const [connectAsked, setConnectAsked] = useState<Provider | null>(null);  // a brand's « Connecter » tapped while the app was busy
   const [tapped, setTapped] = useState<string | null>(null);  // the page of a notification just tapped, not opened yet
   const detailRef = useRef<DeviceDetail>(null);
   const connectAfterCheck = useRef<Provider | null>(null);  // a web connect link, its state not read yet  // « Détails › » of a notice: the connections' list, where its cause is said
@@ -375,7 +377,9 @@ function Companion() {
     const message = e instanceof Error ? e.message : 'La synchronisation a échoué. Réessaie.';
     setError(message); if (!connectionCheck) setHealthIssue(message); setUserRefreshing(false); finish();
   }
-  function start() { if (lock.current || cloudRefresh.current || !ready) return false; lock.current = true; setBusy(true); setError(''); return true; }
+  /** `overRefresh`: a connection read or opened while the page reads its services again (up to two minutes, COROS): the two
+   * do not touch, and « Connecter » did nothing until then. */
+  function start(overRefresh = false) { if (lock.current || (cloudRefresh.current && !overRefresh) || !ready) return false; lock.current = true; setBusy(true); setError(''); return true; }
   /** An account check asked inside the page shown, whose answer cannot come any more (the page was left, or the app put
    * away): dropped without a notice, since nothing failed. The next reading screen or return asks again at once. */
   function dropInlineCheck() {
@@ -421,7 +425,7 @@ function Companion() {
     if (release) { setUserRefreshing(false); finish(); }
   }
   async function associate() {
-    if (!start()) return;
+    if (!start(true)) return;
     cancelAccountWork();
     const epoch = accountEpoch.current;
     try {
@@ -555,6 +559,9 @@ function Companion() {
     }
   }
   function pageMoved(nav: { url: string; loading: boolean; canGoBack: boolean }) {
+    // Android can say a document's end with « loading » still true (its progress not at 100 yet): an end is an end
+    if (nav.loading && endedUrl.current === nav.url) nav = { ...nav, loading: false };
+    endedUrl.current = null;
     canGoBack.current = nav.canGoBack;
     if (!trusted(nav.url) || (suppressReadingNavigation.current && soft(nav.url))) return;
     documentUrl.current = nav.url;
@@ -576,7 +583,9 @@ function Companion() {
     if (isBridgeUrl(nav.url)) {
       documents.current = 0; lastDocument.current = nav.url;
       documentReady.current = false; setBridgeDocument(true);
-      if (pending.current) guard();
+      // the account to confirm is on screen: reading it takes the time it takes, only a load is timed
+      if (pending.current?.kind === 'pair' && !nav.loading) { if (watchdog.current) clearTimeout(watchdog.current); }
+      else if (pending.current) guard();
       if (pending.current?.kind === 'check') setShowWeb(false);
       if (!nav.loading) recoverBridge();
       return;
@@ -674,7 +683,9 @@ function Companion() {
             softNavigation.current = null; setTab(tabForUrl(task.from) || 'health');
             setError('La sauvegarde prend trop de temps. Réessaie dans un instant.'); return;
           }
-          if (data.status !== 'ready' || !sameScreen(event.nativeEvent.url, task.target)) return;
+          // The nonce names the task: an anchor left by the page's last form (« /settings#official-wahoo », after a
+          // disconnection) is the same page. Refused, Réglages stayed on its loader for ever (25 Dec 2026).
+          if (data.status !== 'ready' || !sameScreen(withoutAnchor(event.nativeEvent.url), withoutAnchor(task.target))) return;
           softNavigation.current = null; documentReady.current = true;
           documentUrl.current = event.nativeEvent.url; webLocation.current = event.nativeEvent.url;
           const next = tabForUrl(event.nativeEvent.url);
@@ -781,7 +792,9 @@ function Companion() {
         }
         const wanted = connectAfterCheck.current;
         connectAfterCheck.current = null;
-        if (wanted && !reply.task.action && !replaced) {
+        // the page of another account is being replaced: the sheet opens once the new one is there
+        if (wanted && !reply.task.action && replaced) setConnectAsked(wanted);
+        else if (wanted && !reply.task.action) {
           const state = reply.snapshot.providers[wanted];
           if (state === 'disconnected' || state === 'reconnect') connectProvider(wanted, reply.snapshot);
         }
@@ -835,7 +848,7 @@ function Companion() {
   function refreshConnections(action?: ConnectionAction) {
     const inline = documentReady.current && trusted(documentUrl.current) && !isBridgeUrl(documentUrl.current);
     if (action && !inline) { setError('PaceForge se charge encore. Réessaie dans un instant.'); return; }
-    if (!start()) return;
+    if (!start(true)) return;
     const nonce = random(), target = `${ORIGIN}/mobile/connections?nonce=${nonce}`;
     if (!action) setConnections(null);
     setStatus(!action ? 'Vérification des connexions…' : action.kind === 'sync' ? 'Synchronisation…' :
@@ -851,6 +864,8 @@ function Companion() {
   /** A web page's connect link (Réglages' rows, a page's « Connecter Strava »): that connection's screen, and its
    * sign-in sheet at once when it is not linked (as its row in the app's former list did). */
   function connectFromWeb(provider: Provider) {
+    // Touched while something else runs, or the page still loads: kept, opened once that is over (« Connecter » did nothing)
+    if (lock.current || !ready || !documentReady.current) { setConnectAsked(provider); return; }
     openProvider(provider);
     // a page reached by a web link before Réglages' own check: its state is read first, then the sheet opens
     if (!connections) { connectAfterCheck.current = provider; refreshConnections(); return; }
@@ -883,6 +898,8 @@ function Companion() {
   async function signIn(provider: Provider, link: string) {
     try {
       const outcome = await WebBrowser.openAuthSessionAsync(link, 'paceforge://devices', { preferEphemeralSession: true });
+      // closed by the athlete: the server would wait, then report a connection « jamais terminée »
+      if (outcome.type !== 'success') web.current?.injectJavaScript(pagePost(JSON.stringify({ kind: 'annule', brand: provider })));
       afterRefresh.current = signInResult(outcome.type === 'success' ? outcome.url : null, provider);
       refreshConnections();
     } catch (e) { fail(e); }
@@ -1008,12 +1025,19 @@ function Companion() {
     if (ready) onForeground();
   }, [ready, tab]);
 
+  // A page's « Connecter » tapped while the app was busy (connectFromWeb)
+  const openAskedConnection = useEffectEvent(() => {
+    if (!connectAsked || lock.current || !documentReady.current) return;
+    setConnectAsked(null); connectFromWeb(connectAsked);
+  });
+  useEffect(() => { if (connectAsked && !busy && !leaving && !pageLoading && ready) openAskedConnection(); }, [connectAsked, busy, leaving, pageLoading, ready]);
+
   // The page's Réglages icon tapped during a sync (a few seconds after opening): it opens once the sync is over
   const openAskedSettings = useEffectEvent(() => { if (settingsAsked) openTab('devices'); });
-  useEffect(() => { if (settingsAsked && !busy && !leaving && !pageRefreshing && ready) openAskedSettings(); }, [settingsAsked, busy, leaving, pageRefreshing, ready]);
+  useEffect(() => { if (settingsAsked && !busy && !leaving && ready) openAskedSettings(); }, [settingsAsked, busy, leaving, ready]);
 
   function openTab(next: Tab) {
-    setSettingsAsked(false);
+    setSettingsAsked(false); setConnectAsked(null);
     if (pending.current?.kind === 'connections' && pending.current.pageUrl) {
       // This read has no side effects. A slow connection must not trap the user
       // in Settings, and a late reply must not navigate them back to it.
@@ -1153,7 +1177,7 @@ function Companion() {
             shownAsked.current = random(); web.current?.injectJavaScript(pageShownScript(shownAsked.current));
           }
         }}
-        onLoadEnd={event => { shownAsked.current = null; pageLoaded(event.nativeEvent.url); }}
+        onLoadEnd={event => { shownAsked.current = null; endedUrl.current = event.nativeEvent.url; pageLoaded(event.nativeEvent.url); }}
         onContentProcessDidTerminate={() => {
           // iOS often ends the page of an app put away: the page comes back, and its check is asked again
           dropInlineCheck();
@@ -1193,9 +1217,10 @@ function Companion() {
           }
           // « Plans hors connexion » is gone: a page cached before its links left opens nothing
           if (request.url.startsWith('paceforge://offline')) return false;
-          // while the page refreshes behind (or the app is not ready yet), reading the connections cannot start: Réglages
-          // opened then showed only « Réessayer » (owner's capture, 25 Dec 2026). Remembered, opened once that is over
-          if (request.url === 'paceforge://devices') { if (busy || leaving || pageRefreshing || !ready) setSettingsAsked(true); else openTab('devices'); return false; }
+          // before the app is ready, reading the connections cannot start: Réglages opened then showed only « Réessayer »
+          // (owner's capture, 25 Dec 2026). Remembered, opened once that is over. A refresh behind (up to two minutes)
+          // no longer holds it (start's overRefresh)
+          if (request.url === 'paceforge://devices') { if (busy || leaving || !ready) setSettingsAsked(true); else openTab('devices'); return false; }
           if (request.url === 'paceforge://health') { openHealth(); return false; }
           // Coaching › « S’abonner au calendrier »: the system's calendar app takes the feed and offers the subscription.
           const feed = calendarFeedUrl(request.url);

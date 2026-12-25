@@ -53,6 +53,7 @@
 <button name="accept" value="1">J’accepte</button><a class="pf-btn is-second" href="{{ cancel }}"{% if provider %} data-connect-cancel="{{ provider }}"{% endif %}>Pas maintenant</a></form>
 {{ detail(consent_text, "/privacy#sante") }}{% endcall %}
 {% else %}<p><a class="pf-btn" href="{{ start }}">Continuer avec {{ name }}</a></p><p><a href="{{ cancel }}"{% if provider %} data-connect-cancel="{{ provider }}"{% endif %}>Annuler</a></p>{% endif %}
+{% if provider == 'coros' and not coros_official %}<p>Page d’erreur chez COROS après ta connexion ? Ton compte est sur un autre serveur : <a href="/coros/connect?next=app&amp;region=europe">Europe</a> · <a href="/coros/connect?next=app&amp;region=chine">Chine</a> · <a href="/coros/connect?next=app&amp;region=monde">Monde</a></p>{% endif %}
 {% else %}<h1>Retour dans PaceForge…</h1><p id="bridge-status" role="status">La connexion se termine.</p>
 <div id="bridge-retry" hidden><button type="button" onclick="window.paceforgeBridge.retry()">Réessayer</button><p><a href="paceforge://devices">Retour aux connexions</a></p></div>{% endif %}
 {% if message %}<p><a href="/sante">Ouvrir Santé</a></p>{% endif %}
