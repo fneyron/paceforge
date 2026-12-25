@@ -270,8 +270,11 @@ async def test_the_ticket_shows_the_target_large_and_no_feel_beside_numbers(clie
              and r.kind == cp.FOOTING)
     await client.post(f"/coaching/sessions/{q.id}/edit", data={"kind": cp.QUALITY, "minutes": "50"}, headers=HTMX)
     ticket = _ticket((await client.get(f"/coaching?d={q.day}")).text, q.id)
-    assert re.search(r'<tr class="is-l3 is-effort"><th scope="row">\d × 8\u00a0min</th><td class="pf-cal-tdur"></td>'
-                     r'<td>4:40\u2060–\u20604:50\u202f/km · 149\u2060–\u2060167\u202fbpm<span class="pf-zones"', ticket), "the efforts' targets"
+    card = re.search(r'<li class="pf-step is-l3 is-effort">.*?</li>', ticket, re.S).group(0)  # one card per block
+    assert re.search(r"<b>\d × 8\u00a0min</b><span class=\"pf-step-rest\">récup \d", card), "the recovery on the efforts' card"
+    assert '<span class="pf-step-v">4:40–4:50<small>\u202f/km</small>' in card and "Soutenu" in card
+    assert '<span class="pf-step-v">149–167<small>\u202fbpm</small>' in card and "Zone 4" in card, "the efforts' targets"
+    assert "pf-cal-plan-t" not in ticket and ticket.count('<li class="pf-step ') == 3
     assert "Échauffement" in ticket and "Retour au calme" in ticket and "Distance prévue" in ticket
     # done: what was planned, and what was done
     done = await _past_session(db_session, plan, same_today - timedelta(days=1), status=co.DONE, done_minutes=45,

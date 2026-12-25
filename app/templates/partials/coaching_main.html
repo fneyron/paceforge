@@ -146,6 +146,24 @@
 </div>
 {% endif %}
 {%- endmacro %}
+{#- a session of several blocks, one card per block (owner, 25 Dec 2026: « continue sur la visualisation »): its
+    name and duration, then each target as a figure — the heart rate with its zones on the same rising scale as a
+    one-block session's tiles. Real text: it replaces the table of « Prévu » -#}
+{% macro step_cards(steps) -%}
+<ol class="pf-steps">
+    {% for st in steps %}
+    <li class="pf-step is-l{{ st.level }}{{ ' is-effort' if st.effort }}">
+        <p class="pf-step-h"><b>{{ st.what }}</b>{% if st.dur %}<span>{{ st.dur }}</span>{% elif st.rest %}<span class="pf-step-rest">{{ st.rest }}</span>{% endif %}</p>
+        {% if st.gauges %}<div class="pf-step-aims">
+            {% for g in st.gauges %}<p class="pf-step-aim"><span class="sr-only">{{ g.label }} </span><span class="pf-step-v">{{ g.value }}<small>{{ g.unit }}</small></span>
+                <span class="pf-step-w">{% if g.steps == 5 %}<span class="pf-step-scale" aria-hidden="true">{% for n in range(1, 6) %}<i{% if n in g.on %} class="is-on"{% endif %} style="height: {{ 20 * n }}%"></i>{% endfor %}</span>{{ g.word }}{{ ", fin d’effort" if g.late }}{% elif g.capped %}allure max{% else %}{{ g.word or g.label }}{% endif %}</span></p>{% endfor %}
+        </div>{% endif %}
+        {% for n in st.notes %}<p class="pf-step-note">{{ n }}</p>{% endfor %}
+        {% if st.dur and st.rest %}<p class="pf-step-note">{{ st.rest }}</p>{% endif %}
+    </li>
+    {% endfor %}
+</ol>
+{%- endmacro %}
 {% macro done_run(r) %}
 {% if gar.runs and r.id in gar.runs and gar.runs[r.id].line not in day_said.lines %}{% set day_said.lines = day_said.lines + [gar.runs[r.id].line] %}{{ data_src.line(gar.runs[r.id], "pf-cal-source") }}{% endif %}
 <dl class="pf-cal-facts">{% for f in r.facts %}<div><dt>{{ f.label }}</dt><dd>{{ f.value }}</dd></div>{% endfor %}</dl>
@@ -385,7 +403,8 @@
                 equal to its one line -#}
             {% set one = s.planned.lines|length == 1 %}
             {% set pic = s.picture %}{% set gauges = pic.gauges if pic and one and not s.done else [] %}{% set gauges = gauges + [s.fuel] if gauges and s.fuel else gauges %}
-            <div class="pf-cal-block{{ ' has-gauges' if gauges }}{{ ' is-one' if pic and one and not s.done }}">
+            {% set cards = pic.steps if pic and not one and not s.done else [] %}
+            <div class="pf-cal-block{{ ' has-gauges' if gauges }}{{ ' is-one' if pic and one and not s.done }}{{ ' is-many' if cards }}">
                 <h4 class="pf-cal-bh{{ '' if s.done else ' sr-only' }}">Prévu</h4>
                 {% if one %}{% set l = s.planned.lines[0] %}
                 <p class="pf-cal-one">{% if l.what != s.title %}<span>{{ l.what }}</span>{% endif %}{% if l.dur or s.planned.total %}<span>{{ l.dur or s.planned.total }}</span>{% endif %}{% if s.planned.distance %}<span>{{ s.planned.distance }}</span>{% endif %}</p>
@@ -395,12 +414,14 @@
                 {% else %}
                 {% if s.planned.total or s.planned.distance %}<p class="pf-cal-total">{% if s.planned.total %}<span><span class="sr-only">Total </span>{{ s.planned.total }}</span>{% endif %}{% if s.planned.distance %}<span><span class="sr-only">Distance prévue </span>{{ s.planned.distance }}</span>{% endif %}</p>{% endif %}
                 {{ shape(pic) }}
+                {% if cards %}{{ step_cards(cards) }}{% else %}
                 <table class="pf-cal-plan-t">
                     <caption class="sr-only">Prévu : {{ s.title }}, {{ s.planned.total }}</caption>
                     <tbody>
                     {% for l in s.planned.lines %}<tr class="is-l{{ l.level or 2 }}{{ ' is-effort' if l.effort }}"><th scope="row">{{ l.what }}</th><td class="pf-cal-tdur">{{ l.dur }}</td><td>{{ l.targets|join(" · ") }}{% if pic %}{{ zones(l.zones) }}{% endif %}</td></tr>{% endfor %}
                     </tbody>
                 </table>
+                {% endif %}
                 {% endif %}
                 {% if s.carry %}<p class="sr-only">{{ s.carry }}</p>{% if not gauges %}{{ gauge_rows([s.fuel], []) }}{% endif %}{% endif %}
                 {% if s.hr_missing %}<p class="pf-cal-text"><a class="pf-cal-link" href="{{ s.hr_href }}">Confirme ta FC max</a> pour voir tes zones de cardio.</p>{% endif %}

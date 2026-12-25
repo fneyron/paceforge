@@ -705,7 +705,7 @@ async def test_the_coach_sees_the_plan_and_edits_it_never_more(client, people, b
     target = same_today + timedelta(days=2)
     r = await client.post(f"{base}/sessions", data={"day": target.isoformat(), "kind": "seance", "minutes": "55"},
                           headers=HTMX)
-    assert r.status_code == 200 and '<th scope="row">3 × 8\u00a0min</th>' in r.text and ">Récup</th>" in r.text
+    assert r.status_code == 200 and "<b>3 × 8\u00a0min</b>" in r.text and 'class="pf-step-rest">récup' in r.text
     added = next(r for r in await _rows(db_session, athlete) if r.origin == "coach")
     assert (added.day, added.kind, added.minutes, added.pinned, added.auto_day) == (target, "seance", 55, True, None)
     generated = next(r for r in await _rows(db_session, athlete) if r.origin == "auto" and r.day > same_today)
@@ -967,7 +967,7 @@ async def test_the_page_prints_each_number_once_and_explains_in_one_fold(client,
     main = page[page.index('id="coach-main"'):]
     detail = main.split('id="jour"')[1]
     assert ">Prévu</h4>" in detail and "Échauffement" in detail and "Retour au calme" in detail
-    assert re.search(r"<th scope=\"row\">\d+ × \d+\u00a0min</th>", detail), "the repetitions, labelled"
+    assert re.search(r"<b>\d+ × \d+\u00a0min</b>", detail), "the repetitions, labelled"
     assert "Total " in detail
     summary = cv.week_summary(await co.sync(db_session, plan, athlete), cp.monday_of(nxt.day), {})
     assert (f"{viz.hm(summary['planned'])} prévues" in main or f"/ {viz.hm(summary['planned'])}<" in main), \

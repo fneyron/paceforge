@@ -1769,7 +1769,10 @@ un écran large, le jour reste à côté du mois (sous la semaine), et « + » p
    - **« Prévu »** : la séance en petit tableau, une ligne par bloc avec ses cibles concrètes, chaque nombre étiqueté
      (`coaching_screen.plan_lines`) : « Échauffement · 15 min · pas plus vite que 5:40 /km · 112–148 bpm »,
      « 6 × 3 min · 4:05–4:15 /km · 171–181 bpm en fin d’effort », « Récup · 2 min · trot », « Retour au calme ·
-     12 min ». Les allures viennent de la vitesse critique (« L’intensité »), jamais en côte (« en côte, à l’effort ») ;
+     12 min ». Une séance à venir de plusieurs blocs se lit en cartes (propriétaire, 25 déc. 2026 : « continue sur
+     la visualisation » ; `coaching_picture._steps`, macro `step_cards`) : sa durée et sa distance en grand sur sa
+     couleur, son dessin, puis une carte par bloc — nom, durée, chaque cible en chiffre, le cardio avec ses zones ;
+     la récup entre deux efforts est dite sur la carte des efforts. Le tableau reste à côté de « Fait ». Les allures viennent de la vitesse critique (« L’intensité »), jamais en côte (« en côte, à l’effort ») ;
      le cardio de la FC max, à l’athlète seul ; la sensation seulement quand aucun nombre n’existe. Puis « Total
      45 min » et « Distance prévue ≈ 8,3 km » (le temps aux allures visées, quand chaque bloc en a une). La séance fixe
      dit que son contenu est celui de l’athlète, à sa durée habituelle. Le créneau de l’agenda et « Autre créneau ».

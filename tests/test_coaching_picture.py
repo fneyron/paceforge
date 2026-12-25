@@ -32,6 +32,23 @@ def test_repetitions_are_drawn_one_by_one_and_each_line_has_its_zones():
     assert round(sum(b["w"] for b in pic["blocks"])) == 100 and pic["gauges"] == []
     assert [m["label"] for m in pic["marks"]] == ["15 min", "4 × 3 min", "12 min"]
     assert [x["zones"] for x in planned["lines"]] == [[2, 3], [5], [], [1, 2]]
+    # one card per block, its targets as figures; the recovery is said on the efforts' card
+    warm, efforts, cool = pic["steps"]
+    assert (warm["what"], warm["dur"], [g["label"] for g in warm["gauges"]]) == ("Échauffement", "15 min", ["Allure max", "Cardio"])
+    assert (efforts["what"], efforts["effort"], efforts["rest"]) == ("4 × 3\u00a0min", True, "récup 2\u00a0min · trot")
+    speed, heart = efforts["gauges"]
+    assert (speed["word"], speed["capped"], heart["late"], heart["word"]) == ("Vite", False, True, "Zone 5")
+    assert heart["label"] == "Cardio en fin d’effort" and efforts["notes"] == [] and cool["what"] == "Retour au calme"
+
+
+def test_short_efforts_keep_their_words_and_a_single_effort_its_figures():
+    pic, _ = _draw(cp.QUALITY, 40, [{"t": "echauffement", "min": 15, "level": 2},
+                                    {"t": "bloc", "reps": 8, "effort": 1, "recup": 1, "level": 4},
+                                    {"t": "retour", "min": 10, "level": 1}])
+    efforts = pic["steps"][1]
+    assert [g["label"] for g in efforts["gauges"]] == ["Allure"] and len(efforts["notes"]) == 1, "no heart rate under 3 min"
+    one, _ = _draw(cp.FOOTING, 40, [{"t": "continu", "min": 40, "level": 2}])
+    assert one["steps"] == []
 
 
 def test_without_a_maximum_nor_a_critical_speed_only_the_shape_is_drawn():
