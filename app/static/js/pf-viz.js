@@ -492,7 +492,7 @@
     root.querySelectorAll("svg.pf-viz-svg").forEach(scaled);
     root.querySelectorAll('.pf-phases').forEach(phases);
     helpState(root);
-    names();
+    infos();
   }
 
   // A card's (i) on a phone (max-width: 480px, where its tip is a sheet across the screen's foot, over the tab bar): a
@@ -552,9 +552,9 @@
     if (sheetMQ.addEventListener) sheetMQ.addEventListener("change", mqChange); else if (sheetMQ.addListener) sheetMQ.addListener(mqChange);
   }
 
-  // a chart's name opens its own drawing in the guide: the help is where the question is, without one more (i)
-  // (owner, 2026-12-24). Names only, already printed: no mark added but the pointer and a dotted line
-  function names() {
+  // a small (i) beside each chart's name opens its own drawing in the guide (owner, 2026-12-25: « met plutôt un
+  // icône info à côté »). Its letter is drawn by the stylesheet, so the heading still reads as the name alone
+  function infos() {
     var guide = document.getElementById("sante-guide");
     if (!guide || !guide.showModal) return;
     var known = {};
@@ -563,11 +563,34 @@
       var name = h.textContent.trim();
       if (h.firstElementChild || !known[name]) return;
       var b = document.createElement("button");
-      b.type = "button"; b.className = "pf-guide-name"; b.textContent = name;
+      b.type = "button"; b.className = "pf-guide-info";
       b.setAttribute("data-guide-open", "sante-guide"); b.setAttribute("data-guide-only", name);
-      b.setAttribute("aria-haspopup", "dialog");
-      h.textContent = ""; h.appendChild(b);
+      b.setAttribute("aria-haspopup", "dialog"); b.setAttribute("aria-label", "Explication : " + name);
+      h.textContent = name + "\u00a0"; h.appendChild(b);
     });
+  }
+
+  // the guide whole, or one chart alone: its name as the title, its drawing, its few words, the long text folded
+  function showNote(box, only) {
+    var title = box.querySelector(".pf-guide-head h2"), one = box.querySelector(".pf-guide-one"), note = null;
+    if (!title.hasAttribute("data-all")) title.setAttribute("data-all", title.textContent);
+    box.querySelectorAll("[data-note]").forEach(function (n) {
+      n.open = false;
+      if (only && n.getAttribute("data-note") === only) note = n;
+    });
+    box.classList.toggle("is-one", !!note);
+    title.textContent = note ? only : title.getAttribute("data-all");
+    one.textContent = "";
+    if (!note) return;
+    var words = document.createElement("p"), more = document.createElement("details"), sum = document.createElement("summary");
+    words.className = "pf-guide-words"; words.textContent = note.querySelector(".pf-guide-say > span").textContent;
+    more.className = "pf-guide-note"; sum.textContent = "En savoir plus"; more.appendChild(sum);
+    Array.prototype.slice.call(note.children, 1).forEach(function (n) {
+      var c = n.cloneNode(true);
+      c.removeAttribute("id"); c.querySelectorAll("[id]").forEach(function (x) { x.removeAttribute("id"); });
+      more.appendChild(c);
+    });
+    one.appendChild(note.querySelector(".pf-guide-draw").cloneNode(true)); one.appendChild(words); one.appendChild(more);
   }
 
   // Santé's one guide: the (i) beside the page's title opens it (a native dialog: Escape closes it, the focus goes
@@ -577,12 +600,8 @@
     if (open) {
       var box = document.getElementById(open.getAttribute("data-guide-open"));
       if (box && box.showModal && !box.open) {
-        var only = open.getAttribute("data-guide-only");   // a chart's own name: its drawing alone, larger
-        box.classList.toggle("is-one", !!only);
-        box.querySelectorAll("[data-note]").forEach(function (n) {
-          n.hidden = !!only && n.getAttribute("data-note") !== only; n.open = false;
-        });
-        box.showModal(); box.scrollTop = 0;
+        showNote(box, open.getAttribute("data-guide-only"));
+        box.showModal(); box.focus(); box.scrollTop = 0;   // the sheet takes the focus, not its ×
       }
       return;
     }
