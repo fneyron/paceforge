@@ -315,8 +315,9 @@ jobs:
           pip install -r requirements-dev.lock
           brew install redis
           brew services start redis
-          nohup python -m tests.android.site > site.log 2>&1 &
-          curl --silent --fail --retry 30 --retry-connrefused --retry-delay 2 --output /dev/null http://localhost:8000/health
+          PYTHONUNBUFFERED=1 nohup python -m tests.android.site > site.log 2>&1 &
+          # slower to come up than on Linux (the stand-in brand's server looks this Mac's name up)
+          curl --silent --fail --retry 120 --retry-connrefused --retry-delay 2 --output /dev/null http://localhost:8000/health || { cat site.log; exit 1; }
       # Signed for this machine only (« - »): without its entitlements the app cannot read its keychain nor Apple Santé
       - name: Compile native iOS release for Apple Silicon Simulator
         run: |
