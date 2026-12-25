@@ -95,7 +95,7 @@ async def test_off_by_default_no_health_value_reaches_any_follower_page(client, 
     mine = (await _as(client, athlete).get(f"/coaching?jour={tue}")).text
     run_id = re.search(r'id="ressenti" href="/activity/(\d+)', mine).group(1)
     run_page = (await client.get(f"/activity/{run_id}")).text
-    assert f">{RUN_HR} <" in run_page and "FC moyenne" in run_page
+    assert f">{RUN_HR}<small> bpm" in run_page and "FC moyenne" in run_page
     assert "récupération basse" in (await client.get(f"/coaching?jour={wed}")).text
     pages = await _follower_pages(client, athlete, coach, wed, tue)
     for html in pages:
@@ -195,7 +195,7 @@ async def test_on_the_follower_reads_the_heart_rate_the_recovery_and_the_reading
     # « Fait »: the average and the laps' heart rate; the readings; never her controls nor the activity's page
     done = (await client.get(f"{base}?jour={tue}")).text
     tue_detail = done.split('<section class="pf-cal-detail" id="jour"')[1].split("</section>\n    </div>")[0]
-    assert f"{RUN_HR} bpm" in tue_detail and "FC moyenne" in tue_detail
+    assert f">{RUN_HR}<small> bpm" in tue_detail and "FC moyenne" in tue_detail
     assert f'{LAP_HR}' in tue_detail, "the laps chart's heart rate"
     assert "/activity/" not in tue_detail and "/runs/" not in tue_detail and "data-feel" not in tue_detail
     # nothing of the agenda, the weight, another follower — whatever the switch
@@ -400,7 +400,7 @@ async def test_the_followed_plans_are_one_touch_away_at_the_top_of_coaching(clie
     assert "pf-coach-plans" not in (await _as(client, athlete).get("/coaching")).text
 
 
-async def test_a_run_s_automatic_kilometre_laps_draw_no_chart(client, people, db_session, clock):
+async def test_a_run_s_automatic_kilometre_laps_are_kilometres_never_intervals(client, people, db_session, clock):
     """Owner, 22 Dec 2026: « Je n'ai jamais appuyé sur lap et pourtant tu as split par km »."""
     _plan, tue = await _scene(client, db_session, people, clock)
     url = f"/coaching?jour={tue}"
@@ -417,4 +417,5 @@ async def test_a_run_s_automatic_kilometre_laps_draw_no_chart(client, people, db
     page = (await client.get(url)).text
     cell = page.split(f'id="coach-w-{tue}"')[1].split("</a>")[0]
     assert cell.count("<rect ") == 1 and "is-plain" in cell, "one block in the calendar too (owner, 23 Dec 2026)"
-    assert "pf-laps-chart" not in (await client.get(run_url)).text
+    page = (await client.get(run_url)).text
+    assert 'data-viz-key="kilometres"' in page and "Par kilomètre" in page and "Intervalles <span" not in page

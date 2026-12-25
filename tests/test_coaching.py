@@ -394,7 +394,7 @@ async def test_an_activity_marks_its_session_done_and_another_is_out_of_the_plan
     assert (rows[today_row.id].status, rows[today_row.id].done_minutes) == ("done", today_row.minutes + 4)
     assert rows[today_row.id].activity_id is not None and not rows[today_row.id].manual
     assert rows[yesterday.id].status == "missed" and rows[before.id].status == "missed", "a ride is not a run"
-    assert f'href="/activity/{rows[today_row.id].activity_id}"' in page
+    assert f'href="/activity/{rows[today_row.id].activity_id}#ressenti"' in page
     assert "Sortie hors plan" in page
     # the run arrived and its ressenti is not said yet: today's « Fait » and its five labelled levels (a second,
     # short run the same day is not rated: the day had its session)

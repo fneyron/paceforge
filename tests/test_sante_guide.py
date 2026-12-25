@@ -70,7 +70,9 @@ async def test_the_page_explains_with_its_own_numbers_and_logs_no_failure(as_use
     html = (await as_user.get("/sante")).text
     assert "guide failed" not in caplog.text
     guide = html.split('<dialog id="sante-guide"', 1)[1].split("</dialog>", 1)[0]
-    assert guide.count("Comment c’est calculé") == guide.count('class="pf-guide-page"') == guide.count('class="pf-guide-item"') >= 4
+    assert guide.count("Comment c’est calculé") == guide.count('class="pf-guide-page"') >= 4
+    # one place for an explanation: the chart's own (i) (owner, 2026-12-25), no list of them all behind the page's title
+    assert "pf-guide-open" not in html and "pf-guide-list" not in html and guide.count("pf-guide-sketch") == 1
     assert 'class="pf-guide-rows"' in guide
 
 

@@ -1,13 +1,12 @@
-{#- Santé's one guide. Its list names the marks on one sketch, then each chart: a small drawing and a few words (owner,
-    2026-12-24: « Il y a des I partout », « Le I graphique c’est mieux qu’un pavé non ? »). Each chart has its own page
-    (owner, 2026-12-25, Withings' « En savoir plus » as the model): its name, one sentence, the athlete's own numbers on a
-    scale or a split bar, then a line per number saying where it stands (services/sante_guide.py); how it is
-    calculated waits under it, folded. Without a number to place, the drawing and its words.
-    `notes`: (key, title, text); a note without a title goes on under the one of its key. The (i) beside the page's title
-    opens the list, the small one beside a chart's name its page: pf-viz.js -#}
+{#- Santé's explanations: a page per chart, opened by the small (i) beside its name (pf-viz.js), and nowhere else. The (i)
+    beside the page's title listed them all again and left (owner, 2026-12-25: « Le bouton I informations tout en haut
+    redonne les infos qu’il y a déjà sur chaque carte »). Withings' « En savoir plus » is the model: the chart's name, one
+    sentence, the athlete's own numbers on a scale or a split bar, then a line per number saying where it stands
+    (services/sante_guide.py); how it is calculated waits under it, folded. Without a number to place, the drawing and its
+    words. The marks the curves share are named once, on the page of the card that holds them (Récupération).
+    `notes`: (key, title, text); a note without a title goes on under the one of its key -#}
 {% import "partials/_guide_drawings.html" as gd %}{% from "partials/_icons.html" import icon %}
 {% set mine = guide_own if guide_own is defined and guide_own else (p.guide if p.guide is defined and p.guide else {}) %}
-{% macro item(key, title) %}<button type="button" class="pf-guide-item" data-guide-page="{{ title }}"><span class="pf-guide-pic">{{ gd.drawing(key) }}</span><span class="pf-guide-say"><b>{{ title }}</b><span>{{ gd.WORDS.get(key, "") }}</span></span>{{ icon("chev-r", "pf-chev") }}</button>{% endmacro %}
 {#- the value on its line: the range as a band named under it, the value over its mark; the rows below say the same -#}
 {% macro scale(s) %}<div class="pf-gs is-{{ s.tone }}" aria-hidden="true">
     <div class="pf-gs-now"><b style="left: clamp(2.6rem, {{ s.at }}%, 100% - 2.6rem)">{{ s.now }}</b></div>
@@ -23,16 +22,11 @@
         <ul class="pf-guide-rows">{% for r in g.rows %}<li><i class="pf-guide-dot {{ r.cls or ('is-' ~ (r.tone or 'none')) }}" aria-hidden="true"></i><div><b>{{ r.name }}<span>{{ r.value }}</span></b>{% if r.text %}<p>{{ r.text }}</p>{% endif %}</div></li>{% endfor %}</ul>
     </div>{% endif %}
 {% endmacro %}
-<dialog id="sante-guide" class="pf-guide" tabindex="-1" aria-label="Lire mes graphiques">
+<dialog id="sante-guide" class="pf-guide" tabindex="-1" aria-label="En savoir plus">
     <div class="pf-guide-head"><button type="button" class="pf-guide-close" data-guide-close aria-label="Retour">{{ icon("chev-l", "w-6 h-6") }}</button><span class="pf-guide-bar">En savoir plus</span></div>
-    <div class="pf-guide-list">
-        <h2 class="pf-h2">Lire mes graphiques</h2>
-        {{ gd.legend() }}
-        {% for key, title, text in notes if title %}{{ item(key, title) }}{% endfor %}
-        {% if p.hr_zones %}{{ item("zones", "Zones de FC") }}{% endif %}
-    </div>
     {% for key, title, text in notes if title %}
     <section class="pf-guide-page" data-note="{{ title }}" hidden>{{ page_head(key, title, mine.get(key)) }}
+        {% if key == "recuperation" %}{{ gd.legend() }}{% endif %}
         <details class="pf-guide-note"><summary>Comment c’est calculé</summary><p id="help-{{ key }}">{{ text }}</p>{% for k, t, more in notes if k == key and not t %}<p>{{ more }}</p>{% endfor %}</details>
     </section>
     {% endfor %}
