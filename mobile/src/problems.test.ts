@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { HEALTH_MISSING, HEALTH_UNSUPPORTED } from './health-read';
 import { createProblems, kindOf, Problem } from './problems';
 
 const ADRIEN = 'La connexion au compte prend trop de temps. Vérifie le réseau ou connecte-toi, puis réessaie.';
@@ -65,6 +66,11 @@ test('a deploy is not an alert, a consent not given is not a problem', () => {
   assert.equal(kindOf('PaceForge ne répond pas pour le moment (502). Réessaie dans quelques instants.'), 'reseau');
   assert.equal(kindOf('PaceForge ne répond pas pour le moment (403). Réessaie dans quelques instants.'), 'ecran');
   assert.equal(kindOf('Accepte le suivi de tes données de santé dans PaceForge pour envoyer tes mesures.'), '');
+});
+
+test('a phone without Health Connect is not a problem of the app', () => {
+  assert.equal(kindOf(HEALTH_MISSING), '');
+  assert.equal(kindOf(HEALTH_UNSUPPORTED), '');
 });
 
 test('a full disk never fails the app', () => {
