@@ -1873,10 +1873,20 @@ les routes et les tables gardent « coach » pour le rôle : la personne qui sui
   jamais refusés** : les jours concernés disent « 2 jours durs » pendant le choix, la semaine n’en dit rien ensuite (24 décembre 2026 ; la ligne qui expliquait
   « 2 jours durs » est retirée le 8 décembre 2026, propriétaire : texte inutile). Le nouveau
   jour de la séance s’ouvre ensuite.
+  Refait le 25 décembre 2026 (propriétaire : « Déplacer les séance c’est pas très bien fait au niveau ux ») : au bas de
+  l’écran, la séance en main, « Semaine suivante », « Annuler » ; chaque jour possible porte un signe, deux flèches
+  (les deux séances échangent leur jour) ou + (le jour la prend) ; les autres sont pâles.
 - **À la main** (`static/js/coaching-calendar.js` ; ses seuils sont des gestes, pas des règles d’entraînement) : une
-  souris soulève une séance après 5 px, un doigt après 250 ms sans bouger ; les jours qui la prennent sont entourés,
-  celui sous le pointeur se teinte ; lâchée, elle part par la même adresse que « Déplacer ». Le serveur dit tout
-  (`coaching_view.drops`). Une sortie hors plan posée sur une séance de sa semaine : « C’est ma séance de … ».
+  souris soulève une séance après 5 px, un doigt après 250 ms sans bouger. **Ce qui se voit avant de lâcher est ce qui
+  se passe** : le bloc lui-même reste sous le doigt, sa place est en pointillés sur le jour visé, et la séance qui y
+  était va tout de suite au jour laissé. Près d’un bord, la page défile. Tenue 0,5 s sur « Semaine suivante » (en haut
+  de l’écran ; ‹ › à la souris), la semaine tourne sans lâcher (une seule par appui : la main quitte le bouton avant la suivante) : la page de « Déplacer » arrive et ses jours font foi.
+  Lâchée ailleurs, Échap, ou sans réseau : elle revient à son jour. Le serveur dit tout (`coaching_view.drops`,
+  `data-trade`). Une sortie hors plan posée sur une séance de sa semaine : « C’est ma séance de … ».
+- **« Annuler »** après un déplacement (7 s à l’écran) : les séances reviennent exactement comme avant, épingle comprise
+  (`coaching.moved`, `coaching.moved_back`, `POST /moved-back`). Rien n’est gardé en base : l’état d’avant est chiffré
+  dans la page, valable dix minutes, refusé si une des séances a changé depuis. Vérifié par
+  `tests/browser/coaching-move.cjs`.
 - Chaque toucher remplace la partie du milieu sur place (htmx) ; sans JavaScript, les mêmes liens et formulaires
   renvoient à la page, sur `#jour`.
 - **Une seule navigation entre les plans** (propriétaire, 8 décembre 2026 : « On ne peut pas améliorer quand on suit

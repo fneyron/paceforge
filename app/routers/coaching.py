@@ -327,12 +327,13 @@ async def _garmin(db: AsyncSession, scope: Scope, state: co.State, ids: list[int
 
 async def _main(request: Request, db: AsyncSession, scope: Scope, state: co.State, *, d: date | None = None,
                 w: date | None = None, m: date | None = None, vue: str | None = None, move: int | None = None,
-                error: str | None = None, note: str | None = None, status_code: int = 200) -> Response:
+                error: str | None = None, note: str | None = None, undo: dict | None = None,
+                status_code: int = 200) -> Response:
     """The swapped part (partials/coaching_main.html), for an htmx swap; `note`: a line said in the day (an
-    adjustment undone)."""
+    adjustment undone); `undo`: a session just moved, and what « Annuler » sends back."""
     p = await _view(db, scope, state, d=d, w=w, m=m, vue=vue, move=move)
     return templates.TemplateResponse(request, "partials/coaching_main.html", status_code=status_code, context={
-        "p": p, "scope": scope, "error": error, "note": note, "coros": await _coros(db, scope, state),
+        "p": p, "scope": scope, "error": error, "note": note, "undo": undo, "coros": await _coros(db, scope, state),
         "swapped": True})
 
 
@@ -343,10 +344,12 @@ def _query(d: date | None, w: date | None, m: date | None, vue: str | None) -> s
 
 
 async def _after(request: Request, db: AsyncSession, scope: Scope, *, d: date | None, v: str | None = None,
-                 error: str | None = None, follow: bool = False, note: str | None = None) -> Response:
+                 error: str | None = None, follow: bool = False, note: str | None = None,
+                 moved: tuple[CoachingSession, dict] | None = None) -> Response:
     """After a change: the plan read again (matching, adaptation, regeneration), then the swapped part in place, or
     the page for a browser without JavaScript. Every form says what the calendar was showing (`w`, `m`, `vue`) and
-    which day was open (`back`): the calendar stays where it was."""
+    which day was open (`back`): the calendar stays where it was. `moved`: the session just moved and the plan's
+    sessions before it (coaching.before_move): the answer offers « Annuler »."""
     form = await request.form()
     w, back, m = _day(str(form.get("w") or "")), _day(str(form.get("back") or "")), _month(str(form.get("m") or ""))
     vue = _vue(form.get("vue"))
@@ -359,11 +362,18 @@ async def _after(request: Request, db: AsyncSession, scope: Scope, *, d: date | 
     state = await _state(db, scope)
     if scope.coach and not error:
         await notifications.plan_changed(db, scope.athlete, scope.viewer, state.clock.now, d)
+    undo = None
+    if moved and not error:
+        row, before = moved
+        token = co.moved(state.rows, before, row, state.clock.now)
+        undo = {"token": token, "id": row.id, "what": cv.short_title(row.kind, row.structure),
+                "to": f"{cs_.JOURS_L[row.day.weekday()]} {row.day.day}",
+                "w": cp.monday_of(before[row.id]["day"]).isoformat()} if token else None
     await db.commit()
     if not _htmx(request):
         query = _query(d, w, m, vue)
         return RedirectResponse(scope.base + (f"?{query}" if query else "") + "#jour", status_code=303)
-    return await _main(request, db, scope, state, d=d, w=w, m=m, vue=vue, error=error, note=note)
+    return await _main(request, db, scope, state, d=d, w=w, m=m, vue=vue, error=error, note=note, undo=undo)
 
 
 async def activity_session(db: AsyncSession, user: User, activity_id: int, started: datetime | None) -> dict | None:
@@ -1610,15 +1620,32 @@ def _session_routes(prefix: str, scope_of) -> APIRouter:
         plan, row = await _row(db, scope, session_id)
         c = await co.clock(db, scope.athlete)
         target, error = _day(to), None
+        rows = await co.sessions_of(db, plan)
+        before = co.before_move(rows)
         try:
             if target is None:
                 raise co.Invalid("Jour inconnu.")
-            rows = await co.sessions_of(db, plan)
             free = {run.day for run in co.hors_plan(await co.runs_of(db, scope.athlete.id, c), rows)}
             co.move(rows, row, target, c.today, c.now, scope.origin, free)
         except co.Invalid as e:
             error = str(e)
-        return await _after(request, db, scope, d=row.day, v=v, error=error, follow=True)
+        return await _after(request, db, scope, d=row.day, v=v, error=error, follow=True, moved=(row, before))
+
+    @r.post(prefix + "/moved-back", response_class=HTMLResponse)
+    async def session_moved_back(request: Request, token: str = Form(...), scope: Scope = Depends(scope_of),
+                                 db: AsyncSession = Depends(get_db)):
+        """« Annuler » after a move (services/coaching.moved_back)."""
+        _writable(scope)
+        plan = await co.get_plan(db, scope.athlete.id)
+        if plan is None:
+            raise HTTPException(status_code=404)
+        c = await co.clock(db, scope.athlete)
+        day, error = None, None
+        try:
+            day = co.moved_back(await co.sessions_of(db, plan), plan.id, token, c.now).day
+        except co.Invalid as e:
+            error = str(e)
+        return await _after(request, db, scope, d=day, error=error, follow=True)
 
     @r.post(prefix + "/sessions/{session_id}/edit", response_class=HTMLResponse)
     async def session_edit(session_id: int, request: Request, kind: str = Form(...), minutes: str = Form(...),
