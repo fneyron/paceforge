@@ -113,6 +113,16 @@ async def lifespan(app):
 
 site.router.lifespan_context = lifespan
 
+@site.middleware("http")
+async def once(request, call_next):
+    import os
+    from starlette.responses import RedirectResponse
+    if request.method == "GET" and request.url.path == "/coaching" and not request.url.query and os.path.exists("/tmp/ouvrir"):
+        os.remove("/tmp/ouvrir")
+        return RedirectResponse("/coaching?ouvrir=%2Fmise-a-jour", status_code=303)
+    return await call_next(request)
+
+
 if __name__ == "__main__":
     import uvicorn
 
