@@ -150,19 +150,16 @@ async def test_the_error_page_is_on_the_list(client, db_session):
 
 async def test_the_page_is_the_owners_alone(me, db_session, test_user, monkeypatch):
     assert (await me.get("/settings/problemes")).status_code == 404
-    monkeypatch.setattr(settings, "OWNER_EMAILS", "moi@example.org")
-    test_user.email, test_user.email_verified = "Moi@example.org", False
-    await db_session.flush()
-    assert (await me.get("/settings/problemes")).status_code == 404, "an address nobody confirmed proves nothing"
-    test_user.email_verified = True
-    await db_session.flush()
+    monkeypatch.setattr(settings, "OWNER_USERS", str(test_user.id + 1))
+    assert (await me.get("/settings/problemes")).status_code == 404, "another account's"
+    monkeypatch.setattr(settings, "OWNER_USERS", f"{test_user.id + 1}, {test_user.id}")
     assert "Rien à signaler" in (await me.get("/settings/problemes")).text
     await problems.record(db_session, user_id=test_user.id, kind="inacheve", brand="garmin", step=2, message="x",
                           client=problems.client_of(ANDROID))
     html = (await me.get("/settings/problemes")).text
     assert "Garmin : connexion jamais terminée" in html and "Test R." in html and "Pixel 7" in html
     assert "/settings/problemes" in (await me.get("/settings")).text
-    monkeypatch.setattr(settings, "OWNER_EMAILS", "")
+    monkeypatch.setattr(settings, "OWNER_USERS", "")
     assert "/settings/problemes" not in (await me.get("/settings")).text
 
 

@@ -72,11 +72,9 @@ def mcp_enabled() -> bool:
 
 
 def owner(user) -> bool:
-    """Whether this account sees what went wrong for everyone (Réglages › « Problèmes », config.OWNER_EMAILS). A
-    verified e-mail only: an account made on someone's address proves nothing."""
-    email = (getattr(user, "email", None) or "").strip().lower()
-    listed = {x.strip().strip("'\"").lower() for x in (settings.OWNER_EMAILS or "").split(",")}
-    return bool(email) and bool(getattr(user, "email_verified", False)) and email in listed
+    """Whether this account sees what went wrong for everyone (Réglages › « Problèmes », config.OWNER_USERS)."""
+    listed = {int(x) for x in settings.OWNER_USERS.replace(" ", "").split(",") if x.isdigit()}
+    return getattr(user, "id", None) in listed
 
 
 def coaching_for(user) -> bool:

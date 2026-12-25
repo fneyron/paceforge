@@ -28,8 +28,8 @@ et dans App Store Connect (TestFlight › Plantages).
 
 - **Mail** à `ALERT_EMAIL`, par `app/error_alerts.py` : une fois par heure au plus pour un même problème, 12 par jour
   au plus et par processus. Un visiteur sans compte n’envoie jamais de mail (n’importe qui peut écrire à la route).
-- **Page** Réglages › « Problèmes rencontrés » (`/settings/problemes`) : 30 jours, pour les comptes dont l’adresse
-  vérifiée est dans `OWNER_EMAILS` (Coolify). Les autres reçoivent une 404.
+- **Page** Réglages › « Problèmes rencontrés » (`/settings/problemes`) : 30 jours, pour les comptes dont le numéro
+  est dans `OWNER_USERS` (Coolify). Les autres reçoivent une 404.
 
 ## Ce qui n’est jamais gardé
 

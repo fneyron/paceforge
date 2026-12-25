@@ -60,8 +60,8 @@ class Settings(BaseSettings):
     # per kind, to this address; nothing while empty (owner, 2026-12-20: « brancher les alertes d'erreur »)
     ALERT_EMAIL: str = ""
     # Réglages › « Problèmes » (services/problems): the accounts that see what went wrong for everyone, by their
-    # e-mail (comma-separated); nobody while empty
-    OWNER_EMAILS: str = ""
+    # number (comma-separated); nobody while empty
+    OWNER_USERS: str = ""
 
     # Official connectors (app/connectors, docs/official-connectors.md). Each one is active only when it is enabled
     # AND its client id and secret are set: until then its routes answer 404, nothing is scheduled, no page shows it
