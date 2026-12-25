@@ -123,13 +123,35 @@ def write(field: str, words: str) -> None:
 
 # ── the connections ──
 
+def unfold(name: str, inside: str) -> None:
+    """A row of Réglages opened (the page may have kept it open), then what it holds touched, above the next row."""
+    link("devices")
+    time.sleep(3)
+    for _ in range(20):
+        find(rf"{name}\b.* (Non c|C)onnecté", scroll=True)
+        seen = [(w.strip(), middle(n)[1], n) for w, n in nodes()]
+        rows = sorted((y, w) for w, y, _ in seen if re.fullmatch(r".* (Non c|C)onnecté|Profil", w))
+        at = next((y for y, w in rows if w.startswith(name)), None)
+        if at is None:
+            continue
+        below = next((y for y, _ in rows if y > at), TABS)
+        held = next((n for w, y, n in seen if re.fullmatch(inside, w) and at < y < min(below, TABS)), None)
+        if held:
+            shot(f"{name}-ecran")
+            adb("shell", "input", "tap", *map(str, middle(held)))
+            return
+        if below - at < 220:  # the next row right under it: folded
+            tap(rf"{name}\b.* (Non c|C)onnecté")
+        else:
+            adb("shell", "input", "swipe", "500", "1500", "500", "1150", "500")
+        time.sleep(2)
+    shot("introuvable")
+    raise MissingError(f"« {inside} » sous « {name} »")
+
+
 def sheet(name: str, consent: bool = False) -> None:
     """From Réglages to the brand's own page, in Chrome's sheet."""
-    link("devices")
-    tap(rf"{name}\b.*", scroll=True)  # its row of Réglages, which unfolds
-    find(f"Connecter {name}", scroll=True)
-    shot(f"{name}-ecran")
-    tap(f"Connecter {name}", scroll=True)
+    unfold(name, f"Connecter {name}")
     if consent:
         find("J.accepte", scroll=True)  # the one card of every agreement (partials/_ask.html): one tap, no box
         shot(f"{name}-accord")
@@ -156,32 +178,27 @@ def refused() -> None:
 
 
 def disconnected() -> None:
-    link("devices")
-    tap(r"Wahoo\b.*", scroll=True)
-    tap("Déconnecter", scroll=True)
-    time.sleep(3)
+    unfold("Wahoo", "Déconnecter")
+    find("Déconnecter Wahoo \\?.*")
     shot("Wahoo-deconnecter")
-    tap("Déconnecter|DÉCONNECTER")
-    find(r"Wahoo déconnecté\..*", scroll=True)
+    tap("Déconnecter|DÉCONNECTER|OK")  # the app's own question, or Android's
+    find("Wahoo Non connecté", scroll=True)
     shot("Wahoo-deconnecte")
 
 
 def health_connect() -> None:
     """Android's own health store: the account confirmed, Android's permission screens, the reading (nothing in it)."""
-    link("devices")
-    tap(r"Health Connect\b.*", scroll=True)
-    tap("Connecter Health Connect", scroll=True)
+    unfold("Health Connect", "Connecter Health Connect")
     tap("Continuer avec ce compte", scroll=True)
     end = time.time() + 150
     while time.time() < end and not there("Synchroniser"):
-        for words, node in nodes():
-            if words in ("Get started", "Allow all", "Allow", "Always allow") and node.get("enabled") == "true":
-                shot("Health-Connect-android")
-                adb("shell", "input", "tap", *map(str, middle(node)))
-                time.sleep(2)
-                if words == "Allow all":
-                    continue
-                break
+        can = {words: node for words, node in nodes() if node.get("enabled") == "true"}
+        # « Allow » first, once « Allow all » turned it on: touched again, « Allow all » takes everything back
+        now = next((w for w in ("Get started", "Always allow", "Allow", "Allow all") if w in can), None)
+        if now:
+            adb("shell", "input", "tap", *map(str, middle(can[now])))
+            time.sleep(2)
+            shot("Health-Connect-android")
         time.sleep(2)
     find("Synchroniser")
     time.sleep(10)
@@ -192,7 +209,7 @@ def health_connect() -> None:
 # ── the screens ──
 
 def tabs() -> None:
-    for name, seen in (("Santé", "Santé"), ("Courses", ".*Trail des Crêtes.*"), ("Coaching", "Coaching")):
+    for name, seen in (("Santé", "Santé · .*"), ("Courses", ".*Trail des Crêtes.*"), ("Coaching", "Coaching")):
         tab(name)
         find(seen)
         time.sleep(4)
@@ -222,9 +239,8 @@ def moved_by_hand() -> None:
     time.sleep(2)
     a, b = middle(find(f"{was}, .*")), middle(find(f"{free}, .*"))
     adb("shell", "input", "draganddrop", *map(str, (*a, *b)), "1500")
-    find(f"{free}, footing prévue.*", seconds=30)
-    shot("seance-glissee")
-    tap("Annuler")
+    undo = find("Annuler", seconds=20)  # there 7 s: touched at once
+    adb("shell", "input", "tap", *map(str, middle(undo)))
     find(f"{free}, repos", seconds=30)
     shot("seance-annulee")
 
@@ -266,7 +282,8 @@ def invited() -> None:
 def event_made() -> None:
     """An event made on the phone (Android's own date picker), its link shared, someone invited."""
     link("coaching")
-    tap("Mes événements|.*invitation.*")
+    tap("Ajouter")
+    tap("Mes événements.*")
     tap("Nouvel événement")
     write("Nom.*|Ex. Sortie longue du samedi", "Sortie Android")
     tap("Jour.*", scroll=True)
@@ -294,8 +311,8 @@ def chat() -> None:
     find("J.accepte", scroll=True)
     shot("discussion-accord")
     tap("J.accepte", scroll=True)
-    tap(".*chargée.*", scroll=True)
-    find("Un peu : elle dépasse.*", scroll=True)
+    tap(".*chargée.*")
+    find("(?s).*elle dépasse ta moyenne.*")  # no scroll: a slide down closes the chat
     shot("discussion-reponse")
 
 
