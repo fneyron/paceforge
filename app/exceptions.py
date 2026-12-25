@@ -122,7 +122,7 @@ async def _viewer(request: Request):
 
 
 async def _keep_problem(request: Request) -> None:
-    """The athlete saw the error page: on the owner's list (services/problems; the mail left with the ERROR above).
+    """The athlete saw the error page: kept with the others (services/problems; the ERROR above told the owner).
     3 s at most, and never a second failure: the database may be what failed."""
     import asyncio
 

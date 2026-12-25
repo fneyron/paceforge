@@ -782,3 +782,21 @@ async def test_the_training_load_reads_the_watch_s_copies(client, athlete, db_se
     got, _ = await _tool(client, token, "get_training_load")
     assert "against_usual_week" not in got and "daily_average" not in got and "not compared" in got["missing"][0]
     assert "Nom Strava" not in json.dumps(got)
+
+
+async def test_the_second_address_is_the_same_server(client, athlete):  # noqa: F811
+    """What Claude reads anew when it keeps the first address's old list of tools."""
+    r = await client.post("/mcp/2", json={"jsonrpc": "2.0", "id": 1, "method": "initialize"})
+    pointer = re.search(r'resource_metadata="([^"]+)"', r.headers["www-authenticate"])[1]
+    resource = (await client.get(urlsplit(pointer).path)).json()["resource"]
+    assert r.status_code == 401 and resource == settings.BASE_URL.rstrip("/") + "/mcp/2"
+    assert (await client.get("/mcp/2")).status_code == 405
+    login(client, athlete)
+    client_id = (await _register(client)).json()["client_id"]
+    assert (await client.get(f"/oauth/authorize?{_query(client_id, resource=resource)}")).status_code == 200
+    r = await client.get(f"/oauth/authorize?{_query(client_id, resource=resource + '/3')}")
+    assert r.status_code == 302 and "invalid_target" in r.headers["location"]
+    _id, tokens = await _link(client, athlete)
+    r = await client.post("/mcp/2", json={"jsonrpc": "2.0", "id": 1, "method": "tools/list"},
+                          headers={"Authorization": f"Bearer {tokens['access_token']}"})
+    assert {"create_race", "update_plan"} <= {t["name"] for t in r.json()["result"]["tools"]}
