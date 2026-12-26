@@ -252,7 +252,7 @@ issues de garmin je mettrais à jour ensuite en prévenant garmin ». Ce que fai
 - **La déclaration de transparence** : la section « IA » de /privacy dit la nature et la finalité (ajuster les séances
   à venir du plan), ce qui est envoyé, que les séances Garmin en font partie quand l’athlète a activé l’option, le
   destinataire (Anthropic, hors UE), qu’aucun modèle n’est entraîné, testé ou évalué avec, le consentement et son
-  retrait dans Réglages ; le paragraphe Garmin de « Qui reçoit quoi » (`partials/official_privacy.html`) remplace
+  retrait dans Réglages ; le paragraphe Garmin de « Mentions par fabricant » (`partials/official_privacy.html` ; avant le 26 déc. 2026, sous « Qui reçoit quoi ») remplace
   alors « aucun apprentissage automatique ne les lit » et « Seul OVH… les reçoit », devenus faux, par : jamais vendues,
   jamais utilisées pour entraîner un modèle ; reçues par OVH et, seulement pour un athlète qui a activé l’ajustement,
   envoyées à Anthropic pour lui ; comment le désactiver. Réglage à faux, ces textes restent ceux d’avant.

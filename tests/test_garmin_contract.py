@@ -254,6 +254,8 @@ async def test_the_terms_protect_the_providers_and_say_how_to_report_an_abuse(cl
     monkeypatch.setattr(settings, "GARMIN_CONNECT_CLIENT_ID", "garmin-client")
     monkeypatch.setattr(settings, "GARMIN_CONNECT_CLIENT_SECRET", "garmin-secret")
     page = (await client.get("/cgu")).text
-    assert "COROS, Garmin, Strava" in page
+    # 26 Dec 2026, owner: the terms name no brand; « les fournisseurs » are listed in the privacy policy, Garmin among them
+    assert "Garmin" not in page and 'href="/privacy#fabricants">Mentions par fabricant</a>' in page
+    assert "<strong>Garmin</strong> (Garmin Ltd." in (await client.get("/privacy")).text
     for word in ("partenaire officiel", "certifié", "compatible Garmin"):
         assert word not in page

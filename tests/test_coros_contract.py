@@ -447,4 +447,4 @@ async def test_the_support_page_is_public_listed_and_says_only_what_works(client
 async def test_the_privacy_page_says_coros_data_go_when_coros_is_disconnected(client):
     page = (await client.get("/privacy")).text
     assert "Déconnecter COROS les supprime aussitôt" in page
-    assert "sauf COROS" in page and "pour la forme et la performance uniquement" in page
+    assert "Activités importées de tes montres et applications reliées" in page and 'id="fabricants"' in page and "pour la forme et la performance uniquement" in page
