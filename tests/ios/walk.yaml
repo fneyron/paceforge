@@ -37,8 +37,12 @@ name: Parcours iPhone
 - tapOn: "Courses"
 - extendedWaitUntil: { visible: ".*Trail des Crêtes.*|.*Course test UX.*", timeout: 60000 }
 - takeScreenshot: 07-courses
-- openLink: "paceforge://devices"
-# the simulator asks before it hands a link to the app (« Open in “PaceForge”? »); a phone opens a notification's link at once
-- tapOn: { text: "Open|Ouvrir", optional: true }
+# Réglages again as an athlete goes back to it, by the page's own icon. Not walked: the app opened by a link from
+# outside (« paceforge://devices »). The simulator asks « Open in “PaceForge”? » first, and after « Open » the app read
+# the connections and Réglages, yet kept showing Courses (run of 25 Dec 2026, 23:58 UTC): the simulator's question or
+# the app, not known. Android's walk opens that same link many times, and it works there
+- tapOn: "Santé"
+- extendedWaitUntil: { visible: "Santé.*", timeout: 60000 }
+- tapOn: "Réglages"
 - extendedWaitUntil: { visible: "Prénom", timeout: 60000 }
 - takeScreenshot: 08-reglages-au-retour
