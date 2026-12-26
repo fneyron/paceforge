@@ -218,6 +218,10 @@ async def test_the_card_and_the_way_back_are_for_an_app_older_than_its_coaching_
     assert ".pf-old-shell-only { display: none !important; }" in css
     assert ".pf-native:not(.pf-native-coaching) .pf-old-shell-only { display: flex !important; }" in css
     assert ".pf-native:not(.pf-native-coaching) .pf-webcal { display: none !important; }" in css
+    # Android has no app for webcal://: the button is hidden there, browser and app (Bugsink, 26 Dec 2026)
+    assert ".pf-android .pf-webcal { display: none !important; }" in css
+    assert "if (/Android/.test(navigator.userAgent)) document.documentElement.classList.add('pf-android');" in \
+        (root / "app/templates/base.html").read_text()
     assert "classList.add('pf-native-coaching')" in (root / "mobile/src/navigation.ts").read_text()
     back = '<a href="/activities" class="pf-back pf-old-shell-only">'
     _as(client, people.athlete)

@@ -265,12 +265,13 @@ async def failed(db: AsyncSession, user_id: int, brand: str, message: str, user_
 
 async def sweep(db: AsyncSession) -> int:
     """The attempts left on the way become problems; the old problems go. How many were left. Stopped at our own page
-    (« Continuer avec Garmin »), shown and left without a touch: the athlete's choice, not a failure. The apps before
-    1.1.0 (14) do not say that their sheet was closed (four false alerts, 25 Dec 2026)."""
+    (« Continuer avec Garmin ») in an app before 1.1.0 (14): not told, those do not say that their sheet was closed
+    (four false alerts, 25 Dec 2026). Since (14) a closed sheet is said at once: a stop there is somebody held on that
+    page, and it is told (a tester had no brand connected after six tries that this rule kept silent, 26 Dec 2026)."""
     limit = _now() - LEFT_AFTER
     rows = (await db.scalars(select(ConnectAttempt).where(ConnectAttempt.updated_at < limit)
                              .with_for_update(skip_locked=True))).all()
-    left = [row for row in rows if row.step != CONFIRM]
+    left = [row for row in rows if row.step != CONFIRM or _says_closed(row.version)]
     for row in left:
         await record(db, user_id=row.user_id, kind="inacheve", brand=row.brand, step=row.step,
                      client={"source": row.source, "version": row.version, "device": row.device}, at=_aware(row.updated_at),
@@ -281,6 +282,12 @@ async def sweep(db: AsyncSession) -> int:
                      .execution_options(synchronize_session=False))
     await db.commit()
     return len(left)
+
+
+def _says_closed(version: str) -> bool:
+    """An app's « 1.1.0 (14) » and later: it reports the sheet its athlete closed."""
+    build = re.search(r"\((\d+)\)", version or "")
+    return build is not None and int(build.group(1)) >= 14
 
 
 def _aware(moment: datetime) -> datetime:

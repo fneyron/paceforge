@@ -18,8 +18,8 @@ montré : « CA NE DOIT PAS etre visible des user », « il faut juste mettre su
 
 Une connexion se suit en quatre pas : bouton touché, fenêtre demandée, fenêtre ouverte, page de la marque ouverte.
 Une fenêtre refermée par l’utilisateur est dite par l’app (`annule`) : ce n’est pas une panne, rien ne part.
-Arrêtée sur notre page « Continuer avec… », sans y toucher : un choix aussi, rien ne part (les versions avant la 1.1.0 (14)
-ne disent pas la fenêtre refermée). Le pas atteint dit où elle s’est arrêtée. Une connexion réussie range les échecs d’avant dans « Réglés depuis ».
+Arrêtée sur notre page « Continuer avec… » dans une app d’avant la 1.1.0 (14) : rien ne part, ces versions ne disent
+pas la fenêtre refermée. Depuis la (14), un arrêt sur cette page est quelqu’un qui y reste bloqué : il part. Le pas atteint dit où elle s’est arrêtée. Une connexion réussie range les échecs d’avant dans « Réglés depuis ».
 
 Chaque mise en ligne coupe le site une vingtaine de secondes : une erreur 502 à 504 tombée de 60 s avant à 30 s après le
 démarrage du serveur n’est pas gardée. Une coupure plus longue l’est.
