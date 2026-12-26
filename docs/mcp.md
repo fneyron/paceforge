@@ -81,8 +81,15 @@ pouvoir générer des séances efficacement ». `app/services/mcp_context.py` :
 
 - **Une ligne par sortie**, comme sur Activités (`activity_dedupe` : doublons et faux départs écartés) ; une FC ou une allure
   impossible ne part pas, ni une distance ou un D+ à 0 (la source ne l’a pas donné).
-- **Une mesure de santé par jour**, celle d’un seul appareil, qui est nommé (`health_sources.select_metrics` : les
-  montres, le téléphone en dernier), jamais la valeur fusionnée de Santé, parmi les sources ouvertes. Une valeur impossible n’en cache jamais une autre.
+- **Une mesure de santé par jour, celle de PaceForge.** Les nuits (sommeil, sieste, VFC, FC de nuit, respiration,
+  température) sont celles de l’app : tous les appareils ouverts nettoyés, mis à la même échelle et fusionnés
+  (`night_fusion`, lu sur les seules sources ouvertes ; propriétaire, 26 déc. 2026 : « Tu n’as pas nettoyé normalise et
+  uniformisé les données ? Il faut le faire »). Le reste : la valeur d’un seul appareil (`health_sources.select_metrics`).
+  Une valeur impossible n’en cache jamais une autre.
+- **Aucune origine en sortie** (propriétaire, 26 déc. 2026, devant ce que Claude reçoit : « la source est paceforge ? »,
+  « On ne veut pas ces infos en sortie ») : ni `source`, ni `sources`, ni `attribution` (`mcp_context.ORIGIN`). L’origine
+  reste au serveur, pour la fusion et pour tenir dehors les sources fermées. Aucune marque ouverte n’exige d’être citée ;
+  Garmin l’exigerait (Brand Guidelines) le jour où il s’ouvre.
 - **`get_training_context`** : course, phase des semaines, jours disponibles et refusés, FC maximale et FC par intensité, allures,
   séances de 28 jours passés et 21 à venir avec le ressenti, activités de 28 jours (tours des séances dures), charge de
   7 semaines, forme du matin si la santé est partagée.
@@ -106,7 +113,27 @@ pouvoir générer des séances efficacement ». `app/services/mcp_context.py` :
   (`coros_sessions.apply_details`, 90 jours, 10 séances par synchronisation). La clé d’historique `v2` (`coros._history_key`)
   fait relire une fois les 180 jours de chaque lien : les copies n’étaient écrites que pour les sorties récentes.
 
-## Ce qui part, source par source
+## Tout ouvert, comme des données de PaceForge (26 déc. 2026)
+
+Propriétaire, 26 déc. 2026 : « Je veux qu’il voit tout Claude + mcp ce n’est pas interdit et c’est fermé l’accès », puis,
+après relecture des conditions (tableau plus bas, toujours vrai) et la carte qui disait le risque : « Si tu peux tout ouvrir
+car la source est paceforge si autre chose apparaît c’est que tu t’es trompé ».
+
+- Puis, devant la politique de confidentialité et la page d’autorisation réécrites : « Non ne change pas la politique et
+  page autorisation ». Elles restent donc comme avant, et pour qu’elles restent vraies, **seul le compte du propriétaire
+  est ouvert** : `MCP_ALL_SOURCES_USERS` (numéros de compte séparés par des virgules ; `2` par défaut dans
+  `docker-compose.prod.yml`, vide ailleurs). Son lien large lit alors toutes les sources, Strava, Garmin, Wahoo et Oura
+  comprises, et tout ce que PaceForge en calcule (`mcp_tools._all`) : les lignes de l’app, plus la copie de la montre.
+- **Ne jamais y ajouter le compte d’un autre athlète** sans changer d’abord les deux pages : elles lui disent que ces
+  données ne partent pas.
+- **Aucune marque en sortie**, pour tous : ni champ d’origine, ni, sur un compte ouvert, note qui nomme une source. Un nom
+  de marque dans une réponse de lecture est un défaut (`test_every_source_goes_as_paceforge_s_own_on_the_owner_s_account`).
+  Les messages sur l’envoi vers la montre COROS restent : ils disent où part une séance.
+- **C’est un choix contre les conditions** de ces quatre marques, pris par le propriétaire en connaissance de cause ; le
+  risque est la coupure de la clé de PaceForge chez la marque. `MCP_ALL_SOURCES_USERS=` (vide) dans Coolify les referme
+  sans nouvelle version ; tout ce qui suit s’applique alors de nouveau.
+
+## Ce qui part, source par source (tous les autres comptes)
 
 Propriétaire, 23 déc. 2026 : « Non il faut tout car tout est fusionne dans paceforge non ? ». Conditions relues ce jour-là :
 

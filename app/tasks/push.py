@@ -63,17 +63,18 @@ async def _notifications_send() -> int:
 
 @celery_app.task(name="paceforge.notifications_eve", ignore_result=True)
 def notifications_eve() -> int:
-    """Every ten minutes: the events of the next day (services/notifications.event_eves), and the old rows erased."""
+    """Every ten minutes: the events of the next day (services/notifications.event_eves), the session still to do and
+    the races coming (services/rappels), and the old rows erased."""
     return asyncio.run(_notifications_eve())
 
 
 async def _notifications_eve() -> int:
     from app.database import get_task_session
-    from app.services import notifications
+    from app.services import notifications, rappels
 
     async with get_task_session() as db:
         await notifications.forget_old(db)
-        return await notifications.event_eves(db)
+        return await notifications.event_eves(db) + await rappels.run(db)
 
 
 @celery_app.task(name="paceforge.push_receipts", ignore_result=True)

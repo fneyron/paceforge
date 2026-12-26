@@ -358,6 +358,7 @@ async def test_a_dated_race_before_the_goal_writes_the_plan(client, db_session, 
     page = (await client.get(f"/coaching?jour={sunday.isoformat()}")).text
     assert "Semi des Lacs" in page and f'href="/simulator/routes/{route.id}"' in page
     assert "2 jours légers avant" in page and "2 jours de récup après" in page and "<em aria-hidden" in page
+    assert 'class="pf-cal-strip has-flags"' in page, "the strip keeps the room for its flags over its bars"
     eased = next(r for r in await co.sessions_of(db_session, plan) if (cp.eased(r.structure) or {}).get("side") == "avant")
     page = (await client.get(f"/coaching?jour={eased.day.isoformat()}")).text
     assert "Allégée avant Semi des Lacs" in page

@@ -100,6 +100,11 @@ async def test_the_page_is_the_plan_at_a_glance_and_a_calendar(client, people, d
     # the strip, its legend directly under it: the phases' names only, on one line (owner, 6 Dec 2026: « Il faut
     # alléger la partie coaching »); no dates and no volume sentence on the page
     assert plan.index('id="coach-road"') < plan.index('class="pf-cal-legend"')
+    # the goal's flag stands over its bar: the strip that carries a flag says so and keeps the room over its bars
+    # (owner, 26 Dec 2026, « Les petits flag pas terrible »: they were drawn half inside the tall bars)
+    assert ('class="pf-cal-strip has-flags"' in plan) == ('class="pf-cal-bar is-race' in plan)
+    css = open("app/static/css/interface.css", encoding="utf8").read()
+    assert ".pf-cal-strip.has-flags { --pf-cal-room: 15px;" in css and "clip-path: polygon(0 0, 100% 28%" not in css
     # the current week named once under its bar; no figure floating over the bars (owner, 8 Dec 2026)
     assert re.search(r'<p class="pf-cal-nowline" aria-hidden="true"><span style="--pos: [\d.]+">cette semaine</span></p>', plan)
     assert "pf-cal-barlabel" not in plan and "pf-cal-figures" not in plan

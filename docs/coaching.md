@@ -552,7 +552,8 @@ lit tout seul, sans rien demander (`coaching_events._on_the_way`), et la semaine
 | Ces jours-là | Une séance dure du plan devient un footing, une séance facile garde 70 % de sa durée avant et 60 % après, jamais moins de 30 min. Pas de renforcement. La course du plan et la séance de chaque semaine restent. | (H) `EASE_BEFORE`, `EASE_AFTER` |
 | La suite | La semaine d’une course ou de sa récupération ne plafonne pas la suivante (`coaching_around.race_weeks`) : courir moins y était prévu. | choix pratique |
 
-Ce qui se voit : un drapeau sur la barre de sa semaine, son nom et son drapeau dans le calendrier, les jours légers
+Ce qui se voit : un drapeau planté au-dessus de la barre de sa semaine (jamais sur la barre : la frise garde la place
+au-dessus de sa plus haute barre dès qu’elle porte un drapeau, celui de l’objectif compris), son nom et son drapeau dans le calendrier, les jours légers
 dessinés autour du drapeau sur son jour, et « Allégée avant … » ou « Récupération après … » sur les séances voisines.
 
 ### Le constructeur de séance
