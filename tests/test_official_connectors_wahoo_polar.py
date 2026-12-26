@@ -474,6 +474,22 @@ async def test_a_broker_down_answers_503(as_user, db_session, test_user, wahoo_o
 
 # ── processing: workouts and exercises into Activity ────────────────────────
 
+async def test_a_wahoo_or_polar_activity_says_where_it_came_from(as_user, db_session, test_user, wahoo_on, polar_on):
+    """Wahoo's API agreement (§5) and Polar's (3.1.5): the activity's page names the brand, in text, once."""
+    from datetime import datetime, timezone
+    rows = [Activity(user_id=test_user.id, name="Sortie", sport_type="Run", distance=10000, moving_time=3600, elapsed_time=3600, raw_data={},
+                     start_date=datetime(2026, 12, 20, 8, tzinfo=timezone.utc), **ident)
+            for ident in ({"wahoo_activity_id": 77}, {"polar_activity_id": "P77"}, {"strava_activity_id": 78})]
+    db_session.add_all(rows)
+    await db_session.flush()
+    pages = [(await as_user.get(f"/activity/{a.id}")).text for a in rows]
+    assert pages[0].count("Données fournies par Wahoo") == 1 and 'data-source="wahoo"' in pages[0]
+    assert pages[1].count("Données fournies par Polar") == 1 and "Wahoo" not in pages[1]
+    assert "Données fournies par" not in pages[2]
+    settings = (await as_user.get("/settings")).text
+    assert "connexion officielle" not in settings  # nothing that reads as the brand's endorsement
+
+
 async def test_a_wahoo_workout_reads_its_fit_file_and_stays_one_row(db_session, test_user, wahoo_on, fake, no_commit):
     conn = await _link(db_session, test_user)
     for _ in range(2):  # the webhook, then the pull: one row, the FIT file read once

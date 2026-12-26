@@ -42,6 +42,7 @@ _COMPARE_MAX = 5
 _DETAIL_COLUMNS = tuple(getattr(Activity, name) for name in ActivityDetail.model_fields
                         if name not in {"has_analysis", "is_duplicate", "is_false_start", "best_efforts", "source"}) + (
     Activity.computed_metrics, Activity.coros_activity_id, Activity.garmin_activity_id,
+    Activity.wahoo_activity_id, Activity.polar_activity_id,
 )
 
 
@@ -97,6 +98,13 @@ async def activity_detail(
 
     garmin_source = ((await garmin_data.sources_of(db, [activity_id])).get(activity_id)
                      if activity.garmin_activity_id is not None else None)
+    coros_source = coros_data.activity_source(source) if source is not None else None
+    # Wahoo's API agreement (§5: attribute the use of Wahoo Data) and Polar's (3.1.5: name Polar as the source), in the
+    # same quiet line as COROS and Garmin; text only, the brand's logo needs its own media kit and consent
+    brand_source = next(({"source": key, "line": f"Données fournies par {name}"}
+                         for key, name, ident in (("wahoo", "Wahoo", activity.wahoo_activity_id),
+                                                  ("polar", "Polar", activity.polar_activity_id))
+                         if ident is not None and garmin_source is None and coros_source is None), None)
     # its session in the plan: what was planned, the ressenti, the note — the one page of a session done
     # (docs/coaching.md › « La page d’une séance faite »). Last: a plan that fails to be read never hides the run
     from app.routers.coaching import activity_session
@@ -120,10 +128,11 @@ async def activity_detail(
             "seance": session,
             "ressenti": list(enumerate(RESSENTI, start=1)),
             "refused": request.query_params.get("refus") == "1",
-            "coros_source": coros_data.activity_source(source) if source is not None else None,
+            "coros_source": coros_source,
             # the Garmin contract (services/garmin_data): « Données fournies par Garmin [modèle] » under the date and in
             # the laps' card (a fold: an expanded view says it too)
             "garmin_source": garmin_source,
+            "brand_source": brand_source,
         },
     )
 

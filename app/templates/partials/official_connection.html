@@ -15,8 +15,7 @@
     <summary class="pf-srow">{{ ic(icon) }}<span class="pf-srow-label">{{ app_name }}</span>{{ state(oc, oc.error) }}{{ chev() }}</summary>
     <div class="pf-srow-body">
     {% if oc.provider == 'mywhoosh' %}{% include "partials/mywhoosh_connection.html" %}{% else %}
-    {% if oc.provider == 'garmin' %}<div class="pf-srow-brand"><img src="/static/img/garmin-connect-tile.png?v=1" width="88" height="88" alt="Garmin Connect" class="pf-gc-tile"><p>{{ app_name }}<br>connexion officielle</p></div>
-    {% else %}<p class="pf-srow-msg">{{ app_name }} · connexion officielle</p>{% endif %}
+    {% if oc.provider == 'garmin' %}<div class="pf-srow-brand"><img src="/static/img/garmin-connect-tile.png?v=1" width="88" height="88" alt="Garmin Connect" class="pf-gc-tile"><p>{{ app_name }}</p></div>{% endif %}
     {% if oc.ok %}<p class="pf-note !text-ok" role="status">{{ oc.ok }}</p>{% endif %}
     {% if oc.error %}<p class="pf-note !text-danger" role="alert">{{ oc.error }}</p>{% endif %}
     {% if not oc.connected or oc.needs_reauth %}

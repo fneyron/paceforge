@@ -192,7 +192,7 @@ source : un écran qui mêle COROS et Garmin dit les deux.
 | Débrief de course, sous l’écart et le temps réalisé | « Données fournies par Garmin Forerunner 965 » |
 | Export des données (Réglages) | `source_des_donnees` à côté de chaque activité et mesure Garmin, une phrase dans LISEZMOI.txt |
 | API publique | champ `attribution` (« Garmin Forerunner 965 », « Garmin » pour une mesure) ; `/developpeurs` demande de le garder |
-| Réglages, bloc de la connexion officielle | « Garmin Connect™ · connexion officielle », bouton « Connecter Garmin Connect » |
+| Réglages, bloc de la connexion officielle | « Garmin Connect™ » à côté de la tuile (sans « connexion officielle » depuis le 26 déc. 2026 : rien qui laisse croire à un aval de la marque), bouton « Connecter Garmin Connect » |
 
 La personne qui suit un plan voit le nom, la durée et la distance des sorties de l’athlète : c’est montrer des
 données Garmin à un tiers, attribué comme chez l’athlète (« Fait », la semaine, le mois) ; elle ne voit jamais la
