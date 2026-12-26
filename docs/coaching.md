@@ -1708,7 +1708,7 @@ d’état qu’il faut expliquer est un défaut. Aucune règle du plan n’a cha
 être jour puis séance ? ») : la chose touchée. En semaine, une séance s’ouvre en plein écran, un événement ouvre sa page.
 La date, un jour vide ou un jour du mois (ses cases sont trop petites pour y viser une séance) ouvre **le panneau du
 jour**, qui monte du bas : les séances, sorties et événements du jour (depuis le mois ; depuis la semaine, qui les montre déjà juste
-au‑dessus, seulement les actions : 25 déc. 2026, « On a encore les données du jour en doublon ? »), puis « Une séance », « Un événement », « Je suis
+au‑dessus, seulement les actions : 25 déc. 2026, « On a encore les données du jour en doublon ? » ; et cela quel que soit le chemin, « Séance du jour » de Santé ou d’une notification compris : 26 déc. 2026, « Pourquoi j’ai encore des diffs »), puis « Une séance », « Un événement », « Je suis
 indisponible ». Il se ferme par ×, en touchant le calendrier, en le tirant vers le bas, par Échap ou la touche retour ;
 ouvrir une séance le ferme d’abord. C’est le bloc de « + » (`partials/coaching_day_menu.html`), pas un second. Sources :
 un panneau pour une tâche courte liée à l’écran, un seul à la fois, un bouton de fermeture visible, une vraie page pour
