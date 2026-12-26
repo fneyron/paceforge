@@ -119,7 +119,10 @@ Propriétaire, 26 déc. 2026 : « Je veux qu’il voit tout Claude + mcp ce n’
 après relecture des conditions (tableau plus bas, toujours vrai) et la carte qui disait le risque : « Si tu peux tout ouvrir
 car la source est paceforge si autre chose apparaît c’est que tu t’es trompé ».
 
-- `MCP_ALL_SOURCES` (allumé par `docker-compose.prod.yml`, éteint par défaut) : un lien large (`McpGrant.wide`) lit toutes
+- **Refermé le 26 déc. 2026, 10h57 (Paris)**, par le propriétaire (« Ferme alors ») : des demandes sont en cours chez les
+  fabricants, et la politique de confidentialité doit rester compatible avec leurs conditions. `MCP_ALL_SOURCES` est
+  éteint partout (Coolify et `docker-compose.prod.yml`) ; ne pas le rallumer sans son mot. Ce qui suit décrit l’interrupteur allumé.
+- `MCP_ALL_SOURCES` (éteint par défaut) : un lien large (`McpGrant.wide`) lit toutes
   les sources, Strava, Garmin, Wahoo et Oura comprises, et tout ce que PaceForge en calcule (`mcp_tools._all`). Les lignes
   sont celles de l’app, plus la copie de la montre.
 - **Un lien d’avant garde ses limites** (`McpGrant.full` faux) : son athlète n’a accepté que l’ancienne page. « Autoriser »,
