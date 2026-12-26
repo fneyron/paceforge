@@ -1,7 +1,7 @@
 {#- The coach's call (services/coach_call, static/js/coach-call.js): it rings until one picks up, the coach speaks,
     one answers, the coach hangs up. Expects `call`, `chat` (the athlete has the chat). -#}
 {% set v = request.app.state.asset_v %}
-<div class="pf-call is-ringing" id="coach-call" role="dialog" aria-modal="true" aria-label="Appel de ton coach" data-day="{{ call.day }}"{% if call.sid %} data-sid="{{ call.sid }}"{% endif %}>
+<div class="pf-call is-ringing" id="coach-call" role="dialog" aria-modal="true" aria-label="Appel de ton coach" data-day="{{ call.day }}"{% if call.voice %} data-voice="{{ v('js/vendor/elevenlabs/client.js') }}"{% endif %}{% if call.sid %} data-sid="{{ call.sid }}"{% endif %}>
     <div class="pf-call-who">
         <div class="pf-call-avatar" aria-hidden="true"><i></i><i></i><span>🧢</span></div>
         <p class="pf-call-name">Coach</p>

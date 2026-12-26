@@ -16,7 +16,7 @@ from typing import Any
 from urllib.parse import quote, urlencode, urlsplit
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
-from fastapi.responses import HTMLResponse, RedirectResponse, Response
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -835,6 +835,23 @@ async def coaching_call(request: Request, user: User = Depends(coaching_user), d
         return Response(status_code=204)
     return templates.TemplateResponse(request, "partials/coach_call.html", context={
         "call": call, "chat": plan_chat.floats(user)}, headers={"Cache-Control": "no-store"})
+
+
+@router.post("/coaching/appel/voix", include_in_schema=False)
+async def coaching_call_voice(user: User = Depends(coaching_user), db: AsyncSession = Depends(get_db)):
+    """The spoken call begins (services/coach_call.voice_start): the agent and what it is told of the day. 404 for an
+    account the coach does not talk with, 429 once the day's calls are spent: the page then plays the recorded call."""
+    from datetime import UTC, datetime
+
+    from app.services import coach_call
+
+    if not coach_call.voice_for(user):
+        raise HTTPException(404)
+    call = await coach_call.of(db, user)
+    start = coach_call.voice_start(user, call, datetime.now(UTC)) if call is not None else None
+    if start is None:
+        raise HTTPException(429)
+    return JSONResponse(start, headers={"Cache-Control": "no-store"})
 
 
 # former options: how the plan is written (on « Modifier mon plan »), following someone else's

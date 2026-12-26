@@ -4,6 +4,10 @@
    - Picked up: the coach speaks first (a recorded line; its words are written under it, for a phone on silent), then
      one answers with a button, the coach answers back and hangs up himself.
    - Then the screen does what was answered: the session opens, or the chat.
+   - For the accounts the coach really talks with (data-voice; owner, 26 Dec 2026: « Et je n'ai pas pu discuter avec
+     lui »): picking up opens a live conversation instead (ElevenLabs' client, static/js/vendor/elevenlabs, loaded
+     only then), the microphone asked for at that moment. It ends by itself after the seconds the server gave, or
+     when either hangs up. Whatever fails (microphone refused, the day's calls spent, no network): the recorded call.
    The page under it stays loaded. A page left takes the call with it. */
 (function () {
   'use strict';
@@ -13,7 +17,8 @@
   var rest = params.toString();
   history.replaceState(history.state, '', location.pathname + (rest ? '?' + rest : '') + location.hash);
 
-  var root = null, sound = null, ring = null, clock = null, gone = false;
+  var root = null, sound = null, ring = null, clock = null, gone = false, live = null, liveEnd = null;
+  var VENDOR = '/static/js/vendor/elevenlabs/';
   var still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   // the ring: two short tones, as a phone's, made here (no file); a browser that wants a touch first stays silent
@@ -42,11 +47,53 @@
   }
 
   function quiet() { if (sound) { sound.pause(); sound = null; } }
+  function hush() {
+    clearTimeout(liveEnd);
+    var was = live; live = null;
+    if (was) { try { was.endSession(); } catch (_) {} }
+  }
+
+  function script(src) {
+    return new Promise(function (resolve, reject) {
+      if (window.ElevenLabsClient) return resolve();
+      var tag = document.createElement('script');
+      tag.src = src; tag.onload = resolve; tag.onerror = reject;
+      document.head.appendChild(tag);
+    });
+  }
+
+  // the live conversation; rejects when it cannot begin (then the recorded call takes over)
+  function talk() {
+    var line = root.querySelector('#coach-call-line'), v = root.dataset.voice;
+    return fetch('/coaching/appel/voix', { method: 'POST', credentials: 'same-origin', headers: { Accept: 'application/json' } })
+      .then(function (r) { if (!r.ok) throw new Error('voice ' + r.status); return r.json(); })
+      .then(function (start) {
+        return script(VENDOR + 'client.js?v=' + v).then(function () {
+          return window.ElevenLabsClient.Conversation.startSession({
+            agentId: start.agent, connectionType: 'websocket',
+            dynamicVariables: { seance: start.seance, etat: start.etat },
+            workletPaths: { rawAudioProcessor: VENDOR + 'rawAudioProcessor.js?v=' + v,
+                            audioConcatProcessor: VENDOR + 'audioConcatProcessor.js?v=' + v },
+            libsampleratePath: VENDOR + 'libsamplerate.worklet.js?v=' + v,
+            onMessage: function (m) { if (!gone && m && m.source === 'ai' && m.message) line.textContent = m.message; },
+            onModeChange: function (m) { if (!gone) root.classList.toggle('is-speaking', !!m && m.mode === 'speaking'); },
+            onDisconnect: function () { if (live) { live = null; hangUp('session'); } },
+            onError: function () {}
+          });
+        }).then(function (conversation) {
+          if (gone) { try { conversation.endSession(); } catch (_) {} return; }
+          live = conversation;
+          root.classList.add('is-live');
+          liveEnd = setTimeout(function () { hush(); hangUp('session'); }, Math.max(20, start.seconds || 120) * 1000);
+        });
+      });
+  }
   function close() {
     if (gone) return;
     gone = true;
     if (ring) ring();
     quiet();
+    hush();
     clearInterval(clock);
     document.removeEventListener('keydown', onKey);
     document.removeEventListener('pf:leave', close);
@@ -97,10 +144,15 @@
       time.textContent = Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
     }, 500);
     var answers = root.querySelector('#coach-call-answers');
-    say(button.dataset.sound, root.querySelector('#coach-call-line').dataset.first, function () {
-      if (answers.children.length) root.classList.add('is-asking');
-      else hangUp(null); // nothing to answer (a rest day): the coach hangs up
-    });
+    function recorded() {
+      if (gone) return;
+      say(button.dataset.sound, root.querySelector('#coach-call-line').dataset.first, function () {
+        if (answers.children.length) root.classList.add('is-asking');
+        else hangUp(null); // nothing to answer (a rest day): the coach hangs up
+      });
+    }
+    if (root.dataset.voice) talk().catch(recorded);
+    else recorded();
   }
 
   function open(html) {

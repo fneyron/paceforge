@@ -85,6 +85,14 @@ c’est lui qui raccroche), le personnage et les textes sont les nôtres (`servi
   qu’il n’a pas. Un téléphone en silencieux ne sonne pas : c’est son réglage, pas le nôtre.
 - Le micro (`NSMicrophoneUsageDescription`, `RECORD_AUDIO`) est dans la même version de l’app, pour la conversation à
   la voix avec le coach : il ne s’ouvre que pendant un appel.
+- La conversation à la voix (propriétaire, 26 déc. 2026 : « Et je n’ai pas pu discuter avec lui ») : pour les comptes
+  nommés dans `COACH_VOICE_USERS` (un essai ; personne tant que la liste est vide), décrocher ouvre une vraie
+  conversation avec un agent ElevenLabs à la même voix (`COACH_VOICE_AGENT`, réglé chez ElevenLabs : limité au site
+  paceforge.fr, dix appels par jour, voix non enregistrée, textes gardés 30 jours). Il ne reçoit que le nom de la
+  séance du jour : ni nom, ni adresse, rien de Santé. Payée à la minute : deux minutes par appel
+  (`COACH_VOICE_SECONDS`), trois appels par jour et par personne, dix pour tout le site ; au-delà, ou micro refusé,
+  l’appel enregistré. Avant de l’ouvrir à tous : une clé ElevenLabs côté serveur (agent privé), l’accord de chacun et
+  la politique de confidentialité.
 - Essai : `tests/browser/coach-call.cjs` (ordinateur, écran Android, écran iPhone).
 
 ## Un message à tous

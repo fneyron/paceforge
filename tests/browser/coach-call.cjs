@@ -50,6 +50,47 @@ async function run(name) {
   assert.equal(await call.count(), 0);
   assert.equal(await page.locator('.pf-cal-session.is-open').count(), 0);
   assert.equal(await page.locator('html.pf-call-open').count(), 0);
+  // the spoken call (the accounts the coach talks with): picked up, the live conversation begins, his words show, and
+  // hanging up ends it. ElevenLabs' client is a stand-in here: no call is paid for by a test
+  let started = null, ended = 0, voice = 200;
+  await page.exposeFunction('pfVoiceStarted', options => { started = options; });
+  await page.exposeFunction('pfVoiceEnded', () => { ended += 1; });
+  await page.route('**/coaching/appel', async route => {
+    const r = await route.fetch();
+    await route.fulfill({ response: r, body: (await r.text()).replace('id="coach-call"', 'id="coach-call" data-voice="1"') });
+  });
+  await page.route('**/coaching/appel/voix', route => voice === 200
+    ? route.fulfill({ json: { agent: 'agent_test', seconds: 120, seance: 'Footing 45 min', etat: 'à faire aujourd’hui' } })
+    : route.fulfill({ status: voice, body: '' }));
+  await page.route('**/static/js/vendor/elevenlabs/client.js*', route => route.fulfill({ contentType: 'text/javascript', body: `
+    window.ElevenLabsClient = { Conversation: { startSession: async function (o) {
+      window.pfVoiceStarted({ agentId: o.agentId, connectionType: o.connectionType, dynamicVariables: o.dynamicVariables, workletPaths: o.workletPaths });
+      setTimeout(function () { o.onModeChange({ mode: 'speaking' }); o.onMessage({ source: 'ai', message: 'Alors, ce footing ?' }); }, 50);
+      return { endSession: function () { window.pfVoiceEnded(); } };
+    } } };` }));
+  await page.goto(base + '/coaching?appel=1', { waitUntil: 'networkidle' });
+  await call.waitFor();
+  await page.locator('#coach-call-yes').click();
+  await page.locator('#coach-call.is-live.is-speaking').waitFor();
+  assert.equal(await page.locator('#coach-call-line').innerText(), 'Alors, ce footing ?');
+  assert.equal(started.agentId, 'agent_test');
+  assert.equal(started.connectionType, 'websocket');
+  assert.deepEqual(started.dynamicVariables, { seance: 'Footing 45 min', etat: 'à faire aujourd’hui' });
+  assert.match(started.workletPaths.rawAudioProcessor, /^\/static\/js\/vendor\/elevenlabs\/rawAudioProcessor\.js/);
+  assert.ok(!(await page.locator('#coach-call-answers').isVisible()), 'one talks: no buttons');
+  await shot('3-en-ligne');
+  await page.locator('#coach-call-no').click();
+  assert.equal(await call.count(), 0);
+  await page.waitForFunction(() => true);
+  assert.equal(ended, 1, 'hanging up ends the conversation');
+  // the day's calls are spent: the recorded call, as for everyone
+  voice = 429;
+  await page.goto(base + '/coaching?appel=1', { waitUntil: 'networkidle' });
+  await call.waitFor();
+  await page.locator('#coach-call-yes').click();
+  await page.waitForFunction(() => /C’est ton coach/.test(document.querySelector('#coach-call-line').textContent));
+  assert.ok(!(await call.evaluate(n => n.classList.contains('is-live'))));
+  await page.locator('#coach-call-no').click();
   assert.deepEqual(errors, []);
   await browser.close();
   console.log(`the coach's call (${name}${session ? '' : ', a rest day'}): ok`);

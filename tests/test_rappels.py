@@ -217,3 +217,40 @@ async def test_the_call_rings_on_the_phones_whose_app_holds_the_ringtone(client,
     sent.clear()
     await pr.deliver(db_session, [TOKEN], "Séance du jour", "Footing", "/coaching")
     assert sent[0]["sound"] == "default" and "channelId" not in sent[0], "only the call rings"
+
+
+async def test_the_coach_talks_only_with_the_accounts_named_and_so_many_times_a_day(client, people, db_session, clock,
+                                                                                   monkeypatch):
+    """Owner, 2026-12-26: « Et je n'ai pas pu discuter avec lui » ; the spoken call is paid by the minute."""
+    from app.config import settings
+    from app.services import coach_call
+
+    athlete = people.athlete
+    c = _as(client, athlete)
+    _, first = await _session_day(client, db_session, athlete, clock)
+    assert 'data-voice' not in (await c.get("/coaching/appel")).text
+    assert (await c.post("/coaching/appel/voix")).status_code == 404, "nobody while no account is named"
+    monkeypatch.setattr(settings, "COACH_VOICE_AGENT", "agent_test")
+    assert (await c.post("/coaching/appel/voix")).status_code == 404
+    monkeypatch.setattr(settings, "COACH_VOICE_USERS", f"someone@else.fr, {athlete.email.upper()}")
+    counts: dict[str, int] = {}
+
+    def count(key):
+        counts[key] = counts.get(key, 0) + 1
+        return counts[key]
+    monkeypatch.setattr(coach_call, "_count", count)
+    assert 'data-voice="' in (await c.get("/coaching/appel")).text
+    r = await c.post("/coaching/appel/voix")
+    said = f"{cv.session_name(first)} {hm(first.minutes)}"
+    assert r.status_code == 200 and r.json() == {"agent": "agent_test", "seconds": 120, "seance": said,
+                                                 "etat": "à faire aujourd’hui"}
+    assert athlete.email not in r.text and (athlete.firstname or "x") not in r.text, "the session's name, nothing else"
+    for _ in range(settings.COACH_VOICE_DAILY_PER_ATHLETE - 1):
+        assert (await c.post("/coaching/appel/voix")).status_code == 200
+    assert (await c.post("/coaching/appel/voix")).status_code == 429, "the athlete's calls of the day are spent"
+    monkeypatch.setattr(coach_call, "_count", lambda key: None)
+    assert (await c.post("/coaching/appel/voix")).status_code == 429, "no count kept: no call, it costs"
+    r = await c.get("/auth/login")
+    assert "wss://api.elevenlabs.io" in r.headers["content-security-policy"]
+    for name in ("client.js", "rawAudioProcessor.js", "audioConcatProcessor.js", "libsamplerate.worklet.js"):
+        assert (await c.get(f"/static/js/vendor/elevenlabs/{name}")).status_code == 200
