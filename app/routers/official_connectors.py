@@ -217,7 +217,7 @@ async def disconnect(provider: str, request: Request, next: str = Form(""), user
         await base.disconnect(db, conn)
     ok = f"{NAMES[provider]} déconnecté. Les données déjà reçues restent."
     if provider == "mywhoosh":  # it brought nothing
-        ok = "MyWhoosh déconnecté. PaceForge n’envoie plus tes séances vélo à Intervals.icu."
+        ok = "Intervals.icu déconnecté. PaceForge n’envoie plus tes séances vélo à Intervals.icu."
     if provider == "coros":  # the COROS contract (art. 9.5): its data goes with the link (services.coros_data)
         from app.services import coros_data
 

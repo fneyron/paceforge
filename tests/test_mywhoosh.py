@@ -1,4 +1,4 @@
-"""MyWhoosh through Intervals.icu (app/connectors/mywhoosh, a target of services/watch_targets): off, nothing shows; on,
+"""Zwift and MyWhoosh through Intervals.icu (app/connectors/mywhoosh, a target of services/watch_targets): off, nothing shows; on,
 the OAuth flow, the workout of each kind of ride, only the plan's rides of the next 7 days sent, kept in step with the
 plan, the link withdrawn or removed, Réglages and the privacy page. Intervals.icu is a fake that answers as its
 OpenAPI says (read 22 Dec 2026)."""
@@ -202,8 +202,9 @@ async def test_off_nothing_shows(web, db_session):  # noqa: F811
     client = web.as_(user)
     assert not connectors.ready("mywhoosh") and not wt.enabled("mywhoosh")
     assert (await client.get("/connect/mywhoosh")).status_code == 404
-    assert "MyWhoosh" not in (await client.get("/settings")).text
-    assert "MyWhoosh" not in (await client.get("/privacy")).text
+    for page in ("/settings", "/privacy"):
+        text = (await client.get(page)).text
+        assert "MyWhoosh" not in text and "Zwift" not in text
 
 
 async def test_connecting_sending_and_disconnecting(web, db_session, icu):  # noqa: F811
@@ -211,6 +212,9 @@ async def test_connecting_sending_and_disconnecting(web, db_session, icu):  # no
     client = web.as_(user)
     page = (await client.get("/settings")).text
     assert 'id="official-mywhoosh"' in page and 'href="/connect/mywhoosh"' in page and "event.mywhoosh.com" in page
+    row = page.split('id="official-mywhoosh"')[1].split("</details>")[0]  # one row, one link, for the two apps
+    assert "Zwift et MyWhoosh</span>" in row and "Réglages › Zwift › Connect" in row
+    assert row.count('href="/connect/') == 1 and "intervals.icu/settings" in row
     r = await client.get("/connect/mywhoosh")
     asked = urlsplit(r.headers["location"])
     q = {k: v[0] for k, v in parse_qs(asked.query).items()}
@@ -228,7 +232,9 @@ async def test_connecting_sending_and_disconnecting(web, db_session, icu):  # no
     page = (await client.get("/settings")).text
     assert "Intervals.icu relié" in page and "<span>Séances vélo à venir envoyées</span><b>1</b>" in page
     assert "Dernières données reçues" not in page.split('id="official-mywhoosh"')[1].split("</details>")[0]
-    assert "calendrier, rien d’autre" in (await client.get("/privacy")).text
+    assert "dossier Intervals.icu" in page and "relie Strava dans Zwift ou MyWhoosh" in page
+    privacy = (await client.get("/privacy")).text
+    assert "calendrier, rien d’autre" in privacy and "si tu relies Zwift ou MyWhoosh" in privacy
 
     r = await client.post("/connect/mywhoosh/disconnect")
     assert r.status_code == 303 and not icu.events and icu.disconnected == 1
