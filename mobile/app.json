@@ -95,11 +95,13 @@
           "faceIDPermission": "PaceForge peut utiliser Face ID pour protéger l’association de ce téléphone à ton compte."
         }
       ],
+      "./plugins/with-background-start",
       [
         "expo-build-properties",
         {
           "ios": {
-            "deploymentTarget": "16.4"
+            "deploymentTarget": "16.4",
+            "enableSceneSupport": true
           },
           "android": {
             "minSdkVersion": 26

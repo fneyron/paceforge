@@ -28,7 +28,20 @@ name: Parcours iPhone
 - extendedWaitUntil: { visible: "AUTORISER", timeout: 60000 }
 - takeScreenshot: 03-strava-marque
 - tapOn: "AUTORISER"
-- extendedWaitUntil: { visible: "Connecté.*", timeout: 60000 }
+# On iOS 27 the walk's driver cannot read the screen while the system's sign-in sheet closes, and dies (the app itself
+# showed « Connecté », run of 26 Dec 2026, 05:47 UTC; mobile-dev-inc/Maestro#3763). So the sheet is left to close
+# without a look at the screen, the app is opened again as an athlete would, and the connection is read in Réglages, where
+# the Strava line opens on « Déconnecter » only when it is connected
+- waitForAnimationToEnd: { timeout: 20000 }
+- takeScreenshot: 04-strava-au-retour
+- launchApp
+- extendedWaitUntil: { visible: "Réglages", timeout: 120000 }
+- waitForAnimationToEnd: { timeout: 15000 }
+- tapOn: { text: "Réglages", retryTapIfNoChange: true }
+- extendedWaitUntil: { visible: "Connexions", timeout: 60000 }
+- scrollUntilVisible: { element: "Strava.*", direction: DOWN, timeout: 60000 }
+- tapOn: "Strava.*"
+- extendedWaitUntil: { visible: "Déconnecter.*", timeout: 60000 }
 - takeScreenshot: 04-strava-connecte
 # Every tab, then Réglages again: its loader stayed over it for ever (25 Dec 2026)
 - tapOn: "Santé"

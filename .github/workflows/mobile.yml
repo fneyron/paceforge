@@ -259,11 +259,11 @@ jobs:
   ios-simulator:
     if: github.event_name != 'workflow_dispatch' || inputs.platform != 'android'
     needs: check
-    # The current macOS image and the newest release Xcode of the project's major, as the release workflow.
-    runs-on: macos-latest
+    # GitHub's Xcode 27 image and the newest release Xcode of the project's major, as the release workflow.
+    runs-on: xcode-27
     timeout-minutes: 60
     env:
-      XCODE_MIN: '26'
+      XCODE_MIN: '27'
     defaults:
       run:
         working-directory: mobile
@@ -303,18 +303,29 @@ jobs:
           grep -q '"enabled": false' app.json && grep -q "'http://localhost:8000'" src/api.ts && grep -q "originWhitelist={\['http://\*'" App.tsx
       - run: npx expo prebuild --platform ios --no-install
       - name: Prepare iPhone Simulator while native code builds
-        timeout-minutes: 4
+        timeout-minutes: 15
         run: |
-          runtime_id=$(xcrun simctl list runtimes --json | python3 -c '
-          import json, subprocess, sys
-          runtimes = json.load(sys.stdin)["runtimes"]
-          sdk = subprocess.check_output(["xcrun", "--sdk", "iphonesimulator", "--show-sdk-version"], text=True).strip()
-          print(next(r["identifier"] for r in runtimes if r["isAvailable"]
-                     and ".iOS-" in r["identifier"] and r["version"].split(".")[:2] == sdk.split(".")[:2]))')
-          simulator_id=$(xcrun simctl create PaceForgeCI com.apple.CoreSimulator.SimDeviceType.iPhone-16 "$runtime_id")
+          xcrun simctl list runtimes
+          # The newest iOS of Xcode's major (the image can hold a newer Xcode than its simulators), not one made for a
+          # single iPhone model (« iOS-27-2-iPhone19-4 »), and an iPhone it runs
+          newest() {
+            xcrun simctl list runtimes --json | python3 -c '
+          import json, os, re, sys
+          runtimes = [r for r in json.load(sys.stdin)["runtimes"] if r["isAvailable"]
+                      and re.fullmatch(r".*\.iOS-" + os.environ["XCODE_MIN"] + r"(-\d+)+", r["identifier"])]
+          if runtimes:
+              runtime = max(runtimes, key=lambda r: [int(n) for n in r["version"].split(".")])
+              phones = [d["identifier"] for d in runtime["supportedDeviceTypes"] if d["productFamily"] == "iPhone"]
+              wanted = "com.apple.CoreSimulator.SimDeviceType.iPhone-16"
+              print(runtime["identifier"], wanted if wanted in phones else phones[-1])'
+          }
+          found=$(newest)
+          if [ -z "$found" ]; then xcodebuild -downloadPlatform iOS; found=$(newest); fi
+          echo "Simulator: $found"
+          simulator_id=$(xcrun simctl create PaceForgeCI ${found#* } ${found%% *})
           echo "PF_SIMULATOR_ID=$simulator_id" >> "$GITHUB_ENV"
           xcrun simctl boot "$simulator_id"
-          open -a Simulator --args -CurrentDeviceUDID "$simulator_id"
+          # no Simulator app to open on this image: the simulator runs without its window
       - name: Install native iOS dependencies
         run: pod install --project-directory=ios
       - name: Start the site
@@ -362,13 +373,32 @@ jobs:
           rows = [line.split() for line in sys.stdin if "Fr.paceforge.mobile" in line]
           assert any(row[0].isdigit() and int(row[0]) > 0 for row in rows), "PaceForge exited after launch"'
           xcrun simctl io "$simulator_id" screenshot ios-simulator.png
+          # Woken by iOS without a screen, as for a weigh-in (plugins/with-background-start): the app runs, then takes its screen
+          xcrun simctl terminate "$simulator_id" Fr.paceforge.mobile
+          SIMCTL_CHILD_PF_START_WITHOUT_SCREEN=1 xcrun simctl launch "$simulator_id" Fr.paceforge.mobile -AppleLanguages '(fr)' -AppleLocale fr_FR
+          sleep 20
+          ran=$(cat "$(xcrun simctl get_app_container "$simulator_id" Fr.paceforge.mobile data)/tmp/pf-started-without-screen" || true)
+          echo "The app's code before the screen: ${ran:-no answer}"
+          if [ "$ran" != ran ]; then
+            echo '::error::Without a screen, the app did not start.'
+            xcrun simctl spawn "$simulator_id" log show --last 2m --style compact --predicate 'process == "PaceForge"' | tail -n 60
+            exit 1
+          fi
+          xcrun simctl io "$simulator_id" screenshot ios-simulator-woken.png
       - name: Walk through the app
         timeout-minutes: 20
         run: |
           curl -fsSL -o "$RUNNER_TEMP/maestro.zip" https://github.com/mobile-dev-inc/maestro/releases/download/cli-2.7.0/maestro.zip
           unzip -q "$RUNNER_TEMP/maestro.zip" -d "$RUNNER_TEMP"
           mkdir -p ios-shots
-          "$RUNNER_TEMP/maestro/bin/maestro" --device "$PF_SIMULATOR_ID" test --test-output-dir "$PWD/ios-shots" ../tests/ios/walk.yaml
+          "$RUNNER_TEMP/maestro/bin/maestro" --device "$PF_SIMULATOR_ID" test --test-output-dir "$PWD/ios-shots" ../tests/ios/walk.yaml || {
+            # What the screen showed and what the app was doing when the walk stopped
+            xcrun simctl io "$PF_SIMULATOR_ID" screenshot ios-shots/at-failure.png || true
+            for name in PaceForge com.apple.WebKit.WebContent; do
+              for pid in $(pgrep -f "$name" | head -n 3); do sample "$pid" 3 -file "ios-shots/sample-$name-$pid.txt" > /dev/null 2>&1 || true; done
+            done
+            exit 1
+          }
         env:
           MAESTRO_CLI_NO_ANALYTICS: '1'
           MAESTRO_DRIVER_STARTUP_TIMEOUT: '180000'
@@ -393,6 +423,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: paceforge-ios-simulator-screenshot
-          path: mobile/ios-simulator.png
+          path: mobile/ios-simulator*.png
           if-no-files-found: error
           retention-days: 14
