@@ -23,6 +23,8 @@ ne disent pas la fenêtre refermée). Le pas atteint dit où elle s’est arrêt
 
 Chaque mise en ligne coupe le site une vingtaine de secondes : une erreur 502 à 504 tombée de 60 s avant à 30 s après le
 démarrage du serveur n’est pas gardée. Une coupure plus longue l’est.
+Pendant cette coupure l’app redemande seule la page toutes les deux secondes, une minute au plus, en gardant le rond
+de chargement : « Écran indisponible » ne vient qu’après (essai : `tests/browser/native/interrupted.cjs`).
 
 Les apps déjà installées envoient ce que voient les pages du site et le serveur. Les messages propres à l’app et ses
 plantages demandent une version qui contient `mobile/src/problems.ts`.
