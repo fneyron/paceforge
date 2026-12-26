@@ -90,7 +90,7 @@ async def test_every_answer_carries_the_security_headers(client: AsyncClient, mo
     assert r.headers["x-content-type-options"] == "nosniff"
     assert r.headers["x-frame-options"] == "DENY"
     assert r.headers["referrer-policy"] == "strict-origin-when-cross-origin"
-    assert r.headers["permissions-policy"] == ("camera=(), microphone=(), geolocation=(), payment=(), usb=(), "
+    assert r.headers["permissions-policy"] == ("camera=(), microphone=(self), geolocation=(), payment=(), usb=(), "
                                                "interest-cohort=()")
     assert r.headers["cross-origin-opener-policy"] == "same-origin"
     assert r.headers["cross-origin-resource-policy"] == "same-site"

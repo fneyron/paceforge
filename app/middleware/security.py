@@ -28,6 +28,8 @@ logger = logging.getLogger(__name__)
 MAP_HOSTS = ("https://tiles.openfreemap.org", "https://basemaps.cartocdn.com", "https://*.basemaps.cartocdn.com",
              "https://s3.amazonaws.com")
 
+VOICE_HOST = "wss://api.elevenlabs.io"
+
 CONTENT_SECURITY_POLICY = "; ".join((
     "default-src 'self'",
     # inline scripts and handlers still on every page (base.html's; the race plan's own code is a static file now,
@@ -38,7 +40,8 @@ CONTENT_SECURITY_POLICY = "; ".join((
     # the athlete's Strava avatar comes from Strava's CDNs (several, changing); MapLibre's control icons are data: SVGs
     "img-src 'self' data: blob: https:",
     "font-src 'self'",
-    "connect-src 'self' " + " ".join(MAP_HOSTS),
+    # … and the coach's spoken call (services/coach_call): the page talks to ElevenLabs over one web socket
+    "connect-src 'self' " + " ".join(MAP_HOSTS) + " " + VOICE_HOST,
     "worker-src 'self' blob:",  # MapLibre's workers, and the service worker
     "child-src 'self' blob:",  # the same for browsers without worker-src
     "object-src 'none'",
@@ -51,8 +54,9 @@ CONTENT_SECURITY_POLICY = "; ".join((
 NO_STORE_EXEMPT = ("/static/", "/health")
 
 
-# No feature the pages do not use: the camera, the microphone, the location, payments, USB, and the interest cohorts
-PERMISSIONS_POLICY = "camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()"
+# No feature the pages do not use: the camera, the location, payments, USB, and the interest cohorts. The microphone
+# is PaceForge's own pages' only: to talk to the coach during his call (services/coach_call)
+PERMISSIONS_POLICY = "camera=(), microphone=(self), geolocation=(), payment=(), usb=(), interest-cohort=()"
 
 
 def security_headers() -> tuple[tuple[str, str], ...]:

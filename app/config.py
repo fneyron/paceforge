@@ -220,6 +220,15 @@ class Settings(BaseSettings):
     # while set (PaceForge account ids, comma-separated), only those accounts are offered the switch: a pilot.
     # Empty: every account with Coaching.
     PLAN_AI_PILOT_USERS: str = ""
+    # The coach's call, spoken (services/coach_call; owner, 2026-12-26: « Et je n'ai pas pu discuter avec lui »): the
+    # ElevenLabs agent that answers, and the accounts it answers to (ids or e-mails, comma-separated). Either empty:
+    # the recorded call only. Paid by the minute: a call ends by itself after COACH_VOICE_SECONDS, and so many a day
+    # (UTC) per athlete and for the whole site.
+    COACH_VOICE_AGENT: str = ""
+    COACH_VOICE_USERS: str = ""
+    COACH_VOICE_SECONDS: int = 120
+    COACH_VOICE_DAILY_PER_ATHLETE: int = 3
+    COACH_VOICE_DAILY_TOTAL: int = 10
     # whether the recovery state (Santé's index of each morning, what lowered it: nights, HRV, resting heart rate) goes
     # in the dossier, and the low-morning trigger runs: health data (GDPR art. 9). Off until the provider's data
     # processing addendum covers special categories (the one read on 4 Dec 2026 declares none)
