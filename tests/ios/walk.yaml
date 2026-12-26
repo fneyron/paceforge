@@ -44,5 +44,7 @@ name: Parcours iPhone
 - tapOn: "Santé"
 - extendedWaitUntil: { visible: "Santé.*", timeout: 60000 }
 - tapOn: "Réglages"
-- extendedWaitUntil: { visible: "Prénom", timeout: 60000 }
+# « Prénom » is asked only while the profile has none: the page's own title of its connections
+- extendedWaitUntil: { visible: "Connexions", timeout: 60000 }
+- assertNotVisible: "Réessayer"
 - takeScreenshot: 08-reglages-au-retour
