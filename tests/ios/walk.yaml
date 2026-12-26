@@ -10,8 +10,11 @@ name: Parcours iPhone
 - extendedWaitUntil: { visible: "Réglages", timeout: 120000 }
 - takeScreenshot: 01-ouverture
 # Réglages alone with « Réessayer » (25 Dec 2026)
-- tapOn: "Réglages"
-- extendedWaitUntil: { visible: "Prénom", timeout: 60000 }
+# The app reads Santé again as it opens: a touch that falls on the page as it is replaced is lost, as an athlete's
+# would be (run of 26 Dec 2026, 02:10 UTC). The page left alone first, and the touch given again if nothing moved
+- waitForAnimationToEnd: { timeout: 15000 }
+- tapOn: { text: "Réglages", retryTapIfNoChange: true }
+- extendedWaitUntil: { visible: "Connexions", timeout: 60000 }
 - assertNotVisible: "Réessayer"
 - assertNotVisible: "Impossible de lire l.association.*"
 - takeScreenshot: 02-reglages
