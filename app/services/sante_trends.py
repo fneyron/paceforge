@@ -1,10 +1,16 @@
-"""Santé's « Tendances » (owner, 2026-10-16: « les tendances sur poids fc pas »): up to 90 days, its values
-as dots, its trailing mean as a line, and that mean's change over 4 weeks in the card's head. Context only:
-never a recovery input, never a verdict.
+"""Santé's « Tendances » (owner, 2026-10-16: « les tendances sur poids fc pas »): its values as dots, its
+trailing mean as a line, and where that mean is now in the card's head. Context only: never a recovery input,
+never a verdict.
+
+Drawn over 30 days at most, as every other card of the page (owner, 2026-12-26, on weigh-ins of October under
+this week's: « Il garde pas trop de temps de données ? Depuis oct ? »): a weight moves by a kilo from one day to
+the next and follows the week (heavier after the weekend: Orsama 2014 ; Turicchi 2020), so its level is a mean
+over whole weeks, and a month is enough to see where it goes. The 90 days are still read (the mean's window and
+its change over 4 weeks); nothing stored is erased.
 
 The night HR reads the FC de nuit card's own 7-night mean (nights.mean7: the same line over more days); the
 weigh-ins and the steps a plain trailing mean, enough values in the window or none (H).
-The display zooms to 14 or 30 days when the measurements fit, keeping today and the calculation history.
+The display zooms to 14 days when the 30 days' measurements fit, keeping today and the calculation history.
 """
 import statistics
 from datetime import date, timedelta
@@ -12,7 +18,8 @@ from datetime import date, timedelta
 from app.services import nights as nt
 from app.services import viz
 
-TREND_DAYS = 90  # the owner's « 3 mois »
+TREND_DAYS = 90  # what is read: the mean's window and its change over 4 weeks
+SHOWN_DAYS = 30  # what is drawn at most, as the page's other cards (sante.CARD_NIGHTS)
 MEAN_DAYS = {"weight": (14, 2), "body_fat": (14, 2), "steps": (7, 4)}  # (H) the window (days), the values it needs
 DELTA_DAYS = 28  # (H) the head reads the latest mean against the mean 4 weeks before
 LEGEND = {"weight": ("pesée", "moyenne 14 jours"), "body_fat": ("pesée", "moyenne 14 jours"),
@@ -48,17 +55,21 @@ def delta(means: list, digits: int, unit: str) -> str | None:
 def chart(metric: str, key: str, name: str, days: list[date], values: list, means: list, counts: list, *,
           unit: str, digits: int, min_span: float, sources=None, notes=None, daytime: bool = True,
           mean_sources=None) -> dict | None:
-    """Draw the shortest 14/30/90-day window containing the measurements and two days of left margin.
+    """Draw the last 14 days when the SHOWN_DAYS' measurements fit in them with two days of left margin, else the
+    SHOWN_DAYS; None without a measurement in them (the card then prints its latest value and its date).
 
     Keep today on the right so old measurements never appear current. Means and four-week changes are computed
     before cropping; every aligned series is sliced together. The vertical minimum span remains unchanged. The
     weigh-ins' mean is one line through them, dashed over more than its window without one (viz.joined_mean).
+    The head says where the athlete is now: the trailing mean on the latest measurement, the line's end (« 74,5 kg · moyenne 14 jours »), the mean of
+    the measurements drawn when too few are recent for one.
     """
-    if not any(v is not None for v in values):
+    oldest = max(0, len(days) - SHOWN_DAYS)
+    first = next((i for i in range(oldest, len(days)) if values[i] is not None), None)
+    if first is None:
         return None
-    first = next(i for i, value in enumerate(values) if value is not None)
     needed = len(days) - first + 2
-    window = next((n for n in (14, 30, TREND_DAYS) if n >= needed), TREND_DAYS)
+    window = 14 if needed <= 14 else SHOWN_DAYS
     start = max(0, len(days) - window)
     days, values, means, counts = days[start:], values[start:], means[start:], counts[start:]
     sources = sources[start:] if sources is not None else None
@@ -73,12 +84,15 @@ def chart(metric: str, key: str, name: str, days: list[date], values: list, mean
         join_gap=MEAN_DAYS[metric][0] if metric in ("weight", "body_fat") else None)
     c["legend"] = [("is-dot", LEGEND[metric][0])] + ([("is-mean", "moyenne glissante")] if c["mean"] else [])
     c["period_label"] = f"{n} jours · {viz.d_short(days[0])} – {viz.d_short(days[-1])}"
+    last = max(i for i, v in enumerate(values) if v is not None)
+    if means[last] is not None:  # the end of the line drawn
+        return viz.card_level(c, means[last], LEGEND[metric][1], unit=unit, digits=digits)
     return viz.card_average(c, [v for i, v in enumerate(values)
                                 if not notes or notes[i] != "journée en cours"], unit=unit, digits=digits)
 
 
 def daily_trend(metric: str, card: dict, rows: list, today: date, source_of, signal: tuple) -> dict:
-    """A daily card (sante_daily.daily_card's value, date and source) over the 90 days up to `today`, drawn as
+    """A daily card (sante_daily.daily_card's value, date and source) read over the 90 days up to `today`, drawn as
     `signal` (sante_daily.SIGNALS': name, unit, digits, the y axis' narrowest span); today's steps, a day still
     in progress, stay a dot outside the mean."""
     days = days_to(today)

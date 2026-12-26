@@ -43,8 +43,9 @@ async def morning(db: AsyncSession, plan: CoachingPlan, user: User, now: datetim
     announce). Commits."""
     from app import features
     from app.services import coaching as co
+    from app.services import coaching_plan as cp
     from app.services import coaching_today as ct
-    from app.services import notifications, push_ressenti, strength
+    from app.services import notifications, push_ressenti, rappels, strength
 
     now = now or datetime.now(UTC)
     at = notifications.morning_at(user)
@@ -67,8 +68,8 @@ async def morning(db: AsyncSession, plan: CoachingPlan, user: User, now: datetim
     gym = strength.of_state(state).get(c.today)
     extra = f" Et {strength.words(gym)[0].lower()}{strength.words(gym)[1:]}." if gym and gym.status == strength.PLANNED else ""
     await db.commit()
-    if row is None:
-        return 0
+    if row is None or (row.kind == cp.RACE and await rappels.race_today(db, user.id, c.today)):
+        return 0  # the morning of a race is said once, by « C'est le grand jour » (services/rappels)
     return await push_ressenti.deliver(db, [t.token for t in tokens], TITLE, ct.announce(row) + extra,
                                        ct.day_href(c.today), ttl=int((LATE - since).total_seconds()))
 

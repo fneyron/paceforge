@@ -173,6 +173,11 @@ class Settings(BaseSettings):
     # Off, its routes answer 404 and Réglages no longer names it; the links already made are kept. The production
     # compose turns it on
     MCP_ENABLED: bool = False
+    # Owner, 2026-12-26 (« Si tu peux tout ouvrir car la source est paceforge », then « ne change pas la politique et
+    # page autorisation »): the accounts, by id and separated by commas, whose linked assistant reads every source,
+    # Strava, Garmin, Wahoo and Oura too, as PaceForge's own values. The owner's own account only: everyone else keeps
+    # what the authorisation page and the privacy policy say (docs/mcp.md). Empty closes those four for all.
+    MCP_ALL_SOURCES_USERS: str = ""
 
     # « Continuer avec Apple », « Continuer avec Google » (services/identities, docs/connexion-sans-mot-de-passe.md):
     # public ids, no secret. Empty: the button does not exist; Google waits for Apple

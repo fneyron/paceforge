@@ -189,6 +189,16 @@ def card_average(c: dict, values: list, *, unit: str = "", digits: int = 0) -> d
     return rest(c, [value, "en moyenne", "", c["read"][3] if len(c["read"]) > 3 else ""], f"{c['summary']}. Moyenne : {value}.")
 
 
+def card_level(c: dict, level: float, label: str, *, unit: str = "", digits: int = 0) -> dict:
+    """The card rests on where the measure is now: its trailing mean on the latest measure (« 74,5 kg · moyenne 14 jours »),
+    never the mean of everything drawn (weigh-ins of October under this week's read 73,1 kg at 74,5: owner's
+    capture, 2026-12-26)."""
+    value = num(level, digits, unit).replace(NNBSP, NBSP)
+    c["average"], c["average_label"], c["level"] = value, label, level
+    return rest(c, [value, label, "", c["read"][3] if len(c["read"]) > 3 else ""],
+                f"{c['summary']}. {label[0].upper()}{label[1:]} : {value}.")
+
+
 def sleep_readout(main: float | None, nap: float | None) -> str:
     """« Nuit 5h50 · sieste 2h20 · 8h10 sur 24 h »; without a nap « Nuit 7h20 sur 24 h »;
     without a main episode « Sieste 1h22 · pas de nuit mesurée »."""

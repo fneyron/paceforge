@@ -42,9 +42,11 @@ logger = logging.getLogger(__name__)
 
 MORNING, FEEL, EVENTS, PLAN, LINKS, MAIL = "matin", "ressenti", "evenements", "plan", "connexions", "mail"
 ANNOUNCE = "annonce"  # the owner's own words, to everyone who has the app (app/announce.py)
+SESSION, RACE = "seance", "course"  # the session asked for again, a race coming (services/rappels)
+WITH_MORNING = (SESSION, RACE)  # no row of their own: they go with « Séance du jour », and stop with it
 SWITCHES = (FEEL, EVENTS, MAIL)  # on until turned off
 UNDER = {PLAN: EVENTS}  # « Événements et partage »: one switch for what others do
-KINDS = (EVENTS, PLAN, LINKS, ANNOUNCE)  # those told by a row of `notifications`
+KINDS = (EVENTS, PLAN, LINKS, ANNOUNCE, SESSION, RACE)  # those told by a row of `notifications`
 MORNING_DEFAULT = "07:30"
 MORNING_HOURS = ("05:30", "06:00", "06:30", "07:00", "07:30", "08:00", "08:30", "09:00")
 OFF = "off"
@@ -69,6 +71,8 @@ def _prefs(user: User) -> dict:
 def wants(user: User, kind: str) -> bool:
     if kind == ANNOUNCE:  # no row of its own: told unless the athlete turned every notification off
         return morning_at(user) is not None or wants(user, FEEL) or wants(user, EVENTS)
+    if kind in WITH_MORNING:
+        return morning_at(user) is not None
     return kind == LINKS or _prefs(user).get(UNDER.get(kind, kind)) is not False
 
 

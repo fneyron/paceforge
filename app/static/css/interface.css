@@ -2341,7 +2341,7 @@ form:has(input[name="sport"][value="velo"]:checked) .pf-coach-newrace.pf-rf:has(
 .pf-cal-nowline { margin: 3px 0 0; line-height: 1.2; }
 .pf-cal-nowline span { display: inline-block; width: 6rem; margin-left: clamp(0px, calc(var(--pos) * 1% - 3rem), calc(100% - 6rem)); text-align: center; font-size: 0.6875rem; font-weight: 700; color: rgb(var(--pf-ink)); white-space: nowrap; }
 .pf-cal-bar { --p: var(--pf-gray-300); position: relative; flex: 1; min-width: 0; height: 100%; display: flex; align-items: flex-end; padding: 0 1.5px; border-radius: 3px; -webkit-tap-highlight-color: transparent; }  /* the space between two bars is theirs too: no dead gap */
-.pf-cal-bar i { position: relative; display: block; width: 100%; height: calc(var(--h) * 1%); min-height: 3px; border-radius: 3px 3px 1px 1px; background: rgb(var(--p)); }
+.pf-cal-bar i { position: relative; display: block; width: 100%; height: calc(var(--h) / 100 * (100% - var(--pf-cal-room, 0px))); min-height: 3px; border-radius: 3px 3px 1px 1px; background: rgb(var(--p)); }
 .pf-cal-bar.is-base { --p: var(--pf-coach-easy); }
 .pf-cal-bar.is-specifique { --p: var(--pf-coach-hard); }
 .pf-cal-bar.is-affutage { --p: var(--pf-coach-long); }
@@ -2359,14 +2359,25 @@ form:has(input[name="sport"][value="velo"]:checked) .pf-coach-newrace.pf-rf:has(
 /* planned against done (owner, 20 Dec 2026): a week behind (and this one) shows its planned bar pale, the time run
    solid inside it from the bottom, on the same scale (a week run over its plan rises above the pale bar) */
 .pf-cal-bar.is-ran i { background: color-mix(in srgb, rgb(var(--p)) 30%, rgb(var(--pf-surface))); }
-.pf-cal-bar b { position: absolute; left: 1.5px; right: 1.5px; bottom: 0; height: calc(var(--d) * 1%); border-radius: 3px 3px 1px 1px; background: rgb(var(--p)); pointer-events: none; }
-/* a race on the way (docs/coaching.md › « Les courses de préparation »): a small flag on its week's bar */
-.pf-cal-bar em { position: absolute; left: 50%; bottom: min(calc(var(--h) * 1% - 2px), calc(100% - 9px)); width: 9px; height: 12px; margin-left: -3px; background: rgb(var(--pf-coach-race)); clip-path: polygon(0 0, 100% 28%, 20% 56%, 20% 100%, 0 100%); pointer-events: none; }
-/* an event (docs/evenements.md): a dot at the same place, beside the flag when the week has both */
-.pf-cal-bar u { position: absolute; left: 50%; bottom: min(calc(var(--h) * 1% - 5px), calc(100% - 9px)); width: 10px; height: 10px; margin-left: -7px; box-sizing: content-box; border: 2px solid rgb(var(--pf-bg)); border-radius: 50%; background: rgb(var(--pf-event)); pointer-events: none; }
-.pf-cal-bar em + u { margin-left: -13px; }
-/* the goal: a flag inside its own bar */
-.pf-cal-bar.is-race i::after { content: ""; position: absolute; left: 50%; top: 7px; width: 10px; height: 14px; margin-left: -4px; background: rgb(var(--pf-bg)); clip-path: polygon(0 0, 100% 28%, 20% 56%, 20% 100%, 0 100%); }
+.pf-cal-bar b { position: absolute; left: 1.5px; right: 1.5px; bottom: 0; height: calc(var(--d) / 100 * (100% - var(--pf-cal-room, 0px))); border-radius: 3px 3px 1px 1px; background: rgb(var(--p)); pointer-events: none; }
+/* a race on the way (docs/coaching.md › « Les courses de préparation ») and the goal: a small flag planted on its
+   week's bar — a pole and a pennant, whole above the bar, in the middle of its column. A strip with a flag keeps
+   the room for it over its tallest bar and is as much higher: the bars stay as tall, no flag is drawn over a bar or
+   leaves the strip (owner, 26 Dec 2026, iPhone: « Les petits flag pas terrible » — they stood half inside the tall
+   bars, off their middle) */
+.pf-cal-strip.has-flags { --pf-cal-room: 15px; height: 80px; }
+.pf-cal-bar { --pf-cal-top: calc(max(var(--h), min(var(--d, 0), 100)) / 100 * (100% - var(--pf-cal-room, 0px))); }
+.pf-cal-bar em, .pf-cal-bar.is-race i::after { position: absolute; left: 50%; bottom: calc(var(--pf-cal-top) + 1px); width: 10px; height: 13px; margin-left: -5px; background: rgb(var(--pf-coach-race)); -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 13'%3E%3Cpath d='M1.75 1.25v11' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round'/%3E%3Cpath d='M2.6 1.7 8.7 4.3 2.6 6.9z' stroke='black' stroke-width='1.3' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 13'%3E%3Cpath d='M1.75 1.25v11' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round'/%3E%3Cpath d='M2.6 1.7 8.7 4.3 2.6 6.9z' stroke='black' stroke-width='1.3' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat; pointer-events: none; }
+.pf-cal-bar.is-race i::after { content: ""; bottom: calc(100% + 1px); }
+@media (min-width: 640px) {
+    /* wider bars: a flag to their measure */
+    .pf-cal-strip.has-flags { --pf-cal-room: 19px; height: 84px; }
+    .pf-cal-bar em, .pf-cal-bar.is-race i::after { width: 13px; height: 17px; margin-left: -6.5px; }
+}
+/* an event (docs/evenements.md): a dot on the top of its week's bar; under the flag, inside the bar, when the week
+   has both */
+.pf-cal-bar u { position: absolute; left: 50%; bottom: min(calc(var(--pf-cal-top) - 5px), calc(100% - 9px)); width: 10px; height: 10px; margin-left: -7px; box-sizing: content-box; border: 2px solid rgb(var(--pf-bg)); border-radius: 50%; background: rgb(var(--pf-event)); pointer-events: none; }
+.pf-cal-bar em + u, .pf-cal-bar.is-race u { bottom: max(0px, calc(var(--pf-cal-top) - 16px)); }
 /* an event has one colour everywhere: the road, the line under it, the calendar */
 :root { --pf-event: 201 42 116; }
 .dark { --pf-event: 244 114 168; }
@@ -2406,6 +2417,7 @@ html:not([data-pf-pointer]) .pf-cal-bar:focus-visible .pf-cal-tip { display: blo
    a bar's bubble names its phase */
 @media (max-width: 639.98px) {
     .pf-cal-strip { height: 49px; }
+    .pf-cal-strip.has-flags { height: 64px; }
     .pf-cal-legend { display: none; }
 }
 
