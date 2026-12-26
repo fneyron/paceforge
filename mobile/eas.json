@@ -5,6 +5,7 @@
     "preview": { "distribution": "internal", "android": { "buildType": "apk" } },
     "production": {
       "distribution": "store",
+      "channel": "production",
       "autoIncrement": true,
       "ios": { "simulator": false }
     }

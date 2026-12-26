@@ -1,11 +1,15 @@
 name: Publish iPhone to TestFlight
 
+# Called by mobile-release.yml once every check has passed, and only when the native part of the app is new
+# (docs/mises-a-jour-app.md): the rest reaches the phones without a new version. By hand, or by a tag on a commit of
+# main (git tag testflight-YYYY-MM-DD <sha> && git push origin testflight-YYYY-MM-DD), for a version wanted anyway.
 on:
   workflow_dispatch:
-  # or a tag on a commit of main (git tag testflight-YYYY-MM-DD <sha> && git push origin testflight-YYYY-MM-DD),
-  # or a push to main whose head commit message holds [testflight]
+  workflow_call:
+    secrets:
+      EXPO_TOKEN:
+        required: true
   push:
-    branches: [main]
     tags: ['testflight-*']
 
 permissions:
@@ -17,8 +21,6 @@ concurrency:
 
 jobs:
   check:
-    # a push to main releases only when its head commit asks for it
-    if: github.event_name != 'push' || startsWith(github.ref, 'refs/tags/') || contains(github.event.head_commit.message, '[testflight]')
     runs-on: ubuntu-latest
     timeout-minutes: 15
     outputs:
