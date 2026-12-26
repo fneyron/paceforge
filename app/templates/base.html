@@ -39,6 +39,8 @@
     <script>
         // Native builds own the header; keep only one bar, including older app builds.
         if (window.ReactNativeWebView) document.documentElement.classList.add('pf-native');
+        // Android has no app for a webcal:// link: « Calendrier Apple » opened nothing there (Bugsink, 26 Dec 2026)
+        if (/Android/.test(navigator.userAgent)) document.documentElement.classList.add('pf-android');
         // Apply dark mode before render to avoid flash
         // The device's own setting, nothing to choose here (Apple HIG « Dark Mode »; owner, 24 Dec 2026)
         if (matchMedia('(prefers-color-scheme: dark)').matches) document.documentElement.classList.add('dark');

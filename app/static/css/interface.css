@@ -15,6 +15,8 @@ html { -webkit-text-size-adjust: 100%; }
 .pf-old-shell-only { display: none !important; }
 .pf-native:not(.pf-native-coaching) .pf-old-shell-only { display: flex !important; }
 .pf-native:not(.pf-native-coaching) .pf-webcal { display: none !important; }
+/* Android, browser or app: nothing there takes a webcal:// link. Google Agenda, Outlook and « Copier l’adresse » stay. */
+.pf-android .pf-webcal { display: none !important; }
 /* .pf-native-agenda: the shell opens « Connecter Google Agenda / Outlook » in the system's sign-in sheet (Google
    refuses a WebView). An installed app older than that keeps « Mon agenda » as it was: the address to paste. */
 .pf-native:not(.pf-native-agenda) [data-agenda-connect], .pf-native:not(.pf-native-agenda) .pf-coach-connect-note { display: none !important; }
