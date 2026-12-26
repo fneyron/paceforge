@@ -180,23 +180,57 @@ async def get_training_context(db: AsyncSession, c: Caller, args: dict) -> dict:
 WEEKDAYS = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")
 
 
+_EFFORT_KEYS = ("effort_s", "distance_m", "pace_s_per_km", "time_s", "recovery_s", "intensity")
+
+
+def _part(effort: dict, where: str) -> cp.Part:
+    """One effort as Claude writes it: a duration or a distance, its intensity, a pace or a time when one is known."""
+    if not isinstance(effort, dict):
+        raise ToolError(f"{where}: an object is expected.")
+    if unknown := sorted(set(effort) - set(_EFFORT_KEYS)):
+        raise ToolError(f"{where}: unknown argument {', '.join(unknown)[:120]}.")
+    for name in _EFFORT_KEYS[:5]:
+        if effort.get(name) is not None:
+            _whole(effort, name)
+    seconds, metres = effort.get("effort_s"), effort.get("distance_m")
+    if (seconds is None) == (metres is None):
+        raise ToolError(f"{where}: either effort_s (a duration) or distance_m (a distance).")
+    pace, time = effort.get("pace_s_per_km"), effort.get("time_s")
+    if metres is not None and (pace is None) == (time is None):
+        raise ToolError(f"{where}: a distance goes with pace_s_per_km or time_s (the time to run it in), one of them.")
+    if metres is None and time is not None:
+        raise ToolError(f"{where}: time_s goes with distance_m.")
+    try:
+        return co.built_part(level=_one_of(effort, "intensity", LEVELS), seconds=seconds or 0, metres=metres or 0,
+                             pace=pace or 0, time=time or 0, recup=effort.get("recovery_s") or 0)
+    except co.Invalid as e:
+        raise ToolError(f"{where}: {e}") from None
+
+
 def _built(args: dict, kind: str, sport: str | None) -> tuple[str, int, dict]:
-    """The blocks through the builder's own reading (coaching.read_built): what its form offers, nothing else."""
+    """The blocks, checked as the builder's own (coaching.built): the same session whoever writes it."""
     blocks = args["blocks"]
-    if not isinstance(blocks, list) or not 1 <= len(blocks) <= cp.CUSTOM_BLOCS \
+    if not isinstance(blocks, list) or not 1 <= len(blocks) <= cp.CUSTOM_PARTS \
             or not all(isinstance(b, dict) for b in blocks):
-        raise ToolError(f"blocks: 1 to {cp.CUSTOM_BLOCS} blocks.")
-    form: dict[str, Any] = {"kind": kind, "name": str(args.get("name") or ""), "sport": sport or "",
-                            "warm": args.get("warmup_minutes", cp.CUSTOM_WARM),
-                            "cool": args.get("cooldown_minutes", cp.CUSTOM_COOL),
-                            "pause": args.get("rest_between_blocks_s", cp.CUSTOM_PAUSE)}
+        raise ToolError(f"blocks: 1 to {cp.CUSTOM_PARTS} blocks.")
+    blocs = []
     for i, block in enumerate(blocks, start=1):
         reps = _whole(block, "repetitions")
         if reps < 1:
             raise ToolError("repetitions: at least 1.")
-        form |= {f"reps_{i}": reps, f"effort_{i}": _whole(block, "effort_s"), f"recup_{i}": block.get("recovery_s", 0),
-                 f"level_{i}": _one_of(block, "intensity", LEVELS)}
-    return co.read_built(form)
+        chained = block.get("efforts")
+        if chained is not None:
+            if not isinstance(chained, list) or not chained or set(block) & set(_EFFORT_KEYS):
+                raise ToolError(f"blocks[{i}]: efforts is a list of efforts, in place of the block's own effort.")
+            parts = tuple(_part(e, f"blocks[{i}].efforts[{j}]") for j, e in enumerate(chained, start=1))
+        else:
+            parts = (_part({k: v for k, v in block.items() if k != "repetitions"}, f"blocks[{i}]"),)
+        one = parts[0]
+        blocs.append(cp.Bloc(reps=reps, parts=parts) if len(parts) > 1 or one.metres or one.pace
+                     else cp.Bloc(reps=reps, effort=one.seconds, recup=one.recup, level=one.level))
+    return co.built(kind, str(args.get("name") or ""), args.get("warmup_minutes", cp.CUSTOM_WARM), blocs,
+                    args.get("rest_between_blocks_s", cp.CUSTOM_PAUSE), args.get("cooldown_minutes", cp.CUSTOM_COOL),
+                    sport or "")
 
 
 async def _writing(db: AsyncSession, c: Caller) -> co.State:
@@ -243,7 +277,7 @@ def _aim(args: dict, kind: str, bike: bool) -> tuple[str | None, str | None]:
 
 def _no_aim_with_blocks(args: dict) -> None:
     if args.get("blocks") and (args.get("intensity") is not None or args.get("pace_s_per_km") is not None):
-        raise ToolError("With blocks, the intensity goes in each block, and no pace can be set.")
+        raise ToolError("With blocks, the intensity and the pace go in each effort.")
 
 
 def _find(state: co.State, args: dict) -> CoachingSession:
@@ -649,17 +683,39 @@ _CONTENT = {
                        f"With blocks; {cp.CUSTOM_WARM} by default"},
     "cooldown_minutes": {"type": "integer", "enum": list(cp.CUSTOM_ENDS), "description":
                          f"With blocks; {cp.CUSTOM_COOL} by default"},
-    "rest_between_blocks_s": {"type": "integer", "enum": list(cp.CUSTOM_RECUPS), "description":
-                              f"{cp.CUSTOM_PAUSE} by default"},
+    "rest_between_blocks_s": {"type": "integer", "minimum": cp.CUSTOM_RECUP_S[0], "maximum": cp.CUSTOM_RECUP_S[1],
+                              "description": f"{cp.CUSTOM_PAUSE} by default"},
     "blocks": {
-        "type": "array", "minItems": 1, "maxItems": cp.CUSTOM_BLOCS,
-        "description": "To write the session block by block (never a recovery one). Leave out for a steady session.",
+        "type": "array", "minItems": 1, "maxItems": cp.CUSTOM_PARTS,
+        "description":
+            "To write the session block by block (never a recovery one), as a coach writes it. Leave out for a steady "
+            "session. A block is its repetitions of one effort — 5 × 1000 m in 3:11: repetitions 5, distance_m 1000, "
+            "time_s 191 —, or of several efforts chained, in `efforts` — 8 × (150 m in 24 s + 600 m in 2:00), "
+            "2 × 6 × (1:30 at 3:17/km + 1:00 at 3:27/km) as two blocks of 6, a pyramid as one block whose efforts are "
+            f"its steps. {cp.CUSTOM_PARTS} efforts written at most in a session. The watch gets each effort with its "
+            "distance or time and its pace.",
         "items": _schema({
             "repetitions": {"type": "integer", "minimum": cp.CUSTOM_REPS[0], "maximum": cp.CUSTOM_REPS[1]},
-            "effort_s": {"type": "integer", "enum": list(cp.CUSTOM_EFFORTS), "description": "One effort, in seconds"},
-            "recovery_s": {"type": "integer", "enum": list(cp.CUSTOM_RECUPS), "description":
-                           "Between two efforts, in seconds; 0 by default"},
-            "intensity": {"type": "string", "enum": list(LEVELS)}}, ("repetitions", "effort_s", "intensity"))},
+            **(_EFFORT := {
+                "effort_s": {"type": "integer", "minimum": cp.CUSTOM_EFFORT_S[0], "maximum": cp.CUSTOM_EFFORT_S[1],
+                             "description": "One effort, in seconds. Or distance_m."},
+                "distance_m": {"type": "integer", "minimum": cp.CUSTOM_METRES[0], "maximum": cp.CUSTOM_METRES[1],
+                               "description": "One effort, in metres (running): with pace_s_per_km or time_s."},
+                "pace_s_per_km": {"type": "integer", "minimum": cp.CUSTOM_PACE_RANGE[0],
+                                  "maximum": cp.CUSTOM_PACE_RANGE[1], "description":
+                                  "The effort's own pace, running on the flat. Without, PaceForge gives the athlete's "
+                                  "pace for the intensity."},
+                "time_s": {"type": "integer", "minimum": cp.CUSTOM_EFFORT_S[0], "maximum": cp.CUSTOM_EFFORT_S[1],
+                           "description": "With distance_m: the time to run it in (150 m in 24 s), in place of a pace"},
+                "recovery_s": {"type": "integer", "minimum": cp.CUSTOM_RECUP_S[0], "maximum": cp.CUSTOM_RECUP_S[1],
+                               "description": "Easy jog after the effort, in seconds; 0 by default. None is run after "
+                               "the session's last effort. In `efforts`, the last one's is the recovery between two "
+                               "repetitions."},
+                "intensity": {"type": "string", "enum": list(LEVELS), "description":
+                              "Required for each effort, with a pace too: how hard it is"}}),
+            "efforts": {"type": "array", "minItems": 1, "maxItems": cp.CUSTOM_PARTS, "description":
+                        "Several efforts chained in one repetition, in place of the block's own effort",
+                        "items": _schema(_EFFORT, ("intensity",))}}, ("repetitions",))},
 }
 _ID = {"session_id": {"type": "integer", "description": "The session's id, from get_training_plan"}}
 _READ = {"readOnlyHint": True, "openWorldHint": False}
@@ -720,7 +776,7 @@ TOOLS: dict[str, tuple] = {
         _schema({"race_id": {"type": "integer", "description": "From list_races"}}, ("race_id",)), _READ),
     "add_session": (
         add_session, "Ajouter une séance",
-        "Add a session to the plan, today or later: a kind and a duration, or blocks (repetitions, efforts, "
+        "Add a session to the plan, today or later: a kind and a duration, or blocks (repetitions, efforts in time or distance with their pace, "
         "intensity). It is added beside what the day already holds: read the plan first, and prefer update_session to "
         "replace a session.",
         _schema({"date": _DATE, "kind": _KIND, "sport": {"type": "string", "enum": list(SPORTS), "description":

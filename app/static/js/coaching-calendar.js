@@ -747,14 +747,35 @@
   // A block opened starts at one repetition (left at « — » it is not part of the session); the duration is summed as
   // the server sums it (services/coaching_plan.custom_session), to the minute above.
   function num(form, name) { var f = form.elements[name]; return f ? parseInt(f.value, 10) || 0 : 0; }
+  // An effort is seconds or « m400 » (a distance: at the pace typed, else the athlete's own for its intensity,
+  // data-paces); a row « + » is chained to the row before, in the same repetition (its last recovery: between two).
+  function typedPace(text) {
+    var m = /^\s*(\d{1,2})[:’'](\d{2})\s*$/.exec(text || '');
+    return m ? 60 * parseInt(m[1], 10) + parseInt(m[2], 10) : parseInt(text, 10) || 0;
+  }
+  function effortSeconds(form, i, paces) {
+    var f = form.elements['effort_' + i], raw = f ? f.value : '';
+    if (raw.charAt(0) !== 'm') return parseInt(raw, 10) || 0;
+    var pace = form.elements['pace_' + i], level = form.elements['level_' + i];
+    var perKm = typedPace(pace ? pace.value : '') || paces[level ? level.value : '3'] || 285;
+    return Math.round(parseInt(raw.slice(1), 10) * perKm / 1000);
+  }
   function total(form) {
-    var s = 60 * (num(form, 'warm') + num(form, 'cool')), blocs = 0;
-    for (var i = 1; i <= 4; i++) {
-      var reps = num(form, 'reps_' + i);
-      if (!reps) continue;
-      blocs += 1;
-      s += reps * num(form, 'effort_' + i) + (reps - 1) * num(form, 'recup_' + i);
+    var s = 60 * (num(form, 'warm') + num(form, 'cool')), blocs = [], paces = {};
+    try { paces = JSON.parse(form.dataset.paces || '{}'); } catch (e) { paces = {}; }
+    for (var i = 1; form.elements['reps_' + i]; i++) {
+      var raw = form.elements['reps_' + i].value, reps = parseInt(raw, 10) || 0;
+      if (!reps && raw !== '+') continue;
+      var part = { s: effortSeconds(form, i, paces), r: num(form, 'recup_' + i) };
+      if (raw === '+' && blocs.length) blocs[blocs.length - 1].parts.push(part);
+      else if (reps) blocs.push({ reps: reps, parts: [part] });
     }
+    blocs.forEach(function (b) {
+      var last = b.parts[b.parts.length - 1].r, one = -last;
+      b.parts.forEach(function (p) { one += p.s + p.r; });
+      s += b.reps * one + (b.reps - 1) * last;
+    });
+    blocs = blocs.length;
     if (blocs > 1) s += (blocs - 1) * num(form, 'pause');
     var out = form.querySelector('.pf-build-total');
     if (!out) return;
@@ -770,6 +791,10 @@
   }, true);
   root.addEventListener('change', function (event) {
     var form = event.target.closest && event.target.closest('.pf-build');
+    if (form) total(form);
+  });
+  root.addEventListener('input', function (event) {
+    var form = event.target.name && event.target.name.indexOf('pace_') === 0 && event.target.closest('.pf-build');
     if (form) total(form);
   });
   root.addEventListener('toggle', function (event) {

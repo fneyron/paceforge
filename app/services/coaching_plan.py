@@ -928,7 +928,9 @@ def hard_minutes(structure: dict | None) -> float:
         return float((structure or {}).get("hard") or 0)
     total = 0.0
     for step in (structure or {}).get("steps", []):
-        if step.get("t") == "bloc" and step.get("level", 0) >= 3:
+        if step.get("t") == "bloc" and step.get("parts"):  # efforts chained: each at its own level
+            total += step["reps"] * sum(p["s"] for p in step["parts"] if p.get("level", 0) >= 3) / 60
+        elif step.get("t") == "bloc" and step.get("level", 0) >= 3:
             total += step["reps"] * step["effort"]
         elif step.get("t") == "continu" and step.get("level", 0) >= 3:  # a footing a person made « soutenu »
             total += step.get("min") or 0
@@ -1074,13 +1076,42 @@ CUSTOM_ENDS = (0, 5, 10, 15, 20, 25, 30, 40, 45, 60)  # minutes: a warm-up or a 
 CUSTOM_WARM, CUSTOM_COOL, CUSTOM_PAUSE = WARM_UP, COOL_DOWN, 180  # what the form starts from (the pause: 3 min)
 
 
+# An effort may also be a distance, with a pace or a time to run it in, and a repetition may chain several efforts
+# (owner, 26.12.2026, his club's sessions: « 8 × (150 m en 24 s + 600 m en 2:00) », « 2 × 6 × (1'30 + 1') », pyramids).
+CUSTOM_PARTS = 24  # choix pratique: efforts written in one session at most (two pyramids of nine, and room)
+CUSTOM_EFFORT_S = (5, 3600)  # choix pratique: one effort, in seconds
+CUSTOM_RECUP_S = (0, 1800)  # choix pratique: a recovery, in seconds
+CUSTOM_METRES = (50, 30000)  # choix pratique: one effort, in metres
+CUSTOM_PACE_RANGE = (120, 720)  # s/km: an effort's typed pace, from 2:00 (a 150 m in 24 s is 2:40) to 12:00
+CUSTOM_DISTANCES = (100, 150, 200, 300, 400, 500, 600, 800, 1000, 1200, 1500, 2000, 3000, 5000)  # the form's
+# choix pratique: s/km that size a distance whose pace nobody typed, when the athlete's own paces are not known
+# (only the session's length depends on it; the target shown stays the athlete's band, or none)
+CUSTOM_PACE = {1: 420, 2: 360, 3: 285, 4: 250}
+
+
+@dataclass(frozen=True)
+class Part:
+    """One effort of a repetition: `seconds` at `level` (a distance's: at its pace), then `recup` seconds of
+    recovery; `metres` when it is a distance, `pace` (s/km) when one was typed."""
+    seconds: int
+    level: int
+    recup: int = 0
+    metres: int = 0
+    pace: int = 0
+
+
 @dataclass(frozen=True)
 class Bloc:
-    """One block of a built session: `reps` efforts of `effort` seconds at `level`, `recup` seconds between them."""
+    """One block of a built session: `reps` efforts of `effort` seconds at `level`, `recup` seconds between them;
+    or `reps` times its `parts`, efforts chained (the last one's recovery is the one between two repetitions)."""
     reps: int
-    effort: int
-    recup: int
-    level: int
+    effort: int = 0
+    recup: int = 0
+    level: int = 3
+    parts: tuple[Part, ...] = ()
+
+    def chain(self) -> tuple[Part, ...]:
+        return self.parts or (Part(self.effort, self.level, self.recup),)
 
 
 def is_custom(structure: dict | None) -> bool:
@@ -1096,43 +1127,115 @@ def secs(seconds: float) -> str:
     return f"{s // 60} min" + (f" {s % 60:02d}" if s % 60 else "")
 
 
+def clock(seconds: float) -> str:
+    """A time to run a distance in, or a pace, to the second: 24 → « 24 s », 191 → « 3:11 »."""
+    s = int(round(seconds))
+    return f"{s} s" if s < 60 else f"{s // 60}:{s % 60:02d}"
+
+
+def pace_said(seconds: float) -> str:
+    """A typed pace, to the second: 197 → « 3:17 »."""
+    s = int(round(seconds))
+    return f"{s // 60}:{s % 60:02d}"
+
+
+def parts_of(step: dict) -> list[dict]:
+    """The efforts of one repetition of a block, in order: [{"s", "level", "recup", "m"?, "pace"?}] in seconds (the
+    last one's recovery: between two repetitions). A plain block: its one effort."""
+    if step.get("parts"):
+        return [dict(p) for p in step["parts"]]
+    return [{"s": float(step.get("effort") or 0) * 60, "level": int(step.get("level") or 3),
+             "recup": float(step.get("recup") or 0) * 60}]
+
+
+def run_of(step: dict) -> list[tuple[float, int, bool]]:
+    """A block as it is run: [(minutes, level, is a recovery)], every repetition, no recovery after the last effort."""
+    parts, reps = parts_of(step), int(step.get("reps") or 0)
+    out: list[tuple[float, int, bool]] = []
+    for i in range(reps):
+        for j, p in enumerate(parts):
+            out.append((p["s"] / 60, int(p.get("level") or 3), False))
+            if p.get("recup") and not (i == reps - 1 and j == len(parts) - 1):
+                out.append((p["recup"] / 60, 1, True))
+    return [x for x in out if x[0] > 0]
+
+
+def effort_said(p: dict) -> str:
+    """One effort in words: « 600 m en 2:00 », « 1 min 30 à 3:17/km », « 30 s vite »."""
+    size = f"{int(p['m'])} m" if p.get("m") else secs(p["s"])
+    if p.get("pace") and p.get("m"):
+        return f"{size} en {clock(p['s'])}"
+    if p.get("pace"):
+        return f"{size} à {pace_said(p['pace'])}/km"
+    return f"{size} {LEVELS[int(p.get('level') or 3)]}"
+
+
 def custom_session(name: str | None, warm: int, blocs: list[Bloc], pause: int, cool: int) -> tuple[int, dict]:
     """(minutes, structure) of a built session: its steps in order — the warm-up, each block (its recoveries between
     its efforts, none after the last), the pause between two blocks, the cool-down —, its line in words and its name.
-    The minutes are the steps' sum, to the minute above (never rounded to STEP: the athlete wrote it)."""
+    The minutes are the steps' sum, to the minute above (never rounded to STEP: the athlete wrote it). A block of
+    chained efforts, or of a distance or a typed pace, keeps them in `parts`; its `effort` is then one whole
+    repetition, so that whatever reads a block by its time alone still sums it right."""
     steps: list[dict] = []
     if warm > 0:
         steps.append({"t": "echauffement", "min": int(warm), "level": 2})
     said = []
+    seconds = 60 * (warm + cool) + max(0, len(blocs) - 1) * pause
     for i, b in enumerate(blocs):
         if i and pause > 0:
             steps.append({"t": "recup", "min": pause / 60, "level": 1})
             said.append(f"récup {secs(pause)}")
-        steps.append({"t": "bloc", "reps": b.reps, "effort": b.effort / 60, "recup": b.recup / 60, "level": b.level})
-        line = f"{b.reps} × {secs(b.effort)} {LEVELS[b.level]}" if b.reps > 1 else f"{secs(b.effort)} {LEVELS[b.level]}"
-        said.append(line + (f", récup {secs(b.recup)}" if b.reps > 1 and b.recup else ""))
+        chain = b.chain()
+        one = sum(p.seconds for p in chain) + sum(p.recup for p in chain[:-1])
+        last = chain[-1].recup
+        step = {"t": "bloc", "reps": b.reps, "effort": one / 60, "recup": last / 60,
+                "level": max(p.level for p in chain)}
+        parts = [{"s": p.seconds, "level": p.level, "recup": p.recup, **({"m": p.metres} if p.metres else {}),
+                  **({"pace": p.pace} if p.pace else {})} for p in chain]
+        if len(chain) > 1 or chain[0].metres or chain[0].pace:
+            step["parts"] = parts
+        steps.append(step)
+        seconds += b.reps * one + (b.reps - 1) * last
+        if len(parts) == 1:
+            line = f"{b.reps} × {effort_said(parts[0])}" if b.reps > 1 else effort_said(parts[0])
+        else:
+            inner = " + ".join(effort_said(p) + (f", récup {secs(p['recup'])}" if p["recup"] and p is not parts[-1]
+                                                 else "") for p in parts)
+            line = f"{b.reps} × ({inner})" if b.reps > 1 else f"({inner})"
+        said.append(line + (f", récup {secs(last)}" if b.reps > 1 and last else ""))
     if cool > 0:
         steps.append({"t": "retour", "min": int(cool), "level": 1})
-    seconds = 60 * (warm + cool) + max(0, len(blocs) - 1) * pause + sum(
-        b.reps * b.effort + (b.reps - 1) * b.recup for b in blocs)
     name = " ".join((name or "").split())[:CUSTOM_NAME_MAX] or CUSTOM_NAME
     return math.ceil(seconds / 60), {"key": CUSTOM_KEY, "name": name, "text": " + ".join(said), "steps": steps}
 
 
 def custom_form(structure: dict | None) -> dict:
     """What the builder shows: the session's own blocks (a built one, or one of the plan's: its template's), else the
-    form's defaults — {"name", "warm", "cool", "pause", "blocs": [{"reps", "effort", "recup", "level"}]} in seconds."""
+    form's defaults — {"name", "warm", "cool", "pause", "blocs": [{"reps", "effort", "recup", "level"}]} in seconds.
+    One row per effort: an effort chained to the one before says `chain` (no repetitions of its own), a distance its
+    `metres`, a typed pace its `pace`."""
     steps = (structure or {}).get("steps") or []
-    blocs = [{"reps": int(s.get("reps") or 1), "effort": int(round(float(s.get("effort") or 0) * 60)),
-              "recup": int(round(float(s.get("recup") or 0) * 60)), "level": int(s.get("level") or 3)}
-             for s in steps if s.get("t") == "bloc"]
+    blocs: list[dict] = []
+    for s in steps:
+        if s.get("t") != "bloc":
+            continue
+        for i, p in enumerate(parts_of(s)):
+            row: dict = {"reps": int(s.get("reps") or 1), "effort": int(round(p["s"])), "recup": int(round(p["recup"])),
+                   "level": int(p.get("level") or 3)}
+            if i:
+                row |= {"reps": 0, "chain": True}
+            if p.get("m"):
+                row["metres"] = int(p["m"])
+            if p.get("pace"):
+                row |= {"pace": int(p["pace"]), "pace_said": pace_said(p["pace"])}
+            blocs.append(row)
     if not blocs:
         return {"name": "", "warm": CUSTOM_WARM, "cool": CUSTOM_COOL, "pause": CUSTOM_PAUSE,
                 "blocs": [{"reps": 5, "effort": 180, "recup": 120, "level": 4}]}
     ends = {s.get("t"): int(round(float(s.get("min") or 0))) for s in steps if s.get("t") in ("echauffement", "retour")}
     # no pause step between two blocks: the pause was « Aucune »; a single block: the form's default
     pause = next((int(round(float(s.get("min") or 0) * 60)) for s in steps if s.get("t") == "recup"),
-                 0 if len(blocs) > 1 else CUSTOM_PAUSE)
+                 0 if sum(1 for s in steps if s.get("t") == "bloc") > 1 else CUSTOM_PAUSE)
     return {"name": (structure or {}).get("name") or "" if is_custom(structure) else "",
             "warm": ends.get("echauffement", 0), "cool": ends.get("retour", 0), "pause": pause, "blocs": blocs}
 

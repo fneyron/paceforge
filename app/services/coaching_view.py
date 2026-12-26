@@ -152,6 +152,9 @@ def _bloc(structure: dict | None) -> tuple[float, int] | None:
     for step in (structure or {}).get("steps", []):
         if step.get("t") == "bloc":
             try:
+                if step.get("parts"):  # efforts chained: the longest of its hardest ones
+                    top = max(int(p.get("level") or 3) for p in step["parts"])
+                    return max(p["s"] for p in step["parts"] if int(p.get("level") or 3) == top) / 60, top
                 return float(step.get("effort") or 0), int(step.get("level", 3))
             except (TypeError, ValueError):
                 return None

@@ -4,6 +4,7 @@ import base64
 import hashlib
 import json
 import re
+import math
 from datetime import datetime, timedelta, timezone
 from urllib.parse import parse_qs, urlencode, urlsplit
 
@@ -314,8 +315,19 @@ async def test_a_refused_change_writes_nothing(client, athlete, db_session, same
                  {"date": tomorrow, "kind": "race", "minutes": 40}, {"date": "demain", "kind": "easy", "minutes": 40},
                  {"date": tomorrow, "kind": "easy", "minutes": True},
                  {"date": tomorrow, "kind": "easy", "minutes": 40, "user_id": 2},
-                 {"date": tomorrow, "kind": "quality", "blocks": [{**block, "effort_s": 61}]},
-                 {"date": tomorrow, "kind": "quality", "blocks": [block] * 5},
+                 {"date": tomorrow, "kind": "quality", "blocks": [{**block, "effort_s": 3}]},
+                 {"date": tomorrow, "kind": "quality", "blocks": [block] * 25},
+                 # a distance without a pace nor a time, both, a time without a distance, a pace out of range
+                 {"date": tomorrow, "kind": "quality", "blocks": [{"repetitions": 5, "distance_m": 400,
+                                                                   "intensity": "fast"}]},
+                 {"date": tomorrow, "kind": "quality", "blocks": [{"repetitions": 5, "distance_m": 400, "time_s": 80,
+                                                                   "pace_s_per_km": 200, "intensity": "fast"}]},
+                 {"date": tomorrow, "kind": "quality", "blocks": [{**block, "time_s": 80}]},
+                 {"date": tomorrow, "kind": "quality", "blocks": [{**block, "pace_s_per_km": 60}]},
+                 {"date": tomorrow, "kind": "quality", "blocks": [{**block, "efforts": [block]}]},
+                 {"date": tomorrow, "kind": "quality", "sport": "cycling",
+                  "blocks": [{"repetitions": 5, "distance_m": 400, "time_s": 80, "intensity": "fast"}]},
+                 {"date": tomorrow, "kind": "hills", "blocks": [{**block, "pace_s_per_km": 240}]},
                  {"date": tomorrow, "kind": "quality", "blocks": "x"},
                  {"date": tomorrow, "kind": "quality", "warmup_minutes": 7, "blocks": [block]},
                  {"date": "9999-12-31", "kind": "easy", "minutes": 40}):
@@ -800,3 +812,43 @@ async def test_the_second_address_is_the_same_server(client, athlete):  # noqa: 
     r = await client.post("/mcp/2", json={"jsonrpc": "2.0", "id": 1, "method": "tools/list"},
                           headers={"Authorization": f"Bearer {tokens['access_token']}"})
     assert {"create_race", "update_plan"} <= {t["name"] for t in r.json()["result"]["tools"]}
+
+
+async def test_a_club_session_is_written_as_the_coach_wrote_it(client, athlete, db_session, same_today):  # noqa: F811
+    """Owner, 26 Dec 2026: his club's Wednesday sessions had to be written as times (« 8 × 2'30 soutenu »). An effort
+    is now a distance or a time with its own pace, and a repetition may chain several."""
+    _id, tokens = await _link(client, athlete)
+    await _plan(client, db_session, athlete)
+    token = tokens["access_token"]
+    await _tool(client, token, "get_training_plan")
+    day = lambda n: (same_today + timedelta(days=n)).isoformat()  # noqa: E731
+    fast, steady = {"intensity": "fast"}, {"intensity": "threshold"}
+    said, refused = await _tool(client, token, "add_session", date=day(1), kind="quality", name="Club 13/01",
+                                warmup_minutes=20, cooldown_minutes=10, blocks=[{"repetitions": 8, "efforts": [
+                                    {"distance_m": 150, "time_s": 24, **fast},
+                                    {"distance_m": 600, "time_s": 120, "recovery_s": 90, **steady}]}])
+    assert not refused, said
+    assert said["session"]["content"] == "8 × (150 m en 24 s + 600 m en 2:00), récup 1 min 30"
+    assert said["session"]["planned_minutes"] == 20 + 10 + math.ceil((8 * 144 + 7 * 90) / 60)
+    pair = [{"effort_s": 90, "pace_s_per_km": 197, **steady}, {"effort_s": 60, "pace_s_per_km": 207, **steady}]
+    said, refused = await _tool(client, token, "add_session", date=day(2), kind="quality", rest_between_blocks_s=150,
+                                blocks=[{"repetitions": 6, "efforts": pair}] * 2)
+    assert not refused, said
+    assert said["session"]["content"] == ("6 × (1 min 30 à 3:17/km + 1 min à 3:27/km) + récup 2 min 30 + "
+                                          "6 × (1 min 30 à 3:17/km + 1 min à 3:27/km)")
+    said, refused = await _tool(client, token, "add_session", date=day(3), kind="quality", blocks=[
+        {"repetitions": 1, "distance_m": 1000, "time_s": 191, "recovery_s": 120, **fast},
+        {"repetitions": 3, "distance_m": 1200, "pace_s_per_km": 200, "recovery_s": 120, **steady},
+        {"repetitions": 1, "distance_m": 1000, "time_s": 191, **fast}])
+    assert not refused, said
+    assert said["session"]["content"] == ("1000 m en 3:11 + récup 3 min + 3 × 1200 m en 4:00, récup 2 min + "
+                                          "récup 3 min + 1000 m en 3:11")
+    steps = [15, 30, 45, 60, 90, 60, 45, 30, 15]
+    said, refused = await _tool(client, token, "add_session", date=day(4), kind="quality", blocks=[
+        {"repetitions": 2, "efforts": [{"effort_s": s, "recovery_s": s, "pace_s_per_km": 160 + s // 4, **fast}
+                                       for s in steps]}])
+    assert not refused, said
+    assert said["session"]["content"].startswith("2 × (15 s à 2:43/km, récup 15 s + 30 s à 2:47/km, récup 30 s + ")
+    row = await db_session.get(CoachingSession, said["session"]["id"])
+    bloc = next(s for s in row.structure["steps"] if s["t"] == "bloc")
+    assert len(bloc["parts"]) == 9 and bloc["recup"] == 0.25 and bloc["effort"] == (390 + 375) / 60

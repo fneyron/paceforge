@@ -1063,6 +1063,12 @@ def intensity_profile(structure: dict | None) -> dict | None:
         if kind == "bloc":
             reps = int(step.get("reps") or 0)
             effort, recov = float(step.get("effort") or 0), float(step.get("recup") or 0)
+            if step.get("parts"):  # efforts chained, a distance, a typed pace (coaching_plan.custom_session)
+                from app.services import coaching_plan as cp
+
+                segs += [(m, lvl, "recup" if rest else "effort") for m, lvl, rest in cp.run_of(step)]
+                said.append(f"{reps} fois " + ", puis ".join(cp.effort_said(p) for p in step["parts"]))
+                continue
             for i in range(reps):
                 segs.append((effort, level, "effort"))
                 if i < reps - 1 and recov > 0:

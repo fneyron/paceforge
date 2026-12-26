@@ -133,11 +133,14 @@ def name(row, goal=None) -> str:
 
 
 def _step(order: int, intensity: str, description: str, seconds: float | None = None,
-          hr: tuple[int, int] | None = None, pace: tuple[float, float] | None = None) -> dict:
-    """One WorkoutStep: a TIME duration (OPEN without one), a heart-rate or pace target (OPEN without)."""
+          hr: tuple[int, int] | None = None, pace: tuple[float, float] | None = None, metres: int = 0) -> dict:
+    """One WorkoutStep: a TIME duration (OPEN without one; `metres`: a DISTANCE), a heart-rate or pace target (OPEN
+    without)."""
     step: dict = {"type": "WorkoutStep", "stepOrder": order, "intensity": intensity,
                   "description": plain(description, STEP_MAX)}
-    if seconds:
+    if metres:
+        step.update(durationType="DISTANCE", durationValue=float(metres))
+    elif seconds:
         step.update(durationType="TIME", durationValue=float(round(seconds)))
     else:
         step.update(durationType="OPEN")
@@ -150,9 +153,12 @@ def _step(order: int, intensity: str, description: str, seconds: float | None = 
     return step
 
 
-def steps(row, *, reference: float | None, critical=None, goal=None, pace_on: bool = False) -> list[dict]:
+def steps(row, *, reference: float | None, critical=None, goal=None, pace_on: bool = False,
+          by_distance: bool = False) -> list[dict]:
     """The session's steps (see the module's docstring). `reference`: the athlete's maximum heart rate (None: no
-    heart-rate target); `critical`: their critical speed (the words' paces; a target only with `pace_on`)."""
+    heart-rate target); `critical`: their critical speed (the words' paces; a target only with `pace_on`).
+    `by_distance`: an effort written as a distance ends at its metres (COROS, whose tools say so); without, at the
+    time it takes at its pace, the distance said in its words (Garmin and Wahoo: never tried with a distance)."""
     from app.services import coaching_pace as pace
     from app.services import coaching_plan as cp
     from app.services import coaching_screen as cs_
@@ -188,7 +194,53 @@ def steps(row, *, reference: float | None, critical=None, goal=None, pace_on: bo
     out: list[dict] = []
     for st in structure.get("steps") or []:
         t, level = st.get("t"), int(st.get("level") or 2)
-        if t == "bloc":
+        if t == "bloc" and st.get("parts") and not cp.is_bike(structure):
+            # efforts chained, a distance, a typed pace (coaching_plan.custom_session): one step per effort
+            reps, parts = int(st.get("reps") or 0), cp.parts_of(st)
+            if reps < 1:
+                continue
+            chain: list[tuple] = []
+            for i, p in enumerate(parts):
+                plevel = int(p.get("level") or 3)
+                words, hr, speed, band = [], None, None, None
+                if kind == cp.HILLS:
+                    words.append("En côte, à l'effort.")
+                elif p.get("pace"):
+                    band = (float(p["pace"]), float(p["pace"]))
+                    words.append(f"{int(p['m'])} m en {cp.clock(p['s'])}, allure {cp.pace_said(p['pace'])} /km."
+                                 if p.get("m") else f"Allure {cp.pace_said(p['pace'])} /km sur le plat.")
+                elif critical is not None and plevel >= 3:
+                    band = pace.vo2max(critical) if plevel >= 4 else pace.threshold(critical)
+                    words.append(f"Allure {cv.pace_range(min(band), max(band))} /km sur le plat.")
+                else:
+                    words.append(cp.FEEL.get(plevel, cp.FEEL[3]))
+                if p.get("m") and not p.get("pace"):
+                    words.insert(0, f"{int(p['m'])} m.")
+                if band and pace_on:
+                    speed = _pace_target((min(band), max(band)))
+                if p["s"] / 60 < cp.LAG_MIN:
+                    words.append(cs_.SHORT_HR[:1].upper() + cs_.SHORT_HR[1:] + ".")
+                elif plevel >= 4:
+                    r = _fast_range(reference)
+                    if r:
+                        words.append(f"Cardio en fin d'effort : {_bpm(r)}.")
+                else:
+                    hr = _zone_range(reference, plevel)
+                    if hr:
+                        words.append(f"Cardio {_bpm(hr)}.")
+                chain.append(("INTERVAL", " ".join(words), p["s"], hr, speed,
+                                 int(p["m"]) if by_distance and p.get("m") else 0))
+                if p.get("recup") and (reps > 1 or i < len(parts) - 1):
+                    chain.append(("RECOVERY", "Récup en descente." if kind == cp.HILLS else "Trot.", p["recup"],
+                                     None, None, 0))
+            if reps == 1:
+                out += [_step(nxt(), *c) for c in chain]
+                continue
+            group: dict = {"type": "WorkoutRepeatStep", "stepOrder": nxt(), "repeatType": "REPEAT_UNTIL_STEPS_CMPLT",
+                           "repeatValue": reps, "skipLastRestStep": True}
+            group["steps"] = [_step(nxt(), *c) for c in chain]
+            out.append(group)
+        elif t == "bloc":
             reps, effort, recov = int(st.get("reps") or 0), float(st.get("effort") or 0), float(st.get("recup") or 0)
             if reps < 1 or effort <= 0:
                 continue

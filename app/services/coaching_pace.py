@@ -248,6 +248,13 @@ def vo2max(c: Critical) -> tuple[float, float]:
     return pace_s(c.cs + c.d_prime / fast_t), pace_s(c.cs + c.d_prime / slow_t)
 
 
+def by_level(c: "Critical | None") -> dict[int, float]:
+    """{level: s/km} of the plan's levels (easy, threshold, « vite »): the middle of each band; {} without `c`."""
+    if c is None:
+        return {}
+    return {1: easy_cap(c) + 60, 2: easy_cap(c), 3: sum(threshold(c)) / 2, 4: sum(vo2max(c)) / 2}
+
+
 def race_pace(km: float | None, minutes: float | None) -> float | None:
     """The average pace of a race (s/km): plain arithmetic."""
     if not km or not minutes or km <= 0 or minutes <= 0:

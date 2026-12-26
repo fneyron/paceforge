@@ -35,6 +35,7 @@ from app.services import coaching_accounts as accounts
 from app.services import coaching_agenda as ag
 from app.services import coaching_ics as ics
 from app.services import coaching_method
+from app.services import coaching_pace as pace_
 from app.services import coaching_plan as cp
 from app.services import coaching_runs as cr
 from app.services import coaching_screen as cs_
@@ -1748,7 +1749,8 @@ def _session_routes(prefix: str, scope_of) -> APIRouter:
         try:
             if row.status != co.PLANNED:
                 raise co.Invalid("Cette séance ne se modifie plus.")
-            co.edit_built(row, c.now, co.read_built(await request.form()), origin=scope.origin)
+            paces = pace_.by_level(await _critical(db, scope.athlete, c))
+            co.edit_built(row, c.now, co.read_built(await request.form(), paces), origin=scope.origin)
         except co.Invalid as e:
             error = str(e)
         return await _after(request, db, scope, d=row.day, v=v, error=error)
@@ -1766,8 +1768,9 @@ def _session_routes(prefix: str, scope_of) -> APIRouter:
         c = await co.clock(db, scope.athlete)
         error = None
         try:
+            paces = pace_.by_level(await _critical(db, scope.athlete, c))
             co.add(db, plan, target, c.today, c.now, kind="", minutes=0, origin=scope.origin,
-                   built=co.read_built(await request.form()))
+                   built=co.read_built(await request.form(), paces))
         except co.Invalid as e:
             error = str(e)
         return await _after(request, db, scope, d=target, v=v, error=error)
