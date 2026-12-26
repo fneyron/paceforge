@@ -135,6 +135,14 @@ async def test_our_own_page_left_without_a_touch_is_not_a_failure(db_session, te
     assert await db_session.scalar(select(ConnectAttempt)) is None
 
 
+async def test_held_on_our_own_page_is_told_by_an_app_that_says_its_sheet_closed(db_session, test_user, tracker):
+    db_session.add(ConnectAttempt(user_id=test_user.id, brand="polar", step=problems.CONFIRM, source="android",
+                                  version="1.1.0 (14)", device="", updated_at=datetime.now(timezone.utc) - timedelta(minutes=20)))
+    await db_session.flush()
+    assert await problems.sweep(db_session) == 1
+    assert [r.brand for r in await _rows(db_session)] == ["polar"]
+
+
 async def test_the_seconds_of_a_deploy_are_not_told_a_longer_outage_is(me, db_session, monkeypatch):
     started = datetime.now(timezone.utc) - timedelta(minutes=5)
     monkeypatch.setattr(problems, "STARTED", started)
