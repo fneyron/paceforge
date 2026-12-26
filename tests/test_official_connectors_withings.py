@@ -417,7 +417,7 @@ async def test_disconnecting_revokes_the_notifications_and_keeps_the_data(as_use
 
 async def test_the_privacy_page_names_it_only_while_active(client, on):
     text = (await client.get("/privacy")).text
-    assert "Withings SA" in text and "Données Withings" in text
+    assert "Withings SA" in text and "les données déjà reçues restent" in text
 
 
 def test_missing_permissions_and_the_url_overrides(monkeypatch):

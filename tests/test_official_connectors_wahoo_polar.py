@@ -491,7 +491,7 @@ async def test_a_wahoo_or_polar_activity_says_where_it_came_from(as_user, db_ses
     # Wahoo's agreement §6 and §7: the privacy policy says what Wahoo may do with what it is sent, the terms name it
     assert "Wahoo peut l’utiliser pour ses propres besoins" in (await as_user.get("/privacy")).text
     terms = (await as_user.get("/cgu")).text
-    assert ", Polar, Wahoo, Strava" in terms
+    assert 'href="/privacy#fabricants">Mentions par fabricant</a>' in terms and "Wahoo" not in terms
 
 
 async def test_a_wahoo_workout_reads_its_fit_file_and_stays_one_row(db_session, test_user, wahoo_on, fake, no_commit):
@@ -677,7 +677,7 @@ async def test_reglages_offer_both_and_say_what_they_bring(as_user, wahoo_on, po
 
 async def test_the_privacy_page_names_them_only_while_active(client, wahoo_on, monkeypatch):
     page = (await client.get("/privacy")).text
-    assert "Wahoo</strong> (Wahoo Fitness LLC" in page and "Activités importées de Strava, COROS, Wahoo ou Garmin" in page
+    assert "Wahoo</strong> (Wahoo Fitness LLC" in page and "Activités importées de tes montres et applications reliées" in page
     assert "Polar Electro Oy" not in page
     monkeypatch.setattr(settings, "POLAR_ACCESSLINK_ENABLED", True)
     monkeypatch.setattr(settings, "POLAR_ACCESSLINK_CLIENT_ID", "polar-client")

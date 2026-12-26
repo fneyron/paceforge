@@ -789,13 +789,14 @@ def test_the_partial_s_styles_are_one_block_on_the_shared_tokens():
 async def test_the_privacy_policy_names_the_ai_only_while_it_exists_and_keeps_garmin_s_promise(client, ai_on):
     html = (await client.get("/privacy")).text
     section = html[html.index('id="ia"'):html.index("</section>", html.index('id="ia"'))]
-    for words in ("Anthropic", "États-Unis", "consentement", "Coaching", "entraîner", "Garmin", "jamais",
+    for words in ("Anthropic", "États-Unis", "consentement", "Coaching", "entraîner", "Mentions par fabricant", "jamais",
                   "allure", "fréquence cardiaque", "ressenti", "récupération", "annuler"):
         assert words in section, words
     official = html[html.index("<strong>Garmin</strong> (Garmin Ltd."):]
     official = official[:official.index("</li>")]
     assert "aucun apprentissage automatique ne les lit. Seul OVH, qui héberge PaceForge, les reçoit." in official
-    assert "Aucune donnée venue de Garmin n’est jamais envoyée" in section
+    # Garmin's statement (art. 15.10) sits in Garmin's own entry, under « Mentions par fabricant », not in the general text
+    assert "Garmin" not in section and "aucune donnée venue de Garmin n’est jamais envoyée" in official
     assert "Claude" not in html and "coach IA" not in html
     for path in ("/", "/methode"):
         page = (await client.get(path)).text
@@ -1100,17 +1101,20 @@ async def test_what_the_athlete_reads_follows_the_garmin_setting(client, db_sess
 
     block, section, garmin, html = await read()
     assert "Garmin" not in block and plan_ai.SESSIONS in block
-    assert "Aucune donnée venue de Garmin n’est jamais envoyée" in section
+    # the general text names no brand: what goes or not is said in Garmin's own entry (« Mentions par fabricant »)
+    assert "Garmin" not in section and "Mentions par fabricant" in section
+    assert "aucune donnée venue de Garmin n’est jamais envoyée" in garmin and "non communiquée" in garmin
     assert "aucun apprentissage automatique ne les lit. Seul OVH, qui héberge PaceForge, les reçoit." in garmin
-    assert "jamais une donnée venue de Garmin" in html
     monkeypatch.setattr(settings, "PLAN_AI_GARMIN_DATA", True)
     block, section, garmin, html = await read()
     assert plan_ai.SESSIONS_GARMIN in block and block.count(". ") <= 2, "still two sentences"
     assert "y compris celles de tes montres et services connectés comme Garmin" in block
-    assert "Aucune donnée venue de Garmin" not in section and "non communiquée" not in section
-    for words in ("Ce que c’est", "ajustements de tes séances des 14 prochains jours", "Garmin compris",
-                  "tes séances venues de Garmin", "uniquement pour ajuster tes séances à venir", "Sans ton accord",
-                  "Anthropic", "hors de l’Union européenne", "entraîner, tester ou évaluer un modèle",
+    assert "n’est jamais envoyée" not in garmin and "non communiquée" not in garmin
+    for words in ("tes séances venues de Garmin", "uniquement pour ajuster tes séances à venir", "Sans ton accord"):
+        assert words in garmin, words
+    assert "Garmin" not in section
+    for words in ("Ce que c’est", "ajustements de tes séances des 14 prochains jours",
+                  "quelle que soit la montre ou le service qui les a envoyées", "Anthropic", "hors de l’Union européenne", "entraîner, tester ou évaluer un modèle",
                   "consentement explicite", "Coaching", "Tu le retires d’un geste"):
         assert words in section, words
     assert "aucun apprentissage automatique" not in garmin and "Seul OVH" not in garmin
@@ -1118,7 +1122,7 @@ async def test_what_the_athlete_reads_follows_the_garmin_setting(client, db_sess
                   "seulement si tu as activé l’ajustement de ton plan par une IA", "envoyées à Anthropic",
                   "désactives d’un geste dans Coaching"):
         assert words in garmin, words
-    assert "(tes séances venues de Garmin comprises)" in html and "jamais une donnée venue de Garmin" not in html
+    assert "jamais une donnée venue de Garmin" not in html
     # the feature off: Garmin's paragraph says what is true then (no AI at all), whatever the setting
     monkeypatch.setattr(settings, "PLAN_AI_ENABLED", False)
     html = (await client.get("/privacy")).text

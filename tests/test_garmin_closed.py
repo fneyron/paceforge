@@ -118,8 +118,16 @@ async def test_public_pages_ask_for_no_garmin_password(client, path):
 async def test_privacy_keeps_what_it_says_of_garmin_data(client):
     html = (await client.get("/privacy")).text
     assert "Mise à jour le 26 décembre 2026" in html
-    assert "Activités importées de Strava, COROS" in html and "ou Garmin</th>" in html
-    assert "Données de santé (COROS, Garmin, Apple Santé" in html
+    # 26 Dec 2026, owner: the general text names no brand; each one has its entry under « Mentions par fabricant »
+    end = next(mark for mark in ('id="assistants"', 'id="ia"', 'id="destinataires"') if mark in html)
+    general = html[html.index("<table"):html.index(end)]
+    # the consent an athlete accepted is quoted word for word: its own text, not the page's
+    general = re.sub(r"<blockquote.*?</blockquote>", "", general, flags=re.S)
+    for brand in ("Strava", "COROS", "Garmin", "Wahoo", "Polar", "Oura", "WHOOP", "Withings"):
+        assert brand not in general, brand
+    assert "Données de santé (tes appareils reliés, ton téléphone, tes saisies)" in html
+    garmin = html.index("<strong>Garmin</strong> (Garmin Ltd.")
+    assert html.index('id="fabricants"') < garmin < html.index('id="droits"')
     # the official paragraph always shows since 4 Dec 2026: Garmin reads the policy before it issues the keys
     assert "si tu relies Garmin par sa connexion officielle" in html and "sans lui donner ton mot de passe" in html
     assert "ni vendues, ni partagées, et aucun apprentissage automatique ne les lit" in html and "Seul OVH" in html

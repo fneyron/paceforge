@@ -820,7 +820,7 @@ async def test_reglages_rows_alike_connect_then_connected_then_to_reconnect(as_u
 async def test_the_privacy_page_names_them_only_while_active(client, oura_on, monkeypatch):
     page = (await client.get("/privacy")).text
     assert "<strong>Oura</strong> (Ōura Health Oy" in page and "jamais envoyées à une IA" in page
-    assert "Données Oura (sommeil" in page and "WHOOP" not in page
+    assert "tant que Oura est connecté" in page and "30&nbsp;jours après la dernière réception" in page and "WHOOP" not in page
     monkeypatch.setattr(settings, "WHOOP_ENABLED", True)
     monkeypatch.setattr(settings, "WHOOP_CLIENT_ID", "whoop-client")
     monkeypatch.setattr(settings, "WHOOP_CLIENT_SECRET", "whoop-secret")
