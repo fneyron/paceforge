@@ -199,3 +199,21 @@ async def test_the_morning_of_the_plans_race_is_said_once(client, people, db_ses
     await _race(db_session, athlete, first.day, course=False)
     assert await pm.morning(db_session, plan, athlete, _at(first.day, 7, 34)) == 0
     assert sent == [] and plan.morning_push_on == first.day
+
+
+async def test_the_call_rings_on_the_phones_whose_app_holds_the_ringtone(client, people, db_session, monkeypatch):
+    """Owner, 2026-12-26: « Ok et pour l'appel coach ça n'a même pas sonnée »."""
+    athlete = people.athlete
+    sent = _sent(monkeypatch)
+    old = "ExponentPushToken[oldoldoldold0123456789]"
+    r = await _as(client, athlete).post("/coaching/push", json={"token": TOKEN, "platform": "android", "morning": True,
+                                                               "ring": True})
+    assert r.status_code == 200
+    await pr.register(db_session, athlete.id, old, "android", morning=True)
+    assert await pr.deliver(db_session, [TOKEN, old], "📞 Ton coach t’appelle", "Décroche.", "/coaching?appel=1") == 2
+    by = {m["to"]: m for m in sent}
+    assert (by[TOKEN]["sound"], by[TOKEN]["channelId"]) == ("coach_call.wav", "appel")
+    assert by[old]["sound"] == "default" and "channelId" not in by[old], "an older app: a channel it lacks shows nothing"
+    sent.clear()
+    await pr.deliver(db_session, [TOKEN], "Séance du jour", "Footing", "/coaching")
+    assert sent[0]["sound"] == "default" and "channelId" not in sent[0], "only the call rings"

@@ -1194,6 +1194,9 @@ function Companion() {
         pullToRefreshEnabled={Platform.OS === 'ios' && webVisible && !concealBridge && (refreshable(documentUrl.current) || reloadable(documentUrl.current)) && !busy && !pageRefreshing}
         bounces decelerationRate={Platform.OS === 'ios' ? 'normal' : undefined} automaticallyAdjustContentInsets={false} contentInsetAdjustmentBehavior="never"
         injectedJavaScriptBeforeContentLoaded={shellScript + textScaleScript} injectedJavaScript={shellScript + textScaleScript}
+        // the coach's call (static/js/coach-call.js): it rings and speaks as soon as it opens, and the microphone asked
+        // for by PaceForge's own page is not asked for a second time by the web view
+        allowsInlineMediaPlayback mediaPlaybackRequiresUserAction={false} mediaCapturePermissionGrantType="grantIfSameHostElsePrompt"
         originWhitelist={['https://*', 'paceforge://*', calendarOrigin]} mixedContentMode="never" allowFileAccess={false} setSupportMultipleWindows
         applicationNameForUserAgent={userAgent()} onMessage={message} onError={event => {
           problems.tell({ kind: 'reseau', message: `Page non chargée : ${event.nativeEvent.description || event.nativeEvent.code}`, screen: new URL(screenUrl(event.nativeEvent.url)).pathname });

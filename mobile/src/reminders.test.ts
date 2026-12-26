@@ -71,7 +71,7 @@ test('with a push token, nothing scheduled on the phone: the server sends the mo
 
 test('the push token handed to the page, only a valid one', () => {
   assert.equal(pushScript('ExponentPushToken[abcdefghij123]', 'ios'),
-    'window.paceforgePush && window.paceforgePush("ExponentPushToken[abcdefghij123]", "ios", "matin"); true;');
+    'window.paceforgePush && window.paceforgePush("ExponentPushToken[abcdefghij123]", "ios", "matin", "appel"); true;');
   assert.equal(pushScript('ExponentPushToken[x"]);alert(1)//]', 'ios'), null);
   assert.equal(pushScript(null, 'ios'), null);
 });

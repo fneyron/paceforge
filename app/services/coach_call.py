@@ -24,6 +24,8 @@ if TYPE_CHECKING:
 
 PATH = "/coaching?appel=1"
 NAME = "Coach"
+# the ringtone and the Android channel of the installed apps that hold them (mobile/src/reminders-native.ts)
+SOUND, CHANNEL = "coach_call.wav", "appel"
 
 # what the coach says: the file of static/audio/coach, and its words on the screen (read when the sound is off)
 ALLO = ("allo", "Allô ? C’est ton coach. Dis donc, ta séance, elle va pas se faire toute seule ! Allez, on enfile les "

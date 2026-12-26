@@ -64,15 +64,16 @@ def valid(token: str) -> bool:
 
 
 async def register(db: AsyncSession, user_id: int, token: str, platform: str, now: datetime | None = None,
-                   morning: bool = False) -> None:
+                   morning: bool = False, ring: bool = False) -> None:
     """The phone's token for this account (taken back from another account signed in before on the same phone).
-    `morning`: its app takes « Séance du jour » by push (services/push_matin) instead of scheduling it itself."""
+    `morning`: its app takes « Séance du jour » by push (services/push_matin) instead of scheduling it itself.
+    `ring`: its app holds the coach's ringtone (services/coach_call)."""
     now = now or datetime.now(UTC)
     row = await db.scalar(select(PushToken).where(PushToken.token == token))
     if row is None:
         row = PushToken(user_id=user_id, token=token, platform=platform)
         db.add(row)
-    row.user_id, row.platform, row.last_seen_at, row.morning = user_id, platform, now, morning
+    row.user_id, row.platform, row.last_seen_at, row.morning, row.ring = user_id, platform, now, morning, ring
     await db.flush()
     rows = (await db.scalars(select(PushToken).where(PushToken.user_id == user_id)
                              .order_by(PushToken.last_seen_at.desc(), PushToken.id.desc()))).all()
@@ -177,8 +178,17 @@ async def deliver(db: AsyncSession, tokens: list[str], title: str, body: str, pa
                   ttl: int | None = None) -> int:
     """One notification to each of these phones, the dead ones forgotten; how many it was sent to. `ttl`: the seconds
     after which a phone still off no longer gets it. Commits when a phone is forgotten."""
-    messages: list[dict] = [{"to": t, "title": title, "body": body, "data": {"url": link(path)}, "sound": "default",
-                             "priority": "high", **({"ttl": ttl} if ttl else {})} for t in tokens]
+    from app.services import coach_call
+
+    # the coach's call rings: its own sound (iPhone) and channel (Android), on the phones whose app holds them
+    rings = set()
+    if path == coach_call.PATH and tokens:
+        rings = set((await db.scalars(select(PushToken.token).where(PushToken.token.in_(tokens),
+                                                                    PushToken.ring.is_(True)))).all())
+    messages: list[dict] = [{"to": t, "title": title, "body": body, "data": {"url": link(path)}, "priority": "high",
+                             **({"sound": coach_call.SOUND, "channelId": coach_call.CHANNEL} if t in rings
+                                else {"sound": "default"}),
+                             **({"ttl": ttl} if ttl else {})} for t in tokens]
     dead = await send(messages)
     if dead:
         await db.execute(delete(PushToken).where(PushToken.token.in_(dead)))

@@ -66,10 +66,11 @@
         // pf_push cookie: a sign-out on this phone forgets it on the server
         // A third argument « matin » (owner, 2026-12-21; services/push_matin): this build takes « Séance du jour » by
         // push too, as the plan reads it that morning, and no longer schedules it on the phone
-        window.paceforgePush = function (token, platform, morning) {
+        // A fourth, « appel » (owner, 2026-12-26: « ça n'a même pas sonnée »): this build holds the coach's ringtone
+        window.paceforgePush = function (token, platform, morning, ring) {
             if (typeof token !== "string" || !/^Expo(nent)?PushToken\[[A-Za-z0-9_-]{10,120}\]$/.test(token)) return;
             fetch("/coaching/push", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ token: token, platform: platform === "android" ? "android" : "ios", morning: morning === "matin" }) })
+                body: JSON.stringify({ token: token, platform: platform === "android" ? "android" : "ios", morning: morning === "matin", ring: ring === "appel" }) })
                 .then(function (r) {
                     if (!r.ok) return;
                     document.cookie = "pf_push=" + encodeURIComponent(token) + "; path=/; max-age=31536000; SameSite=Lax; Secure";

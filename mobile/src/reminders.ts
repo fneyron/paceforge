@@ -83,10 +83,11 @@ export function openedUrl(data: unknown): string | null {
 const PUSH_TOKEN = /^Expo(nent)?PushToken\[[A-Za-z0-9_-]{10,120}\]$/;
 
 /** The script that hands the phone's push token to the page (static/js/app.js › window.paceforgePush), or null;
- * « matin »: this build takes « Séance du jour » by push too (app/services/push_matin). */
+ * « matin »: this build takes « Séance du jour » by push too (app/services/push_matin); « appel »: it holds the
+ * coach's ringtone and its Android channel (reminders-native), so « Ton coach t'appelle » may name them. */
 export function pushScript(token: unknown, platform: string): string | null {
   if (typeof token !== 'string' || !PUSH_TOKEN.test(token)) return null;
-  return `window.paceforgePush && window.paceforgePush(${JSON.stringify(token)}, ${JSON.stringify(platform === 'android' ? 'android' : 'ios')}, "matin"); true;`;
+  return `window.paceforgePush && window.paceforgePush(${JSON.stringify(token)}, ${JSON.stringify(platform === 'android' ? 'android' : 'ios')}, "matin", "appel"); true;`;
 }
 
 /** Réglages › Notifications in the app: the page asks whether the phone lets them through (« etat ») or has them turned
