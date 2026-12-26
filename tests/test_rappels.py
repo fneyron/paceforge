@@ -63,15 +63,15 @@ async def test_a_session_still_to_do_is_asked_for_twice_then_no_more(client, peo
     one, two = await _notes(db_session, athlete)
     assert (one.kind, one.key, two.key) == ("seance", f"relance:{day.isoformat()}:1", f"relance:{day.isoformat()}:2")
     said = f"{cv.session_name(first)} {hm(first.minutes)}"
-    assert (one.title, one.body) in [(t, b.format(s=said)) for t, b in rp.FIRST]
-    assert (two.title, two.body) == (rp.CALL[0], rp.CALL[1].format(s=said)), "the last call is one: the coach rings"
-    assert two.path == "/coaching?appel=1"
-    assert "déplace" in two.body, "the last call names the way out"
-    assert one.path == f"/coaching?d={day.isoformat()}#seance-du-jour" and not one.mail
+    assert (two.title, two.body) in [(t, b.format(s=said)) for t, b in rp.FIRST]
+    assert (one.title, one.body) == (rp.CALL[0], rp.CALL[1].format(s=said)), "first the coach rings, before it"
+    assert one.path == "/coaching?appel=1"
+    assert "déplace" in one.body, "the call names the way out"
+    assert two.path == f"/coaching?d={day.isoformat()}#seance-du-jour" and not two.mail
     assert await nt.send_due(db_session, _at(day, 20, 5)) == 2
     assert [m["title"] for m in sent] == [one.title, two.title]
-    assert sent[0]["data"]["url"].endswith(one.path), "the installed apps open it: a /coaching address"
-    assert sent[1]["data"]["url"].endswith("/coaching?appel=1")
+    assert sent[1]["data"]["url"].endswith(two.path), "the installed apps open it: a /coaching address"
+    assert sent[0]["data"]["url"].endswith("/coaching?appel=1")
 
 
 async def test_the_coachs_call_names_the_session_and_its_answers(client, people, db_session, clock):
@@ -116,16 +116,34 @@ async def test_nothing_once_done_missed_on_a_rest_day_or_with_seance_du_jour_off
     assert await _notes(db_session, athlete) == []
 
 
-async def test_a_session_with_a_time_in_the_agenda_is_asked_for_after_it(client, people, db_session, clock):
+async def test_the_coach_rings_before_the_session_and_the_words_come_after(client, people, db_session, clock):
+    """Owner, 2026-12-26: « Il faut avant les séances l'appel non ? »."""
     athlete = people.athlete
-    _, first = await _session_day(client, db_session, athlete, clock)
+    plan, first = await _session_day(client, db_session, athlete, clock)
     first.slot_min, first.minutes = 18 * 60 + 30, 60  # 18:30 → 19:30
     zone = UTC
-    assert [t.time() for t in rp.nudge_times(first, first.day, zone)] == [time(20, 30)], "one, an hour after it ends"
+
+    def times(**kw):
+        return [t.time() for t in rp.nudge_times(first, first.day, zone, **kw)]
+    assert times() == [time(18, 0), time(20, 30)], "half an hour before, then an hour after it ends"
     first.slot_min = 7 * 60
-    assert [t.time() for t in rp.nudge_times(first, first.day, zone)] == [time(17, 30), time(20, 0)]
+    assert times() == [time(8, 0), time(17, 30)], "never before the night ends"
+    first.slot_min = 12 * 60 + 15
+    assert times() == [time(11, 45), time(17, 30)]
     first.slot_min = 20 * 60
-    assert rp.nudge_times(first, first.day, zone) == [], "an evening session: nothing after it"
+    assert times() == [time(19, 30)], "an evening session: the call, nothing after it"
+    first.slot_min = None
+    assert times() == [time(17, 30), time(20, 0)]
+    assert times(midday=True) == [time(11, 30), time(20, 0)]
+    # who runs at lunch: the only moment they gave
+    day = first.day
+    assert await rp.run(db_session, _at(day, 11, 34)) == 0, "not known as a lunch runner"
+    plan.moments = "midi"
+    await db_session.flush()
+    assert await rp.run(db_session, _at(day, 11, 34)) == 1
+    assert await rp.run(db_session, _at(day, 17, 34)) == 0, "the call was made"
+    assert await rp.run(db_session, _at(day, 20, 4)) == 1
+    assert [n.path == "/coaching?appel=1" for n in await _notes(db_session, athlete)] == [True, False]
 
 
 async def test_three_sessions_left_undone_one_goodbye_then_silence(client, people, db_session, clock, monkeypatch):

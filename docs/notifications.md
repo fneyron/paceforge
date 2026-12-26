@@ -9,7 +9,7 @@ pouvoir gérer les notifs ». Les choix sont dans Réglages › Notifications (`
 | Notification | Quand | Téléphone | Mail (sans téléphone) | Réglage |
 |---|---|---|---|---|
 | Séance du jour | à l’heure choisie (7 h 30 au départ), les jours avec une séance | oui | non | heure, ou « Jamais » |
-| Relance de la séance | la séance du jour toujours à faire : vers 17 h 30, puis « Ton coach t’appelle » vers 20 h | oui | non | avec « Séance du jour » |
+| Relance de la séance | la séance du jour toujours à faire : « Ton coach t’appelle » avant la séance (30 min avant son heure, sinon 11 h 30 ou 17 h 30), puis une relance après (vers 20 h) | oui | non | avec « Séance du jour » |
 | J’arrête de t’embêter | une fois, après trois séances de suite non faites ; plus de relance tant qu’aucune n’est faite | oui | non | avec « Séance du jour » |
 | Course qui approche | J-7 et la veille entre 18 h et 21 h, le matin du jour J | oui | non | avec « Séance du jour » |
 | C’était comment ? | après une séance du plan reçue, si le ressenti manque | oui | non | Ressenti après la séance |
@@ -51,9 +51,13 @@ de connexion.
 Demande du propriétaire, 26 déc. 2026 : « Met des rappels pour les courses entraînement etc », « Il faut que ce soit
 fun », « Et harceler un peu le user pour qu’il fasse sa séance » (`services/rappels.py`, toutes les dix minutes).
 
-- Deux relances par jour au plus, jamais pour une course ni un événement. Avec une heure donnée par l’agenda, la
-  relance attend une heure après la fin prévue ; rien après 21 h 30.
-- Le dernier appel dit toujours qu’on peut déplacer la séance : une relance n’est pas un ordre de courir fatigué.
+- Deux par jour au plus, jamais pour une course ni un événement. D’abord l’appel du coach, avant la séance
+  (propriétaire, 26 déc. 2026 : « Il faut avant les séances l’appel non ? » ; un rappel sert au moment où l’on peut
+  agir, pas après : Nahum-Shani 2018, Gollwitzer & Sheeran 2006) : 30 minutes avant l’heure donnée par l’agenda,
+  jamais avant 8 h ; sans heure, à 11 h 30 pour qui court le midi (seul moment choisi, ou celui de ses sorties des
+  huit dernières semaines), sinon à 17 h 30. Puis une relance en mots, après : une heure après la fin prévue, vers
+  20 h sans heure, 1 h 30 au moins après l’appel ; rien après 21 h 30.
+- L’appel dit toujours qu’on peut déplacer la séance : une relance n’est pas un ordre de courir fatigué.
 - Elles s’arrêtent seules : trois séances de suite non faites, un au revoir, puis le silence jusqu’à la prochaine
   séance faite.
 - Pas de ligne de plus dans Réglages : « Jamais » sur « Séance du jour » coupe aussi les relances et les courses.
@@ -68,7 +72,7 @@ sur lui ». Le principe est le sien (l’écran sonne jusqu’à ce qu’on déc
 c’est lui qui raccroche), le personnage et les textes sont les nôtres (`services/coach_call.py`,
 `static/js/coach-call.js`, `partials/coach_call.html`).
 
-- Ni Apple ni Google ne laissent une app qui n’est pas un téléphone sonner comme un appel : la dernière relance du jour
+- Ni Apple ni Google ne laissent une app qui n’est pas un téléphone sonner comme un appel : la première relance du jour
   est une notification, « 📞 Ton coach t’appelle », qui ouvre l’appel dans Coaching (`/coaching?appel=1`).
 - Les répliques du coach sont enregistrées une fois (`static/audio/coach`, voix originale d’ElevenLabs, qui n’imite
   personne) et resservies à tous : aucun coût par appel. Leurs mots sont écrits dessous, pour un téléphone en silencieux.
