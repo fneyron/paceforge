@@ -1,5 +1,5 @@
-// « Séance du jour » tapped on a phone (docs/notifications.md): the day's one session opens, or the day's panel when
-// it holds several (a run and « Renforcement »).
+// « Séance du jour » tapped on a phone (docs/notifications.md): the day's one session opens; a day that holds several
+// (a run and « Renforcement ») comes in sight in the week, without a panel that lists them again.
 // Start: python -m uvicorn tests.browser.coaching_preview:app --host 127.0.0.1 --port 8961
 // Run with Playwright installed: node tests/browser/notification.cjs
 const { chromium } = require('playwright');
@@ -27,16 +27,31 @@ const out = process.env.PF_NOTIFICATION_SCREENSHOTS;
   await page.locator('.pf-cal-session.is-open [data-sclose]').first().click();
   await page.waitForFunction(() => !document.querySelector('.pf-cal-session.is-open'));
 
+  // several: the week shows them, each one tap away, and no panel lists them a second time
   await tap(two.day);
   assert.equal(await page.locator('.pf-cal-session.is-open').count(), 0);
-  const listed = page.locator('#coach-addmenu[open] .pf-coach-menu-list [data-psession]:visible');
-  assert.equal(await listed.count(), two.n, 'the panel names each session of the day');
+  assert.equal(await page.locator('#coach-addmenu[open]').count(), 0, 'no panel over the week');
+  const row = page.locator(`.pf-cal-week-view a.pf-cal-day.is-selected[data-day="${two.day}"]`);
+  assert.equal(await row.count(), 1);
+  const box = await row.boundingBox();
+  assert.ok(box.y >= 0 && box.y + box.height <= 852, 'the day is in sight: ' + JSON.stringify(box));
   if (out) await page.screenshot({ path: `${out}/deux-seances.png` });
+  // the day's panel is the same from there as from any day tapped: what can be done, the sessions not listed again
+  await row.locator('.pf-cal-date').click();
+  await page.waitForSelector('#coach-addmenu[open].is-day');
+  assert.ok((await page.locator('#coach-addmenu[open] .pf-coach-menu-list').boundingBox()).height <= 1, 'not listed again');
+  assert.ok(await page.locator('#coach-addmenu[open] #coach-add-session').isVisible());
+  await page.locator('#coach-addmenu [data-pclose]').click();
+  // the month's cells name nothing: there the panel lists the day
+  await page.click('#coach-vue-mois');
+  await tap(two.day);
+  const listed = page.locator('#coach-addmenu[open] .pf-coach-menu-list [data-psession]:visible');
+  assert.equal(await listed.count(), two.n, 'from the month, the panel names each session of the day');
   await listed.first().click();
   await page.waitForSelector('.pf-cal-session.is-open .pf-cal-stitle');
   assert.equal(await page.locator('#coach-addmenu[open]').count(), 0, 'one panel at a time');
 
   assert.deepEqual(errors, []);
   await browser.close();
-  console.log('Notification: the session, or the day\'s panel, opens.');
+  console.log('Notification: the session opens, or its day comes in sight.');
 })().catch(e => { console.error(e); process.exit(1); });

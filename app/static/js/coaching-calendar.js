@@ -224,13 +224,21 @@
     a.href = href; a.hidden = true;
     document.body.appendChild(a); a.click(); a.remove();
   }
-  // « Séance du jour » tapped (#seance-du-jour; owner, 25 Dec 2026): the day's one session opens; a day that holds several (a run
-  // and « Renforcement ») opens its panel, where each is one tap away. A wide screen shows them beside the calendar.
+  // « Séance du jour » tapped (#seance-du-jour; owner, 25 Dec 2026): the day's one session opens. A day that holds several (a run
+  // and « Renforcement ») is brought in sight in the week, each one tap away, with no panel that lists them again: the
+  // day's panel is the same whatever way leads to it (owner, 26 Dec 2026: « Pourquoi j’ai encore des diffs »). The
+  // month, whose cells name nothing, opens the panel with its list, as a day tapped there does. A wide screen shows
+  // them beside the calendar.
   function openDay() {
     history.replaceState(history.state, '', location.pathname + location.search);
     if (!PHONE.matches || !menu) return;
     var all = menu.querySelectorAll('.pf-coach-menu-list [data-psession], .pf-coach-menu-list a[href]');
-    if (all.length !== 1) { if (all.length) dayPanel(); return; }
+    if (all.length !== 1) {
+      var day = all.length && shown() === 'semaine' && viewOf().querySelector('.pf-cal-day.is-selected');
+      if (day) { day.scrollIntoView({ block: 'center' }); day.focus({ preventScroll: true }); }
+      else if (all.length) dayPanel();
+      return;
+    }
     if (all[0].dataset.psession) show(articleOf(all[0].dataset.psession), true); else goTo(all[0].href);
   }
   // the address names one session: « #seance-12 » (Santé's line of the day) opens it, « #ressenti » (a notification)

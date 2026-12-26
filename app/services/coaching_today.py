@@ -78,7 +78,8 @@ def _when(day: date, today: date) -> str:
 
 def day_href(day: date) -> str:
     """What « Séance du jour » opens (owner, 25 Dec 2026: its tap left him on the week's list): the day's one session,
-    or the day's panel when it holds several, a run and « Renforcement » (coaching-calendar.js reads « #seance-du-jour »).
+    or the day in sight in the week when it holds several, a run and « Renforcement » (coaching-calendar.js reads
+    « #seance-du-jour »; no panel that lists them again: owner, 26 Dec 2026, « Pourquoi j’ai encore des diffs »).
     Resolved by the page: the plan may have changed since the notification. The installed apps take this address
     (mobile/src/reminders.ts › HREF: letters only after the #)."""
     return f"/coaching?d={day.isoformat()}#seance-du-jour"
