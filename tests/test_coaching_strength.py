@@ -100,6 +100,35 @@ def test_the_first_ones_are_lighter_without_jumps():
     assert "hop" not in [e["key"] for e in sg.session(False, bike=True)]
 
 
+def test_the_plan_writes_the_progression_and_the_place_is_the_athletes():
+    """Owner, 26 Dec 2026: two sets, three, then heavy, as the sessions done add up; « en salle » the squat takes a
+    bar; a trail race adds the slow step-down, a ride never jumps nor steps down."""
+    assert [sg.stage_of(n) for n in (0, 3, 4, 11, 12, 40)] == [0, 0, 1, 1, 2, 2]
+    done = [(TODAY - timedelta(days=2 * i + 1)).isoformat() for i in range(12)]
+    nxt = min((x for x in _days(fixed={"strength": {"done": done}}).values() if x.status == sg.PLANNED),
+              key=lambda x: x.day)
+    assert (nxt.stage, nxt.light, nxt.minutes) == (2, False, 30)
+    gym = min((x for x in _days(fixed={"strength": {"done": done, "gym": True}}).values() if x.status == sg.PLANNED),
+              key=lambda x: x.day)
+    assert gym.minutes == sg.GYM_MINUTES
+    home = {e["key"]: e for e in sg.session(False, stage=2)}
+    assert home["squat"]["name"] == "Fente sur place" and home["squat"]["dose"] == "3 × 6 par jambe" and home["squat"]["heavy"]
+    assert home["hop"]["dose"] == "3 × 5 par jambe" and not home["hop"]["heavy"]
+    bar = {e["key"]: e for e in sg.session(False, stage=2, gym=True)}
+    assert (bar["squat"]["name"], bar["squat"]["figure"], bar["squat"]["dose"]) == ("Squat avec barre", "squat", "3 × 5")
+    assert {e["key"]: e for e in sg.session(True, gym=True)}["squat"]["dose"] == "2 × 8"
+    trail = sg.session(False, weak=[{"key": "side"}], stage=1, downhill=True)
+    assert [e["key"] for e in trail] == ["hop", "squat", "hinge", "calf", "down"], "five at most"
+    assert trail[-1]["dose"] == "2 × 6 par jambe" and trail[-1]["figure"] == "stepdown"
+    assert [e["key"] for e in sg.session(False, bike=True, downhill=True)] == ["squat", "hinge", "calf"]
+    assert sg.progress(2) == {"n": 3, "of": 3, "word": "3 séries, lourd"} and "7 ou 8" in sg.load_line(2)
+    plan = SimpleNamespace(fixed={"strength": {"done": ["2026-10-26"]}})
+    sg.place(plan, True)
+    assert sg.in_gym(plan) and sg.said(plan)["done"]
+    sg.place(plan, False)
+    assert plan.fixed == {"strength": {"done": ["2026-10-26"]}}
+
+
 def test_a_weak_point_is_marked_or_added():
     got = sg.session(True, weak=[{"key": "calf"}, {"key": "side"}, {"key": "back"}])
     assert [e["key"] for e in got if e["weak"]] == ["calf", "side"], "one more at most"
@@ -133,6 +162,14 @@ async def test_the_page_shows_ticks_and_removes_it(client, db_session, people, c
                           headers=HTMX)
     assert "le jour même" in late.text
     assert (await ath.post("/coaching/renfo", data={"value": "zzz", "day": today.isoformat()})).status_code == 404
+    # « En salle »: the squat takes a bar, and back
+    day = min(d for d, x in sg.of_state(await co.sync(db_session, plan, people.athlete, watch=False)).items()
+              if x.status == sg.PLANNED).isoformat()
+    in_gym = (await ath.post("/coaching/renfo", data={"value": "gym", "day": day}, headers=HTMX)).text
+    assert "Squat avec barre" in in_gym and 'value="gym" id="coach-renfo-gym" aria-pressed="true"' in in_gym
+    assert "Descente de marche lente" not in in_gym, "no trail race ahead"
+    at_home = (await ath.post("/coaching/renfo", data={"value": "home", "day": day}, headers=HTMX)).text
+    assert "Squat avec barre" not in at_home and "Fente sur place" in at_home
     off = (await ath.post("/coaching/renfo", data={"value": "off", "day": today.isoformat()}, headers=HTMX)).text
     assert "Remettre le renforcement" in off
 

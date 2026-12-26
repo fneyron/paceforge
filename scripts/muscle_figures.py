@@ -297,6 +297,35 @@ def hinge(down):
     return out
 
 
+def squat(down):
+    """The back squat, a bar on the shoulders (its plate seen from the side)."""
+    ankle = (78, 103)
+    hip, sh, hd, look = ((60, 79), (84, 54), (92, 43), 25) if down else ((76, 55.5), (77, 25.5), (78.5, 12.5), 0)
+    far, _ = leg(hip, (ankle[0] - 5, ankle[1] - 1), 1, flat((ankle[0] - 5, ankle[1] - 1)), far=True)
+    near, knee = leg(hip, ankle, 1, flat(ankle))
+    bar = (sh[0] - 5, sh[1] - 1)
+    out = [ground(), *far, *near, muscle(hip, knee, .2, .95, 2.6, 5.5), *torso(sh, hip, 1), *head(sh, hd, look),
+           path('is-shoe', taper(bar, (bar[0] + .01, bar[1]), 8, 8)), path('is-far', taper(bar, (bar[0] + .01, bar[1]), 1.6, 1.6)),
+           *arm(sh, (bar[0] + 9, bar[1] + 2), 1)]
+    out.append(arrow((126, 58), (126, 76)) if down else arrow((126, 76), (126, 58)))
+    return out
+
+
+def stepdown(down):
+    """The slow step-down: one leg lowers the body from a step until the other heel touches the ground."""
+    ankle = (70, 85)
+    hip, sh, hd, look = ((62, 50), (72, 21), (76, 8.5), 15) if down else ((69, 37.5), (70, 7.5), (71.5, -5.5), 0)
+    free = (94, 105.5) if down else (88, 86)
+    far, _ = leg(hip, free, 1, turned(free, -18), far=True)
+    near, knee = leg(hip, ankle, 1, flat(ankle))
+    hand = (sh[0] + 22, sh[1] + 20) if down else (sh[0] + 3, sh[1] + 31)
+    out = [ground(), prop(f'M40 88.5H84V{GROUND + 1}H40Z'), *far, *near, muscle(hip, knee, .2, .95, 2.6, 5.5),
+           *torso(sh, hip, 1), *head(sh, hd, look), *arm(sh, hand, -1)]
+    if down:
+        out.append(arrow((122, 70), (122, 98)))
+    return out
+
+
 def nordic(down):
     """Kneeling, ankles held, the body lowered straight from the knees."""
     knee, a = (62, 103), math.radians(38 if down else 84)
@@ -350,7 +379,8 @@ FIGURES = (('calf', -7, calf, 'Départ', 'En haut'), ('bridge', 34, bridge, 'Dé
            ('extensor', 40, extensor, 'Tiens', 'Stop'), ('flexor', 46, flexor, 'Tiens', 'Stop'),
            # the exercises (services/muscles.EXERCISES) that no test already draws
            ('step', -28, step, 'En bas', 'En haut'), ('hinge', -2, hinge, 'Départ', 'En bas'),
-           ('split', 4, split, 'En haut', 'En bas'),
+           ('split', 4, split, 'En haut', 'En bas'), ('squat', -7, squat, 'En haut', 'En bas'),
+           ('stepdown', -28, stepdown, 'En haut', 'En bas, lentement'),
            ('nordic', 8, nordic, 'Départ', 'Descends'), ('birddog', 48, birddog, 'Départ', 'Tiens'))
 
 

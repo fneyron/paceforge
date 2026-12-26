@@ -722,6 +722,7 @@ def strength_detail(day: date, ctx: Ctx) -> dict | None:
     if gym is None:
         return None
     done = gym.status == strength.DONE
+    bike = co.plan_sport(ctx.state.plan) == cp.BIKE
     acts = []
     if not ctx.coach:
         if done:
@@ -733,9 +734,13 @@ def strength_detail(day: date, ctx: Ctx) -> dict | None:
     return {"id": f"r{day.isoformat()}", "iso": day.isoformat(), "title": STRENGTH, "status": gym.status,
             "status_line": {strength.DONE: "fait", strength.OPEN: "pas fait"}.get(gym.status, ""),
             "dur": hm(gym.minutes), "acts": acts, "can_stop": not ctx.coach and not done,
-            "load": strength.LOAD, "care": strength.CARE,
-            "exercises": [] if done else strength.session(gym.light, co.plan_sport(ctx.state.plan) == cp.BIKE,
-                                                          ctx.weak)}
+            "load": strength.load_line(gym.stage), "care": strength.CARE,
+            "progress": None if done else strength.progress(gym.stage),
+            # where it is done, the athlete's one choice (owner, 26 Dec 2026): at home or in a gym
+            "place": None if ctx.coach or done else "gym" if strength.in_gym(ctx.state.plan) else "home",
+            "exercises": [] if done else strength.session(
+                gym.light, bike, ctx.weak, stage=gym.stage, gym=strength.in_gym(ctx.state.plan),
+                downhill=not bike and ctx.state.inputs.goal.race_day is not None and ctx.state.inputs.goal.trail)}
 
 
 def cell(day: date, ctx: Ctx, selected: date, *, full: bool, shown: list[date], month: date | None = None) -> dict:

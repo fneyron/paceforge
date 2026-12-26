@@ -209,6 +209,13 @@
     {{ back() }}
     <h3 class="pf-cal-stitle" id="coach-{{ g.id }}">{{ g.title }} <span class="pf-cal-status">{{ g.dur }}{{ " · " ~ g.status_line if g.status_line }}</span></h3>
     {% if g.exercises %}
+    {#- where it is done (the athlete's one choice) and where the plan's progression stands, drawn as steps -#}
+    <div class="pf-renfo-top">
+        {% if g.place %}<form class="pf-renfo-place" method="post" action="{{ base }}/renfo" hx-post="{{ base }}/renfo" {{ swap|safe }} aria-label="Où tu fais ta séance">{{ keep() }}<input type="hidden" name="day" value="{{ g.iso }}">
+            {% for value, word in (("home", "Chez moi"), ("gym", "En salle")) %}<button type="submit" name="value" value="{{ value }}" id="coach-renfo-{{ value }}" aria-pressed="{{ 'true' if g.place == value else 'false' }}">{{ word }}</button>{% endfor %}
+        </form>{% endif %}
+        {% if g.progress %}<p class="pf-renfo-stage"><span class="pf-renfo-steps" aria-hidden="true">{% for i in range(g.progress.of) %}<i class="{{ 'is-in' if i < g.progress.n }}"></i>{% endfor %}</span><span>{{ g.progress.word }}</span><span class="sr-only"> (palier {{ g.progress.n }} sur {{ g.progress.of }})</span></p>{% endif %}
+    </div>
     <div class="pf-renfo">
         {% for e in g.exercises %}<details class="pf-renfo-ex" id="{{ g.id }}-{{ e.key }}"><summary><span class="pf-renfo-thumb" aria-hidden="true">{{ figure(e.figure) }}</span><span class="pf-renfo-name"><b>{{ e.name }}</b><small>{{ e.dose }}</small>{% if e.weak %}<em>Ton point faible</em>{% endif %}</span>{{ icon("chev-r", "pf-chev") }}</summary>
             {{ figure(e.figure) }}

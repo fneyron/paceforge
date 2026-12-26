@@ -6,8 +6,15 @@ Two a week while the plan builds, one from the specific phase on, none in the la
   also at the end of a long run (Zanini 2025); once a week then keeps it (Beattie 2017; Rønnestad 2010);
 - the legs run worse for a day after it (Doma 2015): never the day before a hard session, 48 h between two.
 
+Where it is done is the athlete's one choice (owner, 26 Dec 2026: « Comme tu le sens », then « il faut que ce soit
+utile pour tous les sports »): at home (a bag, two weights) or in a gym, where the squat takes a bar. The loads rise by
+themselves with the sessions done (`stage_of`): two sets to start, three, then heavy — the gains in running economy are
+shown for loads of 80 % of the maximum and more, alone or with jumps, not for moderate ones (Llanos-Lagos 2024); heavy
+strength also helps cyclists (Rønnestad 2010, 2015), without jumps. A trail race adds a slow step-down for the descents:
+running downhill is what prepares for them best (Bontemps 2020); the exercise itself is a practical choice (H).
+
 Nothing is stored but what the athlete said (coaching_plans.fixed › « strength »: the days ticked, the days put off,
-turned off): the days are worked out from the plan's runs at each reading, so a session not done simply goes to the
+turned off, « en salle »): the days are worked out from the plan's runs at each reading, so a session not done simply goes to the
 week's next good day. A session recorded by a watch ticks itself.
 """
 from __future__ import annotations
@@ -34,7 +41,9 @@ CLEAR = 10  # (H) days before a race without any
 EASE = 14  # (H) days after a pause of more than cp.PAUSE_SHORT days with one a week
 FIRST = 4  # (H) the first sessions: two sets, no jumps (muscle damage falls from the second one on: Doma 2015)
 KEPT = 400  # choix pratique: how long a tick is kept, in days
+HEAVY = 12  # (H) from this session on, the heavy stage: six weeks at two a week (Beattie 2017 builds up over weeks)
 MINUTES = {True: 20, False: 30}  # (H) a session of two sets, of three
+GYM_MINUTES = 40  # (H) in a gym from three sets on: three minutes of rest between heavy sets
 KEY = "strength"
 PLANNED, DONE, OPEN = "planned", "done", "missed"  # OPEN: behind, this week, not ticked
 
@@ -44,11 +53,31 @@ SQUAT: dict[str, Any] = dict(
            "Descends tout droit jusqu’à ce que le genou arrière frôle le sol.",
            "Remonte en poussant dans le pied avant."),
     why="Squats et fentes lourds sont au cœur des programmes testés chez des coureurs (Blagrove 2018).")
+BAR: dict[str, Any] = dict(
+    figure="squat", name="Squat avec barre", reps="5",
+    steps=("La barre posée sur le haut du dos, les pieds à la largeur des épaules.",
+           "Descends les fesses en arrière, le dos droit, jusqu’à ce que les cuisses soient à l’horizontale.",
+           "Remonte en poussant fort dans le sol."),
+    why="Les charges lourdes, 80 % du maximum et plus, sont celles qui rendent la foulée plus économe "
+        "(Llanos-Lagos 2024) ; le squat lourd aide aussi les cyclistes (Rønnestad 2015).")
+DOWN: dict[str, Any] = dict(
+    figure="stepdown", name="Descente de marche lente", reps="6 par jambe",
+    steps=("Debout sur une marche, sur une jambe, l’autre pied dans le vide devant toi.",
+           "Plie la jambe d’appui en trois secondes, jusqu’à ce que l’autre talon touche le sol.",
+           "Remonte en poussant dans la jambe d’appui."),
+    why="Pour les descentes de ta course : la cuisse freine en s’allongeant, comme ici. Ce qui y prépare le mieux "
+        "reste de courir en descente à l’entraînement (Bontemps 2020).")
 REPS = {"hop": "5 par jambe", "hinge": "8 par jambe", "calf": "10 par jambe", "nordic": "4",
         "side": "5 fois 10 s, chaque côté", "back": "5 fois 10 s, chaque côté"}
+# the heavy stage: fewer repetitions under a heavier load, for the three loaded exercises
+HEAVY_REPS = {"squat": "6 par jambe", "hinge": "6 par jambe", "calf": "8 par jambe"}
 BASE = ("hop", "squat", "hinge", "calf")  # the jumps first, while the legs are fresh
+LOADED = ("squat", "hinge", "calf")
 LOAD = "Prends un poids qui te laisse une ou deux répétitions en réserve. 2 minutes de repos entre les séries."
+LOAD_HEAVY = ("Plus lourd qu’au début : un poids que tu ne pourrais pas soulever plus de 7 ou 8 fois. "
+              "3 minutes de repos entre les séries.")
 CARE = "Arrête en cas de douleur."
+STAGES = ("2 séries", "3 séries", "3 séries, lourd")  # what the plan writes as the sessions add up
 
 
 @dataclass(frozen=True)
@@ -58,6 +87,7 @@ class Day:
     minutes: int
     light: bool = False
     recorded: bool = False  # done from an activity: nothing to untick
+    stage: int = 0  # 0: the first sessions, 1: three sets, 2: heavy (stage_of)
 
 
 # ── what the athlete said ───────────────────────────────────────────────────
@@ -89,6 +119,24 @@ def _write(plan, state: dict) -> None:
 
 def turn(plan, on: bool) -> None:
     _write(plan, {**said(plan), "off": not on})
+
+
+def in_gym(plan) -> bool:
+    """« En salle »: the athlete has a bar and plates (their one choice; at home by default)."""
+    return bool(said(plan).get("gym"))
+
+
+def place(plan, gym: bool) -> None:
+    _write(plan, {**said(plan), "gym": gym})
+
+
+def stage_of(n_done: int) -> int:
+    """The plan's own progression, from the sessions already done: 0 under FIRST, 2 from HEAVY on."""
+    return 0 if n_done < FIRST else 1 if n_done < HEAVY else 2
+
+
+def minutes_of(stage: int, gym: bool) -> int:
+    return MINUTES[True] if stage == 0 else GYM_MINUTES if gym else MINUTES[False]
 
 
 def tick(plan, day: date, value: str, today: date) -> None:
@@ -170,7 +218,7 @@ def days_of(plan, rows: list, inp: cp.Inputs, today: date, gym: dict[date, int] 
         if around:
             skip |= {r.day + timedelta(days=k) for k in range(-around[0], around[1] + 1)}
     last = max(kinds, default=today)
-    taken, n_done = set(done), len(done)
+    taken, n_done, gym_place = set(done), len(done), in_gym(plan)
 
     def good(d: date) -> bool:
         here = kinds.get(d, set())
@@ -187,10 +235,11 @@ def days_of(plan, rows: list, inp: cp.Inputs, today: date, gym: dict[date, int] 
             meant = _choose([d for d in week if good(d) and d not in done], n - len(mine), taken, kinds)
             for d in meant:
                 if d < today and done:  # who never did one is reproached nothing
-                    out[d] = Day(d, OPEN, MINUTES[n_done < FIRST], n_done < FIRST)
+                    stage = stage_of(n_done)
+                    out[d] = Day(d, OPEN, minutes_of(stage, gym_place), stage == 0, stage=stage)
         for d in _choose([d for d in week if d >= today and good(d) and d not in done], n - len(mine), taken, kinds):
-            light = n_done < FIRST
-            out[d] = Day(d, PLANNED, MINUTES[light], light)
+            stage = stage_of(n_done)
+            out[d] = Day(d, PLANNED, minutes_of(stage, gym_place), stage == 0, stage=stage)
             taken.add(d)
             n_done += 1
         monday += timedelta(weeks=1)
@@ -209,22 +258,43 @@ def of_state(state) -> dict[date, Day]:
 
 # ── what it holds ───────────────────────────────────────────────────────────
 
-def session(light: bool, bike: bool = False, weak: list[dict] | None = None) -> list[dict]:
+def session(light: bool, bike: bool = False, weak: list[dict] | None = None, *, stage: int | None = None,
+            gym: bool = False, downhill: bool = False) -> list[dict]:
     """The exercises, in order. `weak`: muscles.exercises of the athlete's last test — a weak point the session
-    already works is marked, the first of the others is added (one: the session stays short)."""
+    already works is marked, the first of the others is added (one: the session stays short). `stage`: stage_of (by
+    default 0 for a light session, else 1); `gym`: the squat with a bar; `downhill`: a trail race ahead, the slow
+    step-down is added (then no other exercise for a weak point: five at most)."""
+    stage = (0 if light else 1) if stage is None else stage
+    light = stage == 0
     keys = [k for k in BASE if not (k == "hop" and (light or bike))]
+    if downhill and not bike:
+        keys.append("down")
     weak_keys = [e["key"] for e in weak or []]
     more = next((k for k in weak_keys if k not in keys and not (k == "hop" and light)), None)
-    if more:
+    if more and len(keys) < 5:
         keys.append(more)
     sets, out = (2 if light else 3), []
     for k in keys:
-        e = SQUAT if k == "squat" else muscles.EXERCISES[k]
-        n = min(sets, 2) if k == "nordic" else sets
-        reps = SQUAT["reps"] if k == "squat" else REPS[k]
+        bar = k == "squat" and gym
+        e = BAR if bar else SQUAT if k == "squat" else DOWN if k == "down" else muscles.EXERCISES[k]
+        n = min(sets, 2) if k in ("nordic", "down") else sets
+        reps = e["reps"] if k in ("squat", "down") else REPS[k]
+        if stage == 2 and k in LOADED and not bar:
+            reps = HEAVY_REPS[k]
+        if bar and stage == 0:
+            reps = "8"  # the movement first, under a light bar
         out.append(dict(key=k, figure=e["figure"], name=e["name"], dose=f"{n} × {reps}", steps=e["steps"],
-                        why=e["why"], weak=k in weak_keys))
+                        why=e["why"], weak=k in weak_keys, heavy=stage == 2 and k in LOADED))
     return out
+
+
+def progress(stage: int) -> dict:
+    """Where the athlete is in the plan's progression: {n, of, word} — « 3 séries, lourd », step 3 of 3."""
+    return {"n": stage + 1, "of": len(STAGES), "word": STAGES[stage]}
+
+
+def load_line(stage: int) -> str:
+    return LOAD_HEAVY if stage == 2 else LOAD
 
 
 def words(day: Day) -> str:
