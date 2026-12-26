@@ -4,9 +4,13 @@ dans l'application », « Il faut que ce soit fun », « Et harceler un peu le u
 « Séance du jour » says the session in the morning (services/push_matin). Here, every ten minutes (tasks/push ›
 notifications_eve), for each athlete with a phone:
 
-- the session of the day still to do is asked for again, twice at most: late in the afternoon (NUDGE_1), then a last
-  call in the evening (NUDGE_2) which is one, the coach's (services/coach_call), each pushed back to an hour after the time the agenda gave the session, never past
-  NUDGE_END. Not a race nor an event the athlete goes to; not once done, moved or marked « Pas faite ». The last call
+- the session of the day still to do is asked for twice at most. First the coach rings (services/coach_call), BEFORE
+  the session (owner, 2026-12-26: « Il faut avant les séances l'appel non ? »; a prompt works when it comes at the
+  moment one can act on it, not after: Nahum-Shani 2018, just-in-time interventions; Gollwitzer & Sheeran 2006, the
+  plan tied to a moment): BEFORE_SLOT ahead of the time the agenda gave it; without a time, at the start of the moment
+  the athlete trains (CALL_AT: midday for who runs at lunch, else the end of the afternoon), never before EARLY. Then
+  once more in words, after it: an hour after the session should be over, NUDGE_2 without a time, never past
+  NUDGE_END. Not a race nor an event the athlete goes to; not once done, moved or marked « Pas faite ». The call
   always names the way out (move it): a reminder is not an order to train tired.
 - it gives up by itself: after GIVE_UP sessions in a row left undone, one goodbye, then nothing until a session is done
   again (a reminder nobody answers is noise; the goodbye at most once every GIVE_UP_EVERY).
@@ -40,10 +44,13 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 NUDGE_1, NUDGE_2 = time(17, 30), time(20, 0)  # choix pratique: after work, then before the evening is over
+EARLY = time(8, 0)  # the night ends: no call before
+BEFORE_SLOT = timedelta(minutes=30)  # choix pratique: the coach rings that long before the session's time
+MIDDAY_CALL = time(11, 30)  # choix pratique: before lunch, for who runs then
 NUDGE_END = time(21, 30)  # choix pratique: nothing later (the night starts at 22:00)
 OPEN = timedelta(minutes=60)  # a round that was down does not say it an hour late
 AFTER_SLOT = timedelta(minutes=60)  # the session has a time in the agenda: asked for an hour after it should be over
-BETWEEN = timedelta(minutes=90)  # the last call, that long after the first at least
+BETWEEN = timedelta(minutes=90)  # the words after, that long after the call at least
 GIVE_UP = 3  # sessions in a row left undone: the reminders stop by themselves
 GIVE_UP_EVERY = timedelta(days=14)
 RACE_WEEK = 7
@@ -85,14 +92,32 @@ def _local(day: date, at: time, zone) -> datetime:
 
 # ── the session of the day ──────────────────────────────────────────────────
 
-def nudge_times(row: CoachingSession, day: date, zone) -> list[datetime]:
-    """When this session is asked for again, on the athlete's clock: one or two moments, none past NUDGE_END."""
-    first, end = _local(day, NUDGE_1, zone), _local(day, NUDGE_END, zone)
+def nudge_times(row: CoachingSession, day: date, zone, midday: bool = False) -> list[datetime]:
+    """When this session is asked for, on the athlete's clock: the coach's call before it, then the words after it;
+    none past NUDGE_END. `midday`: without a time in the agenda, the athlete is one who runs at lunch."""
+    end = _local(day, NUDGE_END, zone)
     if row.slot_min is not None:
-        over = _local(day, time(0), zone) + timedelta(minutes=row.slot_min + row.minutes)
-        first = max(first, over + AFTER_SLOT)
-    last = max(_local(day, NUDGE_2, zone), first + BETWEEN)
-    return [t for t in (first, last) if t <= end]
+        start = _local(day, time(0), zone) + timedelta(minutes=row.slot_min)
+        call = max(_local(day, EARLY, zone), start - BEFORE_SLOT)
+        after = max(_local(day, NUDGE_1, zone), start + timedelta(minutes=row.minutes) + AFTER_SLOT)
+    else:
+        call, after = _local(day, MIDDAY_CALL if midday else NUDGE_1, zone), _local(day, NUDGE_2, zone)
+    return [t for t in (call, max(after, call + BETWEEN)) if t <= end]
+
+
+async def _at_midday(db: AsyncSession, plan: CoachingPlan, user: User, c) -> bool:
+    """The athlete runs at lunch: the only moment they gave, or the one their last weeks' runs start at most."""
+    from app.services import coaching as co
+    from app.services import coaching_agenda as ag
+    from app.services import coaching_slots as cs
+
+    chosen = ag.moments_of(plan)
+    if cs.MIDDAY not in chosen:
+        return False
+    if chosen == (cs.MIDDAY,):
+        return True
+    runs = (await co.activities_of(db, user.id, c))[co.plan_sport(plan)]
+    return ag.usual_moment(runs, c.today) == cs.MIDDAY
 
 
 def _nagged(row: CoachingSession) -> bool:
@@ -131,7 +156,10 @@ async def session(db: AsyncSession, plan: CoachingPlan, user: User, now: datetim
     row = await push_matin._today(db, plan.id, c.today)
     if row is None or not _nagged(row):
         return False
-    due = [n for n, t in enumerate(nudge_times(row, c.today, c.zone), 1) if t <= c.now < t + OPEN]
+    # who runs at lunch is only looked for when it matters: in the hour a midday call would leave
+    lunch = _local(c.today, MIDDAY_CALL, c.zone)
+    midday = row.slot_min is None and lunch <= c.now < lunch + OPEN and await _at_midday(db, plan, user, c)
+    due = [n for n, t in enumerate(nudge_times(row, c.today, c.zone, midday), 1) if t <= c.now < t + OPEN]
     if not due:
         return False
     key = f"relance:{c.today.isoformat()}:{due[-1]}"
@@ -145,11 +173,10 @@ async def session(db: AsyncSession, plan: CoachingPlan, user: User, now: datetim
         return await nt.add(db, user, nt.SESSION, "relances-pause", *GOODBYE, ct.day_href(c.today),
                             every=GIVE_UP_EVERY, now=now)
     said = f"{cv.session_name(row)} {hm(row.minutes)}"
-    if due[-1] == 1:
-        title, body = _pick(FIRST, user.id, c.today, 1)
-        return await nt.add(db, user, nt.SESSION, key, title, body.format(s=said), ct.day_href(c.today), now=now)
-    # the last call is one: the coach rings (services/coach_call), and one answers him
-    return await nt.add(db, user, nt.SESSION, key, CALL[0], CALL[1].format(s=said), coach_call.PATH, now=now)
+    if due[-1] == 1:  # first the coach rings, before the session (services/coach_call), and one answers him
+        return await nt.add(db, user, nt.SESSION, key, CALL[0], CALL[1].format(s=said), coach_call.PATH, now=now)
+    title, body = _pick(FIRST, user.id, c.today, 1)
+    return await nt.add(db, user, nt.SESSION, key, title, body.format(s=said), ct.day_href(c.today), now=now)
 
 
 # ── the races ───────────────────────────────────────────────────────────────
@@ -223,8 +250,9 @@ async def race_today(db: AsyncSession, user_id: int, today: date) -> bool:
 # ── the round ───────────────────────────────────────────────────────────────
 
 def _worth(local: time) -> bool:
-    """The hours anything here can leave at: the morning of a race, the end of the afternoon and the evening."""
-    return EARLIEST <= local < MORNING_END or NUDGE_1 <= local < nt.QUIET_FROM
+    """The hours anything here can leave at: from the morning of a race (the coach's call follows the session's
+    time, any hour of the day) to the night."""
+    return EARLIEST <= local < nt.QUIET_FROM
 
 
 async def run(db: AsyncSession, now: datetime | None = None) -> int:

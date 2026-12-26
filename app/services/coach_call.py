@@ -3,7 +3,7 @@ personne chat ia et appel coach », then « Comment fait Duolingo ? Tu calque su
 
 The principle is Duolingo's, the character and the words are ours: the screen rings until one picks up, the coach
 speaks first, one answers, and the coach is the one who hangs up. Neither Apple nor Google lets an app that is not a
-phone ring like one (the call screen and the full-screen permission are for calls and alarms): the last reminder of
+phone ring like one (the call screen and the full-screen permission are for calls and alarms): the first reminder of
 the day (services/rappels) is a notification, « Ton coach t'appelle », and the call is a screen of Coaching
 (static/js/coach-call.js, partials/coach_call.html), at /coaching?appel=1.
 
