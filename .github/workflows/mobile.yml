@@ -391,7 +391,14 @@ jobs:
           curl -fsSL -o "$RUNNER_TEMP/maestro.zip" https://github.com/mobile-dev-inc/maestro/releases/download/cli-2.7.0/maestro.zip
           unzip -q "$RUNNER_TEMP/maestro.zip" -d "$RUNNER_TEMP"
           mkdir -p ios-shots
-          "$RUNNER_TEMP/maestro/bin/maestro" --device "$PF_SIMULATOR_ID" test --test-output-dir "$PWD/ios-shots" ../tests/ios/walk.yaml
+          "$RUNNER_TEMP/maestro/bin/maestro" --device "$PF_SIMULATOR_ID" test --test-output-dir "$PWD/ios-shots" ../tests/ios/walk.yaml || {
+            # What the screen showed and what the app was doing when the walk stopped
+            xcrun simctl io "$PF_SIMULATOR_ID" screenshot ios-shots/at-failure.png || true
+            for name in PaceForge com.apple.WebKit.WebContent; do
+              for pid in $(pgrep -f "$name" | head -n 3); do sample "$pid" 3 -file "ios-shots/sample-$name-$pid.txt" > /dev/null 2>&1 || true; done
+            done
+            exit 1
+          }
         env:
           MAESTRO_CLI_NO_ANALYTICS: '1'
           MAESTRO_DRIVER_STARTUP_TIMEOUT: '180000'
