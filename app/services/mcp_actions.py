@@ -736,9 +736,9 @@ async def sync_watch(db: AsyncSession, c: Caller, args: dict) -> dict:
     await _counted(db, c)
     conn = await coros_service.connection_for(db, c.user.id)
     if conn is None:
-        raise ToolError("No COROS account linked: the other watches send their activities by themselves.")
+        raise ToolError("No watch account to read: the athlete's watch sends its activities by itself.")
     if conn.needs_reauth or not coros_service.tokens_readable(conn):
-        raise ToolError("COROS must be linked again, in PaceForge › Réglages › Connexions.")
+        raise ToolError("The watch must be linked again, in PaceForge › Réglages › Connexions.")
     queued = await coros_service.queue_sync(db, conn, pressed=True)
     await db.commit()
     return {"result": "sync started: read the activities again in a minute" if queued else
@@ -933,7 +933,7 @@ ACTIONS: dict[str, tuple] = {
         _write(False, False)),
     "sync_watch": (
         sync_watch, "Synchroniser la montre",
-        "Read the athlete's COROS account now, when an outing just finished is missing.", _schema({}),
+        "Read the athlete's watch account now, when an outing just finished is missing.", _schema({}),
         {**_write(False, True), "openWorldHint": True}),
 }
 # registered here, whichever of the two modules is imported first

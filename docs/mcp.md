@@ -119,21 +119,28 @@ Propriétaire, 26 déc. 2026 : « Je veux qu’il voit tout Claude + mcp ce n’
 après relecture des conditions (tableau plus bas, toujours vrai) et la carte qui disait le risque : « Si tu peux tout ouvrir
 car la source est paceforge si autre chose apparaît c’est que tu t’es trompé ».
 
-- Puis, devant la politique de confidentialité et la page d’autorisation réécrites : « Non ne change pas la politique et
-  page autorisation ». Elles restent donc comme avant, et pour qu’elles restent vraies, **seul le compte du propriétaire
-  est ouvert** : `MCP_ALL_SOURCES_USERS` (numéros de compte séparés par des virgules ; `2` par défaut dans
-  `docker-compose.prod.yml`, vide ailleurs). Son lien large lit alors toutes les sources, Strava, Garmin, Wahoo et Oura
-  comprises, et tout ce que PaceForge en calcule (`mcp_tools._all`) : les lignes de l’app, plus la copie de la montre.
-- **Ne jamais y ajouter le compte d’un autre athlète** sans changer d’abord les deux pages : elles lui disent que ces
-  données ne partent pas.
-- **Aucune marque en sortie**, pour tous : ni champ d’origine, ni, sur un compte ouvert, note qui nomme une source. Un nom
-  de marque dans une réponse de lecture est un défaut (`test_every_source_goes_as_paceforge_s_own_on_the_owner_s_account`).
-  Les messages sur l’envoi vers la montre COROS restent : ils disent où part une séance.
+- `MCP_ALL_SOURCES` (allumé par `docker-compose.prod.yml`, éteint par défaut) : un lien large (`McpGrant.wide`) lit toutes
+  les sources, Strava, Garmin, Wahoo et Oura comprises, et tout ce que PaceForge en calcule (`mcp_tools._all`). Les lignes
+  sont celles de l’app, plus la copie de la montre.
+- **Un lien d’avant garde ses limites** (`McpGrant.full` faux) : son athlète n’a accepté que l’ancienne page. « Autoriser »,
+  dans Réglages › Connexions › Claude, dit ce qui s’ouvre et l’ouvre ; un nouveau lien l’a d’office.
+- **Les deux pages disent ce qui part** : le propriétaire a d’abord écrit « Non ne change pas la politique et page
+  autorisation », puis choisi « Tous, pages mises à jour » plutôt que « Ton compte seul, pages intactes » (carte du 26 déc.
+  2026, 9h59), et confirmé : « La page publique il faut la modifier alors ». Puis : « Tu n’es pas obligé de préciser dans les pages ce sont des
+  données paceforge plus garmin ou autre » : la section « Relier Claude » et « Autoriser » disent « tout, quel que soit
+  l’appareil ou l’application », sans liste de marques ; le paragraphe de chaque marque garde sa phrase vraie sur qui
+  reçoit ses données. Ne jamais ouvrir ces sources à un athlète à
+  qui les pages disent le contraire. Entre-temps (PR 244), seul son compte était ouvert (`MCP_ALL_SOURCES_USERS`, retiré).
+- **Aucune marque en sortie** : ni champ d’origine, ni titre d’activité qui nomme une marque (« Zwift - … » part sans son titre),
+  ni note qui nomme une source ou une montre (« the watch », jamais COROS). Un nom de marque dans une réponse ou dans la
+  description d’un outil est un défaut (`test_every_source_goes_as_paceforge_s_own_when_the_owner_opens_them` ; contrôlé sur
+  le compte du propriétaire le 26 déc. 2026).
 - **C’est un choix contre les conditions** de ces quatre marques, pris par le propriétaire en connaissance de cause ; le
-  risque est la coupure de la clé de PaceForge chez la marque. `MCP_ALL_SOURCES_USERS=` (vide) dans Coolify les referme
-  sans nouvelle version ; tout ce qui suit s’applique alors de nouveau.
+  risque est la coupure de la clé de PaceForge chez la marque. `MCP_ALL_SOURCES=false` dans Coolify les referme sans
+  nouvelle version ; tout ce qui suit s’applique alors de nouveau.
+- La page d’autorisation et la politique de confidentialité disent ce qui part vraiment (elles suivent l’interrupteur).
 
-## Ce qui part, source par source (tous les autres comptes)
+## Ce qui part, source par source (interrupteur éteint)
 
 Propriétaire, 23 déc. 2026 : « Non il faut tout car tout est fusionne dans paceforge non ? ». Conditions relues ce jour-là :
 

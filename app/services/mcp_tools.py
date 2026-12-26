@@ -144,11 +144,11 @@ async def _watch(db: AsyncSession, user: User) -> str:
 
     offer = await coros_watch.offer(db, user)
     if offer is None:
-        return "No COROS watch linked to receive the sessions."
+        return "No watch linked to receive the sessions."
     if offer["on"]:
-        return ("The sessions of the coming weeks are in the athlete's COROS calendar, as a plan named PaceForge; a change is sent within about "
-                "ten minutes, between 5:00 and 22:00. The watch takes them when it syncs with the COROS app.")
-    return ("Nothing is sent to the COROS watch: the athlete can turn on « Envoyer mes séances sur ma montre » in PaceForge "
+        return ("The sessions of the coming weeks are in the athlete's watch calendar, as a plan named PaceForge; a change is sent within about "
+                "ten minutes, between 5:00 and 22:00. The watch takes them when it syncs with its app.")
+    return ("Nothing is sent to the watch: the athlete can turn on « Envoyer mes séances sur ma montre » in PaceForge "
             "› Coaching › Modifier.")
 
 
@@ -370,7 +370,7 @@ async def delete_session(db: AsyncSession, c: Caller, args: dict) -> dict:
     logger.info("MCP: session %s deleted for user %d", row_id, c.user.id)
     out = {"result": "deleted", "session": was}
     if today:
-        out["watch"] = "If it was already sent to the COROS calendar today, the athlete removes it in the COROS app."
+        out["watch"] = "If it was already sent to the watch's calendar today, the athlete removes it in the watch's app."
     return out
 
 
@@ -379,9 +379,8 @@ async def delete_session(db: AsyncSession, c: Caller, args: dict) -> dict:
 def _all(grant: McpGrant) -> bool:
     """Every source, Strava, Garmin, Wahoo and Oura too, as PaceForge's own values (owner, 2026-12-26: « Si tu peux
     tout ouvrir car la source est paceforge si autre chose apparaît c'est que tu t'es trompé »). The owner's choice
-    against those four's terms, which he was read, and for his own account alone (« ne change pas la politique et page
-    autorisation »: what they tell every other athlete stays true). MCP_ALL_SOURCES_USERS empty closes them again."""
-    return grant.wide and features.mcp_all_sources(grant.user_id)
+    against those four's terms, which he was read: MCP_ALL_SOURCES off closes them again."""
+    return grant.wide and grant.full and features.mcp_all_sources()
 
 
 WATCHES = ("coros", "polar")  # never Garmin nor Wahoo
