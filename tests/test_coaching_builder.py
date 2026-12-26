@@ -1,5 +1,6 @@
 """« Construire la séance » (docs/coaching.md › « Le constructeur de séance »): a session written block by block — its
 sum, its words, what the form accepts, who may build one, and that the plan never rewrites it."""
+import math
 from datetime import timedelta
 
 import pytest
@@ -50,7 +51,9 @@ def test_a_built_session_sums_its_steps_and_says_them():
 def test_the_form_takes_only_what_it_offers():
     kind, minutes, structure = co.read_built(VMA)
     assert (kind, minutes) == ("seance", 71) and len([s for s in structure["steps"] if s["t"] == "bloc"]) == 2
-    for field, value in (("kind", "course"), ("kind", "recup"), ("warm", "7"), ("effort_1", "31"),
+    for field, value in (("kind", "course"), ("kind", "recup"), ("warm", "7"), ("effort_1", "3"),
+                         ("effort_1", "m20"), ("effort_1", "mx"), ("pace_1", "1:30"), ("pace_1", "vite"),
+                         ("reps_1", "+"), ("recup_1", "3600"),
                          ("level_1", "5"), ("level_1", "1"), ("reps_1", "41"), ("recup_2", "-30"), ("pause", "x")):
         with pytest.raises(co.Invalid):
             co.read_built({**VMA, field: value})
@@ -157,3 +160,97 @@ async def test_who_may_build(client: AsyncClient, people, beta, db_session, same
     # and nobody else
     _as(client, people.outsider)
     assert (await client.post(f"{base}/sessions/build", data={**VMA, "day": target})).status_code == 404
+
+
+CLUB = {"kind": "seance", "name": "Club", "warm": "20", "cool": "10", "pause": "180",
+        "reps_1": "8", "effort_1": "m150", "recup_1": "0", "level_1": "4", "pace_1": "2:40",
+        "reps_2": "+", "effort_2": "m600", "recup_2": "90", "level_2": "3", "pace_2": "3:20",
+        "reps_3": "3", "effort_3": "m1000", "recup_3": "120", "level_3": "3", "pace_3": ""}
+
+
+def test_an_effort_is_a_distance_with_its_pace_and_efforts_are_chained():
+    """Owner, 26 Dec 2026 (his club's sessions written as times): « 8 × (150 m en 24 s + 600 m en 2:00) »."""
+    kind, minutes, structure = co.read_built(CLUB, {3: 240.0})
+    first, _pause, second = [s for s in structure["steps"] if s["t"] in ("bloc", "recup")]
+    assert first["parts"] == [{"s": 24, "level": 4, "recup": 0, "m": 150, "pace": 160},
+                              {"s": 120, "level": 3, "recup": 90, "m": 600, "pace": 200}]
+    # read by its time alone, the block still sums right: one repetition, and the recovery between two
+    assert (first["reps"], first["effort"], first["recup"], first["level"]) == (8, 144 / 60, 1.5, 4)
+    # a distance without a typed pace: sized at the athlete's own pace for its level, no pace kept
+    assert second["parts"] == [{"s": 240, "level": 3, "recup": 120, "m": 1000}]
+    assert co.read_built(CLUB)[2]["steps"][3]["parts"][0]["s"] == cp.CUSTOM_PACE[3]
+    assert minutes == 20 + 10 + 3 + math.ceil((8 * 144 + 7 * 90 + 3 * 240 + 2 * 120) / 60)
+    assert structure["text"] == ("8 × (150 m en 24 s + 600 m en 2:00), récup 1 min 30 + récup 3 min + "
+                                 "3 × 1000 m soutenu, récup 2 min")
+    assert cp.hard_minutes(structure) == pytest.approx((8 * 144 + 3 * 240) / 60)
+    assert cp.run_of(first)[:3] == [(0.4, 4, False), (2.0, 3, False), (1.5, 1, True)] and len(cp.run_of(first)) == 23
+    # the builder opens on what was written: one row per effort, the chained one without repetitions of its own
+    rows = cp.custom_form(structure)["blocs"]
+    assert rows[0] == {"reps": 8, "effort": 24, "recup": 0, "level": 4, "metres": 150, "pace": 160, "pace_said": "2:40"}
+    assert rows[1]["chain"] and rows[1]["reps"] == 0 and rows[1]["metres"] == 600 and rows[2]["metres"] == 1000
+    # … and saved again as shown, it is the same session
+    again = {"kind": "seance", "name": "Club", "warm": "20", "cool": "10", "pause": "180"}
+    for i, r in enumerate(rows, start=1):
+        again |= {f"reps_{i}": "+" if r.get("chain") else str(r["reps"]), f"effort_{i}": f"m{r['metres']}",
+                  f"recup_{i}": str(r["recup"]), f"level_{i}": str(r["level"]), f"pace_{i}": r.get("pace_said", "")}
+    assert co.read_built(again, {3: 240.0}) == (kind, minutes, structure)
+    # a ride counts in time, a climb has no pace
+    with pytest.raises(co.Invalid, match="vélo"):
+        co.read_built({**CLUB, "sport": "velo"})
+    with pytest.raises(co.Invalid, match="côte"):
+        co.read_built({**CLUB, "kind": "cotes"})
+    # a duration may carry its pace, any length the club runs
+    timed = co.read_built({**VMA, "effort_1": "95", "pace_1": "3’17", "reps_2": "0"})[2]
+    assert timed["steps"][1]["parts"] == [{"s": 95, "level": 4, "recup": 30, "pace": 197}]
+    assert timed["text"] == "10 × 1 min 35 à 3:17/km, récup 30 s"
+
+
+def test_chained_efforts_reach_the_screen_and_the_watches():
+    _kind, minutes, structure = co.read_built(CLUB, {3: 240.0})
+    row = CoachingSession(kind="seance", minutes=minutes, structure=structure, day=None)
+    lines = cs.plan_lines(row, reference=190)["lines"]
+    assert [(x["what"], x["dur"]) for x in lines] == [
+        ("Échauffement", "20 min"), (f"8 × 150{NB}m", ""), (f"puis 600{NB}m", ""), ("Récup", f"1{NB}min{NB}30"),
+        ("Récup entre les blocs", "3 min"), (f"3 × 1000{NB}m", ""), ("Récup", f"2{NB}min"),
+        ("Retour au calme", "10 min")]
+    assert lines[1]["targets"][:2] == ["2:40\u202f/km", f"en{NB}24{NB}s"] and lines[2]["targets"][0] == "3:20\u202f/km"
+    profile = viz.intensity_profile(structure)
+    assert len(profile["blocks"]) == 1 + 23 + 1 + 5 + 1
+    assert "8 fois 150 m en 24 s, puis 600 m en 2:00" in profile["aria"]
+    # Garmin and Wahoo: each effort its time, its distance in words; COROS: its metres
+    steps = gt.steps(row, reference=190, pace_on=True)
+    repeat = steps[1]
+    assert (repeat["repeatValue"], [s["intensity"] for s in repeat["steps"]]) == (8, ["INTERVAL", "INTERVAL", "RECOVERY"])
+    assert [(s["durationType"], s["durationValue"]) for s in repeat["steps"]] == [("TIME", 24.0), ("TIME", 120.0),
+                                                                                  ("TIME", 90.0)]
+    assert repeat["steps"][0]["description"].startswith("150 m en 24 s, allure 2:40 /km.")
+    assert repeat["steps"][0]["targetType"] == "PACE"
+    assert repeat["steps"][0]["targetValueLow"] == pytest.approx(1000 / 165, abs=1e-3)
+    from app.services import coros_watch
+
+    course = coros_watch.course(row, reference=190)
+    group = course["sections"][1]
+    assert group["repeats"] == 8 and [(s["targetType"], s["targetValue"]) for s in group["sets"]] == [
+        (coros_watch.BY_DISTANCE, 150), (coros_watch.BY_DISTANCE, 600), (coros_watch.BY_TIME, 90)]
+    assert (group["sets"][0]["intensityType"], group["sets"][0]["intensityValueStart"],
+            group["sets"][0]["intensityValueEnd"]) == (coros_watch.BY_PACE, 155, 165)
+    third = course["sections"][3]["sets"][0]  # no pace typed, none known: its metres, the heart rate
+    assert (third["targetType"], third["targetValue"]) == (coros_watch.BY_DISTANCE, 1000)
+    from app.connectors import wahoo_plans
+
+    assert [i["exit_trigger_value"] for i in wahoo_plans.workout(row)["plan"]["intervals"]][1:4] == [24, 120, 90]
+
+
+def test_a_pyramid_is_one_line_and_every_step_is_drawn():
+    steps = [15, 30, 45, 60, 90, 60, 45, 30, 15]
+    parts = tuple(co.built_part(level=4, seconds=s, recup=s, pace=160 + s // 4) for s in steps)
+    _kind, minutes, structure = co.built("seance", "Pyramides", 20, [cp.Bloc(reps=2, parts=parts)], 0, 10)
+    assert minutes == 20 + 10 + math.ceil((2 * (390 + 375) + 15) / 60)
+    row = CoachingSession(kind="seance", minutes=minutes, structure=structure, day=None)
+    lines = cs.plan_lines(row, reference=190)["lines"]
+    assert [(x["what"], x["dur"]) for x in lines][1:3] == [
+        (f"2 × 9{NB}efforts", f"15{NB}s à 1{NB}min{NB}30"), ("Récup", f"15{NB}s à 1{NB}min{NB}30")]
+    assert lines[1]["targets"][0].replace("\u2060", "") == "2:43–3:02\u202f/km"
+    assert len(viz.intensity_profile(structure)["blocks"]) == 2 + 2 * 18 - 1
+    with pytest.raises(co.Invalid, match="efforts écrits"):
+        co.built("seance", "", 20, [cp.Bloc(reps=1, parts=parts)] * 3, 0, 10)

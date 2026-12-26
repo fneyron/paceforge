@@ -570,6 +570,19 @@ côte à côte (répétitions, effort et récup d’un bloc sur une ligne), un s
 disponible, ou ouvre « Mes événements » et « Mes tests ». C’est le seul bouton de la ligne
 (propriétaire, 23 décembre 2026 : « C’est un peu encombré l’entête »).
 
+**Distances, allures et efforts enchaînés** (propriétaire, 26 décembre 2026 : ses séances de club du mercredi ne
+pouvaient s’écrire qu’en temps, « 8 × 2’30 soutenu » pour « 8 × (150 m en 24 s + 600 m en 2:00) »). Un effort est un
+temps ou une distance ; il peut porter sa propre allure (« Allure », vide : celle de l’intensité) ; « + suite » dans
+« Répétitions » le met dans la répétition de la ligne au-dessus, et sa récup est alors celle qui le suit (la dernière :
+entre deux répétitions). Une pyramide est un bloc dont les efforts sont les marches. 24 efforts écrits au plus par
+séance (choix pratique). Une distance sans allure dure ce qu’elle prend à l’allure de l’athlète pour son intensité
+(`coaching_pace.by_level` ; sans données, `coaching_plan.CUSTOM_PACE`, choix pratique qui ne règle que la durée). À
+vélo un effort reste un temps, et une côte n’a pas d’allure. Le jour montre chaque effort avec sa cible ; dès quatre
+efforts enchaînés, une seule ligne les dit tous et le dessin montre chacun. Vers la montre : COROS reçoit la distance en
+mètres et l’allure écrite ; Garmin et Wahoo reçoivent le temps que prend la distance, dite dans la consigne (leur
+étape en distance n’a jamais été essayée). Claude écrit les mêmes séances par le MCP (`blocks`, `efforts`,
+`distance_m`, `pace_s_per_km`, `time_s`), vérifiées par la même fonction (`coaching.built`).
+
 **Plus court ou plus facile** (24 décembre 2026) : en haut de « Modifier », un toucher change la séance, et le bouton dit
 le résultat (« Plus court · 40 min · 4 × 3 min »). « Plus court » vise 70 % de la durée (H) et garde l’intensité, avec
 moins de répétitions : c’est elle qui conserve la forme quand le volume baisse (Hickson 1985 ; Spiering 2021). « Plus

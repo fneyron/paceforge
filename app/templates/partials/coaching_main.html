@@ -78,7 +78,7 @@
     (sport and type, warm-up, a block's repetitions, effort and recovery), so the phone reads it in one screen. -#}
 {% macro field(id, label, wide=false) %}<div class="pf-f{{ ' is-wide' if wide }}"><label for="{{ id }}">{{ label }}</label>{{ caller() }}</div>{% endmacro %}
 {% macro builder(action, b, idp, kind, day=none) %}
-<form method="post" action="{{ action }}" hx-post="{{ action }}" {{ swap|safe }} class="pf-coach-form pf-build" id="{{ idp }}">
+<form method="post" action="{{ action }}" hx-post="{{ action }}" {{ swap|safe }} class="pf-coach-form pf-build" id="{{ idp }}" data-paces="{{ p.build_paces|tojson|forceescape }}">
     {{ keep() }}{% if day %}<input type="hidden" name="day" value="{{ day }}">{% endif %}
     <div class="pf-fgrid">
     {% call field(idp ~ "-sport", "Sport") %}<select id="{{ idp }}-sport" name="sport" class="pf-coach-select" data-sport-select>{% for k, word in p.sports %}<option value="{{ k }}"{% if k == (b.sport or p.sport) %} selected{% endif %}>{{ word }}</option>{% endfor %}</select>{% endcall %}
@@ -86,21 +86,27 @@
     {% call field(idp ~ "-name", "Nom (facultatif)", true) %}<input id="{{ idp }}-name" name="name" class="pf-coach-select" maxlength="40" value="{{ b.name }}" placeholder="Séance construite">{% endcall %}
     {% call field(idp ~ "-warm", "Échauffement", true) %}<select id="{{ idp }}-warm" name="warm" class="pf-coach-select">{% for x, word in p.build.ends %}<option value="{{ x }}"{% if x == b.warm %} selected{% endif %}>{{ word }}</option>{% endfor %}</select>{% endcall %}
     </div>
-    {% for i in p.build.blocs %}{% set bl = b.blocs[i - 1] if b.blocs|length >= i else none %}
+    {#- one row per effort (owner, 26 Dec 2026, his club's sessions): an effort is a time or a distance, may carry its
+        own pace, and « + suite » puts it in the repetition of the row before (« 8 × (150 m + 600 m) »). As many
+        rows as the session holds (a pyramid Claude wrote), four at least. -#}
+    {% set rows = [p.build.blocs|length, b.blocs|length]|max %}
+    {% for i in range(1, rows + 1) %}{% set bl = b.blocs[i - 1] if b.blocs|length >= i else none %}
+    {% set eff = ("m" ~ bl.metres if bl.metres else bl.effort|string) if bl else "60" %}
     {% if i > 1 %}<details class="pf-build-more"{% if bl %} open{% endif %}><summary>{{ icon("plus", "w-4 h-4") }}Ajouter le bloc {{ i }}</summary>{% endif %}
     <fieldset class="pf-build-bloc">
         <legend>Bloc {{ i }}</legend>
         <div class="pf-fgrid is-3">
-        {% call field(idp ~ "-reps-" ~ i, "Répétitions") %}<select id="{{ idp }}-reps-{{ i }}" name="reps_{{ i }}" class="pf-coach-select">{% if i > 1 %}<option value="0">—</option>{% endif %}{% for n in p.build.reps %}<option value="{{ n }}"{% if bl and n == bl.reps %} selected{% endif %}>{{ n }} ×</option>{% endfor %}</select>{% endcall %}
-        {% call field(idp ~ "-effort-" ~ i, "Effort") %}<select id="{{ idp }}-effort-{{ i }}" name="effort_{{ i }}" class="pf-coach-select">{% for x, word in p.build.efforts %}<option value="{{ x }}"{% if (bl and x == bl.effort) or (not bl and x == 60) %} selected{% endif %}>{{ word }}</option>{% endfor %}</select>{% endcall %}
-        {% call field(idp ~ "-recup-" ~ i, "Récup") %}<select id="{{ idp }}-recup-{{ i }}" name="recup_{{ i }}" class="pf-coach-select">{% for x, word in p.build.recups %}<option value="{{ x }}"{% if (bl and x == bl.recup) or (not bl and x == 60) %} selected{% endif %}>{{ word }}</option>{% endfor %}</select>{% endcall %}
-        {% call field(idp ~ "-level-" ~ i, "Intensité", true) %}<select id="{{ idp }}-level-{{ i }}" name="level_{{ i }}" class="pf-coach-select">{% for n, word in p.build.levels %}<option value="{{ n }}"{% if (bl and n == bl.level) or (not bl and n == 4) %} selected{% endif %}>{{ word }}</option>{% endfor %}</select>{% endcall %}
+        {% call field(idp ~ "-reps-" ~ i, "Répétitions") %}<select id="{{ idp }}-reps-{{ i }}" name="reps_{{ i }}" class="pf-coach-select">{% if i > 1 %}<option value="0">—</option><option value="+"{% if bl and bl.chain %} selected{% endif %}>+ suite</option>{% endif %}{% for n in p.build.reps %}<option value="{{ n }}"{% if bl and not bl.chain and n == bl.reps %} selected{% endif %}>{{ n }} ×</option>{% endfor %}</select>{% endcall %}
+        {% call field(idp ~ "-effort-" ~ i, "Effort") %}<select id="{{ idp }}-effort-{{ i }}" name="effort_{{ i }}" class="pf-coach-select">{% if eff not in p.build.offered %}<option value="{{ eff }}" selected>{{ (bl.metres ~ " m") if bl.metres else p.build.secs(bl.effort) }}</option>{% endif %}<optgroup label="Temps">{% for x, word in p.build.efforts %}<option value="{{ x }}"{% if x|string == eff %} selected{% endif %}>{{ word }}</option>{% endfor %}</optgroup><optgroup label="Distance">{% for x, word in p.build.distances %}<option value="{{ x }}"{% if x == eff %} selected{% endif %}>{{ word }}</option>{% endfor %}</optgroup></select>{% endcall %}
+        {% call field(idp ~ "-recup-" ~ i, "Récup") %}<select id="{{ idp }}-recup-{{ i }}" name="recup_{{ i }}" class="pf-coach-select">{% if bl and bl.recup not in p.build.rests %}<option value="{{ bl.recup }}" selected>{{ p.build.secs(bl.recup) }}</option>{% endif %}{% for x, word in p.build.recups %}<option value="{{ x }}"{% if (bl and x == bl.recup) or (not bl and x == 60) %} selected{% endif %}>{{ word }}</option>{% endfor %}</select>{% endcall %}
+        <div class="pf-f is-2of3"><label for="{{ idp }}-level-{{ i }}">Intensité</label><select id="{{ idp }}-level-{{ i }}" name="level_{{ i }}" class="pf-coach-select">{% for n, word in p.build.levels %}<option value="{{ n }}"{% if (bl and n == bl.level) or (not bl and n == 4) %} selected{% endif %}>{{ word }}</option>{% endfor %}</select></div>
+        {% call field(idp ~ "-pace-" ~ i, "Allure") %}<input id="{{ idp }}-pace-{{ i }}" name="pace_{{ i }}" class="pf-coach-select" inputmode="numeric" autocomplete="off" maxlength="5" pattern="[0-9]{1,2}[:’'][0-9]{2}" title="Une allure au kilomètre comme 3:45, ou rien" placeholder="Auto" value="{{ bl.pace_said if bl and bl.pace else '' }}">{% endcall %}
         </div>
     </fieldset>
     {% if i > 1 %}</details>{% endif %}
     {% endfor %}
     <div class="pf-fgrid pf-build-end">
-    {% call field(idp ~ "-pause", "Entre les blocs") %}<select id="{{ idp }}-pause" name="pause" class="pf-coach-select">{% for x, word in p.build.recups %}<option value="{{ x }}"{% if x == b.pause %} selected{% endif %}>{{ word }}</option>{% endfor %}</select>{% endcall %}
+    {% call field(idp ~ "-pause", "Entre les blocs") %}<select id="{{ idp }}-pause" name="pause" class="pf-coach-select">{% if b.pause not in p.build.rests %}<option value="{{ b.pause }}" selected>{{ p.build.secs(b.pause) }}</option>{% endif %}{% for x, word in p.build.recups %}<option value="{{ x }}"{% if x == b.pause %} selected{% endif %}>{{ word }}</option>{% endfor %}</select>{% endcall %}
     {% call field(idp ~ "-cool", "Retour au calme") %}<select id="{{ idp }}-cool" name="cool" class="pf-coach-select">{% for x, word in p.build.ends %}<option value="{{ x }}"{% if x == b.cool %} selected{% endif %}>{{ word }}</option>{% endfor %}</select>{% endcall %}
     </div>
     <p class="pf-build-total" aria-live="polite"></p>

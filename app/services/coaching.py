@@ -1904,34 +1904,104 @@ def _pick(value, allowed: tuple[int, ...], what: str) -> int:
     return n
 
 
-def read_built(form) -> tuple[str, int, dict]:
-    """« Construire la séance »: (kind, minutes, structure) from the builder's fields — `kind`, `name`, `warm`,
-    `cool`, `pause`, and for each block i from 1 to cp.CUSTOM_BLOCS `reps_i`, `effort_i`, `recup_i`, `level_i` (a
-    block without repetitions is left out). Every value is one the form offers; anything else is refused."""
-    kind = str(form.get("kind") or cp.QUALITY)
+def _within(value, span: tuple[int, int], what: str) -> int:
+    try:
+        n = int(str(value).strip())
+    except (TypeError, ValueError) as e:
+        raise Invalid(what) from e
+    if not span[0] <= n <= span[1]:
+        raise Invalid(what)
+    return n
+
+
+def typed_pace(text) -> int:
+    """« 3:11 » (or its seconds) → 191 s/km; 0 for none."""
+    text = str(text or "").strip().replace("’", ":").replace("'", ":").replace("/km", "").strip()
+    if not text or text == "0":
+        return 0
+    minutes, _, seconds = text.partition(":")
+    try:
+        return int(minutes) * 60 + int(seconds or 0) if ":" in text else int(text)
+    except ValueError as e:
+        raise Invalid("Allure : écris-la comme 3:45.") from e
+
+
+def built_part(*, level, seconds=0, metres=0, pace=0, time=0, recup=0, paces: dict | None = None) -> cp.Part:
+    """One effort of a built session, checked: `seconds` of it, or `metres` — run at `pace` (s/km), or in `time`
+    seconds, else at the athlete's own pace for its level (`paces`: {level: s/km}; cp.CUSTOM_PACE without) —, then
+    `recup` seconds of recovery. A duration may carry a pace too."""
+    level = _pick(level, cp.CUSTOM_LEVELS, "Intensité inconnue.")
+    recup = _within(recup or 0, cp.CUSTOM_RECUP_S, "Récup inconnue.")
+    pace = _within(pace, cp.CUSTOM_PACE_RANGE, "Allure inconnue.") if pace not in (None, "", 0, "0") else 0
+    if metres not in (None, "", 0, "0"):
+        metres = _within(metres, cp.CUSTOM_METRES, "Distance d’effort inconnue.")
+        if time not in (None, "", 0, "0"):
+            seconds = _within(time, cp.CUSTOM_EFFORT_S, "Temps d’effort inconnu.")
+            pace = _within(round(seconds * 1000 / metres), cp.CUSTOM_PACE_RANGE, "Ce temps ne va pas avec cette distance.")
+        else:
+            per_km = pace or (paces or {}).get(level) or cp.CUSTOM_PACE[level]
+            seconds = _within(round(metres * per_km / 1000), cp.CUSTOM_EFFORT_S, "Distance d’effort inconnue.")
+        return cp.Part(seconds=seconds, level=level, recup=recup, metres=metres, pace=pace)
+    seconds = _within(seconds, cp.CUSTOM_EFFORT_S, "Durée d’effort inconnue.")
+    return cp.Part(seconds=seconds, level=level, recup=recup, pace=pace)
+
+
+def built(kind, name, warm, blocs: list[cp.Bloc], pause, cool, sport: str = "") -> tuple[str, int, dict]:
+    """(kind, minutes, structure) of a built session, checked: what the form and Claude (services/mcp_tools) may
+    write. A pace and a distance are a run's on the flat: never a ride's, and no pace on a climb."""
+    kind = str(kind or cp.QUALITY)
     if kind not in BUILT_KINDS:
         raise Invalid("Type de séance inconnu.")
-    warm = _pick(form.get("warm", 0), cp.CUSTOM_ENDS, "Échauffement inconnu.")
-    cool = _pick(form.get("cool", 0), cp.CUSTOM_ENDS, "Retour au calme inconnu.")
-    pause = _pick(form.get("pause", 0), cp.CUSTOM_RECUPS, "Récup entre les blocs inconnue.")
-    blocs = []
-    for i in range(1, cp.CUSTOM_BLOCS + 1):
-        raw = str(form.get(f"reps_{i}") or "").strip()
-        if raw in ("", "0"):
-            continue
-        reps = _pick(raw, tuple(range(cp.CUSTOM_REPS[0], cp.CUSTOM_REPS[1] + 1)), "Nombre de répétitions inconnu.")
-        blocs.append(cp.Bloc(reps=reps,
-                             effort=_pick(form.get(f"effort_{i}"), cp.CUSTOM_EFFORTS, "Durée d’effort inconnue."),
-                             recup=_pick(form.get(f"recup_{i}", 0), cp.CUSTOM_RECUPS, "Récup inconnue."),
-                             level=_pick(form.get(f"level_{i}"), cp.CUSTOM_LEVELS, "Intensité inconnue.")))
+    warm = _pick(warm, cp.CUSTOM_ENDS, "Échauffement inconnu.")
+    cool = _pick(cool, cp.CUSTOM_ENDS, "Retour au calme inconnu.")
+    pause = _within(pause, cp.CUSTOM_RECUP_S, "Récup entre les blocs inconnue.")
     if not blocs:
         raise Invalid("Ajoute au moins un bloc.")
-    minutes, structure = cp.custom_session(form.get("name"), warm, blocs, pause, cool)
-    if str(form.get("sport") or "").strip() in cp.SPORTS:  # « Course à pied » / « Vélo » (docs: « Le vélo »)
-        structure = cp.with_sport(structure, str(form.get("sport")).strip())
+    chains = [b.chain() for b in blocs]
+    if sum(len(c) for c in chains) > cp.CUSTOM_PARTS:
+        raise Invalid(f"Une séance de {cp.CUSTOM_PARTS} efforts écrits au plus.")
+    for b in blocs:
+        _within(b.reps, cp.CUSTOM_REPS, "Nombre de répétitions inconnu.")
+    sport = str(sport or "").strip()
+    typed = [p for c in chains for p in c if p.metres or p.pace]
+    if typed and sport == cp.BIKE:
+        raise Invalid("À vélo, un effort se compte en temps, sans allure.")
+    if kind == cp.HILLS and any(p.pace for p in typed):
+        raise Invalid("En côte, pas d’allure : l’effort se court à la sensation.")
+    minutes, structure = cp.custom_session(name, warm, blocs, pause, cool)
+    if sport in cp.SPORTS:  # « Course à pied » / « Vélo » (docs: « Le vélo »)
+        structure = cp.with_sport(structure, sport)
     if not MINUTES_RANGE[0] <= minutes <= MINUTES_RANGE[1]:
         raise Invalid(f"Une séance intense de {MINUTES_RANGE[0]} min à {MINUTES_RANGE[1] // 60} h.")
     return kind, minutes, structure
+
+
+def read_built(form, paces: dict | None = None) -> tuple[str, int, dict]:
+    """« Construire la séance »: (kind, minutes, structure) from the builder's fields — `kind`, `name`, `warm`,
+    `cool`, `pause`, and for each row i from 1 to cp.CUSTOM_PARTS `reps_i`, `effort_i`, `recup_i`, `level_i`,
+    `pace_i` (a row without repetitions is left out). `effort_i`: seconds, or « m400 » for a distance; `reps_i`
+    « + »: an effort chained to the row before, in the same repetition; `pace_i`: s/km, empty for the level's own.
+    `paces`: the athlete's own pace by level, to size a distance without a typed pace."""
+    rows: list[tuple[int, list[cp.Part]]] = []
+    for i in range(1, cp.CUSTOM_PARTS + 1):
+        raw = str(form.get(f"reps_{i}") or "").strip()
+        if raw in ("", "0"):
+            continue
+        effort = str(form.get(f"effort_{i}") or "").strip()
+        size = {"metres": effort[1:]} if effort.startswith("m") else {"seconds": effort}
+        part = built_part(level=form.get(f"level_{i}"), recup=form.get(f"recup_{i}", 0),
+                          pace=typed_pace(form.get(f"pace_{i}")), paces=paces, **size)
+        if raw == "+":
+            if not rows:
+                raise Invalid("Le premier bloc donne le nombre de répétitions.")
+            rows[-1][1].append(part)
+        else:
+            rows.append((_within(raw, cp.CUSTOM_REPS, "Nombre de répétitions inconnu."), [part]))
+    blocs = [cp.Bloc(reps=reps, parts=tuple(parts)) if len(parts) > 1 or parts[0].metres or parts[0].pace
+             else cp.Bloc(reps=reps, effort=parts[0].seconds, recup=parts[0].recup, level=parts[0].level)
+             for reps, parts in rows]
+    return built(form.get("kind"), form.get("name"), form.get("warm", 0), blocs, form.get("pause", 0),
+                 form.get("cool", 0), str(form.get("sport") or ""))
 
 
 def edit_built(row: CoachingSession, now: datetime, built: tuple[str, int, dict], *, origin: str) -> None:

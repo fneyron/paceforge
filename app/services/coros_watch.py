@@ -32,8 +32,8 @@ day sent). Never twice: one worker at a time (`claim`), and the plans at COROS a
 sync's state.
 
 The mapping (`course`) is Garmin's (connectors/garmin_training.steps: the same steps, the plan's own targets, nothing
-computed here), said COROS's way: durations in seconds, a pace range in s/km (threshold and « vite » efforts), else the
-heart-rate range in bpm, else no target. COROS runs the recovery after the last effort too: it is taken off the
+computed here), said COROS's way: durations in seconds (an effort written as a distance: in metres), a pace range in s/km
+(threshold and « vite » efforts, a pace typed for an effort), else the heart-rate range in bpm, else no target. COROS runs the recovery after the last effort too: it is taken off the
 cool-down, so the session keeps its length. A race is not sent: its day is not a workout.
 """
 import hashlib
@@ -67,7 +67,7 @@ RETRY = timedelta(hours=1)  # after a failure
 ALERT_AFTER = 3  # choix pratique: tries failed in a row before the owner is told
 RUNNING, CYCLING, REST = 1, 2, 4  # sportType
 WARMUP, TRAINING, RECOVERY, COOLDOWN = 1, 2, 3, 4  # sectionType
-BY_TIME, OPEN = 2, 4  # targetType
+BY_DISTANCE, BY_TIME, OPEN = 1, 2, 4  # targetType (a distance: in metres)
 BY_HEART_RATE, BY_PACE = 1, 2  # intensityType
 SECTION = {"WARMUP": WARMUP, "COOLDOWN": COOLDOWN, "RECOVERY": RECOVERY}
 MAX_REPEATS = 20
@@ -105,6 +105,8 @@ def _intensity(step: dict) -> dict:
 def _section(step: dict) -> dict:
     seconds = int(step.get("durationValue") or 0)
     aim = {"targetType": BY_TIME, "targetValue": seconds} if seconds else {"targetType": OPEN}
+    if seconds and step.get("durationType") == "DISTANCE":  # an effort written as a distance (« 8 × 600 m »)
+        aim = {"targetType": BY_DISTANCE, "targetValue": seconds}
     return {"sectionType": SECTION.get(step["intensity"], TRAINING), **aim, **_intensity(step)}
 
 
@@ -117,7 +119,8 @@ def course(row, *, reference: float | None, critical=None, goal=None) -> dict:
         critical = None  # a ride has no pace
     sections: list[dict] = []
     last_rest = 0
-    for step in gt.steps(row, reference=reference, critical=critical, goal=goal, pace_on=not bike):
+    for step in gt.steps(row, reference=reference, critical=critical, goal=goal, pace_on=not bike,
+                         by_distance=True):
         if step["type"] == "WorkoutRepeatStep":
             sets, left = [_section(s) for s in step["steps"]], int(step["repeatValue"])
             while left > 0:

@@ -30,15 +30,15 @@ def _segments(structure: dict) -> tuple[list[tuple[float, int]], list[tuple[floa
     for step in structure.get("steps") or []:
         level, start = int(step.get("level") or 2), at
         if step.get("t") == "bloc":
-            reps, effort = int(step.get("reps") or 0), float(step.get("effort") or 0)
-            recov = float(step.get("recup") or 0)
-            for i in range(reps):
-                segs.append((effort, level))
-                at += effort
-                if i < reps - 1 and recov > 0:
-                    segs.append((recov, 1))
-                    at += recov
-            marks.append((start, at, f"{reps} × {cp.secs(effort * 60)}"))
+            reps, parts = int(step.get("reps") or 0), cp.parts_of(step)
+            for minutes, lvl, _rest in cp.run_of(step):  # each effort at its own level, each recovery
+                segs.append((minutes, lvl))
+                at += minutes
+            one = parts[0]
+            size = f"{int(one['m'])} m" if one.get("m") else cp.secs(one["s"])
+            sizes = [f"{int(p['m'])} m" if p.get("m") else cp.secs(p["s"]) for p in parts]
+            marks.append((start, at, f"{reps} × {size}" if len(parts) == 1 else
+                          f"{reps} × ({' + '.join(sizes)})" if len(parts) < 4 else f"{reps} × {len(parts)} efforts"))
         elif step.get("min"):
             m = float(step["min"])
             segs.append((m, level))

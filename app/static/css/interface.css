@@ -2052,6 +2052,8 @@ a.pf-coach-step:hover { background: rgb(var(--pf-line)); }
 .pf-fgrid.is-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .pf-f { display: grid; gap: 4px; min-width: 0; }
 .pf-f.is-wide { grid-column: 1 / -1; }
+.pf-f.is-2of3 { grid-column: span 2; }
+.pf-f input.pf-coach-select::placeholder { color: rgb(var(--pf-gray-600)); opacity: 1; }
 .pf-f > label { font-size: 0.8125rem; font-weight: 600; color: rgb(var(--pf-gray-700)); }
 .pf-f .pf-coach-select { padding: 0 10px; text-overflow: ellipsis; }
 .pf-f select.pf-coach-select { padding-right: 26px; background-position: right 7px center; }

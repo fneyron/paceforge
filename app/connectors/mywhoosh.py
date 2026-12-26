@@ -131,12 +131,9 @@ def blocks(row) -> list[tuple[int, float]]:
     for step in (row.structure or {}).get("steps") or []:
         level = int(step.get("level") or 2)
         if step.get("t") == "bloc":
-            reps, effort = int(step.get("reps") or 0), float(step.get("effort") or 0)
-            recovery = float(step.get("recup") or 0)
-            for i in range(reps):
-                out.append((effort, level))
-                if i < reps - 1:
-                    out.append((recovery, 1))
+            from app.services import coaching_plan as cp
+
+            out += [(minutes, lvl) for minutes, lvl, _rest in cp.run_of(step)]
         elif step.get("min"):
             out.append((float(step["min"]), level))
     said = [(round(minutes * 60), power(level)) for minutes, level in out if minutes > 0]

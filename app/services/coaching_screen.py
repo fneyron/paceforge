@@ -67,7 +67,10 @@ BUILD_OPTIONS = {
     "levels": [(n, BUILD_LEVELS[n]) for n in cp.CUSTOM_LEVELS],
     "reps": list(range(cp.CUSTOM_REPS[0], cp.CUSTOM_REPS[1] + 1)),
     "efforts": [(x, cp.secs(x)) for x in cp.CUSTOM_EFFORTS],
+    "distances": [(f"m{x}", f"{x}{NBSP}m") for x in cp.CUSTOM_DISTANCES],  # an effort as a distance (« 8 × 400 m »)
+    "offered": [str(x) for x in cp.CUSTOM_EFFORTS] + [f"m{x}" for x in cp.CUSTOM_DISTANCES],
     "recups": [(x, cp.secs(x) if x else "Aucune") for x in cp.CUSTOM_RECUPS],
+    "rests": list(cp.CUSTOM_RECUPS), "secs": cp.secs,
     "ends": [(x, hm(x) if x else "Aucun") for x in cp.CUSTOM_ENDS],
     "blocs": list(range(1, cp.CUSTOM_BLOCS + 1)),
 }
@@ -235,6 +238,95 @@ def _easy_pace(critical, climb: bool) -> str | None:
     return f"pas plus vite que {cv.pace_label(pace.easy_cap(critical))}{NNBSP}/km"
 
 
+DENSE_FROM = 4  # choix pratique: from four efforts chained (a pyramid), one line says them all; the drawing shows each
+
+
+def _size(p: dict) -> str:
+    return f"{int(p['m'])}{NBSP}m" if p.get("m") else short_dur(p["s"] / 60)
+
+
+def _span(values: list[float], say) -> str:
+    return say(min(values)) if min(values) == max(values) else f"{say(min(values))} à {say(max(values))}"
+
+
+def _part_aim(p: dict, kind: str, critical, reference) -> tuple[list[str], tuple[int, int] | None, float | None]:
+    """One effort's targets, its heart-rate range and the s/km it is run at: the pace typed (and the time a
+    distance is run in), else its level's band as for the plan's own blocks."""
+    level = int(p.get("level") or 3)
+    fast = level >= 4
+    targets: list[str] = []
+    per_km = None
+    if kind == cp.HILLS:
+        targets.append("en côte, à l’effort")
+    elif p.get("pace"):
+        per_km = float(p["pace"])
+        targets.append(f"{cp.pace_said(per_km)}{NNBSP}/km")
+        if p.get("m"):
+            targets.append(f"en {cp.clock(p['s'])}".replace(" ", NBSP))
+    elif critical is not None and level >= 3:
+        lo, hi = pace.vo2max(critical) if fast else pace.threshold(critical)
+        targets.append(f"{cv.pace_range(lo, hi)}{NNBSP}/km")
+        per_km = (lo + hi) / 2
+    elif critical is not None:
+        per_km = pace.easy_cap(critical)
+        targets.append(f"pas plus vite que {cv.pace_label(per_km)}{NNBSP}/km")
+    hr = None
+    if p["s"] / 60 < cp.LAG_MIN:
+        targets.append(SHORT_HR)
+    else:
+        hr = _hr_level(4, reference, fast_bloc=True) if fast else _hr_level(level, reference)
+        if hr:
+            targets.append(f"{_bpm(hr)} en fin d’effort" if fast else _bpm(hr))
+    return targets, hr, per_km
+
+
+def _chain_lines(lines: list[dict], step: dict, kind: str, critical, reference) -> float | None:
+    """The lines of a block whose efforts are chained, or are a distance or a typed pace: one per effort — « 8 ×
+    150 m », « puis 600 m », each with its targets —, its recovery after it; from DENSE_FROM efforts, one line for
+    them all. Returns the km run at the targets, None when an effort has no pace."""
+    parts, reps = cp.parts_of(step), int(step.get("reps") or 0)
+    way = "en descente" if kind == cp.HILLS else "trot"
+    trot = pace.easy_cap(critical) + 60 if critical is not None else None  # (H) as plan_lines': a minute slower
+    km, paced = 0.0, True
+    aims = [_part_aim(p, kind, critical, reference) for p in parts]
+    for i, (p, (_t, _hr, per_km)) in enumerate(zip(parts, aims, strict=True)):
+        last = i == len(parts) - 1
+        if per_km:
+            km += reps * (p["m"] / 1000 if p.get("m") else p["s"] / per_km)
+        else:
+            paced = False
+        if p.get("recup") and trot:
+            km += (reps - 1 if last else reps) * p["recup"] / trot
+    if len(parts) >= DENSE_FROM:
+        targets: list[str] = []
+        typed = [float(p["pace"]) for p in parts if p.get("pace")]
+        if kind == cp.HILLS:
+            targets.append("en côte, à l’effort")
+        elif len(typed) == len(parts):
+            targets.append(f"{_span(typed, cp.pace_said).replace(' à ', '–')}{NNBSP}/km")
+        else:  # the band of its hardest effort
+            top = max(zip(parts, aims, strict=True), key=lambda x: int(x[0].get("level") or 3))[1][0]
+            targets += [t for t in top[:1] if t.endswith("/km")]
+        hr = max((a[1] for a in aims if a[1]), default=None)
+        targets.append(_bpm(hr) if hr else SHORT_HR)
+        metres = [p["m"] for p in parts if p.get("m")]
+        dur = (_span(metres, lambda m: f"{int(m)}{NBSP}m") if len(metres) == len(parts) else
+               _span([p["s"] / 60 for p in parts], short_dur) if not metres else "")
+        lines.append({"what": f"{reps} × {len(parts)}{NBSP}efforts", "dur": dur, "targets": targets, "effort": True,
+                      "level": int(step.get("level") or 3), "hr": hr})
+        rests = [p["recup"] / 60 for p in parts if p.get("recup")]
+        if rests:
+            lines.append({"what": "Récup", "dur": _span(rests, short_dur), "targets": [way], "level": 1})
+        return km if paced else None
+    for i, (p, (targets, hr, _per_km)) in enumerate(zip(parts, aims, strict=True)):
+        last = i == len(parts) - 1
+        lines.append({"what": f"puis {_size(p)}" if i else f"{reps} × {_size(p)}", "dur": "", "targets": targets,
+                      "effort": True, "level": int(p.get("level") or 3), "hr": hr})
+        if p.get("recup") and (not last or reps > 1):
+            lines.append({"what": "Récup", "dur": short_dur(p["recup"] / 60), "targets": [way], "level": 1})
+    return km if paced else None
+
+
 def plan_lines(row, *, critical=None, reference=None, goal: cp.Goal | None = None, ftp: float | None = None) -> dict:
     """« Prévu » as a small table: {lines: [{what, dur, targets: [str]}], total, distance, feel, fixed}.
     Each line one block of the session — « Échauffement · 15 min · pas plus vite que 5:40 /km · 120–150 bpm »,
@@ -282,7 +374,13 @@ def plan_lines(row, *, critical=None, reference=None, goal: cp.Goal | None = Non
         t = step.get("t")
         level = int(step.get("level") or 2)
         hr = None
-        if t == "bloc":
+        if t == "bloc" and step.get("parts") and not bike:
+            run_km = _chain_lines(lines, step, kind, critical, reference)
+            if run_km is None:
+                timed = False
+            else:
+                km += run_km
+        elif t == "bloc":
             reps, effort, recov = int(step.get("reps") or 0), float(step.get("effort") or 0), float(step.get("recup") or 0)
             targets = []
             fast = level >= 4
@@ -1289,6 +1387,8 @@ def page(state: co.State, *, d: date | None = None, w: date | None = None, m: da
                   for k in cp.EDITABLE],
         "kinds_run": cp.KINDS, "kinds_bike": cp.KINDS_BIKE,
         "build": BUILD_OPTIONS,
+        # the athlete's pace by level, to sum a distance without a typed pace as the server does (read_built)
+        "build_paces": {n: round(pace.by_level(ctx.critical).get(n) or cp.CUSTOM_PACE[n]) for n in cp.CUSTOM_LEVELS},
         "weekdays": list(JOURS),
         # the AI's adjustments of the day shown (plan_ai.adjustments: empty for a follower and while it is off)
         "adjustments": adjustments or [], "ai": ctx.ai,
