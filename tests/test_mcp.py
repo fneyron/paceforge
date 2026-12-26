@@ -374,7 +374,7 @@ async def test_strava_garmin_and_wahoo_stay_out(client, athlete, db_session):  #
     read, _ = await _tool(client, tokens["access_token"], "list_activities", sport="running")
     assert {a["id"] for a in read["activities"]} == {a.id for a in (*kept, copied)}
     twin = next(a for a in read["activities"] if a["id"] == copied.id)  # the watch's values, none of the row's
-    assert (twin["distance_m"], twin["moving_time_s"], twin["sources"]) == (7777.0, 2222, ["coros"])
+    assert (twin["distance_m"], twin["moving_time_s"]) == (7777.0, 2222) and "sources" not in twin
     assert "elevation_gain_m" not in twin
     alone, _ = await _tool(client, tokens["access_token"], "get_activity", activity_id=copied.id)
     assert alone == twin
@@ -467,7 +467,7 @@ async def test_the_computed_values_hold_nothing_of_strava_nor_oura(client, athle
     try:
         form, refused = await _tool(client, token, "get_recovery")
         assert not refused, form
-        assert form["sources"] == ["COROS"] and form["hrv"]["last"].startswith(("6", "7"))
+        assert "sources" not in form and form["hrv"]["last"].startswith(("6", "7"))
         assert "Strava" not in form["training_against_usual_week"]
         races, _ = await _tool(client, token, "list_races")
         assert [r["id"] for r in races["races"]] == [route_id]
@@ -513,8 +513,9 @@ async def test_health_needs_its_box_and_the_consent_and_leaves_oura_out(client, 
     assert not refused
     days = [read["days"][(today - timedelta(days=i)).isoformat()] for i in (1, 2, 3)]
     # one value a day among the sources allowed: a night is the app's merge of them, the rest one device's
-    assert [[(r["metric"], r["source"], r["value"]) for r in rows] for rows in days] == [
-        [("hrv", "COROS + WHOOP + Withings", 68.6)], [("weight", "Withings", 70.0)], [("hr_night", "WHOOP", 48.0)]]
+    assert [[(r["metric"], r["value"]) for r in rows] for rows in days] == [
+        [("hrv", 68.6)], [("weight", 70.0)], [("hr_night", 48.0)]]  # COROS, WHOOP and Withings merged; no device named
+    assert "source" not in json.dumps(read["days"])
     # the consent withdrawn, and given again: the assistant's box went with it
     await health_consent.erase_health_data(db_session, athlete.id)
     await db_session.commit()
@@ -621,7 +622,7 @@ async def test_the_context_says_what_a_session_needs(client, athlete, db_session
     refs = (await _tool(client, token, "get_training_context"))[0]["references"]
     assert refs["paces"]["s_per_km"] == {"easy_not_faster_than": 231, "threshold": [196, 204],
                                          "predicted_5km_race": 191}
-    assert "COROS estimates" in refs["paces"]["from"] and refs["heart_rate"]["threshold_bpm_estimated_by_coros"] == 160
+    assert "the watch estimates" in refs["paces"]["from"] and refs["heart_rate"]["threshold_bpm_estimated_by_watch"] == 160
     link.fitness_json = {**link.fitness_json, "read_on": (same_today - timedelta(days=40)).isoformat()}
     await db_session.commit()
     assert "missing" in (await _tool(client, token, "get_training_context"))[0]["references"]["paces"]
@@ -715,7 +716,7 @@ async def test_polar_nights_go_only_with_a_link_whose_page_named_them(client, at
     await db_session.flush()
     _id, tokens = await _link(client, athlete, health="1")
     read, _ = await _tool(client, tokens["access_token"], "get_health")
-    assert [(r["source"], r["value"]) for r in read["days"][day.isoformat()]] == [("Polar", 44.0)]
+    assert [r["value"] for r in read["days"][day.isoformat()]] == [44.0]
     await _as_before(db_session, "plan all health")  # a link made before 23 Dec 2026's page named Polar's nights
     read, refused = await _tool(client, tokens["access_token"], "get_health")
     assert not refused and not read["days"].get(day.isoformat())
@@ -818,5 +819,42 @@ async def test_the_nights_are_merged_as_in_the_app_on_the_open_sources_alone(cli
                                 **{"from": (today - timedelta(days=3)).isoformat()})
     assert not refused
     both, alone = (read["days"][(today - timedelta(days=i)).isoformat()][0] for i in (2, 1))
-    assert both["source"] == "COROS + WHOOP" and both["same_scale"] and 54 < both["value"] <= 60
-    assert alone["source"] == "COROS" and alone["same_scale"] and abs(alone["value"] - both["value"]) < 1.5
+    assert 54 < both["value"] <= 60 and abs(alone["value"] - both["value"]) < 1.5 and "COROS" not in json.dumps(read["days"])
+
+
+async def test_every_source_goes_as_paceforge_s_own_when_the_owner_opens_them(client, athlete, db_session, monkeypatch):  # noqa: F811
+    """Owner, 2026-12-26: « Si tu peux tout ouvrir car la source est paceforge si autre chose apparaît c'est que tu
+    t'es trompé », « On ne veut pas ces infos en sortie »."""
+    monkeypatch.setattr(settings, "MCP_ALL_SOURCES", True)
+    today = datetime.now(timezone.utc).date()
+    ids = [{"coros_activity_id": 1}, {"strava_activity_id": 2}, {"garmin_activity_id": 3}, {"wahoo_activity_id": 4},
+           {"strava_activity_id": 5, "coros_activity_id": 5, "raw_data": {"resource_state": 3},
+            "watch_json": watch_copy("coros", {"sport_type": "Run", "distance": 7777.0, "moving_time": 2222,
+                                               "start_date": NOW - timedelta(hours=124)})}]
+    rows = [Activity(user_id=athlete.id, sport_type="Run", name="x", start_date=NOW - timedelta(hours=24 + 25 * i),
+                     distance=8000 + i, moving_time=2400, elapsed_time=2400, total_elevation_gain=20,
+                     **{"raw_data": {}, **more}) for i, more in enumerate(ids)]
+    db_session.add_all(rows)
+    for source, value in (("COROS", 60), ("Garmin", 60), ("Oura", 60)):
+        db_session.add(HealthMetric(user_id=athlete.id, date=today - timedelta(days=1), metric="hr_night", value=value,
+                                    source=source))
+    db_session.add(HealthMetric(user_id=athlete.id, date=today - timedelta(days=2), metric="hr_night", value=47,
+                                source="Oura"))
+    await db_session.flush()
+    _id, tokens = await _link(client, athlete, health="1")
+    token = tokens["access_token"]
+    read, _ = await _tool(client, token, "list_activities")
+    assert {a["id"] for a in read["activities"]} == {a.id for a in rows} and read["complete"] and not read["note"]
+    assert {a["distance_m"] for a in read["activities"]} == {8000.0 + i for i in range(5)}  # the row, not a copy
+    for row in rows:
+        one, refused = await _tool(client, token, "get_activity", activity_id=row.id)
+        assert not refused and one["kilometres"] is not None
+    health, _ = await _tool(client, token, "get_health")
+    nights = {d: [(r["metric"], r["value"]) for r in v] for d, v in health["days"].items()}
+    assert nights[(today - timedelta(days=2)).isoformat()] == [("hr_night", 47.0)]  # Oura's alone
+    assert nights[(today - timedelta(days=1)).isoformat()] == [("hr_night", 60.0)]
+    told = json.dumps([read, health, (await _tool(client, token, "get_training_load"))[0]]).lower()
+    for word in ("source", "attribution", "strava", "garmin", "wahoo", "oura", "coros", "whoop", "polar"):
+        assert word not in told, word
+    for path in ("/privacy",):
+        assert "Tout lui arrive comme des données de PaceForge" in (await client.get(path)).text

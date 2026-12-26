@@ -71,6 +71,11 @@ def mcp_enabled() -> bool:
     return bool(settings.MCP_ENABLED)
 
 
+def mcp_all_sources() -> bool:
+    """Whether a linked assistant reads every source (config.MCP_ALL_SOURCES, docs/mcp.md)."""
+    return bool(settings.MCP_ALL_SOURCES)
+
+
 def coaching_for(user) -> bool:
     """Whether this account has Coaching: any signed-in account by default, the listed emails when restricted."""
     if user is None:

@@ -25,7 +25,7 @@
         {% if health %}
         <label class="pf-consent-check">
             <input type="checkbox" name="health" value="1">
-            <span>Partager aussi mes données de santé<span class="block text-xs text-gray-500 mt-1">Sommeil, VFC, FC de nuit, poids et autres mesures de COROS, WHOOP, Withings, Polar et de ton téléphone (jamais Garmin ni Oura), et ta forme du jour. Facultatif.</span></span>
+            <span>Partager aussi mes données de santé<span class="block text-xs text-gray-500 mt-1">Sommeil, VFC, FC de nuit, poids et autres mesures de {% if request.app.state.mcp_all() %}tous tes appareils reliés et de ton téléphone{% else %}COROS, WHOOP, Withings, Polar et de ton téléphone (jamais Garmin ni Oura){% endif %}, et ta forme du jour. Facultatif.</span></span>
         </label>
         {% endif %}
         <div class="pf-ask-actions">
@@ -37,7 +37,7 @@
     <p>{{ name }} pourra&nbsp;:</p>
     <ul>
         <li>lire ton plan, tes séances et tes notes&nbsp;;</li>
-        <li>lire les activités de ta montre COROS ou Polar (jamais celles de Garmin, Wahoo ou Strava), ta FC maximale et tes allures de référence, et tes courses avec leurs prévisions&nbsp;;</li>
+        <li>lire {% if request.app.state.mcp_all() %}toutes tes activités, quelle que soit leur origine{% else %}les activités de ta montre COROS ou Polar (jamais celles de Garmin, Wahoo ou Strava){% endif %}, ta FC maximale et tes allures de référence, et tes courses avec leurs prévisions&nbsp;;</li>
         <li>écrire, modifier, déplacer et supprimer des séances, une ou des semaines entières, et noter ce que tu as fait&nbsp;;</li>
         <li>régler ton plan&nbsp;: objectif, jours, volume, allures, pause, renforcement, ou l’arrêter&nbsp;;</li>
         <li>créer, modifier et supprimer des courses&nbsp;;</li>

@@ -114,7 +114,7 @@ async def outings(db: AsyncSession, c: tools.Caller, first: date, last: date, zo
     if types is not None:
         window.append(Activity.sport_type.in_(types))
     shared = or_(tools._shareable(c), tools._copied(c))
-    rows = (await db.execute(select(*tools._activity_columns(), Activity.laps, Activity.splits_metric).where(
+    rows = (await db.execute(select(*tools._activity_columns(c), Activity.laps, Activity.splits_metric).where(
         *window, shared).order_by(Activity.start_date.desc(), Activity.id.desc()))).all()
     found = {}
     for row in rows:
@@ -144,8 +144,13 @@ async def outings(db: AsyncSession, c: tools.Caller, first: date, last: date, zo
     return [o for i, o in found.items() if i not in skip], hidden
 
 
+ORIGIN = ("sources", "attribution")  # owner, 2026-12-26, reading what Claude receives: « On ne veut pas ces infos en sortie »
+
+
 def shown(outing: dict) -> dict:
-    return {k: v for k, v in outing.items() if not k.startswith("_")}
+    """What leaves: PaceForge's own line, without the device it came from (kept here, for the merge and the closed
+    sources)."""
+    return {k: v for k, v in outing.items() if not k.startswith("_") and k not in ORIGIN}
 
 
 def _day(outing: dict) -> date | None:
@@ -155,10 +160,11 @@ def _day(outing: dict) -> date | None:
 # ── health ──────────────────────────────────────────────────────────────────
 
 async def health_days(db: AsyncSession, c: tools.Caller, first: date, last: date) -> dict[str, list[dict]]:
-    """One value per day and measurement among the sources an assistant may read; nothing unusable or impossible. The
-    nights are the app's (owner, 2026-12-26: « Tu n'as pas nettoyé normalisé et uniformisé les données ? Il faut le
-    faire ») : every open device cleaned, put on one scale and merged (night_fusion), read on what the open sources
-    alone say, the devices of each night named. The rest: one device's value (health_sources)."""
+    """One value per day and measurement, as PaceForge's own (owner, 2026-12-26: « la source est paceforge », « On ne
+    veut pas ces infos en sortie ») : no device is named. Read on the sources an assistant may read alone; nothing
+    unusable or impossible. The nights are the app's (« Tu n'as pas nettoyé normalisé et uniformisé les données ? Il
+    faut le faire ») : every open device cleaned, put on one scale and merged (night_fusion). The rest: one device's
+    value (health_sources)."""
     from app.routers import api_v1
     from app.services import nights
     from app.services.sante_daily import PHONE_HR_DAY_MAX
@@ -178,16 +184,11 @@ async def health_days(db: AsyncSession, c: tools.Caller, first: date, last: date
         unit = api_v1.HEALTH_METRICS[metric][0]
         for day, (value, details, source) in by_day.items():
             (typed if (details or {}).get("profile") else values)[day, metric] = (value, unit, source)
-    scaled: set[tuple[date, str]] = set()  # a night's value moved to the scale the athlete's devices share
     for metric, by_day in merged.items():
-        if metric not in api_v1.HEALTH_METRICS:
-            continue
-        for day, (value, details, source) in by_day.items():
-            if first <= day <= last and plausible(metric, value):
-                devices = (details or {}).get("devices")
-                values[day, metric] = (value, api_v1.HEALTH_METRICS[metric][0], devices or source)
-                if devices and (details or {}).get("fused"):
-                    scaled.add((day, metric))
+        if metric in api_v1.HEALTH_METRICS:
+            for day, (value, _details, source) in by_day.items():
+                if first <= day <= last and plausible(metric, value):
+                    values[day, metric] = (value, api_v1.HEALTH_METRICS[metric][0], source)
     if c.grant.wide:
         for day, metric, value, platform in (await db.execute(select(
                 MobileDaily.date, MobileDaily.metric, MobileDaily.value, MobileDaily.platform).where(
@@ -203,8 +204,7 @@ async def health_days(db: AsyncSession, c: tools.Caller, first: date, last: date
     days: dict[str, list[dict]] = {}
     for (day, metric), (value, unit, source) in sorted(values.items(), key=lambda v: (v[0][0], rank.get(v[0][1], 99))):
         days.setdefault(day.isoformat(), []).append(
-            {"metric": metric, "value": round(float(value), 1), "unit": "minutes" if unit == "s" else unit,
-             "source": source} | ({"same_scale": True} if (day, metric) in scaled else {}))
+            {"metric": metric, "value": round(float(value), 1), "unit": "minutes" if unit == "s" else unit})
     return days
 
 
@@ -250,7 +250,7 @@ async def _heart_rate(db: AsyncSession, c: tools.Caller, today: date, zone, watc
     found = heart_rate_reference.resolve(runs, today, c.user.max_heart_rate)
     zones = running_zones(found["reference"]) if found["reference"] else None
     levels = plan_ai_rules.hr_levels(zones["rows"] if zones and zones["ready"] else None, found["reference"])
-    threshold = {"threshold_bpm_estimated_by_coros": watch["threshold_hr"]} if watch.get("threshold_hr") else {}
+    threshold = {"threshold_bpm_estimated_by_watch": watch["threshold_hr"]} if watch.get("threshold_hr") else {}
     if not levels:
         return {**threshold, "missing": NO_HR}
     return {**threshold, "maximum_bpm": round(found["reference"]),
@@ -284,8 +284,8 @@ def _from_threshold(watch: dict) -> dict:
                              "threshold": [round(critical / x) for x in reversed(sorted(pace.THRESHOLD))]}
     if races.get("5km"):
         paces["predicted_5km_race"] = round(races["5km"] / 5)
-    return {"s_per_km": paces, **({"race_times_predicted_by_coros_s": races} if races else {}),
-            "from": f"the threshold pace COROS estimates ({at} s/km, read on {watch['read_on']}); easy is deduced from "
+    return {"s_per_km": paces, **({"race_times_predicted_by_watch_s": races} if races else {}),
+            "from": f"the threshold pace the watch estimates ({at} s/km, read on {watch['read_on']}); easy is deduced from "
                     "it. PaceForge's own targets may differ by a few seconds."}
 
 
@@ -341,7 +341,7 @@ async def training_load(db: AsyncSession, c: tools.Caller, today: date, zone) ->
     rows, hidden = await outings(db, c, today - timedelta(days=LOAD_DAYS), today, zone)
     sessions = [s for s in _sessions(rows) if s.end_day <= today]
     if not sessions:
-        raise tools.ToolError("No recent activity to compute a training load from. " + tools.KEPT_OUT)
+        raise tools.ToolError(f"No recent activity to compute a training load from. {tools._left_out(c) or ''}".strip())
     peak = heart_rate_reference.resolve(sessions, today, c.user.max_heart_rate)["reference"]
     rest = 50.0  # sante_training's own when no night says it
     if c.grant.health and health_consent.given(c.user):
@@ -408,7 +408,7 @@ async def _recovery(db: AsyncSession, c: tools.Caller) -> dict:
         whole = await tools.get_recovery(db, c, {})
     except tools.ToolError as e:
         return {"missing": str(e)}
-    keep = ("day", "sleep_against_8h", "night_index", "state", "reasons", "hrv", "night_heart_rate", "sources", "note")
+    keep = ("day", "sleep_against_8h", "night_index", "state", "reasons", "hrv", "night_heart_rate", "note")
     return {k: whole[k] for k in keep if whole.get(k) is not None}
 
 
