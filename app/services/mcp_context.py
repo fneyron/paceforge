@@ -21,6 +21,7 @@ from app.services import coaching as co
 from app.services import coaching_plan as cp
 from app.services import health_consent, mcp_actions
 from app.services import mcp_tools as tools
+from app.services.night_fusion import PAIR_DAYS
 from app.services.activity_dedupe import duplicate_representatives, is_false_start, same_recording, sport_group
 
 logger = logging.getLogger(__name__)
@@ -154,8 +155,10 @@ def _day(outing: dict) -> date | None:
 # ── health ──────────────────────────────────────────────────────────────────
 
 async def health_days(db: AsyncSession, c: tools.Caller, first: date, last: date) -> dict[str, list[dict]]:
-    """One value per day and measurement, from one device (health_sources: the watches, the
-    phone last; one device's own value, never a merged one: its source is said) among the sources an assistant may read; nothing unusable or impossible."""
+    """One value per day and measurement among the sources an assistant may read; nothing unusable or impossible. The
+    nights are the app's (owner, 2026-12-26: « Tu n'as pas nettoyé normalisé et uniformisé les données ? Il faut le
+    faire ») : every open device cleaned, put on one scale and merged (night_fusion), read on what the open sources
+    alone say, the devices of each night named. The rest: one device's value (health_sources)."""
     from app.routers import api_v1
     from app.services import nights
     from app.services.sante_daily import PHONE_HR_DAY_MAX
@@ -169,10 +172,22 @@ async def health_days(db: AsyncSession, c: tools.Caller, first: date, last: date
     with tools._only_shared(db, c):
         chosen = await nights.read_rows(db, c.user.id, first, last, tuple(api_v1.HEALTH_METRICS),
                                         lambda r: plausible(r.metric, r.value), merge=False)
+        merged = await nights.read_rows(db, c.user.id, min(first, last - timedelta(days=PAIR_DAYS)), last,
+                                        nights.NIGHT_ROWS, lambda r: plausible(r.metric, r.value))
     for metric, by_day in chosen.items():
         unit = api_v1.HEALTH_METRICS[metric][0]
         for day, (value, details, source) in by_day.items():
             (typed if (details or {}).get("profile") else values)[day, metric] = (value, unit, source)
+    scaled: set[tuple[date, str]] = set()  # a night's value moved to the scale the athlete's devices share
+    for metric, by_day in merged.items():
+        if metric not in api_v1.HEALTH_METRICS:
+            continue
+        for day, (value, details, source) in by_day.items():
+            if first <= day <= last and plausible(metric, value):
+                devices = (details or {}).get("devices")
+                values[day, metric] = (value, api_v1.HEALTH_METRICS[metric][0], devices or source)
+                if devices and (details or {}).get("fused"):
+                    scaled.add((day, metric))
     if c.grant.wide:
         for day, metric, value, platform in (await db.execute(select(
                 MobileDaily.date, MobileDaily.metric, MobileDaily.value, MobileDaily.platform).where(
@@ -189,7 +204,7 @@ async def health_days(db: AsyncSession, c: tools.Caller, first: date, last: date
     for (day, metric), (value, unit, source) in sorted(values.items(), key=lambda v: (v[0][0], rank.get(v[0][1], 99))):
         days.setdefault(day.isoformat(), []).append(
             {"metric": metric, "value": round(float(value), 1), "unit": "minutes" if unit == "s" else unit,
-             "source": source})
+             "source": source} | ({"same_scale": True} if (day, metric) in scaled else {}))
     return days
 
 

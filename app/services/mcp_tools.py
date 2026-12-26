@@ -489,8 +489,9 @@ async def get_health(db: AsyncSession, c: Caller, args: dict) -> dict:
     today = datetime.now(await api_v1._zone(db, c.user)).date()
     first, last = _span(args, today - timedelta(days=HEALTH_DAYS - 1), today)
     days = await mcp_context.health_days(db, c, first, last)
-    note = (f"{coros_data.FITNESS_ONLY} One value per day and measurement, from the source PaceForge prefers. Say each "
-            f"value's source with it. {CLOSED}")
+    note = (f"{coros_data.FITNESS_ONLY} One value per day and measurement. A night seen by several devices is their "
+            f"mean, each device first put on the athlete's common scale (`same_scale`): `source` names them, say it "
+            f"with the value. {CLOSED}")
     return {"from": first.isoformat(), "to": last.isoformat(), "days": days,
             "note": note if c.grant.wide else f"{note} {RELINK}"}
 

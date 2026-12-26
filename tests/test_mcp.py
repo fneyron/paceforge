@@ -512,9 +512,9 @@ async def test_health_needs_its_box_and_the_consent_and_leaves_oura_out(client, 
     read, refused = await _tool(client, tokens["access_token"], "get_health")
     assert not refused
     days = [read["days"][(today - timedelta(days=i)).isoformat()] for i in (1, 2, 3)]
-    # one value a day, by the app's rule among the sources allowed: the preferred one, then the watches in order
+    # one value a day among the sources allowed: a night is the app's merge of them, the rest one device's
     assert [[(r["metric"], r["source"], r["value"]) for r in rows] for rows in days] == [
-        [("hrv", "COROS", 55.0)], [("weight", "Withings", 70.0)], [("hr_night", "WHOOP", 48.0)]]
+        [("hrv", "COROS + WHOOP + Withings", 68.6)], [("weight", "Withings", 70.0)], [("hr_night", "WHOOP", 48.0)]]
     # the consent withdrawn, and given again: the assistant's box went with it
     await health_consent.erase_health_data(db_session, athlete.id)
     await db_session.commit()
@@ -800,3 +800,23 @@ async def test_the_second_address_is_the_same_server(client, athlete):  # noqa: 
     r = await client.post("/mcp/2", json={"jsonrpc": "2.0", "id": 1, "method": "tools/list"},
                           headers={"Authorization": f"Bearer {tokens['access_token']}"})
     assert {"create_race", "update_plan"} <= {t["name"] for t in r.json()["result"]["tools"]}
+
+
+async def test_the_nights_are_merged_as_in_the_app_on_the_open_sources_alone(client, athlete, db_session):  # noqa: F811
+    """Owner, 2026-12-26: « Tu n'as pas nettoyé normalisé et uniformisé les données ? Il faut le faire »."""
+    today = datetime.now(timezone.utc).date()
+    det = {"method": HRV_METHOD, "n": 90}
+    for back in range(1, 15):  # COROS reads 60, WHOOP 10 % lower the same nights; Garmin's 90 must never weigh
+        for source, value in (("COROS", 60), ("WHOOP", 54), ("Garmin", 90)):
+            if source == "WHOOP" and back == 1:
+                continue
+            db_session.add(HealthMetric(user_id=athlete.id, date=today - timedelta(days=back), metric="hrv",
+                                        value=value, source=source, details=det))
+    await db_session.flush()
+    _id, tokens = await _link(client, athlete, health="1")
+    read, refused = await _tool(client, tokens["access_token"], "get_health",
+                                **{"from": (today - timedelta(days=3)).isoformat()})
+    assert not refused
+    both, alone = (read["days"][(today - timedelta(days=i)).isoformat()][0] for i in (2, 1))
+    assert both["source"] == "COROS + WHOOP" and both["same_scale"] and 54 < both["value"] <= 60
+    assert alone["source"] == "COROS" and alone["same_scale"] and abs(alone["value"] - both["value"]) < 1.5
