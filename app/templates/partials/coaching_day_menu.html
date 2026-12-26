@@ -1,9 +1,11 @@
-{#- The day chosen in the calendar: what it holds and what can be done with it. One block, two ways in: « + », and on a
-    phone a tap on a day (coaching-calendar.js, `.is-day`), where « + »'s menu rises from the bottom as the day's panel
-    (owner, 23 Dec 2026: « C’est quoi le mieux en ux ? […] faut peut être jour puis séance ? »; docs/coaching.md ›
-    « Les écrans »). Drawn with the page (coaching.html), then sent again beside every swap of the calendar (`swapped`,
-    routers.coaching._main) so that it always names the day shown.
-    `.is-dayonly` is read only when a day was tapped, `.is-plusonly` only from « + » (a day gone by: today's actions).
+{#- The day chosen in the calendar: what can be done with it, and what it holds. One block: « + »'s menu, the only
+    place of « Une séance », « Un événement », « Je suis indisponible » and « Faire une pause », on a phone as on a
+    wide screen (owner, 26 Dec 2026: « ils sont à plusieurs endroit uniformisé et met la ou c’est le plus pertinent »;
+    docs/coaching.md › « Les écrans »). On a phone, a day tapped in the month raises the same block as the day's
+    panel, which only lists what the day holds (coaching-calendar.js, `.is-day`). Drawn with the page
+    (coaching.html), then sent again beside every swap of the calendar (`swapped`, routers.coaching._main) so that it
+    always names the day shown.
+    `.is-dayonly` is read only in the day's panel, `.is-plusonly` only from « + » (a day gone by: today's actions).
     Expects `p`, `scope`. -#}
 {% from "partials/_icons.html" import icon %}
 {% from "partials/_coach_visuals.html" import days %}
@@ -37,7 +39,7 @@
         {% endfor %}
         {% if not (dt.sessions or dt.extras or dt.strength or events) %}<p class="pf-coach-menu-none">{{ "En pause." if dt.paused else "Indispo ce jour." if dt.off else "Rien de prévu ce jour." if dt.can_add or dt.iso >= p.today else "Rien ce jour-là." }}</p>{% endif %}
     </div>
-    {% if not scope.readonly %}<div class="pf-coach-menu-acts{{ ' is-plusonly' if not dt.can_add }}">
+    {% if not scope.readonly %}<div class="pf-coach-menu-acts is-plusonly">
     <a id="coach-add-session"{% if dt.can_add %} data-add-session{% endif %} href="{{ scope.base }}?jour={{ day }}&amp;ajout=1#coach-add">{{ icon("plus", "w-5 h-5", "2") }}<span>Une séance</span></a>
     {% if not scope.coach %}<a id="coach-add-event" href="/coaching/evenements/nouveau?jour={{ day }}">{{ icon("flag", "w-5 h-5", "1.9") }}<span>Un événement<small>Sortie de groupe, stage, course à plusieurs</small></span></a>{% endif %}
     {% if dt.can_off %}<form method="post" action="{{ scope.base }}/days/{{ dt.iso }}/indispo" hx-post="{{ scope.base }}/days/{{ dt.iso }}/indispo" hx-target="#coach-main" hx-swap="outerHTML">

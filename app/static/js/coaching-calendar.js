@@ -6,8 +6,8 @@
      the month), Home / End go to the first and last day, Enter opens the day (the days are links).
    - A tap on a phone opens what it touches (owner, 23 Dec 2026: « C'est quoi le mieux en ux ? »): in the week, a
      session opens over the page, an event its page; a date, an empty day, any day of the month (its cells are too
-     small to aim at a session) opens the day's panel, from the bottom: its sessions, then « Une séance », « Un
-     événement », « Je suis indisponible » (partials/coaching_day_menu.html, the same block as « + »);
+     small to aim at a session) is chosen, and « + » acts on it. In the month the day's panel rises from the bottom
+     with what the day holds (partials/coaching_day_menu.html, the same block as « + »), each one tap away;
      « Retour » or the phone's back closes it; it stays open through the swaps of its own actions; a notification's
      « C'était comment ? » (#ressenti) opens the session to rate. A session done with a run has no such detail: its
      card and its block in the calendar open the run's page (owner, 23 Dec 2026).
@@ -108,7 +108,10 @@
     document.addEventListener(name, function () { var p = page(); if (p) p.classList.remove('is-loading'); });
   });
   // ── a session on a phone: the short card opens its whole detail over the page ──
-  var PHONE = matchMedia('(max-width: 899px)'), sheet = null;
+  // `origin`: the page a session was opened from by its address (Santé's « Séance du jour »): « Retour » goes back there,
+  // not to the calendar under it, never asked for (owner, 26 Dec 2026: « Je clique sur séance du jour depuis santé et
+  // je reviens jatterie sur coaching »; docs/navigation.md)
+  var PHONE = matchMedia('(max-width: 899px)'), sheet = null, origin = null;
   function articleOf(id) { return id && document.querySelector('.pf-cal-session[data-sid="' + id + '"]'); }
   function show(art, push) {
     if (!art) return;
@@ -119,7 +122,17 @@
     if (opener) opener.setAttribute('aria-expanded', 'true');
     document.documentElement.classList.add('pf-sheet-open');
     sheet = art.dataset.sid;
+    if (origin && origin.sid !== sheet) origin = null;
     if (push && history.pushState) history.pushState({ pfSheet: sheet }, '', location.href);
+  }
+  // opened by the address: from another page, no step is added to the history, whose way back is that page already
+  function showAsked(art) {
+    var from = window.paceforgeCameFrom;
+    window.paceforgeCameFrom = null;
+    if (!art) return;
+    origin = from && window.paceforgeBackTo ? { sid: art.dataset.sid, url: from.url } : null;
+    show(art, !origin);
+    if (origin && history.replaceState) history.replaceState({ pfSheet: sheet }, '', location.href);
   }
   function openSession(art) {
     show(art, true);
@@ -145,6 +158,14 @@
     var close = event.target.closest && event.target.closest('[data-sclose]');
     if (!close) return;
     event.preventDefault();
+    if (origin && origin.sid === sheet) {
+      var to = origin.url;
+      origin = null;
+      if (history.replaceState) history.replaceState(null, '', location.href);
+      window.paceforgeBackTo(to);
+      hide();
+      return;
+    }
     if (history.state && history.state.pfSheet) history.back(); else hide();
   });
   window.addEventListener('popstate', function () { if (sheet && !(history.state && history.state.pfSheet)) hide(); address(); });
@@ -156,12 +177,12 @@
   });
   // ── the day's panel: « + »'s menu, opened on the day tapped ──
   var menu = document.getElementById('coach-addmenu'), sheetOf = menu && menu.querySelector('.pf-coach-menu'), watcher = null;
-  // `bare`: a day of the week tapped — its sessions are on the screen, each one tap away: the panel holds what can be done
-  // with the day and does not list them again (owner, 25 Dec 2026: « On a encore les données du jour en doublon »); a
-  // screen reader still finds them there, and a day gone by, with nothing to do, keeps its list
-  function dayPanel(bare) {
-    if (!menu) return;
-    menu.classList.toggle('is-bare', !!bare);
+  // The four things done with a day (« Une séance », « Un événement », « Je suis indisponible », « Faire une pause ») are
+  // in « + » and nowhere else, on a phone as on a wide screen (owner, 26 Dec 2026: « ils sont à plusieurs endroit
+  // uniformisé et met la ou c’est le plus pertinent »): a day tapped is chosen, and « + » names it. The panel of a
+  // day only lists what the day holds, where the calendar cannot: the month, whose cells name nothing.
+  function dayPanel() {
+    if (!menu || !menu.querySelector('.pf-coach-menu-list > :not(.pf-coach-menu-none)')) return;
     menu.classList.add('is-day');
     menu.open = true;
     sheetOf.focus({ preventScroll: true });
@@ -225,10 +246,8 @@
     document.body.appendChild(a); a.click(); a.remove();
   }
   // « Séance du jour » tapped (#seance-du-jour; owner, 25 Dec 2026): the day's one session opens. A day that holds several (a run
-  // and « Renforcement ») is brought in sight in the week, each one tap away, with no panel that lists them again: the
-  // day's panel is the same whatever way leads to it (owner, 26 Dec 2026: « Pourquoi j’ai encore des diffs »). The
-  // month, whose cells name nothing, opens the panel with its list, as a day tapped there does. A wide screen shows
-  // them beside the calendar.
+  // and « Renforcement ») is brought in sight in the week, each one tap away; the month, whose cells name nothing,
+  // opens the day's list. A wide screen shows them beside the calendar.
   function openDay() {
     history.replaceState(history.state, '', location.pathname + location.search);
     if (!PHONE.matches || !menu) return;
@@ -236,10 +255,10 @@
     if (all.length !== 1) {
       var day = all.length && shown() === 'semaine' && viewOf().querySelector('.pf-cal-day.is-selected');
       if (day) { day.scrollIntoView({ block: 'center' }); day.focus({ preventScroll: true }); }
-      else if (all.length) dayPanel();
+      else dayPanel();
       return;
     }
-    if (all[0].dataset.psession) show(articleOf(all[0].dataset.psession), true); else goTo(all[0].href);
+    if (all[0].dataset.psession) showAsked(articleOf(all[0].dataset.psession)); else goTo(all[0].href);
   }
   // the address names one session: « #seance-12 » (Santé's line of the day) opens it, « #ressenti » (a notification)
   // the one to rate — on its run's page once done; « #seance-du-jour », what the day holds
@@ -249,7 +268,7 @@
     if (one) {
       history.replaceState(history.state, '', location.pathname + location.search);
       var asked = articleOf('s' + one[1]), link = asked && asked.querySelector('a.pf-cal-sopen');
-      if (link) goTo(link.href); else if (asked && PHONE.matches) show(asked, true);
+      if (link) goTo(link.href); else if (asked && PHONE.matches) showAsked(asked);
       return;
     }
     if (location.hash !== '#ressenti') return;
@@ -262,10 +281,11 @@
     if (!PHONE.matches) return;
     var art = target && target.closest('.pf-cal-session');
     if (!art) return;
-    show(art, true);
+    showAsked(art);
     target.scrollIntoView({ block: 'start' });
   }
   rateFromNotification();
+  window.paceforgeCameFrom = null;   // read once: a later tap in this page comes from nowhere
   // back from a page opened inside a session (its activity, its race): that session is open again
   if (history.state && history.state.pfSheet && !sheet) {
     if (PHONE.matches && articleOf(history.state.pfSheet)) show(articleOf(history.state.pfSheet), false);
@@ -318,7 +338,7 @@
     var pick = opened && PHONE.matches && wanted ? articleOf(wanted) : null;
     wanted = null;
     if (pick) { opened = false; openSession(pick); return; }
-    if (opened && PHONE.matches && !moving) dayPanel(shown() === 'semaine');
+    if (opened && PHONE.matches && !moving && shown() === 'mois') dayPanel();
     opened = false;
   });
   mark();
@@ -801,7 +821,7 @@
     }
   }, true);
 
-  // ── « Une séance » (« + », a day's panel) opens the day's form in place when that day can take one, else the link
+  // ── « Une séance » (« + ») opens the day's form in place when that day can take one, else the link
   // opens today's ──
   document.addEventListener('click', function (event) {
     var go = event.target.closest && event.target.closest('[data-add-session]');

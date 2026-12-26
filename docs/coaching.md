@@ -1707,16 +1707,21 @@ d’état qu’il faut expliquer est un défaut. Aucune règle du plan n’a cha
 
 **Ce qu’un toucher ouvre, sur un téléphone** (propriétaire, 23 déc. 2026 : « C’est quoi le mieux en ux ? […] faut peut
 être jour puis séance ? ») : la chose touchée. En semaine, une séance s’ouvre en plein écran, un événement ouvre sa page.
-La date, un jour vide ou un jour du mois (ses cases sont trop petites pour y viser une séance) ouvre **le panneau du
-jour**, qui monte du bas : les séances, sorties et événements du jour (depuis le mois ; depuis la semaine, qui les montre déjà juste
-au‑dessus, seulement les actions : 25 déc. 2026, « On a encore les données du jour en doublon ? » ; et cela quel que soit le chemin, « Séance du jour » de Santé ou d’une notification compris : 26 déc. 2026, « Pourquoi j’ai encore des diffs »), puis « Une séance », « Un événement », « Je suis
-indisponible ». Il se ferme par ×, en touchant le calendrier, en le tirant vers le bas, par Échap ou la touche retour ;
+La date ou un jour vide **choisit le jour**, sans rien ouvrir : « + » porte ce qu’on fait d’un jour, et le nomme.
+Un jour du mois (ses cases sont trop petites pour y viser une séance) ouvre **le panneau du jour**, qui monte du bas et
+ne fait que nommer les séances, sorties et événements du jour, chacun à un toucher ; un jour vide n’ouvre rien.
+
+**« Une séance », « Un événement », « Je suis indisponible », « Faire une pause » sont dans « + » et nulle part
+ailleurs**, sur téléphone comme sur écran large (propriétaire, 26 déc. 2026, devant les mêmes lignes dans « + » et dans
+le panneau du jour : « ils sont à plusieurs endroit uniformisé et met la ou c’est le plus pertinent » ; le matin même,
+« Pourquoi j’ai encore des diffs » ; avant, le 25 : « On a encore les données du jour en doublon ? »). « + » est le
+bouton qu’il avait demandé pour ajouter (21 déc.), il est visible et le même partout. La page des événements garde son
+« Nouvel événement », l’action de cette page. Le panneau se ferme par ×, en touchant le calendrier, en le tirant vers
+le bas, par Échap ou la touche retour ;
 ouvrir une séance le ferme d’abord. C’est le bloc de « + » (`partials/coaching_day_menu.html`), pas un second. Sources :
 un panneau pour une tâche courte liée à l’écran, un seul à la fois, un bouton de fermeture visible, une vraie page pour
 ce qu’on lit longtemps ([NN/g](https://www.nngroup.com/articles/bottom-sheet/),
-[Apple](https://developer.apple.com/design/human-interface-guidelines/sheets)) ; l’ajout se fait depuis le jour dans
-[TrainingPeaks](https://help.trainingpeaks.com/hc/en-us/articles/360054734312) et
-[Runna](https://support.runna.com/en/articles/18483746-how-to-use-your-training-calendar).
+[Apple](https://developer.apple.com/design/human-interface-guidelines/sheets)).
 
 Sous le calendrier d’un téléphone, rien n’est redit (« Pourquoi remettre la séance en dessous ? », « Tu as remis les
 boutons en bas », « encore les données du jour en doublon ? ») : seulement un agenda plein, une séance partie ailleurs. Une
@@ -1801,7 +1806,7 @@ séance faite dont le ressenti manque le dit sur sa propre ligne de la semaine (
      « Pas tous les mercredis » (la séance fixe posée par l’habitude) et « C’est ma séance de mardi » (une sortie hors
      plan) sont sur la page de l’activité.
    - **« Je ne suis pas disponible ce jour »** (et « Finalement, je suis disponible » ; à l’écran « Indispo » et « Disponible » depuis le
-     22 déc. 2026 ; « Je suis indisponible » et « Je suis disponible » dans « + » et le panneau du jour depuis le 23)
+     22 déc. 2026 ; « Je suis indisponible » et « Je suis disponible » dans « + » et le panneau du jour depuis le 23, dans « + » seul depuis le 26)
      pour chaque jour à venir : la date
      est gardée avec le plan (`coaching_plans.fixed`, sous « off », à côté des jours refusés à la séance fixe —
      `coaching.set_off`) et le plan déplace la séance de ce jour **par le chemin d’un jour plein de l’agenda**

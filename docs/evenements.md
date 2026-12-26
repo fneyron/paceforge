@@ -31,8 +31,8 @@ faire ».
   facilement les événements objectifs etc sans surcharger ») : un point sur la semaine d’un événement, un drapeau sur
   celle d’une course de préparation et dans la barre de l’objectif ; toucher la barre ouvre la semaine. Sous la frise,
   une ligne : la prochaine chose avant l’objectif, événement ou course (`coaching_screen.mark_events`). Une seule
-  couleur pour les événements, sur la frise, cette ligne et le calendrier. « + », et le panneau du jour sur un téléphone,
-  proposent « Un événement » à la date choisie (23 déc. 2026). Le formulaire ne montre que type, nom, jour, heure et
+  couleur pour les événements, sur la frise, cette ligne et le calendrier. « + » propose
+  « Un événement » à la date choisie (23 déc. 2026). Le formulaire ne montre que type, nom, jour, heure et
   lieu ; distance, D+, allure, places, parcours et infos sont dans « Plus de détails ».
 
 - **Le plan s’écrit autour** (21 déc. 2026) : « Je viens » fait de l’événement la séance du jour ; « Peut-être », « Je

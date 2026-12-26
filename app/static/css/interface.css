@@ -1947,7 +1947,6 @@ a.pf-health-status { min-height: 44px; display: inline-flex; align-items: center
     .pf-coach-menu-list > .is-hard { --c: var(--pf-coach-hard); }
     .pf-coach-menu-list > .is-race { --c: var(--pf-coach-race); }
     .pf-coach-menu-list > :is(.is-extra, .is-event) { --c: var(--pf-gray-500); }
-    .is-day.is-bare #coach-menu-day:has(> .pf-coach-menu-acts:not(.is-plusonly)) > .pf-coach-menu-list:not(:focus-within) { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); }
     .pf-coach-menu-list b { font-weight: 650; }
     .pf-coach-menu-list .pf-chev { width: 18px; height: 18px; color: rgb(var(--pf-gray-500)); }
     .pf-coach-menu-list > .pf-coach-menu-none { margin: 0; padding: 0 12px; color: rgb(var(--pf-gray-700)); }
