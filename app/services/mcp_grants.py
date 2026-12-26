@@ -20,7 +20,6 @@ from itsdangerous import BadData, URLSafeSerializer
 from sqlalchemy import delete, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app import features
 from app.config import settings
 from app.models.mcp import McpGrant
 
@@ -136,8 +135,7 @@ async def approve(db: AsyncSession, user_id: int, *, client_id: str, name: str, 
     """The athlete's yes: a grant waiting for its code, and the code. Not committed."""
     code = secrets.token_urlsafe(32)
     db.add(McpGrant(user_id=user_id, client_name=name[:NAME_MAX], client_hash=digest(client_id),
-                    scopes=("plan all manage polar health" if health else "plan all manage")
-                    + (" full" if features.mcp_all_sources() else ""),
+                    scopes="plan all manage polar health" if health else "plan all manage",
                     redirect_uri=redirect_uri, code_hash=digest(code),
                     code_challenge=challenge, code_expires_at=_now() + CODE_TTL))
     await db.flush()
@@ -238,8 +236,6 @@ async def allow(db: AsyncSession, user_id: int, grant_id: int) -> bool:
         return False
     if not grant.manage:
         grant.scopes = f"{grant.scopes} manage"
-    if grant.wide and not grant.full and features.mcp_all_sources():
-        grant.scopes = f"{grant.scopes} full"  # every source: what the line above the button says
     return True
 
 
