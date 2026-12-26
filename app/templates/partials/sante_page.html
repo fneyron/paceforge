@@ -222,7 +222,7 @@
     {{ garmin_for(g, "body") }}
     {% for c in p.trends %}
             <article id="tendance-{{ c.key }}" class="pf-card" aria-labelledby="trend-{{ c.key }}-title">
-                {% set _ = notes.append(('tendance-' ~ c.key, c.title, 'Les points montrent les mesures enregistrées, la ligne leur moyenne glissante, en pointillé quand plus de 14 jours passent sans mesure. La moyenne affichée porte sur les mesures visibles, sans remplacer les jours manquants par des zéros. Sélectionne un point pour voir sa valeur datée.')) %}
+                {% set _ = notes.append(('tendance-' ~ c.key, c.title, 'Les points montrent les mesures enregistrées, la ligne leur moyenne glissante, en pointillé quand plus de 14 jours passent sans mesure. Le chiffre en haut est ta moyenne des 14 derniers jours : le poids bouge d’un jour à l’autre et suit la semaine, une moyenne dit où tu en es. Le graphique montre 30 jours au plus. Sélectionne un point pour voir sa valeur datée.')) %}
                 {% if c.chart %}{{ viz.viz_night_card(c.chart, c.title, daytime=True, central_details=True, quiet=True, heading=c.title, heading_id="trend-" ~ c.key ~ "-title") }}{% else %}<h3 class="pf-card-h" id="trend-{{ c.key }}-title">{{ c.title }}</h3><p class="pf-measurement-meta"><b>{{ c.value }}</b> · {{ c.latest or 'Valeur du profil' }}</p>{% endif %}
             </article>
     {% endfor %}

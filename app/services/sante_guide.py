@@ -136,6 +136,9 @@ def _spread(c: dict, *, lead: str, unit: str, digits: int, one: str, many: str) 
     if len(values) < 2:
         return None
     lo, hi, v, mean = min(values), max(values), values[-1], statistics.fmean(values)
+    said = f"Sur tes {len(values)} {many} affichées."
+    if c.get("level") is not None:  # the card's own head (viz.card_level): one mean on the page
+        mean, said = c["level"], f"Ta {c['average_label'].replace('moyenne ', 'moyenne sur ')}, la ligne du graphique."
     same = viz.num(v, digits) == viz.num(mean, digits)
     text = "Égale à ta moyenne." if same else (f"{viz.num(abs(v - mean), digits, 'point' if unit == '%' else unit)} "
                                                 f"{'au-dessus' if v > mean else 'en dessous'} de ta moyenne.")
@@ -143,7 +146,7 @@ def _spread(c: dict, *, lead: str, unit: str, digits: int, one: str, many: str) 
             "scale": _scale(v, lo, hi, low=viz.num(lo, digits), high=viz.num(hi, digits), now=viz.num(v, digits, unit), tone="none",
                             zone=f"tes {len(values)} {many}") if hi > lo else None,
             "rows": [_row(one, viz.num(v, digits, unit), text),
-                     _row("Moyenne", viz.num(mean, digits, unit), f"Sur tes {len(values)} {many} affichées.", cls="is-line"),
+                     _row("Moyenne", viz.num(mean, digits, unit), said, cls="is-line"),
                      _row("Écart", f"{viz.num(lo, digits)} à {viz.num(hi, digits, unit)}", "De la plus basse à la plus haute.", cls="is-band")]}
 
 
