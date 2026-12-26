@@ -1,6 +1,7 @@
 import { Platform } from 'react-native';
 import * as Application from 'expo-application';
 import { File, Paths } from 'expo-file-system';
+import * as Updates from 'expo-updates';
 import { ORIGIN } from './api';
 import { createProblems, Phone } from './problems';
 import { KEYS, readNow } from './secure';
@@ -14,10 +15,12 @@ const slot = (name: string) => {
 const version = () => `${Application.nativeApplicationVersion || '?'} (${Application.nativeBuildVersion || '?'})`;
 /** After the browser's own name: the server knows which app and version a page is shown in. */
 export const userAgent = () => `PaceForge/${version()}`;
+/** The installed version and, when it runs a correction received since (docs/mises-a-jour-app.md), when that one was made. */
+const running = () => version() + (Updates.createdAt && !Updates.isEmbeddedLaunch ? ` + ${Updates.createdAt.toISOString().slice(5, 16)}` : '');
 const phone = (): Phone => {
   const c = Platform.constants as { Release?: string; Model?: string };
-  return Platform.OS === 'ios' ? { app: 'iphone', version: version(), device: `iOS ${Platform.Version}` }
-    : { app: 'android', version: version(), device: [`Android ${c?.Release || Platform.Version}`, c?.Model].filter(Boolean).join(' · ').slice(0, 60) };
+  return Platform.OS === 'ios' ? { app: 'iphone', version: running(), device: `iOS ${Platform.Version}` }
+    : { app: 'android', version: running(), device: [`Android ${c?.Release || Platform.Version}`, c?.Model].filter(Boolean).join(' · ').slice(0, 60) };
 };
 export const problems = createProblems({
   queue: slot('paceforge-problems.json'), run: slot('paceforge-run'), phone,

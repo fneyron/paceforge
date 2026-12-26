@@ -7,11 +7,15 @@ on:
         type: choice
         options: [all, android, ios]
         default: all
-  push:
-    branches: [main]
-    paths: ['mobile/**', 'tests/android/**', '.github/workflows/mobile.yml']
+  # on main: mobile-release.yml runs these checks, and nothing reaches a tester before they pass
+  workflow_call:
   pull_request:
-    paths: ['mobile/**', 'tests/android/**', '.github/workflows/mobile.yml']
+    paths: ['mobile/**', 'tests/android/**', 'tests/ios/**', '.github/workflows/mobile.yml']
+# A newer push to a pull request takes the place of the checks still running for the one before
+concurrency:
+  group: mobile-checks-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   check:
     runs-on: ubuntu-latest
@@ -23,6 +27,10 @@ jobs:
           cache: npm
           cache-dependency-path: mobile/package-lock.json
       - run: npm ci
+        working-directory: mobile
+      # A new native part means a new version to install: only on purpose (docs/mises-a-jour-app.md)
+      - name: Check the native part of the app
+        run: node scripts/native-version.mjs
         working-directory: mobile
       - run: npm run lint && npm run typecheck && npm test
         working-directory: mobile
@@ -36,6 +44,7 @@ jobs:
           NATIVE_SENDER=origin node tests/browser/native/check.cjs
           node tests/browser/native/background.cjs
           node tests/browser/native/interrupted.cjs
+          node tests/browser/native/updates.cjs
       - name: Check the project with expo-doctor
         # The dependency version check follows Expo's patch releases, not this repository:
         # it is reported by the next step without failing the check.
@@ -165,6 +174,11 @@ jobs:
   android-emulator:
     if: github.event_name != 'workflow_dispatch' || inputs.platform != 'ios'
     needs: check
+    # Android 14, and 11 as a tester's phone: there Health Connect is an app of its own, absent (25 Dec 2026)
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [34, 30]
     runs-on: ubuntu-latest
     timeout-minutes: 70
     services:
@@ -199,7 +213,9 @@ jobs:
         run: |
           sed -i "s#^export const ORIGIN = .*#export const ORIGIN = 'http://10.0.2.2:8000';#" src/api.ts
           sed -i "s#originWhitelist={\['https://\*'#originWhitelist={['http://*'#" App.tsx
-          grep -q "'http://10.0.2.2:8000'" src/api.ts && grep -q "originWhitelist={\['http://\*'" App.tsx
+          # nor the corrections of the real app, which would take this code's place at the second launch
+          sed -i 's#"url": "https://u.expo.dev[^"]*"#"enabled": false#' app.json
+          grep -q '"enabled": false' app.json && grep -q "'http://10.0.2.2:8000'" src/api.ts && grep -q "originWhitelist={\['http://\*'" App.tsx
           npx expo prebuild --platform android --no-install
           sed -i 's#<application #<application android:usesCleartextTraffic="true" #' android/app/src/main/AndroidManifest.xml
         working-directory: mobile
@@ -218,16 +234,22 @@ jobs:
       - name: Walk through the app
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 34
+          api-level: ${{ matrix.api }}
           target: google_apis
           arch: x86_64
           profile: pixel_6
           disable-animations: true
-          script: python tests/android/walk.py mobile/android/app/build/outputs/apk/release/app-release.apk
+          # Google's services update themselves in the first minutes and Android then ends the apps that use them, ours
+          # behind its sign-in sheet (25 Dec 2026): off, the walk is of the app and not of that. A notification
+          # shown over the page takes the touches meant for « Réglages »: none
+          script: |
+            adb shell settings put global heads_up_notifications_enabled 0
+            adb shell pm disable-user --user 0 com.google.android.gms
+            python tests/android/walk.py mobile/android/app/build/outputs/apk/release/app-release.apk
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: paceforge-android-emulator
+          name: paceforge-android-emulator-${{ matrix.api }}
           path: |
             android-shots
             site.log
@@ -235,11 +257,11 @@ jobs:
           retention-days: 7
 
   ios-simulator:
-    if: github.event_name == 'workflow_dispatch' && inputs.platform != 'android'
+    if: github.event_name != 'workflow_dispatch' || inputs.platform != 'android'
     needs: check
     # GitHub's Xcode 27 image and the newest release Xcode of the project's major, as the release workflow.
     runs-on: xcode-27
-    timeout-minutes: 40
+    timeout-minutes: 60
     env:
       XCODE_MIN: '27'
     defaults:
@@ -261,7 +283,24 @@ jobs:
           fi
           sudo xcode-select -s "$xcode/Contents/Developer"
           xcodebuild -version
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: requirements-dev.lock
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
       - run: npm ci
+      # As for the Android emulator: this runner's site, never paceforge.fr
+      - name: Point the app at this runner's site
+        run: |
+          sed -i '' "s#^export const ORIGIN = .*#export const ORIGIN = 'http://localhost:8000';#" src/api.ts
+          sed -i '' "s#originWhitelist={\['https://\*'#originWhitelist={['http://*'#" App.tsx
+          sed -i '' 's#10\.0\.2\.2#localhost#g' ../tests/android/site.py
+          sed -i '' 's#"url": "https://u.expo.dev[^"]*"#"enabled": false#' app.json
+          grep -q '"enabled": false' app.json && grep -q "'http://localhost:8000'" src/api.ts && grep -q "originWhitelist={\['http://\*'" App.tsx
       - run: npx expo prebuild --platform ios --no-install
       - name: Prepare iPhone Simulator while native code builds
         timeout-minutes: 15
@@ -289,6 +328,16 @@ jobs:
           # no Simulator app to open on this image: the simulator runs without its window
       - name: Install native iOS dependencies
         run: pod install --project-directory=ios
+      - name: Start the site
+        working-directory: .
+        run: |
+          pip install -r requirements-dev.lock
+          brew install redis
+          brew services start redis
+          PYTHONUNBUFFERED=1 nohup python -m tests.android.site > site.log 2>&1 &
+          # slower to come up than on Linux (the stand-in brand's server looks this Mac's name up)
+          curl --silent --fail --retry 120 --retry-connrefused --retry-delay 2 --output /dev/null http://localhost:8000/health || { cat site.log; exit 1; }
+      # Signed for this machine only (« - »): without its entitlements the app cannot read its keychain nor Apple Santé
       - name: Compile native iOS release for Apple Silicon Simulator
         run: |
           set -o pipefail
@@ -296,7 +345,7 @@ jobs:
             -configuration Release -sdk iphonesimulator \
             -destination 'generic/platform=iOS Simulator' \
             -derivedDataPath build/ios -resultBundlePath build/ios-result \
-            ARCHS=arm64 ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO \
+            ARCHS=arm64 ONLY_ACTIVE_ARCH=YES CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO DEVELOPMENT_TEAM= \
             build > ios-build.log 2>&1 || { tail -n 100 ios-build.log; exit 1; }
           test -s build/ios/Build/Products/Release-iphonesimulator/PaceForge.app/main.jsbundle
           python3 scripts/check-ios-health-privacy.py build/ios/Build/Products/Release-iphonesimulator/PaceForge.app/Info.plist
@@ -336,6 +385,25 @@ jobs:
             exit 1
           fi
           xcrun simctl io "$simulator_id" screenshot ios-simulator-woken.png
+      - name: Walk through the app
+        timeout-minutes: 20
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/maestro.zip" https://github.com/mobile-dev-inc/maestro/releases/download/cli-2.7.0/maestro.zip
+          unzip -q "$RUNNER_TEMP/maestro.zip" -d "$RUNNER_TEMP"
+          mkdir -p ios-shots
+          "$RUNNER_TEMP/maestro/bin/maestro" --device "$PF_SIMULATOR_ID" test --test-output-dir "$PWD/ios-shots" ../tests/ios/walk.yaml
+        env:
+          MAESTRO_CLI_NO_ANALYTICS: '1'
+          MAESTRO_DRIVER_STARTUP_TIMEOUT: '180000'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: paceforge-ios-walk
+          path: |
+            mobile/ios-shots
+            site.log
+          if-no-files-found: ignore
+          retention-days: 7
       - uses: actions/upload-artifact@v4
         if: always()
         with:

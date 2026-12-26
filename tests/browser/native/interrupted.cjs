@@ -90,6 +90,19 @@ const notice=/prend trop de temps|Impossible de vérifier|interrompue/;
    await p.waitForFunction(()=>(window.softTasks||[]).length===1);await p.clock.runFor(1000);
    assert.equal(await p.getByLabel('Chargement de PaceForge').count(),0,'Réglages is there: no loader over it');
   },
+  // Réglages slow to come in place (over 20 s): the page loads it whole by itself. On the iPhone that load was taken for
+  // a change in place, the first one stayed waited for, and « Connecter » said « PaceForge se charge encore »
+  async 'Connecter after a slow Réglages (iPhone)'(){
+   const p=await checking();await p.evaluate(()=>reply());await p.waitForFunction(()=>refreshes.length===1);
+   await p.evaluate(()=>{window.softTabs=true;window.holdSoft=true;followLink('paceforge://devices');});
+   await p.waitForFunction(()=>window.connectionNonce);
+   await p.evaluate(p=>reply({type:'connections',name:'Athlete',providers:p}),none);
+   await p.waitForFunction(()=>(window.softTasks||[]).length===1);
+   await p.evaluate(()=>{window.connectionNonce=null;iphoneDocument(softTasks[0].target);});await p.clock.runFor(100);
+   await p.evaluate(()=>followLink('https://paceforge.fr/auth/strava'));
+   await p.waitForFunction(()=>scripts.at(-1).includes('provider=strava&action=link'));
+   assert.equal(await p.getByText('PaceForge se charge encore').count(),0);
+  },
   // « Connecter » while the page still reads its services (COROS: up to two minutes): the sheet opens at once
   async 'Connecter during a refresh'(){
    const p=await checking();await p.evaluate(()=>{window.holdCloud=true;return reply();});await p.waitForFunction(()=>refreshes.length===1);

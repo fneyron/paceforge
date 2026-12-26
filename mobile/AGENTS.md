@@ -28,7 +28,12 @@ before changing sync semantics or supported health categories.
   see `docs/mobile-fluidite.md`), and export both iOS and Android bundles.
 - Signed native distribution requires the owner's developer accounts. Do not
   claim an export of JavaScript bundles is an installed or tested native app.
+- A merge on main sends the app's code to the installed apps by itself, once
+  every check has passed (`mobile-release.yml`, `../docs/mises-a-jour-app.md`).
+  Prefer a change of code only: when `node scripts/native-version.mjs` says the
+  native part changed (a module, a permission, a plugin, an icon, an Expo
+  package), people must install a new version. Group such changes, and say so.
 - The site and the app stay aligned (owner's request, 2026-10-31): any site
   change that affects what the app shows, sends or says ships with the matching
-  native change in the same delivery, published on TestFlight (`[testflight]` in
-  the merge message on main).
+  native change in the same delivery. `[testflight]` in a merge message no
+  longer does anything.

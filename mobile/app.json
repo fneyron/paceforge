@@ -144,6 +144,10 @@
         "projectId": "4e22becd-175c-45e0-bf2d-3e40607a6305"
       }
     },
-    "owner": "fneyron"
+    "owner": "fneyron",
+    "updates": {
+      "url": "https://u.expo.dev/4e22becd-175c-45e0-bf2d-3e40607a6305",
+      "requestHeaders": { "expo-channel-name": "production" }
+    }
   }
 }
