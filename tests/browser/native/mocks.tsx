@@ -163,6 +163,8 @@ export const WebView=forwardRef((props:any,ref:any)=>{
  w.iphoneDocument=(url:string)=>{if(current.current.onShouldStartLoadWithRequest({url,navigationType:'other',isTopFrame:true})===false)return;current.current.onLoadStart?.({nativeEvent:{url,loading:false}});current.current.onNavigationStateChange({url,loading:true});commit(url);};
  w.followLink=(url:string)=>{if(!listed(url)){w.unlisted=[...(w.unlisted||[]),url];return false;}return current.current.onShouldStartLoadWithRequest({url,navigationType:'click',isTopFrame:true});};
  w.pull=()=>current.current.onShouldStartLoadWithRequest({url:w.actual,navigationType:'reload',isTopFrame:true});
+ // A document asked from the site (or asked again), and what the proxy answers in its place (code), as both phones say it
+ w.answered=(url:string,code=200)=>{current.current.onLoadStart?.({nativeEvent:{url}});current.current.onNavigationStateChange({url,loading:true});if(code>=400)current.current.onHttpError({nativeEvent:{url,statusCode:code}});commit(url);};
  w.terminate=()=>current.current.onContentProcessDidTerminate();
  w.pageFail=()=>{current.current.onError({nativeEvent:{url:actual,code:-1009,description:'Offline'}});current.current.onLoadEnd({nativeEvent:{url:actual}});};
  return <View testID="mock-webview" style={[props.style,{backgroundColor:'#fff'}]}><span id="document-text">{actual.includes('/mobile/session')?'Compte vérifié':actual.includes('/auth')?'Connexion au compte':'Tableau de bord Santé'}</span></View>;
