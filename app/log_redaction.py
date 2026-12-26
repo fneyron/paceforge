@@ -19,8 +19,9 @@ API_KEY = re.compile(r"\bpf_[A-Za-z0-9_-]{20,}")
 # the Coaching calendar feed's token, the one secret carried in a path (/coaching/cal/<token>.ics: a calendar app
 # cannot send a header)
 FEED_TOKEN = re.compile(r"(/coaching/cal/)[^/\s\"'?#]+?(\.ics)")
-# an event's invitation link (/coaching/evenements/invitation/<token>: anyone signed in who holds it joins)
-EVENT_TOKEN = re.compile(r"(/coaching/evenements/invitation/)[^/\s\"'?#]+")
+# an event's invitation link (/coaching/evenements/invitation/<token>: anyone signed in who holds it joins) and a
+# person's own for the ranking between friends (/coaching/amis/invitation/<token>)
+EVENT_TOKEN = re.compile(r"(/coaching/(?:evenements|amis)/invitation/)[^/\s\"'?#]+")
 MASK = "***"
 
 

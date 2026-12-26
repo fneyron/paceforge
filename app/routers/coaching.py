@@ -757,7 +757,8 @@ async def _page(request: Request, db: AsyncSession, scope: Scope, d: str | None,
         "own_plan": not scope.coach or await co.get_plan(db, scope.viewer.id) is not None,
         "athlete_name": scope.athlete.firstname or "Athlète", "error": None,
         "coros": await _coros(db, scope, state, p),
-        "events": None if scope.coach else await _events(db, scope.viewer, state.clock.today)})
+        "events": None if scope.coach else await _events(db, scope.viewer, state.clock.today),
+        "friends": None if scope.coach else await _friends(db, scope.viewer, state.clock.today)})
 
 
 async def _events(db: AsyncSession, user: User, today: date) -> dict:
@@ -765,6 +766,14 @@ async def _events(db: AsyncSession, user: User, today: date) -> dict:
     from app.services import events as ev
 
     return {"pending": await ev.pending(db, user.id, today)}
+
+
+async def _friends(db: AsyncSession, user: User, today: date) -> dict | None:
+    """The line above the calendar (Coaching › Classement entre amis): the place this week, an invitation waiting;
+    None for who compares with nobody."""
+    from app.services import friends
+
+    return await friends.summary(db, user, today)
 
 
 class PushIn(BaseModel):

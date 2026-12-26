@@ -31,6 +31,7 @@
                     {% include "partials/coaching_day_menu.html" %}
                     {% if not scope.coach %}<div class="pf-coach-menu-all is-plusonly">
                     <a id="coach-events-list" href="/coaching/evenements">{{ icon("calendar", "w-5 h-5", "1.9") }}<span>Mes événements{% if events and events.pending %}<small class="is-pending">{{ events.pending }} {{ "invitation" if events.pending == 1 else "invitations" }} à répondre</small>{% endif %}</span></a>
+                    <a id="coach-friends-link" href="/coaching/amis">{{ icon("trophy", "w-5 h-5", "1.9") }}<span>Classement entre amis{% if friends and friends.pending %}<small class="is-pending">{{ friends.pending }} {{ "invitation" if friends.pending == 1 else "invitations" }} à répondre</small>{% endif %}</span></a>
                     <a id="coach-tests-link" href="/coaching/tests">{{ icon("chart", "w-5 h-5", "1.9") }}<span>Mes tests</span></a>
                     <a id="coach-follow-add" href="/coaching/athletes">{{ icon("eye", "w-5 h-5", "1.9") }}<span>Suivre un plan</span></a>
                     </div>{% endif %}
@@ -57,6 +58,14 @@
         list: « + » › « Mes événements » -#}
     {% if events and events.pending %}
     <a class="pf-ev-next is-pending" id="coach-events-all" href="/coaching/evenements">{{ icon("group", "w-5 h-5", "1.9") }}<span><b>{{ events.pending }} {{ "invitation" if events.pending == 1 else "invitations" }} à répondre</b><small>Mes événements</small></span>{{ icon("chev-r", "pf-chev") }}</a>
+    {% endif %}
+
+    {#- Coaching › Classement entre amis (docs/classement.md): one line, only for who compares with someone — an
+        invitation to answer, else the place this week; without a friend the way in is « + » -#}
+    {% if friends and friends.pending %}
+    <a class="pf-ev-next is-pending" id="coach-friends" href="/coaching/amis">{{ icon("trophy", "w-5 h-5", "1.9") }}<span><b>{{ friends.pending }} {{ "invitation" if friends.pending == 1 else "invitations" }} à répondre</b><small>Classement entre amis</small></span>{{ icon("chev-r", "pf-chev") }}</a>
+    {% elif friends and friends.of %}
+    <a class="pf-ev-next pf-fr-line" id="coach-friends" href="/coaching/amis">{{ icon("trophy", "w-5 h-5", "1.9") }}<span><b>{% if friends.place %}{{ friends.label }} sur {{ friends.of }} cette semaine{% else %}Classement de la semaine{% endif %}</b><small>{% if friends.planned %}{{ friends.held }} {{ "séance tenue" if friends.held <= 1 else "séances tenues" }} sur {{ friends.planned }}{% else %}Entre amis{% endif %}</small></span>{{ icon("chev-r", "pf-chev") }}</a>
     {% endif %}
 
     {% include "partials/coaching_main.html" %}

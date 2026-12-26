@@ -10,6 +10,7 @@ from app.models.coaching import (
 )
 from app.models.coros import CorosConnection, OAuthClient
 from app.models.event import Event, EventMember
+from app.models.friend import Friend, FriendLink
 from app.models.garmin import GarminConnection
 from app.models.health import HealthMetric, HealthSample
 from app.models.lactate import LactateTest
@@ -29,4 +30,4 @@ from app.models.signin_identity import SigninIdentity
 from app.models.user import User
 
 __all__ = ["ApiToken", "LactateTest", "MuscleTest", "McpGrant", "MobileDaily", "MobileDevice", "OAuthAttempt", "User", "Activity", "Route", "RouteCheckpoint", "NutritionProduct", "HealthSample", "HealthMetric", "CorosConnection", "OAuthClient", "GarminConnection", "OfficialConnection", "CoachingPlan", "CoachingSession",
-           "CoachingLink", "CoachingInvite", "CoachingCalendar", "CoachingBusy", "PlanAiCall", "PlanAdjustment", "PlanMessage", "WatchWorkout", "Event", "EventMember", "PushToken", "Notification", "AppProblem", "ConnectAttempt", "Passkey", "SigninIdentity"]
+           "CoachingLink", "CoachingInvite", "CoachingCalendar", "CoachingBusy", "PlanAiCall", "PlanAdjustment", "PlanMessage", "WatchWorkout", "Event", "EventMember", "Friend", "FriendLink", "PushToken", "Notification", "AppProblem", "ConnectAttempt", "Passkey", "SigninIdentity"]

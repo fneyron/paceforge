@@ -3366,6 +3366,53 @@ body:has(.pf-cal-page.is-moving, .pf-coach.is-dragging, .pf-cal-undo) .pf-chatfa
 .pf-ev-next small { display: block; font-size: 0.8125rem; color: rgb(var(--pf-gray-600)); }
 .pf-ev-next.is-pending { border-color: rgb(var(--pf-accent)); background: rgb(var(--pf-accent-soft)); }
 .pf-ev-pending { color: rgb(var(--pf-danger)); }
+/* Coaching › Classement entre amis (friends.html): the week's ranking read at a glance — a place, a face, one dot per
+   session of the week, the count, the run of weeks */
+.pf-fr-board { display: grid; gap: 8px; margin: 14px 0 0; padding: 0; list-style: none; }
+.pf-fr-row { display: grid; grid-template-columns: 30px 36px minmax(0, 1fr) 36px 44px 40px; align-items: center; gap: 10px; min-height: 64px; padding: 10px 8px 10px 12px; border: 1px solid rgb(var(--pf-line)); border-radius: 22px; background: rgb(var(--pf-surface)); }
+.pf-fr-row.is-me { border-color: rgb(var(--pf-accent)); background: rgb(var(--pf-accent-soft)); }
+.pf-fr-row.is-me .pf-ev-face { background: rgb(var(--pf-accent)); color: rgb(var(--pf-accent-ink)); }
+.pf-fr-row.is-out { opacity: .7; }
+.pf-fr-rank { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; border-radius: 50%; font-family: var(--pf-font-display); font-size: 1.0625rem; font-weight: 700; font-variant-numeric: tabular-nums; color: rgb(var(--pf-gray-600)); }
+.pf-fr-rank.is-1 { background: #E9B93A; color: #3A2A00; }
+.pf-fr-rank.is-2 { background: #C3CBD3; color: #23292F; }
+.pf-fr-rank.is-3 { background: #D69A6B; color: #3B1F08; }
+.pf-fr-who { display: grid; gap: 6px; min-width: 0; }
+.pf-fr-who b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.9375rem; font-weight: 650; color: rgb(var(--pf-ink)); }
+.pf-fr-who small { font-size: 0.8125rem; color: rgb(var(--pf-gray-600)); }
+.pf-fr-dots { display: flex; flex-wrap: wrap; gap: 5px; }
+.pf-fr-dots i, .pf-fr-legend i { display: inline-block; width: 14px; height: 14px; border-radius: 50%; box-sizing: border-box; }
+.pf-fr-dots i.is-held, .pf-fr-legend i.is-held { background: rgb(var(--pf-accent)); }
+.pf-fr-dots i.is-ahead, .pf-fr-legend i.is-ahead { border: 2px solid rgb(var(--pf-accent)); }
+.pf-fr-dots i.is-missed, .pf-fr-legend i.is-missed { border: 2px dashed rgb(var(--pf-gray-300)); }
+.pf-fr-score { text-align: right; font-size: 0.875rem; font-variant-numeric: tabular-nums; color: rgb(var(--pf-gray-600)); white-space: nowrap; }
+.pf-fr-score b { font-family: var(--pf-font-display); font-size: 1.25rem; font-weight: 700; color: rgb(var(--pf-ink)); }
+.pf-fr-row.is-full .pf-fr-score b { color: rgb(var(--pf-accent-strong)); }
+.dark .pf-fr-row.is-full .pf-fr-score b { color: rgb(var(--pf-accent)); }
+.pf-fr-run { display: inline-flex; align-items: center; gap: 2px; font-size: 0.875rem; font-weight: 650; font-variant-numeric: tabular-nums; color: rgb(var(--pf-warn)); }
+.pf-fr-cheer { width: 40px; margin: 0; }
+.pf-fr-cheer button { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; border: 0; border-radius: 50%; background: transparent; color: rgb(var(--pf-gray-600)); cursor: pointer; }
+.pf-fr-cheer button:hover { background: rgb(var(--pf-soft)); color: rgb(var(--pf-accent-strong)); }
+.pf-fr-cheer button:focus-visible { outline: 2px solid rgb(var(--pf-accent)); outline-offset: 2px; }
+.pf-fr-cheer button:active { transform: scale(1.15); }
+.pf-fr-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 12px 2px 0; font-size: 0.8125rem; color: rgb(var(--pf-gray-600)); }
+.pf-fr-legend span { display: inline-flex; align-items: center; gap: 5px; }
+.pf-fr-legend i { width: 11px; height: 11px; }
+.pf-fr-legend svg { color: rgb(var(--pf-warn)); }
+.pf-fr #fr-rules { margin-top: 18px; }
+.pf-fr #fr-rules p { margin: 8px 0 0; font-size: 0.875rem; line-height: 1.45; color: rgb(var(--pf-gray-600)); }
+.pf-fr-empty { display: grid; justify-items: center; gap: 6px; margin: 8px 0 4px; text-align: center; }
+.pf-fr-cup { display: inline-flex; align-items: center; justify-content: center; width: 64px; height: 64px; border-radius: 50%; background: rgb(var(--pf-accent-soft)); color: rgb(var(--pf-accent-strong)); }
+.dark .pf-fr-cup { color: rgb(var(--pf-accent)); }
+.pf-fr-lead { margin: 6px 0 0; font-family: var(--pf-font-display); font-size: 1.3125rem; font-weight: 700; letter-spacing: -.025em; color: rgb(var(--pf-ink)); }
+.pf-fr-asked { display: grid; grid-template-columns: 36px minmax(0, 1fr); align-items: center; gap: 10px 12px; margin-bottom: 12px; padding: 14px; border-color: rgb(var(--pf-accent)); }
+.pf-fr-asked p { margin: 0; font-size: 0.9375rem; line-height: 1.35; color: rgb(var(--pf-ink)); }
+.pf-fr-asked small { display: block; margin-top: 2px; font-size: 0.8125rem; color: rgb(var(--pf-gray-600)); }
+.pf-fr-asked-btns { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; }
+/* Coaching's line: the place this week, with the week's dots of the person */
+.pf-fr-line .pf-fr-rank { width: 34px; height: 34px; }
+@media (max-width: 380px) { .pf-fr-row { grid-template-columns: 26px 32px minmax(0, 1fr) 34px 42px 36px; gap: 8px; padding-left: 8px; } .pf-fr-row .pf-ev-face { width: 32px; height: 32px; } .pf-fr-cheer, .pf-fr-cheer button { width: 36px; } }
+@media (forced-colors: active) { .pf-fr-dots i.is-held, .pf-fr-legend i.is-held { background: CanvasText; } .pf-fr-dots i, .pf-fr-legend i { border-color: CanvasText; } }
 /* on the Coaching calendar: the event in its day's cell, and its line in the day chosen */
 .pf-cal-event { --c: var(--pf-event); display: flex; gap: 4px; align-items: baseline; min-width: 0; padding: 3px 6px 4px; border-radius: 8px; border: 1.5px dashed rgb(var(--c)); background: color-mix(in srgb, rgb(var(--c)) 12%, rgb(var(--pf-surface))); font-size: 0.6875rem; line-height: 1.2; }
 .pf-cal-event b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 650; }
