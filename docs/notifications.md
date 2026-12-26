@@ -9,6 +9,9 @@ pouvoir gérer les notifs ». Les choix sont dans Réglages › Notifications (`
 | Notification | Quand | Téléphone | Mail (sans téléphone) | Réglage |
 |---|---|---|---|---|
 | Séance du jour | à l’heure choisie (7 h 30 au départ), les jours avec une séance | oui | non | heure, ou « Jamais » |
+| Relance de la séance | la séance du jour toujours à faire : vers 17 h 30, puis un dernier appel vers 20 h | oui | non | avec « Séance du jour » |
+| J’arrête de t’embêter | une fois, après trois séances de suite non faites ; plus de relance tant qu’aucune n’est faite | oui | non | avec « Séance du jour » |
+| Course qui approche | J-7 et la veille entre 18 h et 21 h, le matin du jour J | oui | non | avec « Séance du jour » |
 | C’était comment ? | après une séance du plan reçue, si le ressenti manque | oui | non | Ressenti après la séance |
 | Invitation à un événement | à l’invitation | oui | oui | Événements et partage |
 | Invitation restée sans réponse | une fois, trois jours avant, entre 18 h et 21 h | oui | oui | Événements et partage |
@@ -42,6 +45,21 @@ de connexion.
 - Le téléphone redonne son jeton à chaque passage dans l’app (toutes les 20 min au plus) : une déconnexion ou un autre
   compte sur le même téléphone l’efface du serveur, et lui seul le sait (`tests/browser/push-token.cjs`).
 - Sans jeton d’envoi, l’app programme elle-même la séance du jour et le ressenti (`mobile/src/reminders.ts`).
+
+## Les relances
+
+Demande du propriétaire, 26 déc. 2026 : « Met des rappels pour les courses entraînement etc », « Il faut que ce soit
+fun », « Et harceler un peu le user pour qu’il fasse sa séance » (`services/rappels.py`, toutes les dix minutes).
+
+- Deux relances par jour au plus, jamais pour une course ni un événement. Avec une heure donnée par l’agenda, la
+  relance attend une heure après la fin prévue ; rien après 21 h 30.
+- Le dernier appel dit toujours qu’on peut déplacer la séance : une relance n’est pas un ordre de courir fatigué.
+- Elles s’arrêtent seules : trois séances de suite non faites, un au revoir, puis le silence jusqu’à la prochaine
+  séance faite.
+- Pas de ligne de plus dans Réglages : « Jamais » sur « Séance du jour » coupe aussi les relances et les courses.
+- Le matin d’une course du plan, « C’est le grand jour » remplace « Séance du jour ».
+- La veille d’une course : mal dormir est habituel (Lastella 2014, Juliff 2015), le texte le dit.
+- Les textes sont tirés d’une petite liste (`FIRST`, `LAST`, `EVE`…), le même pour un athlète et un jour donnés.
 
 ## Un message à tous
 
