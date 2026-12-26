@@ -842,11 +842,14 @@ async def test_every_source_goes_as_paceforge_s_own_when_the_owner_opens_them(cl
                                 source="Oura"))
     await db_session.flush()
     monkeypatch.setattr(settings, "MCP_ALL_SOURCES", False)
-    grant_id, before = await _link(client, athlete, health="1")  # a link made on the page that left the four out
+    _id, before = await _link(client, athlete, health="1")  # a link made on the page that left the four out
+    grant_id = (await db_session.scalars(select(McpGrant.id).where(McpGrant.user_id == athlete.id))).one()
     monkeypatch.setattr(settings, "MCP_ALL_SOURCES", True)
     read, _ = await _tool(client, before["access_token"], "list_activities")
     assert {a["id"] for a in read["activities"]} == {rows[0].id, rows[4].id} and "Strava" in read["note"]
-    assert "Garmin et Oura compris" in (await client.get("/settings")).text  # « Autoriser » says what it opens
+    login(client, athlete)
+    assert "Garmin, Wahoo et Oura compris" in (await client.get("/settings")).text  # « Autoriser » says what it opens
+    client.cookies.clear()
     await mcp_grants.allow(db_session, athlete.id, grant_id)
     await db_session.commit()
     read, _ = await _tool(client, before["access_token"], "list_activities")
