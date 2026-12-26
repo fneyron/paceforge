@@ -148,6 +148,9 @@ function Companion() {
   const syncFull = useRef(true);
   const documentReady = useRef(false);
   const pageLoadFailed = useRef(false);
+  // The site being replaced by its next version answers 502 to 504 for some 20 s: the page is asked again, under its loader
+  const serverAway = useRef(0);  // since when (0: it answers)
+  const askAgain = useRef<ReturnType<typeof setTimeout> | null>(null);
   const inlineSync = useRef(false);
   // The app was put away during an account check asked inside the page: iOS stops the page's request and the timers.
   const checkPaused = useRef(false);
@@ -251,7 +254,7 @@ function Companion() {
     void loadStored();
     Linking.getInitialURL().then(u => { if (u) onAppLink(u); });
     const subscription = Linking.addEventListener('url', e => onAppLink(e.url));
-    return () => { subscription.remove(); if (watchdog.current) clearTimeout(watchdog.current); if (nextNavigation.current) clearTimeout(nextNavigation.current.timer); };
+    return () => { subscription.remove(); if (watchdog.current) clearTimeout(watchdog.current); if (nextNavigation.current) clearTimeout(nextNavigation.current.timer); if (askAgain.current) clearTimeout(askAgain.current); };
   }, []);
 
   useEffect(() => {
@@ -547,7 +550,9 @@ function Companion() {
   /** A document is there: loaded whole, or changed in place where Android had said a load began. */
   function pageLoaded(loaded: string) {
     if (suppressReadingNavigation.current && soft(loaded)) return;
+    if (askAgain.current) return;  // the end of the proxy's own page: the loader stays until the next try
     setPageLoading(false);
+    if (!pageLoadFailed.current) serverAway.current = 0;
     try { setPagePath(new URL(loaded).pathname); } catch { setPagePath(''); }
     if (frameLoading.current) { frameUrl.current = loaded; frameLoading.current = false; }
     if (pageLoadFailed.current) return;
@@ -1124,7 +1129,20 @@ function Companion() {
       setTab('devices'); setShowWeb(false); setDetail('health'); setStatus(''); setError('');
     } else openTab('devices');
   }
+  /** The proxy answered in the site's place: asked again every two seconds, a minute at most. False: to be said. */
+  function waitForServer(code: number) {
+    if (![502, 503, 504].includes(code) || pending.current) return false;
+    const now = Date.now();
+    if (!serverAway.current) serverAway.current = now;
+    if (now - serverAway.current > 60000) return false;
+    pageLoadFailed.current = true; documentReady.current = false; setPageLoading(true);
+    if (askAgain.current) clearTimeout(askAgain.current);
+    askAgain.current = setTimeout(() => { askAgain.current = null; reloadFailed(); }, 2000);
+    return true;
+  }
+  function reloadFailed() { setLoadError(''); recoveringProcess.current = true; web.current?.reload(); }
   function pageFailed(message: string) {
+    serverAway.current = 0;
     pageLoadFailed.current = true; setPageLoading(false);
     documentReady.current = false;
     if (pending.current) fail(new Error(message));
@@ -1166,7 +1184,7 @@ function Companion() {
     {webVisible && loadError ? <View style={styles.unavailable}>
       <Text accessibilityRole="header" style={[styles.brand, night && styles.darkInk]}>Écran indisponible</Text>
       <Text style={[styles.syncText, night && styles.darkMuted]}>{loadError}</Text>
-      <Button text="Réessayer" onPress={() => { setLoadError(''); recoveringProcess.current = true; web.current?.reload(); }} />
+      <Button text="Réessayer" onPress={reloadFailed} />
       <Button text="Réglages" onPress={() => openTab('devices')} secondary />
     </View> : webVisible && (concealBridge || concealLoading) ? <View style={styles.returning} accessibilityLabel="Chargement de PaceForge"><ActivityIndicator color="#0b5f6e" /></View> : null}
     <View style={[styles.web, (!webVisible || concealBridge || concealLoading || !!loadError) && styles.hidden]} pointerEvents={webVisible && !concealBridge && !concealLoading && !loadError ? 'auto' : 'none'} accessibilityElementsHidden={!webVisible || concealBridge || concealLoading || !!loadError} importantForAccessibility={webVisible && !concealBridge && !concealLoading && !loadError ? 'auto' : 'no-hide-descendants'}>
@@ -1189,6 +1207,7 @@ function Companion() {
           const tookOver = Platform.OS === 'ios' && !!softNavigation.current && sameScreen(event.nativeEvent.url, softNavigation.current.target);
           if (!tookOver && event.nativeEvent.loading === false && documentReady.current && soft(event.nativeEvent.url) && soft(documentUrl.current)) return;
           dropInlineCheck();  // the script that asked goes with its page
+          if (askAgain.current) { clearTimeout(askAgain.current); askAgain.current = null; }
           pageKnowsBack.current = false; setPageBack(false);
           frameLoading.current = true; cancelledReadingContext.current = null; softNavigation.current = null; setPageLoading(true); documentReady.current = false; pageLoadFailed.current = false; setLoadError('');
           if (nextNavigation.current) { clearTimeout(nextNavigation.current.timer); nextNavigation.current = null; setLeaving(false); }
@@ -1206,7 +1225,7 @@ function Companion() {
           if (pending.current) fail(new Error('La vérification a été interrompue. Réessaie la synchronisation.'));
           else { recoveringProcess.current = true; web.current?.reload(); }
         }}
-        onHttpError={event => { if ([url, documentUrl.current].includes(event.nativeEvent.url)) pageFailed(`PaceForge ne répond pas pour le moment (${event.nativeEvent.statusCode}). Réessaie dans quelques instants.`); }}
+        onHttpError={event => { if ([url, documentUrl.current].includes(event.nativeEvent.url) && !waitForServer(event.nativeEvent.statusCode)) pageFailed(`PaceForge ne répond pas pour le moment (${event.nativeEvent.statusCode}). Réessaie dans quelques instants.`); }}
         onShouldStartLoadWithRequest={request => {
           if (trusted(request.url)) {
             // A real top-level request can intentionally leave Settings. A

@@ -74,6 +74,42 @@ const notice=/prend trop de temps|Impossible de vérifier|interrompue/;
    assert.equal(await p.evaluate(()=>window.reloads),1,'the page must come back');
    assert.equal(await p.getByText(notice).count(),0);
   },
+  // Each new version of the site cuts it for some 20 s (OnePlus 8 Pro, 25 Dec 2026: « Écran indisponible » over the chat):
+  // the page is asked again by itself, under its loader, and nothing is told
+  async 'site being replaced'(){
+   const p=await checking(),chat='https://paceforge.fr/coaching/discussion';await p.evaluate(()=>reply());await p.waitForFunction(()=>collects===1);
+   for(let n=1;n<=10;n++){
+    await p.evaluate(u=>answered(u,502),chat);
+    await p.getByLabel('Chargement de PaceForge').waitFor({timeout:3000});
+    assert.equal(await p.getByText('Écran indisponible').count(),0);
+    await p.clock.runFor(2100);assert.equal(await p.evaluate(()=>window.reloads),n,'asked again by itself');
+   }
+   await p.evaluate(u=>answered(u),chat);await p.clock.runFor(5000);
+   assert.equal(await p.getByLabel('Chargement de PaceForge').count(),0,'the page is there');
+   assert.equal(await p.evaluate(()=>window.reloads),10);
+   assert.deepEqual(await p.evaluate(()=>problems),[]);
+  },
+  // Down for more than a minute: said, told once, and « Réessayer » starts over
+  async 'site down'(){
+   const p=await checking(),chat='https://paceforge.fr/coaching/discussion';await p.evaluate(()=>reply());await p.waitForFunction(()=>collects===1);
+   for(let n=0;n<30;n++){await p.evaluate(u=>answered(u,502),chat);await p.clock.runFor(2100);}
+   await p.getByText('Écran indisponible').waitFor({timeout:3000});
+   const before=await p.evaluate(()=>window.reloads);await p.clock.runFor(10000);
+   assert.equal(await p.evaluate(()=>window.reloads),before,'no more by itself');
+   await p.getByRole('button',{name:'Réessayer'}).click();
+   assert.equal(await p.evaluate(()=>window.reloads),before+1);
+   await p.evaluate(u=>answered(u),chat);
+   assert.equal(await p.getByText('Écran indisponible').count(),0);
+   assert.deepEqual(await p.evaluate(()=>problems.map(x=>x.kind)),['reseau']);
+  },
+  // Another tab asked meanwhile: that page alone, not the one before
+  async 'another page while the site is replaced'(){
+   const p=await checking();await p.evaluate(()=>reply());await p.waitForFunction(()=>collects===1);
+   await p.evaluate(()=>answered('https://paceforge.fr/coaching/discussion',502));
+   await p.evaluate(()=>answered('https://paceforge.fr/courses'));await p.clock.runFor(5000);
+   assert.equal(await p.evaluate(()=>window.reloads||0),0);
+   assert.equal(await p.getByLabel('Chargement de PaceForge').count(),0);
+  },
   // In use and on the page, no answer: still said, and sooner than a minute (the tabs wait for it)
   async 'real silence'(){
    const p=await checking();await p.clock.runFor(31000);
