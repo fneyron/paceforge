@@ -81,6 +81,12 @@ dans un seul document (`app/static/js/tab-navigation.js`) : un lien, un onglet, 
 `#main-content`, et `#page-scripts` avec lui.
 
 - **La page affichée reste jusqu’à la suivante.** Un fin trait en haut après 120 ms d’attente ; jamais d’écran vide.
+- **L’attente** (propriétaire, 26 déc. 2026 : « Il faut revoir les écrans de chargements aussi que ce soit le skeleton
+  non ? ») : une autre page qui n’est pas gardée et tarde plus de 300 ms est dessinée en gris (`.pf-skel`, formes par
+  adresse dans `SHAPES`) par-dessus la page affichée, 300 ms au moins une fois montrée, pour ne jamais clignoter. Une
+  page qui vient tout de suite, la même page relue ou un formulaire envoyé n’en montrent pas. L’app dessine les mêmes
+  formes avant sa première page et pendant un document entier (`mobile/src/skeleton.tsx`). La roue reste pour une
+  action en cours dans un bouton (synchroniser, lire un GPX) ou avec son texte (« Lecture d’Apple Santé… »).
 - **Une page quittée reste vivante** (huit au plus, en mémoire seulement) : elle revient telle quelle, puis le serveur est
   relu en silence si elle a plus de 15 s, et la page n’est redessinée que si quelque chose a changé.
 - **Une modification**, où qu’elle soit faite, périme toutes les pages gardées : elles sont relues avant d’être montrées.
