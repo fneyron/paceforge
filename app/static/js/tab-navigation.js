@@ -4,6 +4,7 @@
      stays until the next one is there, under a thin bar when the answer takes time; never a blank screen.
    - A page left stays alive, out of the document (its folds, its open session, its charts, its scroll): coming back
      shows it at once, then asks the server quietly and replaces it only when something changed.
+   - A page not kept that takes time (300 ms): its shape in grey over the page shown, until it is there.
    - A change made anywhere (a form, a session moved, a plan saved) makes every page kept out of date: it is read again
      before it is shown, at the place it was left.
    - The other tabs are fetched once the page is idle.
@@ -25,8 +26,11 @@
   // what a form may post in place: its answer is one of these pages (never a sign-in, an account closed, a data erased)
   var POST = /^\/coaching\/(?!discussion)|^\/sante\/(lactate|muscles)(\/|$)|^\/settings(\/(notifications|plan-ai|coros\/workouts))?$/;
   var KEEP = 8, SHOWN_MS = 30 * 60000, QUIET_MS = 15000, AHEAD_MS = 5 * 60000, BAR_MS = 120, DEPLOY_MS = 45000, MAX_CHARS = 2000000;
+  // the grey drawing of the page asked for: not before the wait is felt, and once shown long enough to be seen (no blink)
+  var SKEL_MS = 300, SKEL_MIN_MS = 300;
   var kept = new Map(), generation = 0, revision = 0, day = new Date().toDateString();
   var controller = null, bar = null, barTimer = null, early = null, touched = false, lastRead = Date.now();
+  var skel = null, skelTimer = null, skelAt = 0;
   // the page shown: its address, the HTML it came from, the bars around it, its scripts still running
   var mounted = location.href, source = null, changed = false, shell = frame(document), running = 0;
 
@@ -108,10 +112,12 @@
   }
 
   // ── the wait: the page shown stays; a thin bar once it lasts ──
-  function progress(active) {
-    clearTimeout(barTimer);
+  function progress(active, target) {
+    clearTimeout(barTimer); clearTimeout(skelTimer);
     main()?.setAttribute('aria-busy', String(!!active));
-    if (!active) { bar?.remove(); bar = null; main()?.removeAttribute('aria-busy'); return; }
+    if (!active) { bar?.remove(); bar = null; if (skel) { skel.remove(); skel = null; around(shell); } main()?.removeAttribute('aria-busy'); return; }
+    // another page asked for: its shape in grey over the one shown, once the wait lasts (docs/navigation.md › « L’attente »)
+    if (target && !skel && path(target) !== path(mounted)) skelTimer = setTimeout(function () { draw(target); }, SKEL_MS);
     if (bar) return;
     barTimer = setTimeout(function () {
       bar = document.createElement('div'); bar.className = 'pf-page-bar'; bar.setAttribute('role', 'status');
@@ -119,6 +125,44 @@
       document.body.appendChild(bar);
       setTimeout(function () { said.textContent = 'Chargement…'; }, 0);
     }, BAR_MS);
+  }
+  // what each page looks like before it is there: its back link, its title, its blocks
+  var SHAPES = [
+    [/^\/sante$/, 'col', ['h1', 'rings', 'card', 'card', 'card']],
+    [/^\/(coaching|activities)$/, '', ['h1', 'week', 'list4', 'card']],
+    [/^\/simulator$/, '', ['h1', 'card', 'list4']],
+    [/^\/simulator\/routes\//, '', ['back', 'h1', 'tall', 'tiles', 'list4']],
+    [/^\/activity\//, '', ['back', 'h1', 'tiles', 'tall', 'card']],
+    [/^\/settings$/, 'col', ['h1', 'low', 'list4', 'list4']],
+    [/./, 'col', ['back', 'h1', 'card', 'list4']],
+  ];
+  function block(kind) {
+    var el = document.createElement('div'), many = { rings: 3, week: 7, tiles: 3 }[kind], rows = /^list(\d)$/.exec(kind);
+    if (many || rows) {
+      el.className = rows ? 'pf-skel-list' : 'pf-skel-' + kind;
+      for (var i = 0; i < (many || +rows[1]); i++) el.appendChild(document.createElement('div')).className = rows ? 'pf-skel-row' : 'pf-skel-b';
+    } else el.className = 'pf-skel-b ' + ({ back: 'pf-skel-back', h1: 'pf-skel-h1', card: 'pf-skel-card', tall: 'pf-skel-card is-tall', low: 'pf-skel-card is-low' })[kind];
+    return el;
+  }
+  function draw(target) {
+    if (skel || document.querySelector('.pf-chat-open')) return;
+    var shape = SHAPES.find(function (s) { return s[0].test(path(target)); }), top = document.querySelector('.pf-top');
+    skel = document.createElement('div'); skel.className = 'pf-skel'; skel.setAttribute('aria-hidden', 'true');
+    skel.style.top = Math.max(0, top ? top.getBoundingClientRect().bottom : 0) + 'px';
+    var box = skel.appendChild(document.createElement('div'));
+    box.className = 'pf-wrap pf-page pf-skel-in' + (shape[1] ? ' is-col' : '');
+    shape[2].forEach(function (kind) { box.appendChild(block(kind)); });
+    document.body.appendChild(skel); skelAt = Date.now();
+    // its tab lit with it, when it is a tab's own page; the page that comes (or the one that stays) has the last word
+    var tabs = Array.prototype.filter.call(document.querySelectorAll('.pf-nav a, .pf-tabbar a'), function (a) { return path(a.href) === path(target); });
+    if (tabs.length) document.querySelectorAll('.pf-nav a, .pf-tabbar a').forEach(function (a) {
+      if (tabs.includes(a)) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+    });
+  }
+  // a drawing just shown stays the time to be seen: the page a moment later, never a flash of grey
+  function seen() {
+    var left = skel ? SKEL_MIN_MS - (Date.now() - skelAt) : 0;
+    return left > 0 ? new Promise(function (next) { setTimeout(next, left); }) : Promise.resolve();
   }
   function notify(nonce, href, status) {
     if (nonce) window.ReactNativeWebView?.postMessage(JSON.stringify({ type: 'tab-navigation', nonce: nonce, url: href, page_url: location.href, status: status }));
@@ -233,7 +277,7 @@
 
   // ── what the server answers ──
   function hardNavigation(target, how) {
-    clear(); progress(true);
+    clear(); progress(true, target);
     // the server's normal authenticated navigation: nothing kept may survive another account or an expired session
     if (how === 'none' || how === 'replace') location.replace(target); else location.href = target;
   }
@@ -340,12 +384,13 @@
       if (age > QUIET_MS) void revalidate(target, ticket);
       return true;
     }
-    progress(true);
+    progress(true, target);
     try {
       var got = await get(target, ticket, how);
       if (!got) return true;
       if (nonce && canonical(got.url) !== key) { hardNavigation(got.url, how); return true; }
       await files(got.doc);
+      await seen();
       if (ticket !== generation) return true;
       var next = entry(got.doc, got.at);
       // read again after a change, on a return: at the place it was left

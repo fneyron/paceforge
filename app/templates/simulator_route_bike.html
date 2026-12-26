@@ -27,7 +27,7 @@ summary::-webkit-details-marker { display: none; }
         {% include "partials/bike_plan.html" %}
     </div>
     <div id="rpanel-realise" class="hidden space-y-4">
-        <div hx-get="/api/simulator/routes/{{ route.id }}/result?v=4" hx-trigger="load" hx-swap="innerHTML"></div>
+        <div hx-get="/api/simulator/routes/{{ route.id }}/result?v=4" hx-trigger="load" hx-swap="innerHTML"><div class="pf-skel-in" aria-hidden="true"><div class="pf-skel-tiles"><div class="pf-skel-b"></div><div class="pf-skel-b"></div><div class="pf-skel-b"></div></div><div class="pf-skel-b pf-skel-card is-tall"></div></div></div>
     </div>
 </div>
 {% endblock content %}

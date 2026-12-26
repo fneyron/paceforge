@@ -1223,6 +1223,36 @@ a.pf-ring:active { background: rgb(var(--pf-soft)); }
 .pf-page-bar::before { content: ''; display: block; width: 40%; height: 100%; border-radius: 3px; background: rgb(var(--pf-accent)); animation: pf-page-bar 1.1s ease-in-out infinite; }
 @keyframes pf-page-bar { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
 @media (prefers-reduced-motion: reduce) { .pf-page-bar::before { width: 100%; animation: none; } }
+/* The page asked for, drawn in grey while it comes (owner, 26 Dec 2026: « Il faut revoir les écrans de chargements aussi
+   que ce soit le skeleton non ? »): static/js/tab-navigation.js lays it over the page shown once the wait lasts, under
+   the top bar (40) and the tab bar (45). Never for a page that comes at once; the app draws the same before its first
+   page (mobile/src/skeleton.tsx). Also inside a block that fills by itself (« Débrief »). */
+.pf-skel { position: fixed; inset: 0; z-index: 35; overflow: hidden; background: rgb(var(--pf-bg)); animation: pf-skel-in .12s ease-out; }
+.pf-skel-in { display: grid; gap: 14px; align-content: start; }
+.pf-skel-in.is-col { max-width: 720px; margin-inline: auto; }
+.pf-skel-b, .pf-skel-row::before, .pf-skel-row::after { display: block; border-radius: 10px; background: rgb(var(--pf-line)); animation: pf-skel 1.4s ease-in-out infinite; }
+.pf-skel-back { width: 96px; height: 14px; }
+.pf-skel-h1 { width: min(52%, 230px); height: 32px; margin-bottom: 4px; }
+.pf-skel-line { width: 62%; height: 14px; }
+.pf-skel-card { height: 148px; border-radius: 22px; }
+.pf-skel-card.is-tall { height: 260px; }
+.pf-skel-card.is-low { height: 84px; }
+.pf-skel-rings, .pf-skel-week, .pf-skel-tiles { display: grid; gap: 10px; }
+.pf-skel-rings { grid-template-columns: repeat(3, minmax(0, 104px)); justify-content: space-around; padding: 6px 0; }
+.pf-skel-rings .pf-skel-b { aspect-ratio: 1; border-radius: 50%; }
+.pf-skel-week { grid-template-columns: repeat(7, 1fr); }
+.pf-skel-week .pf-skel-b { height: 58px; border-radius: 14px; }
+.pf-skel-tiles { grid-template-columns: repeat(3, 1fr); }
+.pf-skel-tiles .pf-skel-b { height: 64px; border-radius: 16px; }
+.pf-skel-list { border: 1px solid rgb(var(--pf-line)); border-radius: 22px; padding: 2px 16px; }
+.pf-skel-row { display: flex; align-items: center; gap: 12px; height: 60px; }
+.pf-skel-row + .pf-skel-row { border-top: 1px solid rgb(var(--pf-line)); }
+.pf-skel-row::before { content: ''; flex: none; width: 34px; height: 34px; border-radius: 50%; }
+.pf-skel-row::after { content: ''; width: 46%; height: 14px; }
+.pf-skel-row:nth-child(even)::after { width: 62%; }
+@keyframes pf-skel { 0%, 100% { opacity: 1; } 50% { opacity: .45; } }
+@keyframes pf-skel-in { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .pf-skel, .pf-skel-b, .pf-skel-row::before, .pf-skel-row::after { animation: none; } }
 .pf-refresh-status { display: flex; align-items: center; justify-content: center; gap: 10px; padding: 4px 20px; min-height: 36px; background: rgb(var(--pf-soft)); color: rgb(var(--pf-gray-600)); font-size: 0.75rem; line-height: 1.4; }
 .pf-refresh-status[hidden] { display: none; }
 .pf-health-sync-issue, .pf-health-sync-note { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; font-size: 0.75rem; color: rgb(var(--pf-gray-600)); }

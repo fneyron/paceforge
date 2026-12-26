@@ -17,6 +17,7 @@ import { ConnectionAction, Connections, Provider, providerNames, signInResult } 
 import { acknowledge, inlineConnectionsScript, inlineSessionScript, Pending, retryBridgeScript, takeReply } from './src/bridge';
 import { DeviceDetail, DevicesScreen } from './src/DevicesScreen';
 import { Button, DeviceTheme } from './src/device-ui';
+import { Skeleton } from './src/skeleton';
 import { purgeOfflinePlans } from './src/offline-storage';
 import { AccountRequest, accountScript, readAccount } from './src/page-account';
 import { busyIntervals, calendarPage, phoneCalendarShellScript, PhoneRequest, phoneRequest, phoneSendScript } from './src/phone-calendar';
@@ -1176,7 +1177,7 @@ function Companion() {
       accessibilityLabel={`${visibleIssue} ${retryNavigation.current ? 'Réessayer la sauvegarde.' : consentNotice ? 'Ouvrir Santé.' : 'Ouvrir les connexions.'}`}
       onPress={() => retryNavigation.current ? afterSave(retryNavigation.current) : consentNotice ? openConsent() : openSyncDetails()}><Text style={[styles.syncText, night && styles.darkMuted]}>{visibleIssue}</Text><Text style={[styles.noticeLink, night && styles.darkAccent]}>{retryNavigation.current ? 'Réessayer' : consentNotice ? 'Ouvrir Santé' : 'Détails ›'}</Text></Pressable> : null}
     <View style={styles.content}>
-    {openingSettings && <View style={styles.returning} accessibilityLabel="Chargement des réglages"><ActivityIndicator color={night ? '#a6a6ad' : '#0b5f6e'} /></View>}
+    {openingSettings && <Skeleton tab="devices" label="Chargement des réglages" />}
     {tab === 'devices' && !showWeb && !openingSettings && <DevicesScreen detail={detail} select={selectDetail} pair={pair} last={last} report={report}
       busy={busy} ready={ready} status={status} error={error || (detail === 'health' ? '' : visibleIssue)} connections={connections} needsReconnect={needsReconnect}
       connectHealth={connectHealth} sync={() => sync(false, false, false, true)} disconnect={disconnect}
@@ -1186,7 +1187,7 @@ function Companion() {
       <Text style={[styles.syncText, night && styles.darkMuted]}>{loadError}</Text>
       <Button text="Réessayer" onPress={reloadFailed} />
       <Button text="Réglages" onPress={() => openTab('devices')} secondary />
-    </View> : webVisible && (concealBridge || concealLoading) ? <View style={styles.returning} accessibilityLabel="Chargement de PaceForge"><ActivityIndicator color="#0b5f6e" /></View> : null}
+    </View> : webVisible && (concealBridge || concealLoading) ? <Skeleton tab={tab} label="Chargement de PaceForge" /> : null}
     <View style={[styles.web, (!webVisible || concealBridge || concealLoading || !!loadError) && styles.hidden]} pointerEvents={webVisible && !concealBridge && !concealLoading && !loadError ? 'auto' : 'none'} accessibilityElementsHidden={!webVisible || concealBridge || concealLoading || !!loadError} importantForAccessibility={webVisible && !concealBridge && !concealLoading && !loadError ? 'auto' : 'no-hide-descendants'}>
       {showWeb && !onSettings && !pageBack && <Button text="Retour aux réglages" disabled={busy && !pending.current} onPress={() => { if (pending.current) { web.current?.stopLoading(); restoreSync(); finish(); setShowWeb(false); setTab('devices'); setDetail(null); setStatus(''); } else openTab('devices'); }} secondary />}
       {webStarted && <WebView ref={web} source={{ uri: url }} style={[styles.web, night && styles.darkWeb]} refreshControlLightMode={night} sharedCookiesEnabled thirdPartyCookiesEnabled={false}
@@ -1289,7 +1290,7 @@ const styles = StyleSheet.create({
   syncText: { color: '#63636a', fontSize: 12, lineHeight: 18, flexShrink: 1 },
   syncNotice: { minHeight: 44, paddingHorizontal: 20, paddingVertical: 8, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, backgroundColor: '#f2f6f7' },
   noticeLink: { color: '#0b5f6e', fontSize: 12, fontWeight: '600' },
-  content: { flex: 1 }, web: { flex: 1 }, returning: { flex: 1, alignItems: 'center', justifyContent: 'center' }, hidden: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, opacity: 0 },
+  content: { flex: 1 }, web: { flex: 1 }, hidden: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, opacity: 0 },
   unavailable: { flex: 1, padding: 24, justifyContent: 'center', gap: 16 },
   tabs: { flexDirection: 'row', paddingHorizontal: 8, gap: 4, backgroundColor: '#fff', borderTopWidth: StyleSheet.hairlineWidth, borderColor: '#e4ebed' },
   tab: { flex: 1, alignItems: 'center', gap: 3, paddingTop: 7, paddingBottom: 7, borderTopWidth: 2, borderTopColor: 'transparent' }, tabIcon: { width: 24, height: 24 }, active: { borderTopColor: '#0b5f6e' },
