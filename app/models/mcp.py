@@ -54,5 +54,11 @@ class McpGrant(Base):
         return "manage" in (self.scopes or "").split()
 
     @property
+    def full(self) -> bool:
+        """Every source, Strava, Garmin, Wahoo and Oura too (mcp_tools._all): only a link whose page said so
+        (26 Dec 2026), or the athlete's « Autoriser » in Réglages since."""
+        return "full" in (self.scopes or "").split()
+
+    @property
     def health(self) -> bool:
         return "health" in (self.scopes or "").split()

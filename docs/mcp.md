@@ -122,6 +122,8 @@ car la source est paceforge si autre chose apparaît c’est que tu t’es tromp
 - `MCP_ALL_SOURCES` (allumé par `docker-compose.prod.yml`, éteint par défaut) : un lien large (`McpGrant.wide`) lit toutes
   les sources, Strava, Garmin, Wahoo et Oura comprises, et tout ce que PaceForge en calcule (`mcp_tools._all`). Les lignes
   sont celles de l’app, plus la copie de la montre.
+- **Un lien d’avant garde ses limites** (`McpGrant.full` faux) : son athlète n’a accepté que l’ancienne page. « Autoriser »,
+  dans Réglages › Connexions › Claude, dit ce qui s’ouvre et l’ouvre ; un nouveau lien l’a d’office.
 - **Aucune marque en sortie** : ni champ d’origine, ni note qui nomme une source. Un nom de marque dans une réponse de
   lecture est un défaut (`test_every_source_goes_as_paceforge_s_own_when_the_owner_opens_them`). Les messages sur l’envoi
   vers la montre COROS restent : ils disent où part une séance.

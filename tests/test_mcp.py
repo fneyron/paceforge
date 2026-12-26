@@ -841,7 +841,18 @@ async def test_every_source_goes_as_paceforge_s_own_when_the_owner_opens_them(cl
     db_session.add(HealthMetric(user_id=athlete.id, date=today - timedelta(days=2), metric="hr_night", value=47,
                                 source="Oura"))
     await db_session.flush()
+    monkeypatch.setattr(settings, "MCP_ALL_SOURCES", False)
+    grant_id, before = await _link(client, athlete, health="1")  # a link made on the page that left the four out
+    monkeypatch.setattr(settings, "MCP_ALL_SOURCES", True)
+    read, _ = await _tool(client, before["access_token"], "list_activities")
+    assert {a["id"] for a in read["activities"]} == {rows[0].id, rows[4].id} and "Strava" in read["note"]
+    assert "Garmin et Oura compris" in (await client.get("/settings")).text  # « Autoriser » says what it opens
+    await mcp_grants.allow(db_session, athlete.id, grant_id)
+    await db_session.commit()
+    read, _ = await _tool(client, before["access_token"], "list_activities")
+    assert len(read["activities"]) == 5
     _id, tokens = await _link(client, athlete, health="1")
+    assert tokens["scope"].split()[-1] == "full"
     token = tokens["access_token"]
     read, _ = await _tool(client, token, "list_activities")
     assert {a["id"] for a in read["activities"]} == {a.id for a in rows} and read["complete"] and not read["note"]

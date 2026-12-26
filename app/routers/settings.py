@@ -10,6 +10,7 @@ from sqlalchemy import delete, func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.templating import Jinja2Templates
 
+from app import features
 from app.connectors import HEALTH_PROVIDERS, ready, visible_to
 from app.connectors import base as official
 from app.csrf import check_csrf, csrf
@@ -201,7 +202,7 @@ async def _assistant_rows(db: AsyncSession, user: User) -> list[dict]:
 
     zone = athlete_zone(user)
     return [{"id": g.id, "name": g.client_name, "health": g.health, "wide": g.wide,
-             "manage": g.manage, "created": _when(g.created_at, zone),
+             "manage": g.manage, "full": g.full or not (g.wide and features.mcp_all_sources()), "created": _when(g.created_at, zone),
              "last_used": _when(g.last_used_at, zone, with_time=True)} for g in await mcp_grants.active(db, user.id)]
 
 
@@ -375,7 +376,7 @@ async def allow_assistant(grant_id: int, request: Request, csrf_token: str = For
     check_csrf(request, csrf_token)
     if await mcp_grants.allow(db, user.id, grant_id):
         await db.commit()
-        request.session["mcp_ok"] = "C’est fait : Claude peut aussi gérer tes courses et régler ton plan."
+        request.session["mcp_ok"] = "C’est fait : Claude a ses nouveaux accès."
         logger.info("User %d allowed assistant %d to manage the plan", user.id, grant_id)
     return RedirectResponse("/settings#assistants", status_code=303)
 

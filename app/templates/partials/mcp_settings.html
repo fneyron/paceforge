@@ -6,11 +6,12 @@
         {% if mcp_ok is defined and mcp_ok %}<p class="pf-note !text-ok" role="status">{{ mcp_ok }}</p>{% endif %}
         {% for a in assistants %}
         <p class="pf-srow-kv"><span>{{ a.name }}{% if a.health %} · avec tes données de santé{% endif %}{% if not a.wide %} · sans WHOOP ni Withings (déconnecte puis relie pour les ajouter){% endif %}</span><b>{% if a.last_used %}utilisé le {{ a.last_used }}{% else %}relié le {{ a.created }}{% endif %}</b></p>
-        {% if not a.manage %}
-        {#- linked before 25 Dec 2026: its page only spoke of changing sessions (McpGrant.manage) -#}
+        {% if not a.manage or not a.full %}
+        {#- linked before 25 Dec 2026: its page only spoke of changing sessions (McpGrant.manage); before 26 Dec 2026: it
+            left Strava, Garmin, Wahoo and Oura out (McpGrant.full) -#}
         <form method="post" action="/settings/assistants/{{ a.id }}/allow" class="pf-srow-actions">
             <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-            <p class="pf-srow-msg">Nouveau&nbsp;: {{ a.name }} peut aussi créer et supprimer tes courses, régler ton plan (jours, volume, allures, pause), réécrire des semaines entières et noter tes séances et tes tests.</p>
+            <p class="pf-srow-msg">Nouveau&nbsp;: {% if not a.manage %}{{ a.name }} peut aussi créer et supprimer tes courses, régler ton plan (jours, volume, allures, pause), réécrire des semaines entières et noter tes séances et tes tests.{% endif %}{% if not a.full %} {{ a.name }} peut lire toutes tes activités et{% if a.health %} toutes tes mesures{% else %} ce que PaceForge en calcule{% endif %}, quel que soit l’appareil ou l’application d’où elles viennent (Strava, Garmin, Wahoo et Oura compris).{% endif %}</p>
             <button type="submit" class="pf-btn pf-btn-primary pf-btn-sm">Autoriser</button>
         </form>
         {% endif %}
