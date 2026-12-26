@@ -9,7 +9,7 @@
 <main id="main-content" tabindex="-1" class="pf-legal">
     {% include "partials/legal_back.html" %}
     <h1>Politique de confidentialité</h1>
-    <p class="pf-legal-date">Mise à jour le 25 décembre 2026</p>
+    <p class="pf-legal-date">Mise à jour le 26 décembre 2026</p>
 
     <section aria-labelledby="qui">
         <h2 id="qui">Qui est responsable</h2>
@@ -191,7 +191,7 @@
             <li><strong>Serveurs Overpass d’OpenStreetMap</strong> (Allemagne, Autriche)&nbsp;: la zone de ton parcours, pour le terrain.</li>
             <li><strong>Fonds de carte</strong>&nbsp;: ton navigateur charge la carte chez OpenFreeMap (Hongrie), CARTO (carte sombre) et Amazon Web Services (relief), ces deux derniers aux États-Unis, hors UE. Comme pour toute carte en ligne, ils voient ton adresse IP et la zone affichée.</li>
         </ul>
-        <p>Open-Meteo et Overpass ne reçoivent ni ton nom, ni ton e-mail&nbsp;: les demandes partent du serveur de PaceForge. {% if 'google' in (agenda_accounts_active() if agenda_accounts_active is defined else []) %}Apple ne reçoit rien de PaceForge, ni Google en dehors de Google Agenda si tu le connectes.{% else %}Apple et Google ne reçoivent rien de PaceForge.{% endif %}</p>
+        <p>Open-Meteo et Overpass ne reçoivent ni ton nom, ni ton e-mail&nbsp;: les demandes partent du serveur de PaceForge. {% if 'google' in (agenda_accounts_active() if agenda_accounts_active is defined else []) %}En dehors des notifications et de la connexion avec ton compte Apple ou Google, si tu les choisis, Apple ne reçoit rien de PaceForge, ni Google en dehors de Google Agenda si tu le connectes.{% else %}En dehors des notifications et de la connexion avec ton compte Apple ou Google, si tu les choisis, Apple et Google ne reçoivent rien de PaceForge.{% endif %}</p>
     </section>
 
     <section aria-labelledby="droits">

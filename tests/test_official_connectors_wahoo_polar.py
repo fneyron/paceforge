@@ -488,6 +488,10 @@ async def test_a_wahoo_or_polar_activity_says_where_it_came_from(as_user, db_ses
     assert "Données fournies par" not in pages[2]
     settings = (await as_user.get("/settings")).text
     assert "connexion officielle" not in settings  # nothing that reads as the brand's endorsement
+    # Wahoo's agreement §6 and §7: the privacy policy says what Wahoo may do with what it is sent, the terms name it
+    assert "Wahoo peut l’utiliser pour ses propres besoins" in (await as_user.get("/privacy")).text
+    terms = (await as_user.get("/cgu")).text
+    assert ", Polar, Wahoo, Strava" in terms
 
 
 async def test_a_wahoo_workout_reads_its_fit_file_and_stays_one_row(db_session, test_user, wahoo_on, fake, no_commit):
