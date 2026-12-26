@@ -1,5 +1,6 @@
 """The reminders that run after the athlete (owner, 2026-12-26: « Met des rappels pour les courses entraînement etc »,
 « Il faut que ce soit fun », « Et harceler un peu le user pour qu'il fasse sa séance »): services/rappels."""
+import re
 from datetime import UTC, datetime, time, timedelta
 
 from sqlalchemy import select
@@ -63,12 +64,34 @@ async def test_a_session_still_to_do_is_asked_for_twice_then_no_more(client, peo
     assert (one.kind, one.key, two.key) == ("seance", f"relance:{day.isoformat()}:1", f"relance:{day.isoformat()}:2")
     said = f"{cv.session_name(first)} {hm(first.minutes)}"
     assert (one.title, one.body) in [(t, b.format(s=said)) for t, b in rp.FIRST]
-    assert (two.title, two.body) in [(t, b.format(s=said)) for t, b in rp.LAST]
+    assert (two.title, two.body) == (rp.CALL[0], rp.CALL[1].format(s=said)), "the last call is one: the coach rings"
+    assert two.path == "/coaching?appel=1"
     assert "déplace" in two.body, "the last call names the way out"
     assert one.path == f"/coaching?d={day.isoformat()}#seance-du-jour" and not one.mail
     assert await nt.send_due(db_session, _at(day, 20, 5)) == 2
     assert [m["title"] for m in sent] == [one.title, two.title]
     assert sent[0]["data"]["url"].endswith(one.path), "the installed apps open it: a /coaching address"
+    assert sent[1]["data"]["url"].endswith("/coaching?appel=1")
+
+
+async def test_the_coachs_call_names_the_session_and_its_answers(client, people, db_session, clock):
+    athlete = people.athlete
+    c = _as(client, athlete)
+    assert (await c.get("/coaching/appel")).status_code == 204, "no plan: nothing to say"
+    _, first = await _session_day(client, db_session, athlete, clock)
+    r = await c.get("/coaching/appel")
+    said = f"{cv.session_name(first)} {hm(first.minutes)}"
+    assert r.status_code == 200 and r.headers["cache-control"] == "no-store"
+    assert f'id="coach-call-session">{said}<' in r.text and f'data-sid="{first.id}"' in r.text
+    assert re.findall(r'data-answer="(\w+)"', r.text) == ["go", "move"], "« On en parle » only with the chat"
+    for name in re.findall(r"/static/audio/coach/(\w+)\.mp3\?v=([0-9a-f]+)", r.text):
+        assert name[1] != "0" and (await c.get(f"/static/audio/coach/{name[0]}.mp3")).status_code == 200
+    first.status = "done"
+    await db_session.flush()
+    r = await c.get("/coaching/appel")
+    assert "coach-call-session" not in r.text and "data-answer" not in r.text and "repos.mp3" in r.text
+    page = (await c.get("/coaching")).text
+    assert "/static/js/coach-call.js" in page
 
 
 async def test_nothing_once_done_missed_on_a_rest_day_or_with_seance_du_jour_off(client, people, db_session, clock,

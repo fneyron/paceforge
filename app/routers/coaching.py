@@ -823,6 +823,19 @@ async def coaching_reminders(user: User = Depends(get_current_user), db: AsyncSe
     return JSONResponse({"v": 1, "sessions": items, "at": at.strftime("%H:%M") if at else None, "widget": widget}, headers={"Cache-Control": "no-store"})
 
 
+@router.get("/coaching/appel", response_class=HTMLResponse, include_in_schema=False)
+async def coaching_call(request: Request, user: User = Depends(coaching_user), db: AsyncSession = Depends(get_db)):
+    """The coach's call, as Coaching's page lays it over itself (static/js/coach-call.js; services/coach_call): the
+    session of the day still to do, the coach's first words and the answers. No plan: nothing to say (204)."""
+    from app.services import coach_call, plan_chat
+
+    call = await coach_call.of(db, user)
+    if call is None:
+        return Response(status_code=204)
+    return templates.TemplateResponse(request, "partials/coach_call.html", context={
+        "call": call, "chat": plan_chat.floats(user)}, headers={"Cache-Control": "no-store"})
+
+
 # former options: how the plan is written (on « Modifier mon plan »), following someone else's
 MOVED_TOOLS = {"methode": "/coaching?refaire=1#methode", "suivre": "/coaching/athletes"}
 

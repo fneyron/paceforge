@@ -5,7 +5,7 @@ dans l'application », « Il faut que ce soit fun », « Et harceler un peu le u
 notifications_eve), for each athlete with a phone:
 
 - the session of the day still to do is asked for again, twice at most: late in the afternoon (NUDGE_1), then a last
-  call in the evening (NUDGE_2), each pushed back to an hour after the time the agenda gave the session, never past
+  call in the evening (NUDGE_2) which is one, the coach's (services/coach_call), each pushed back to an hour after the time the agenda gave the session, never past
   NUDGE_END. Not a race nor an event the athlete goes to; not once done, moved or marked « Pas faite ». The last call
   always names the way out (move it): a reminder is not an order to train tired.
 - it gives up by itself: after GIVE_UP sessions in a row left undone, one goodbye, then nothing until a session is done
@@ -58,11 +58,7 @@ FIRST = (
     ("Le canapé peut attendre 🛋️", "{s} aujourd’hui. Lui, il sera encore là en rentrant."),
     ("On ne t’a pas oublié 😇", "{s} : le plus dur, c’est de sortir. Après, ça roule."),
 )
-LAST = (
-    ("Dernier appel 📣", "{s} : il est encore temps. Sinon déplace-la, je ne dirai rien."),
-    ("Bon. On fait quoi ? 😏", "{s} t’attend toujours. Vas-y, ou déplace-la à demain."),
-    ("Je ne lâche rien 🫡", "{s} : ce soir ou jamais. Enfin… ou demain, si tu la déplaces."),
-)
+CALL = ("📞 Ton coach t’appelle", "{s} : décroche, il a deux mots à te dire. Tu peux aussi la déplacer.")
 GOODBYE = ("Bon, j’arrête de t’embêter 💔",
            "Trois séances sans nouvelles : je me tais. Ton plan t’attend, reviens quand tu veux.")
 WEEK_BEFORE = (
@@ -122,6 +118,7 @@ async def _told(db: AsyncSession, user_id: int, key: str) -> bool:
 async def session(db: AsyncSession, plan: CoachingPlan, user: User, now: datetime) -> bool:
     """One athlete's session of the day, asked for again when its moment has come; whether something was written."""
     from app import features
+    from app.services import coach_call
     from app.services import coaching as co
     from app.services import coaching_today as ct
     from app.services import coaching_view as cv
@@ -147,9 +144,12 @@ async def session(db: AsyncSession, plan: CoachingPlan, user: User, now: datetim
     if await _gave_up(db, plan.id, c.today):
         return await nt.add(db, user, nt.SESSION, "relances-pause", *GOODBYE, ct.day_href(c.today),
                             every=GIVE_UP_EVERY, now=now)
-    title, body = _pick(FIRST if due[-1] == 1 else LAST, user.id, c.today, due[-1])
     said = f"{cv.session_name(row)} {hm(row.minutes)}"
-    return await nt.add(db, user, nt.SESSION, key, title, body.format(s=said), ct.day_href(c.today), now=now)
+    if due[-1] == 1:
+        title, body = _pick(FIRST, user.id, c.today, 1)
+        return await nt.add(db, user, nt.SESSION, key, title, body.format(s=said), ct.day_href(c.today), now=now)
+    # the last call is one: the coach rings (services/coach_call), and one answers him
+    return await nt.add(db, user, nt.SESSION, key, CALL[0], CALL[1].format(s=said), coach_call.PATH, now=now)
 
 
 # ── the races ───────────────────────────────────────────────────────────────

@@ -1283,6 +1283,57 @@ a.pf-ring:active { background: rgb(var(--pf-soft)); }
 .pf-head { flex-wrap: wrap; row-gap: 10px; }
 .pf-head > .pf-h1 { overflow-wrap: normal; word-break: normal; min-width: 0; }
 .pf-head > .pf-btn { white-space: nowrap; flex: none; }
+/* ── The coach's call (partials/coach_call.html, static/js/coach-call.js; owner, 26 Dec 2026: « un appel comme
+   Duolingo ») : over the page, a phone's own screen. It rings (.is-ringing), the coach speaks (.is-talking,
+   .is-speaking), one answers (.is-asking), he hangs up (.is-ended). Always dark, whatever the theme: a call screen. */
+.pf-call { position: fixed; inset: 0; z-index: 95; display: grid; grid-template-rows: auto 1fr auto auto; justify-items: center; gap: 18px; padding: calc(env(safe-area-inset-top, 0px) + 56px) 24px calc(env(safe-area-inset-bottom, 0px) + 36px); background: radial-gradient(120% 80% at 50% 0%, #0E6E80 0%, #08333D 55%, #041A20 100%); color: #fff; text-align: center; overflow-y: auto; }
+.pf-call-open, .pf-call-open body { overflow: hidden; }
+.pf-call-open .pf-chatfab { visibility: hidden; }
+.pf-call-who { display: grid; justify-items: center; gap: 6px; }
+.pf-call-avatar { position: relative; display: grid; place-items: center; width: 132px; height: 132px; margin-bottom: 14px; border-radius: 50%; background: rgb(255 255 255 / .12); box-shadow: inset 0 0 0 2px rgb(255 255 255 / .22); }
+.pf-call-avatar > span { font-size: 64px; line-height: 1; }
+.pf-call-avatar > i { position: absolute; inset: 0; border-radius: 50%; border: 2px solid rgb(255 255 255 / .5); opacity: 0; }
+.pf-call-name { margin: 0; font-size: 2rem; font-weight: 700; letter-spacing: -.01em; }
+.pf-call-state { margin: 0; font-size: 1.0625rem; color: rgb(255 255 255 / .78); }
+.pf-call-state > span { display: none; }
+.pf-call.is-ringing .pf-call-state > .is-ring, .pf-call.is-talking .pf-call-state > .is-talk, .pf-call.is-ended .pf-call-state > .is-end { display: inline; }
+.pf-call-said { display: grid; align-content: center; justify-items: center; gap: 14px; width: 100%; max-width: 420px; }
+.pf-call-session { margin: 0; padding: 8px 16px; border-radius: 999px; background: rgb(255 255 255 / .14); font-weight: 600; }
+.pf-call-line { margin: 0; min-height: 4.5em; font-size: 1.125rem; line-height: 1.45; color: rgb(255 255 255 / .92); }
+.pf-call.is-ringing .pf-call-line, .pf-call.is-ringing .pf-call-wave { visibility: hidden; }
+.pf-call-wave { display: flex; align-items: center; gap: 5px; height: 28px; }
+.pf-call-wave > i { width: 5px; height: 6px; border-radius: 3px; background: rgb(255 255 255 / .85); }
+.pf-call-answers { display: none; gap: 10px; width: 100%; max-width: 420px; }
+.pf-call.is-asking .pf-call-answers { display: grid; }
+.pf-call-answers > button { min-height: 52px; padding: 12px 18px; border-radius: 16px; border: 0; background: #fff; color: #08333D; font-size: 1.0625rem; font-weight: 700; }
+.pf-call-answers > button:active { transform: scale(.98); }
+.pf-call-keys { display: flex; justify-content: space-around; width: 100%; max-width: 340px; }
+.pf-call-key { display: grid; justify-items: center; gap: 8px; padding: 0; border: 0; background: none; color: #fff; font-size: .9375rem; }
+.pf-call-key > svg { box-sizing: content-box; padding: 21px; border-radius: 50%; }
+.pf-call.is-ringing .pf-call-key > .is-talk, .pf-call:not(.is-ringing) .pf-call-key > .is-ring { display: none; }
+.pf-call-key.is-no > svg { background: #E5392F; transform: rotate(135deg); }
+.pf-call-key.is-yes > svg { background: #2FB85A; }
+.pf-call:not(.is-ringing) .pf-call-key.is-yes, .pf-call.is-ended .pf-call-keys { display: none; }
+.pf-call :focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+@media (prefers-reduced-motion: no-preference) {
+    .pf-call { animation: pf-call-in .22s ease-out; }
+    .pf-call.is-ringing .pf-call-avatar > i { animation: pf-call-ring 2.4s ease-out infinite; }
+    .pf-call.is-ringing .pf-call-avatar > i + i { animation-delay: .8s; }
+    .pf-call.is-ringing .pf-call-key.is-yes > svg { animation: pf-call-shake 2.4s ease-in-out infinite; }
+    .pf-call.is-speaking .pf-call-wave > i { animation: pf-call-wave .9s ease-in-out infinite; }
+    .pf-call.is-speaking .pf-call-wave > i:nth-child(2) { animation-delay: .12s; }
+    .pf-call.is-speaking .pf-call-wave > i:nth-child(3) { animation-delay: .24s; }
+    .pf-call.is-speaking .pf-call-wave > i:nth-child(4) { animation-delay: .36s; }
+    .pf-call.is-speaking .pf-call-wave > i:nth-child(5) { animation-delay: .48s; }
+}
+@keyframes pf-call-in { from { opacity: 0; transform: translateY(12px); } }
+@keyframes pf-call-ring { from { opacity: .7; transform: scale(1); } to { opacity: 0; transform: scale(1.7); } }
+@keyframes pf-call-shake { 0%, 60%, 100% { transform: rotate(0); } 10%, 30%, 50% { transform: rotate(-14deg); } 20%, 40% { transform: rotate(14deg); } }
+@keyframes pf-call-wave { 0%, 100% { height: 6px; } 50% { height: 26px; } }
+@media (min-width: 900px) {
+    .pf-call { inset: 50% auto auto 50%; width: 390px; height: min(760px, calc(100dvh - 48px)); transform: translate(-50%, -50%); border-radius: 36px; box-shadow: 0 0 0 100vmax rgb(0 0 0 / .5), 0 24px 60px rgb(0 0 0 / .4); animation: none; }
+}
+
 /* ── viz: the chart kit (app/services/viz.py, partials/_viz.html, js/pf-viz.js) ─────────────────────
    --pf-* tokens only. Marks are --pf-viz-mark: ≥ 3:1 on the page AND ≥ 3:1 against the selected ink,
    in both themes (light 4.8:1 / 3.7:1, dark 4.5:1 / 3.9:1: tests/test_viz.py checks them). Status is

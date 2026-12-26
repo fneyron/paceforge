@@ -72,6 +72,7 @@
 
 {% block scripts %}
 <script defer src="/static/js/coaching-calendar.js?v={{ request.app.state.asset_v('js/coaching-calendar.js') }}"></script>
+{% if not scope.coach %}<script defer src="/static/js/coach-call.js?v={{ request.app.state.asset_v('js/coach-call.js') }}"></script>{% endif %}
 <script>
 // « Sport » in « Ajouter une séance » and the builder: the kinds' words follow it (« Footing » / « Endurance vélo »)
 document.addEventListener("change", function (event) {
