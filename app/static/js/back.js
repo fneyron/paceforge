@@ -77,6 +77,10 @@
         store.from[here] = origin;
       }
     }
+    // a tab reached by a link keeps no way back of its own; what that link opened over it does (Coaching: the session
+    // of « Séance du jour », coaching-calendar.js), and goes back there
+    window.paceforgeCameFrom = last && opened && !again && !last.submit && Date.now() - last.at < LEAVE_MS && screen(last.url) !== here
+      ? { url: last.url, label: last.label } : null;
     write(store);
   }
   var nav = performance.getEntriesByType && performance.getEntriesByType('navigation')[0];
@@ -134,6 +138,8 @@
     }
     plain();
   }
+  // the way back of what a page shows over itself, opened from another page: as its own back link would
+  window.paceforgeBackTo = function (href) { go(function () { travel(href); }); };
   window.addEventListener('hashchange', function () { moved = true; });
   // what a page still has to save goes first (a race plan); a save that failed says so there, and the page stays
   function go(act) {
