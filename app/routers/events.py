@@ -348,6 +348,13 @@ async def invitation(token: str, request: Request, user: User | None = Depends(g
     if await over_quota("event_link", ip=client_ip(request)):
         raise HTTPException(status_code=429)
     event = await ev.by_token(db, token)
+    if event is None:
+        # a friend's link opened by the app (« Ouvrir dans l’app »: the installed apps read paceforge://evenement/… and
+        # nothing else, mobile/src/navigation.ts): the same page as from a browser
+        from app.services import friends
+
+        if await friends.by_token(db, token) is not None:
+            return RedirectResponse(f"/coaching/amis/invitation/{token}", status_code=303)
     if event is None or (user is not None and not features.coaching_for(user)):
         return templates.TemplateResponse(request, "event_invitation.html", status_code=404, context={
             "user": user, "event": None, "base": BASE}, headers=NO_STORE)

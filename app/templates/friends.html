@@ -1,0 +1,151 @@
+{% extends "base.html" %}
+{#- Coaching › Classement entre amis (docs/classement.md; owner, 26 Dec 2026: « Est ce qu’on peut faire un leaderboard
+    avec les amis ? »): the week's ranking by regularity, read at a glance — a place, a face, one dot per session of
+    the week (held, to come, missed), the count, the run of weeks. A session counts once its athlete said how it went
+    (services/friends.said_done). Alone: inviting comes first. What friends see of each other: a first name and these
+    dots, nothing else. -#}
+{% from "partials/_icons.html" import icon %}
+
+{% block title %}Classement — PaceForge{% endblock title %}
+
+{% macro post(action, label, cls="pf-btn pf-btn-ghost pf-btn-sm", confirm=none, id=none) %}
+<form method="post" action="{{ action }}" class="pf-ev-inline"{% if confirm %} data-confirm="{{ confirm }}" data-confirm-ok="{{ label }}"{% endif %}><input type="hidden" name="csrf_token" value="{{ csrf }}"><button type="submit" class="{{ cls }}"{% if id %} id="{{ id }}"{% endif %}>{{ label }}</button></form>
+{% endmacro %}
+{% macro face(p) %}<span class="pf-ev-face" aria-hidden="true">{{ p.initials }}</span>{% endmacro %}
+{% macro dots(ln) %}<span class="pf-fr-dots" role="img" aria-label="{{ ln.held }} sur {{ ln.planned }} {{ 'séance tenue' if ln.planned == 1 else 'séances tenues' }}">{% for d in ln.dots %}<i class="is-{{ d }}"></i>{% endfor %}</span>{% endmacro %}
+
+{% macro invite_block() %}
+    <section class="pf-ev-sec" id="inviter" aria-labelledby="fr-invite-h">
+        <h2 class="pf-sec-h" id="fr-invite-h">Inviter</h2>
+        <div class="pf-ev-linkrow"><button type="button" class="pf-btn pf-btn-primary" id="fr-share" data-share-url="{{ link }}" data-share-title="Classement PaceForge" data-share-text="{{ share_text }}">{{ icon("share", "w-4 h-4") }}<span>Envoyer le lien</span></button>
+        <button type="button" class="pf-btn pf-btn-secondary" id="fr-copy" data-copy-url="{{ link }}">Copier</button></div>
+        {% if people %}
+        <form method="post" action="{{ base }}/inviter" class="pf-ev-picks" id="fr-picks">
+            <input type="hidden" name="csrf_token" value="{{ csrf }}">
+            <fieldset><legend class="pf-ev-group">Déjà dans PaceForge</legend>
+            {% for u in people %}<label class="pf-ev-pick" id="fr-invite-{{ u.id }}"><input type="checkbox" name="user_id" value="{{ u.id }}">{{ face(u) }}<span>{{ u.name }}</span></label>{% endfor %}
+            </fieldset>
+            <button type="submit" class="pf-btn pf-btn-primary" id="fr-invite-ok">Inviter</button>
+        </form>
+        {% endif %}
+        {% if waiting %}<p class="pf-ev-hint" id="fr-waiting">En attente de réponse : {% for u in waiting %}{{ u.name }}{{ ", " if not loop.last }}{% endfor %}.</p>{% endif %}
+        <p class="pf-ev-hint">Tes amis voient ton prénom et tes séances de la semaine, tenues ou non. Rien de Santé, aucune sortie.</p>
+    </section>
+{% endmacro %}
+
+{% block content %}
+<div class="pf-coach pf-ev pf-fr">
+    <a href="/coaching" class="pf-back">{{ icon("chev-l", "w-4 h-4") }}Coaching</a>
+    <header class="pf-ev-headline">
+        <h1 class="pf-h1 pf-h1-sub">Classement</h1>
+        <p class="pf-ev-when-big">{{ icon("calendar", "w-4 h-4") }}<span>{{ week }}</span></p>
+    </header>
+    {% if error %}<p class="pf-coach-error" role="alert" id="fr-error">{{ error }}</p>{% endif %}
+    {% if note %}<p class="pf-ev-note" role="status" id="fr-note">{{ note }}</p>{% endif %}
+
+    {#- an invitation waiting: the one question, before anything else -#}
+    {% for a in asked %}
+    <section class="pf-card pf-fr-asked" id="fr-asked-{{ a.id }}" aria-label="Invitation de {{ a.name }}">
+        {{ face(a) }}<p><b>{{ a.name }}</b> t’invite à comparer vos semaines.<small>Vous voyez chacun le prénom de l’autre et ses séances de la semaine, tenues ou non.</small></p>
+        <div class="pf-fr-asked-btns">{{ post(base ~ "/demandes/" ~ a.row ~ "/accepter", "J’accepte", cls="pf-btn pf-btn-primary pf-btn-sm", id="fr-accept-" ~ a.id) }}{{ post(base ~ "/" ~ a.id ~ "/retirer", "Non merci", cls="pf-btn pf-btn-secondary pf-btn-sm", id="fr-decline-" ~ a.id) }}</div>
+    </section>
+    {% endfor %}
+
+    {% if alone %}
+    <section class="pf-fr-empty" id="fr-empty">
+        <span class="pf-fr-cup" aria-hidden="true">{{ icon("trophy", "w-8 h-8", "1.7") }}</span>
+        <p class="pf-fr-lead">Qui tient le mieux sa semaine ?</p>
+        <p class="pf-ev-lead">Invite tes amis : chaque semaine, le plus régulier gagne. Débutant ou ultra-traileur, tout le monde part à égalité.</p>
+    </section>
+    {{ invite_block() }}
+    {% endif %}
+
+    {#- the person's own sessions done but not said yet: one touch away from counting -#}
+    {% if me.to_say %}<a class="pf-ev-next is-pending" id="fr-to-say" href="/coaching">{{ icon("check", "w-5 h-5", "2.2") }}<span><b>{{ me.to_say }} {{ "séance à valider" if me.to_say == 1 else "séances à valider" }}</b><small>Dis comment c’était : elle compte aussitôt</small></span>{{ icon("chev-r", "pf-chev") }}</a>{% endif %}
+
+    {#- alone, there is nothing to rank: the invitation is the page -#}
+    {% if not alone %}
+    <ol class="pf-fr-board" id="fr-board" aria-label="Classement de la semaine">
+        {% for ln in lines %}
+        <li class="pf-fr-row{{ ' is-me' if ln.me }}{{ ' is-out' if ln.rank is none }}{{ ' is-full' if ln.complete }}" id="fr-row-{{ ln.user_id }}">
+            <span class="pf-fr-rank{{ ' is-' ~ ln.rank if ln.rank and ln.rank <= 3 and ln.held }}"{% if ln.rank %} aria-label="{{ place(ln.rank) }}"{% else %} aria-hidden="true"{% endif %}>{{ ln.rank if ln.rank else "–" }}</span>
+            {{ face(ln) }}
+            <span class="pf-fr-who"><b>{{ "Toi" if ln.me else ln.name }}</b>{% if ln.planned %}{{ dots(ln) }}{% else %}<small>Pas de séance cette semaine</small>{% endif %}</span>
+            {% if not ln.run %}<span class="pf-fr-run" aria-hidden="true"></span>{% endif %}{% if ln.run %}<span class="pf-fr-run" title="{{ ln.run }} {{ 'semaine tenue' if ln.run == 1 else 'semaines tenues de suite' }}" aria-label="{{ ln.run }} {{ 'semaine tenue' if ln.run == 1 else 'semaines tenues de suite' }}">{{ icon("flame", "w-4 h-4", "2") }}{{ ln.run }}</span>{% endif %}
+            <span class="pf-fr-score" aria-hidden="true">{% if ln.planned %}<b>{{ ln.held }}</b>/{{ ln.planned }}{% endif %}</span>
+            {% if not ln.me %}<form method="post" action="{{ base }}/{{ ln.user_id }}/bravo" class="pf-fr-cheer"><input type="hidden" name="csrf_token" value="{{ csrf }}"><button type="submit" id="fr-cheer-{{ ln.user_id }}" aria-label="Encourager {{ ln.name }}" title="Encourager">{{ icon("thumb", "w-5 h-5", "1.9") }}</button></form>{% elif not alone %}<span class="pf-fr-cheer" aria-hidden="true"></span>{% endif %}
+        </li>
+        {% endfor %}
+    </ol>
+    <p class="pf-fr-legend" aria-hidden="true"><span><i class="is-held"></i>tenue</span><span><i class="is-ahead"></i>à venir</span><span><i class="is-missed"></i>manquée</span><span>{{ icon("flame", "w-3.5 h-3.5", "2") }}semaines de suite</span></p>
+
+    {% endif %}
+
+    <details class="pf-fold" id="fr-rules"><summary>Comment ça compte</summary>
+        <p>Le classement suit la régularité : la part des séances de ta semaine que tu as tenues. Pas les kilomètres ni la vitesse : 3 séances tenues sur 3 valent 6 sur 6, et une séance en plus ne rapporte rien.</p>
+        <p>Une séance compte quand tu dis comment c’était, ou quand tu la coches « Fait ». À égalité, la plus longue série de semaines tenues passe devant (une semaine est tenue à partir de trois séances sur quatre).</p>
+        <p>Une semaine de pause ne casse pas ta série.</p>
+    </details>
+
+    {% if not alone %}{{ invite_block() }}{% endif %}
+
+    {% if not alone or waiting %}
+    <div class="pf-ev-foot">
+        <details class="pf-fold pf-ev-manage" id="fr-manage"><summary>Plus</summary><div class="pf-ev-person-actions">
+            {% for ln in lines if not ln.me %}{{ post(base ~ "/" ~ ln.user_id ~ "/retirer", "Retirer " ~ ln.name, confirm="Retirer " ~ ln.name ~ " ? Vous ne verrez plus vos semaines.", id="fr-remove-" ~ ln.user_id) }}{% endfor %}
+            {% for u in waiting %}{{ post(base ~ "/" ~ u.id ~ "/retirer", "Annuler l’invitation de " ~ u.name, id="fr-cancel-" ~ u.id) }}{% endfor %}
+            {{ post(base ~ "/lien", "Changer le lien", confirm="L’ancien lien ne marchera plus. Continuer ?", id="fr-relink") }}
+            {{ post(base ~ "/quitter", "Quitter le classement", cls="pf-btn pf-btn-ghost pf-btn-sm text-danger", confirm="Quitter le classement ? Plus personne ne verra ta semaine.", id="fr-leave") }}
+        </div></details>
+    </div>
+    {% endif %}
+</div>
+{% endblock content %}
+
+{% block scripts %}
+<script>
+// « Envoyer le lien »: the phone's share sheet with the message written (the browser's own; Android's app, whose pages
+// have none, through the app), else the link copied, and said so. « Copier », the people picked, the confirmations.
+document.addEventListener("click", function (event) {
+    var share = event.target.closest && event.target.closest("[data-share-url]");
+    var copy = event.target.closest && event.target.closest("[data-copy-url]");
+    var target = share || copy;
+    if (!target) return;
+    var url = target.getAttribute("data-share-url") || target.getAttribute("data-copy-url");
+    var text = target.getAttribute("data-share-text") || "";
+    var said = function () { if (window.pfToast) pfToast(share ? "Lien copié : colle-le dans un message" : "Lien copié"); };
+    var byHand = function () {   // Android's WebView refuses navigator.clipboard
+        var area = document.createElement("textarea"), ok = false;
+        area.value = url; area.setAttribute("readonly", ""); area.style.position = "fixed"; area.style.opacity = "0";
+        document.body.appendChild(area); area.select();
+        try { ok = document.execCommand("copy"); } catch (_) {}
+        document.body.removeChild(area);
+        if (ok) said(); else window.prompt("Copie ce lien :", url);
+    };
+    var write = function () {
+        if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(said, byHand);
+        else byHand();
+    };
+    if (share && navigator.share) navigator.share({ title: share.getAttribute("data-share-title"), text: text, url: url })
+        .catch(function (e) { if (!e || e.name !== "AbortError") write(); });
+    else if (share && window.paceforgeNativeShare && window.ReactNativeWebView)
+        window.ReactNativeWebView.postMessage(JSON.stringify({ type: "share", text: text, url: url, page_url: location.href }));
+    else write();
+});
+document.addEventListener("change", function (event) {
+    var form = event.target.closest && event.target.closest("#fr-picks");
+    if (!form) return;
+    var n = form.querySelectorAll("input:checked").length;
+    form.querySelector("#fr-invite-ok").textContent = n > 1 ? "Inviter " + n + " personnes" : "Inviter";
+});
+document.addEventListener("submit", function (event) {
+    var form = event.target;
+    var msg = form.getAttribute && form.getAttribute("data-confirm");
+    if (!msg || form.dataset.confirmed) return;
+    event.preventDefault();
+    var go = function () { form.dataset.confirmed = "1"; pfSend(form); };
+    if (window.pfConfirm) pfConfirm(msg, go, form.getAttribute("data-confirm-ok"));
+    else if (confirm(msg)) go();
+});
+</script>
+{% endblock scripts %}

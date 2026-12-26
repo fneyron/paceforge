@@ -334,6 +334,9 @@ def create_app() -> FastAPI:
     from app.routers import events  # Coaching › Événements (docs/evenements.md)
 
     app.include_router(events.router)
+    from app.routers import friends  # Coaching › Classement entre amis (docs/classement.md)
+
+    app.include_router(friends.router)
     app.include_router(problems.router)  # what went wrong on a screen (docs/problemes.md)
     app.include_router(notifications.router)  # « Ne plus recevoir ces mails », from a mail
 

@@ -308,6 +308,30 @@ async def _ask_again(db: AsyncSession, now: datetime) -> int:
 
 # ── the plan shared ─────────────────────────────────────────────────────────
 
+# ── Le classement entre amis (services/friends) ────────────────────────────
+
+FRIENDS_PATH = "/coaching/amis"
+CHEER_EVERY = timedelta(hours=20)  # choix pratique: one encouragement a day from the same person
+
+
+async def friend_invited(db: AsyncSession, inviter: User, invited: User, now: datetime) -> None:
+    await add(db, invited, EVENTS, f"ami:{inviter.id}", "Classement entre amis",
+              f"{ev.person(inviter)} t’invite à comparer vos semaines d’entraînement.", FRIENDS_PATH, mail=True,
+              now=now)
+
+
+async def friend_accepted(db: AsyncSession, who: User, inviter: User, now: datetime) -> None:
+    await add(db, inviter, EVENTS, f"ami-ok:{who.id}", "Classement entre amis",
+              f"{ev.person(who)} rejoint ton classement. Que le plus régulier gagne !", FRIENDS_PATH, now=now)
+
+
+async def friend_cheered(db: AsyncSession, who: User, friend: User, now: datetime) -> bool:
+    """« Encourager »: told once a day per person; whether it will be."""
+    return await add(db, friend, EVENTS, f"bravo:{who.id}", f"{ev.person(who)} t’encourage 👏",
+                     "Tiens ta semaine : le classement se joue jusqu’à dimanche.", FRIENDS_PATH, every=CHEER_EVERY,
+                     now=now)
+
+
 async def plan_followed(db: AsyncSession, athlete: User, follower: User, can_edit: bool, now: datetime) -> None:
     await add(db, athlete, PLAN, f"suivi:{follower.id}", "Ton plan est partagé",
               f"{ev.person(follower)} suit ton plan{' et peut le modifier' if can_edit else ''}.",

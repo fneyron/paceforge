@@ -526,6 +526,60 @@ async def sign_in_as(who: str):
     return {"synthetic": True, "as": who}
 
 
+@app.post("/__preview/coaching/friends/{state}")
+async def friends_fixture(state: str):
+    """Coaching › Classement entre amis (docs/classement.md) for the account signed in — « on »: four friends, each
+    with a plan and a week of their own (Carole 3 held of 3 and a run of five weeks, Adrien 2 of 4, Louis on a pause:
+    no session, Maya 1 of 5 with one missed), and Inès's invitation waiting; « off »: none of it."""
+    from app.models.coaching import CoachingPlan
+    from app.models.friend import Friend, FriendLink
+    from app.models.notification import Notification
+
+    today = date.fromisoformat(app.state.coaching_day)
+    monday = cp.monday_of(today)
+    now = datetime.now(timezone.utc)
+    weeks = {"carole": ("Carole", "Dubois", ["held", "held", "held"], 5), "adrien": ("Adrien", "Petit", ["held", "held", "ahead", "ahead"], 1),
+             "louis": ("Louis", "Garcia", [], 0), "maya": ("Maya", "Roux", ["held", "missed", "ahead", "ahead", "ahead"], 0),
+             "ines-amie": ("Inès", "Blanc", ["held"], 0)}
+    async with preview.factory() as db:
+        me = app.state.user_id
+        old = (await db.execute(select(User).where(User.email.like("ami-%@example.org")))).scalars().all()
+        for user in old:  # (SQLite here: no cascade)
+            await db.execute(delete(CoachingSession).where(CoachingSession.user_id == user.id))
+            await db.execute(delete(CoachingPlan).where(CoachingPlan.user_id == user.id))
+            await db.execute(delete(Notification).where(Notification.user_id == user.id))
+            await db.execute(delete(Friend).where((Friend.user_id == user.id) | (Friend.friend_id == user.id)))
+            await db.delete(user)
+        await db.execute(delete(Friend).where((Friend.user_id == me) | (Friend.friend_id == me)))
+        await db.execute(delete(FriendLink).where(FriendLink.user_id == me))
+        await db.flush()
+        ids = {}
+        if state == "on":
+            for key, (first, last, dots, run) in weeks.items():
+                user = User(firstname=first, lastname=last, email=f"ami-{key}@example.org", email_verified=True,
+                            timezone="UTC")
+                db.add(user)
+                await db.flush()
+                ids[key] = user.id
+                plan = CoachingPlan(user_id=user.id, days="0,1,2,3,4,5,6", long_day=6, base_minutes=180,
+                                    start_monday=monday - timedelta(weeks=8), generated_at=now)
+                db.add(plan)
+                await db.flush()
+                ahead = [today + timedelta(days=i) for i in range(4)]
+                behind = [monday + timedelta(days=i) for i in range((today - monday).days)]
+                for i, dot in enumerate(dots):
+                    day = ahead[i % len(ahead)] if dot == "ahead" else behind[i % len(behind)]
+                    db.add(CoachingSession(plan_id=plan.id, user_id=user.id, day=day, kind="footing", minutes=45,
+                                           status="done" if dot == "held" else "planned", manual=dot == "held"))
+                for week in range(1, run + 1):
+                    db.add(CoachingSession(plan_id=plan.id, user_id=user.id, day=monday - timedelta(weeks=week),
+                                           kind="footing", minutes=45, status="done", manual=True))
+                db.add(Friend(user_id=user.id, friend_id=me, created_at=now,
+                              accepted_at=None if key == "ines-amie" else now))
+        await db.commit()
+    return {"synthetic": True, "friends": state, "ids": ids}
+
+
 # « Mon agenda »'s Google Agenda and Outlook (services/coaching_accounts): off in this preview, as in production until
 # their credentials are set. The visual check turns them on to see the two buttons, and adds a Google source whose
 # access expired (« À reconnecter »), then puts everything back. Fake credentials: nothing here calls a provider.

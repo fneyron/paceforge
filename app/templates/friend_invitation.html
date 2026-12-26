@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{#- Coaching › Classement entre amis › a person's invitation link. Signed out: who invites, and the way to sign in (the
+    link waits in a cookie, routers/friends). Signed in: the one agreement card (partials/_ask.html) — what each will
+    see of the other, « J’accepte » beside the way out. A link unknown or replaced: one sentence. -#}
+{% from "partials/_icons.html" import icon %}
+{% from "partials/_ask.html" import ask, detail %}
+
+{% block title %}Classement entre amis — PaceForge{% endblock title %}
+
+{#- the preview a message shows of the link: what this page says signed out, no more -#}
+{% block meta_title %}{% if owner %}{{ owner }} t’invite sur PaceForge{% else %}Invitation PaceForge{% endif %}{% endblock meta_title %}
+{% block meta_description %}Comparez vos semaines d’entraînement : le plus régulier gagne.{% endblock meta_description %}
+
+{% macro body() %}
+<div class="pf-coach pf-ev pf-ev-invitation pf-fr">
+    {% if not owner %}
+    <h1 class="pf-h1">Invitation</h1>
+    <p class="pf-ev-lead" id="fr-dead">Ce lien ne mène à personne : il a peut-être été remplacé. Demande le nouveau lien à ton ami.</p>
+    {% else %}
+    <p class="pf-ev-eyebrow">Invitation</p>
+    <span class="pf-fr-cup" aria-hidden="true">{{ icon("trophy", "w-8 h-8", "1.7") }}</span>
+    <h1 class="pf-h1">Classement entre amis</h1>
+    <p class="pf-ev-lead"><b>{{ owner }}</b> t’invite à comparer vos semaines d’entraînement : le plus régulier gagne.</p>
+    {% if user %}
+    {% if error %}<p class="pf-coach-error" role="alert" id="fr-error">{{ error }}</p>{% endif %}
+    {% call ask("ami-accord", None, (("group", "Ton prénom"), ("calendar", "Tes séances de la semaine"), ("flame", "Ta série de semaines")),
+                "Acceptes-tu que " ~ owner ~ " voie cela, et de voir les siennes ?",
+                "Seulement si elles sont tenues ou non. Rien de Santé, aucune sortie, aucune distance.") %}
+    <form method="post" action="{{ base }}/invitation/{{ token }}" class="pf-ask-actions">
+        <input type="hidden" name="csrf_token" value="{{ csrf }}">
+        <button type="submit" class="pf-btn pf-btn-primary" id="fr-join">J’accepte</button>
+        <a class="pf-btn pf-btn-secondary" id="fr-no" href="/coaching">Non merci</a>
+    </form>
+    {{ detail(["Chacun voit le prénom de l’autre et l’initiale de son nom, le nombre de séances de sa semaine, celles qu’il a tenues, et sa série de semaines tenues.",
+               "Une séance compte quand tu dis comment c’était ou que tu la coches « Fait » : le classement ne montre que ce que tu as dit toi-même, jamais une mesure de ta montre ou d’une application.",
+               "Tu peux retirer un ami ou quitter le classement à tout moment, sur la page du classement."]) }}
+    {% endcall %}
+    {% else %}
+    <p class="pf-ev-lead">Connecte-toi à PaceForge pour répondre.</p>
+    {#- the app opens the invitation itself, already signed in (through the event link's address, the one the installed
+        apps read: routers/events); hidden until the page knows it is on an iPhone's browser -#}
+    <a class="pf-btn pf-btn-primary pf-ev-app" id="fr-app" href="paceforge://evenement/{{ token }}" hidden>Ouvrir dans l’app</a>
+    <div class="pf-ev-actions">
+        <a class="pf-btn pf-btn-primary" id="fr-login" href="/auth/login?next=ami">Se connecter</a>
+        <a class="pf-btn pf-btn-secondary" id="fr-register" href="/auth/register?next=ami">Créer un compte</a>
+    </div>
+    {% endif %}
+    {% endif %}
+</div>
+    {% if owner and not user %}<script>if (/iPhone|iPod/.test(navigator.userAgent) && !window.ReactNativeWebView) { document.getElementById("fr-app").hidden = false; document.getElementById("fr-login").className = "pf-btn pf-btn-secondary"; }</script>{% endif %}
+{% endmacro %}
+
+{% block content %}{% if user %}{{ body() }}{% endif %}{% endblock content %}
+{% block content_public %}{% if not user %}<div class="pf-auth-page"><main id="main-content" tabindex="-1" class="pf-auth"><div class="w-full max-w-sm">
+    <div class="text-center mb-8"><a href="/" class="pf-logo pf-auth-logo" aria-label="PaceForge, accueil">{% include "partials/_logo_mark.html" %}<span>PaceForge</span></a></div>
+    {{ body() }}</div></main></div>{% endif %}{% endblock content_public %}

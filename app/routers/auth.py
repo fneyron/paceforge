@@ -103,10 +103,12 @@ templates.env.globals["today"] = lambda: datetime.now(timezone.utc).date()  # th
 HOME = "/sante"  # Santé is the main dashboard
 # Where a sign-in may lead instead of Santé: a connection page asked for before the login, or the race plans (the
 # method page's « Créer mon plan », carried through sign-up and the email check in the session) or an event's
-# invitation (« evenement »: its link waits in a cookie, routers/events), or the page
+# invitation (« evenement »: its link waits in a cookie, routers/events; « ami »: the same for a friend's link,
+# routers/friends), or the page
 # that links an assistant (« assistant »: its request waits in a cookie, routers/mcp). Nothing else.
 AFTER_LOGIN = {"coros": "/connections/coros", "garmin": "/connections/garmin", "strava": "/connections/strava",
                "simulator": "/simulator", "evenement": "/coaching/evenements/invitation",
+               "ami": "/coaching/amis/invitation",
                "assistant": "/oauth/reprendre"}
 _AFTER_LOGIN_KEY = "after_login"
 

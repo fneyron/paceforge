@@ -51,7 +51,7 @@ def link(path: str) -> str:
     return settings.BASE_URL.rstrip("/") + path
 
 
-OPENED = re.compile(r"^/(activity/\d+|coaching/evenements(/\d+)?|coaching/athletes/\d+|settings|mise-a-jour|simulator/routes/\d+)(\?outil=[a-z-]+)?(#[a-z0-9-]+)?$")
+OPENED = re.compile(r"^/(activity/\d+|coaching/evenements(/\d+)?|coaching/amis|coaching/athletes/\d+|settings|mise-a-jour|simulator/routes/\d+)(\?outil=[a-z-]+)?(#[a-z0-9-]+)?$")
 
 
 def opened(path: str | None) -> str | None:
