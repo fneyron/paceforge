@@ -144,11 +144,11 @@ async def _watch(db: AsyncSession, user: User) -> str:
 
     offer = await coros_watch.offer(db, user)
     if offer is None:
-        return "No COROS watch linked to receive the sessions."
+        return "No watch linked to receive the sessions."
     if offer["on"]:
-        return ("The sessions of the coming weeks are in the athlete's COROS calendar, as a plan named PaceForge; a change is sent within about "
-                "ten minutes, between 5:00 and 22:00. The watch takes them when it syncs with the COROS app.")
-    return ("Nothing is sent to the COROS watch: the athlete can turn on « Envoyer mes séances sur ma montre » in PaceForge "
+        return ("The sessions of the coming weeks are in the athlete's watch calendar, as a plan named PaceForge; a change is sent within about "
+                "ten minutes, between 5:00 and 22:00. The watch takes them when it syncs with its app.")
+    return ("Nothing is sent to the watch: the athlete can turn on « Envoyer mes séances sur ma montre » in PaceForge "
             "› Coaching › Modifier.")
 
 
@@ -336,7 +336,7 @@ async def delete_session(db: AsyncSession, c: Caller, args: dict) -> dict:
     logger.info("MCP: session %s deleted for user %d", row_id, c.user.id)
     out = {"result": "deleted", "session": was}
     if today:
-        out["watch"] = "If it was already sent to the COROS calendar today, the athlete removes it in the COROS app."
+        out["watch"] = "If it was already sent to the watch's calendar today, the athlete removes it in the watch's app."
     return out
 
 

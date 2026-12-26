@@ -8,6 +8,7 @@ named, never replaced by an estimate: an assistant that knows it is missing asks
 from __future__ import annotations
 
 import logging
+import re
 from datetime import date, datetime, time, timedelta, timezone
 from types import SimpleNamespace
 from typing import Any
@@ -145,12 +146,16 @@ async def outings(db: AsyncSession, c: tools.Caller, first: date, last: date, zo
 
 
 ORIGIN = ("sources", "attribution")  # owner, 2026-12-26, reading what Claude receives: « On ne veut pas ces infos en sortie »
+# A title an app wrote can name it (« Zwift - Pacer Group Ride »): such a title stays here, the others go as they are
+BRANDS = re.compile(r"strava|garmin|coros|wahoo|oura|whoop|polar|withings|suunto|zwift|mywhoosh|rouvy|trainingpeaks|"
+                    r"intervals\.icu|apple|fitbit|amazfit|zepp|samsung|huawei|peloton|komoot|nike|runna", re.I)
 
 
 def shown(outing: dict) -> dict:
     """What leaves: PaceForge's own line, without the device it came from (kept here, for the merge and the closed
-    sources)."""
-    return {k: v for k, v in outing.items() if not k.startswith("_") and k not in ORIGIN}
+    sources), nor a title that names a brand."""
+    return {k: v for k, v in outing.items() if not k.startswith("_") and k not in ORIGIN
+            and not (k == "name" and isinstance(v, str) and BRANDS.search(v))}
 
 
 def _day(outing: dict) -> date | None:

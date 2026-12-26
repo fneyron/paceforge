@@ -831,7 +831,7 @@ async def test_every_source_goes_as_paceforge_s_own_when_the_owner_opens_them(cl
            {"strava_activity_id": 5, "coros_activity_id": 5, "raw_data": {"resource_state": 3},
             "watch_json": watch_copy("coros", {"sport_type": "Run", "distance": 7777.0, "moving_time": 2222,
                                                "start_date": NOW - timedelta(hours=124)})}]
-    rows = [Activity(user_id=athlete.id, sport_type="Run", name="x", start_date=NOW - timedelta(hours=24 + 25 * i),
+    rows = [Activity(user_id=athlete.id, sport_type="Run", name="Zwift - Ride" if i == 0 else "AA #5", start_date=NOW - timedelta(hours=24 + 25 * i),
                      distance=8000 + i, moving_time=2400, elapsed_time=2400, total_elevation_gain=20,
                      **{"raw_data": {}, **more}) for i, more in enumerate(ids)]
     db_session.add_all(rows)
@@ -868,6 +868,7 @@ async def test_every_source_goes_as_paceforge_s_own_when_the_owner_opens_them(cl
     assert nights[(today - timedelta(days=2)).isoformat()] == [("hr_night", 47.0)]  # Oura's alone
     assert nights[(today - timedelta(days=1)).isoformat()] == [("hr_night", 60.0)]
     told = json.dumps([read, health, (await _tool(client, token, "get_training_load"))[0]]).lower()
+    assert "zwift" not in told and "aa #5" in told  # a title that names an app goes without it
     for word in ("source", "attribution", "strava", "garmin", "wahoo", "oura", "coros", "whoop", "polar"):
         assert word not in told, word
     for path in ("/privacy",):

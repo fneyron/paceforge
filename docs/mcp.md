@@ -131,9 +131,10 @@ car la source est paceforge si autre chose apparaît c’est que tu t’es tromp
   l’appareil ou l’application », sans liste de marques ; le paragraphe de chaque marque garde sa phrase vraie sur qui
   reçoit ses données. Ne jamais ouvrir ces sources à un athlète à
   qui les pages disent le contraire. Entre-temps (PR 244), seul son compte était ouvert (`MCP_ALL_SOURCES_USERS`, retiré).
-- **Aucune marque en sortie** : ni champ d’origine, ni note qui nomme une source. Un nom de marque dans une réponse de
-  lecture est un défaut (`test_every_source_goes_as_paceforge_s_own_when_the_owner_opens_them`). Les messages sur l’envoi
-  vers la montre COROS restent : ils disent où part une séance.
+- **Aucune marque en sortie** : ni champ d’origine, ni titre d’activité qui nomme une marque (« Zwift - … » part sans son titre),
+  ni note qui nomme une source ou une montre (« the watch », jamais COROS). Un nom de marque dans une réponse ou dans la
+  description d’un outil est un défaut (`test_every_source_goes_as_paceforge_s_own_when_the_owner_opens_them` ; contrôlé sur
+  le compte du propriétaire le 26 déc. 2026).
 - **C’est un choix contre les conditions** de ces quatre marques, pris par le propriétaire en connaissance de cause ; le
   risque est la coupure de la clé de PaceForge chez la marque. `MCP_ALL_SOURCES=false` dans Coolify les referme sans
   nouvelle version ; tout ce qui suit s’applique alors de nouveau.

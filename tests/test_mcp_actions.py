@@ -327,7 +327,7 @@ async def test_the_watch_is_read_on_demand(client, athlete, db_session, monkeypa
     from app.services import coros
 
     token = await _token(client, athlete)
-    assert "No COROS" in await _no(client, db_session, athlete, token, "sync_watch")
+    assert "No watch account" in await _no(client, db_session, athlete, token, "sync_watch")
     asked = []
 
     async def queue(db, conn, pressed=False):
