@@ -116,7 +116,7 @@ x-env: &env
   MICROSOFT_CALENDAR_URLS: ${MICROSOFT_CALENDAR_URLS:-}
   # Claude linked to an account (docs/mcp.md): on; false closes it without erasing the links
   MCP_ENABLED: ${MCP_ENABLED:-true}
-  MCP_ALL_SOURCES: ${MCP_ALL_SOURCES:-true}
+  MCP_ALL_SOURCES: ${MCP_ALL_SOURCES:-false}
   # Coaching › the plan adjusted by an AI (docs/coaching.md): dark until enabled with a model id and a key; each
   # athlete still turns it on in Réglages. The model id is the owner's choice (no default anywhere)
   PLAN_AI_ENABLED: ${PLAN_AI_ENABLED:-false}
