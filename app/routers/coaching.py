@@ -1608,6 +1608,8 @@ def _session_routes(prefix: str, scope_of) -> APIRouter:
         target = _day(day)
         if value in ("on", "off"):
             strength.turn(plan, value == "on")
+        elif value in ("home", "gym"):  # where it is done: at home, or in a gym with a bar
+            strength.place(plan, value == "gym")
         elif value not in ("done", "undo", "skip") or target is None or not plan.start_monday <= target:
             raise HTTPException(status_code=404)
         elif value == "done" and target > c.today:

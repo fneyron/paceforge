@@ -3459,6 +3459,17 @@ select:is(.pf-input, .pf-coach-select):focus-visible { border-radius: 14px; }
 /* ── Coaching › « Renforcement » (docs/coaching.md) ── */
 :is(.pf-cal-item, .pf-cal-session, .pf-coach-menu-list > *).is-strength { --c: var(--pf-gray-600); --cs: var(--pf-gray-600); }
 .pf-renfo { margin-top: 10px; }
+/* where it is done (« Chez moi | En salle », the athlete's one choice) and the plan's progression as steps (owner, 26 Dec 2026) */
+.pf-renfo-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; margin-top: 12px; }
+.pf-renfo-place { display: inline-flex; padding: 3px; border-radius: 999px; background: rgb(var(--pf-gray-100)); }
+.pf-renfo-place > button { min-height: 38px; padding: 0 16px; border: 0; border-radius: 999px; background: transparent; font: inherit; font-size: 0.875rem; font-weight: 600; color: rgb(var(--pf-gray-600)); cursor: pointer; }
+.pf-renfo-place > button[aria-pressed="true"] { background: rgb(var(--pf-accent)); color: rgb(var(--pf-accent-ink)); }
+.pf-renfo-place > button:focus-visible { outline: 2px solid rgb(var(--pf-accent)); outline-offset: 2px; }
+.pf-renfo-stage { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 0.875rem; font-weight: 600; color: rgb(var(--pf-gray-700)); }
+.pf-renfo-steps { display: inline-flex; align-items: flex-end; gap: 3px; height: 16px; }
+.pf-renfo-steps > i { width: 6px; border-radius: 2px; background: rgb(var(--pf-gray-300)); }
+.pf-renfo-steps > i:nth-child(1) { height: 6px; } .pf-renfo-steps > i:nth-child(2) { height: 11px; } .pf-renfo-steps > i:nth-child(3) { height: 16px; }
+.pf-renfo-steps > i.is-in { background: rgb(var(--pf-tone-hard)); }
 .pf-renfo-ex { border-top: 1px solid rgb(var(--pf-line)); }
 .pf-renfo-ex:first-child { border-top: 0; }
 .pf-renfo-ex > summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 56px; padding: 6px 0; cursor: pointer; list-style: none; }
