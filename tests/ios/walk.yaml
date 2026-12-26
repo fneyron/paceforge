@@ -34,6 +34,11 @@ name: Parcours iPhone
 # the Strava line opens on « Déconnecter » only when it is connected
 - waitForAnimationToEnd: { timeout: 20000 }
 - takeScreenshot: 04-strava-au-retour
+# The sheet is closed (the capture above shows « Connecté »), yet its process (com.apple.SafariViewService) often stays,
+# no longer answering: the driver asks it for its web views at every look at the screen, waits 30 s three times and dies
+# (« Timed out while evaluating UI query », runs of 26 Dec 2026, 07:11 and 09:11 UTC, on main too). Ended here, as iOS
+# ends it by itself a little later: the driver then finds none and reads the app
+- stopApp: com.apple.SafariViewService
 - launchApp
 - extendedWaitUntil: { visible: "Réglages", timeout: 120000 }
 - waitForAnimationToEnd: { timeout: 15000 }
