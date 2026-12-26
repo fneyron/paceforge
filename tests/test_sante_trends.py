@@ -1,5 +1,6 @@
-"""Santé's Tendances (owner, 2026-10-16: « les tendances sur poids fc pas »): 90 days as dots, the trailing mean as a
-line, its change over 4 weeks; FC sur 24 h, stress and the phone's 24-h breathing left the page."""
+"""Santé's Tendances (owner, 2026-10-16: « les tendances sur poids fc pas »): 30 days at most as dots (2026-12-26:
+« Il garde pas trop de temps de données ? Depuis oct ? »), the trailing mean as a line, its latest value in the head;
+FC sur 24 h, stress and the phone's 24-h breathing left the page."""
 import json
 from datetime import date, datetime, timedelta, timezone
 
@@ -19,21 +20,44 @@ NOW = datetime(2026, 10, 14, 15, tzinfo=timezone.utc)
 
 @pytest.mark.parametrize(("offsets", "expected"), [
     ([0], 14), ([0, 2, 4, 7], 14), ([0, 11], 14), ([0, 12], 30),
-    ([0, 27], 30), ([0, 28], 90), ([0, 84], 90), ([80, 84], 90),
+    ([0, 27], 30), ([0, 29], 30), ([0, 30], 14), ([0, 84], 14), ([20, 80, 84], 30),
 ])
-def test_sparse_trends_zoom_without_hiding_points_or_their_age(offsets, expected):
+def test_sparse_trends_zoom_on_the_last_30_days_at_most(offsets, expected):
     days = tr.days_to(TODAY)
     values = [70.0 if (TODAY - d).days in offsets else None for d in days]
     means, counts = tr.trailing(values, 14, 2)
     c = tr.chart("weight", "zoom", "Poids", days, values, means, counts,
                  unit="kg", digits=1, min_span=2)
     payload = json.loads(c["data"])
-    assert c["n"] == expected and len(c["dots"]) == len(offsets)
+    assert c["n"] == expected and len(c["dots"]) == sum(1 for k in offsets if k < 30)
     assert payload["d"][-1] == TODAY.isoformat()
     assert payload["d"][0] == (TODAY - timedelta(days=expected - 1)).isoformat()
     assert payload["sel"] == len(payload["d"])
-    assert c["read"][:2] == ["70,0\u00a0kg", "en moyenne"]
+    assert c["read"][0] == "70,0\u00a0kg"
     assert f"{expected} jours" in c["period_label"]
+
+
+def test_measurements_older_than_30_days_draw_nothing_and_erase_nothing():
+    days = tr.days_to(TODAY)
+    values = [70.0 if (TODAY - d).days in (40, 84) else None for d in days]
+    means, counts = tr.trailing(values, 14, 2)
+    assert tr.chart("weight", "old", "Poids", days, values, means, counts, unit="kg", digits=1, min_span=2) is None
+    assert values.count(70.0) == 2
+
+
+def test_the_head_says_where_the_weight_is_now_not_the_mean_of_everything_drawn():
+    """The owner's capture (2026-12-26): « 73,1 kg en moyenne » over October's weigh-ins and this week's, at 74,5."""
+    kg = {28: 72.0, 27: 72.2, 25: 71.8, 6: 75.3, 5: 74.4, 4: 73.8, 3: 74.0, 1: 76.0, 0: 73.6}
+    days = tr.days_to(TODAY)
+    values = [kg.get((TODAY - d).days) for d in days]
+    means, counts = tr.trailing(values, 14, 2)
+    c = tr.chart("weight", "now", "Poids", days, values, means, counts, unit="kg", digits=1, min_span=3)
+    assert c["n"] == 30 and c["read"][:2] == ["74,5\u00a0kg", "moyenne 14 jours"]
+    assert c["level"] == pytest.approx(74.52, abs=0.01) and c["ec"]["joined"][1]["pts"][-1][1] == pytest.approx(c["level"], abs=0.05)
+    # a single recent weigh-in has no mean yet: the head is the mean of what is drawn, said as such
+    values = [70.0 if d == TODAY else None for d in days]
+    c = tr.chart("weight", "one", "Poids", days, values, *tr.trailing(values, 14, 2), unit="kg", digits=1, min_span=3)
+    assert c["read"][:2] == ["70,0\u00a0kg", "en moyenne"] and "level" not in c
 
 
 def test_zoom_preserves_the_mean_and_aligned_readouts():
@@ -91,10 +115,11 @@ async def test_the_page_keeps_weight_and_body_fat_without_steps(db_session, test
     trends = {t["key"]: t for t in p["trends"]}
     assert list(trends) == ["weight", "body_fat"]
     weight = trends["weight"]
-    assert (weight["title"], weight["value"], weight["chart"]["n"]) == ("Poids", "70,7 kg", 90)
+    assert (weight["title"], weight["value"], weight["chart"]["n"]) == ("Poids", "70,7 kg", 30)
+    assert weight["chart"]["read"][:2] == ["70,8\u00a0kg", "moyenne 14 jours"]  # the weigh-ins of today and a week ago
     assert weight["chart"]["legend"] == [("is-dot", "pesée"), ("is-mean", "moyenne glissante")]
     assert weight["delta"] == "−0,4 kg en 4 sem."
-    assert len(weight["chart"]["dots"]) == 13
+    assert len(weight["chart"]["dots"]) == 5  # 13 weigh-ins read (the change over 4 weeks), the 30 days' drawn
     assert weight["chart"]["mean"].count("M") == 1  # a weekly weigh-in: one line, never a dash a week
     assert trends["body_fat"]["delta"] == "0,0 % en 4 sem."
     html = _env().get_template("partials/sante_page.html").render(page=p)
@@ -125,9 +150,10 @@ def test_night_hr_has_one_curve_without_a_duplicate_trend():
 
 
 def test_weigh_ins_with_a_long_gap_read_as_one_line_on_a_round_axis():
-    """The owner's capture (2026-12-24): weigh-ins in October, none for seven weeks, then four in December. The mean was
-    two loose staircases, the highest weigh-in lay above the last number, two grid lines touched each other."""
-    kg = {75: 73.3, 73: 74.6, 72: 71.5, 69: 72.4, 68: 71.3, 65: 71.5, 58: 72.1, 56: 72.1, 5: 75.3, 4: 74.4, 3: 73.8, 2: 74.0}
+    """The owner's capture (2026-12-24): weigh-ins, none for weeks, then four in December. The mean was two loose
+    staircases, the highest weigh-in lay above the last number, two grid lines touched each other. (Since 2026-12-26
+    the card draws 30 days: the gap here is 16 days, inside them.)"""
+    kg = {29: 73.3, 28: 74.6, 27: 71.5, 26: 72.4, 25: 71.3, 24: 71.5, 22: 72.1, 21: 72.1, 5: 75.3, 4: 74.4, 3: 73.8, 2: 74.0}
     days = tr.days_to(TODAY)
     values = [kg.get((TODAY - d).days) for d in days]
     means, counts = tr.trailing(values, 14, 2)
@@ -138,10 +164,10 @@ def test_weigh_ins_with_a_long_gap_read_as_one_line_on_a_round_axis():
     assert [run["gap"] for run in ec["joined"]] == [False, False, True]
     before, after, bridge = (run["pts"] for run in ec["joined"])
     assert bridge == [before[-1], after[0]]  # the time without a weigh-in is joined, dashed
-    assert all(values[i] is not None for run in ec["joined"] for i, _ in run["pts"])  # no staircase between them
+    assert all(values[60 + i] is not None for run in ec["joined"] for i, _ in run["pts"])  # no staircase between them
     assert c["mean"].count("M") == 2 and c["mean_gap"].count("M") == 1
     # four weigh-ins in four days: their level, flat, not the hook of a window filling up (owner's capture, the same day)
-    assert [i for i, _ in after] == [85, 87] and after[0][1] == after[1][1] == pytest.approx(74.375, abs=0.05)
+    assert [i for i, _ in after] == [25, 27] and after[0][1] == after[1][1] == pytest.approx(74.375, abs=0.05)
     assert len({m for _, m in before}) > 2  # weeks of weigh-ins keep their curve
     assert _env().from_string("{% import 'partials/_viz.html' as v %}{{ v.viz_night_card(c, 'Poids') }}").render(
         c=c).count("is-gap") == 1
