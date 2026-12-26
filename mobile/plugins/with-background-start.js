@@ -13,6 +13,7 @@ const METHODS = `
   /// The window the app was started in without a screen, until a screen takes it.
   var windowWithoutScreen: UIWindow?
   var codeRanWithoutScreen = false
+  @objc func codeRan() { if windowWithoutScreen != nil { codeRanWithoutScreen = true } }
 
   func startWithoutScreen() {
     guard window == nil, let factory = reactNativeFactory else { return }
@@ -20,9 +21,7 @@ const METHODS = `
     self.window = window
     windowWithoutScreen = window
 #if targetEnvironment(simulator)
-    NotificationCenter.default.addObserver(forName: NSNotification.Name("RCTInstanceDidLoadBundle"), object: nil, queue: nil) { [weak self] _ in
-      if self?.windowWithoutScreen != nil { self?.codeRanWithoutScreen = true }
-    }
+    NotificationCenter.default.addObserver(self, selector: #selector(codeRan), name: NSNotification.Name("RCTInstanceDidLoadBundle"), object: nil)
 #endif
     factory.startReactNative(withModuleName: reactNativeFactoryModuleName, in: window, launchOptions: nil)
   }
@@ -42,8 +41,8 @@ class PaceforgeSceneDelegate: ExpoAppSceneDelegate {
       super.scene(scene, willConnectTo: session, options: connectionOptions)
       return
     }
-    appDelegate.windowWithoutScreen = nil
     let connect = {
+      appDelegate.windowWithoutScreen = nil
       window.windowScene = windowScene
       window.frame = windowScene.coordinateSpace.bounds
       self.window = window
