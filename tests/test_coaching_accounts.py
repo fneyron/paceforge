@@ -206,7 +206,7 @@ async def test_nothing_configured_nothing_changes_and_every_route_answers_404(cl
     assert 'id="coach-cal-connect-iphone"' in fold and 'pf-coach-connect-note is-phone-only' in fold
     assert "iCloud se relie depuis l’app iPhone." in fold
     privacy = (await client.get("/privacy")).text
-    assert "Apple et Google ne reçoivent rien de PaceForge." in privacy and "Google Agenda" not in privacy
+    assert "Apple et Google ne reçoivent rien de PaceForge." in privacy and "En dehors des notifications" in privacy and "Google Agenda" not in privacy
     assert "Microsoft" not in privacy and \
         "Seulement si tu connectes le calendrier de ton iPhone dans «&nbsp;Mon agenda&nbsp;»&nbsp;: tes heures" in privacy
     # half configured is not configured: a flag without its secret, a secret without its flag
@@ -548,7 +548,7 @@ async def test_the_privacy_policy_names_google_and_microsoft_only_once_configure
     privacy = (await client.get("/privacy")).text
     assert "<strong>Google</strong> (Google LLC" not in privacy
     assert "si tu connectes Outlook ou le calendrier de ton iPhone dans" in privacy
-    assert "Apple et Google ne reçoivent rien de PaceForge." in privacy
+    assert "Apple et Google ne reçoivent rien de PaceForge." in privacy and "En dehors des notifications" in privacy
     monkeypatch.setattr(settings, "COACHING_BETA_USERS", "off")
     privacy = (await client.get("/privacy")).text
     assert "Microsoft" not in privacy, "Coaching off: no agenda, no recipient"

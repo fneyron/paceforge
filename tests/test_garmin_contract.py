@@ -243,8 +243,9 @@ async def test_without_garmin_data_the_export_says_nothing_of_it(db_session, tes
 
 async def test_the_terms_protect_the_providers_and_say_how_to_report_an_abuse(client, monkeypatch):
     page = (await client.get("/cgu")).text
-    for words in ("Version du 4 décembre 2026", "Les données de tes montres et services", "sans garantie de leur part",
+    for words in ("Version du 26 décembre 2026", "Les données de tes montres et services", "sans garantie de leur part",
                   "ne sont responsables d’aucun dommage lié à PaceForge", "qui peuvent s’en prévaloir",
+                  "indirect, accessoire, spécial, punitif ou consécutif", "expresse ou implicite",
                   "ne sont pas un avis médical", "Leurs noms et leurs marques restent les leurs",
                   "ni qu’ils en sont partenaires", "Signaler un abus", "mailto:contact@paceforge.fr"):
         assert words in page, words
