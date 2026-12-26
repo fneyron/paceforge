@@ -1,0 +1,22 @@
+{#- The coach's call (services/coach_call, static/js/coach-call.js): it rings until one picks up, the coach speaks,
+    one answers, the coach hangs up. Expects `call`, `chat` (the athlete has the chat). -#}
+{% set v = request.app.state.asset_v %}
+<div class="pf-call is-ringing" id="coach-call" role="dialog" aria-modal="true" aria-label="Appel de ton coach" data-day="{{ call.day }}"{% if call.sid %} data-sid="{{ call.sid }}"{% endif %}>
+    <div class="pf-call-who">
+        <div class="pf-call-avatar" aria-hidden="true"><i></i><i></i><span>🧢</span></div>
+        <p class="pf-call-name">Coach</p>
+        <p class="pf-call-state" id="coach-call-state" aria-live="polite"><span class="is-ring">Appel entrant…</span><span class="is-talk tabular-nums" id="coach-call-time">0:00</span><span class="is-end">Appel terminé</span></p>
+    </div>
+    <div class="pf-call-said">
+        {% if call.session %}<p class="pf-call-session" id="coach-call-session">{{ call.session }}</p>{% endif %}
+        <p class="pf-call-line" id="coach-call-line" aria-live="polite" data-first="{{ call.first[1] }}"></p>
+        <div class="pf-call-wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+    </div>
+    <div class="pf-call-answers" id="coach-call-answers">
+        {% for key, label, back, then in call.answers %}{% if then != "chat" or chat %}<button type="button" id="coach-call-{{ key }}" data-answer="{{ key }}" data-back="{{ back }}" data-then="{{ then }}" data-sound="/static/audio/coach/{{ key }}.mp3?v={{ v('audio/coach/' ~ key ~ '.mp3') }}">{{ label }}</button>{% endif %}{% endfor %}
+    </div>
+    <div class="pf-call-keys">
+        <button type="button" class="pf-call-key is-no" id="coach-call-no" data-hangup aria-label="Raccrocher"><svg viewBox="0 0 24 24" width="30" height="30" fill="currentColor" aria-hidden="true"><path d="M6.62 10.79c1.44 2.83 3.76 5.14 6.59 6.59l2.2-2.2c.27-.27.67-.36 1.02-.24 1.12.37 2.33.57 3.57.57.55 0 1 .45 1 1V20c0 .55-.45 1-1 1-9.39 0-17-7.610-17-17 0-.55.45-1 1-1h3.5c.55 0 1 .45 1 1 0 1.25.2 2.45.57 3.57.11.35.03.74-.25 1.02l-2.2 2.2z"/></svg><span class="is-ring">Refuser</span><span class="is-talk">Raccrocher</span></button>
+        <button type="button" class="pf-call-key is-yes" id="coach-call-yes" data-pickup data-sound="/static/audio/coach/{{ call.first[0] }}.mp3?v={{ v('audio/coach/' ~ call.first[0] ~ '.mp3') }}" aria-label="Décrocher"><svg viewBox="0 0 24 24" width="30" height="30" fill="currentColor" aria-hidden="true"><path d="M6.62 10.79c1.44 2.83 3.76 5.14 6.59 6.59l2.2-2.2c.27-.27.67-.36 1.02-.24 1.12.37 2.33.57 3.57.57.55 0 1 .45 1 1V20c0 .55-.45 1-1 1-9.39 0-17-7.610-17-17 0-.55.45-1 1-1h3.5c.55 0 1 .45 1 1 0 1.25.2 2.45.57 3.57.11.35.03.74-.25 1.02l-2.2 2.2z"/></svg><span>Décrocher</span></button>
+    </div>
+</div>

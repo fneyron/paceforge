@@ -9,7 +9,7 @@ pouvoir gérer les notifs ». Les choix sont dans Réglages › Notifications (`
 | Notification | Quand | Téléphone | Mail (sans téléphone) | Réglage |
 |---|---|---|---|---|
 | Séance du jour | à l’heure choisie (7 h 30 au départ), les jours avec une séance | oui | non | heure, ou « Jamais » |
-| Relance de la séance | la séance du jour toujours à faire : vers 17 h 30, puis un dernier appel vers 20 h | oui | non | avec « Séance du jour » |
+| Relance de la séance | la séance du jour toujours à faire : vers 17 h 30, puis « Ton coach t’appelle » vers 20 h | oui | non | avec « Séance du jour » |
 | J’arrête de t’embêter | une fois, après trois séances de suite non faites ; plus de relance tant qu’aucune n’est faite | oui | non | avec « Séance du jour » |
 | Course qui approche | J-7 et la veille entre 18 h et 21 h, le matin du jour J | oui | non | avec « Séance du jour » |
 | C’était comment ? | après une séance du plan reçue, si le ressenti manque | oui | non | Ressenti après la séance |
@@ -60,6 +60,21 @@ fun », « Et harceler un peu le user pour qu’il fasse sa séance » (`service
 - Le matin d’une course du plan, « C’est le grand jour » remplace « Séance du jour ».
 - La veille d’une course : mal dormir est habituel (Lastella 2014, Juliff 2015), le texte le dit.
 - Les textes sont tirés d’une petite liste (`FIRST`, `LAST`, `EVE`…), le même pour un athlète et un jour donnés.
+
+### L’appel du coach
+
+Propriétaire, 26 déc. 2026 : « déclenche peut être même un appel comme Duolingo », « Comment fait Duolingo ? Tu calque
+sur lui ». Le principe est le sien (l’écran sonne jusqu’à ce qu’on décroche, le personnage parle le premier, on répond,
+c’est lui qui raccroche), le personnage et les textes sont les nôtres (`services/coach_call.py`,
+`static/js/coach-call.js`, `partials/coach_call.html`).
+
+- Ni Apple ni Google ne laissent une app qui n’est pas un téléphone sonner comme un appel : la dernière relance du jour
+  est une notification, « 📞 Ton coach t’appelle », qui ouvre l’appel dans Coaching (`/coaching?appel=1`).
+- Les répliques du coach sont enregistrées une fois (`static/audio/coach`, voix originale d’ElevenLabs, qui n’imite
+  personne) et resservies à tous : aucun coût par appel. Leurs mots sont écrits dessous, pour un téléphone en silencieux.
+- La séance est écrite à l’écran, jamais dite. Réponses : « J’y vais », « Je la déplace » (la séance s’ouvre), « On en
+  parle » (le chat, pour qui l’a). Un jour sans séance, le coach le dit et raccroche.
+- Essai : `tests/browser/coach-call.cjs` (ordinateur, écran Android, écran iPhone).
 
 ## Un message à tous
 
