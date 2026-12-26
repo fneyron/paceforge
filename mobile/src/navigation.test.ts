@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
-import { agendaReturnUrl, agendaScheme, agendaSheetUrl, appShellScript, backScript, calendarFeedUrl, calendarOrigin, destinations, invitationUrl, isBridgeUrl, messagePageUrl, pageShownScript, prepareNavigationScript, refreshable, reloadable, sameScreen, screenUrl, senderUrl, sharedMessage, soft, tabAgainScript, tabForUrl, tabNavigationScript, tabs } from './navigation';
+import { agendaReturnUrl, agendaScheme, agendaSheetUrl, appShellScript, backScript, calendarFeedUrl, calendarOrigin, destinations, invitationUrl, isBridgeUrl, messagePageUrl, pageShownScript, prepareNavigationScript, refreshable, reloadable, sameScreen, screenUrl, senderUrl, sharedMessage, signInReturnUrl, signInScheme, signInSheetUrl, soft, tabAgainScript, tabForUrl, tabNavigationScript, tabs } from './navigation';
 
 test('internal detail pages keep the right native tab; external URLs cannot change it', () => {
   assert.equal(tabForUrl('https://paceforge.fr/accueil'), 'health');
@@ -245,4 +245,21 @@ test('an event\'s invitation opens in the app, and only an invitation of this si
   for (const bad of [{ ...data, url: 'https://evil.test/' }, { ...data, url: 'https://paceforge.fr/settings' }, { ...data, url: url + '?x=1' }, { ...data, text: 'x'.repeat(401) }, { ...data, type: 'autre' }, null]) {
     assert.equal(sharedMessage(page, bad), null);
   }
+});
+
+test('signing in without a password opens the sheet for the exact link only, and comes back by its code', () => {
+  const token = 'IjEyMzQ1Njc4OTAxMjM0NTY3ODkwIg.abc.def';
+  const link = `https://paceforge.fr/mobile/signin/passkey#${token}`;
+  assert.deepEqual(signInSheetUrl(link), { method: 'passkey', url: link });
+  assert.equal(signInSheetUrl(`https://paceforge.fr/mobile/signin/ajouter#${token}`)?.method, 'ajouter');
+  for (const url of ['https://paceforge.fr/mobile/signin/passkey', `https://paceforge.fr/mobile/signin/autre#${token}`,
+    `https://paceforge.fr/mobile/signin/passkey?x=1#${token}`, `https://exemple.fr/mobile/signin/passkey#${token}`,
+    `https://paceforge.fr/mobile/signin/ajouter/compte#${token}`]) assert.equal(signInSheetUrl(url), null, url);
+  assert.equal(signInReturnUrl('passkey', `${signInScheme}?code=${token}`), `/auth/app/finish?code=${token}`);
+  assert.equal(signInReturnUrl('passkey', `${signInScheme}?resultat=annule`), null);
+  assert.equal(signInReturnUrl('passkey', null), null, 'closed by hand');
+  assert.equal(signInReturnUrl('passkey', `paceforge://devices?code=${token}`), null);
+  assert.equal(signInReturnUrl('passkey', `${signInScheme}?code=<b>`), null);
+  assert.equal(signInReturnUrl('ajouter', `${signInScheme}?resultat=ok`), '/settings#passkeys');
+  assert.equal(signInReturnUrl('ajouter', `${signInScheme}?code=${token}`), null);
 });

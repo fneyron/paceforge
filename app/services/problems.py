@@ -46,6 +46,7 @@ STEPS = {TAPPED: "Bouton touché", ASKED: "Fenêtre de connexion demandée", CON
          PROVIDER: "Page de la marque ouverte"}
 LEFT_AFTER = timedelta(minutes=15)  # an attempt without news for that long will not come back
 KEPT = timedelta(days=90)
+STARTED = datetime.now(timezone.utc)  # this process's: the site has just been replaced by its next version
 MAX_VISITOR_ROWS = 500  # what visitors (no account) may fill, at most
 
 _QUOTED = re.compile(r"\"[^\"]*\"|«[^»]*»|“[^”]*”|`[^`]*`")
@@ -113,6 +114,13 @@ def _now() -> datetime:
 
 def _fingerprint(*parts: object) -> str:
     return hashlib.sha256("\x1f".join(str(p) for p in parts).encode()).hexdigest()
+
+
+def of_a_deploy(kind: str, message: str, at: datetime) -> bool:
+    """A 502 to 504 of the seconds a new version takes to start (some 20 s without a server at each one): nobody's
+    problem to solve. A longer outage began before them, and is told."""
+    return (kind == "reseau" and re.search(r"\(50[234]\)", message) is not None
+            and timedelta(seconds=-60) <= at - STARTED <= timedelta(seconds=30))
 
 
 async def record(db: AsyncSession, *, user_id: int | None, kind: str, message: str,
@@ -256,19 +264,23 @@ async def failed(db: AsyncSession, user_id: int, brand: str, message: str, user_
 
 
 async def sweep(db: AsyncSession) -> int:
-    """The attempts left on the way become problems; the old problems go. How many were left."""
+    """The attempts left on the way become problems; the old problems go. How many were left. Stopped at our own page
+    (« Continuer avec Garmin »), shown and left without a touch: the athlete's choice, not a failure. The apps before
+    1.1.0 (14) do not say that their sheet was closed (four false alerts, 25 Dec 2026)."""
     limit = _now() - LEFT_AFTER
     rows = (await db.scalars(select(ConnectAttempt).where(ConnectAttempt.updated_at < limit)
                              .with_for_update(skip_locked=True))).all()
-    for row in rows:
+    left = [row for row in rows if row.step != CONFIRM]
+    for row in left:
         await record(db, user_id=row.user_id, kind="inacheve", brand=row.brand, step=row.step,
                      client={"source": row.source, "version": row.version, "device": row.device}, at=_aware(row.updated_at),
                      message="Commencée, puis plus rien : ni retour, ni annulation.")
+    for row in rows:
         await db.delete(row)
     await db.execute(delete(AppProblem).where(AppProblem.last_at < _now() - KEPT)
                      .execution_options(synchronize_session=False))
     await db.commit()
-    return len(rows)
+    return len(left)
 
 
 def _aware(moment: datetime) -> datetime:

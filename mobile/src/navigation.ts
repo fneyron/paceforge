@@ -136,6 +136,26 @@ export function agendaReturnUrl(provider: string, returned: string | null): stri
   // Réglages › « Éviter mes rendez-vous » (owner, 2026-12-21: « un seul menu settings »), a path for openSettings
   return `/settings?outil=agenda&connexion=${name}&resultat=${result}#agenda`;
 }
+// Signing in without a password (the site's static/js/passkey.js asks the server for the link): exactly the site's
+// /mobile/signin/<method> with a one-time token in its fragment, opened in the system's sign-in sheet, since a WebView
+// has no passkey and Google refuses one. « ajouter » makes a passkey for the account already signed in.
+const signInMethods = ['passkey', 'google', 'apple', 'ajouter'];
+export const signInScheme = 'paceforge://signin';
+export function signInSheetUrl(url: string): { method: string; url: string } | null {
+  if (!trusted(url)) return null;
+  const u = new URL(url);
+  const method = /^\/mobile\/signin\/([a-z]+)$/.exec(u.pathname)?.[1];
+  return method && signInMethods.includes(method) && !u.search && /^#[A-Za-z0-9_.:-]{20,512}$/.test(u.hash) ? { method, url } : null;
+}
+// Where the page goes once the sheet closed: the sign-in finished in the page (its session holds the secret the code is
+// bound to), Réglages after a passkey was made, nowhere when it was closed by hand.
+export function signInReturnUrl(method: string, returned: string | null): string | null {
+  if (!returned || !returned.startsWith(signInScheme + '?')) return null;
+  const query = new URLSearchParams(returned.slice(signInScheme.length + 1).split('#')[0]);
+  const code = query.get('code');
+  if (method === 'ajouter') return query.get('resultat') === 'ok' ? '/settings#passkeys' : null;
+  return code && /^[A-Za-z0-9_.-]{20,1024}$/.test(code) ? `/auth/app/finish?code=${encodeURIComponent(code)}` : null;
+}
 // An event's invitation opened from its page in Safari (« Ouvrir dans l’app »): the same invitation, in the app, where
 // the person is signed in already. Only a token of the shape the server makes, on this site.
 export function invitationUrl(link: string): string | null {
@@ -180,6 +200,9 @@ export const appShellScript = `
     // the pages show those buttons only then (an older shell keeps the address to paste).
     window.paceforgeNativeAgenda = 1;
     document.documentElement.classList.add('pf-native-agenda');
+    // It opens the sign-in without a password in the same sheet (a passkey does not exist in a WebView).
+    window.paceforgeNativeSignIn = 1;
+    document.documentElement.classList.add('pf-native-signin');
     // Its Réglages is the site's /settings, one page (owner, 2026-12-16): the connection rows show there, their links
     // open the app's screens (an older shell lists them on its own screen and keeps « Gérer mes connexions »).
     window.paceforgeNativeSettings = 1;

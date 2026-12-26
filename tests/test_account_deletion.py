@@ -37,6 +37,7 @@ from app.models import (
     NutritionProduct,
     OAuthAttempt,
     OfficialConnection,
+    Passkey,
     PlanAdjustment,
     PlanAiCall,
     Route,
@@ -75,6 +76,7 @@ def _rows(user: User) -> list:
         NutritionProduct(user_id=uid, name="Gel"),
         OAuthAttempt(state_hash=f"{uid:064d}", user_id=uid, expires_at=NOW + timedelta(minutes=10)),
         MobileDevice(user_id=uid, platform="ios", expires_at=NOW + timedelta(days=30)),
+        Passkey(user_id=uid, credential_id=f"cle-{uid}", public_key=b"k", name="iPhone"),
         ApiToken(user_id=uid, name="Script", prefix="pf_abcde", token_hash=f"{uid:064d}", scopes="read health"),
         MobileDaily(user_id=uid, platform="ios", date=NOW.date(), metric="weight", value=70, sources=["x"]),
         LactateTest(user_id=uid, tested_on=NOW.date(), mode="pace", device="d", protocol="p", stages=[]),
@@ -265,7 +267,9 @@ async def test_a_provider_that_hangs_or_fails_never_stops_the_deletion(committin
     async def hang(*args, **kwargs):
         await asyncio.sleep(3600)
     strava["deauthorize"].side_effect = hang
-    monkeypatch.setattr(settings_router, "REVOKE_TIMEOUT_S", 0.05)
+    # a second, not 50 ms: the delay also runs over the steps that answer, and a pause of the process (a full garbage
+    # collection, 0.2 s in CI on 25 Dec 2026) while one of them waited for PostgreSQL cut it, the transaction lost
+    monkeypatch.setattr(settings_router, "REVOKE_TIMEOUT_S", 1)
     monkeypatch.setattr("app.services.garmin.disconnect", AsyncMock(side_effect=RuntimeError("Garmin bug")))
     response = await _delete(committing_client, user)
     assert response.status_code == 302

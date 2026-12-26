@@ -164,6 +164,7 @@
     <!-- Se déconnecter, supprimer le compte -->
     <section class="pf-set-group" aria-label="Session et compte">
         <div class="pf-set-card">
+            {% include "partials/_passkeys.html" %}
             {% if user.password_hash %}
             {% set pw_ok = password_ok is defined and password_ok %}{% set pw_error = password_error is defined and password_error %}
             <details class="pf-srow-d scroll-mt-20" id="password"{% if pw_ok or pw_error %} open{% endif %}>
@@ -191,6 +192,8 @@
                     {% endif %}
                 </div>
             </details>
+            {% else %}
+            <a class="pf-srow" href="/auth/forgot-password">{{ ic('key') }}<span class="pf-srow-label">Mot de passe</span><span class="pf-srow-state is-none"><span class="pf-dot"></span>Aucun</span>{{ chev() }}</a>
             {% endif %}
             <form method="post" action="/auth/logout" class="pf-logout-form"><button type="submit" class="pf-srow pf-srow-btn">{{ ic('logout') }}<span class="pf-srow-label">Se déconnecter</span></button></form>
             <details class="pf-srow-d pf-set-danger"{% if delete_error is defined and delete_error %} open{% endif %}>

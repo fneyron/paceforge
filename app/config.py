@@ -174,6 +174,11 @@ class Settings(BaseSettings):
     # compose turns it on
     MCP_ENABLED: bool = False
 
+    # « Continuer avec Apple », « Continuer avec Google » (services/identities, docs/connexion-sans-mot-de-passe.md):
+    # public ids, no secret. Empty: the button does not exist; Google waits for Apple
+    SIGNIN_APPLE_CLIENT_ID: str = ""
+    SIGNIN_GOOGLE_CLIENT_ID: str = ""
+
     # Coaching › « Mon agenda »: Google Agenda and Outlook connected by OAuth to read the athlete's busy time, nothing
     # else (app.services.coaching_accounts, docs/official-connectors.md › « Agendas »). Dark until configured, as
     # the official connectors: active only when enabled AND its client id and secret are set; until then its routes

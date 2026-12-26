@@ -62,6 +62,33 @@ async def test_the_line_under_santes_rings(client, people, db_session, clock):
     assert "data-today-line" in page and 'href="/coaching?d=' in page
 
 
+async def test_the_tiles_of_the_day(client, people, db_session, clock):
+    """Santé's tiles (owner, 2026-12-25): the session with its drawing, the next race's days; none without its
+    subject, and no past outing named (tests/test_sante_v43)."""
+    from app.models.route import Route
+    from app.services import sante_now
+
+    athlete = people.athlete
+    assert await sante_now.tiles(db_session, athlete, clock.day, True) == []
+    for i in range(20):
+        db_session.add(HealthMetric(user_id=athlete.id, date=clock.day - timedelta(days=i), metric="hr_night",
+                                    value=50, source="COROS", details={}))
+    await _as(client, athlete).get("/sante")
+    await _plan(client, db_session, athlete)
+    for name, days in (("Trail des Crêtes", 54), ("Course passée", -3), ("Ultra lointain", 200)):
+        db_session.add(Route(user_id=athlete.id, name=name, course_json={}, total_distance_km=42,
+                             total_elevation_gain=2100, total_elevation_loss=2100, sport_type="trail",
+                             race_date=(clock.day + timedelta(days=days)).isoformat()))
+    await db_session.flush()
+    tiles = {t["key"]: t for t in await sante_now.tiles(db_session, athlete, clock.day, True)}
+    assert list(tiles) == ["session", "race"]
+    assert tiles["session"]["graph"]["blocks"] and tiles["session"]["href"].startswith(("/coaching?d=", "/activity/"))
+    assert tiles["race"]["value"] == "J-54" and tiles["race"]["sub"] == "Trail des Crêtes"
+    assert [t["key"] for t in await sante_now.tiles(db_session, athlete, clock.day, False)] == ["race"]
+    page = (await client.get("/sante")).text
+    assert page.count('class="pf-now-tile') == 2 and "J-54" in page and 'class="pf-now is-n2"' in page
+
+
 def test_without_taper():
     prep = {"k": -20, "taper": {"cols": []}, "nights": None, "food": None, "hot": None, "bank": False, "eve": None,
             "title": "Affûtage · J-20"}

@@ -1,5 +1,7 @@
 {% import "partials/_viz.html" as viz %}
 {% import "partials/sante_charts.html" as ch %}
+{% import "partials/_coach_visuals.html" as cv %}
+{% from "partials/_icons.html" import icon %}
 {% import "partials/coros_source.html" as coros_src %}
 {% import "partials/data_source.html" as data_src %}
 {% set p = page %}{% set s = p.sleep %}{% set from_coros = p.coros and p.coros.any %}
@@ -28,9 +30,16 @@
 {% if tip %}{% include "partials/sante_nights.html" %}{% endif %}
 {#- no night this morning: the two empty rings already say it, the sentence is for a screen reader -#}
 {% if not p.state %}<p class="pf-state-line{{ ' sr-only' if tip or 'manque des données de nuit' in (p.line or '') }}">{{ p.line }}</p>{% endif %}
-{#- today's planned session, one tap to Coaching at that day (owner, 2026-12-20); the athlete's own page only -#}
-{% set t = today_session if today_session is defined and not follower else none %}
-{% if t %}<a class="pf-today-line{{ ' is-done' if t.done }}" href="{{ t.href }}" data-today-line><span>{{ t.text }}</span>{% if t.done %}<span class="pf-today-check" aria-label="faite">✓</span>{% endif %}<span aria-hidden="true">›</span></a>{% endif %}
+{#- what the day holds, seen at once (owner, 2026-12-25, a reel of a one-screen dashboard): the session and the next
+    race, each a tap to its page (services/sante_now); the athlete's own page only -#}
+{% set tiles = now_tiles if now_tiles is defined and not follower else [] %}
+{% if tiles %}<div class="pf-now is-n{{ tiles|length }}">{% for t in tiles %}
+<a class="pf-now-tile is-{{ t.key }} is-{{ t.cls }}{{ ' is-done' if t.done }}{{ ' is-missed' if t.missed }}" href="{{ t.href }}" aria-label="{{ t.aria }}"{% if t.key == 'session' %} data-today-line{% endif %}>
+    <span class="pf-now-label">{% if t.key == 'race' %}{{ icon("flag", "w-3.5 h-3.5", "2.2") }}{% endif %}{{ t.label }}</span>
+    <b class="pf-now-value">{{ t.value }}{% if t.done %}<span class="pf-now-check" aria-hidden="true">✓</span>{% endif %}</b>
+    <span class="pf-now-sub">{{ t.sub }}{% if t.missed %} · pas faite{% endif %}</span>
+    {% if t.graph %}<span class="pf-now-graph" aria-hidden="true">{{ cv.graph(t.graph) }}</span>{% endif %}
+</a>{% endfor %}</div>{% endif %}
 {% set has_sleep_detail = s and s.state not in ("never", "old") %}
 
 {% if p.connect and not follower %}<p class="pf-state-links"><a class="pf-native-only" data-phone-connect href="paceforge://devices"><span>Connecter <span data-phone-health>Apple Santé</span> ›</span></a><a class="pf-browser-only" href="/settings#connections">Relier ma montre ›</a></p>{% endif %}
