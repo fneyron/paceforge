@@ -629,7 +629,27 @@ Demandé par le propriétaire (« ça peut être garmin wahoo amazfit etc », pu
 - **Les autres marques** : Suunto donne son API aux entreprises qui en font la demande (apizone.suunto.com, réponse sous
   deux semaines) ; Zepp (Amazfit) passe par un accord ; l’API ouverte de Polar (AccessLink v3) ne reçoit pas de séance.
 
-## MyWhoosh, par Intervals.icu (22 déc. 2026)
+## Zwift et MyWhoosh, par Intervals.icu (22 et 26 déc. 2026)
+
+### Zwift (26 déc. 2026, « Connecte zwift aussi »)
+
+Le même lien Intervals.icu sert Zwift : une seule ligne « Zwift et MyWhoosh » dans Réglages › Connexions, un seul
+bouton. Rien de plus n’est envoyé, la séance est déjà au format de Zwift (`.zwo`).
+
+- **Pourquoi pas en direct** : la « Training API » de Zwift est réservée à ses partenaires, et Zwift n’en prend aucun
+  nouveau avant le printemps 2027 (annonce de son équipe sur son forum, 14 nov. 2026 : « we will not be able to add any
+  new API partners at this time » ; écrire à zwift-link@zwift.com en mars 2027). Les outils qui passent outre se
+  connectent avec le mot de passe Zwift de la personne : écarté.
+- **Aller** : Intervals.icu est partenaire de Zwift depuis le 4 déc. 2024. L’athlète relie Zwift dans Intervals.icu
+  (Réglages › Zwift › Connect) ; les séances prévues de la semaine à venir arrivent dans Zwift (celle du jour sur
+  l’accueil, les autres dans les entraînements personnalisés, dossier « Intervals.icu »), cibles en part de la FTP du
+  profil Zwift.
+- **Retour** : Zwift envoie ses sorties à Strava (Zwift › Connexions), que PaceForge lit déjà (`VirtualRide`).
+- **Supposé, jamais essayé sur un vrai compte** : qu’une séance écrite par notre application OAuth (type `Ride`) parte
+  bien vers Zwift comme celles que l’athlète écrit lui-même ; Intervals.icu laisse l’athlète choisir quels types partent.
+- **Plus tard** : la demande de partenariat à Zwift (mars 2027) donnerait un lien direct, sans compte Intervals.icu.
+
+### MyWhoosh
 
 Demandé par le propriétaire (« Fait les connecteurs my woosh », 22 déc. 2026). Code : `app/connectors/mywhoosh.py`, une
 cible de plus de `services/watch_targets.py` ; tests `tests/test_mywhoosh.py`. Éteint par défaut
@@ -664,7 +684,7 @@ respecter les 429 (9.2) ; ne pas laisser croire à une affiliation (11.2).
 1. Déposer l’application sur intervals.icu/oauth/apply avec un compte Intervals.icu : nom PaceForge, redirection
    `https://paceforge.fr/connect/mywhoosh/callback`, portée `CALENDAR:WRITE`. Elle reste « Pending » jusqu’à leur accord.
 2. Dans Coolify : `INTERVALS_CLIENT_ID`, `INTERVALS_CLIENT_SECRET`, `INTERVALS_ENABLED=true`, puis redéployer.
-3. Relier un compte depuis Réglages › Connexions › MyWhoosh et vérifier une vraie séance dans MyWhoosh (SUPPOSÉ : la
+3. Relier un compte depuis Réglages › Connexions › Zwift et MyWhoosh et vérifier une vraie séance dans Zwift et dans MyWhoosh (SUPPOSÉ : la
    lecture de notre `.zwo` par Intervals.icu puis par MyWhoosh, un 403 = accès retiré).
 
 ## Architecture
@@ -731,7 +751,7 @@ relié à un seul compte PaceForge (sinon refus explicite).
 | `WHOOP_CLIENT_ID` / `WHOOP_CLIENT_SECRET` | vide | Fournis par WHOOP ; le secret signe aussi ses pushes. |
 | `WHOOP_AUTHORIZE_URL` / `WHOOP_TOKEN_URL` / `WHOOP_API_BASE_URL` | `https://api.prod.whoop.com/oauth/oauth2/auth`, `…/oauth/oauth2/token`, `https://api.prod.whoop.com/developer` | Hôtes WHOOP. |
 | `WHOOP_URLS` | vide | JSON : clés `authorize`, `token`, `profile`, `sleep`, `recovery`, `body`, `access`. |
-| `INTERVALS_ENABLED` | `false` | Interrupteur MyWhoosh (par Intervals.icu). |
+| `INTERVALS_ENABLED` | `false` | Interrupteur Zwift et MyWhoosh (par Intervals.icu). |
 | `INTERVALS_CLIENT_ID` / `INTERVALS_CLIENT_SECRET` | vide | Fournis par Intervals.icu (Settings › Apps › Manage App). |
 | `INTERVALS_BASE_URL` | `https://intervals.icu` | Hôte OAuth et API. |
 | `INTERVALS_URLS` | vide | JSON : clés `authorize`, `token`, `upsert`, `events`, `disconnect`. |

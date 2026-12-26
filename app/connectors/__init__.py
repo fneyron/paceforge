@@ -15,7 +15,8 @@ sees and can start them (a first try on the owner's own account); links already 
   Polar brings activities, nights and the day's heart rate (the consent first; its data stays when the link goes);
   Oura and WHOOP bring nights only (health data: the consent first, their data erased when the link goes); Withings
   brings nights and weigh-ins (health data: the consent first; its data stays when the link goes, as Garmin's).
-- mywhoosh: brings nothing, sends the plan's coming rides (a target of services/watch_targets).
+- mywhoosh: brings nothing, sends the plan's coming rides to Intervals.icu, which Zwift and MyWhoosh both read (a target
+  of services/watch_targets; the key is the first of the two that was asked for).
 - fit: the laps and session of a FIT file (a COROS, Wahoo or Polar workout's detail).
 This module stays light (no database, no HTTP): config, the schedule and the templates read it.
 """
@@ -27,7 +28,7 @@ PROVIDERS = ("coros", "garmin", "wahoo", "polar", "oura", "whoop", "withings", "
 # the connection's name on screen: Garmin's is its app's full name (its brand guidelines, « Authenticating
 # applications »: « Garmin Connect », never abbreviated); the data stays « Garmin »'s (garmin_connect.SOURCE)
 NAMES = {"coros": "COROS", "garmin": "Garmin Connect", "wahoo": "Wahoo", "polar": "Polar", "oura": "Oura",
-         "whoop": "WHOOP", "withings": "Withings", "mywhoosh": "MyWhoosh"}
+         "whoop": "WHOOP", "withings": "Withings", "mywhoosh": "Zwift et MyWhoosh"}
 # the ones that bring health data (nights, HRV, daily data): the consent to health data before connecting, and
 # withdrawing it lets them go; Wahoo brings activities only, as Strava; Oura and WHOOP bring nights only;
 # Withings nights and weigh-ins

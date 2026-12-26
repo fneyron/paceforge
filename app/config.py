@@ -147,8 +147,8 @@ class Settings(BaseSettings):
     WITHINGS_AUTHORIZE_URL: str = "https://account.withings.com/oauth2_user/authorize2"
     WITHINGS_API_BASE_URL: str = "https://wbsapi.withings.net"
     WITHINGS_URLS: str = ""
-    # MyWhoosh, through Intervals.icu (app/connectors/mywhoosh): the plan's coming rides sent to the athlete's
-    # Intervals.icu calendar, which MyWhoosh reads. The application registered at intervals.icu/oauth/apply
+    # Zwift and MyWhoosh, through Intervals.icu (app/connectors/mywhoosh): the plan's coming rides sent to the athlete's
+    # Intervals.icu calendar, which both read. The application registered at intervals.icu/oauth/apply
     INTERVALS_ENABLED: bool = False
     INTERVALS_CLIENT_ID: str = ""
     INTERVALS_CLIENT_SECRET: str = ""

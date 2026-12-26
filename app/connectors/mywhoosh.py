@@ -1,5 +1,12 @@
-"""MyWhoosh, through Intervals.icu: the plan's coming rides put in the athlete's Intervals.icu calendar, which MyWhoosh
-reads (owner, 22 Dec 2026: « Fait les connecteurs my woosh »; docs/official-connectors.md › « MyWhoosh »).
+"""Zwift and MyWhoosh, through Intervals.icu: the plan's coming rides put in the athlete's Intervals.icu calendar, which
+both read (owner, 22 Dec 2026: « Fait les connecteurs my woosh »; 26 Dec 2026: « Connecte zwift aussi »;
+docs/official-connectors.md › « Zwift et MyWhoosh »). One link for the two: the athlete links Intervals.icu once here.
+
+Why Intervals.icu for Zwift: Zwift's Training API is given to partners only, and Zwift takes no new partner until
+spring 2027 (its forum, 14 Nov 2026: « we will not be able to add any new API partners at this time »). Intervals.icu
+is one of its partners since 4 Dec 2024: an athlete who links Zwift in Intervals.icu's settings finds the planned
+workouts of the coming week in Zwift (home page the day itself, Workouts › Custom › Intervals.icu), targets in share
+of the FTP. The way back is Strava's too: Zwift sends its rides there.
 
 Why Intervals.icu: MyWhoosh publishes no API. What it offers its riders (its « Connections » page) is to link their
 Intervals.icu account, whose planned workouts of the next 7 days it then shows in its own calendar. The way back needs
@@ -39,16 +46,16 @@ from app.connectors import base
 
 logger = logging.getLogger(__name__)
 
-PROVIDER, NAME = "mywhoosh", "MyWhoosh"
+PROVIDER, NAME = "mywhoosh", "Zwift et MyWhoosh"
 PKCE = False
 HEALTH = False  # nothing read, no health data sent
 BACKFILL = False
 SCOPES = "CALENDAR:WRITE"
 REFRESH_MARGIN = timedelta(0)  # no refresh token: a token works until it is withdrawn
 CONNECTED = ("Intervals.icu relié. Tes séances vélo des 7 prochains jours y arrivent dans quelques minutes : relie aussi "
-             "Intervals.icu dans MyWhoosh pour les y retrouver.")
+             "Intervals.icu à Zwift ou à MyWhoosh pour les y retrouver.")
 EXPIRED = "L’accès à Intervals.icu a été retiré : reconnecte-toi."
-WINDOW_DAYS = 7  # what MyWhoosh reads of the Intervals.icu calendar
+WINDOW_DAYS = 7  # what MyWhoosh reads of the Intervals.icu calendar, and what Intervals.icu sends to Zwift
 
 API_PATHS = {
     "authorize": "/oauth/authorize",
