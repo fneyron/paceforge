@@ -12,12 +12,18 @@ const MARK = 'class PaceforgeSceneDelegate';
 const METHODS = `
   /// The window the app was started in without a screen, until a screen takes it.
   var windowWithoutScreen: UIWindow?
+  var codeRanWithoutScreen = false
 
   func startWithoutScreen() {
     guard window == nil, let factory = reactNativeFactory else { return }
     let window = UIWindow(frame: UIScreen.main.bounds)
     self.window = window
     windowWithoutScreen = window
+#if targetEnvironment(simulator)
+    NotificationCenter.default.addObserver(forName: NSNotification.Name("RCTInstanceDidLoadBundle"), object: nil, queue: nil) { [weak self] _ in
+      if self?.windowWithoutScreen != nil { self?.codeRanWithoutScreen = true }
+    }
+#endif
     factory.startReactNative(withModuleName: reactNativeFactoryModuleName, in: window, launchOptions: nil)
   }
 `;
@@ -47,12 +53,11 @@ class PaceforgeSceneDelegate: ExpoAppSceneDelegate {
       connectionOptions.userActivities.forEach { self.scene(scene, continue: $0) }
     }
 #if targetEnvironment(simulator)
-    // Simulator check: the screen waits, and what the app drew by then shows that it runs without one
+    // Simulator check: the screen waits, and the app's code has run by then (in the background it draws next to nothing)
     if ProcessInfo.processInfo.environment["PF_START_WITHOUT_SCREEN"] != nil {
       DispatchQueue.main.asyncAfter(deadline: .now() + 10) {
-        func views(_ view: UIView) -> Int { view.subviews.reduce(1) { $0 + views($1) } }
-        let drawn = window.rootViewController.map { views($0.view) } ?? 0
-        try? String(drawn).write(to: FileManager.default.temporaryDirectory.appendingPathComponent("pf-started-without-screen"), atomically: true, encoding: .utf8)
+        try? (appDelegate.codeRanWithoutScreen ? "ran" : "not run").write(
+          to: FileManager.default.temporaryDirectory.appendingPathComponent("pf-started-without-screen"), atomically: true, encoding: .utf8)
         connect()
       }
       return

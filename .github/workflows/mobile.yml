@@ -377,9 +377,9 @@ jobs:
           xcrun simctl terminate "$simulator_id" Fr.paceforge.mobile
           SIMCTL_CHILD_PF_START_WITHOUT_SCREEN=1 xcrun simctl launch "$simulator_id" Fr.paceforge.mobile -AppleLanguages '(fr)' -AppleLocale fr_FR
           sleep 20
-          drawn=$(cat "$(xcrun simctl get_app_container "$simulator_id" Fr.paceforge.mobile data)/tmp/pf-started-without-screen" || true)
-          echo "Views drawn before the screen: ${drawn:-none}"
-          if [ "${drawn:-0}" -le 5 ]; then
+          ran=$(cat "$(xcrun simctl get_app_container "$simulator_id" Fr.paceforge.mobile data)/tmp/pf-started-without-screen" || true)
+          echo "The app's code before the screen: ${ran:-no answer}"
+          if [ "$ran" != ran ]; then
             echo '::error::Without a screen, the app did not start.'
             xcrun simctl spawn "$simulator_id" log show --last 2m --style compact --predicate 'process == "PaceForge"' | tail -n 60
             exit 1
