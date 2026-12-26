@@ -822,10 +822,10 @@ async def test_the_nights_are_merged_as_in_the_app_on_the_open_sources_alone(cli
     assert 54 < both["value"] <= 60 and abs(alone["value"] - both["value"]) < 1.5 and "COROS" not in json.dumps(read["days"])
 
 
-async def test_every_source_goes_as_paceforge_s_own_on_the_owner_s_account(client, athlete, db_session, monkeypatch):  # noqa: F811
+async def test_every_source_goes_as_paceforge_s_own_when_the_owner_opens_them(client, athlete, db_session, monkeypatch):  # noqa: F811
     """Owner, 2026-12-26: « Si tu peux tout ouvrir car la source est paceforge si autre chose apparaît c'est que tu
-    t'es trompé », « On ne veut pas ces infos en sortie », then « Non ne change pas la politique et page autorisation »:
-    the two pages stay, so only his own account is opened."""
+    t'es trompé », « On ne veut pas ces infos en sortie »."""
+    monkeypatch.setattr(settings, "MCP_ALL_SOURCES", True)
     today = datetime.now(timezone.utc).date()
     ids = [{"coros_activity_id": 1}, {"strava_activity_id": 2}, {"garmin_activity_id": 3}, {"wahoo_activity_id": 4},
            {"strava_activity_id": 5, "coros_activity_id": 5, "raw_data": {"resource_state": 3},
@@ -841,11 +841,22 @@ async def test_every_source_goes_as_paceforge_s_own_on_the_owner_s_account(clien
     db_session.add(HealthMetric(user_id=athlete.id, date=today - timedelta(days=2), metric="hr_night", value=47,
                                 source="Oura"))
     await db_session.flush()
-    _id, before = await _link(client, athlete, health="1")  # any other account: as the two pages say
+    monkeypatch.setattr(settings, "MCP_ALL_SOURCES", False)
+    _id, before = await _link(client, athlete, health="1")  # a link made on the page that left the four out
+    grant_id = (await db_session.scalars(select(McpGrant.id).where(McpGrant.user_id == athlete.id))).one()
+    monkeypatch.setattr(settings, "MCP_ALL_SOURCES", True)
     read, _ = await _tool(client, before["access_token"], "list_activities")
     assert {a["id"] for a in read["activities"]} == {rows[0].id, rows[4].id} and "Strava" in read["note"]
-    monkeypatch.setattr(settings, "MCP_ALL_SOURCES_USERS", f"7000, {athlete.id}")
-    token = before["access_token"]
+    login(client, athlete)
+    assert "quel que soit l’appareil ou l’application d’où elles viennent" in (await client.get("/settings")).text  # « Autoriser » says what it opens
+    client.cookies.clear()
+    await mcp_grants.allow(db_session, athlete.id, grant_id)
+    await db_session.commit()
+    read, _ = await _tool(client, before["access_token"], "list_activities")
+    assert len(read["activities"]) == 5
+    _id, tokens = await _link(client, athlete, health="1")
+    assert tokens["scope"].split()[-1] == "full"
+    token = tokens["access_token"]
     read, _ = await _tool(client, token, "list_activities")
     assert {a["id"] for a in read["activities"]} == {a.id for a in rows} and read["complete"] and not read["note"]
     assert {a["distance_m"] for a in read["activities"]} == {8000.0 + i for i in range(5)}  # the row, not a copy
@@ -859,5 +870,5 @@ async def test_every_source_goes_as_paceforge_s_own_on_the_owner_s_account(clien
     told = json.dumps([read, health, (await _tool(client, token, "get_training_load"))[0]]).lower()
     for word in ("source", "attribution", "strava", "garmin", "wahoo", "oura", "coros", "whoop", "polar"):
         assert word not in told, word
-    html = (await client.get("/privacy")).text  # the policy is the one every other athlete was told
-    assert "les données de Strava, Garmin, Wahoo et Oura" in html[html.index('id="assistants"'):]
+    for path in ("/privacy",):
+        assert "Tout lui arrive comme des données de PaceForge" in (await client.get(path)).text

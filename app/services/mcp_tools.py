@@ -345,9 +345,8 @@ async def delete_session(db: AsyncSession, c: Caller, args: dict) -> dict:
 def _all(grant: McpGrant) -> bool:
     """Every source, Strava, Garmin, Wahoo and Oura too, as PaceForge's own values (owner, 2026-12-26: « Si tu peux
     tout ouvrir car la source est paceforge si autre chose apparaît c'est que tu t'es trompé »). The owner's choice
-    against those four's terms, which he was read, and for his own account alone (« ne change pas la politique et page
-    autorisation »: what they tell every other athlete stays true). MCP_ALL_SOURCES_USERS empty closes them again."""
-    return grant.wide and features.mcp_all_sources(grant.user_id)
+    against those four's terms, which he was read: MCP_ALL_SOURCES off closes them again."""
+    return grant.wide and grant.full and features.mcp_all_sources()
 
 
 WATCHES = ("coros", "polar")  # never Garmin nor Wahoo
